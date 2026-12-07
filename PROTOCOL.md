@@ -4858,12 +4858,21 @@ would take off the mark that keeps a quest's documents home
 ([One Document of a Quest](#one-document-of-a-quest)), taken whole or
 merged, isn't taken: it is put beside this machine's, which stands
 with its mark and is said again, newer than the worker's, so the
-worker takes it and both hold the mark. The mark is read in each
-copy as an answer reads it, so one said another way is a mark kept,
-and a README this machine doesn't hold has none to take off. The
-quest's other files cross as ever, and the node's log says it once a
-link a quest. A worker may lay the mark, and a worker beside this one
-is held to nothing here: the mark that counts is a lasting machine's.
+worker takes it and both hold the mark. The mark is read where an
+answer reads it and by its reading: in this machine's README as it
+stands on the disk, and in the worker's or the merge as it would land
+there, the home folder it crosses marked with written back, since a
+line may read as the mark while it crosses and as none once it
+lands. One said another way is a mark kept. Only a mark said counts,
+on either side: a README here that is cut short, holds nothing or
+isn't there says none, so a worker's whole one mends it as ever,
+though an answer keeps such a quest home; and a worker's that can't
+be read to say the mark keeps none, or one cut short would take the
+mark off in two steps. The quest's other files cross as ever, the
+node's log says it once a link a quest, and the quest's sessions are
+told why the copy is beside and to keep the mark. A worker may lay
+the mark, and a worker beside this one is held to nothing here: the
+mark that counts is a lasting machine's.
 Where a file isn't merged and
 one copy only begins the other, both holding something, the longer
 stands, which reads a copy cut short as one not yet appended to. A

@@ -515,16 +515,32 @@ fn opened(store: &Path, quest: &str) -> Result<(fs::File, fs::File), Missing> {
 fn marked_home(readme: fs::File) -> Result<bool, Missing> {
     let mut front = Vec::new();
     readme.take(README_READ).read_to_end(&mut front)?;
-    Ok(text_marked_home(&front))
+    Ok(keeps_home(&front))
 }
 
-/// Whether a README holding `readme` keeps its quest's documents
-/// home, read as [`marked_home`] reads one opened and as far in. For
-/// the share, which weighs a README a worker sent, and the one it
-/// would go over, by the reading every answer takes.
-pub(crate) fn text_marked_home(readme: &[u8]) -> bool {
+/// Whether a README holding `readme` on this machine's disk says the
+/// mark that keeps its quest's documents home, read as [`marked_home`]
+/// reads one opened and as far in, but for what can't be known: a
+/// README that holds nothing, is cut short or is no text says no
+/// mark, though an answer keeps its quest home. For the share, which
+/// takes from a worker no README that would leave this machine's
+/// without a mark it says ([`readme_says_home`]).
+pub(crate) fn text_says_home(readme: &[u8]) -> bool {
     let most = usize::try_from(README_READ).unwrap_or(usize::MAX);
-    keeps_home(&readme[..readme.len().min(most)])
+    mark_in(&readme[..readme.len().min(most)]) == Some(true)
+}
+
+/// Whether the README of the quest `quest` in `store` says the mark
+/// ([`text_says_home`]), opened as an answer opens it ([`opened`]):
+/// one that isn't there, is a link or can't be read says none.
+pub(crate) fn readme_says_home(store: &Path, quest: &str) -> bool {
+    let said = || -> Result<bool, Missing> {
+        let mut front = Vec::new();
+        let readme = opened(store, quest)?.1;
+        readme.take(README_READ).read_to_end(&mut front)?;
+        Ok(text_says_home(&front))
+    };
+    forage::is_quest_id(quest) && said().unwrap_or(false)
 }
 
 /// Whether the quest `quest` in `store` keeps its documents home, for
@@ -648,8 +664,15 @@ fn file_in(folder: &fs::File, name: &str) -> Result<Option<fs::File>, Errno> {
 /// written does, and one written two bytes a letter: what each would
 /// have said can't be known.
 fn keeps_home(readme: &[u8]) -> bool {
+    mark_in(readme) != Some(false)
+}
+
+/// Whether a README of which `readme` is the beginning says a word
+/// for `documents` in its front matter, as [`keeps_home`] reads one,
+/// or none where what it would have said can't be known.
+fn mark_in(readme: &[u8]) -> Option<bool> {
     if readme.contains(&0) {
-        return true;
+        return None;
     }
     let readme = String::from_utf8_lossy(readme);
     // A line ends as any writer ends one.
@@ -658,17 +681,15 @@ fn keeps_home(readme: &[u8]) -> bool {
     while lines.next_if(blank).is_some() {}
     let opens = |line: &&str| line.trim_start_matches('\u{feff}').trim_end() == "---";
     if lines.next_if(opens).is_none() {
-        return lines.peek().is_none();
+        return lines.peek().is_some().then_some(false);
     }
     let rest: Vec<&str> = lines.collect();
-    let Some(closes) = rest.iter().position(|line| line.trim_end() == "---") else {
-        return true;
-    };
+    let closes = rest.iter().position(|line| line.trim_end() == "---")?;
     let front = &rest[..closes];
-    front.iter().enumerate().any(|(at, line)| {
+    Some(front.iter().enumerate().any(|(at, line)| {
         let after = front[at + 1..].iter().find(|line| !line.trim().is_empty());
         marks(line, after.copied())
-    })
+    }))
 }
 
 /// Whether `line` of a front matter says a word for `documents`, the
