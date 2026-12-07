@@ -133,10 +133,13 @@ The harness mesh's messages and presence, carried between machines:
   more or stay as they are this minute, with the reason the pack
   shows and no other, the cores taken and kept free, the share of
   their memory in use and the machine that would go first; where
-  the reading is followed, whether a watch holds that verdict and,
-  where it doesn't, why; and, with no verdict, each machine that
-  doesn't say its figures and what it lacks. A reading that weighs
-  none says nothing of it.
+  the reading is followed, whether a watch holds that verdict, how
+  many of its last readings it counts saying the same (the same
+  verdict of the same machines, the same one to go) and, where it
+  doesn't hold it, why; and, with no verdict, each machine that
+  doesn't say its figures and what it lacks. A name that couldn't be
+  a machine's is said in quotes. A reading that weighs none says
+  nothing of it.
   `-o json` prints the same as one JSON line, what the machines that
   cost money carry as its `paid`, and whether they could carry it on
   one fewer as its `pack`. That weighs those that cost money and take
