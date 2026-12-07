@@ -948,6 +948,19 @@ the node lets go, under its claim, each of its sessions out of reach
 over a day, kept among those gone; a machine a link claims is left, and
 any link puts its record back as it comes up.
 
+A link a node dialled ends, to that node, as the far end's words
+stopping, and its log says of that only that the link ended. So the
+process that carried the link, SSH or a provider's program, says how it
+ended once its output has closed, in the dialling node's log, as
+`link to PLACE: the process carrying it closed its output and ended
+with status N`, or `and was ended by signal N`. SSH ends with the
+status of the command it ran there, or 255 where SSH itself failed; a
+provider's program with whatever it passes on. The process is waited
+on a second for that and stopped then, said as `and still ran 1 s
+later, so it is stopped`. One whose output still stood as its link
+ended, a link the dialling end ended, is stopped at once and says
+nothing, since the node's own line says why that link ended.
+
 A presence is carried only between the two machines it links, so every
 pair of machines that should see each other's sessions links directly;
 messages, being a union, reach every machine linked by any path, but a
