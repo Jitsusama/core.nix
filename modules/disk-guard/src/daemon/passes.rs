@@ -3,6 +3,7 @@
 
 use super::deletes::Spacing;
 use super::keeps_now::KeptNow;
+use super::relist::{UNCOUNTED_IN_A_ROW, row_after};
 use super::status::{LastPass, Passing, Status};
 use super::{Aim, Guard, Rest, Watched, aim, ending};
 use crate::band::{Band, Thresholds};
@@ -334,6 +335,7 @@ impl Guard {
             unvouched: false,
             exhausted: true,
             emptied: true,
+            row: 0,
         })
     }
 
@@ -530,7 +532,6 @@ impl Guard {
             // minutes on 25 November, and a rest counted from its start was
             // over before it ended.
             let since = self.stepped.elapsed().as_secs_f64();
-            let ended = tick.monotonic + since;
             if let Some(watched) = self.watched.get_mut(&device) {
                 let unvouched = unheard && !watched.rest.is_some_and(|rest| rest.unvouched);
                 // A pass that gave way to a disk shorter of room, to a
@@ -542,15 +543,14 @@ impl Guard {
                 // minute or two. Nor has one that ran out while Nix's
                 // garbage is listed again, here or by the system daemon it
                 // asked, which that listing may yet name: on 7 December
-                // two such passes rested a disk six hours. Only while its
-                // rests still double, though: a failed listing rests hours
-                // with its ask standing, any account can keep one asked
-                // for, and a nearly full disk surveys at every pass.
-                let doubling = watched
-                    .rest
-                    .is_none_or(|rest| rest.seconds < longest_rest(band));
-                let exhausted =
-                    matches!(end, End::Exhausted) && !unheard && !(relisting && doubling);
+                // two such passes rested a disk six hours. A few in a row
+                // only, though: a failed listing rests hours with its ask
+                // standing, any account can keep one asked for, and a
+                // nearly full disk surveys at every pass.
+                let told = watched.rest.map_or(0, |rest| rest.row);
+                let ran_out = matches!(end, End::Exhausted) && !unheard;
+                let uncounted = ran_out && relisting && told < UNCOUNTED_IN_A_ROW;
+                let exhausted = ran_out && !uncounted;
                 // Filling or nearly full only: a healthy disk's rest goes at
                 // its next measure, so a long rest promised there would never
                 // hold, and a critically full one can't wait. Nor a
@@ -573,12 +573,13 @@ impl Guard {
                 watched.rest = fell_short.then(|| {
                     let seconds = ripens.map_or(doubled, |(seconds, _)| seconds);
                     Rest {
-                        until: ended + seconds,
+                        until: tick.monotonic + since + seconds,
                         seconds,
                         band,
                         unvouched,
                         exhausted,
                         emptied,
+                        row: row_after(watched.rest, ran_out, relisting, emptied),
                     }
                 });
                 keep_emptied(
