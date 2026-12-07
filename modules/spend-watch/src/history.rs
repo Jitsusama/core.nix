@@ -581,7 +581,7 @@ fn on_disk<T>(db: &Connection, step: impl FnOnce() -> Result<T, String>) -> Resu
 
 /// How long a connection waits on another's write before it's told the
 /// history is busy.
-const WAIT: Duration = Duration::from_secs(10);
+pub(crate) const WAIT: Duration = Duration::from_secs(10);
 
 /// Why a reader without the lock leaves a history it would build or bring
 /// up, in the words a reader's failure is told apart by.
@@ -1323,8 +1323,10 @@ mod tests {
             "a reader couldn't open the history beside a writer: {:?}",
             opened.err()
         );
+        // Bounded by what waiting on the writer would take, so a busy
+        // machine's slow open isn't taken for it.
         assert!(
-            began.elapsed() < Duration::from_secs(5),
+            began.elapsed() < WAIT,
             "a reader waited on the writer to make the index"
         );
         let opened = opened.unwrap();

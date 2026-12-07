@@ -38,6 +38,10 @@ fn telling_as(dir: &Path, answer: String) -> std::thread::JoinHandle<String> {
 /// may wait its turn past the command's half second on a machine busy with
 /// other tests, and a tally refused for being late would pass a test of
 /// one refused for its age or its days.
+///
+/// Every bound on a wall time in this file is the time the fault it
+/// rules out would take, never what a quiet machine takes with a margin:
+/// a machine busy with other tests ran two seconds past such a margin.
 const ANSWERED: Duration = Duration::from_secs(10);
 
 fn tally_at(at: f64) -> Value {
@@ -100,9 +104,10 @@ fn a_cut_is_laid_out_from_what_the_watch_summed() {
         "the command read past the tally: {}",
         ran.stderr
     );
+    // A read of the held history would have run to its deadline.
     assert!(
-        began.elapsed() < Duration::from_secs(2),
-        "{:?}",
+        began.elapsed() < READ_WITHIN,
+        "a tally told at once took as long as a read cut off: {:?}",
         began.elapsed()
     );
 }
@@ -155,13 +160,15 @@ fn a_tally_told_slowly_or_at_length_is_passed_over() {
             std::thread::sleep(Duration::from_millis(100));
         }
     });
-    let began = std::time::Instant::now();
     let told = told_report(&config, Period::Today, Cut::Budget, now, TOLD_WITHIN);
-    let took = began.elapsed();
+    // Given up on while the watch still trickles, whatever the machine's
+    // load makes of either: an ask held for each read would end only
+    // with the trickle.
+    let trickles_on = !trickling.is_finished();
     assert!(told.is_none(), "a tally told a byte at a time was laid out");
     assert!(
-        took < Duration::from_secs(2),
-        "a watch answering a byte at a time held the ask {took:?}"
+        trickles_on,
+        "a watch answering a byte at a time held the ask until it closed"
     );
     trickling.join().expect("the trickling watch");
     // Blanks before a tally are still JSON, so only the cap passes it by.
@@ -220,9 +227,10 @@ fn a_cut_from_a_pass_long_gone_is_read_again() {
         .is_none(),
         "a watch that said nothing was laid out"
     );
+    // A watch that never speaks would else be waited on for good.
     assert!(
-        began.elapsed() < Duration::from_secs(2),
-        "{:?}",
+        began.elapsed() < ANSWERED,
+        "a watch that said nothing was waited on {:?}",
         began.elapsed()
     );
     let report = ran(dir.path(), &["report", "today", "by", "budget", "--json"]);
@@ -339,8 +347,11 @@ fn a_cut_of_a_history_held_is_cut_off_in_time() {
         "cut off for another reason: {}",
         report.stderr
     );
+    // Not cut off, the report would wait as long as the database waits
+    // on the holder; a busy machine ran 6.1 s here on 7 December, past
+    // the two seconds over the deadline this once allowed.
     assert!(
-        took < READ_WITHIN + Duration::from_secs(2),
+        took < crate::history::WAIT,
         "a held history kept the report {took:?}"
     );
     drop(holder);
