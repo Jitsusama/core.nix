@@ -16055,9 +16055,12 @@ older end that answers for a node of this build says its node gave
 no answer. What a document or a view is said as, `Said`, `Kept` or
 `Open`, may be joined by kinds a later build says: an end or a node
 reads one it doesn't know as `"Otherwise"`, which is no view, and a
-link's end hands none on, refusing it as `<machine>'s node answered
-what <machine>'s link is too old to read`. So `views` says an end
-reads the frame a later view rides in, not that it carries one.
+link's end that answers for its node writes none to the other end,
+refusing it as `<machine>'s node answered what <machine>'s link is
+too old to read`. So `views` says an end reads the frame a later
+view rides in, not that it carries one. A view past what a link
+writes in one line crosses as nothing, refused as `the quest's view
+is past what a link answers in one line`.
 `mycelium hyphae show ID --open` prints a view, and with `-o json`
 the answer as the node gave it.
 
