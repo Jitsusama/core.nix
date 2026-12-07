@@ -68,3 +68,29 @@ async fn a_claim_is_kept_while_a_host_wakes_the_session_that_made_it() {
         "and the record keeps what the steward claimed"
     );
 }
+
+// What that standing rests on: a wake older than a pi takes to name
+// itself is nobody's, as one whose host was ended first, so what its
+// session claimed lapses as an ended session's does.
+#[tokio::test]
+async fn a_wake_no_host_finished_keeps_no_claim() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_stop, _node, _client) = orchestrated_in(&store, &socket, &orchestrations(), &[]).await;
+    steward_claims(&socket).await;
+    logs_hold_none(&socket);
+    wakes(&store, "s-steward", jiff::SignedDuration::from_mins(3));
+    assert_eq!(
+        another_claims(&socket).await,
+        Ok(Response::Orchestrated),
+        "three minutes on no pi will name itself, so another may take it up"
+    );
+    let kept = chain::Orchestrations::read(&socket.with_file_name("orchestrations.json"))
+        .expect("the record reads");
+    assert_eq!(
+        kept.sessions.keys().collect::<Vec<_>>(),
+        ["s-weigh"],
+        "and the record holds the steward's claim no more"
+    );
+}
