@@ -234,6 +234,10 @@ async fn a_lend_still_going_at_the_bound_is_cut_by_the_stop_and_says_so() {
         RESERVED,
         "charged as any answer cut short is"
     );
+    // The hang-up crosses a real socket, and a stopped clock runs on
+    // to the next timer whenever the runtime idles, so the wait would
+    // end before a relay slow to be scheduled had read it.
+    tokio::time::resume();
     tokio::time::timeout(PATIENCE, asked.left)
         .await
         .expect("the relay is hung up on in time")
