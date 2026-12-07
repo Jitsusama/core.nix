@@ -40,8 +40,9 @@ async fn waiting_changes_are_told_once_each() {
             Change::Carries("wren".to_owned()),
         ])
     );
-    // A message, which waits on no beat as presence told again would.
-    let next = Change::Message("m2".to_owned());
+    // The message again, so one handed on before is handed on again;
+    // it waits on no beat, as presence told again would.
+    let next = Change::Message("m1".to_owned());
     telling.send(next.clone()).expect("the change is told");
     assert_eq!(changes.gathered().await, Some(vec![next]));
     drop(telling);

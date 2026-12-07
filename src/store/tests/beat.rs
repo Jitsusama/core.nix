@@ -8,7 +8,7 @@ use std::time::Duration;
 use serde_json::json;
 use tokio::time::{Instant, timeout, timeout_at};
 
-use crate::store::{Change, Changes, Store, memory};
+use crate::store::{Beat, Change, Changes, Store, memory};
 
 /// The beat, said here as PROTOCOL.md says it.
 const BEAT: Duration = Duration::from_millis(500);
@@ -247,4 +247,65 @@ async fn a_change_of_presence_held_as_the_store_stops_telling_is_the_last_told()
     drop(store);
     assert_eq!(next(&mut changes).await, Some(vec![Change::Presence]));
     assert_eq!(next(&mut changes).await, None);
+}
+
+/// The beat runs from the last handed on, not from the write held: a
+/// write 200 ms into it waits the 300 ms left, not a half second more.
+#[tokio::test(start_paused = true)]
+async fn a_change_of_presence_held_goes_a_beat_after_the_last_not_after_its_write() {
+    let (store, mut changes) = handed_one().await;
+    let began = Instant::now();
+    tokio::time::advance(Duration::from_millis(200)).await;
+    present(&store, "s1");
+    assert_eq!(next(&mut changes).await, Some(vec![Change::Presence]));
+    assert!(a_beat_since(began), "300 ms after the write held");
+}
+
+/// A change of presence that went ahead of a message is one handed on,
+/// so the next waits a beat from the message: where messages come
+/// between the writes, presence is handed on with each.
+#[tokio::test(start_paused = true)]
+async fn a_change_of_presence_taken_ahead_of_a_message_starts_a_beat() {
+    let (store, mut changes) = handed_one().await;
+    tokio::time::advance(Duration::from_millis(200)).await;
+    present(&store, "s1");
+    store.send_here("m1", json!({}));
+    let went = Instant::now();
+    assert_eq!(
+        next(&mut changes).await,
+        Some(vec![Change::Presence, Change::Message("m1".to_owned())])
+    );
+    assert_eq!(went.elapsed(), Duration::ZERO, "with the message, at once");
+    present(&store, "s2");
+    assert_eq!(next(&mut changes).await, Some(vec![Change::Presence]));
+    assert!(a_beat_since(went), "a beat after the one the message took");
+}
+
+/// What a machine says and carries go as told and are no word of a
+/// session's, so neither waits on the beat nor takes the one held.
+#[tokio::test(start_paused = true)]
+async fn what_a_machine_says_and_carries_takes_no_change_of_presence_held() {
+    let (telling, told) = tokio::sync::mpsc::unbounded_channel();
+    let mut changes = Changes {
+        changes: told,
+        keep: Box::new(()),
+        beat: Beat::default(),
+    };
+    let tell = |change: Change| telling.send(change).expect("the change is told");
+    tell(Change::Presence);
+    assert_eq!(next(&mut changes).await, Some(vec![Change::Presence]));
+    let began = Instant::now();
+    tell(Change::Presence);
+    tell(Change::Machine("wren".to_owned()));
+    tell(Change::Carries("wren".to_owned()));
+    assert_eq!(
+        next(&mut changes).await,
+        Some(vec![
+            Change::Machine("wren".to_owned()),
+            Change::Carries("wren".to_owned())
+        ])
+    );
+    assert_eq!(began.elapsed(), Duration::ZERO, "neither waits on the beat");
+    assert_eq!(next(&mut changes).await, Some(vec![Change::Presence]));
+    assert!(a_beat_since(began), "and the one held goes as it ends");
 }
