@@ -222,7 +222,7 @@ mod tests {
             ])),
             (
                 json!("refused"),
-                json!("2 lends here name agents-b1 whole, so it is lent by none")
+                json!("2 lends here name \"agents-b1\" whole, so it is lent by none")
             ),
             "a machine named whole twice is refused every ask, so it is said unasked"
         );
@@ -251,6 +251,43 @@ mod tests {
             ])),
             (json!("answering"), serde_json::Value::Null),
             "a name and a prefix spelt alike are two things said, each once"
+        );
+    }
+
+    // A lend said twice was said before cuts that stop every machine,
+    // so whoever was paged mended the file while every borrower
+    // stayed refused.
+    #[test]
+    fn cuts_that_stop_every_machine_are_said_before_a_lend_said_twice() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        let mut lend = taken();
+        let entry = lend["vms"][0].clone();
+        lend["vms"] = json!([entry.clone(), entry]);
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        let cuts = folder.path().join("state");
+        fs::create_dir(&cuts).expect("the cuts' folder");
+        let lender = Lender::new(
+            file,
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+            cuts.clone(),
+            Some(folder.path().to_owned()),
+        );
+        let why = || {
+            let health = lender.health();
+            assert_eq!(health["state"], "refused");
+            health["why"].as_str().expect("why").to_owned()
+        };
+        assert!(
+            why().starts_with("2 lends here say the prefix "),
+            "with no machine cut, what is said twice is said"
+        );
+        cut(&cuts, &Cut::All).expect("all are cut");
+        assert_eq!(why(), "every machine is cut off from it");
+        fs::write(cuts.join("cuts.json"), "\"sk-pasted-key\"").expect("the cuts are broken");
+        assert!(
+            why().starts_with("its cuts can't be read, so it lends nothing: "),
+            "cuts that can't be read stop every machine, so they are said first"
         );
     }
 

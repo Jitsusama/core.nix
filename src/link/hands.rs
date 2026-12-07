@@ -385,11 +385,32 @@ mod tests {
                 == "mycelium: skiff is handed no lend: spend-watch won't let room be spent"),
             "said as a hand taken back, which it is"
         );
+        // A lend that can't be read after a take-back, or before this
+        // link said anything, was said as leaving what the machine
+        // holds standing, of a machine that may hold nothing.
+        let may_hold_none = |machine: &str| {
+            let line = format!(
+                "mycelium: {machine} is handed nothing, and nothing it may hold is taken \
+                 back: a lend isn't JSON"
+            );
+            crate::lines::said()
+                .iter()
+                .filter(|said| **said == line)
+                .count()
+        };
         assert!(unhanded(&mut here, unread(), &mut said_last, every).is_none());
         assert_eq!(
-            noted(),
-            2,
-            "a why that comes back after another is said again"
+            (noted(), may_hold_none("skiff")),
+            (1, 1),
+            "a why that comes back after a take-back is said again, and of nothing held"
+        );
+        let mut wren = Noted::of(Arc::new(Lender::handed(false, false)), "wren");
+        let mut nothing_said = None;
+        assert!(unhanded(&mut wren, unread(), &mut nothing_said, every).is_none());
+        assert_eq!(
+            (nothing_said.is_none(), may_hold_none("wren")),
+            (true, 1),
+            "as is one found before this link said anything"
         );
     }
 

@@ -698,6 +698,34 @@ async fn a_machine_two_lends_name_whole_is_refused_and_a_lend_naming_none_isnt_t
     }
 }
 
+// The place of a fault was found by reading the text again, which
+// stops at a key said twice, though a lend is read with the last of
+// them: so a key said twice before the fault was given as its place,
+// and whoever mended the file was sent to the wrong lend first.
+#[tokio::test]
+async fn a_fault_is_placed_only_where_the_text_stops_at_it() {
+    let lending = Lending::new();
+    let file = lending.folder.path().join("lend.json");
+    let unread = |text: &str| {
+        fs::write(&file, text).expect("the lend is written");
+        lending.lender.looks_at("agents-1").hand()
+    };
+    let placed = unread("{\"vms\": [{\"prefix\": \"b\", \"budget\": 3}], \"budgets\": {}}");
+    assert!(
+        matches!(&placed, Err(Unhanded::Unread(why))
+            if why.starts_with("it isn't a lend at line 1, column ")),
+        "a fault alone is said where it is: {placed:?}"
+    );
+    assert_eq!(
+        unread(
+            "{\"vms\": [{\"prefix\": \"a\", \"prefix\": \"b\", \"budget\": 3}], \
+             \"budgets\": {}}"
+        ),
+        Err(Unhanded::Unread("it isn't a lend".to_owned())),
+        "a key said twice before it is no fault of the lend's, so no place is said"
+    );
+}
+
 // A pin of which lend is said where more than one can't be held: the
 // first, by its own place among them, whatever stands before it.
 #[tokio::test]
