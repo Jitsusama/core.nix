@@ -1301,7 +1301,7 @@ QtObject {
             stays(beenIdle, ["want:A:question:1", "want:A:question:2"]), [true, false]);
         expect("going to one the row never held, to one been to, or with no row out is nothing",
             [Gone.visited(folded, agents, "B", ["want:B:question:1"]) === folded,
-                Gone.visited(been, agents, "A", ["want:A:question:2"]) === been,
+                Gone.visited(been, agents, "A", ["want:A:question:3"]) === been,
                 Gone.visited(out, agents, "A", []) === out], [true, true, true]);
         expect("only those not been to are watched for",
             [Gone.unvisited(folded, agents), Gone.unvisited(been, agents),

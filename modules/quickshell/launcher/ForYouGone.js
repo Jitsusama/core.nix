@@ -261,8 +261,10 @@ function holdsOnly(gone, key, names) {
 // `key` holding `names` now: each ask of that session's the row held as
 // he took it out is marked, with the since it stands by now, or its own
 // where it asks nothing now. So going there never brings back the ask
-// that stands as he goes, and the next it raises does. The same where
-// the row isn't out or held nothing of that session's.
+// that stands as he goes, and the next it raises does. One marked
+// already keeps its mark, or a second look would take in the ask raised
+// since the first. The same where the row isn't out or held nothing of
+// that session's he hadn't been to.
 function visited(gone, key, address, names) {
     const then = heldThen(gone, key);
     const cell = String(address).toUpperCase();
@@ -276,7 +278,7 @@ function visited(gone, key, address, names) {
     let moved = false;
     const next = (then ?? []).map(kept => {
         const was = wantOf(kept);
-        if (was === null || was.address !== cell) {
+        if (was === null || was.visited || was.address !== cell) {
             return kept;
         }
         const marked = `${VISITED}${was.cell}:${asking[was.cell] ?? was.since}`;
