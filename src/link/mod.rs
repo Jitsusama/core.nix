@@ -53250,4 +53250,40 @@ mod tests {
             "and nothing crossed for it"
         );
     }
+
+    // A take its node hands an end with no word that it was asked
+    // by name is the other machine's to judge, as it always was: a
+    // machine that lasts asks whichever machine it names, a room
+    // beside it or not, and so does whatever its node let by.
+    #[tokio::test]
+    async fn a_take_its_node_says_nothing_of_crosses_to_whatever_machine_it_names() {
+        let says_all = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, _far, asks) = skiff_asking_tern_that_says(
+            &dir.path().join("room"),
+            says_all,
+            Some(tern_declaring(Some(declares(false)))),
+        )
+        .await;
+        let take = json!({"kind": "mycelium", "path": a_build(), "to": ["tern"]});
+        let take: crate::take::Take = serde_json::from_value(take).expect("a take reads");
+        let _asking = tokio::spawn(async move { asks.take("tern", take).await });
+        let crossed = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let frame: Value =
+                    serde_json::from_str(&line.expect("skiff says on")).expect("a frame");
+                if frame.get("Take").is_some() {
+                    return frame;
+                }
+            }
+        })
+        .await
+        .expect("a take its node judged plain crosses");
+        assert_eq!(
+            crossed["Take"]["to"],
+            json!(["tern"]),
+            "as its node was asked it: {crossed}"
+        );
+    }
 }

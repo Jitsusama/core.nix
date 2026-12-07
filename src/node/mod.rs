@@ -61474,4 +61474,34 @@ esac
             "a record that stands and can't be read holds every take by name: {unread:?}"
         );
     }
+
+    // Council 000167 (F1, F16, F22): a declaration that stands and
+    // can't be read holds a room's node as a worker's, whatever the
+    // take says: one that names the machine asked among its rooms is
+    // refused as any other is, and never left for the end of a link
+    // to judge, which reads a file it can't read as declaring
+    // nothing.
+    #[tokio::test]
+    async fn a_room_that_cant_read_what_it_declares_asks_no_machine_a_take_that_names_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff_a_room_beside(dir.path(), None, &["tern"]);
+        let declaration = dir.path().join("declared.json");
+        fs::remove_file(&declaration).expect("it is taken away");
+        fs::create_dir(&declaration).expect("a folder stands in its place");
+        let take = json!({
+            "kind": "mycelium",
+            "path": "/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-mycelium",
+            "to": ["tern"],
+        });
+        let take: crate::take::Take = serde_json::from_value(take).expect("a take reads");
+        let refused = shared.take_build("tern", take, (None, false)).await;
+        assert!(
+            refused.as_ref().is_err_and(|why| why
+                .starts_with("skiff can't read what it declares at ")
+                && why.contains(
+                    "; it may be that it is a worker, and a worker asks another machine"
+                )),
+            "a declaration that can't be read holds a take that names its machine: {refused:?}"
+        );
+    }
 }
