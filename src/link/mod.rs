@@ -19121,13 +19121,17 @@ mod tests {
     async fn a_room_tells_a_sibling_again_as_it_reads_once_it_says_it_is_a_worker() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let store = Memory::default();
-        let mut body = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), true);
+        let first = ("look", "2026-12-07T12:46:00Z", 1);
+        let mut body = at_work("lane01", &[], first, true);
         body["fence"] = json!("none");
         store.start_here("lane01", body, true);
+        // One that says no fence: a fence taken away goes at once on
+        // any link, so only this one shows the turn waits out no pace.
+        store.start_here("lane02", at_work("lane02", &[], first, true), true);
         let (mut lines, mut far, _ended) =
             skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
         says(&mut far, &opening("tern")).await;
-        let whole = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        let whole = heard_until(&mut lines, |frame| presence_of(frame, "lane02")).await;
         assert_eq!(
             last_said_of(&whole, "lane01")["fence"],
             "none",
@@ -19135,13 +19139,20 @@ mod tests {
         );
 
         says(&mut far, &[tern_declaring(Some(declares(true)))]).await;
-        let again = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
-        let told = last_said_of(&again, "lane01");
-        for field in ["fence", "step", "usage", "strip"] {
-            assert!(
-                told.get(field).is_none(),
-                "a sibling that works with none of them kept {field} of a session: {told}"
-            );
+        let turned_at = tokio::time::Instant::now();
+        let again = heard_until(&mut lines, |frame| presence_of(frame, "lane02")).await;
+        assert!(
+            tokio::time::Instant::now() < turned_at + paced::PACE,
+            "what the opening told whole stood at a sibling for a pace"
+        );
+        for lane in ["lane01", "lane02"] {
+            let told = last_said_of(&again, lane);
+            for field in ["fence", "step", "usage", "strip"] {
+                assert!(
+                    told.get(field).is_none(),
+                    "a sibling that works with none of them kept {field} of a session: {told}"
+                );
+            }
         }
     }
 
