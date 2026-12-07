@@ -145,9 +145,14 @@ fn this_machines_readme_says_the_mark_none_or_nothing_certain() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let none = format!("{:?}", readme_says_home(dir.path(), KESTRL));
     assert_eq!(none, "Ok(Unmarked)", "no README holds no mark");
+    // A path out of the store to a folder holding a README that does.
     write(dir.path(), "beside/README.md", marked);
-    let no_id = format!("{:?}", readme_says_home(dir.path(), "beside"));
-    assert_eq!(no_id, "Ok(Unmarked)", "nor does what is no quest's");
+    write(dir.path(), &format!("{KESTRL}/README.md"), plain);
+    let no_id = format!(
+        "{:?}",
+        readme_says_home(&dir.path().join(KESTRL), "../beside")
+    );
+    assert_eq!(no_id, "Ok(Unmarked)", "nor does what is no quest's id");
 }
 
 // A worker's README is weighed against the mark this machine's README
