@@ -91,11 +91,15 @@ fn said_once_ended(home: &Path, mut node: Serving) -> String {
         let _ = ending.send(node.wait().expect("it ends"));
     });
     let status = ended.recv_timeout(PATIENCE);
-    if status.is_err() {
+    let said = || fs::read_to_string(home.join("said")).unwrap_or_default();
+    // One that doesn't end in time is ended here, and what it said
+    // is shown: a red with no log said nothing of why (council
+    // 000175, F18).
+    let Ok(status) = status else {
         let _ = kill_process(pid, Signal::KILL);
-    }
-    let status = status.expect("the node ends");
-    let said = fs::read_to_string(home.join("said")).unwrap_or_default();
+        panic!("the node didn't end within {PATIENCE:?}: {}", said());
+    };
+    let said = said();
     assert!(status.success(), "the node ended {status}: {said}");
     said
 }
@@ -383,6 +387,93 @@ fn a_node_given_what_is_no_key_among_its_keys_starts_and_takes_no_mycelium() {
         assert!(
             !said.contains("takes a build of mycelium signed by"),
             "by its flag {by_flag}: and names no key it takes builds by: {said}"
+        );
+    }
+}
+
+// Council 000175 (F7): a node that reads keys beside a first key
+// says nothing of reading none, and (F9, F12) a first word that is
+// no key leaves it none whatever stands beside: the keys beside are
+// read, and what is no key among a node's keys narrows it to none.
+#[test]
+fn a_node_given_a_first_word_reads_the_keys_beside_it_and_says_no_line_of_reading_none() {
+    for (first, takes) in [("house-1:a2V5", true), ("stranger", false)] {
+        let home = home();
+        let home = home.path();
+        let mut node = mycelium(home, &["node", "--machine", "tern"]);
+        node.env("MYCELIUM_TAKE_KEY", first)
+            .env("MYCELIUM_TAKE_KEY_ALSO", "one-1:a2V5");
+        let (node, _watching) = served(home, &mut node);
+        // Asked only of the node that holds no key, which refuses
+        // before nix is asked anything (council 000178, F5).
+        if !takes {
+            let answered = take_answered(home);
+            assert!(
+                answered.contains("was given no key"),
+                "its first word {first:?}: it takes no mycelium: {answered}"
+            );
+        }
+        let said = said_once_ended(home, node);
+        assert!(
+            !said.contains("reads no key from"),
+            "its first word {first:?}: it says nothing of reading none: {said}"
+        );
+        assert_eq!(
+            said.contains("takes a build of mycelium signed by house-1 or one-1\n"),
+            takes,
+            "its first word {first:?}: and names its keys only where each is one: {said}"
+        );
+        assert_eq!(
+            said.contains("\"stranger\" is no key as nix writes one"),
+            !takes,
+            "its first word {first:?}: or says which word is none: {said}"
+        );
+    }
+}
+
+// Council 000178 (F4, F9, F14): the flag given, the unit's words of
+// a key are left unread, a first key of blanks among them, and
+// nothing is said of it: the node takes builds by the flag's key.
+#[test]
+fn a_node_given_its_key_by_flag_says_nothing_of_a_first_key_of_blanks() {
+    let home = home();
+    let home = home.path();
+    let mut node = mycelium(
+        home,
+        &["node", "--machine", "tern", "--take-key", "house-1:a2V5"],
+    );
+    node.env("MYCELIUM_TAKE_KEY", " \n");
+    let (node, _watching) = served(home, &mut node);
+    let said = said_once_ended(home, node);
+    assert!(
+        !said.contains("reads no key from"),
+        "nothing is said of a key it left unread: {said}"
+    );
+    assert!(
+        said.contains("mycelium: this node takes a build of mycelium signed by house-1\n"),
+        "and it takes builds by the flag's key: {said}"
+    );
+}
+
+// A unit keeps a machine out of takes by setting its first key to
+// nothing, or by setting none: that is meant, and nothing is said of
+// it, as nothing was.
+#[test]
+fn a_node_given_no_first_key_and_nothing_beside_says_nothing_of_keys() {
+    for first in [None, Some("")] {
+        let home = home();
+        let home = home.path();
+        let mut node = mycelium(home, &["node", "--machine", "tern"]);
+        node.env_remove("MYCELIUM_TAKE_KEY")
+            .env_remove("MYCELIUM_TAKE_KEY_ALSO");
+        if let Some(first) = first {
+            node.env("MYCELIUM_TAKE_KEY", first);
+        }
+        let (node, _watching) = served(home, &mut node);
+        let said = said_once_ended(home, node);
+        assert!(
+            !said.contains("reads no key from") && !said.contains("takes a build of mycelium"),
+            "its first key {first:?}: it says nothing of keys: {said}"
         );
     }
 }
