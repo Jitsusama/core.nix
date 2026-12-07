@@ -1454,9 +1454,10 @@ mod tests {
         carrying.abort();
     }
 
-    // The same councils: and a node hands a build it passes on to a
-    // link that says no newer word than that it carries takes, as a
-    // link process from before a take by name does.
+    // Councils 000186 (F6) and 000188 (F2, F10), 7 December 2026: a
+    // node hands a build it passes on to a link that says no newer
+    // word than that it carries takes, as a link process from before
+    // a take by name does.
     #[tokio::test]
     async fn a_node_hands_a_build_it_passes_on_to_a_link_from_before_a_take_by_name() {
         let asks = Asks::default();
@@ -1583,6 +1584,10 @@ mod tests {
             answered,
             Ok(Ok(Err(too_old.to_owned()))),
             "its asker is told why, and the link is written nothing"
+        );
+        assert!(
+            super::super::tests::protocol_says(too_old, &[("kestrel", "<machine>")]),
+            "and PROTOCOL.md says the refusal as the node does (council 000191, F6)"
         );
         // Any other take is handed to it as before.
         let taking = tokio::spawn({

@@ -54581,6 +54581,54 @@ mod tests {
         );
     }
 
+    // Council 000191 (F7): the word is asked of an end for a take by
+    // name alone. A plain take, as the machine that made a room asks
+    // of it, goes to an end that doesn't say the word, which the
+    // asking node's side held and the asking end's didn't.
+    #[tokio::test]
+    async fn a_plain_take_is_asked_of_an_end_that_doesnt_say_it_brakes() {
+        let mut older = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
+        (older.as_object_mut().expect("a hello's words")).remove("brakes");
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut lines, _far, asks) =
+            skiff_asking_tern_that_says(&dir.path().join("room"), older, Some(tern_a_worker()))
+                .await;
+        let take = crate::take::Take {
+            kind: crate::take::Kind::Mycelium,
+            path: a_build().into(),
+            onward: crate::take::Onward::No,
+            named: false,
+        };
+        let mut asking = std::pin::pin!(asks.take("tern", take));
+        let heard = tokio::select! {
+            biased;
+            heard = heard_until(&mut lines, |frame| matches!(frame, Frame::Take { .. })) => heard,
+            reply = &mut asking => panic!("tern was asked nothing: {reply:?}"),
+        };
+        let written = serde_json::to_value(heard.last().expect("a frame")).expect("it writes");
+        assert!(
+            written.get("Take").is_some() && written["Take"]["passed"] != json!(true),
+            "the take crosses as a plain one: {written}"
+        );
+    }
+
+    /// Whether PROTOCOL.md says `sentence`, a refusal as the code
+    /// words it, once each machine `names` gives reads as the
+    /// document writes it. The document wraps its lines, so a run
+    /// of spaces of any kind counts as one.
+    pub(super) fn protocol_says(sentence: &str, names: &[(&str, &str)]) -> bool {
+        let written = include_str!("../../PROTOCOL.md")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ");
+        let sentence = names
+            .iter()
+            .fold(sentence.to_owned(), |said, (name, as_written)| {
+                said.replace(name, as_written)
+            });
+        written.contains(&format!("`{sentence}`"))
+    }
+
     // HBZALA 413ef2a9, on council 000177 (F21), 7 December 2026: an
     // end from before the hold of a take that names its machine
     // hands one heard ahead of its asker's facts to its node as a
@@ -54613,6 +54661,10 @@ mod tests {
         assert!(
             matches!(&heard, Ok(Err(why)) if why == too_old),
             "an end that doesn't say it holds a take by name is asked none: {heard:?}"
+        );
+        assert!(
+            protocol_says(too_old, &[("tern", "MACHINE"), ("skiff", "HERE")]),
+            "and PROTOCOL.md says the refusal as the end does (council 000191, F6)"
         );
         assert!(
             !asked_a_take_before_it_answered(&mut lines, &mut far).await,
