@@ -8,7 +8,7 @@ use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
 use serde_json::Value;
-use terminal_kit::Failure;
+use terminal_kit::{Exit, Failure};
 
 use crate::cells::{self, Asks, Cell};
 use crate::node::{self, Node};
@@ -26,7 +26,8 @@ impl Reach {
     ///
     /// # Errors
     ///
-    /// The node isn't answering, or holds no such session.
+    /// The node isn't answering, refused to say the session, or holds
+    /// no such session.
     pub fn session(&self, cell: &Cell) -> Result<Value, Failure> {
         node::session(&self.node, &cell.session)
     }
@@ -38,11 +39,41 @@ impl Reach {
     /// The node isn't answering, or the cell has nothing to join
     /// (`cells::joining`).
     pub fn words(&self, cell: &Cell) -> Result<Vec<String>, Failure> {
-        let asks = Asks {
+        cells::joining(&self.session(cell)?, self.asks(), cell)
+    }
+
+    /// How a join asks this node.
+    fn asks(&self) -> Asks<'_> {
+        Asks {
             realm: self.node.realm.as_deref(),
             socket: self.socket.as_deref(),
-        };
-        cells::joining(&self.session(cell)?, asks, cell)
+        }
+    }
+
+    /// The words that join a cell, or why this cell has none, for one
+    /// of several asked in a row: a node that isn't answering is told
+    /// apart from a cell that can't be joined, since the first is as
+    /// true of every cell after it and each would wait as long to hear
+    /// it. A node that answers it won't say this cell's session has
+    /// answered, and said nothing of the next, so that is this cell's.
+    ///
+    /// # Errors
+    ///
+    /// The node isn't answering: nothing listens, or it says nothing
+    /// in time, or hangs up, or says what can't be read.
+    pub fn joins(&self, cell: &Cell) -> Result<Result<Vec<String>, Failure>, Failure> {
+        let answered = told_apart(self.session(cell))?;
+        Ok(answered.and_then(|session| cells::joining(&session, self.asks(), cell)))
+    }
+}
+
+/// What the node said of a session, with a node that didn't answer told
+/// apart from one that answered: that it holds no such session, or
+/// that it won't say this one.
+fn told_apart(session: Result<Value, Failure>) -> Result<Result<Value, Failure>, Failure> {
+    match session {
+        Err(silent) if silent.exit == Exit::Unavailable => Err(silent),
+        answered => Ok(answered),
     }
 }
 
@@ -123,6 +154,33 @@ mod tests {
             session: format!("id-{address}"),
             standing: Standing::Quiet,
         }
+    }
+
+    #[test]
+    fn a_node_that_didn_t_answer_is_told_apart_from_a_session_it_doesn_t_hold() {
+        let silent = Failure::new(Exit::Unavailable, "the node isn't answering");
+        let told = told_apart(Err(silent)).map(|_| ());
+        assert_eq!(
+            told.map_err(|silent| silent.exit),
+            Err(Exit::Unavailable),
+            "a node that didn't answer was taken for an answer"
+        );
+        let unheld = Failure::new(Exit::NotFound, "the node holds no session for that cell");
+        let told = told_apart(Err(unheld)).map_err(|silent| silent.exit);
+        assert_eq!(
+            told.map(|answered| answered.map_err(|unheld| unheld.exit)),
+            Ok(Err(Exit::NotFound)),
+            "a session the node doesn't hold was taken for its silence"
+        );
+        let unsaid = Failure::new(Exit::Refused, "the node refused to say session s1");
+        let told = told_apart(Err(unsaid)).map_err(|silent| silent.exit);
+        assert_eq!(
+            told.map(|answered| answered.map_err(|unsaid| unsaid.exit)),
+            Ok(Err(Exit::Refused)),
+            "a session the node wouldn't say was taken for its silence"
+        );
+        let held = told_apart(Ok(Value::Null)).map_err(|silent| silent.exit);
+        assert_eq!(held.map(|answered| answered.is_ok()), Ok(true));
     }
 
     #[test]

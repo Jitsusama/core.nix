@@ -363,7 +363,15 @@ or launchd, and [`home.nix`][2] the account's.
   disk too full to rename deletes in place. Each step is in the journal,
   stamped when it was done rather than when its pass began, since a pass
   can run for hours, and a guard starting after a crash empties what was
-  begun. `disk-guard
+  begun. A path that isn't UTF-8, as a folder unpacked from an old
+  archive is named, is journalled as text with U+FFFD where it isn't,
+  as every reader shows it, and its bytes exactly beside it under the
+  key and `_raw` (`path_raw`, `root_raw`, `target_raw`). The guard
+  reads a begin's and an action's again to find what it began; the
+  others are for a person reading the journal. The status file lists
+  it as the text alone. Serde refuses such a path, and the journal's
+  line panicked on it, stopping the guard at every pass that came to
+  it. `disk-guard
   journal` shows the account's guard and the machine's together, by time,
   each line saying whose: the machine's guard owns the store and what lies
   outside every home, so the account's alone never said where most of a
@@ -379,8 +387,9 @@ or launchd, and [`home.nix`][2] the account's.
   its own, a command, a Nix delete or an ask of the system daemon, isn't
   counted, nor are the git commands a survey runs. A read is what a walk
   pulled from the disk past the cache, so walks running at once split
-  one cost by which came first. The two walks no pass takes, measuring
-  what holds the disks and marking the builds, each journal a `walk`
+  one cost by which came first. The walks no pass takes, measuring what
+  holds the disks, marking the builds, and a survey for a clear,
+  producers or an ended tree that ran no pass, each journal a `walk`
   line saying which, its seconds and what it read, though marks that
   walked no root journal none; the machine guard's listing of the
   store's garbage and its dedupe of the store read too, and journal no
@@ -392,9 +401,29 @@ or launchd, and [`home.nix`][2] the account's.
   minutes, and nothing said it was at work until it ended. It's sorted
   by its step's time, as its pass line is, and its `began` says when it
   truly began, as `disk-guard journal` does. One with no pass line after
-  it was cut short, or its disk needed no pass once surveyed. Reading
-  what producers watch comes before any start, so a step held there
-  journals nothing.
+  it was cut short, its survey failed (the keeps unreadable, or
+  `/proc/stat` or the processes not read), or its disk needed no pass
+  once surveyed. A survey for a clear, producers or an ended tree whose
+  start has no pass line after it, its disk offering nothing or running
+  no pass, journals its walk at its step's time, after its start, so a
+  start with neither there was cut short, its survey failed, or the
+  walk's write failed on a full disk. One that told no start, its
+  folders on no disk watched, journals no walk either. A survey whose
+  start is on one disk and whose pass ran on another journals both, and
+  the pass's `surveyed` and `survey_read` are the walk's own seconds
+  and read again, not a second walk. A producer its news didn't run,
+  offered nothing with its folder gone, no folder or kept, or offered a
+  run its pass can't take, as one with no `every` run from a filling
+  band is on a pass planned as healthy upkeep, keeps what it heard but
+  is heard again only an hour on, as after a run, which the guard's log
+  says once, naming its path and why; else each minute's look would
+  survey it again for nothing. So it's heard again an hour on and runs
+  then if its pass can take it, or else on a whole survey's pass once
+  its disk fills, and a run by any pass ends the rest. A pass that
+  stopped, gave way or failed rests none, nor does an offer on a disk
+  not yet watched, since either may have left one untried that the
+  next minute runs. Reading what producers watch comes before any
+  start, so a step held there journals nothing.
   Judged reads beside the line's end: a pass
   that ended `exhausted` having judged none had nothing due, and one that
   judged some and freed nothing kept or failed all it judged, which its

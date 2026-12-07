@@ -186,10 +186,13 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
 ///
 /// # Errors
 ///
-/// Unavailable, 69, where the node doesn't answer in time; not found,
-/// 66, where it holds no such session.
+/// Unavailable, 69, where the node doesn't answer in time; refused,
+/// 77, where it answers that it won't say this session, which says
+/// nothing of any other; not found, 66, where it holds no such session.
 pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
-    let asked = || -> io::Result<Option<Value>> {
+    // What the node answered: the session's record where it holds one,
+    // or its own words where it refused to say.
+    let asked = || -> io::Result<Result<Option<Value>, Value>> {
         let mut stream = UnixStream::connect(&node.socket)?;
         stream.set_read_timeout(Some(ASKING))?;
         let hello = json!({"id": 1, "ask": "hello"});
@@ -201,11 +204,9 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
             };
             if answer.get("id") == Some(&json!(2)) {
                 if let Some(refused) = answer.get("error") {
-                    return Err(io::Error::other(format!(
-                        "it refused to say the session: {refused}"
-                    )));
+                    return Ok(Err(refused.clone()));
                 }
-                return Ok(answer["records"].get(0).cloned());
+                return Ok(Ok(answer["records"].get(0).cloned()));
             }
         }
         Err(io::Error::new(
@@ -215,6 +216,14 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
     };
     asked()
         .map_err(|why| unavailable(node, &why))?
+        .map_err(|refused| {
+            Failure::new(
+                Exit::Refused,
+                format!("the node refused to say session {id}"),
+            )
+            .because(format!("it answered: {refused}"))
+            .try_this("mycelium sessions")
+        })?
         .ok_or_else(|| {
             Failure::new(Exit::NotFound, "the node holds no session for that cell")
                 .because(format!("it answered nothing for session {id}"))

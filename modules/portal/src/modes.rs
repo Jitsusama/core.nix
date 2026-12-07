@@ -57,6 +57,9 @@ pub enum Step {
     First,
     /// By rows, on where it's more than none.
     By(i32),
+    /// To the cell the window shows, as a finder that floats as the
+    /// window opens starts on the cell it floats over.
+    Shown,
 }
 
 /// How far the cell's screen moves through what scrolled off its top.
@@ -390,6 +393,14 @@ impl Modes {
     pub fn answered(&mut self, now: Instant) {
         let last = self.asked.map_or(now, |(_, last, _)| last);
         self.unseen = Some(last.max(now));
+    }
+
+    /// Notes that the window opened on a cell Joel didn't name: what he
+    /// typed as it started was meant for no cell he had read, so it's
+    /// nobody's as what's typed ahead of the node's answer is, to its
+    /// end.
+    pub fn opened_unnamed(&mut self, now: Instant) {
+        self.ahead = Some(now);
     }
 
     /// Keeps the keys with the window as a cell it asked for is shown,

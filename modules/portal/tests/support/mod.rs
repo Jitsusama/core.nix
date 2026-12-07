@@ -1,6 +1,7 @@
 //! A node standing in for the tests: it answers the hello, a watch of
 //! cells with the records it holds when asked and then each change
-//! handed to it, and a get with the session it was given.
+//! handed to it, and a get with the session it was given, or with why
+//! not where that session's record says it's refused.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -76,7 +77,12 @@ fn answer(
                     .into_iter()
                     .filter(|session| session.get("key").is_none_or(|key| asked.contains(key)))
                     .collect();
-                json!({"id": id, "records": held})
+                // A session it was told to refuse is answered with
+                // why, as a node answers what it won't say.
+                match held.iter().find_map(|session| session.get("refused")) {
+                    Some(why) => json!({"id": id, "error": why}),
+                    None => json!({"id": id, "records": held}),
+                }
             }
             _ => json!({"id": id, "error": "not here"}),
         };
