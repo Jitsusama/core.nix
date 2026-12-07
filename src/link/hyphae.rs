@@ -68,7 +68,8 @@ use crate::forage;
 use crate::node::document::kept_home;
 use crate::share::exchange::Places;
 use crate::share::ledger::{Ledger, Ledgers, is_quest};
-use crate::wire::{AskedBy, Document, Kept, Reply, Request, Response, View};
+use crate::wire::{AskedBy, Reply, Request, Response, View};
+use crosses::crossing;
 
 /// How many quests a link answers at once. A turn is held from the ask
 /// until the answer's line is written ([`Answering::crossed`]), or
@@ -447,26 +448,10 @@ fn answered(
 ) -> (Reply, Went) {
     let Between { here, other } = between;
     match read {
-        // No mark was asked whether the end reaches the quest a view
-        // is asked of, so only a view crosses for one: never a
-        // document's words, nor a record alone or beside why a
-        // document is kept, which is how a node from before the view
-        // answers its word of a quest kept home, naming its documents.
-        // No second ask mends a node's build, so none is asked for.
-        Ok(Ok(Ok(Ok(Response::Hypha(hypha)))))
-            if viewed && !matches!(hypha.document, Some(Document::Open(_))) =>
-        {
-            (
-                Err(format!(
-                    "{here}'s node gave no view of the quest, as one of a build from before \
-                     the view gives none"
-                )),
-                Went::Gone("what it said is no view of a quest".to_owned()),
-            )
-        }
-        Ok(Ok(Ok(Ok(response @ Response::Hypha(_))))) => match written(response) {
+        // What the node answered crosses only as a link lets it.
+        Ok(Ok(Ok(Ok(response @ Response::Hypha(_))))) => match crossing(here, response, viewed) {
             Ok(response) => (Ok(response), Went::Answered),
-            Err(why) => (Err(why), Went::Long),
+            Err((why, went)) => (Err(why), went),
         },
         // Only a quest's answer crosses, and only one keeps a turn
         // until the link writes it.
@@ -509,29 +494,6 @@ fn unreached(here: &str, other: &str) -> String {
          for a share of it"
     )
 }
-
-/// The node's `response` as a link writes it: one written past
-/// [`MOST_WRITTEN`] keeps its document, as one too long, and one past
-/// it still is refused.
-fn written(response: Response) -> Result<Response, String> {
-    let fits = |response: &Response| {
-        serde_json::to_vec(response).is_ok_and(|line| line.len() <= MOST_WRITTEN)
-    };
-    match response {
-        response if fits(&response) => Ok(response),
-        Response::Hypha(mut hypha) if hypha.document.is_some() => {
-            hypha.document = Some(Document::Kept(Kept::Long));
-            Some(Response::Hypha(hypha))
-                .filter(fits)
-                .ok_or_else(|| LONG.to_owned())
-        }
-        _ => Err(LONG.to_owned()),
-    }
-}
-
-/// What an answer too long to cross, even with its document kept, is
-/// refused with.
-const LONG: &str = "the quest's record is past what a link answers in one line";
 
 /// By which of this machine's records an end reaches a quest.
 #[derive(Clone, Copy)]
@@ -796,5 +758,6 @@ fn wrote_readme(ledger: &Ledger) -> bool {
     (ledger.written.values()).any(|written| written.contains_key("README.md"))
 }
 
+mod crosses;
 #[cfg(test)]
 mod tests;
