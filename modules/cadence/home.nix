@@ -381,8 +381,11 @@ in
         The file its keeper writes the counts of open work into: the plan
         items, and the person's asks, left open on quests no live session
         carries. The hourly card shows each as a line it never judges,
-        and says the counts unread when the file is missing, torn or more
-        than two hours old. Left unset, the card shows neither. Only
+        and a third saying whether the counts were read. When the file
+        is missing, torn, more than two hours old or names no count of
+        open work, the third is past its target and asks its owner, the
+        orchestrator unless an owner line for `hour:open-work-unread`
+        names another. Left unset, the card shows none of them. Only
         letters, digits and `._/+-` are taken, since the unit's line is
         read by systemd, which gives other marks a meaning.
       '';

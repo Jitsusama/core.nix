@@ -12,8 +12,10 @@
 //!   A failure a quarantine excused is `passed` for blame and `excused`
 //!   too; lines before 19 November lack `excused`, and there a `passed`
 //!   with a `code` other than 0 says the same.
-//! - `hold.json`: while a merge broke a test and its revert isn't on main,
-//!   the bad commit and the revert, which a switch reads to stay put.
+//! - `hold.json`: while a merge broke a test that hasn't passed at a head
+//!   of main since, the test and the bad commit, which a switch reads to
+//!   stay put; a hold on another test that it took the place of is kept
+//!   behind it.
 //! - `unsettled.json`: a held test whose search couldn't tell which merge
 //!   broke it, kept like a hold but leaving switches alone.
 //! - `already-runs.json`: a hold whose bad merge the machine already runs,
@@ -50,6 +52,7 @@ use serde_json::{Value, json};
 
 use journal::{Lines, names, sought};
 
+mod holds;
 mod journal;
 
 /// The net's state folder and what it holds.
@@ -514,13 +517,19 @@ impl State {
     pub fn find(&self, finding: &Value) -> Result<PathBuf, String> {
         let commit = finding["commit"].as_str().unwrap_or_default();
         let check = finding["test"].as_str().unwrap_or("net");
-        if let Some(kept) = self.kept(finding["kind"].as_str().unwrap_or_default(), check, commit) {
+        let kind = finding["kind"].as_str().unwrap_or_default();
+        if let Some(kept) = self.kept(kind, check, commit) {
             return Ok(kept);
         }
-        let path =
-            self.root
-                .join("findings")
-                .join(format!("{}-{}-{check}.json", now(), short(commit)));
+        let findings = self.root.join("findings");
+        let named = format!("{}-{}-{check}", now(), short(commit));
+        let mut path = findings.join(format!("{named}.json"));
+        // Two kinds for one test at one commit in one second, as a hold
+        // cleared for a test that then fails in quarantine, would write
+        // over each other, so the second is named for its kind too.
+        if path.exists() {
+            path = findings.join(format!("{named}-{kind}.json"));
+        }
         write_json(&path, finding)?;
         Ok(path)
     }

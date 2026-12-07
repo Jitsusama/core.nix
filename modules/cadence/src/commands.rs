@@ -366,6 +366,36 @@ mod tests {
     }
 
     #[test]
+    fn an_hours_unit_words_are_read_as_they_mean() {
+        let words = |unit: &[&str]| -> std::vec::IntoIter<String> {
+            let owned: Vec<String> = unit[1..].iter().map(|word| (*word).to_owned()).collect();
+            owned.into_iter()
+        };
+        let Ok(asked) = crate::hour::asking(words(UNITS[3])) else {
+            panic!("the hour's unit words were refused");
+        };
+        assert_eq!(
+            asked,
+            crate::hour::Asked {
+                to: Some("O".to_owned()),
+                checkouts: vec!["mycelium=/src/mycelium".to_owned()],
+                realms: vec!["work".to_owned()],
+                owning: vec![("hour:apps:".to_owned(), "A".to_owned())],
+                open_work: Some("/kept/open-work-counts.json".to_owned()),
+            },
+            "a word the hour's unit passes was read as another, or dropped"
+        );
+        // A flag with no value, or one it doesn't take, ends the hour
+        // before any card, so each is refused by the parse alone.
+        for wrong in [&["hour", "--open-work"][..], &["hour", "--sideways", "x"]] {
+            assert!(
+                crate::hour::asking(words(wrong)).is_err(),
+                "{wrong:?} was taken"
+            );
+        }
+    }
+
+    #[test]
     fn a_command_asked_wrongly_ends_64_naming_its_help() {
         for (words, named) in [
             (&[][..], "cadence --help"),

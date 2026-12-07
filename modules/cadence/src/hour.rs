@@ -89,6 +89,42 @@ const CORE_HELD: &str = "integration/core-held.json";
 /// its measures and the notes on their targets come from the one file.
 const CODE_HEALTH: &str = "code-health/hour.json";
 
+/// What `cadence hour` was asked, by its words.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Asked {
+    pub to: Option<String>,
+    pub checkouts: Vec<String>,
+    pub realms: Vec<String>,
+    pub owning: Vec<(String, String)>,
+    pub open_work: Option<String>,
+}
+
+/// Reads what `cadence hour` was asked, apart from running it, so the
+/// words its unit passes are held to what each means: with the parse
+/// inside the run, a flag the unit passed and the hour didn't take ended
+/// the hour before any card, and no test read the words.
+pub fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, Failure> {
+    let mut asked = Asked::default();
+    while let Some(flag) = args.next() {
+        match (flag.as_str(), args.next()) {
+            ("--to", Some(address)) => asked.to = Some(address),
+            ("--checkout", Some(named)) if named.contains('=') => asked.checkouts.push(named),
+            ("--realm", Some(realm)) => asked.realms.push(realm),
+            ("--owner", Some(line)) if line.contains('=') => {
+                asked.owning.extend(measures::owner_line(&line));
+            }
+            ("--open-work", Some(path)) => asked.open_work = Some(path),
+            _ => {
+                return Err(wrongly(
+                    "hour",
+                    format!("{flag} isn't a flag it takes, or has no value"),
+                ));
+            }
+        }
+    }
+    Ok(asked)
+}
+
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...
 /// [--owner PREFIX=ADDRESS]... [--open-work PATH]`:
 /// prints the hour's card and, given the orchestrator's address, keeps it
@@ -107,35 +143,14 @@ const CODE_HEALTH: &str = "code-health/hour.json";
 /// file `--open-work` names holds its keeper's counts of open work and
 /// of Joel's asks that no live session carries, shown and never judged;
 /// an hour handed none shows neither.
-pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), Failure> {
-    let mut to = None;
-    let mut checkouts = Vec::new();
-    let mut realms = Vec::new();
-    let mut owning = Vec::new();
-    let mut open_work = None;
-    while let Some(flag) = args.next() {
-        match (flag.as_str(), args.next()) {
-            ("--to", Some(address)) => to = Some(address),
-            ("--checkout", Some(named)) if named.contains('=') => checkouts.push(named),
-            ("--realm", Some(realm)) => realms.push(realm),
-            ("--owner", Some(line)) if line.contains('=') => {
-                owning.extend(measures::owner_line(&line));
-            }
-            ("--open-work", Some(path)) => open_work = Some(path),
-            _ => {
-                return Err(wrongly(
-                    "hour",
-                    format!("{flag} isn't a flag it takes, or has no value"),
-                ));
-            }
-        }
-    }
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
+    let asked = asking(args)?;
     hour(
-        to.as_deref(),
-        &checkouts,
-        &realms,
-        &owning,
-        open_work.as_deref(),
+        asked.to.as_deref(),
+        &asked.checkouts,
+        &asked.realms,
+        &asked.owning,
+        asked.open_work.as_deref(),
     )
     .map_err(failed)
 }
@@ -297,7 +312,7 @@ fn hour(
     // counted though no realm is named to lay each to a cell.
     let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
     let heavy_through = heavy_runs(&mut measures, &outcomes, &sessions, kept.heavy_through, to);
-    read_apart(&mut measures, &state_home, open_work, now);
+    read_apart(&mut measures, &state_home, open_work, now, now_ms() / 1000);
     // Once every measure is read, a miss whose check names one stays open
     // until it judges, so Joel isn't told it's fixed before it is; one
     // the last hour judged gone stays so.
@@ -545,12 +560,21 @@ impl Outcomes {
 /// though no realm is named: the landings that gave Joel nothing to see,
 /// and the counts of what was left open with nobody on it, another
 /// session's read kept in the file `open_work` names, shown and judged
-/// by its keeper.
-fn read_apart(measures: &mut Vec<Measure>, state_home: &Path, open_work: Option<&str>, now: i64) {
+/// by its keeper. The landings are counted to `now`, the hour's start,
+/// and the counts' date is held to `read_at`, the clock at this read:
+/// an hour slowed past a minute read a sweep written since it began as
+/// dated ahead.
+fn read_apart(
+    measures: &mut Vec<Measure>,
+    state_home: &Path,
+    open_work: Option<&str>,
+    now: i64,
+    read_at: i64,
+) {
     landings_to_see(measures, state_home, now);
     measures.extend(measures::uncarried::read(
         open_work,
-        now,
+        read_at,
         measures::ORCHESTRATOR,
     ));
 }
@@ -2665,6 +2689,43 @@ mod tests {
             ),
             [owed("merge-to-on", 40.0, NET_RULES), unjudged()],
             "a switch hours after a hold's lift was charged to the hold, or the hold forgotten"
+        );
+    }
+
+    /// A slow hour reads the counts minutes after it began, so a sweep
+    /// written meanwhile is dated ahead of the hour's start, not of the
+    /// read.
+    #[test]
+    fn the_open_work_counts_are_dated_against_their_read_not_the_hours_start() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let counts = scratch.path().join("open-work-counts.json");
+        // The hour began on 7 December 2026 at 01:00 UTC; the sweep wrote
+        // at 01:05, and the hour read it at 01:10.
+        let began = 1_796_605_200;
+        fs::write(
+            &counts,
+            r#"{"at": "2026-12-07T01:05:00Z", "open_work_no_live_owner": {"count": 3}}"#,
+        )
+        .expect("the counts");
+        let unread = |read_at: i64| {
+            let mut measures = Vec::new();
+            read_apart(
+                &mut measures,
+                scratch.path(),
+                counts.to_str(),
+                began,
+                read_at,
+            );
+            measures
+                .iter()
+                .find(|m| m.key == measures::uncarried::UNREAD)
+                .map(|m| m.past().is_some())
+        };
+        assert_eq!(
+            [unread(began + 600), unread(began)],
+            [Some(false), Some(true)],
+            "a sweep written while the hour ran read as dated ahead, or the path named \
+             made no line saying whether its counts were read"
         );
     }
 }

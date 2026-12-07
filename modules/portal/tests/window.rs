@@ -328,8 +328,9 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         .say
         .send(json!({"changed": [{"key": "cell:MIRROR", "standing": "needs-you"}]}))
         .expect("the stand-in hears");
+    // The whole line: nothing of the cell shown is said beside it.
     running.until("a cell elsewhere needing him, and the key to it", |rows| {
-        rows[23].ends_with("\u{25cf} 1 needs you \u{b7} Alt+n next")
+        rows[23].trim_start() == "\u{25cf} 1 needs you \u{b7} Alt+n next"
     });
 
     // Escape is the cell's, which says it back as a terminal draws it;
@@ -366,6 +367,39 @@ fn it_opens_a_cell_the_full_width_over_its_one_line_and_closes_by_colon_q() {
         "the terminal was left raw: {:#?}",
         running.rows()
     );
+}
+
+#[test]
+fn alt_n_as_a_terminal_sends_it_opens_the_next_cell_that_needs_him_and_types_into_none() {
+    let cells = json!([
+        cell("GATE01", "π - Gate on a Room - core.nix", "moving"),
+        cell("MIRROR", "π - The Mirror Builds - world", "needs-you"),
+    ]);
+    let sessions = json!([
+        {"key": "session:id-GATE01", "held": "h1", "here": true,
+            "attach": ["sh", "-c", "echo the gate; cat"]},
+        {"key": "session:id-MIRROR", "held": "h2", "here": true,
+            "attach": ["sh", "-c", "echo the mirror; cat"]},
+    ]);
+    let running = asked(&["gate", "room"], cells, sessions, None);
+    running.until("the gate at rest, and the key to the mirror", |rows| {
+        rows[0] == "the gate" && rows[23].trim_start() == "\u{25cf} 1 needs you \u{b7} Alt+n next"
+    });
+    // The chord as the terminal sends it in the modes the portal
+    // asked for, read back by the portal's own reader of its keys.
+    running.press(KeyCode::Char('n'), KeyModifiers::ALT);
+    let rows = running.until("the mirror, the keys the window's", |rows| {
+        rows[0] == "the mirror" && rows[23].starts_with(" NOR ")
+    });
+    assert_eq!(rows[1], "", "the chord was typed into the cell it opened");
+    // Given the keys, the mirror hears what's typed and nothing from
+    // before: its terminal says each line back, and so does `cat`.
+    running.press(KeyCode::Char('i'), KeyModifiers::NONE);
+    running.type_in("read");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("what was typed once it had the keys, and no more", |rows| {
+        rows[1] == "read" && rows[2] == "read"
+    });
 }
 
 /// Whether what the terminal said is that it was titled so.
@@ -549,9 +583,10 @@ fn with_no_cell_named_it_opens_the_first_that_needs_him_and_joins_with_the_keys_
     // The room long gone needs him too and is listed first, but has
     // nothing to join, so the window opens on the next that does.
     // The line says where it stands among those that do, the room long
-    // gone before it, and the key that opens the next.
+    // gone before it, and names no key to the next: the one other
+    // that needs him is the one that couldn't be joined.
     let rows = running.until("the cell that needs him", |rows| {
-        rows[0] == "the mirror" && rows[23].ends_with("2 of 2 need you \u{b7} Alt+n next")
+        rows[0] == "the mirror" && rows[23].trim_start() == "\u{25cf} 2 of 2 need you"
     });
     assert!(
         !rows
@@ -635,7 +670,9 @@ fn held_until_return(running: &Running, said: &str) -> Option<i32> {
     assert!(!running.given_back(), "the portal went, its window held");
     // Return closes it once it is read half a second after anything
     // else typed, which a busy host can keep the first from being, so
-    // it is pressed, with as long between, until one is heard.
+    // it is pressed again, with as long between. Three is all a slow
+    // start explains: a hold that loses keys must not pass by the
+    // one in many it happens to hear.
     let mut pressed = 0;
     loop {
         running.press(KeyCode::Enter, KeyModifiers::NONE);
@@ -644,7 +681,7 @@ fn held_until_return(running: &Running, said: &str) -> Option<i32> {
         }
         pressed += 1;
         assert!(
-            pressed < 20,
+            pressed < 3,
             "a held end wasn't closed by Return: {:#?}",
             running.rows()
         );
@@ -867,5 +904,11 @@ fn it_refuses_a_line_it_can_t_open_a_window_for() {
         let (code, said) = typed_blind(words);
         assert_eq!(code, Some(64), "{words:?} ended otherwise: {said}");
         assert!(said.contains(why), "{words:?} said: {said}");
+        // It ends before anything is held, wherever this runs: the
+        // words of a hold reach no line that isn't a terminal.
+        assert!(
+            !said.contains("Return closes"),
+            "{words:?} held its end with no terminal: {said}"
+        );
     }
 }

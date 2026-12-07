@@ -8,11 +8,13 @@
 //! once or the count `MERGE_NET_AT_ONCE` says in its environment, as bulk
 //! where nix-offload takes it, so sessions' runs go first. A
 //! test that fails twice at a commit fails for real: the net finds which
-//! merge broke it, holds switching on it (`hold.json`), reverts it through
-//! a PR merged on its own checks, and writes a finding for its owner. A
-//! held test runs first at each new head, and its pass lifts the hold. One
-//! that fails and then passes goes on the quarantine list (a file for
-//! each test, `quarantine.rs`) instead, and nothing is reverted for it. It starts
+//! merge broke it, holds switching on it (`hold.json`) and writes a
+//! finding for its owner, naming every pull request merged since the last
+//! green head: whoever merged it fixes it forward or reverts it, and the
+//! net reverts nothing. A held test runs first at each new head, and its
+//! pass lifts the hold and writes that it is mended. One that fails and
+//! then passes goes on the quarantine list (a file for each test,
+//! `quarantine.rs`) instead, and no merge is held for it. It starts
 //! nothing while the machine is held or paused (`holds.rs`, `state.rs`).
 //! `watch.rs` says what a round does and what the quick look beside it runs
 //! every five minutes, `watch/settling.rs` how what they found settles
@@ -44,8 +46,8 @@
 //!
 //! `merge-net status` says where the net is.
 //!
-//! `watch --branch` follows another branch than main, and lands its reverts
-//! there, to prove the net on a throwaway branch; `MERGE_NET_STATE` then
+//! `watch --branch` follows another branch than main, and lands what it
+//! lists as quarantined there, to prove the net on a throwaway branch; `MERGE_NET_STATE` then
 //! names a state folder of its own, so its hold stops no switch.
 //!
 //! `watch --follow PATH` names the installed merge-net: once that is

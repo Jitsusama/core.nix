@@ -112,6 +112,7 @@
     "Told.js"
   ];
   "TalkThread.js" = [ "TalkLine.js" ];
+  "TalkThread.qml" = [ "TalkThread.js" ];
   "Taken.qml" = [ "Fuzzy.js" ];
   "Trials.qml" = [
     "launcher/DrawerSaid.js"
