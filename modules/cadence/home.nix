@@ -523,6 +523,20 @@ in
           none.
         '';
       };
+      merges = lib.mkOption {
+        type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9._/+-]+");
+        default = null;
+        example = "/home/me/.local/state/merge-asks/merge-asks.tsv";
+        description = ''
+          A table a reader of your own lays of the newest merge request
+          of each of the lead's open changes, with a stamp beside it as
+          the copies have (src/fan_out/merges.rs names its columns). A
+          request standing forty minutes with nothing left to approve,
+          or refused and left thirty with no new head, is said to the
+          hub the heads' record names for its change, else to the
+          keeper of `merges`. Null reads none.
+        '';
+      };
       keepers = lib.mkOption {
         type = lib.types.attrsOf lib.types.str;
         default = { };
@@ -530,12 +544,13 @@ in
           bookings = "GHI789";
         };
         description = ''
-          The mesh address of the session that keeps each copied record,
-          by the record's name (`bookings`, `heads` or `shares`), which
-          a line names as the one to ask. A keeper also hears of a row
+          The mesh address of the session that keeps each record, by
+          the record's name (`bookings`, `heads`, `shares` or `merges`),
+          which a line names as the one to ask. A keeper also hears of a row
           whose own session is none under the lead: a booking's asker,
           or the hub of a head handed to a reader. With no keeper of
-          the heads named, such a head is said to no one.
+          the heads named, such a head is said to no one, as is a merge
+          request with no hub and no keeper of `merges`.
         '';
       };
     };
@@ -972,6 +987,10 @@ in
           ++ lib.optionals (cfg.fanOut.copies != null) [
             "--copies"
             cfg.fanOut.copies
+          ]
+          ++ lib.optionals (cfg.fanOut.merges != null) [
+            "--merges"
+            cfg.fanOut.merges
           ]
           ++ lib.concatLists (
             lib.mapAttrsToList (record: address: [

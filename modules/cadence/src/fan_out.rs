@@ -18,7 +18,9 @@
 //!   unanswered, from the node (waits.rs);
 //! - three records kept on rooms and copied here by the rooms' owner:
 //!   the bookings of shared machines, the heads handed to a reader, and
-//!   the changes that share files (copies.rs).
+//!   the changes that share files (copies.rs);
+//! - the merge requests of the lead's changes, from a table a reader
+//!   on this machine lays (merges.rs).
 //!
 //! A line goes to the session that leads the one slowed, and to the
 //! lead of them all only where one thing costs three or more: that
@@ -33,7 +35,9 @@
 //! A line is told only to the lead or a session under it, to the
 //! rooms' owner, or to a record's keeper as the settings name one: the
 //! copied records are written on rooms by whoever keeps them, and a
-//! name in one is no reason to tell it. Where every line of a read
+//! name in one is no reason to tell it. The merge requests' table
+//! names no session, so each goes by the hub the heads' record names
+//! for its change. Where every line of a read
 //! goes unsent, what was said stays as it was before that read, so
 //! each is due again at the next: the mesh's folder takes all or none.
 //!
@@ -55,6 +59,7 @@ use crate::{KEEPER, command, failed, folders, message, now_ms, wrongly};
 
 mod copies;
 mod led;
+mod merges;
 mod rooms;
 mod seats;
 #[cfg(test)]
@@ -99,8 +104,8 @@ pub struct Who {
     pub lead: String,
     /// The session that keeps the rooms and the queue of seats.
     pub rooms_owner: String,
-    /// Who keeps each record copied from a room, by the record's name:
-    /// `bookings`, `heads` or `shares`.
+    /// Who keeps each record, by the record's name: `bookings`,
+    /// `heads` or `shares`, copied from a room, or `merges`.
     pub keepers: BTreeMap<String, String>,
     /// The machines that are no room, which the signal passes over.
     pub no_room: Vec<String>,
@@ -162,6 +167,11 @@ pub struct State {
     readers: BTreeMap<String, Value>,
     #[serde(default)]
     shares: BTreeMap<String, Value>,
+    #[serde(default)]
+    merges: BTreeMap<String, Value>,
+    /// When the queue's own slowness was said, while its spell lasts.
+    #[serde(default)]
+    queue_stood: Option<Value>,
 }
 
 /// What `cadence fan-out` was asked.
@@ -171,6 +181,7 @@ struct Asked {
     realm: Option<String>,
     seats: Option<PathBuf>,
     copies: Option<PathBuf>,
+    merges: Option<PathBuf>,
     show: bool,
 }
 
@@ -192,6 +203,7 @@ fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, String> {
             "--realm" => asked.realm = Some(value),
             "--seats" => asked.seats = Some(PathBuf::from(value)),
             "--copies" => asked.copies = Some(PathBuf::from(value)),
+            "--merges" => asked.merges = Some(PathBuf::from(value)),
             "--keeper" => {
                 let Some((record, address)) = value.split_once('=') else {
                     return Err(format!("--keeper takes RECORD=ADDRESS, not {value}"));
@@ -375,17 +387,28 @@ fn further(
         }
         Err(why) => read_as.push(format!("the unanswered went unread: {why}")),
     }
-    let Some(folder) = asked.copies.as_deref() else {
-        return (due, read_as);
-    };
-    for copy in copies::ALL {
-        match copies::copied(folder, copy.file, copy.first, look.now) {
-            Ok(None) => read_as.push(format!("no copy of the {}", copy.what)),
-            Ok(Some(rows)) => {
-                read_as.push(format!("{} {} read", rows.len(), copy.what));
-                due.extend((copy.lines)(look, &rows, state));
+    let folder = asked.copies.as_deref();
+    if let Some(folder) = folder {
+        for copy in copies::ALL {
+            match copies::copied(folder, copy.file, copy.first, look.now) {
+                Ok(None) => read_as.push(format!("no copy of the {}", copy.what)),
+                Ok(Some(rows)) => {
+                    read_as.push(format!("{} {} read", rows.len(), copy.what));
+                    due.extend((copy.lines)(look, &rows, state));
+                }
+                Err(why) => read_as.push(format!("the {} went unread: {why}", copy.what)),
             }
-            Err(why) => read_as.push(format!("the {} went unread: {why}", copy.what)),
+        }
+    }
+    if let Some(path) = asked.merges.as_deref() {
+        let hubs = folder.map_or_else(BTreeMap::new, |folder| copies::hubs(folder, look.now));
+        match merges::record(path, look.now) {
+            Ok(None) => read_as.push("no merge requests' table".to_owned()),
+            Ok(Some(rows)) => {
+                read_as.push(format!("{} merge requests read", rows.len()));
+                due.extend(merges::lines(look, &rows, &hubs, state));
+            }
+            Err(why) => read_as.push(format!("the merge requests went unread: {why}")),
         }
     }
     (due, read_as)

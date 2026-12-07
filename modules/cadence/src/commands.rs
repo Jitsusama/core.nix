@@ -197,9 +197,10 @@ fn fan_out() -> Help {
     .option("--no-room MACHINE", "a machine that is no room")
     .option("--seats PATH", "the record of the seats asked for")
     .option("--copies PATH", "where the rooms' records are copied")
+    .option("--merges PATH", "the table of its merge requests")
     .option(
         "--keeper RECORD=ADDRESS",
-        "who keeps bookings, heads or shares",
+        "who keeps bookings, heads, shares or merges",
     )
     .option("--show", "say what is due; send and keep nothing")
     .exit(
@@ -348,6 +349,8 @@ mod tests {
             "/kept/seats-status.json",
             "--copies",
             "/kept/room-files",
+            "--merges",
+            "/kept/merge-asks.tsv",
             "--keeper",
             "bookings=B",
         ],
