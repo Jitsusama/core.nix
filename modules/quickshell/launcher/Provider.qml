@@ -300,7 +300,7 @@ Scope {
     // agents' fold isn't among its things.
     property bool changedUnseen: false
     // Whether its rows are held back while the launcher is shut, heard
-    // only once a pace, so its first change after its place opens is it
+    // only once a pace, so each change soon after its place opens is it
     // catching up with what went on meanwhile: the place still being
     // made, said as it stands, not a change under the owner's eyes
     // (Steady.js's making, which says how far that reaches).
