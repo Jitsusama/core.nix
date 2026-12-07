@@ -1,0 +1,181 @@
+//! Whether the timer that makes the hour's test call is running. With
+//! it stopped or masked no hour is written, and the card said nothing
+//! of that for two hours, then only "a call or a fault". On 7 December
+//! it was stopped by hand twice, for a demo's quiet, and his apps went
+//! unmeasured for most of seven hours before anything asked why. So the
+//! hour asks the account's systemd, and says how long the timer has
+//! been off once that is longer than a switch takes.
+
+use super::{Class, Measure, OWNER};
+use crate::units::value;
+
+/// The timer that starts the hour's test call.
+const TIMER: &str = "call-under-load.timer";
+
+/// The key its line takes.
+pub const KEY: &str = "apps-under-load-timer";
+
+/// How many minutes it may be off: a switch stops and starts a timer it
+/// changed within one, and a stop meant to last is said within the hour.
+pub const AT_MOST_MIN: f64 = 10.0;
+
+/// The timer's line from the account's systemd, as the hour is read.
+#[must_use]
+pub fn read() -> Option<Measure> {
+    let asked = [
+        "--user",
+        "show",
+        TIMER,
+        "--timestamp=unix",
+        "--property=LoadState",
+        "--property=ActiveState",
+        "--property=InactiveEnterTimestamp",
+    ];
+    // An account whose systemd can't be asked has no timer to find
+    // stopped, and apps-under-load's own line says when no hour comes.
+    let shown = crate::command("systemctl", &asked).ok()?;
+    timer(&shown, crate::now_ms() / 1000)
+}
+
+/// The timer's line at `now` from `shown`, what `systemctl show` says
+/// of it with its times in seconds since 1970: how many minutes it has
+/// been off, none while it runs. A machine with no such timer has no
+/// line. One off since a time systemd doesn't hold, as one masked since
+/// before the account's units started, is said unjudged, not guessed.
+#[must_use]
+pub fn timer(shown: &str, now: i64) -> Option<Measure> {
+    let load = value(shown, "LoadState");
+    if matches!(load, "" | "not-found") {
+        return None;
+    }
+    let line = |says: &str, minutes: f64, behind: Vec<String>| Measure {
+        key: KEY.to_owned(),
+        class: Class::Apps,
+        says: says.to_owned(),
+        now: minutes,
+        target: Some(AT_MOST_MIN),
+        owner: OWNER.to_owned(),
+        behind,
+    };
+    let says = "his apps' test call's timer off, minutes";
+    if value(shown, "ActiveState") == "active" {
+        return Some(line(says, 0.0, Vec::new()));
+    }
+    let how = if load == "masked" {
+        "masked"
+    } else {
+        "stopped"
+    };
+    let since = value(shown, "InactiveEnterTimestamp")
+        .strip_prefix('@')
+        .and_then(|at| at.parse::<i64>().ok())
+        .filter(|at| *at <= now);
+    let Some(at) = since else {
+        let says = format!("his apps' test call's timer, {how} since a time systemd doesn't hold");
+        return Some(Measure::unjudged(KEY, Class::Apps, says, OWNER));
+    };
+    let behind = format!(
+        "{TIMER} is {how}, so no hour of his apps is measured until it runs again: \
+         systemctl --user {} {TIMER}",
+        if how == "masked" {
+            "unmask --now"
+        } else {
+            "start"
+        }
+    );
+    // Sixty times the seconds, as hours, is their minutes, whole where
+    // the seconds are.
+    let minutes = super::super::hours_of((now - at) * 60);
+    Some(line(says, minutes, vec![behind]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NOW: i64 = 1_796_680_000;
+
+    fn shown(load: &str, active: &str, stopped: &str) -> String {
+        format!("LoadState={load}\nActiveState={active}\nInactiveEnterTimestamp={stopped}\n")
+    }
+
+    #[test]
+    fn a_running_timer_reads_nought_however_lately_it_was_stopped() {
+        let read = timer(&shown("loaded", "active", "@1796679000"), NOW);
+        let line = read.expect("a running timer has a line");
+        assert_eq!(
+            (line.key.as_str(), line.now, line.target),
+            (KEY, 0.0, Some(AT_MOST_MIN)),
+            "a running timer wasn't read as off for no time"
+        );
+        assert!(
+            line.behind.is_empty(),
+            "a running timer was said to need starting: {:?}",
+            line.behind
+        );
+    }
+
+    #[test]
+    fn a_timer_stopped_or_masked_reads_the_minutes_since_and_how_to_start_it() {
+        let stopped = timer(&shown("loaded", "inactive", "@1796676400"), NOW)
+            .expect("a stopped timer has a line");
+        assert_eq!(
+            (stopped.says.as_str(), stopped.now, stopped.target),
+            (
+                "his apps' test call's timer off, minutes",
+                60.0,
+                Some(AT_MOST_MIN)
+            ),
+            "a timer stopped an hour ago wasn't read as off for sixty minutes"
+        );
+        assert_eq!(
+            stopped.behind,
+            [
+                "call-under-load.timer is stopped, so no hour of his apps is measured until it \
+                 runs again: systemctl --user start call-under-load.timer"
+            ],
+            "a stopped timer's line didn't say how to start it"
+        );
+        let masked = timer(&shown("masked", "inactive", "@1796679700"), NOW)
+            .expect("a masked timer has a line");
+        assert_eq!(
+            (masked.now, masked.target),
+            (5.0, Some(AT_MOST_MIN)),
+            "a timer masked five minutes ago wasn't read as off for five"
+        );
+        assert_eq!(
+            masked.behind,
+            [
+                "call-under-load.timer is masked, so no hour of his apps is measured until it \
+                 runs again: systemctl --user unmask --now call-under-load.timer"
+            ],
+            "a masked timer's line didn't say how to unmask it"
+        );
+    }
+
+    #[test]
+    fn a_timer_off_since_no_time_systemd_holds_is_unjudged_and_one_not_there_has_no_line() {
+        for stopped in ["", "@1796680060", "n/a"] {
+            let read = timer(&shown("masked", "inactive", stopped), NOW);
+            let line = read.expect("a masked timer has a line");
+            assert_eq!(
+                (line.says.as_str(), line.target),
+                (
+                    "his apps' test call's timer, masked since a time systemd doesn't hold",
+                    None
+                ),
+                "a timer off since {stopped:?} was judged by a time nobody holds"
+            );
+        }
+        assert_eq!(
+            timer(&shown("not-found", "inactive", ""), NOW),
+            None,
+            "a machine with no such timer was given a line for it"
+        );
+        assert_eq!(
+            timer("", NOW),
+            None,
+            "an answer with nothing in it was read as a timer"
+        );
+    }
+}
