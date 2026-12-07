@@ -419,6 +419,10 @@ fn said(between: &Between, asked: &Asked, went: &Went) -> String {
     };
     let which = match asked.document.as_deref().map(View::named) {
         Some(Some(View::Open)) => format!("{quest}'s open view"),
+        // What is named with a cell's view is no quest, and the
+        // asker's to choose, so the log names none of it.
+        Some(Some(View::Cell)) => "the view of a cell".to_owned(),
+        Some(Some(View::Cells)) => "the view of a machine's cells".to_owned(),
         Some(None) => format!("a document of {quest}"),
         None => format!("{quest}'s record"),
     };

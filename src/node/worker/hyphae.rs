@@ -231,12 +231,13 @@ fn session_in(held: &str) -> String {
 }
 
 impl Asking {
-    /// The quest whose view is asked for, where one is: a quest named
-    /// with a view's word whole where a document's name would stand,
-    /// and nothing else.
-    fn viewed(&self) -> Option<&str> {
-        let View::Open = self.document.as_deref().and_then(View::named)?;
-        self.quest.as_deref().filter(|_| self.after.is_none())
+    /// The view asked for and what it is asked of, where one is: a
+    /// quest, a cell or a machine named with a view's word whole
+    /// where a document's name would stand, and nothing else.
+    fn viewed(&self) -> Option<(View, &str)> {
+        let view = self.document.as_deref().and_then(View::named)?;
+        let of = self.quest.as_deref().filter(|_| self.after.is_none())?;
+        Some((view, of))
     }
 }
 
@@ -257,8 +258,11 @@ pub(super) async fn answer<S: Store>(
 /// which hold read what, never what any of it held.
 async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Reply {
     let (held, _) = reads::reader(shared, asker)?;
-    if let Some(quest) = asking.viewed() {
-        return viewed(shared, &session_in(&held), quest).await;
+    if let Some((view, of)) = asking.viewed() {
+        return match view {
+            View::Open => viewed(shared, &session_in(&held), of).await,
+            View::Cell | View::Cells => Err("this node says no view of a cell".to_owned()),
+        };
     }
     let Asking {
         quest,
@@ -432,7 +436,7 @@ async fn elsewhere<S: Store>(
     quest: &str,
     document: Option<&str>,
 ) -> Reply {
-    let viewed = document.and_then(View::named).is_some();
+    let viewed = document.and_then(View::named) == Some(View::Open);
     if document.is_some_and(|name| !viewed && !names_a_document(name)) {
         return Err("no quest's hypha names a document so".to_owned());
     }
@@ -555,7 +559,7 @@ fn read_from<S: Store>(
     (quest, document): (&str, Option<&str>),
     (from, answer): (String, Hypha),
 ) -> Said {
-    let viewed = document.and_then(View::named).is_some();
+    let viewed = document.and_then(View::named) == Some(View::Open);
     let read = match document {
         Some(_) if viewed => format!("read {quest}'s open view from {from}"),
         Some(_) => format!("read a document of {quest} from {from}"),

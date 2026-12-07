@@ -148,6 +148,15 @@ impl Documents {
         }
     }
 
+    /// These, with every turn taken and `patience` the wait for
+    /// one, as a store that stopped answering leaves a node.
+    #[cfg(test)]
+    pub(in crate::node) fn with_no_turn_within(mut self, patience: Duration) -> Self {
+        self.reading = Arc::new(Semaphore::new(0));
+        self.patience = patience;
+        self
+    }
+
     /// [`Self::got`], in its turn and on a thread of its own, since a
     /// store may be slow to answer: at most [`READING_AT_ONCE`] are
     /// read at once, and the turn is held until the read ends, whether
@@ -350,6 +359,8 @@ impl Documents {
 fn asked_for(name: Option<&str>) -> &'static str {
     match name.map(View::named) {
         Some(Some(View::Open)) => "a quest's open view",
+        Some(Some(View::Cell)) => "the view of a cell",
+        Some(Some(View::Cells)) => "the view of a machine's cells",
         Some(None) => "a document",
         None => "a quest's record",
     }
