@@ -7981,7 +7981,10 @@ onLinux {
     # follows `--`, and a value it checks once parsed pass here. So what
     # receptor-say tells, each source in each state with the words slack,
     # repos and call-transcripts add, is also run for real where no node
-    # listens, which mycelium keeps in a receptor's file itself. Each call's
+    # listens, which mycelium keeps in a receptor's file itself. So is a
+    # review's item by an address, in the form mycelium's PROTOCOL.md gives
+    # a reviews receptor (`--item OWNER/NAME#N@ADDRESS`), which no program
+    # in this tree says: those rows are no caller's word. Each call's
     # marks, its text as its file writes it, must still be there, so a call
     # that drops or changes a word fails until its row moves; one that
     # gains a word, or a new call, isn't seen, so callers.nix is read again
