@@ -10976,8 +10976,12 @@ impl<S: Store> End<S> {
     /// batch of messages is judged by the one the first of them to be
     /// judged took, held across each send, so a far end that reads
     /// slowly is judged for the rest of its batch by where sessions
-    /// lived then. That costs delay and loses nothing: what is held
-    /// back by it is judged again at the next catch-up.
+    /// lived then. What that holds back is judged again at the next
+    /// catch-up, but for a message over an hour old, which the keep
+    /// that follows a minute's catch-up sets aside as it does any
+    /// held that long ([`HELD_FOR`]); and what it sends for a peer
+    /// that stopped living at the far end since is sent once, to an
+    /// end that can't use it, and judged no more on this link.
     fn lives(&self) -> usable::Lives {
         let worker = self.sends_to_a_worker();
         let known = usable::known(&self.store.reading(), now());
