@@ -1004,15 +1004,16 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
 }
 
 /// The refusals in `handover` written since `since`, by session: each
-/// file changed since ([`changed_since`]), saying a time since, whose
-/// session is the one its name gives. One changed before is passed
-/// over unread, whatever it holds. One changed since that can't be read
-/// is passed over this
+/// file changed since, or stamped a little behind ([`changed`]), saying
+/// a time since, whose session is the one its name gives. One changed
+/// longer before is passed over unread, whatever it holds, and one
+/// stamped behind that says a time before is an earlier carry's,
+/// whoever it names. One that can't be read is passed over this
 /// time and read again at the next look, so a refusal caught half
 /// written still gives its reason once whole, though the harness writes
-/// each whole, beside it and renamed into place. One that names another
-/// session than its file stops the carry, since it can't be told whose
-/// it is.
+/// each whole, beside it and renamed into place. Any other that names
+/// another session than its file stops the carry, since it can't be
+/// told whose it is.
 fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, String> {
     let entries = match fs::read_dir(handover) {
         Ok(entries) => entries,
@@ -1041,12 +1042,21 @@ fn refusals(handover: &Path, since: jiff::Timestamp) -> Result<Vec<Refused>, Str
 /// `since`, as [`refusals`] reads each: nothing when it changed before,
 /// can't be read yet or says a time before.
 fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<String>, String> {
-    if !changed_since(path, since) {
+    let Some(changed) = changed(path, since) else {
         return Ok(None);
-    }
-    Ok(own_refusal(path, session)?
+    };
+    Ok(refusal_since(path, session, (changed, since))?
         .filter(|one| one.at >= since)
         .map(|one| one.why))
+}
+
+/// How the change time of a file there stands to a carry's start.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Changed {
+    /// At or after it.
+    Since,
+    /// Before it, by [`STAMPED_BEHIND`] at most.
+    Behind,
 }
 
 /// How far behind the clock a file's change time may be stamped: the
@@ -1056,28 +1066,58 @@ fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<
 const STAMPED_BEHIND: jiff::SignedDuration = jiff::SignedDuration::from_secs(2);
 
 /// Whether the file at `path` is there and changed since `since`, or
-/// within [`STAMPED_BEHIND`] before it: a refusal written as its
-/// carry began may be stamped before that start, and read as changed
-/// before it would be passed over at every look. So the
+/// within [`STAMPED_BEHIND`] before it, and which: a refusal written
+/// as its carry began may be stamped before that start, and read as
+/// changed before it would be passed over at every look. So the
 /// change time only spares reading what an earlier carry left, and the
 /// time a refusal says is what tells whose it is.
-fn changed_since(path: &Path, since: jiff::Timestamp) -> bool {
-    fs::metadata(path)
+fn changed(path: &Path, since: jiff::Timestamp) -> Option<Changed> {
+    let changed = fs::metadata(path)
         .and_then(|file| file.modified())
         .ok()
-        .and_then(|changed| jiff::Timestamp::try_from(changed).ok())
-        .is_some_and(|changed| since.duration_since(changed) <= STAMPED_BEHIND)
+        .and_then(|changed| jiff::Timestamp::try_from(changed).ok())?;
+    let behind = since.duration_since(changed);
+    if behind <= jiff::SignedDuration::ZERO {
+        Some(Changed::Since)
+    } else {
+        (behind <= STAMPED_BEHIND).then_some(Changed::Behind)
+    }
+}
+
+/// The refusal at `path`, named for `session`, as a carry begun at
+/// `since` weighs one `changed` so: as its own ([`own_refusal`]), but
+/// nothing where it was stamped behind the start and says a time
+/// before it, whoever it names. Its change time doesn't place such a
+/// file in this carry, so only the time it says can, and until 7
+/// December 2026 what an earlier carry left naming another session
+/// stopped a carry ordered within two seconds of it.
+fn refusal_since(
+    path: &Path,
+    session: &str,
+    (changed, since): (Changed, jiff::Timestamp),
+) -> Result<Option<Refusal>, String> {
+    said(path)
+        .filter(|one| changed == Changed::Since || one.at >= since)
+        .map(|one| own(one, path, session))
+        .transpose()
 }
 
 /// The refusal at `path`, named for `session`: nothing while it can't be
 /// read yet, and an error when it names another session.
 fn own_refusal(path: &Path, session: &str) -> Result<Option<Refusal>, String> {
-    let Some(one) = fs::read_to_string(path)
+    said(path).map(|one| own(one, path, session)).transpose()
+}
+
+/// What the refusal at `path` says, or nothing while it can't be read.
+fn said(path: &Path) -> Option<Refusal> {
+    fs::read_to_string(path)
         .ok()
         .and_then(|read| serde_json::from_str::<Refusal>(&read).ok())
-    else {
-        return Ok(None);
-    };
+}
+
+/// The refusal `one` read at `path` as `session`'s own, or an error
+/// when it names another session.
+fn own(one: Refusal, path: &Path, session: &str) -> Result<Refusal, String> {
     if one.session != session {
         return Err(format!(
             "{} names {}, not its own session, so whose refusal it is can't be told",
@@ -1085,7 +1125,7 @@ fn own_refusal(path: &Path, session: &str) -> Result<Option<Refusal>, String> {
             one.session
         ));
     }
-    Ok(Some(one))
+    Ok(one)
 }
 
 /// Where `host`'s sessions of `quest` hand over, under the quests'
@@ -1115,7 +1155,7 @@ pub fn refused(
     let path = handover.join(format!("{session}{REFUSED}"));
     // Each error names the file first.
     let about = path.display().to_string();
-    if !changed_since(&path, since) {
+    let Some(changed) = changed(&path, since) else {
         // Passed over, it's read only while an outage of it is held, to
         // learn whether that outage ended, whoever asks: it has once the
         // file is gone, unfinished or its own.
@@ -1123,10 +1163,11 @@ pub fn refused(
             unreadable.read_again(&about);
         }
         return None;
-    }
-    match own_refusal(&path, session) {
+    };
+    match refusal_since(&path, session, (changed, since)) {
         Ok(None) => {
-            // Not another's now, so a later outage is said again.
+            // Not another's now, or an earlier carry's, so a later
+            // outage is said again.
             unreadable.read_again(&about);
             None
         }

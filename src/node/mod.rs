@@ -29467,7 +29467,9 @@ esac
         store.start_here("s-steward", presence("s-steward"), false);
         store.start_here("s-steward-2", presence("s-steward-2"), true);
         // The node learns of it on a turn of its own, and an order is
-        // judged by the sessions it has listed.
+        // judged by the sessions it has listed. One sooner than that is
+        // refused, which is known and left: it fails shut, and its
+        // orderer may ask again.
         listed_as(socket.clone(), "s-steward-2", |_| true).await;
         let read = || {
             asks_below(&socket, P7001);
