@@ -120,12 +120,27 @@ function endsItself(row, actions) {
 // itself, so a new ask from the same session is one that wasn't there.
 const HELD = "on:waitingOnYou:kind:";
 
-// One of Lately's rows, Desktop's, Mail's or Slack's, stands in For You
-// while its source holds a critical notice unread, and is taken out the
-// same way, by the critical notices it held then: out, it stands among
-// Now's own rows again, nothing read, and is back in For You once a
-// critical notice comes that wasn't there.
+// One of Lately's rows, Desktop's or Slack's, stands in For You while
+// its source holds a critical notice unread, and is taken out the same
+// way, by the critical notices it held then: out, it stands among Now's
+// own rows again, nothing read, and is back in For You once a critical
+// notice comes that wasn't there. Mail's row never stands there so: a
+// notice is Slack's or the desktop's (Lately.js's sourceOf), so one
+// about mail lifts Desktop.
 const LATELY = "on:waitingOnYou:lately:";
+
+// The name a critical notice is kept by: its id, when it came and when
+// it was last raised, none of its words. A store begun afresh gives an
+// old id again at another time, and a notice that tells something new
+// while it's open is said again under its id and raised (Notices.qml's
+// raise), so each of those is one that wasn't there. One said again in
+// place and not raised is the same notice, as the notices daemon holds
+// it, its place and whether it's read staying: the shell's own count
+// their minutes down that way (Arrivals.qml's follow), and a row he
+// cleared mustn't come back at every tick.
+function noticeNamed(notice) {
+    return `${notice?.id} ${notice?.at ?? ""} ${notice?.raisedAt ?? ""}`;
+}
 
 // The key one of Lately's rows is kept out of For You by, for its source.
 function latelyKey(source) {
