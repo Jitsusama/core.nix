@@ -633,6 +633,80 @@ mod tests {
         watch.to_walk(QUEST, folders);
     }
 
+    // A folder under a scratch this account may not search can't be
+    // told to be there or not, and is no folder gone: it is walked at
+    // every look, where the walk passes it over and says so.
+    #[test]
+    fn a_folder_that_cant_be_told_there_is_walked_at_every_look() {
+        use super::super::tree::shut::Shut;
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
+        let quest = scratch.join(QUEST);
+        fs::create_dir_all(quest.join("notes")).expect("made");
+        let (counting, _) = Counting::made();
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        let Some(shut) = Shut::at(&quest) else {
+            return;
+        };
+        for look in 0..3 {
+            assert_eq!(
+                watch.to_walk(QUEST, &notes),
+                BTreeSet::from([named("notes")]),
+                "walked at look {look}, since nothing tells it gone"
+            );
+        }
+        shut.open();
+    }
+
+    #[test]
+    fn a_watch_that_overflows_has_a_folder_not_there_walked_too() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
+        let (counting, _) = Counting::made();
+        let mut watch = counted(&scratch, &records, counting);
+        let notes = shared(&["notes"]);
+        watch.to_walk(QUEST, &notes);
+        watch.to_walk(QUEST, &notes);
+        watch.hear_anything();
+        assert_eq!(
+            watch.to_walk(QUEST, &notes),
+            BTreeSet::from([named("notes")]),
+            "a watch that may have missed anything has every folder walked"
+        );
+    }
+
+    // A folder made and taken away while the stream was stopped was
+    // walked while it was there, and nothing is heard of its going.
+    #[test]
+    fn a_folder_gone_once_a_stopped_stream_runs_again_is_walked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = each_with_notes(dir.path(), &[QUEST, OTHER]);
+        // A quest is two paths, and this stream starts for no more.
+        let (counting, _) = Counting::holding_at_most(2);
+        let mut watch = counted(&scratch, &records, counting);
+        let (notes, both) = (shared(&["notes"]), shared(&["notes", "crash"]));
+        watch.to_look_at(QUEST, &both);
+        watch.to_look_at(OTHER, &notes);
+        // Made while the stream is stopped, as a clone, which is never
+        // watched, and walked with all the quest shares.
+        let crash = scratch.join(QUEST).join("crash");
+        fs::create_dir_all(crash.join(".git")).expect("made");
+        assert_eq!(watch.to_look_at(QUEST, &both), (both.clone(), true));
+        // With the other quest's paths given back the stream can start.
+        watch.forget(OTHER);
+        assert_eq!(walked_at(&mut watch, QUEST, &both, 1..16), [15]);
+        assert!(watch.deaf.is_none(), "the stream runs again");
+
+        fs::remove_dir_all(&crash).expect("removed");
+        assert_eq!(
+            watch.to_look_at(QUEST, &both),
+            (BTreeSet::from([named("crash")]), false),
+            "walked as it is found gone, of which nothing was heard"
+        );
+    }
+
     #[test]
     fn a_folder_is_walked_when_named_and_then_only_once_it_changes() {
         let dir = tempfile::tempdir().expect("a temporary folder");

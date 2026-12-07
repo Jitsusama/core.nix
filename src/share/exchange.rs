@@ -24323,6 +24323,43 @@ mod tests {
         far.cloning.wait();
     }
 
+    // A named folder that is itself a git clone is never watched, so
+    // nothing is heard as it goes: the look that finds it gone walks
+    // it, and that walk is what forgets the clone the ledger kept,
+    // each time it goes.
+    #[test]
+    fn a_clone_taken_away_with_its_named_folder_is_forgotten() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let scratch = kestrel.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = git@nowhere.invalid:crash.git\n";
+        let lay = || {
+            put(&scratch, "crash/.git/config", origin);
+            put(&scratch, "crash/.git/HEAD", "ref: refs/heads/main\n");
+        };
+        kestrel.write("README.md", "# Shared\n");
+        lay();
+        share(&kestrel, QUEST);
+        kestrel.places.name_scratch(QUEST, "crash").expect("named");
+        let mut near = kestrel.exchange(&skiff);
+        let clones = || {
+            let ledger = kestrel.places.ledgers().look(QUEST).expect("looked at");
+            ledger.clones.keys().cloned().collect::<Vec<_>>()
+        };
+        for going in ["first", "second"] {
+            near.look().expect("looks");
+            assert_eq!(clones(), ["crash"], "the clone is kept, {going}");
+            fs::remove_dir_all(scratch.join("crash")).expect("removed");
+            near.look().expect("looks");
+            assert!(
+                clones().is_empty(),
+                "a clone gone with its folder is kept no longer, {going}: {:?}",
+                clones()
+            );
+            lay();
+        }
+    }
+
     #[test]
     fn a_file_crosses_with_who_may_read_it() {
         use std::os::unix::fs::PermissionsExt;
