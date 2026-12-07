@@ -782,7 +782,7 @@ fn says_unknown(shown: &str) -> bool {
 /// characters between backticks, each that is no letter, digit, dash
 /// or underscore as `?`, so it can neither close the quote nor begin
 /// a line. Anything else is named by its shape.
-fn shown(state: &serde_json::Value) -> String {
+pub(crate) fn shown(state: &serde_json::Value) -> String {
     match state {
         serde_json::Value::String(word) => {
             let plain = |one: char| one.is_ascii_alphanumeric() || matches!(one, '-' | '_');

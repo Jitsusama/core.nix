@@ -972,33 +972,41 @@ where
     let known = |(network, probe): (String, serde_json::Value)| {
         let known = Probe::deserialize(&probe).ok();
         if known.is_none() {
-            let kind = (probe.as_object())
-                .and_then(|kinds| kinds.keys().next())
-                .map_or(probe.clone(), |kind| kind.as_str().into());
             let reads = "is left out, so its network reads as unreached";
-            crate::facts::passed_over("a network's probe", &kind, reads);
+            crate::facts::passed_over("a network's probe", &kind_of(&probe), reads);
         }
         Some((network, known?))
     };
     Ok(said.into_iter().filter_map(known).collect())
 }
 
+/// The kind `probe` is said as: its first key, or the whole of it
+/// where it is no map.
+fn kind_of(probe: &serde_json::Value) -> serde_json::Value {
+    (probe.as_object())
+        .and_then(|kinds| kinds.keys().next())
+        .map_or_else(|| probe.clone(), |kind| kind.as_str().into())
+}
+
 /// What a machine's own configuration `said` holds that a reader
-/// elsewhere would pass over: something it outlives, how hard a taint
-/// refuses, or a network's probe, in a word this build doesn't know.
-fn passed_over_elsewhere(said: &serde_json::Value) -> Option<&'static str> {
+/// elsewhere would pass over, and the word it is said in: something it
+/// outlives, how hard a taint refuses, or a network's probe by its
+/// kind, the first this build doesn't know.
+fn passed_over_elsewhere(said: &serde_json::Value) -> Option<(&'static str, serde_json::Value)> {
     let listed = |key: &str| said[key].as_array().into_iter().flatten();
-    let unread = |effect: &serde_json::Value| Effect::deserialize(effect).is_err();
-    if listed("outlives").any(|word| Outlives::deserialize(word).is_err()) {
-        return Some("something it outlives");
+    let outlived = |word: &&serde_json::Value| Outlives::deserialize(*word).is_err();
+    if let Some(word) = listed("outlives").find(outlived) {
+        return Some(("something it outlives", word.clone()));
     }
-    if listed("taints").any(|taint| taint.get("effect").is_some_and(unread)) {
-        return Some("how hard a taint refuses");
+    let refuses = |effect: &&serde_json::Value| Effect::deserialize(*effect).is_err();
+    let mut effects = listed("taints").filter_map(|taint| taint.get("effect"));
+    if let Some(effect) = effects.find(refuses) {
+        return Some(("how hard a taint refuses", effect.clone()));
     }
-    let mut probes = said["probes"].as_object().into_iter().flatten();
+    let mut probes = (said["probes"].as_object().into_iter().flatten()).map(|(_, probe)| probe);
     probes
-        .any(|(_, probe)| Probe::deserialize(probe).is_err())
-        .then_some("a network's probe")
+        .find(|probe| Probe::deserialize(*probe).is_err())
+        .map(|probe| ("a network's probe", kind_of(probe)))
 }
 
 /// What the configuration at `file` declares, or nothing known where it
@@ -1019,10 +1027,11 @@ pub fn read(file: &Path) -> Option<Declared> {
         }
     };
     let whole = serde_json::from_slice::<serde_json::Value>(&text).ok();
-    if let Some(what) = whole.as_ref().and_then(passed_over_elsewhere) {
+    if let Some((what, word)) = whole.as_ref().and_then(passed_over_elsewhere) {
         said!(
-            "what {} declares isn't read: {what} is said in a word this build doesn't know",
-            file.display()
+            "what {} declares isn't read: this build doesn't know {what} said as {}",
+            file.display(),
+            crate::facts::shown(&word)
         );
         return None;
     }
