@@ -41954,6 +41954,9 @@ mod tests {
         /// Whether skiff took [`CARRIED`] back from tern before tern
         /// asks.
         took: Took,
+        /// The ask until whose answer another holds skiff's gifts, as
+        /// a person's word holds them, where any does.
+        gifts_held_until: Option<u64>,
     }
 
     impl Seats<'_> {
@@ -41966,6 +41969,7 @@ mod tests {
             unmarkable: false,
             own: Own::Reaches,
             took: Took::Never,
+            gifts_held_until: None,
         };
         /// Tern's end says it carries a seat's own arrival, and skiff
         /// keeps its maker's word that tern was given [`CARRIED`],
@@ -42056,6 +42060,47 @@ mod tests {
         asks
     }
 
+    /// The gifts kept in `shares`, held as another `mycelium` holds
+    /// them for a person's word, until what this gives is dropped.
+    fn gifts_held(shares: &Places) -> std::fs::File {
+        std::fs::create_dir_all(&shares.state).expect("its state");
+        let lock = std::fs::File::create(shares.state.join("given.lock")).expect("the lock");
+        rustix::fs::flock(&lock, rustix::fs::FlockOperation::LockExclusive).expect("held");
+        lock
+    }
+
+    // Council 000047 and KP0L6A's 77cc5918, 7 December 2026: the mark
+    // was made on the thread a node serves every link and client on,
+    // waiting a tenth of a second for gifts another held, so a word
+    // that held them longer refused an arrival, which a room asks
+    // once, and a longer wait there would have stopped the node.
+    #[tokio::test]
+    async fn an_arrivals_mark_waits_out_a_hold_of_the_gifts_away_from_the_links_work() {
+        // The gifts are another's until skiff answers tern's second
+        // ask, which it refuses whatever is held.
+        let held = Seats {
+            gifts_held_until: Some(2),
+            ..Seats::UNSAID
+        };
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(1)))];
+        let asked = vec![
+            arrival("tern", "skiff", "s1"),
+            arrival("wren", "skiff", "s2"),
+        ];
+        let keyed = (Proof::Key, false);
+        let (answers, handed, marked) =
+            arrivals_asked_seated(MadeBy::Kept("kestrel"), true, &told, keyed, (asked, held)).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(_), Err(_)]),
+            "the first is let once the gifts are free, the second answered while it waited: \
+             {answers:?}"
+        );
+        assert!(
+            handed.len() == 1 && marked,
+            "its mark is made and its start handed on: {handed:?}"
+        );
+    }
+
     /// As [`arrivals_asked_proven`], with what stands between tern
     /// and skiff of a seat's own arrival as `seats` says.
     async fn arrivals_asked_seated(
@@ -42133,12 +42178,17 @@ mod tests {
                 start: Box::new(start),
             })
             .collect();
+        let mut gifts = seats
+            .gifts_held_until
+            .map(|until| (until, gifts_held(&marks)));
         says(&mut far_writing, &frames).await;
         let mut answers = BTreeMap::new();
         while answers.len() < frames.len() {
             let answered = |frame: &Frame| matches!(frame, Frame::Started { .. });
             let heard = heard_until(&mut lines, answered).await;
             if let Some(Frame::Started { ask, reply }) = heard.into_iter().last() {
+                // Whoever held the gifts lets go once this is answered.
+                drop(gifts.take_if(|(until, _)| *until == ask));
                 answers.insert(ask, reply);
             }
         }

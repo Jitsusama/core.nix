@@ -23777,33 +23777,59 @@ mod tests {
         );
     }
 
-    // The council on the second mend (000045), 7 December 2026: the
-    // mark waited up to five seconds for the gifts on the thread a node
-    // serves every link and client on, and no test failed with the
-    // lock taken away.
+    // KP0L6A's 77cc5918, 7 December 2026: under load a mark was
+    // refused for gifts nobody held. A lock on a file is the open
+    // file's, so a process started while they were held kept them
+    // until it ran its own program, however soon the holder let go.
     #[test]
-    fn a_carrys_mark_waits_little_for_gifts_another_keeps() {
+    fn gifts_let_go_are_free_whatever_copy_of_their_handle_a_child_still_keeps() {
         let (skiff, _tern) = given_to_tern();
         let places = &skiff.places;
-        let marked = || places.takes_carry("tern", QUEST).expect("looked for");
+        gifts_wait_here(Duration::from_millis(50));
         let held = places
             .holds_gifts()
             .expect("held, as a person's word holds them");
-        let began = Instant::now();
+        // As a child started meanwhile keeps it until it runs its
+        // own program.
+        let copy = held.try_clone().expect("a copy of its handle");
+        drop(held);
+        places
+            .take_for_a_carry_as_judged("tern", QUEST, None)
+            .expect("marked: nobody holds them now");
+        assert!(
+            places.takes_carry("tern", QUEST).expect("looked for"),
+            "the mark is made"
+        );
+        drop(copy);
+    }
+
+    // The council on the second mend (000045), 7 December 2026: no
+    // test failed with the lock taken away. And the one after
+    // (000047): a mark waits for the gifts as a person's word does,
+    // now that it is made away from the thread a node serves on.
+    #[test]
+    fn a_carrys_mark_waits_as_a_persons_word_does_for_gifts_another_keeps() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        let marked = || places.takes_carry("tern", QUEST).expect("looked for");
+        gifts_wait_here(Duration::from_millis(50));
+        let held = places
+            .holds_gifts()
+            .expect("held, as a person's word holds them");
         let refused = places
             .take_for_a_carry_as_judged("tern", QUEST, None)
             .expect_err("the gifts are another's for as long as it waits");
-        let waited = began.elapsed();
         let said = refused.to_string();
-        assert!(
-            said.contains("has held this machine's gifts for the 100 milliseconds")
-                && said.ends_with("carry it again once that one has ended"),
-            "it says who holds them, for how long it waited and what mends it: {said}"
+        let mends = format!(
+            "so this arrival makes no mark of {QUEST} and is refused: carry it again once \
+             that one has ended"
         );
         assert!(
-            waited < GIFTS_WAIT / 2 && !marked(),
-            "far short of what a person's word waits, and with no mark made: {waited:?}"
+            said.starts_with("another `mycelium` here still holds this machine's gifts after ")
+                && said.ends_with(&mends),
+            "it says who holds them, what that costs this arrival and what mends it: {said}"
         );
+        assert!(!marked(), "with no mark made");
         drop(held);
         places
             .take_for_a_carry_as_judged("tern", QUEST, None)
