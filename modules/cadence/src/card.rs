@@ -338,12 +338,12 @@ mod tests {
             ..Snapshot::default()
         };
         let text = card(&s, |t| format!("t{t}"));
-        let held: Vec<&str> = text
+        let said: Vec<&str> = text
             .lines()
             .filter(|line| line.contains("holds switches"))
             .collect();
         assert_eq!(
-            held,
+            said,
             [
                 "  it holds switches since t99000 on vm-a, broken by #85061, which nothing \
                  has mended.",
