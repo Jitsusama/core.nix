@@ -3,6 +3,7 @@
 
 use std::fs;
 
+use super::beside::came_to_pass;
 use super::{BASE, StandIn, WORKING, text};
 
 /// The folder a run keeps its records in, under the stand-in's.
@@ -172,6 +173,40 @@ fn a_run_whose_chunk_fails_keeps_what_the_chunks_before_it_cost() {
     );
 }
 
+// The stopped run that keeping as chunks end is for: on 7 December a
+// room's start ended every gate that would have been first to learn.
+#[test]
+fn a_run_killed_part_way_has_kept_what_the_chunks_that_ended_cost() {
+    let stand_in = StandIn::new("costs-killed");
+    stand_in.checks("base", BASE);
+    let many = serde_json::to_string(&ninety()).expect("derivations");
+    stand_in.checks("working", &many);
+    // Memory stalls, so the tree's three chunks go one at a time in
+    // their order, and the last, which names check-89, is held.
+    let stalls = "some avg10=25.10 avg60=18.02 avg300=6.44 total=98123\n";
+    fs::write(stand_in.path("pressure"), stalls).expect("written");
+    fs::write(stand_in.path("holds"), "\"check-89\"").expect("written");
+
+    let mut started = stand_in.started(&["--system", "x86_64-linux"], &[]);
+    let two_ended = came_to_pass(|| {
+        // Not there yet is not kept yet.
+        fs::read_to_string(stand_in.path(COSTS)).is_ok_and(|kept| kept.contains("\"check-5\""))
+    });
+    started.kill().expect("the run killed");
+    let _ = started.wait();
+    fs::write(stand_in.path("let-go"), "").expect("written");
+
+    assert!(
+        two_ended,
+        "the chunks that ended weren't kept while the run went on"
+    );
+    let kept = kept(&stand_in);
+    assert!(
+        kept.get("check-0").is_some() && kept.get("check-89").is_none(),
+        "a killed run left other than the chunks that ended: {kept}"
+    );
+}
+
 #[test]
 fn costs_that_cant_be_kept_are_said_and_the_run_goes_on() {
     let stand_in = StandIn::new("costs-unkept");
@@ -186,7 +221,7 @@ fn costs_that_cant_be_kept_are_said_and_the_run_goes_on() {
     let said = text(&ran.stderr);
     assert!(ran.status.success(), "a run failed for its costs: {said}");
     assert_eq!(
-        said.matches("couldn't be kept at").count(),
+        said.matches("couldn't be kept").count(),
         1,
         "the costs that weren't kept aren't said once, for both sides' chunks: {said}"
     );

@@ -3,6 +3,7 @@
 
 use std::cell::RefCell;
 use std::env;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
@@ -150,6 +151,7 @@ fn evaluated_sharing(
     // on this machine where that is kept (`costs.rs`).
     let costing = costs::keeping(&crate::cache(), system);
     let known = costs::kept(&costing);
+    let unkept = AtomicBool::new(false);
     let chunks = costs::cut(names, &known);
     let side = shared.map(|(slots, first)| slots.side(first, chunks.len()));
     // Why this evaluation failed, once a chunk of it has: a worker takes
@@ -182,7 +184,7 @@ fn evaluated_sharing(
             // there too, as this side's first worker asks nothing of it.
             let calm = gating::may_evaluate;
             let gone = || failed.get().cloned();
-            let _place = side
+            let place = side
                 .as_ref()
                 .map(|side| side.take(calm, gone))
                 .transpose()?;
@@ -217,8 +219,11 @@ fn evaluated_sharing(
                 .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))
                 .map_err(said)?;
             // Kept as each chunk ends, so a run stopped or failed part-way
-            // leaves the next what it measured.
-            costs::take_in(&costing, chunk, took);
+            // leaves the next what it measured; and with the place given
+            // back first, since nix is done and a keep waits for its turn
+            // and for the disk.
+            drop(place);
+            costs::take_in(&costing, &unkept, chunk, took);
             Ok::<_, String>((chunk.len(), took, derivations))
         },
     )?;
