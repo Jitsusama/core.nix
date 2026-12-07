@@ -610,7 +610,7 @@ fn what_an_earlier_pass_named_is_built_at_the_merge_beside_the_rest_once_each() 
     assert!(
         said.starts_with(
             "the checks that judge the whole tree, and those this change's earlier pass \
-             named, weren't built at what "
+             named or main has added since, weren't built at what "
         ),
         "the refusal doesn't say whose checks weren't built: {said}"
     );
