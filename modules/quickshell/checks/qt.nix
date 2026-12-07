@@ -41,6 +41,10 @@ let
       dontFixup = true;
     });
   shells = graphical.pkgs.quickshell.qt6.qtdeclarative;
+  bash = lib.getExe pkgs.bash;
+  # What holds Qt as it comes to the patch's waits
+  # (modules/quickshell/tests/qt-as-it-comes.sh).
+  held = ../tests/qt-as-it-comes.sh;
 in
 {
   # The shell's own Qt compiles each of its QML files ahead of time only once
@@ -65,25 +69,30 @@ in
   # Qt wrote, and for all of it: a reader that lost sight of some waits
   # would pass the patched graph, which names more than it then asks for.
   # A wait the patch names that this no longer finds lacked is one Qt gives
-  # itself now or one the reader stopped seeing, which the failure says and
-  # can't tell apart. The script is first seen to end each way it can
+  # itself now, one the reader stopped seeing or one whose target Qt no
+  # longer has, which the failure says and can't tell apart.
+  qt-as-it-comes-is-refused-for-its-waits = configured "qt-as-it-comes-is-refused-for-its-waits" (
+    shells.overrideAttrs
+      (old: {
+        patches =
+          assert lib.assertMsg (lib.elem mend old.patches) "the shell's Qt no longer carries ${mend}";
+          lib.remove mend old.patches;
+      })
+  ) "${bash} ${held} ${mend} ${reader}";
+
+  # The script holding Qt as it comes, seen to end each way it can over
+  # readers and patches planted for it
   # (modules/quickshell/tests/qt-as-it-comes-planted.sh), since over Qt it
-  # only ever passes, and before Qt is unpacked, since that needs none of
-  # Qt.
-  qt-as-it-comes-is-refused-for-its-waits =
-    let
-      bash = lib.getExe pkgs.bash;
-      held = ../tests/qt-as-it-comes.sh;
-    in
-    configured "qt-as-it-comes-is-refused-for-its-waits" (shells.overrideAttrs (old: {
-      patches =
-        assert lib.assertMsg (lib.elem mend old.patches) "the shell's Qt no longer carries ${mend}";
-        lib.remove mend old.patches;
-      preUnpack = ''
+  # only ever passes: a word of the reader's it looks for could change, or
+  # one of its refusals stop refusing, with nothing to show it. It is a
+  # check of its own since it needs none of Qt, and one run from a hook of
+  # Qt's unpacking would pass unrun were that hook ever skipped.
+  qt-as-it-comes-refuses-each-reader-planted-wrong =
+    pkgs.runCommandLocal "qt-as-it-comes-refuses-each-reader-planted-wrong" { }
+      ''
         ${bash} ${../tests/qt-as-it-comes-planted.sh} ${held}
-        ${old.preUnpack or ""}
+        touch $out
       '';
-    })) "${bash} ${held} ${mend} ${reader}";
 
   # What qt-compiles-qml-after-what-it-imports reads Qt's graph by, held to
   # graphs written by hand that each lack one thing, since that check runs

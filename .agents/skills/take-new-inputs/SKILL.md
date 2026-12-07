@@ -97,13 +97,15 @@ judgement, which is why this is a skill and not a script.
      graph's shape, with a case for it, before any wait is believed.
      `qt-as-it-comes-is-refused-for-its-waits` holds the waits Qt lacks
      without the patch to the waits the patch names. When it names a wait
-     the patch alone has, or says Qt passed, either Qt gives the wait
-     itself now or the reader has stopped seeing it, and the check
-     can't tell which. Cut a wait, or the patch and both checks, only
-     once the change in Qt that orders the compile is found, or Qt
-     built twice without the patch on a busy machine comes out the
-     same; a wait cut while Qt still lacks it reopens a race that says
-     nothing.
+     the patch alone has, the wait's target may be one the new Qt no
+     longer has, which the failed configure above named: those are cut
+     already once that passes. For any other, or when it says Qt
+     passed, either Qt gives the wait itself now or the reader has
+     stopped seeing it, and the check can't tell which. Cut such a
+     wait, or the patch and its checks, only once the change in Qt that
+     orders the compile is found, or Qt built twice without the patch
+     on a busy machine comes out the same; a wait cut while Qt still
+     lacks it reopens a race that says nothing.
    - Breaks are independent of each other more often than not: a
      terminal's patch, a test's stand-in module, a unit's new name. Give
      each a tree and a builder of its own and run them side by side,

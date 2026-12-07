@@ -10,11 +10,14 @@
 # that lost sight of some waits would still refuse this graph for the rest
 # and pass the patched one, which names more than it then asks for, so
 # being refused is not enough. A wait the patch alone names is one Qt
-# gives itself now or one the reader no longer sees, and this can't tell
-# which; it says so, since cutting a wait Qt still lacks reopens the race
-# with no word said. One refusing the graph for anything but a wait it
-# lacks couldn't read it, which the check of the shell's own Qt would say
-# as well.
+# gives itself now, one the reader no longer sees or one whose target
+# this Qt no longer has, and this can't tell which; it says so, since
+# cutting a wait Qt still lacks reopens the race with no word said. One
+# refusing the graph for anything but a wait it lacks couldn't read it,
+# which the check of the shell's own Qt would say as well. Both lists of
+# waits are read here by one rule, so a patch it reads no wait in, or a
+# reader whose count of waits isn't the count read from its calls, is
+# refused before the two are compared: two lists read empty would agree.
 set -euo pipefail
 
 mend=${1:?the patch naming the waits}
@@ -35,6 +38,13 @@ waits() {
     LC_ALL=C sort -u
 }
 
+sed -n 's/^+//p' "$mend" | waits >named
+if [[ ! -s named ]]; then
+  echo "No wait was read from the patch, so there is nothing to hold Qt" >&2
+  echo "as it comes to: its calls are no longer written as this reads them." >&2
+  exit 1
+fi
+
 if "$@" . order >said 2>unread; then
   echo "Qt as it comes passed. Either it orders its QML compiles itself now," >&2
   echo "or the reader has stopped seeing the waits it lacks. Before the" >&2
@@ -48,17 +58,26 @@ if ! grep --quiet "waits are missing" said; then
   echo "Qt as it comes was refused for other than a wait it lacks." >&2
   exit 1
 fi
-sed -n 's/^+//p' "$mend" | waits >named
 waits <said >lacked
+told=$(sed -n 's/^\([0-9][0-9]*\) waits are missing.*/\1/p' said)
+read=$(wc -l <lacked)
+if [[ $told != "$read" ]]; then
+  echo "The reader says ${told:-no count of} waits are missing, and $read were" >&2
+  echo "read from the calls it printed, so they are no longer written as" >&2
+  echo "this reads them." >&2
+  exit 1
+fi
 LC_ALL=C comm -23 named lacked >stale
 LC_ALL=C comm -13 named lacked >unnamed
 if [[ -s stale || -s unnamed ]]; then
   if [[ -s stale ]]; then
     echo "The patch names waits Qt as it comes isn't found to lack:" >&2
     cat stale >&2
-    echo "Each is one Qt gives itself now, or one the reader has stopped" >&2
-    echo "seeing: find the change in Qt that gives it before cutting it" >&2
-    echo "from the patch." >&2
+    echo "Each is one Qt gives itself now, one the reader has stopped" >&2
+    echo "seeing, or one whose target this Qt no longer has. The shell's" >&2
+    echo "own Qt names the last kind as its configure fails: cut those." >&2
+    echo "For the rest, find the change in Qt that gives each before" >&2
+    echo "cutting it from the patch." >&2
   fi
   if [[ -s unnamed ]]; then
     echo "Qt as it comes lacks waits the patch doesn't name:" >&2
