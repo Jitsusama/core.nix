@@ -32787,6 +32787,31 @@ mod tests {
         assert_eq!(near.waiting(), 0, "nothing is waited on after");
     }
 
+    // What a worker never given a quest says it holds of it is kept to
+    // hear once it is given, and never waited on: nothing asks it of
+    // the worker, whether or not the quest's record here waits to move
+    // aside, so the worker isn't held at its leaving for it.
+    #[test]
+    fn a_worker_not_given_a_quest_is_not_waited_on_while_its_record_waits() {
+        let skiff = Machine::new("skiff");
+        let osprey = Machine::new("osprey");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", &readme_marked("documents: home\n", ""));
+        let mut lasting = skiff.exchange(&osprey);
+        let taken = lasting.take_up(QUEST, &BTreeMap::new()).expect("taken up");
+        assert!(taken, "skiff takes the quest up as osprey shares it");
+        assert!(skiff.places.waits_aside(QUEST), "and its record waits");
+        shared(&kestrel, QUEST, &readme_marked("", "more\n"));
+        let mut near = skiff.exchange(&kestrel).for_worker();
+        let mut far = kestrel.exchange(&skiff);
+        talked_out(&mut near, &mut far);
+        assert!(
+            near.ungiven_holds.contains_key(QUEST),
+            "what the worker holds is kept to hear once it is given"
+        );
+        assert_eq!(near.waiting(), 0, "and the worker isn't waited on for it");
+    }
+
     // Our council on the mend: a worker's link took up no quest this
     // machine doesn't share, and still took one up that it does, where
     // what a worker says it holds would be heard as a node's is, by
