@@ -65,7 +65,8 @@ judgement, which is why this is a skill and not a script.
    - When this branch is dropped, move mycelium's lock back to core's
      nixpkgs through its gate, or every later mycelium lock in core fails
      the check. The net reverts nothing: it tells whoever merged the
-     break, and holds switches on a machine that doesn't run it yet.
+     break, and holds switches where its search settled on that merge
+     and the machine doesn't run it yet.
      When that merge is reverted, the revert
      restores both locks; move mycelium's back only once the move is
      dropped, rather than for a revert that lands again.
@@ -153,8 +154,9 @@ refuses a mycelium handed any nixpkgs but core's, as a dropped follows
 hands it: any way past would ship either a mycelium no gate built on the
 new nixpkgs, or one on the old nixpkgs, which may lack the fix. The bump
 carries every mycelium change on main since core last locked it, so where
-one of them breaks a VM test the net holds switches at the bump, on a
-machine not yet running it, and a revert of it takes the fix out too.
+one of them breaks a VM test the net tells whoever merged the bump, and
+holds switches where its search settled on the bump and the machine
+doesn't run it yet; a revert of it takes the fix out too.
 Land the lock
 move on mycelium's main as a commit of its own, before any queued work.
 A move of nixpkgs runs every VM test `merge-net needs` names before the

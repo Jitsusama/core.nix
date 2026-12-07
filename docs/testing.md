@@ -280,8 +280,9 @@ the commit merging it into main makes, and refuses a head they fail at:
 each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
 lines on 7 December. They are built on the asking machine, in seconds
-once its store holds code-health, which the first build there takes
-minutes for, and for at most fifteen minutes; a machine that isn't x86_64-linux
+where its store holds code-health as the tree builds it and in minutes
+where it doesn't, each run of nix stopped at fifteen minutes; a machine that
+isn't x86_64-linux
 weighs nothing and says so, and a check the merge no longer has is
 passed over, which lets a change rename or drop one; the check
 `every-check-weighed-at-the-merge-exists` holds each name on the list
@@ -294,7 +295,9 @@ as well refuses every head behind it until it is mended, and the refusal
 says the fault isn't the head's alone, after what main's build said; a
 main whose build didn't end by itself is said as unknown, never as
 failing. What a build said is quoted with each control character made a
-space, since a check's log is text the tree writes. Two heads
+space, so an escape a check's log carries reaches no terminal as one;
+other marks, and lines that read as merge-net's own, pass as they are.
+Two heads
 asked of at the same main still pass each other, and the net after the
 merge is what sees those. Last, it
 refuses a head until each VM test `needs` named for it
@@ -472,9 +475,9 @@ can't clear it past a later failure. A held test's failure that isn't
 written to its hold as it is heard is owed to the hold: one heard while
 another write of the hold is under way or as the net leaves, one whose own
 write fails, and one git can't yet place against where the test last
-failed, whether it is heard in the test's run before a round's others,
-by the quick look, or among a round's other tests, where it is written or
-owed once they have all ended and not before. It is kept in
+failed, wherever it is heard: in the test's run before a round's others,
+among them as each ends, by the quick look, or in its run at main's
+newest head. It is kept in
 `~/.local/state/net/unwritten.json`, so a net replaced meanwhile still owes
 it, and is written at the hold's next write. While git can't say whether a
 failure owed comes before where the test last failed, it stays owed and holds
@@ -484,11 +487,13 @@ handed or the run settles nothing; the hold then stands as any does, until
 its test passes in a later round or a round whose head isn't main's newest
 hands its run again. Each failure owed is said in
 the net's log as it is written, dropped or given up, and a held test's run
-that ends with no pass or failure says why once for a head: handed again
-at the same head for the same hold it says no more, until a line says the
-test's run begins again. A hold clears too once
+at main's newest head that ends with no pass or failure says why once for
+a head: handed again at the same head for the same hold it says no more,
+until a line says the test's run begins again or the net is started again.
+A hold clears too once
 main lists its test as quarantined or no longer has it, since no head would
-ever pass it. A failure still owed doesn't hold that clear back; one
+ever pass it. The clear's own write first writes what is owed that git can
+place. A failure left owed after that doesn't hold the clear back; one
 written does, as it does a pass, so a round taken up again at a head from
 before it leaves the hold for a round at a later head. Two
 breaks can stand at once: each keeps a hold of its own in the one file, the
