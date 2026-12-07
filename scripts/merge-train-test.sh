@@ -707,6 +707,16 @@ if git rev-parse -q --verify refs/tags/main > /dev/null; then
   failed=1
   git tag -d main > /dev/null
 fi
+# And this rig could have brought it: fetched into a name with tags
+# left to follow, main brings the remote's tag, so each check above
+# fails under a train that fetches so.
+git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+if ! git rev-parse -q --verify refs/tags/main > /dev/null; then
+  echo "FAIL main fetched into a name, with tags left to follow, brings the" \
+    "remote's tag here, or the checks above show nothing" >&2
+  failed=1
+fi
+git tag -d main > /dev/null 2>&1 || true
 git push -q origin --delete refs/tags/main
 # Main is read into the checkout's own name for it whatever the checkout
 # is set to fetch: one cloned to follow another branch alone maps no
@@ -933,7 +943,9 @@ LIAR
 chmod +x "${work}/lying/git"
 PATH="${work}/lying:${PATH}" rode goes "made again, on the pass kept there" \
   "a push that landed and said it failed is a landing" land "${still}"
-git fetch -q origin main
+# By the branch's whole name: the remote's tag named main still stands,
+# and fetched by the short name it is the tag that is read.
+git fetch -q origin refs/heads/main
 landed=$(git rev-parse refs/remotes/origin/main)
 under=$(git rev-parse "${landed}^1")
 if [[ ${under} != "${west}" || ${said} != *"main is now ${landed:0:12}"* ]]; then
@@ -1023,6 +1035,10 @@ pass "${unheard_of}"
 PATH="${work}/lying-deaf:${PATH}" rode refuses "land ${unheard_of} again" \
   "a push that landed, said it failed and left main unread says the landing isn't known" \
   land "${unheard_of}"
+if [[ ${said} != *"whether ${unheard_of:0:12} landed isn't known"* ]]; then
+  echo "FAIL and says the landing isn't known: ${said}" >&2
+  failed=1
+fi
 rm "${work}/deafened"
 rode goes "main already holds ${unheard_of:0:12}" \
   "and landed again, it says main holds it" land "${unheard_of}"
@@ -1142,6 +1158,58 @@ if [[ ${said} == *"no build of its checks would change that"* \
 fi
 if [[ ${said} != *"land ${halted} again"* ]]; then
   echo "FAIL and it is told to land the tip that passed again: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${west}" "and nothing lands"
+# Main's copy of the gate that git can't show judges nothing either:
+# the train reads git's end there, not that of a bash given nothing
+# to run, which ends well.
+mkdir "${work}/unshown"
+printf '#!%s\n' "${BASH}" > "${work}/unshown/git"
+cat >> "${work}/unshown/git" << UNSHOWN
+if [[ \$1 == show && \$2 == *:scripts/merge-gate.sh ]]; then
+  echo "fatal: the gate can't be shown" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+UNSHOWN
+chmod +x "${work}/unshown/git"
+hidden=$(adds "${west}" hidden)
+rode goes "riding ${hidden:0:12}" "a train is made that main's gate won't be shown for" \
+  make "${hidden}"
+unshown=$(made)
+pass "${unshown}"
+PATH="${work}/unshown:${PATH}" rode refuses \
+  "the gate ended 128 without judging ${unshown:0:12}" \
+  "a tip main's copy of the gate couldn't be shown for is said as not judged" \
+  land "${unshown}"
+points refs/heads/main "${west}" "and nothing lands, no gate having run"
+# A git that ends 1 under the gate ends as the gate's refusal does,
+# and is none: the gate says it judged nothing and ends 4, so the train
+# says the tip wasn't judged. Until the change after 7 December 2026
+# the gate ended 1 there, and a tip made again was told no build would
+# change it.
+mkdir "${work}/listless"
+printf '#!%s\n' "${BASH}" > "${work}/listless/git"
+cat >> "${work}/listless/git" << LISTLESS
+if [[ \$1 == ls-tree ]]; then
+  echo "fatal: the tree can't be listed" >&2
+  exit 1
+fi
+exec "${real_git}" "\$@"
+LISTLESS
+chmod +x "${work}/listless/git"
+PATH="${work}/listless:${PATH}" rode refuses \
+  "the gate ended 4 without judging ${unshown:0:12}" \
+  "a tip git ended 1 under the gate for is said as not judged" land "${unshown}"
+points refs/heads/main "${west}" "and nothing lands"
+west=$(moves "${west}")
+PATH="${work}/listless:${PATH}" rode refuses "the gate ended 4 without judging" \
+  "nor is a tip made again that git ended 1 under the gate for" land "${unshown}"
+if [[ ${said} == *"no build of its checks would change that"* \
+  || ${said} != *"land ${unshown} again"* ]]; then
+  echo "FAIL and it is told to land the tip that passed again, not that no" \
+    "build would help: ${said}" >&2
   failed=1
 fi
 points refs/heads/main "${west}" "and nothing lands"

@@ -551,7 +551,8 @@ land_train() {
   # failed under it, or it was stopped, or main's copy of it couldn't
   # be read. Until the change after 7 December 2026 that was read as
   # the gate's own no, and a tip made again was told no build would
-  # change it and to make the train again.
+  # change it and to make the train again. The gate ends 4 where what
+  # failed under it ended as its refusals do, so a 1 or a 3 is its own.
   if ((refused != 0 && refused != 1 && refused != 3)); then
     echo "merge-train: the gate ended ${refused} without judging ${tip:0:12}," \
       "so nothing landed, and nothing is said of its checks. What stopped" \
