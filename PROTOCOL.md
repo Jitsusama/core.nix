@@ -1666,7 +1666,8 @@ The lines are:
    want alone moves nothing kept home. An end that is no worker
    by its way in may be a room all the same, as a room that links
    a sibling is, and one that dials a lasting machine. It is told
-   its sessions whole, or past 64 as who each is, and of a session
+   its sessions whole, or past 64 as who each is, but for a room
+   beside this one, below, and of a session
    on such a quest only the stub above, whatever the person gave
    a machine of its name, since only a worker's way in holds an
    end to its name, wherever this machine would not share every
@@ -1700,6 +1701,20 @@ The lines are:
    shares no quests has no mark to read and keeps none home. The
    leases a session holds go beside its stub as beside any, each
    naming a repository and a path in it.
+   A room tells a room beside it as a worker is told, once each
+   has said it declares itself a worker, where neither made the
+   other: whole only a session that one of the other's own works
+   with, as above, and every other as a stub, with no `fence` of
+   either. Of what no worker is sent it is told two things:
+   `paused`, and of `usage` only `turns.last.at`, when the
+   session's last turn ended. A room's node counts a team's stuck
+   by the first and dates an idle lane by the second, and a hub on
+   one room starts lanes on those beside it, where no home stands
+   between them. No gift opens a session on a quest kept home to
+   it, as above. An end that has yet to say its machine is told
+   whole until it does, since it may be a lasting one; once it
+   says it is a worker each session goes again as a room reads it,
+   within the pace.
    To an end saying `patches`, a session this link has sent goes again
    as `{"Patch": {"session", "set", "unset", "leases", "held",
    "started_by"}}`: `set` holds each field at the top of its body that

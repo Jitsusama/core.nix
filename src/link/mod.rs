@@ -1204,6 +1204,15 @@ impl Homed {
             )
     }
 
+    /// Whether the other end is a room beside this one: each
+    /// declares itself a worker and neither made the other. It is
+    /// told this machine's sessions as far as its own work with them
+    /// ([`End::as_read`]). Not so an end that has yet to say its
+    /// machine: it may be a lasting one, which is told each whole.
+    const fn beside_a_worker(&self) -> bool {
+        !self.made && matches!((self.here, self.there), (Here::Worker, There::Worker))
+    }
+
     /// Whether the other end, no worker by its way in, reads a
     /// session on a quest kept home as it reads any
     /// ([`End::as_read`]): only where this end would share every
@@ -11291,8 +11300,9 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let (reading, mut living, carried) = self.read_living(Store::carried_leases).await?;
         self.relink(&reading, writing).await?;
-        let interest = self
-            .worker
+        // A room beside this one is told as a worker is: whole only
+        // what works with a session of its own.
+        let interest = (self.worker || self.homed.beside_a_worker())
             .then(|| interest::Interest::of(&reading, &self.other));
         self.handover.ran |= !living.is_empty();
         // One that ended here has no place left to keep.
@@ -11716,6 +11726,7 @@ impl<S: Store> End<S> {
             Some(_) if stub && !light => Arc::clone(body),
             Some(interest) => {
                 let reads = self.reads(body, !light && interest.wants(body));
+                let reads = if self.worker { reads } else { reads.beside() };
                 self.cuts.of(session, body, reads)
             }
             None if light => {
@@ -11810,7 +11821,11 @@ impl<S: Store> End<S> {
             .filter(|(.., mark)| *mark != Mark::Open);
         match kept {
             Some((places, quest, mark)) => {
+                // A gift is to a machine by its name, which only a
+                // worker's way in holds an end to: no gift opens a
+                // session to a room beside this one.
                 let given = wanted
+                    && self.worker
                     && places.given_by_a_person(&self.other, quest)
                     && (mark == Mark::Home || !places.began(&self.other, quest));
                 interest::Reads::of(given, true)
@@ -18676,14 +18691,7 @@ mod tests {
         store.start_here("lane01", at_work("lane01", &[], first, true), true);
         let (mut lines, mut far, _ended) =
             skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
-        let mut said = opening("tern").to_vec();
-        said.push(tern_declaring(Some(declares(true))));
-        says(&mut far, &said).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
-        until(&store, |store| {
-            store.machines().iter().any(|one| one.name == "tern")
-        })
-        .await;
+        settled_beside(&store, &mut lines, &mut far).await;
 
         let stepped = heard_as_it_steps(&store, &mut lines, ("lane01", &[])).await;
         assert!(
@@ -18723,14 +18731,7 @@ mod tests {
         store.start_here("lane01", at_work("lane01", &[], first, true), true);
         let (mut lines, mut far, _ended) =
             skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
-        let mut said = opening("tern").to_vec();
-        said.push(tern_declaring(Some(declares(true))));
-        says(&mut far, &said).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
-        until(&store, |store| {
-            store.machines().iter().any(|one| one.name == "tern")
-        })
-        .await;
+        settled_beside(&store, &mut lines, &mut far).await;
         let waiting = |jobs: &[&str], at: &str| {
             let mut body = at_work("lane01", &[], ("bash", at, 2), true);
             body["waits"] = (jobs.iter())
@@ -18829,14 +18830,7 @@ mod tests {
         store.start_here("lane01", idle("2026-12-07T09:00:00Z"), true);
         let (mut lines, mut far, _ended) =
             skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
-        let mut said = opening("tern").to_vec();
-        said.push(tern_declaring(Some(declares(true))));
-        says(&mut far, &said).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
-        until(&store, |store| {
-            store.machines().iter().any(|one| one.name == "tern")
-        })
-        .await;
+        settled_beside(&store, &mut lines, &mut far).await;
 
         time_passes(paced::PACE).await;
         let mut touched = idle("2026-12-07T09:00:00Z");
@@ -18882,15 +18876,31 @@ mod tests {
         store.start_here("lane01", first, true);
         let (mut lines, mut far, _ended) =
             skiff_kept_by(store, dir, &declares(true), (None, false));
-        let mut said = opening("tern").to_vec();
-        said.push(tern_declaring(Some(declares(true))));
-        says(&mut far, &said).await;
-        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        settled_beside(store, &mut lines, &mut far).await;
+        (lines, far)
+    }
+
+    /// Tern's words as its link with skiff, a room beside it, opens:
+    /// its machine, and a session of its own that names `lane01` as
+    /// what orchestrates it, so skiff tells it that session whole.
+    /// Then waits until skiff keeps both and two paces have passed,
+    /// so what `lines` hears from there on is of what moves.
+    async fn settled_beside(
+        store: &Memory,
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        far: &mut WriteHalf<DuplexStream>,
+    ) {
+        let terns = json!({"session": "tern01", "addresses": [], "groups": [],
+                           "orchestratedBy": "lane01"});
+        says(far, &sibling_opening(terns)).await;
         until(store, |store| {
-            store.machines().iter().any(|one| one.name == "tern")
+            lives_on(store, "tern01", "tern")
+                && store.machines().iter().any(|one| one.name == "tern")
         })
         .await;
-        (lines, far)
+        time_passes(paced::PACE * 2).await;
+        store.start_here("mark00", json!({"session": "mark00"}), true);
+        heard_until(lines, |frame| presence_of(frame, "mark00")).await;
     }
 
     // A node takes a session as at work where its presence says so by
@@ -18925,10 +18935,10 @@ mod tests {
         );
     }
 
-    // Of what only a launcher reads, a session's usage and the lines
-    // it pins tick as it works. The rest moves seldom, and a room's
-    // team records read whether a far session is paused: a pause said
-    // alone waited ten minutes to reach a sibling.
+    // A room's team records read whether a far session is paused, so
+    // of what only a launcher reads that one field goes to a sibling
+    // that works with the session, and on the pace: a pause said
+    // alone once waited ten minutes to reach it.
     #[tokio::test(start_paused = true)]
     async fn a_room_tells_a_sibling_on_the_pace_that_a_session_is_paused() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -18949,25 +18959,16 @@ mod tests {
             matches!(frame, Frame::Presence { session, body, .. }
                 if session == "lane01" && body["paused"] == true)
         };
-        heard_until(&mut lines, paused).await;
+        let heard = heard_until(&mut lines, paused).await;
         assert!(
             tokio::time::Instant::now() < paused_at + paced::PACE,
             "a pause waited on more than its pace"
         );
 
-        time_passes(paced::PACE).await;
-        let mut moved = said(true);
-        moved["trees"] = json!(["one", "two"]);
-        store.start_here("lane01", moved, true);
-        let treed = |frame: &Frame| {
-            matches!(frame, Frame::Presence { session, body, .. }
-                if session == "lane01" && body["trees"][1] == "two")
-        };
-        let moved_at = tokio::time::Instant::now();
-        heard_until(&mut lines, treed).await;
+        let told = last_said_of(&heard, "lane01");
         assert!(
-            tokio::time::Instant::now() < moved_at + paced::PACE,
-            "a tree taken waited on more than its pace"
+            told.get("trees").is_none(),
+            "the trees a session holds are a launcher's to read, and no room runs one: {told}"
         );
     }
 

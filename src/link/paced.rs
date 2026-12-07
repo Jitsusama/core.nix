@@ -104,7 +104,7 @@ const WAITS: &str = "waits";
 /// of one not at work ([`at_work`]): a turn that came and went inside
 /// one pace leaves a session idle as it was last said, and its end
 /// must still go, or a lane that just ran is told idle for hours.
-const LAST_TURN: &str = "/turns/last/at";
+const LAST_TURN: &str = super::interest::LAST_TURN;
 
 /// Whether a presence's `fields` say its session is at work, by
 /// `busy` or by `state` alone, as the node takes either

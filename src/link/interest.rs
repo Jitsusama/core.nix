@@ -21,6 +21,14 @@
 //!   sessions still find it and stop it, and the stub changes only
 //!   when one of those does.
 //!
+//! A room beside this one, each a worker by what it declares and
+//! neither made by the other, is told so too: a room once told each
+//! sibling it links up to 64 of its sessions whole each ten seconds,
+//! the only road a session's usage took to a room. It is told two
+//! things more of a session it works with ([`Reads::Beside`]): whether
+//! it is paused and when its last turn ended, which a room's node reads
+//! of the lanes its hub started on the rooms beside it.
+//!
 //! Both cut bandwidth, not what a worker may know: a worker says its own
 //! sessions' groups, so it can make any session wanted. Two things are
 //! kept from it, wanted or not: the fence, and what a session on a
@@ -52,6 +60,16 @@ pub const LAUNCHER: [&str; 9] = [
     "paused",
     "strip",
 ];
+
+/// Whether a session is paused, which a room's node counts a team's
+/// stuck by: of the launcher's fields the one a room beside this one
+/// is told ([`Reads::Beside`]).
+const PAUSED: &str = "paused";
+
+/// Where a presence's usage says when its session's last model call
+/// ended, which a room's node dates a far lane's idleness by: all a
+/// room beside this one is told of a session's usage.
+pub const LAST_TURN: &str = "/turns/last/at";
 
 /// The field no worker is told of this machine's sessions, whole or as
 /// a stub: a worker is lent, nothing on one decides by another
@@ -226,6 +244,13 @@ pub enum Reads {
     /// sessions works in that session's quest, or for it
     /// ([`Interest::wants`]).
     Whole,
+    /// Whole as a room beside the one that tells it reads, a sibling
+    /// and no worker of that machine's: as [`Self::Whole`], with
+    /// whether the session is paused and when its last turn ended
+    /// ([`cut`]), which a room's node counts a team's stuck by and
+    /// dates an idle lane by. A room's hub runs beside the lanes it
+    /// started on its siblings, where no home stands between them.
+    Beside,
     /// As who the session is: its [`STUB`] fields.
     Stub,
     /// As a stub of a session whose quest keeps its documents home on
@@ -248,10 +273,22 @@ impl Reads {
         }
     }
 
+    /// This, as a room beside the one that tells it reads it: whole
+    /// as [`Self::Beside`] says, and a stub as any worker's.
+    #[must_use]
+    pub const fn beside(self) -> Self {
+        match self {
+            Self::Whole | Self::Beside => Self::Beside,
+            Self::Stub => Self::Stub,
+            Self::Home => Self::Home,
+        }
+    }
+
     /// Whether a body's field `name` is read.
     fn takes(self, name: &str) -> bool {
         match self {
             Self::Whole => !LAUNCHER.contains(&name) && name != UNTOLD,
+            Self::Beside => Self::Whole.takes(name) || name == PAUSED,
             Self::Stub => STUB.contains(&name),
             Self::Home => HOME.contains(&name),
         }
@@ -261,19 +298,28 @@ impl Reads {
 /// `body` as a worker reads it, as far as `reads` says: but for the
 /// [`LAUNCHER`]'s fields, or cut to its [`STUB`] fields, or to those
 /// of them a quest kept home leaves ([`HOME`]), without its fence
-/// ([`UNTOLD`]) each way.
+/// ([`UNTOLD`]) each way. A room beside this one reads of its usage
+/// when its last turn ended ([`LAST_TURN`]) and nothing else.
 #[must_use]
 pub fn cut(body: &Value, reads: Reads) -> Value {
     let Some(fields) = body.as_object() else {
         return body.clone();
     };
-    Value::Object(
-        fields
-            .iter()
-            .filter(|(name, _)| reads.takes(name))
-            .map(|(name, value)| (name.clone(), value.clone()))
-            .collect(),
-    )
+    let mut cut: serde_json::Map<String, Value> = fields
+        .iter()
+        .filter(|(name, _)| reads.takes(name))
+        .map(|(name, value)| (name.clone(), value.clone()))
+        .collect();
+    let ended = fields
+        .get("usage")
+        .and_then(|usage| usage.pointer(LAST_TURN));
+    if let (Reads::Beside, Some(ended)) = (reads, ended) {
+        cut.insert(
+            "usage".to_owned(),
+            serde_json::json!({"turns": {"last": {"at": ended}}}),
+        );
+    }
+    Value::Object(cut)
 }
 
 /// What was last cut of each session's body for a worker, so a body
@@ -425,6 +471,24 @@ mod tests {
                 "doing": "reading", "events": [],
             })
         );
+
+        // A room beside this one is told two things more of it:
+        // whether it is paused and when its last turn ended.
+        let mut said = body();
+        said["paused"] = json!(true);
+        said["usage"] = json!({"context": 3, "turns": {"today": 9, "last": {"at": "then"}}});
+        let mut beside = cut(&body(), Reads::Whole);
+        beside["paused"] = json!(true);
+        beside["usage"] = json!({"turns": {"last": {"at": "then"}}});
+        assert_eq!(cut(&said, Reads::Beside), beside);
+        assert_eq!(
+            cut(&body(), Reads::Beside),
+            cut(&body(), Reads::Whole),
+            "usage that says no last turn says nothing to a room beside"
+        );
+        assert_eq!(Reads::Whole.beside(), Reads::Beside);
+        assert_eq!(Reads::Stub.beside(), Reads::Stub, "a stub is a stub");
+        assert_eq!(Reads::Home.beside(), Reads::Home, "and names nothing");
     }
 
     #[test]
@@ -472,7 +536,7 @@ mod tests {
         // nothing a worker reads, whole or as a stub.
         let loose = Arc::new(json!({"session": "f", "fence": "none", "doing": "x"}));
         let strict = Arc::new(json!({"session": "f", "fence": "strict", "doing": "x"}));
-        for reads in [Reads::Whole, Reads::Stub, Reads::Home] {
+        for reads in [Reads::Whole, Reads::Beside, Reads::Stub, Reads::Home] {
             let before = cuts.of("f", &loose, reads);
             let after = cuts.of("f", &strict, reads);
             assert!(
