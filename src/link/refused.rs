@@ -259,6 +259,12 @@ struct Turns {
     waiting: AtomicUsize,
     /// When the log last said a way waits.
     said: Mutex<Option<tokio::time::Instant>>,
+    /// Each machine a way that takes turns reaches, by the name the
+    /// way keeps or the store keeps for it, and when its first turn
+    /// since the node started was over: none while it waits for that
+    /// turn or holds it. Those of the node's own ways, which bound
+    /// it.
+    first: Mutex<BTreeMap<String, Option<tokio::time::Instant>>>,
 }
 
 impl Default for Bringing {
@@ -267,7 +273,29 @@ impl Default for Bringing {
             free: Arc::new(tokio::sync::Semaphore::new(PROGRAMS_AT_ONCE)),
             waiting: AtomicUsize::new(0),
             said: Mutex::new(None),
+            first: Mutex::default(),
         }))
+    }
+}
+
+/// The first turn since the node started of a way to the machines it
+/// reaches, from when the way asks for it until this is dropped: as
+/// the turn is given back, or as the way is let go while it waits
+/// for one.
+#[derive(Debug)]
+pub struct First {
+    turns: Arc<Turns>,
+    machines: Vec<String>,
+}
+
+impl Drop for First {
+    fn drop(&mut self) {
+        let mut first = (self.turns.first.lock()).unwrap_or_else(PoisonError::into_inner);
+        for machine in &self.machines {
+            if let Some(over) = first.get_mut(machine) {
+                over.get_or_insert_with(tokio::time::Instant::now);
+            }
+        }
     }
 }
 
@@ -308,6 +336,41 @@ impl Bringing {
         // The turns are never closed, so one is always given; were
         // they, a way would be dialled holding none.
         free.acquire_owned().await.ok()
+    }
+
+    /// Notes that a way to `machines` asks for a turn, for each of
+    /// them that no way asked a turn for since the node started:
+    /// what is returned is kept until that turn is over. None where
+    /// each was asked for before, as by a way dialled again.
+    #[must_use]
+    pub fn first_turn(&self, machines: Vec<String>) -> Option<First> {
+        let mut first = self.0.first.lock().unwrap_or_else(PoisonError::into_inner);
+        let machines: Vec<String> = (machines.into_iter())
+            .filter(|machine| !first.contains_key(machine))
+            .collect();
+        for machine in &machines {
+            first.insert(machine.clone(), None);
+        }
+        (!machines.is_empty()).then(|| First {
+            turns: Arc::clone(&self.0),
+            machines,
+        })
+    }
+
+    /// Whether a way to `machine` still waits for its first turn
+    /// since the node started or holds it, or gave it back less than
+    /// `within` ago: until then the node can't say the machine is out
+    /// of reach, since it has yet to be dialled or to answer. Never
+    /// for a machine no way that takes turns reaches, nor once a way
+    /// to it is dialled again.
+    #[must_use]
+    pub fn in_its_first_turn(&self, machine: &str, within: Duration) -> bool {
+        let first = self.0.first.lock().unwrap_or_else(PoisonError::into_inner);
+        match first.get(machine) {
+            None => false,
+            Some(None) => true,
+            Some(Some(over)) => over.elapsed() < within,
+        }
     }
 
     /// Whether the log may say now that a way waits: where it hasn't

@@ -28,6 +28,17 @@ fn answers(presence: &Presence, address: &str) -> bool {
         .any(|one| one.eq_ignore_ascii_case(address))
 }
 
+/// The machines the sessions of `presences` that answer to `address`
+/// are on, where they are on another than this one.
+pub(super) fn machines_of<'a>(
+    address: &'a str,
+    presences: &'a [Presence],
+) -> impl Iterator<Item = &'a str> {
+    (presences.iter())
+        .filter(move |one| answers(one, address))
+        .filter_map(|one| one.elsewhere.as_deref())
+}
+
 /// How a telling names `machine`, the one a session is on: by its
 /// name where that is a plain one, a `.` allowed, and no longer than
 /// a telling quotes, and otherwise as its session's machine alone,

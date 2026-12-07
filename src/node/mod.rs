@@ -2906,6 +2906,19 @@ impl Drop for HeldTurn {
     }
 }
 
+/// The machines the way `dial` reaches as far as this node knows
+/// before it is dialled: the one it is named for, or, of a way
+/// that names none until its link says hello, as one a file gave,
+/// each machine `store` keeps as reached over it before
+/// ([`Store::reached_over`]), none where that can't be read.
+fn reached_by(dial: &impl Dial, store: &impl Store) -> Vec<String> {
+    let kept = || {
+        let way = dial.lasting()?;
+        store.reached_over(&way).ok()
+    };
+    (dial.machine()).map_or_else(|| kept().unwrap_or_default(), |machine| vec![machine])
+}
+
 /// Takes a turn for the way `dial` before it is dialled, where its
 /// dial starts a provider's program ([`Dial::takes_a_turn`]), waiting
 /// for one where all are held; none for any other way, which is
@@ -2925,10 +2938,14 @@ async fn taking_a_turn(
     if !dial.takes_a_turn() {
         return None;
     }
+    // Kept from before the wait to when the turn is given back, so
+    // nobody is told meanwhile that the machine is out of reach
+    // ([`nowhere`]).
+    let first = bringing.first_turn(reached_by(&**dial, store));
     let held = bringing.turn(&dial.describe()).await;
     let (dial, store) = (Arc::clone(dial), store.clone());
     Some(HeldTurn(tokio::spawn(async move {
-        let _held = held;
+        let (_held, _first) = (held, first);
         let said_hello = || {
             let machine = dial.machine();
             machine.is_some_and(|machine| store.claimed_here().contains(&machine))
@@ -4874,6 +4891,9 @@ struct Shared<S> {
     /// The lines kept whose senders are told if they reach nobody
     /// ([`nowhere`]).
     nowhere: Arc<Mutex<nowhere::Watched>>,
+    /// The turns the node's ways in take to be dialled: a line for a
+    /// machine whose way is in its first is told of only after it.
+    bringing: refused::Bringing,
 }
 
 /// What changes each time the node's sessions or the realm's machines may
@@ -6968,6 +6988,7 @@ impl<S: Store> Shared<S> {
             judged,
             judgements: Arc::default(),
             nowhere: Arc::default(),
+            bringing: refusals.bringing.clone(),
         };
         let kept = Kept {
             sharing,
