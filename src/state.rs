@@ -160,11 +160,12 @@ impl State {
     /// The latest `each` messages of every group, oldest first: what each
     /// conversation was saying lately, however quiet the others are. A
     /// message to several groups is among them while it is among the
-    /// latest of any.
+    /// latest of any. Each is the one held, shared and not copied, so
+    /// one handed out twice is known for the same without being read.
     #[must_use]
-    pub fn latest_by_group(&self, each: usize) -> Vec<Message> {
+    pub fn latest_by_group(&self, each: usize) -> Vec<Arc<Message>> {
         let mut counted: HashMap<&Group, usize> = HashMap::new();
-        let mut found: Vec<Message> = self
+        let mut found: Vec<Arc<Message>> = self
             .messages
             .iter()
             .rev()
@@ -177,7 +178,7 @@ impl State {
                 }
                 latest
             })
-            .map(|message| Message::clone(message))
+            .map(Arc::clone)
             .collect();
         found.reverse();
         found
@@ -313,12 +314,30 @@ mod tests {
         let ids: Vec<String> = state
             .latest_by_group(2)
             .into_iter()
-            .map(|message| message.id)
+            .map(|message| message.id.clone())
             .collect();
         assert_eq!(
             ids,
             ["a1", "b2", "b3"],
             "a quiet group's last message stays beside a busy one's latest two, oldest first"
+        );
+    }
+
+    #[test]
+    fn the_latest_handed_out_are_the_ones_held_and_no_copies() {
+        let mut state = State::default();
+        state.add_messages(vec![
+            message("a1", AT[1], "quest.a"),
+            message("b1", AT[2], "quest.b"),
+        ]);
+        let once = state.latest_by_group(2);
+        let again = state.latest_by_group(2);
+        assert_eq!(once.len(), 2, "both are among the latest");
+        assert!(
+            once.iter()
+                .zip(&again)
+                .all(|(one, same)| Arc::ptr_eq(one, same)),
+            "asked twice, each is the very message held, which a keeper knows without reading it"
         );
     }
 
