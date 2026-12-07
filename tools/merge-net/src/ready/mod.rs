@@ -28,6 +28,7 @@ pub mod overlap;
 pub mod own;
 pub mod passes;
 pub mod stale;
+pub mod stands;
 
 use std::env;
 use std::fs;

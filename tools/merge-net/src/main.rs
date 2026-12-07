@@ -126,7 +126,7 @@ fn main() -> ExitCode {
             follow,
         } => watching(from, branch, once, follow),
         Asked::Needs { base } => needs::needs(&base),
-        Asked::Ready { commit } => ready(&commit),
+        Asked::Ready { commit } => ready::stands::asked(&|main| ready(&commit, main)),
         Asked::Status => Ok(status()),
         Asked::RunAgain { commit } => rerun::again(&commit),
     };
@@ -274,35 +274,33 @@ fn candidates_at(
     ))
 }
 
-/// Say whether `commit` may merge: on origin's main as it is now, with what
-/// changed-checks named there built.
-fn ready(commit: &str) -> Result<ExitCode, String> {
+/// Say whether `commit` may merge: on origin's main as `main` has it, with
+/// what changed-checks named there built (`ready/stands.rs` reads main).
+fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
     let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
-    git(&["fetch", "--quiet", "origin", "main"])?;
-    let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
     let holds = |older: &str, newer: &str| {
         Command::new("git")
             .args(["merge-base", "--is-ancestor", older, newer])
             .status()
             .is_ok_and(|status| status.success())
     };
-    if holds(&commit, &main) {
+    if holds(&commit, main) {
         // Asked of a head main already held, `ready` said no run had
         // passed there, and how to bring one from another machine. Git
         // says this and no rule of main's, so an older merge-net says
         // it too, with nothing built.
-        let (main, commit) = (short(&main), short(&commit));
+        let (main, commit) = (short(main), short(&commit));
         eprintln!(
             "merge-net: origin's main ({main}) already holds {commit}, so nothing of it is \
              left to merge"
         );
         return Ok(ExitCode::FAILURE);
     }
-    if let Some(said) = ready::built::older_than(&main) {
-        return Ok(ready::handed::on(&commit, &main, &said));
+    if let Some(said) = ready::built::older_than(main) {
+        return Ok(ready::handed::on(&commit, main, &said));
     }
-    let on_main = |base: &str| holds(base, &main);
-    if !holds(&main, &commit) {
+    let on_main = |base: &str| holds(base, main);
+    if !holds(main, &commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
         // moved eight times, none of them in its files, and no rebase ran
         // anything again. A head behind main is judged as a rebased one
@@ -314,15 +312,15 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
         // rules was refused here outright, and five open changes whose
         // files the new area didn't name each took main in and ran their
         // gate again.
-        return by_change(&commit, &main, &on_main);
+        return by_change(&commit, main, &on_main);
     }
     if !ready::built_there(&ready::record(&commit), &on_main) {
-        return by_change(&commit, &main, &on_main);
+        return by_change(&commit, main, &on_main);
     }
-    let files = touched_in(Path::new("."), &main, &commit)?;
+    let files = touched_in(Path::new("."), main, &commit)?;
     Ok(may_merge(
         &commit,
-        &main,
+        main,
         &[&commit],
         &files,
         &format!(
