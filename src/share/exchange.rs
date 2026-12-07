@@ -21524,10 +21524,16 @@ mod tests {
     fn what_a_worker_is_sent_and_says_it_holds_writes_the_ledger_once_and_not_once_a_file() {
         let (skiff, tern) = given_to_tern();
         let note = "the same note\n";
+        // Each note is an hour old, so the look that enters it finds
+        // its size and time standing and no ask after settles it.
+        let aged = std::time::SystemTime::now() - Duration::from_secs(3600);
         let keys: Vec<String> = (0..20)
             .map(|n| {
                 let path = format!("attachments/note-{n}.md");
                 skiff.write(&path, note);
+                let file = skiff.places.quests.join(QUEST).join(&path);
+                let file = fs::File::options().write(true).open(file).expect("opened");
+                file.set_modified(aged).expect("its time set");
                 format!("record/{path}")
             })
             .collect();
@@ -21583,6 +21589,65 @@ mod tests {
         assert!(
             keys.iter().all(marked),
             "each copy sent tern and each it said it holds is in the ledger's file"
+        );
+    }
+
+    // Council 000052, 7 December 2026: what was held back was written
+    // only by whoever next held that ledger, and a link's look holds
+    // none where nothing changed, so the last marks of a walk stayed
+    // in the node's memory, where no other process reads: a share
+    // waiting in its own process for a room's word waited on.
+    #[test]
+    fn the_last_of_what_a_worker_holds_reaches_the_ledgers_file_at_a_links_next_look() {
+        let (skiff, tern) = given_to_tern();
+        let note = "the last note
+";
+        skiff.write("attachments/note.md", note);
+        // Each file is an hour old, so the first look finds its size
+        // and time standing and no look after has it to read again.
+        let aged = std::time::SystemTime::now() - Duration::from_secs(3600);
+        for path in ["README.md", "attachments/note.md"] {
+            let file = skiff.places.quests.join(QUEST).join(path);
+            let file = fs::File::options().write(true).open(file).expect("opened");
+            file.set_modified(aged).expect("its time set");
+        }
+        let mut near = skiff.exchange(&tern).for_worker();
+        near.watch.hear_anything();
+        near.look().expect("skiff looks, and enters the note");
+        super::super::ledger::unwritten_for_here(Duration::from_secs(3600));
+        let key = "record/attachments/note.md".to_owned();
+        let sent = near
+            .hear(Say::Want {
+                quest: QUEST.to_owned(),
+                file: key.clone(),
+                at: None,
+            })
+            .expect("asked");
+        assert!(!sent.is_empty(), "the note is sent tern");
+        let holds = State {
+            hash: Some(content(note.as_bytes()).hash),
+            ..State::default()
+        };
+        near.hear(Say::Holds {
+            quest: QUEST.to_owned(),
+            files: BTreeMap::from([(key.clone(), holds)]),
+        })
+        .expect("heard");
+        // Read as a second process reads it: from the file alone.
+        let file = (skiff.places.state.join("shared")).join(format!("{QUEST}.json"));
+        let in_the_file = || {
+            let kept: Ledger =
+                serde_json::from_slice(&fs::read(&file).expect("its file")).expect("a ledger");
+            (kept.read.get("tern")).is_some_and(|read| read.contains_key(&key))
+        };
+        assert!(!in_the_file(), "held back, so not yet in the file");
+        // As long as it may be held back has passed, and the link's
+        // next look finds nothing changed and holds no ledger.
+        super::super::ledger::unwritten_for_here(Duration::ZERO);
+        near.look().expect("skiff looks again");
+        assert!(
+            in_the_file(),
+            "a look with nothing to say writes what tern last said it holds"
         );
     }
 

@@ -1987,10 +1987,72 @@ mod tests {
         // holds it next, and nothing is left to write after.
         unwritten_for_here(Duration::ZERO);
         drop(ledgers.hold_to_look(quest_id).expect("held"));
-        ledgers.write_unwritten();
-        drop(ledgers.hold_to_look(quest_id).expect("held again"));
         assert_eq!(kept_here() - before, 1, "one write for the twenty");
         assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 20);
+        ledgers.write_unwritten();
+        drop(ledgers.hold_to_look(quest_id).expect("held again"));
+        assert_eq!(kept_here() - before, 1, "and none after");
+    }
+
+    // Council 000052, 7 December 2026: a held-back write that failed
+    // failed every hold of its ledger, those that only look among
+    // them, and was tried whole again at each.
+    #[test]
+    fn a_held_back_write_that_fails_fails_no_hold_and_is_tried_again_later() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        kept_soon(&ledgers, quest_id, "one");
+        // Nothing can be written where the write is staged.
+        let path = dir.path().join("shared").join(format!("{quest_id}.json"));
+        let staged = path.with_extension("json.mycelium.tmp");
+        fs::create_dir(&staged).expect("a folder in its way");
+        unwritten_for_here(Duration::ZERO);
+        let held = ledgers
+            .hold_to_look(quest_id)
+            .expect("held, though what was held back can't be written");
+        assert_eq!(held.ledger.scratch.len(), 1, "and read as it was kept");
+        drop(held);
+        assert!(
+            (crate::lines::said().iter()).any(|line| line.contains("isn't written yet")),
+            "which the log says"
+        );
+        assert!(on_disk(dir.path(), quest_id).scratch.is_empty());
+        fs::remove_dir(&staged).expect("out of its way");
+        drop(ledgers.hold_to_look(quest_id).expect("held again"));
+        assert_eq!(
+            on_disk(dir.path(), quest_id).scratch.len(),
+            1,
+            "it is written once it can be"
+        );
+    }
+
+    // The same council: a quest ended with a change held back kept
+    // its whole ledger in memory, and a later hold said it dropped
+    // for another's write, which there was none of.
+    #[test]
+    fn a_quest_ended_lets_go_what_was_held_back_of_it_and_says_nothing_dropped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        kept_soon(&ledgers, quest_id, "one");
+        ledgers.end(quest_id).expect("ended");
+        let before = kept_here();
+        drop(ledgers.hold_to_look(quest_id).expect("held"));
+        ledgers.write_unwritten();
+        assert_eq!(kept_here() - before, 0, "nothing of it is written after");
+        assert!(
+            !(crate::lines::said().iter()).any(|line| line.contains("was dropped")),
+            "and nothing is said dropped"
+        );
     }
 
     // KP0L6A's 6ff2a98e, the same day: a node stopped cleanly writes
