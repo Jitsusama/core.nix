@@ -1357,4 +1357,36 @@ if [[ ${said} != *"none of its 1 merges signed." ]]; then
   failed=1
 fi
 
+# Main carrying the gate itself, as mycelium's does, with no stand-in
+# around it: the train reads it off a pipe, and an end the gate didn't
+# choose is said as no verdict there too, where the cases above ran
+# the gate as a file under a stand-in.
+git checkout -q -b carried "${plain}"
+cp "${gate}" scripts/merge-gate.sh
+git add scripts/merge-gate.sh
+git commit -q -m "the gate itself"
+carried=$(git rev-parse HEAD)
+git push -q origin HEAD:main
+piped=$(adds "${carried}" piped)
+rode goes "riding ${piped:0:12}" "a train is made on a main that carries the gate itself" \
+  make "${piped}"
+off_a_pipe=$(made)
+pass "${off_a_pipe}"
+PATH="${work}/listless:${PATH}" rode refuses \
+  "the gate ended 4 without judging ${off_a_pipe:0:12}" \
+  "a tip git ended 1 for under the gate read off a pipe is said as not judged" \
+  land "${off_a_pipe}"
+if [[ ${said} != *"the tree can't be listed"*"so it judged nothing"* ]]; then
+  echo "FAIL and git's words stand above the gate's, and those above the" \
+    "train's: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${carried}" "and nothing lands"
+rode goes "main is now ${off_a_pipe:0:12}" \
+  "and it lands once git answers, on the yes the gate says off the pipe" land "${off_a_pipe}"
+if [[ ${said} != *"merge-gate: ${off_a_pipe:0:12} holds main"* ]]; then
+  echo "FAIL and the gate's yes of the tip is said as it lands: ${said}" >&2
+  failed=1
+fi
+
 finish
