@@ -65,6 +65,7 @@ mod patch;
 mod reached;
 pub mod refused;
 mod runs;
+mod said_again;
 pub mod share_pace;
 #[cfg(test)]
 mod stand_in;
@@ -1670,6 +1671,7 @@ async fn run_paced(
         keeps: Keeps::of(worker || releases),
         earlier: Earlier::Uncounted,
         unnamed: Unnamed::default(),
+        said_again: said_again::SaidAgain::default(),
         moving: BTreeMap::new(),
         longest_return: None,
         ended: VecDeque::new(),
@@ -3862,6 +3864,9 @@ struct End<S: Store> {
     /// one line once the last of them is settled
     /// ([`Self::unnamed_settled`]).
     unnamed: Unnamed,
+    /// What the log said lately of the words a worker said again that
+    /// this machine keeps as another's ([`said_again`]).
+    said_again: said_again::SaidAgain,
     /// The sessions a worker spoke for while each stood through
     /// another worker ([`Moving`]): its word waits among the unkept
     /// for that one's end, no longer than [`MOVES_WITHIN`], and one
@@ -5430,7 +5435,10 @@ impl<S: Store> End<S> {
     /// two would differ and the older line be said. Where this machine
     /// heard what it holds is no part of the words ([`HEARD_FROM`]):
     /// another machine may have passed the worker's word on before the
-    /// worker said it here itself. Nothing that steers this
+    /// worker said it here itself. One held as another's word, a
+    /// worker's or none's, is said as that ([`Untaken::Anothers`]): an
+    /// end of the worker from before it passed on no word it heard
+    /// says each back. Nothing that steers this
     /// machine's sessions is taken ([`mesh::steers`]), and only a session
     /// the worker holds a presence for now speaks through it, so it can put
     /// no words in the mouth of a session another machine holds, nor say
@@ -5449,12 +5457,19 @@ impl<S: Store> End<S> {
     ) -> Option<Untaken> {
         let other = &self.other;
         if let Some(held) = self.store.message(id) {
+            let whose = kept_as_anothers(&held, other);
             if unmarked(held) == said_on_worker(body.clone(), other) {
                 return Some(Untaken::Held);
             }
-            return Some(Untaken::Dropped(format!(
-                "{other} said {id} again, which a worker can't write over"
-            )));
+            return Some(match whose {
+                Some(whose) => Untaken::Anothers(format!(
+                    "{other} said {id} again, kept here as {whose}, which a worker can't \
+                     write over"
+                )),
+                None => Untaken::Dropped(format!(
+                    "{other} said {id} again, which a worker can't write over"
+                )),
+            });
         }
         if let Some(steers) = mesh::steers(body, |earlier| self.store.message(earlier)) {
             return Some(Untaken::Dropped(format!(
@@ -5716,7 +5731,9 @@ impl<S: Store> End<S> {
                     self.other,
                     now.saturating_duration_since(came).as_millis()
                 ),
-                Some(Untaken::Dropped(why)) => {
+                // Each that waited says how its wait ended, one kept
+                // as another's too.
+                Some(Untaken::Dropped(why) | Untaken::Anothers(why)) => {
                     said!("{}", refusal_said(&why, "so it isn't taken"));
                 }
             }
@@ -7161,6 +7178,14 @@ impl<S: Store> End<S> {
             Refused::Answered(answer) => send(writing, &answer).await,
             Refused::Dropped(why) => {
                 said!("{}", refusal_said(&why, "so it isn't taken"));
+                Ok(())
+            }
+            Refused::Anothers(why) => {
+                let line = refusal_said(&why, "so it isn't taken");
+                let now = tokio::time::Instant::now();
+                if let Some(line) = self.said_again.said(&self.other, line, now) {
+                    said!("{line}");
+                }
                 Ok(())
             }
             Refused::Unsaid => Ok(()),
@@ -8656,7 +8681,9 @@ impl<S: Store> End<S> {
         let taken_back = places.taken_back(room, quest).map_err(|error| {
             format!(
                 "when {here} last took {quest} back from {room} can't be read: {error}; \
-                 `mycelium unshare {quest} --from {room}` on {here} writes it anew"
+                 taking {quest} back from {room} again on {here} (`mycelium unshare {quest} \
+                 --from {room}`) writes it anew, and passes over each carry ordered before \
+                 then"
             )
         })?;
         let Some(at) = taken_back else {
@@ -11586,6 +11613,17 @@ pub(crate) fn said_on(body: &Value) -> Option<&str> {
     body.get("worker").and_then(Value::as_str)
 }
 
+/// What the message `held` is kept as here, where that is no word of
+/// the worker `other`: a word said on another worker, or no worker's,
+/// as one a session of this machine said is.
+fn kept_as_anothers(held: &Value, other: &str) -> Option<String> {
+    match said_on(held) {
+        Some(worker) if worker == other => None,
+        Some(worker) => Some(format!("said on {worker}")),
+        None => Some("no worker's word".to_owned()),
+    }
+}
+
 /// The line saying a worker's frame was refused for `why`, then `then`,
 /// with each control and format character in it escaped, as
 /// [`crate::declared::controls_escaped`] does, since `why` holds what the
@@ -12035,6 +12073,10 @@ enum Refused {
     Answered(Box<Frame>),
     /// Anything else, let go and said here.
     Dropped(String),
+    /// A message this machine keeps as another's word, let go: the
+    /// first is said here and those that follow it soon are counted
+    /// ([`said_again`]).
+    Anothers(String),
     /// A presence let go that was said to be as it first was, or a
     /// message this machine holds already in the words said, so saying
     /// it again fills no log.
@@ -12055,12 +12097,16 @@ enum Refused {
     Renamed(Box<Frame>, String),
 }
 
-/// Why a worker's message isn't taken as it is judged: the three ways
-/// one is refused, so what judges one again answers each and can meet
-/// no other.
+/// Why a worker's message isn't taken as it is judged: the ways one
+/// is refused, so what judges one again answers each and can meet no
+/// other.
 enum Untaken {
     /// Let go, and said.
     Dropped(String),
+    /// Let go: this machine holds it as another's word, which the
+    /// worker says again. Said, though as it comes only the first of
+    /// them and a count of the rest ([`said_again`]).
+    Anothers(String),
     /// Let go: this machine holds it already, in these words as the
     /// worker's. Unsaid as it comes, and said of one that waited and
     /// is judged again with its sender's presence standing.
@@ -12074,6 +12120,7 @@ impl From<Untaken> for Refused {
     fn from(untaken: Untaken) -> Self {
         match untaken {
             Untaken::Dropped(why) => Self::Dropped(why),
+            Untaken::Anothers(why) => Self::Anothers(why),
             Untaken::Held => Self::Unsaid,
             Untaken::Waits => Self::Waits,
         }
@@ -22666,6 +22713,174 @@ mod tests {
             (held, skiff.message(&ours)),
             (labelled, Some(own)),
             "and each stands whole as it was first kept"
+        );
+    }
+
+    // Home's node on 7 December 2026: 1,038 lines in the six minutes
+    // after it started, each "said ID again, which a worker can't
+    // write over", from rooms whose end was older than the rule that
+    // a worker passes on no word it heard. Each said back what home
+    // told it of a sibling's, about eight lines a message. Home held
+    // each as its writer's and took none, which is right, so the
+    // first is said whole, naming whose it is kept as, and the rest
+    // are counted.
+    #[tokio::test]
+    async fn words_kept_as_anothers_said_again_are_said_once_and_the_rest_counted() {
+        let skiff = Memory::default();
+        let (skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let echoed: Vec<String> = (1..=5).map(|n| recent(0, "HBZALA", n)).collect();
+        let last = recent(0, "SAK9FZ", 6);
+        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"});
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: body(id, from),
+            path: Vec::new(),
+        };
+        // What a session on osprey said, as skiff keeps it.
+        let ospreys = |id: &String| said_on_worker(body(id, "HBZALA"), "osprey");
+        for id in &echoed {
+            skiff.send_here(id, ospreys(id));
+        }
+        says(&mut far_writing, &opening("tern")).await;
+        // Tern says each back, then one of its own session's, so all
+        // before that are judged once it is held.
+        let mut again: Vec<Frame> = echoed.iter().map(|id| message(id, "HBZALA")).collect();
+        again.extend([present("sak9fz"), message(&last, "SAK9FZ")]);
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        let refused = "which a worker can't write over";
+        let said = crate::lines::said().into_iter();
+        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
+        let first = format!(
+            "tern said {} again, kept here as said on osprey, {refused}, so it isn't taken",
+            echoed[0]
+        );
+        assert!(
+            said.len() == 1 && said[0].ends_with(&first),
+            "the first is said whole, as whose it is kept, and no other: {said:?}"
+        );
+        drop((far_reading, far_writing));
+        let _ = skiff_end.await;
+        let ended = "tern's link ended with 4 more of what it said again, kept here as \
+                     another's, unsaid past a line each 10 minutes";
+        let said = crate::lines::said();
+        assert_eq!(
+            said.iter().filter(|line| line.ends_with(ended)).count(),
+            1,
+            "the rest are counted as the link ends: {said:?}"
+        );
+        let kept: Vec<Option<Value>> = echoed.iter().map(|id| skiff.message(id)).collect();
+        let whole: Vec<Option<Value>> = echoed.iter().map(|id| Some(ospreys(id))).collect();
+        assert_eq!(kept, whole, "and each stands whole as osprey's word");
+    }
+
+    // The count of those unsaid goes with the next line, said once the
+    // time between two such lines is up, so a room that goes on saying
+    // back what it is told is counted for as long as it does. What a
+    // session of skiff's own said is kept as no worker's word.
+    #[tokio::test]
+    async fn the_next_line_of_words_kept_as_anothers_says_how_many_went_unsaid() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let ours: Vec<String> = (1..=4).map(|n| recent(0, "WCJQSG", n)).collect();
+        let (early, late) = (recent(0, "SAK9FZ", 5), recent(0, "SAK9FZ", 6));
+        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@HBZALA"], "text": "ours"});
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: body(id, from),
+            path: Vec::new(),
+        };
+        for id in &ours {
+            skiff.send_here(id, body(id, "WCJQSG"));
+        }
+        says(&mut far_writing, &opening("tern")).await;
+        let mut again: Vec<Frame> = (ours[..3].iter()).map(|id| message(id, "WCJQSG")).collect();
+        again.extend([present("sak9fz"), message(&early, "SAK9FZ")]);
+        says(&mut far_writing, &again).await;
+        until(&skiff, |store| store.message(&early).is_some()).await;
+        // The time between two such lines passes.
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(601)).await;
+        tokio::time::resume();
+        let then = [message(&ours[3], "WCJQSG"), message(&late, "SAK9FZ")];
+        says(&mut far_writing, &then).await;
+        until(&skiff, |store| store.message(&late).is_some()).await;
+        let refused = "which a worker can't write over";
+        let said = crate::lines::said().into_iter();
+        let said: Vec<String> = said.filter(|line| line.contains(refused)).collect();
+        let lines = [
+            format!(
+                "tern said {} again, kept here as no worker's word, {refused}, so it isn't taken",
+                ours[0]
+            ),
+            format!(
+                "tern said {} again, kept here as no worker's word, {refused}, so it isn't \
+                 taken; 2 more such went unsaid before it, past a line each 10 minutes",
+                ours[3]
+            ),
+        ];
+        assert!(
+            said.len() == 2 && said[0].ends_with(&lines[0]) && said[1].ends_with(&lines[1]),
+            "the next line says how many went unsaid before it: {said:?}"
+        );
+    }
+
+    // Each that waited says how its wait ended, so one found kept as
+    // another's since is said as it is judged again, though a line of
+    // one said as it came was said just before it.
+    #[tokio::test]
+    async fn one_that_waited_and_is_kept_as_anothers_since_is_said_though_one_was_lately() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            None,
+        );
+        let (echoed, waits) = (recent(0, "HBZALA", 1), recent(0, "SAK9FZ", 2));
+        let after = recent(0, "SAK9FZ", 3);
+        let body = |id: &str, from: &str| json!({"id": id, "from": from, "to": ["@WCJQSG"], "text": "done"});
+        let message = |id: &str, from: &str| Frame::Message {
+            id: id.to_owned(),
+            body: body(id, from),
+            path: Vec::new(),
+        };
+        skiff.send_here(&echoed, said_on_worker(body(&echoed, "HBZALA"), "osprey"));
+        says(&mut far_writing, &opening("tern")).await;
+        let first = [message(&echoed, "HBZALA"), message(&waits, "SAK9FZ")];
+        says(&mut far_writing, &first).await;
+        said_holding(&format!("said {waits} as SAK9FZ")).await;
+        // As it waits, skiff comes to hold it as osprey's word.
+        skiff.send_here(&waits, said_on_worker(body(&waits, "SAK9FZ"), "osprey"));
+        let then = [present("sak9fz"), message(&after, "SAK9FZ")];
+        says(&mut far_writing, &then).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        let refused = "which a worker can't write over";
+        let said = crate::lines::said();
+        let named = |id: &String| {
+            let lines = said.iter().filter(|line| line.contains(refused));
+            lines.filter(|line| line.contains(id.as_str())).count()
+        };
+        assert_eq!(
+            (named(&echoed), named(&waits)),
+            (1, 1),
+            "the one that waited is said beside the one said as it came: {said:?}"
         );
     }
 
@@ -41717,9 +41932,13 @@ mod tests {
         let (answers, handed, marked) =
             arrivals_asked_seated(made(), true, &told, keyed, (asked(), unread)).await;
         let cant = "when skiff last took QEST-20261124-SKIFF1 back from tern can't be read";
+        let mend = "taking QEST-20261124-SKIFF1 back from tern again on skiff (`mycelium unshare \
+                    QEST-20261124-SKIFF1 --from tern`) writes it anew, and passes over each \
+                    carry ordered before then";
         assert!(
-            matches!(answers.as_slice(), [Err(why)] if why.contains(cant)),
-            "a time kept that can't be read is no word that it never was: {answers:?}"
+            matches!(answers.as_slice(), [Err(why)] if why.contains(cant) && why.contains(mend)),
+            "a time kept that can't be read is no word that it never was, and the refusal \
+             says what its mend costs: {answers:?}"
         );
         assert!(handed.is_empty() && !marked, "{handed:?}");
 

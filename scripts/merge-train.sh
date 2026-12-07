@@ -42,7 +42,7 @@
 # Build every check the gate asks of a merge there, as the gate names
 # them:
 #
-#   git fetch -q origin refs/heads/main &&
+#   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
 #     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
 #     printf '%s\n' "${asks}" |
@@ -82,9 +82,11 @@
 # name a tag the remote names main is taken for it, and the branch is
 # left as it was last read.
 #
-# Run main's own copy, as the gate is run, so no branch can loosen it:
+# Run main's own copy, as the gate is run, so no branch can loosen it,
+# main fetched into the name the copy is read from, which a checkout
+# set to fetch another branch alone writes nowhere otherwise:
 #
-#   git fetch -q origin refs/heads/main &&
+#   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
 #     git show refs/remotes/origin/main:scripts/merge-train.sh |
 #       bash -s -- make SHA...
 set -euo pipefail
@@ -101,7 +103,10 @@ shift
 # What fetches main as the remote has it now into the name it is read
 # by: a checkout set to fetch another branch alone writes main nowhere
 # otherwise, and until 7 December 2026 a train there was made, and
-# landed, on main as last had.
+# landed, on main as last had. It is fetched with no tag following
+# it: fetched into a name, main brings every tag on its line, and until
+# the change after that day a tag the remote names origin/main came
+# into the checkout so.
 main_fetched="+refs/heads/main:${main_ref}"
 
 # A commit by its full id, fetched where this checkout hasn't seen it.
@@ -220,7 +225,7 @@ make_train() {
     echo "merge-train: name the heads to ride: ${usage}" >&2
     exit 1
   }
-  git fetch -q origin "${main_fetched}"
+  git fetch -q --no-tags origin "${main_fetched}"
   local main tip head sha tree onto
   local -a riding=() made=() off=() riders=() trees=()
   # Signed where the checkout signs its commits: commit-tree reads no
@@ -308,6 +313,9 @@ laying_again=""
 # How many times more a landing laid a passed tip's heads because main
 # moved again while the tip made again was judged or pushed.
 laid_more=0
+# How many tips a landing made of the passed tip, which is one fewer
+# than it was laid where the tip named held main when it was read.
+made_again=0
 
 # Every train's branch whose tip no longer holds `main` goes: it can't
 # land as it is, and where its checks passed it lands made again, as
@@ -421,9 +429,12 @@ riders_of() {
 lay_once_more() {
   local passed_at=$1 tip=$2
   if ((laid_more >= 3)); then
-    echo "merge-train: main has moved under each of the $((laid_more + 1))" \
-      "tips made of ${passed_at:0:12} here, ${tip:0:12} the last, so nothing" \
-      "landed. Its pass still carries while it is fresh: land" \
+    # The tips made, not the times laid: until the change after
+    # 7 December 2026 a tip that held main when read was counted among
+    # those made of it.
+    echo "merge-train: main has moved under ${passed_at:0:12} and under each" \
+      "of the ${made_again} tips made of it here, ${tip:0:12} the last, so" \
+      "nothing landed. Its pass still carries while it is fresh: land" \
       "${passed_at} again." >&2
     exit 1
   fi
@@ -441,7 +452,7 @@ land_train() {
   local tip signing
   tip=$(known "${1:?Name the tip of the train: ${usage}}")
   signing=$(signs)
-  git fetch -q origin "${main_fetched}"
+  git fetch -q --no-tags origin "${main_fetched}"
   # Landed already, as where the word that it had never reached who
   # landed it: nothing is left to judge or to count.
   if git merge-base --is-ancestor "${tip}" "${main_ref}"; then
@@ -490,6 +501,7 @@ land_train() {
     laying_again=yes
     make_train "${riding[@]}" > /dev/null
     laying_again=""
+    made_again=$((made_again + 1))
     passed_at=${tip}
     tip=${last_train}
     again=$(riders_of "${main_ref}" "${tip}")
@@ -535,13 +547,24 @@ land_train() {
     git show "${main_ref}:scripts/merge-gate.sh" | bash -s -- "${tip}" ||
       refused=$?
   fi
+  # The gate's refusals end 1 or 3. Any other end is no verdict: git
+  # failed under it, or it was stopped, or main's copy of it couldn't
+  # be read. Until the change after 7 December 2026 that was read as
+  # the gate's own no, and a tip made again was told no build would
+  # change it and to make the train again.
+  if ((refused != 0 && refused != 1 && refused != 3)); then
+    echo "merge-train: the gate ended ${refused} without judging ${tip:0:12}," \
+      "so nothing landed, and nothing is said of its checks. What stopped" \
+      "it is said above: land ${passed_at:-${tip}} again." >&2
+    exit 1
+  fi
   if ((refused)); then
     # The gate refuses a tip that doesn't hold main, whatever else is
     # so of it: where main moved meanwhile nothing was said of the
     # pass, and until 7 December 2026 a tip made again was told to
     # build the checks again all the same, and one that held main as
     # the train read it ended here on the gate's refusal.
-    git fetch -q origin "${main_fetched}"
+    git fetch -q --no-tags origin "${main_fetched}"
     if ! git merge-base --is-ancestor "${main_ref}" "${tip}"; then
       lay_once_more "${passed_at:-${tip}}" "${tip}"
       return
@@ -571,7 +594,7 @@ land_train() {
     # landed, which until 7 December 2026 was said not to have; or main
     # stands where it was, and git says why above.
     local now
-    if ! git fetch -q origin "${main_fetched}"; then
+    if ! git fetch -q --no-tags origin "${main_fetched}"; then
       echo "merge-train: the push of ${tip:0:12} as main failed, and main" \
         "couldn't be read after it, so whether ${tip:0:12} landed isn't" \
         "known: land ${passed_at:-${tip}} again once the remote answers," \

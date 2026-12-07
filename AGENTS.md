@@ -101,8 +101,9 @@ How this repository keeps Joel's repository standard:
   where that is its writer, whoever reads a wire word does. A change
   that only tightens the rule, or touches the scripts' flow and words,
   merges as any other. What is guarded is the take, not the merge. To
-  merge, run main's own copy
-  after `git fetch -q origin refs/heads/main`, as `git show
+  merge, run main's own copy, main fetched first into the name the
+  copy is read from (`git fetch -q --no-tags origin
+  +refs/heads/main:refs/remotes/origin/main`), as `git show
   refs/remotes/origin/main:scripts/merge-train.sh | bash -s -- make
   SHA`, with the head's full sha: it lays the head onto main as a
   tip, and the checks a merge waits for are built at that tip, not at
@@ -120,17 +121,43 @@ How this repository keeps Joel's repository standard:
   until each passed. Heads ready in the same minute may ride one tip,
   each named by its full sha.
   A change that alters words the program says (a refusal, a log line,
-  a sentence fed to a session, a command's answer) runs `git grep -F`
-  at the newest main it fetched, under `src/`, `tests/`, `scripts/`
-  and `nix/`, for a short run of the old words that no line break or
-  filled-in value cuts, before it merges; it mends what it finds in
-  the same pull, and says in the note it sends as it lands the pattern
-  it grepped and "no test held the changed words", or which it moved.
+  a sentence fed to a session, a command's answer) greps the newest
+  main for the old words before it merges, main fetched first into
+  the name it is read by, as a merge fetches it, and its sha read
+  once, so the main grepped is the one said:
+
+  ```sh
+  git fetch -q --no-tags origin \
+    +refs/heads/main:refs/remotes/origin/main &&
+    main=$(git rev-parse refs/remotes/origin/main) &&
+    git grep -F -e "WORDS" "${main}" -- :/src :/tests :/scripts :/nix
+  ```
+
+  The words go in double quotes, since most of them hold an
+  apostrophe, with a `"`, a `$` or a backtick among them escaped; the
+  paths are read from the top wherever it is run. It runs the grep
+  once for each short run of the old words that no line break or
+  filled-in value cuts in the source, as many as the words allow, up
+  to three, each taking in words that changed, since a test may wrap
+  the sentence where the source does not. At main the source's own
+  line still holds the old words, so a run that finds nothing is a
+  wrong pattern, not a pass. It mends what it finds in the same pull,
+  and says in the landing line, the note it sends as it lands, each
+  pattern it grepped, the sha of the main it grepped at and "no test
+  held the changed words", which means the source's own line alone
+  was found, or which test it moved, so a reader can run the same
+  again. No grep is run again before the landing, which would hold a
+  head on a main that keeps moving; but where `land` laid the head
+  onto a main that moved, it runs the same grep once after, at the
+  main it landed as, and the landing line says that sha and what it
+  found. A find there it mends forward at once, ahead of its next
+  change, and says to whoever builds the checks left for main, so a
+  red there is expected.
   No merge waits for the tests, in `src/` or of the command as its own
   process, and on 7 December 2026 eight mains stood red on two that
   held a refusal's old words. Main is grepped since a test it gained
-  after the head was cut is the join no head's own run shows; a short
-  run since a test may wrap the sentence or fill in its `{id}`.
+  after the head was cut is the join no head's own run shows; short
+  runs since a test may fill in its `{id}`.
 - **Linters:** clippy with pedantic and rustc's own lints, as
   `Cargo.toml` sets them; rustfmt; nixfmt, deadnix and statix; taplo;
   rumdl, as `.rumdl.toml` sets it; shellcheck with every optional check.
@@ -145,7 +172,7 @@ How this repository keeps Joel's repository standard:
   held is wanted, and goes in a `test` commit of its own whose subject
   says it pins (`test(scope): pin that ...`) and which touches tests
   alone: the script runs those on main's code too, where each must
-  pass, and counts them apart, and a landing line says both counts. A
+  pass, and counts them apart, and the landing line says both counts. A
   pin that fails there, or that a later commit rewrote, is no pin, and
   none is where a `test` commit of the change touches more than
   tests: code, or a file a build reads, as `Cargo.toml` is. A file

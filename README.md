@@ -139,12 +139,16 @@ The harness mesh's messages and presence, carried between machines:
   doesn't hold it, why; and, with no verdict, each machine that
   doesn't say its figures and what it lacks. A reading that weighs
   none says nothing of it. Before it, a sentence `cordoned` names
-  each machine the node asked keeps new work off while another
-  machine fits, and why: the one its cordon file names (`mycelium
-  pack`, below), by the taint the node gives it. Only a node started
-  with `--cordon FILE` cordons, so asked of any other the sentence
-  isn't said, which is not that none is cordoned; nor is it said of
-  a machine that refuses by the key `cordoned` in its own word. In
+  each machine new work is kept off while another machine fits as
+  well, and why, in 120 characters at most: the one the cordon file
+  of the node asked names (`mycelium pack`, below), by the taint
+  that node gives it. Only a node started with `--cordon FILE` gives
+  it, so asked of any other that isn't said, which is not that none
+  is cordoned. A machine that says of itself that it would rather
+  not, by the key `cordoned`, is ordered alike and so said alike on
+  any node, with its own why; one that refuses by that key isn't
+  said. Where the realm is imbalanced and its least loaded machine
+  is cordoned, that sentence says the lean to it is held. In
   those two sentences alone, a name that couldn't be a machine's, or
   that holds no letter or digit, is said in quotes as it was given,
   in plain ASCII with any other character as its escape, and cut

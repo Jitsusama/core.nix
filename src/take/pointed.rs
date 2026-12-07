@@ -230,7 +230,9 @@ pub fn read(links: &Path) -> Option<Was> {
 /// node stood `linked` with another machine, and whether its take asked
 /// for it to go `onward`, which is kept as a link that names `path`.
 /// What an earlier take left that says onward is taken away first, so
-/// a take says so only for itself.
+/// a take says so only for itself. No build may be on trial as this
+/// is called, which a take sees to before it asks: a pointing that
+/// fails takes away the record of a trial with whatever else it laid.
 ///
 /// # Errors
 ///
@@ -270,15 +272,37 @@ pub fn point(
 /// node starts with no build on trial: the word is then nobody's, left
 /// by a node from before the word or by a hand going back, and a later
 /// take of the build it names would be read as asking a passing it
-/// never asked. One that can't be taken away is said.
+/// never asked. It says what it took away and what that named, which
+/// is all that tells who laid it. One that can't be taken away is said
+/// too, with what it holds: each take clears the word before it lays
+/// its own ([`point`]), so none is made while it stands.
+///
+/// Nothing is taken away where the record of a trial stands and can't
+/// be read, as one that is no link does: only a record that isn't
+/// there says no build is on trial, and a word beside one that may be
+/// a trial's is left for whoever reads the folder.
 pub fn unsaid(links: &Path) {
+    let record = std::fs::symlink_metadata(links.join(WAS));
+    if !record.is_err_and(|error| error.kind() == io::ErrorKind::NotFound) {
+        return;
+    }
     let word = links.join(ONWARD);
-    if let Err(error) = gone(&word) {
-        said!(
-            "mycelium: {} isn't taken away, though no build is on trial for it to be said of; \
-             it counts only for a build on trial that it names: {error}",
+    let named = match std::fs::read_link(&word) {
+        Ok(build) => build.display().to_string(),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return,
+        Err(_) => "no build".to_owned(),
+    };
+    match gone(&word) {
+        Ok(()) => said!(
+            "mycelium: {}, left with no build on trial and naming {named}, is taken away",
             word.display()
-        );
+        ),
+        Err(error) => said!(
+            "mycelium: {} isn't taken away, though no build is on trial for it to be said of; \
+             it counts only for a build on trial that it names, and no build of mycelium is \
+             taken here until a hand takes it away, since each take clears it first: {error}",
+            word.display()
+        ),
     }
 }
 

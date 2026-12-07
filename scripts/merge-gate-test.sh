@@ -741,6 +741,16 @@ if [[ ${said_last} == *"by a reader it brings"* ]]; then
     "the head brings: ${said_last}" >&2
   failed=1
 fi
+# The same where its pass is too old to carry as well: a build would
+# answer the pass and not the count, and until the change after 7
+# December 2026 the gate read the pass first and ended 3, so the
+# writer built checks that ended refused.
+touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${listed_at}"
+remade refuses "${listed_at}" "${listed_again}" \
+  "with main's own reader: fix the code the line names rather than listing it" \
+  "a tip made again raising a count under main's own reader, its pass too old too, is refused for the count"
+ended 1 "and ends as a refusal no build would change, whatever its pass"
+touch "${MERGE_GATE_PASSED}/${listed_at}"
 
 # Main is the remote's branch, whatever else in the checkout shares its
 # name: a tag named origin/main outranks the branch when asked for so.
@@ -756,8 +766,17 @@ git push -q origin "${first}:refs/tags/main"
 git update-ref refs/remotes/origin/main "${first}"
 gate_flag=--after expect merges "${moved}" "${moved:0:12} is on main's line" \
   "a tag the remote names main doesn't stand in for its branch"
+# And the remote's tags stay the remote's: fetched into a name, main
+# brought every tag on its line with it until the change after 7
+# December 2026, so a tag pushed as origin/main would have stood in
+# for the branch wherever a checkout the gate ran in asks by that name.
+if git rev-parse -q --verify refs/tags/main > /dev/null; then
+  echo "FAIL the gate's reading of main brings none of the remote's tags into" \
+    "the checkout" >&2
+  failed=1
+  git tag -d main > /dev/null
+fi
 git push -q origin --delete refs/tags/main
-git tag -d main > /dev/null 2>&1 || true
 git update-ref refs/remotes/origin/main "${read_last}"
 
 # Main is read into the checkout's own name for it whatever the checkout

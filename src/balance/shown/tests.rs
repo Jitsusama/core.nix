@@ -633,8 +633,8 @@ fn a_machine_new_work_is_kept_off_is_said_with_why_before_the_pack() {
         ),
     ];
     let shown = said(&read, "work", crate::swarm::WHOLE, false);
-    let kept_off = "cordoned: new work is kept off tern while another machine fits, since the \
-                    cordon file names it\n";
+    let kept_off = "cordoned: new work is kept off tern while another machine fits as well, \
+                    since the cordon file names it\n";
     let (at, pack) = (shown.find(kept_off), shown.find("pack: this minute"));
     assert!(
         at.is_some() && at < pack,
@@ -643,11 +643,57 @@ fn a_machine_new_work_is_kept_off_is_said_with_why_before_the_pack() {
     // A machine may say a taint by the cordon's key of itself, so the
     // name is drawn as the pack's sentence draws one and the why with
     // nothing a terminal would act on.
-    let odd = "cordoned: new work is kept off \"te\\u{1b}[31mrn\" while another machine fits, \
-               since it said [31mso\n";
+    let odd = "cordoned: new work is kept off \"te\\u{1b}[31mrn\" while another machine fits \
+               as well, since it said [31mso\n";
     assert!(
         shown.contains(odd) && !shown.contains('\u{1b}'),
         "an odd name is quoted as it was said and the why is cleaned:\n{shown}"
+    );
+}
+
+// Council 000119: a row may hold any why, a line another build kept
+// among them, so the sentence bounds it again, and says no `since`
+// where there is none.
+#[test]
+fn a_cordons_why_is_drawn_bounded_and_an_empty_one_isnt_said() {
+    let tern = machine("tern", 0.1, 0, 0.0);
+    let shown = |why: &str| {
+        let read = reading(vec![cordoned(&tern, why)], Some(0.03), vec![]);
+        said(&read, "work", crate::swarm::WHOLE, false)
+    };
+    let long = shown(&"x".repeat(500));
+    let drawn = format!("fits as well, since {}\n", "x".repeat(120));
+    assert!(
+        long.contains(&drawn),
+        "120 characters of the why are drawn and no more:\n{long}"
+    );
+    for none in ["", "  "] {
+        let shown = shown(none);
+        let plain = "cordoned: new work is kept off tern while another machine fits as well\n";
+        assert!(
+            shown.contains(plain),
+            "a why of {none:?} is no reason, so none is said:\n{shown}"
+        );
+    }
+}
+
+// Council 000119: the machine a packer cordons is the emptiest, so the
+// imbalanced sentence said new work leans to the very machine the
+// next sentence says it is kept off.
+#[test]
+fn an_imbalanced_realm_whose_least_loaded_is_cordoned_says_no_lean_to_it() {
+    let osprey = machine("osprey", 0.4, 13, 1.08);
+    let machines = vec![
+        machine("kestrel", 0.9, 28, 1.75),
+        cordoned(&osprey, "the cordon file names it"),
+    ];
+    let read = reading(machines, Some(0.25), vec![Flag::Imbalanced]);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    let held = "osprey 40% and 1.08; place weighs headroom, which would lean new work to \
+                osprey, but it is cordoned\n";
+    assert!(
+        shown.contains(held) && !shown.contains("new work leans to osprey"),
+        "the lean is said as held by the cordon:\n{shown}"
     );
 }
 

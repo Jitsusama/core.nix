@@ -3339,8 +3339,9 @@ mod tests {
         });
         let after = makers_line("2026-12-05T11:50:01Z");
         let lines = vec![
-            makers_line("2026-12-05T11:50:00Z"),
             makers_line("2026-12-05T11:40:00Z"),
+            makers_line("2026-12-05T11:50:00Z"),
+            makers_line("2026-12-05T11:45:00Z"),
             after.clone(),
             others.clone(),
             wrens.clone(),
@@ -3350,8 +3351,9 @@ mod tests {
         assert_eq!(
             super::told_after(&mut told, QUEST, "tern", taken_back),
             Some(taken_back),
-            "the one ordered before the quest was taken back and the one ordered as it was \
-             are taken out, and the newer of them is when it answers"
+            "those ordered before the quest was taken back and the one ordered as it was \
+             are taken out, and the newest of them, neither first nor last, is when it \
+             answers"
         );
         assert_eq!(
             told["kestrel"],

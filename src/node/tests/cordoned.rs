@@ -157,9 +157,14 @@ fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off(
     let cordon = dir.path().join("cordon.json");
     let shared = given_a_cordon(dir.path(), &cordon);
     idle_and_loaded(&shared, "harbour", "tern");
+    // Council 000119: as the node answers `machines`, which is what
+    // `mycelium balance` asks, and not as it weighs them itself: the
+    // answer is those marked as heard and as a carry reads them.
     let shown = || {
-        let now = jiff::Timestamp::now();
-        let reading = crate::balance::read(&shared.machines(), &[], now);
+        let Ok(Response::Machines(answered)) = shared.answer(Request::Machines) else {
+            panic!("the node answers with its machines");
+        };
+        let reading = crate::balance::read(&answered, &[], jiff::Timestamp::now());
         crate::balance::said(&reading, "work", crate::swarm::WHOLE, false)
     };
     let before = shown();
@@ -169,8 +174,8 @@ fn the_balance_of_a_nodes_machines_says_which_one_its_cordon_keeps_new_work_off(
     );
     cordon_naming(&cordon, &["harbour"]);
     let after = shown();
-    let kept_off = "cordoned: new work is kept off harbour while another machine fits, since \
-                    the cordon file names it\n";
+    let kept_off = "cordoned: new work is kept off harbour while another machine fits as \
+                    well, since the cordon file names it\n";
     assert!(
         after.contains(kept_off) && after.matches("cordoned").count() == 1,
         "with the file naming harbour it says so, of harbour alone:\n{after}"

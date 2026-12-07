@@ -733,7 +733,8 @@ What a node settled, each seat's line that woke it or that it was
 read running long enough after, is kept in `roused` beside its
 holds, the newest 1024 of them, under a first line `until` and the
 node's clock at its last look, in milliseconds, held back to the
-oldest line still owed and by no more than an hour. A node that
+oldest line still owed and by no more than an hour, or further in
+a node's first minutes, as below. A node that
 starts judges, of the lines its store holds, only those whose ids
 say they were sent no more than 10 minutes before that floor and
 no more than a minute after its own clock, and those against what
@@ -746,8 +747,13 @@ has read the lines its store held as it started, before which it
 takes no session's link, each line it holds, one read then or one
 that landed since, stays to be judged, among the 256 kept, and is
 owed a seat from when the seat is first read, not from when the
-line landed. Where more than 256 wait so, the first sent are let
-go, and the journal says so once, with how many went then.
+line landed. Where more than 256 wait so, the first to reach this
+room are let go, and the journal says so once, with how many went
+then. A line that landed while the node ran reached it when it
+landed, by the node's own clock, and one read from the store when
+its id says it was sent, or at that read if it says later: so no
+stamp a sender chose holds a line here past one that landed after
+it, and one long on its way is as new as any that lands beside it.
 Past those 5 minutes each is a line as any other, owed from when
 it landed, so a seat that presents later is read as having run on
 it. In those 5 minutes a line yet to be judged holds the floor
@@ -755,9 +761,14 @@ back no further than where the node before left it, and as far as
 that however long ago it was: a node started within them so reads
 as far back as this one did and judges that line again, where a
 floor held back to the line would have each such start read 10
-minutes further back than the last. A line sent before that floor
-which this node took all the same, long on its way, is passed over
-by such a start.
+minutes further back than the last. A line owed a seat holds the
+floor so too in those 5 minutes, and by the hour where that is
+further back, since what a seat is owed is kept in the node's
+memory alone: seats owed lines from a long stop that the minute's
+count left unwoken are owed them again by a node started then. A
+line sent more than 10 minutes before that floor which this node
+took all the same, long on its way, is passed over by such a
+start.
 A line stamped further ahead would be sent
 after every floor to come, so it is passed over, and the journal
 says how many were. A line the node's watch lost while it ran,
@@ -3044,7 +3055,14 @@ Three seams shape a link:
   as when its next link says again one that waited here and was taken
   meanwhile, or when another machine passed the worker's word on
   before the worker said it here itself: where this node heard what
-  it holds is no part of its words. One still waiting here whose
+  it holds is no part of its words. One it holds as another's word,
+  said on another worker or by no worker, is let go as any other
+  words under its id are, and the log names the first, with whose
+  word it is kept as, and counts those that follow within ten
+  minutes: the count is said with the next such line, or as the link
+  ends. An end of a worker older than the rule that it passes on no
+  word it heard says back each word it is told, and its home's log
+  held a line for each. One still waiting here whose
   words this node came to hold is let go too once its sender's
   presence stands, and the log
   says it waits no more; before that it ends as any that waits does.
@@ -3223,11 +3241,11 @@ Three seams shape a link:
   by a person (`mycelium unshare --from`) keeps when that was,
   in `siblings/<machine>/<quest>/taken-back`, whether or not the
   mark stood: written before the marks go, and put in place
-  whole. A carry's own taking back of a seat it gave keeps none,
-  and nor does a machine no other made, which starts no such
-  arrival: one with no record of its maker at all, so a quest
-  taken back before a machine first keeps which end made it
-  keeps none. A carry ordered no later than that time is passed
+  whole. A carry's own taking back of a seat it gave keeps none.
+  Every machine keeps it, one no other made too, though it
+  starts no such arrival, so none is missing on a machine that
+  first keeps which end made it after. A carry ordered no later
+  than that time is passed
   over as told no more, since the word that took the quest back
   is the newer: it lets no arrival, and no mark is made on its
   word. Where nothing else lets the arrival, the refusal says
@@ -3239,16 +3257,23 @@ Three seams shape a link:
   after, or let one ordered just before. A carry ordered after
   it lets its arrival and makes the mark as before; a time kept
   there that can't be read refuses each, until the quest is
-  taken back again, which writes it anew, as the refusal says.
+  taken back again, which writes it anew and passes over each
+  carry ordered before then, as the refusal says.
   Where the time can't be kept the quest is taken back all the
-  same, and the command fails saying so. The mark is made
+  same, and the command fails saying so and where the time is
+  kept. The mark is made
   holding the lock a person's taking back holds (`given.lock`,
   see A Carry an Orchestrator Orders), and only where the time
   kept is still the one the arrival was judged against, so a
-  taking back that comes between refuses that arrival, which is
-  judged anew at the room's next ask. The link's end waits for
-  that lock not at all: where another holds it the arrival is
-  refused, to be asked again. Nothing removes the time;
+  taking back that comes between refuses that arrival. The
+  link's end waits a tenth of a second for that lock and no
+  longer, since an end a node dials answers where that node
+  serves every link and client: that outlasts the few writes a
+  person's word holds it for, and where another holds it still,
+  as a command stopped does, the arrival is refused. A room
+  asks an arrival once, so one refused either way is judged
+  anew only when it is carried again, as each refusal says.
+  Nothing removes the time;
   it goes with the machine. One that
   misses any of these, or whose mark can't be made, is refused
   saying which, and none is started narrower.
@@ -6559,9 +6584,9 @@ for five seconds and no longer, by the node and by a person's word
 alike, since the node asks for it holding a quest's ledger and its
 count of the carry's asks. Where the lock can't be had the
 seat is left, and the refusal says how it is taken back by hand.
-A link's end holds it too as it marks a quest's handover as taken
-from a room beside for a carry (see A Link), and waits for it not
-at all.
+A link's end, the one holder that waits less, holds it too as it
+marks a quest's handover as taken from a room beside for a carry
+(see A Link), and waits for it a tenth of a second at most.
 Whoever holds a quest's ledger too takes that first; reading a mark
 holds nothing, nor does a quest's end, nor a node's start as it
 says what a carry left. A seat an earlier ask gave, and
@@ -10158,7 +10183,15 @@ does it have nix root the build
 the link names as `links/mycelium.before`, and the build taken as
 `links/mycelium.taken`, since nix collects
 a build nothing roots, so a build refused moves neither; where the
-link then can't be pointed, both are put back as they were. Where
+link then can't be pointed, both are put back as they were, the root of
+the build taken first and the other only once that is back, so a build
+the node runs that a root held stays held throughout. Where one can't be
+put back the log says which, and how it is left: `mycelium: ROOT isn't
+put back as it was before a take that wasn't made`, then of
+`links/mycelium.taken`, `so it and BEFORE stand as that take left them
+until one that is made moves them`, and of `links/mycelium.before`, `and
+stands as that take left it until one that is made moves it; TAKEN is
+back as it was`. Where
 nix can't root the build the link names, and `links/mycelium.taken`
 names that build, the take is refused, since that root is the one
 about to move and the build the node runs would be held by nothing.
@@ -10177,7 +10210,8 @@ minutes a silent link is kept, it leaves the empty file
 `links/mycelium.onward`, a link to the path, where the take asked for
 the build to go onward, and removes what stands there where it didn't.
 Then it points the link at the path, by a sibling link moved over it,
-taking the word away again where that or the record before it can't be
+taking away again the word and whatever else it laid where that or the
+record before it can't be
 written,
 answers `restarting` and stops as its service manager's stop does.
 What starts the node must start it again however it ended. While
@@ -10228,7 +10262,14 @@ build it pointed back from, for the node it starts next to say as
 is the word of no trial from then: the script takes it away as it
 points back, and a node that starts with no build on trial takes away
 whatever stands there, as one from before the word leaves it and a
-hand going back may, saying in its log where it can't. A node started
+hand going back may, saying in its log what it took away and what that
+named, `mycelium: FILE, left with no build on trial and naming WHAT, is
+taken away`, `WHAT` a build's path or `no build`. Where it can't, its
+log says that, and that no build of mycelium is taken there until a hand
+takes it away, since each take clears the word before it lays its own.
+Only a `links/mycelium.was` that isn't there says no build is on trial:
+beside one that stands and can't be read, the word is left. A node
+started
 without that variable
 counts its own start, and one that finds a start counted points the
 link back and ends badly, to be started on the build before. There
@@ -10657,13 +10698,16 @@ anything else is decided of it, where the refusal ends `; nothing held
 the build before it was fetched`; and when nix holds the build against
 its collection, just before the link is pointed, where it ends `;
 nothing held the build before nix was asked to keep it` and nix's roots
-are put back as they were. Either leaves the link as it was and nothing
+are put back as they were, or the log says which couldn't be, as of a
+take whose link can't be pointed. Either leaves the link as it was and
+nothing
 held for the build, and says only that the read before held nothing,
 which is so of a mark that can't be looked at as of one laid. A mark
 laid after the last read holds the next take and not this one, and the
 node's log says so as it restarts: `mycelium: took PATH, and restarts on
 it, though MARK stands, and keeps this room on the build it runs until
-one is asked of it by name; the last read of the mark found none, so
+one is asked of it by name; the read before the link was pointed found
+none, so
 that holds the next build passed on and not this one`. A mark that is no
 file, or that can't be looked at, holds as it does for the other, and is
 said there in its own words. Two builds passed on are answered and not
@@ -11502,19 +11546,33 @@ upstream's 421 is answered 502.
 
 The lending machine's node is started with `--lend FILE`, a file
 sealed as `declared.json` is, read again at every lend:
-`{"vms": [{"prefix", "budget", "requests_a_day", "usd_a_day"}],
-"budgets": {NAME: {"upstream", "host", "paths", "auth_header", "key",
-"prices", "spend_watch"}}}`. A link's end
+`{"vms": [{"prefix" or "name", "budget", "requests_a_day",
+"usd_a_day"}], "budgets": {NAME: {"upstream", "host", "paths",
+"auth_header", "key", "prices", "spend_watch"}}}`. A link's end
 answers each lend the other machine asks by it, and a node started
 without one refuses every lend 403. A machine is known by its link's
 name, which a worker reached by `--via` says itself in its first hello,
-so a `prefix` trusts the machines its provider makes. Of the `vms`
-whose `prefix` starts a machine's name the one with the longest is
-that machine's lend, and the rest say nothing of it, so an entry
-naming one machine whole stands beside the entry its provider's
-machines share. A lend is refused 403 for a
-machine cut off, one no `prefix` starts or whose longest is said by
-more than one entry, a
+so a `prefix` trusts the machines its provider makes. An entry says
+a `prefix` or a `name`, never both, and a file holding one that says
+neither, or an empty `name`, isn't taken. An entry that says a
+`name` is the lend of the machine named so, whole, and of no other
+its name starts. Where none names a machine, of the `vms` whose
+`prefix` starts its name the one with the longest is that machine's
+lend, and the rest say nothing of it; an empty `prefix` starts every
+name, so it is the lend of each machine no other entry names. So an
+entry for one machine stands beside the entry its provider's
+machines share. Which entry is a machine's own turns on the name its
+link is known by, so an entry trusts no more narrowly than that name
+was pinned: a machine a make dials is held to the name booked for
+it, and one first reached another way is known by what it said. A
+file whose entries overlap, or that says a `name`, is written only
+once every lender that reads it runs a build that knows this rule:
+an older one refuses the machines two entries start, or the whole
+file for the `name` it doesn't know, and a lender pointed back to
+one does so again. A lend is refused 403 for a
+machine cut off, one no entry names, or one that more than one
+entry names whole or whose longest `prefix` more than one says,
+the refusal saying which and how many, a
 budget asked that isn't the machine's, a method but `POST` or `GET`,
 or a path not one of `paths`, nor below one of them ending `/*`
 (a path names only itself, since below one a model serves can lie
@@ -11712,7 +11770,10 @@ that isn't cut off, a budget or a take-back alike, carries `"feeds":
 [{"name", "token", "until"}]`, `until` when the token stands to,
 as above. One to a
 machine cut off, or one the lend file doesn't name, carries none, so
-a cut stops its tokens as it stops its calls; so does one to an end
+a cut stops its tokens as it stops its calls. A feed follows being
+named, by one entry alone, whatever that entry lends: a machine
+whose entry lends it no requests a day is fed all the same, and
+only a cut stops both. None is carried either to an end
 that isn't a worker, and an end of an older build reads none. Feeds
 ride a hand said, so while none can be made, its key not had or its
 lend file unread, none is fed. A token is minted as a hand is made,
@@ -14611,13 +14672,17 @@ receptor's record does.
 The node's own name, `mycelium@<machine>`, is held the same way on its
 own machine, read as a receptor's is: `mycelium` before the `@` once
 case, digits and punctuation are set aside, and this machine after it
-whatever its case. The node takes a message under that name, on a
-watch, to a link or to wake a parked seat, only when it said it since
+whatever its case. The node takes a message under that name, to serve
+it on a watch or to wake a parked seat, only when it said it since
 it started and the message still says all the node said: to whom, with
 what intent, in answer to what and in what words. A file rewritten
 under an id the node said is refused as one it never said is, and so
 is a receptor's. So a question laid in the messages folder under the
-node's name starts no cell's turn through the node. One kind is taken
+node's name starts no cell's turn on this machine through the node.
+A link asks the node nothing of a line: it carries what the messages
+folder holds, a line under this node's name among them, and the node
+at the other end takes it, as it holds only its own machine's name
+so. One kind is taken
 unsaid, since a link and a share tell a sender of a refusal so by
 paths of their own: a finding that answers nothing, replaces nothing,
 ends no hold, crosses no realm and invites nobody, which wakes no
@@ -14625,7 +14690,10 @@ parked seat. After a restart the node's earlier questions and answers
 drop out of what it serves, as its signals do, and a desk's standing
 change is asked of its cell again at the next pass. The node's log
 says each line it refuses under its own name, by the first 80
-characters of its sender and of its id, the first sixteen of a run.
+characters of its sender and of its id: the first sixteen of a run
+whose ids say they were sent since the node started, and of those
+sent before it, which are as a rule what it said in an earlier run,
+the first alone, so a start spends none of the sixteen.
 Another machine's node's name is not held so yet. As with a
 receptor's, a reader of the messages folder itself reads whatever was
 written there.

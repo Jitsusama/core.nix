@@ -71,6 +71,7 @@
 //! a seat left out as gone, and drop what it is owed.
 
 mod record;
+mod seat;
 mod wakes;
 
 use std::cell::OnceCell;
@@ -80,14 +81,14 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, MutexGuard, PoisonError, TryLockError};
 use std::time::Duration;
 
-use serde_json::Value;
 use tokio::time::Instant;
 
 use record::Record;
+use seat::Seat;
 
 use super::super::Shared;
 use super::stands;
-use crate::record::{Intent, Message, Session, State};
+use crate::record::{Intent, Message};
 use crate::store::folders::sent_at;
 use crate::store::{Reading, Store};
 use crate::wake::Parked;
@@ -114,11 +115,12 @@ const WOKEN_FOR: Duration = Duration::from_secs(300);
 /// parked without taking.
 const OWED_MOST: usize = 64;
 
-/// The most lines kept to judge again, the last sent: every line in
-/// a node's first minutes ([`READ_FOR`]), and after them each kept
-/// while readings of the presences come up short or that landed
-/// since the last judgement began. That ones sent before them were
-/// let go is said once, with how many went then.
+/// The most lines kept to judge again, the last to reach this room
+/// ([`Landed::reached`]): every line in a node's first minutes
+/// ([`READ_FOR`]), and after them each kept while readings of the
+/// presences come up short or that landed since the last judgement
+/// began. That ones that reached it before them were let go is said
+/// once, with how many went then.
 const PENDING_MOST: usize = 256;
 
 /// How long after a node has read the lines its store held as it
@@ -155,6 +157,15 @@ pub(in crate::node) struct Landed {
     /// When its id says it was sent, in milliseconds, or when it
     /// landed where it says no time.
     sent: i64,
+    /// When this room could first have held it, in milliseconds by
+    /// this node's own clock: when it landed here, or, for one read
+    /// from the store, when its id says it was sent where that is
+    /// before the read, since the store took it while no node
+    /// looked. Which line goes over [`PENDING_MOST`] is chosen by
+    /// this and never by `sent` alone, a stamp its sender chose: one
+    /// stamped ahead is no newer here than the moment it landed, and
+    /// one long on its way is as new as any that lands beside it.
+    reached: i64,
     /// The addresses it went to, lower case.
     to: Vec<String>,
     re: Option<String>,
@@ -162,49 +173,6 @@ pub(in crate::node) struct Landed {
     /// ([`Seat::key`]), so a look that judges it again, against a
     /// seat the one before didn't hold, judges it against none twice.
     judged: Vec<String>,
-}
-
-/// A session of this machine's, as a line is judged against it.
-struct Seat {
-    session: String,
-    addresses: Vec<String>,
-    groups: Vec<String>,
-    /// Whether its process runs, in a turn or waiting for one.
-    runs: bool,
-    /// Whether its last word was that it parked, not that it ended.
-    parked: bool,
-    /// Its session and what it goes by, which a line is judged
-    /// against once: a seat that takes up another address is judged
-    /// again.
-    key: String,
-}
-
-impl Seat {
-    fn of(session: &Session) -> Self {
-        let said = &session.presence;
-        let mut addresses = crate::forage::addresses(said.get("addresses").unwrap_or(&Value::Null));
-        if !addresses.contains(&session.address) {
-            addresses.push(session.address.clone());
-        }
-        let groups: Vec<String> = (said.get("groups").and_then(Value::as_array).into_iter())
-            .flatten()
-            .filter_map(|group| group.as_str().map(str::to_owned))
-            .collect();
-        let parked = said.get("state").and_then(Value::as_str) == Some("parked");
-        let key = [session.id.as_str(), &addresses.join(","), &groups.join(",")].join(" ");
-        Self {
-            key,
-            session: session.id.clone(),
-            addresses,
-            groups,
-            runs: matches!(session.state, State::Busy | State::Idle),
-            parked: parked && said.get("ended").is_none_or(Value::is_null),
-        }
-    }
-
-    fn goes_by(&self, address: &str) -> bool {
-        (self.addresses.iter()).any(|own| own.eq_ignore_ascii_case(address))
-    }
 }
 
 /// A line a seat is owed: when it landed here, and when its id says
@@ -447,24 +415,31 @@ impl Kept {
     /// would read [`SENT_BEFORE`] further back than the last; held
     /// back by none, a second start would pass over a line that
     /// landed more than [`SENT_BEFORE`] before it while no node ran.
-    /// A line sent before that floor that this node took all the
-    /// same, long on its way or lost by its watch, is so passed
-    /// over by a node started in that time.
+    /// A line sent more than [`SENT_BEFORE`] before that floor that
+    /// this node took all the same, long on its way or lost by its
+    /// watch, is so passed over by a node started in that time. A
+    /// line owed holds it the same way in that time, and by the
+    /// hour where that is further back: what a seat is owed lives in
+    /// this node's memory alone, so a seat left by the minute's
+    /// count after a long stop is owed its line again by the node
+    /// started next.
     fn floor(&mut self, held: &Path, now: i64, early: bool) -> i64 {
         if !self.read {
             return self.record(held).floor;
         }
         let owed = (self.owed.values())
             .flat_map(|owing| &owing.lines)
-            .map(|line| line.sent);
+            .map(|line| line.sent)
+            .min();
         let pending = self.pending.iter().map(|line| line.sent).min();
+        let oldest = owed.into_iter().chain(pending).min();
         let within = |oldest: Option<i64>| {
             let oldest = oldest.unwrap_or(now);
             oldest.min(now).max(now - HELD_BACK_MOST)
         };
-        match (self.started_from.filter(|_| early), pending) {
-            (Some(from), Some(pending)) => within(owed.min()).min(pending.max(from)),
-            _ => within(owed.chain(pending).min()),
+        match (self.started_from.filter(|_| early), oldest) {
+            (Some(from), Some(oldest)) => within(owed).min(oldest.max(from)),
+            _ => within(oldest),
         }
     }
 }
@@ -478,10 +453,12 @@ impl<S: Store> Shared<S> {
     pub(in crate::node) fn landed(&self, line: &Message, now: Instant) -> Option<Landed> {
         let shaped =
             matches!(line.intent, Some(Intent::Question | Intent::Hold)) || line.re.is_some();
+        let reached = now_ms();
         (self.starts_apart && shaped).then(|| Landed {
             id: line.id.clone(),
             at: now,
-            sent: sent_at(&line.id).unwrap_or_else(now_ms),
+            sent: sent_at(&line.id).unwrap_or(reached),
+            reached,
             to: (line.groups.iter())
                 .filter_map(|group| group.as_str().strip_prefix("peer."))
                 .map(str::to_owned)
@@ -513,15 +490,20 @@ impl<S: Store> Shared<S> {
     /// nothing says which of them a node of a build before this one
     /// settled. Read again after its watch lost some, each is one
     /// that landed while this node ran and no node judged, so all
-    /// are taken, whenever they were sent.
+    /// are taken, whenever they were sent. Each reached this room
+    /// when it was sent, as far as this node can say, and no later
+    /// than this read ([`Landed::reached`]).
     pub(in crate::node) fn rouse_read(&self, mut landed: Vec<Landed>) {
         if !self.starts_apart {
             return;
         }
+        let now = now_ms();
+        for line in &mut landed {
+            line.reached = line.sent.min(now);
+        }
         {
             let mut kept = held(&self.rousing.kept);
             if !std::mem::replace(&mut kept.read, true) {
-                let now = now_ms();
                 // No seat that ran across this node's start can
                 // have presented before now: no client is taken
                 // until these lines are read.
@@ -684,18 +666,19 @@ impl<S: Store> Shared<S> {
         landed.retain(|line| early || short || began.is_none_or(|began| line.at > began));
         let over = landed.len().saturating_sub(PENDING_MOST);
         if over > 0 {
-            // The first sent go, wherever each stood: one read of
-            // the store as this node started lands behind those
-            // that landed while it was read.
-            landed.sort_by_key(|line| line.sent);
+            // The first to reach this room go, wherever each stood:
+            // one read of the store as this node started lands
+            // behind those that landed while it was read, and was
+            // here before them.
+            landed.sort_by_key(|line| line.reached);
         }
         kept.pending = landed.split_off(over);
         if over > 0 && !std::mem::replace(&mut kept.told.let_go, true) {
             said!(
                 "let {over} lines go that were yet to be judged against a seat, the first \
-                 sent of more than the {PENDING_MOST} this node keeps for that, so a seat \
-                 one was for and no judgement had read isn't woken for it; it says so this \
-                 once, however many more go"
+                 to reach this room of more than the {PENDING_MOST} this node keeps for \
+                 that, so a seat one was for and no judgement had read isn't woken for it; \
+                 it says so this once, however many more go"
             );
         }
         if let Some((began, _)) = judged {
