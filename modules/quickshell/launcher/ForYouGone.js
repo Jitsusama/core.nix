@@ -13,12 +13,16 @@
 // kept in never grows without end.
 const KEPT = 500;
 
-// What a name starts with where its source never says its read was
-// whole: a row another source gives (To Try's landings, Passwords'
-// to-do) and a notice. One of those absent can't be told ended from
-// unread, so its name is kept until his next d on the row (heldTaken)
-// rather than let go as it leaves (heldEnded).
-const UNSAID = ["given:", "notice:"];
+// How long a name stands unlisted, whole read after whole read, before
+// its thing is taken as ended, in milliseconds: half a minute. A file
+// replaced takes its thing away for an instant, and a daemon starting
+// again answers before it has read, and neither has ended anything.
+const ENDED_AFTER = 30_000;
+
+// What the name of a session's ask shown as a look starts with
+// (LookWants.js). It's listed from the sessions' presence, which says
+// nothing of a whole read, so it's never let go as unlisted.
+const WANT_LOOK = "look:want:";
 
 // What a given row says that matters to Joel: what its source names as
 // that (`forYou.says`), as an ask whose name is hidden while a screen is
@@ -270,17 +274,14 @@ function heldKept(gone, key, names) {
 // them: of `names` only those that weren't there are new to it, a
 // session's ask among them saying when he cleared it and taking the
 // place of the one kept for that session. Of what it kept, what it
-// holds no more goes first, the oldest of those dropped past the most,
-// and none of a source that never says its read was whole (UNSAID): his
-// d is his word on the row as it stands, the one moment such a name is
-// let go.
+// holds no more goes first, the oldest of those dropped past the most.
 function heldTaken(gone, key, names, at) {
     const before = partly(key) ? heldThen(gone, key) ?? [] : [];
     const there = Asks.thereIn(before);
     const fresh = names.filter(name => !there(name)).map(name => Asks.clearedAt(name, at));
     const [anew, live] = [Asks.among(fresh), Asks.among(names)];
     const kept = before.filter(old => !anew(old));
-    const left = kept.filter(old => !(live(old) || UNSAID.some(start => old.startsWith(start))));
+    const left = kept.filter(old => !live(old));
     return heldKept(gone, key, left.slice(Math.max(0, left.length - HELD_NAMES))
         .concat(kept.filter(live), fresh));
 }
@@ -309,30 +310,46 @@ function heldUntaken(gone, key, was, took) {
     return next.length === 0 ? putBack(gone, { key }) : heldKept(gone, key, next);
 }
 
-// Those taken out without the names whose things have ended. `listed`
-// gives, by what a name starts with ("item:", "look:"), the names its
-// source lists now, and only where its last read was whole: a kept name
-// starting so and not listed is a thing that ended, kept no more, so
-// the same id listed again is one that wasn't there. A read that failed
-// or hasn't come lists nothing here, so a daemon that blinks brings no
-// cleared row back. A kind's row left keeping nothing is kept no more;
-// `gone` itself where nothing ended.
-function heldEnded(gone, listed) {
-    const starts = Object.keys(listed ?? {});
+// Those taken out without the names whose things have ended, as
+// `gone`, and the names found unlisted with since when, as `absent`,
+// to be given again at the next asking. `listed` gives, by what a name
+// starts with ("item:", "look:"), the names its source lists at `now`,
+// in milliseconds, and only where its last read was whole. A kept name
+// starting so and unlisted from one asking to another half a minute on
+// is a thing that ended, kept no more, so the same id listed again is
+// one that wasn't there. A source that lists nothing ends nothing: no
+// read, a failed one and a daemon that answered before reading all look
+// so, and a daemon that blinks must bring no cleared row back. A kind's
+// row left keeping nothing is kept no more.
+function heldEnded(gone, listed, absent, now) {
+    const starts = Object.keys(listed ?? {}).filter(start => listed[start].length > 0);
     const lists = starts.map(start => Asks.among(listed[start]));
-    const ended = name => {
-        const at = starts.findIndex(start => name.startsWith(start));
+    const unlisted = name => {
+        const at = name.startsWith(WANT_LOOK) ? -1
+            : starts.findIndex(start => name.startsWith(start));
         return at >= 0 && !lists[at](name);
     };
+    const since = Object.create(null);
     let next = gone ?? {};
     for (const key of Object.keys(next).filter(partly)) {
         const then = heldThen(next, key) ?? [];
-        const left = then.filter(name => !ended(name));
-        if (left.length !== then.length) {
+        const out = then.filter(unlisted);
+        const ended = out.filter(name => now - (absent?.[name] ?? now) >= ENDED_AFTER);
+        for (const name of out.filter(one => !ended.includes(one))) {
+            since[name] = absent?.[name] ?? now;
+        }
+        const left = then.filter(name => !ended.includes(name));
+        if (ended.length > 0) {
             next = left.length === 0 ? putBack(next, { key }) : heldKept(next, key, left);
         }
     }
-    return next;
+    return { gone: next, absent: since };
+}
+
+// How long a name stands unlisted before its thing is taken as ended,
+// for what asks again once that has passed.
+function endedAfter() {
+    return ENDED_AFTER;
 }
 
 // Those taken out with `name` no longer among what the row `key` keeps,

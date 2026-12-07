@@ -4037,27 +4037,58 @@ ShellRoot {
             + "he went to between staying been to",
             JSON.stringify(undone) === "[0,1,true,4,false]", JSON.stringify(undone));
         // A look he took out with To Look At ends: its name is kept no
-        // more, so the same look pointed at again is back alone. While
-        // the looks aren't a whole read, as with the to-do daemon away
-        // and its looks let go, nothing ends and all come back out still.
+        // more, so the same look pointed at again is back alone. Only
+        // once it has stood unlisted half a minute of whole reads, by the
+        // case's own clock: the to-do daemon started again answers the
+        // watch with no looks before it has read their folder, a whole
+        // read may list none, and a file replaced is gone for an instant.
         now.givenLeaves({});
         Sessions.wanting = [];
         const two = { "a.json": lookAt("a", "Read A"), "b.json": lookAt("b", "Read B") };
+        const lone = { "b.json": two["b.json"] };
         now.lookTexts = two;
         clear(looksRow()).run();
-        now.lookTexts = {};
+        const [stream, clockWas] = [now.lookStream, now.keysClock];
+        const [toldBefore, sourcesBefore] = [stream.answeredThisWatch, stream.sources];
+        let at = 1000;
+        now.keysClock = () => at;
+        // The looks are told as `texts` and the let-go asked, twice, so
+        // many seconds apart; then both looks stand again.
+        const unlistedFor = (texts, seconds) => {
+            now.lookTexts = texts;
+            now.heldLetGo();
+            at += seconds * 1000;
+            now.heldLetGo();
+            now.lookTexts = two;
+            return now.toLookAtCount;
+        };
+        stream.answeredThisWatch = true;
+        stream.sources = { looks: { state: "absent" } };
+        now.looksHeard();
+        const ends = [now.looksWhole, unlistedFor({}, 60)];
+        stream.sources = { looks: { state: "answering" } };
+        now.looksHeard();
+        ends.push(now.looksWhole, unlistedFor({}, 60), unlistedFor(lone, 29.999));
         now.heldLetGo();
-        now.lookTexts = two;
-        const ends = [now.toLookAtCount];
-        now.looksWhole = true;
-        now.lookTexts = { "b.json": two["b.json"] };
-        now.heldLetGo();
-        ends.push(now.toLookAtCount);
-        now.lookTexts = two;
-        ends.push(now.toLookAtCount);
-        expect("a look taken out that ended on a whole read is back when pointed at again, "
-            + "the other out still, and none is back for a read that wasn't whole",
-            JSON.stringify(ends) === "[0,0,1]", JSON.stringify(ends));
+        ends.push(unlistedFor(lone, 30));
+        expect("a look taken out is back when pointed at again once it stood unlisted half "
+            + "a minute of whole reads, the other out still; none is back for a daemon "
+            + "that hasn't read its looks, a read listing none, or a shorter while",
+            JSON.stringify(ends) === "[false,0,true,0,0,1]", JSON.stringify(ends));
+        // The to-dos are listed only where the node's watch was answered
+        // whole.
+        WaitingOnYou.asked = [toDo("Sign In")];
+        const listedTo = [now.heldListed()["item:"] ?? null];
+        WaitingOnYou.heardNow = true;
+        listedTo.push(now.heldListed()["item:"] ?? null);
+        expect("the to-dos are listed for the let-go only on a whole read of theirs",
+            JSON.stringify(listedTo) === "[null,[\"item:Sign In\"]]", JSON.stringify(listedTo));
+        WaitingOnYou.heardNow = false;
+        WaitingOnYou.asked = [];
+        stream.answeredThisWatch = toldBefore;
+        stream.sources = sourcesBefore;
+        now.keysClock = clockWas;
+        now.heldAbsent = {};
         now.looksWhole = false;
         now.givenLeaves({});
         now.lookTexts = {};

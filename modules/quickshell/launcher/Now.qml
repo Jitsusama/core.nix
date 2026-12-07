@@ -1174,14 +1174,16 @@ Provider {
     function looksHeard() {
         looksTold(lookStream?.held ?? {});
         // Said with the looks it's true of, taken the same turn: a watch
-        // answered whole lists every look there is (heldListed).
-        looksWhole = lookStream?.answeredThisWatch === true;
+        // answered whole by a daemon that has read its looks' folder lists
+        // every look there is (heldListed). One just started answers the
+        // watch before it has read, its looks' source not yet answering.
+        looksWhole = lookStream?.answeredThisWatch === true
+            && lookStream?.sources?.looks?.state === "answering";
         lookJudged();
     }
     // Whether the looks as last taken are a whole answer of the watch now
-    // running, so a look they lack has ended rather than not been read:
-    // what's held while the to-do daemon is away is let go, and reads
-    // as no looks at all.
+    // running, from a daemon that had read them, so a look they lack has
+    // ended rather than not been read.
     property bool looksWhole: false
     // A whole answer holding no looks changes no revision, so its being
     // answered judges a waiting link too: queued after the revision's
@@ -2964,13 +2966,21 @@ Provider {
     onForYouBandsChanged: Qt.callLater(provider.heldLetGo)
     function heldLetGo() {
         // A thing that ended is kept no more, so the same id listed again
-        // is one that wasn't there (heldListed).
-        const gone = ForYouGone.anyHeld(givenGone)
-            ? ForYouGone.heldEnded(givenGone, heldListed()) : givenGone;
+        // is one that wasn't there (heldListed): one unlisted from one
+        // asking to another half a minute on, so this is asked again by
+        // then, nothing else needing to change meanwhile.
+        const ended = ForYouGone.anyHeld(givenGone) ? ForYouGone.heldEnded(givenGone,
+            heldListed(), heldAbsent, keysClock()) : { gone: givenGone, absent: {} };
+        heldAbsent = ended.absent;
+        if (Object.keys(ended.absent).length > 0 && !heldEndedSoon.running)
+            heldEndedSoon.start();
+        const gone = ended.gone;
         const lately = ForYouGone.anyLately(gone);
         const reopen = ForYouGone.reopenKey() in gone;
         if (!lately && !reopen) {
-            givenLeaves(gone);
+            // Nothing is written, or compared, where nothing ended.
+            if (gone !== givenGone)
+                givenLeaves(gone);
             return;
         }
         // What a kind's row holds is never read here, and nothing of it is
@@ -2986,14 +2996,23 @@ Provider {
     // one let-go that runs with the launcher shut, where the tray alone
     // says the count.
     onLatelyCriticalWholeChanged: Qt.callLater(provider.heldLetGo)
+    // The names found unlisted and since when (ForYouGone.js's
+    // heldEnded), by the keys' clock. Kept in memory alone: a shell
+    // started again waits its half minute anew.
+    property var heldAbsent: ({})
+    Timer {
+        id: heldEndedSoon
+
+        interval: ForYouGone.endedAfter()
+        onTriggered: provider.heldLetGo()
+    }
     // The names each source lists now, by what its names start with, for
     // those that say when their read was whole: every to-do the node
     // serves, wherever it's weighed, and the looks that wait or are to
-    // read.
-    // A source whose last read wasn't whole lists nothing, so a daemon
-    // that blinks, its records let go meanwhile, ends none of them; a row
-    // another source gives and a notice say no such thing, and are kept
-    // until his next d on the row (ForYouGone.js's UNSAID).
+    // read. A source whose last read wasn't whole lists nothing, and one
+    // listing nothing ends nothing. A row another source gives and a
+    // notice say no such thing, so their names are kept as they were,
+    // the newest two hundred a row holds no more.
     function heldListed() {
         const listed = {};
         if (WaitingOnYou.heardNow === true)
