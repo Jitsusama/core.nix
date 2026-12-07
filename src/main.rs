@@ -9313,7 +9313,9 @@ fn print_records(socket: &Path, kind: &str) -> io::Result<()> {
 /// so under the room's name. A node's own socket never says those
 /// words of itself: there they are a room's, passed on by a node
 /// from before it named them as that room's, and are said as they
-/// came.
+/// came. A socket named with `--socket` is asked as a node's own,
+/// a worker socket named so among them, so its words are said as
+/// they came too.
 fn print_stood(socket: &Path, roomed: bool, machine: String) -> io::Result<()> {
     match Client::connect(socket)?.ask(&Request::Stood { machine })? {
         Ok(Response::Stood(stood)) => print_line(&stood),

@@ -19,13 +19,13 @@ use crate::wire::{Answer, NO_SUCH_ASK, Request};
 /// What `room` answers this process `ask`, a connection's first line,
 /// once it does: asked on a thread of its own, as a seat's command
 /// waits on its answer.
-fn asked(room: &Shared<Memory>, ask: Value) -> JoinHandle<Value> {
+pub(super) fn asked(room: &Shared<Memory>, ask: Value) -> JoinHandle<Value> {
     let mut seat = client_of(room);
     tokio::task::spawn_blocking(move || seat.ask(&ask))
 }
 
 /// Why `room` refuses this process `ask`, a connection's first line.
-async fn refused(room: &Shared<Memory>, ask: &Value) -> String {
+pub(super) async fn refused(room: &Shared<Memory>, ask: &Value) -> String {
     let answer = asked(room, ask.clone()).await.expect("the seat's run");
     answer["Err"]
         .as_str()
@@ -93,13 +93,13 @@ async fn the_worker_socket_moves_no_build_and_lays_no_mark() {
 /// carries how a take went, over a link held to its name. Each test
 /// asks of a room named for itself alone: the turns asks of a room
 /// take are the process's, which every test here shares.
-fn beside(machine: &str) -> Value {
+pub(super) fn beside(machine: &str) -> Value {
     json!({"Carry": {"machine": machine, "reopens": true, "stood": true, "held": true}})
 }
 
 /// What `answering` comes to, failing where the link on `lines` is
 /// handed anything before it does.
-async fn handed_nothing<T>(
+pub(super) async fn handed_nothing<T>(
     lines: &mut tokio::io::Lines<tokio::io::BufReader<OwnedReadHalf>>,
     answering: impl Future<Output = T>,
 ) -> T {
@@ -243,7 +243,7 @@ async fn a_hold_that_reads_its_own_machine_alone_is_told_nothing_of_how_a_take_w
 }
 
 /// How `machine`'s take went, as it says it of itself over its link.
-fn went(machine: &str) -> Value {
+pub(super) fn went(machine: &str) -> Value {
     json!({"Ok": {"Stood": {"machine": machine, "at": "2026-12-07T06:20:00Z",
         "path": "/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-mycelium",
         "commit": "2".repeat(40), "revision": 1_796_609_999_u64,
@@ -355,7 +355,10 @@ async fn an_ask_of_its_own_rooms_take_waits_its_turn_among_the_reads() {
         }
     })
     .await
-    .expect("the four turns come free");
+    .unwrap_or_else(|_| {
+        let free = turns.available_permits();
+        panic!("the four turns come free inside a minute: {free} of them are free")
+    });
     let mut seat = client_of(&room);
     seat.say(&json!({"Stood": {"machine": "skiff"}}));
     let read = asked(&room, json!("Builders"))
@@ -512,15 +515,17 @@ async fn a_refusal_a_room_chose_is_never_read_as_this_sockets_own() {
     );
 }
 
-/// How long what a node does at once is given: less than a link's
-/// ask is waited on, so a test of what waits on no such ask fails
-/// before one ends, and long enough for a builder that is busy. It
-/// only has a failure come sooner: each test that uses it holds its
-/// point by the order of what it hears.
+/// How long what a node does at once is given, long enough for a
+/// builder that is busy. It is less than the 30 s a link's ask is
+/// waited on, so where it comes straight after an ask is handed to a
+/// link, a test of what waits on no such ask fails before that ask
+/// ends; where steps stand between, the link's own wait may end
+/// first. Either way it only has a failure come sooner: each test
+/// that uses it holds its point by the order of what it hears.
 const SOON: Duration = Duration::from_secs(20);
 
 /// What `doing` comes to, failing where it isn't done [`SOON`].
-async fn soon<T>(doing: impl Future<Output = T>) -> T {
+pub(super) async fn soon<T>(doing: impl Future<Output = T>) -> T {
     tokio::time::timeout(SOON, doing)
         .await
         .expect("it is done at once, waiting on no ask of another room")
@@ -653,7 +658,7 @@ async fn a_fifth_ask_of_a_room_with_four_in_hand_is_refused_at_once() {
 
 /// What a seat hears of `machine`, a room beside, which refuses its
 /// ask in the words `chosen`.
-async fn refused_by(machine: &str, chosen: &str) -> Value {
+pub(super) async fn refused_by(machine: &str, chosen: &str) -> Value {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
     let (mut lines, mut writing) = carried(&room, &beside(machine)).await;
@@ -674,7 +679,7 @@ async fn refused_by(machine: &str, chosen: &str) -> Value {
 async fn a_refusal_of_as_many_characters_as_are_passed_on_is_said_whole() {
     let chosen = "y".repeat(600);
     assert_eq!(
-        refused_by("dunlin", &chosen).await,
+        refused_by("redshank", &chosen).await,
         json!({"Err": chosen}),
         "600 characters, and none of them said to be cut"
     );
@@ -740,8 +745,11 @@ async fn the_log_says_which_hold_read_how_which_rooms_take_went_and_nothing_it_h
     assert_eq!(unreached, json!({"Err": "no link reaches bittern now"}));
     assert_eq!(reached, went("phalarope"), "what phalarope said");
     let said = crate::lines::said();
+    // Of a room's take: that this hold asked of a machine no link
+    // reaches is a line every test here that asks of one may say,
+    // and is held where another hold says it (`refused.rs`).
     let of_takes: Vec<&String> = (said.iter())
-        .filter(|line| line.contains("take went"))
+        .filter(|line| line.contains("'s take went"))
         .collect();
     assert_eq!(
         of_takes,

@@ -14440,7 +14440,10 @@ it, and only where it asked a worker socket: a node's own socket
 never says them of itself. An ask of the node's own machine takes a
 turn as a read of the sessions does. One of a machine no link
 reaches now is refused at once, `no link reaches MACHINE now`, and
-waits on nothing. One of a machine a link reaches takes that machine's turn.
+waits on nothing; the name is the session's own choosing, so it is
+said back plain and the words cut at 600 characters, as the node's
+own socket says them. One of a machine a link reaches takes that
+machine's turn.
 Asks of one machine are with the node one at a time across every
 connection here, since the far end of a link hands its node two at
 once and refuses any past them: so every session of a room together
@@ -14462,9 +14465,17 @@ session said strict as it waited is refused, with no link asked
 either. One whose ask crossed a link keeps the turn until that is
 answered or the link's waits for it end. The node's log says which
 hold asked of which machine, `the worker's session in HOLD reads how
-MACHINE's take went`, once a minute for each, for the node's own
-machine and one a link reaches: never a name no link holds, nor a
-word of what was answered. A placement
+MACHINE's take went`, for the node's own machine and one a link
+reaches, and a connection that opens with the ask says no line
+beside it. An ask refused for the four in hand is said as `the
+worker's session in HOLD is refused how MACHINE's take went, 4 asks
+of it being in hand`, and one of a machine no link reaches as `the
+worker's session in HOLD asks how a take went of a machine no link
+reaches`: never a name no link holds, nor a word of what was
+answered. Each of these lines is said once a minute at most while
+the node remembers having said it, and it remembers the last 64
+lines its reads said: where more holds and machines than that are
+asked of inside a minute, a line is said again sooner. A placement
 asked there counts nothing, is kept in no placements log, and is held
 to the machines an agent in the hold's fence may run on. A connection
 opening with the daemon interface's `hello` speaks that interface for
