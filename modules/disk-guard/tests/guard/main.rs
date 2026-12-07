@@ -69,6 +69,8 @@ mod pool;
 mod procargs;
 #[cfg(target_os = "linux")]
 mod procs;
+#[cfg(target_os = "linux")]
+mod producers;
 mod quest_heard;
 mod quest_temp;
 mod reclaim;
@@ -89,6 +91,7 @@ mod steps;
 mod store_roots;
 mod survey;
 mod survey_trees;
+mod survey_unoffered;
 #[cfg(target_os = "linux")]
 mod surveying;
 mod telling;

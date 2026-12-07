@@ -230,7 +230,9 @@ pub enum Source {
     /// A producer's own collection, run from a band or on a schedule.
     Producer {
         command: Vec<String>,
-        /// Where it frees space, whose filesystem's passes run it.
+        /// Where it frees space, whose filesystem's passes run it, and
+        /// what a keep holds it by: one on, around or inside this folder
+        /// holds its command off, unless it sets `leaves_files`.
         path: PathBuf,
         #[serde(default)]
         every: Option<Span>,
@@ -245,6 +247,14 @@ pub enum Source {
         /// no news. Within an hour of its last run it isn't read at all.
         #[serde(default)]
         watch: Vec<PathBuf>,
+        /// Whether its command leaves the files of `path` alone, freeing
+        /// space another way, as thinning a disk's snapshots does. A keep
+        /// on, around or inside `path` holds a command off, since most
+        /// take what they like there; one that takes nothing there is
+        /// held by no keep. The Mac's thinning names the whole disk, which
+        /// holds every keep, so each keep made stopped it.
+        #[serde(default)]
+        leaves_files: bool,
         timeout: Span,
     },
     /// A command that says whether a checkout's work is finished, for
@@ -722,6 +732,33 @@ fn yes() -> bool {
 }
 
 impl Config {
+    /// Whether the source `name` is a producer whose command leaves its
+    /// folder's files alone, so no keep holds it off.
+    pub fn leaves_files(&self, name: &str) -> bool {
+        matches!(
+            self.sources.get(name),
+            Some(Source::Producer {
+                leaves_files: true,
+                ..
+            })
+        )
+    }
+
+    /// Whether a command of this configuration's goes by `name`: a
+    /// producer's, or one of podman's two prunes.
+    pub fn names_command(&self, name: &str) -> bool {
+        matches!(self.sources.get(name), Some(Source::Producer { .. })) || self.prunes_images(name)
+    }
+
+    /// Whether `name` is one of podman's two prunes, the second named
+    /// for its source with `:unused` after it: they take images and
+    /// build cache, and never a volume.
+    pub fn prunes_images(&self, name: &str) -> bool {
+        let podman = name.strip_suffix(":unused").unwrap_or(name);
+        !matches!(self.sources.get(name), Some(Source::Producer { .. }))
+            && matches!(self.sources.get(podman), Some(Source::Podman { .. }))
+    }
+
     pub fn parse(text: &str) -> Result<Config, String> {
         let rendered: Rendered = serde_json::from_str(text).map_err(|error| error.to_string())?;
         if rendered.version != 1 {
