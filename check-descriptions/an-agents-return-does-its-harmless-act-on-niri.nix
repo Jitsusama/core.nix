@@ -22,5 +22,7 @@
   session come while shut and gives no turn away, where one after an arrow the launcher
   timed, shut by no key, says it gave a turn to a key, makes no row of another come while
   shut, and only once the quiet is set back wraps all it owed and ends, saying it gave turns
-  to keys
+  to keys; and a follow refused from Super+S's thread says why on the thread's own foot, the
+  thread and the launcher left as they were, a tell too long for the foot is drawn within
+  its room, and an orchestration's drawer names its own acts and none of the lines said to it
 ''

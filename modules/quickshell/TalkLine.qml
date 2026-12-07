@@ -299,6 +299,7 @@ Scope {
     }
 
     function putAway() {
+        refused = "";
         if (up)
             sawShown();
         launcher.drafts.flush();
@@ -440,6 +441,7 @@ Scope {
     // first (Joel, 2026-11-14 22:2x, on #4344: "i is not super intuitive"); Escape gives j, k,
     // za and - back.
     function returned() {
+        refused = "";
         const since = Thread.opening(picked, talks, opened);
         if (since !== 0) {
             openedHeld = Thread.heldSaid(talks.find(one => one.since === since));
@@ -454,6 +456,7 @@ Scope {
     // and folds the thread's nerdy bits.
     function stepped(act, count) {
         const by = (act === "next" ? 1 : -1) * Math.max(1, count);
+        refused = "";
         if (act === "follow" && follows !== null)
             goFollowed();
         else if (act === "fold" && opened !== null)
@@ -498,20 +501,32 @@ Scope {
     property int drawnMade: 0
     onDrawnChanged: drawnMade += 1
 
-    // Ctrl+] in the thread: the line is put away, its words kept, and Agents goes to the cell
-    // as its Go To does (goToFor), raising its window or opening one on it, woken first where
-    // it's parked; one gone since would be said as a Go To's is (Launcher.qml's toldGone),
-    // a guard, since the key is offered over the sessions Go To asks (wentFor). Asked
-    // of Agents rather than goToCell, whose journal line counts asks from outside. The line
-    // goes first, since every Go To's telling waits while it's up (Launcher.qml's inUse).
+    // Why the last Ctrl+] from this thread went nowhere, said on the thread's foot in the
+    // alert colour where who hears it stands, until the next key that does anything; ""
+    // while there's none. The why alone: the pinned step above already names the session.
+    property string refused: ""
+    onOpenedHeldChanged: refused = ""
+
+    // Ctrl+] in the thread: Agents goes to the cell as its Go To does (goToFor), raising its
+    // window or opening one on it, woken first where it's parked, and only then is the line
+    // put away, its words kept. A press Go To refuses stays in the thread and says why on
+    // its foot (`refused`): the line used to go first and the launcher open on Agents to say
+    // it, which took Joel out of the thread he pressed in to be told it went nowhere. One
+    // gone since is said the same way, in a notice's Go To's words; a guard, since the key
+    // is offered over the sessions Go To asks (wentFor). Asked of Agents rather than
+    // goToCell, whose journal line counts asks from outside. A refusal that comes later, as
+    // a join's that failed on the other machine, finds the line down and is told as any
+    // Go To's is.
     function goFollowed() {
         const address = follows.address;
-        putAway();
+        const going = root.agents()?.goToFor(address, true) ?? null;
         // Said once Go To answers, as TalkThread.js's wentFor words it.
-        const went = Thread.wentFor(root.agents()?.goToFor(address) ?? null, address);
+        const went = Thread.wentFor(going, address, Words.of("verb:notice:goTo").said);
         console.info(went.said);
-        if (went.gone)
-            root.launcher.toldGone();
+        if (went.went)
+            putAway();
+        else
+            refused = went.refused;
     }
 
     // :take, while the void can undo what it did with the line.
@@ -720,6 +735,7 @@ Scope {
                         }
                         // Typing lets a picked line go but in its thread (afterTyping).
                         onTextChanged: {
+                            root.refused = "";
                             root.picked = Thread.afterTyping(root.picked, root.opened !== null);
                             root.typed();
                         }
@@ -827,6 +843,9 @@ Scope {
                 // did, :take at its right. Who hears it shows whole or not at all, giving way
                 // to the keys where they leave it too little, as in a thread with Ctrl+] and
                 // :take offered (docs/design.md: a run gives way whole, never to an ellipsis).
+                // A Ctrl+] refused says why here instead, in the alert colour, and then it's
+                // the keys that give way to it (`offer`); wider than the card's own room it
+                // ends in an ellipsis, never over the keys or past the card.
                 Text {
                     id: foot
                     x: body.textAt
@@ -835,11 +854,13 @@ Scope {
                     y: Math.max((body.talking ? body.talksEnd : body.talksFrom) + body.pitch
                         + body.beat, body.framed) - baselineOffset
                     width: (offer.visible ? offer.x - Theme.space.rung.groups : parent.width) - x
-                    visible: implicitWidth <= width
+                    visible: root.refused !== "" || implicitWidth <= width
                     // Who hears it alone: what goes with it is its own rows above.
-                    text: root.hears === null ? "" : root.said.hearer ?? ""
+                    text: root.refused !== "" ? root.refused
+                        : root.hears === null ? "" : root.said.hearer ?? ""
                     textFormat: Text.PlainText
-                    color: Theme.muted
+                    elide: Text.ElideRight
+                    color: root.refused !== "" ? Theme.alert : Theme.muted
                     font.family: Theme.level.note.family
                     font.pointSize: Theme.level.note.pointSize
                 }
@@ -857,7 +878,9 @@ Scope {
                         threadOpen: root.thread !== null, typing: prompt.mode === "insert",
                         follows: root.follows !== null,
                         takes: (root.talk?.undo ?? "") !== "" ? root.takes : "" }, root.said),
-                        parent.width, (key, word) => offer.advance(key, word), offer.spacing)
+                        root.refused === "" ? parent.width : Math.max(0, parent.width - foot.x
+                            - foot.implicitWidth - Theme.space.rung.groups),
+                        (key, word) => offer.advance(key, word), offer.spacing)
                 }
             }
         }
@@ -885,7 +908,9 @@ Scope {
         return { up, keys: up && prompt.Window.active, typed: prompt.text, mode: prompt.mode,
             caret: prompt.caret, quietDropped: prompt.quietDropped,
             hears: root.hears === null ? "" : root.said.hearer ?? "",
-            about: foot.text, attached: root.shownRows.map(row => ({ kind: row.kind,
+            about: foot.text, refused: root.refused,
+            footEnds: foot.visible ? foot.x + Math.min(foot.width, foot.implicitWidth) : 0,
+            footKeysAt: offer.visible ? offer.x : foot.parent.width, attached: root.shownRows.map(row => ({ kind: row.kind,
                 text: row.text, note: row.note })), lines: prompt.typedLines, talk: root.talk?.said ?? "",
             standing: root.standingOf(root.exchanges[0] ?? null), talks: root.exchanges,
             takes: (root.talk?.undo ?? "") !== "", footKeys: offer.keys, commanding,

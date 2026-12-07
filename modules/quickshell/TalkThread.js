@@ -259,10 +259,13 @@ function reachedBy(agents, address) {
 // whether the launcher says the session is gone, as Go To's own refusal does. Gone is a
 // guard: the key is offered over the same sessions Go To asks, remade as one leaves, so
 // a press meets one gone only where the two ever come to differ (round -000410's F76).
-function wentFor(going, address) {
+// `refused` is what the thread's foot says of a press that didn't go, never bare: Go To's
+// why without the name, else with it, else `gone`'s words, a notice's Go To's.
+function wentFor(going, address, gone) {
     const went = going?.went === true;
+    const why = going?.said || going?.why || gone?.gone || gone?.why || "";
     return { said: `talk line: ${went ? "went" : "couldn't go"} from a thread to ${address}`,
-        gone: (going ?? null) === null };
+        gone: (going ?? null) === null, went, refused: went ? "" : why };
 }
 
 // Where Ctrl+] goes from the thread `key`, as Vim follows a tag (QueryKeys.js's follow):

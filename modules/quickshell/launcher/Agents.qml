@@ -378,13 +378,17 @@ Provider {
         };
     }
 
-    // An orchestration's act served as a row inside it that its drawer's
-    // line leaves to the step inside, Map (SessionRow.lined): the drawer
-    // names a row stepping into rows by what's inside it (Showing.acted),
-    // so the row says so itself.
+    // What's served inside an orchestration that its drawer's line leaves
+    // to the step inside: Map, of its acts (SessionRow.lined), and each
+    // talk Joel had with it. The drawer names a row stepping into rows by
+    // what's inside it (Showing.acted), so the row says so itself. A talk
+    // is no act: the Void's line of acts ran on into every line he had
+    // said to it, twenty under "Talk Go To Pause Close" with no gap,
+    // reading as the drawer's own words (WCJQSG's ruling [d769b455]).
     function topStepOnly(row) {
-        return row?.kind === "act" && !SessionRow.lined(String(row.thing ?? ""))
-            ? { stepOnly: true } : {};
+        const stepped = row?.kind === "talk"
+            || (row?.kind === "act" && !SessionRow.lined(String(row.thing ?? "")));
+        return stepped ? { stepOnly: true } : {};
     }
 
     // A network's row in Networks, whose y copies its short name, the one
@@ -1045,7 +1049,9 @@ Provider {
     // Only a Go To asked for this session moments ago opens it; any other
     // waits in the foot, and one a wake reopens is unsaid
     // (SessionRow.refusalTold). Not Provider's refused, which takes back a
-    // row by its key.
+    // row by its key. One asked from the void's line's thread (refusalQuiet)
+    // is said there, on the thread's foot, so the launcher is told nothing
+    // and stays shut: the why is only kept for goToFor to hand back.
     function refusedGoing(session, why) {
         const told = provider.refusalTold(session);
         if (told === "unsaid")
@@ -1053,6 +1059,9 @@ Provider {
         const name = provider.footName(session);
         const said = provider.elsewhere(why, session);
         provider.refusedWhy = `${name}: ${said}`;
+        provider.refusedSaid = said;
+        if (provider.refusalQuiet)
+            return;
         provider.launcher?.tellOnOpen([[name, said, Theme.alert]]);
         provider.openedForPress(told);
     }
@@ -1064,6 +1073,8 @@ Provider {
     // Opens the launcher on what the foot was just told, where `told` says a
     // Go To Joel pressed moments ago asked for it, once for that press.
     function openedForPress(told) {
+        if (provider.refusalQuiet)
+            return;
         if (told === "opens" && provider.launcher?.toldHere?.())
             provider.refusalOpened = Sessions.goneTo.at;
     }
@@ -1074,6 +1085,14 @@ Provider {
     // outside answers with the why it was given (goToFor), never one read
     // back from the launcher's foot, which its opening has taken.
     property string refusedWhy: ""
+    // Its why alone, without the session's name, for the void's line's
+    // thread, whose pinned step already names the session it goes to.
+    property string refusedSaid: ""
+    // Whether the Go To being asked right now came from that thread, which
+    // says a refusal on its own foot and keeps Joel in it (goToFor's
+    // `quiet`): true only while Sessions answers the press, so a refusal
+    // that comes later, the line by then put away, is told as any other.
+    property bool refusalQuiet: false
 
     // What the foot names a session by (SessionRow.footNameOf): its row's
     // name, else its quest's title, its address only when neither is known.
@@ -1141,8 +1160,10 @@ Provider {
             // Its words are kept as refusedWhy too, so a link's Go To whose
             // wake was refused at once answers why, not "" (#6519's F147).
             if (act === "wake") {
-                if (told !== null)
+                if (told !== null) {
                     provider.refusedWhy = `${told[0]}: ${told[1]}`;
+                    provider.refusedSaid = told[1];
+                }
                 provider.openedForPress(provider.refusalTold(session));
             }
         }
@@ -1658,8 +1679,12 @@ Provider {
     // first where it's parked, as a look's Go To does. Only the first word said names one
     // (TalkTo.goesTo), and nothing is typed or sent. Gives the session and whether it went
     // (Sessions.wakeToGo), with the why it was told where it didn't (refusedGoing), or null for
-    // nobody here: the void and a network have no window to go to.
-    function goToFor(said) {
+    // nobody here: the void and a network have no window to go to. `quiet`, the void's line's
+    // thread asking, keeps a refusal off the launcher's foot and the launcher shut, and the
+    // thread says `said`, the why without the name, on its own foot (TalkLine's goFollowed);
+    // and a session on another machine with no window here opens in the portal rather than
+    // by a bare join (Sessions.portalOn).
+    function goToFor(said, quiet) {
         const address = TalkTo.goesTo(said, {
             isVoid: address => provider.isVoid(address),
             session: address => heldAt(address) !== null,
@@ -1670,9 +1695,17 @@ Provider {
         const session = heldAt(address);
         heard(session.address);
         provider.refusedWhy = "";
-        const went = Sessions.wakeToGo(Sessions.parkedAs(session.address),
-            sessionAt(session.address) ?? session);
-        return { session, went, why: went ? "" : provider.refusedWhy };
+        provider.refusedSaid = "";
+        provider.refusalQuiet = quiet === true;
+        let went = false;
+        try {
+            went = Sessions.wakeToGo(Sessions.parkedAs(session.address),
+                sessionAt(session.address) ?? session, quiet === true);
+        } finally {
+            provider.refusalQuiet = false;
+        }
+        return { session, went, why: went ? "" : provider.refusedWhy,
+            said: went ? "" : provider.refusedSaid };
     }
 
     // The key the daemon serves a network's row by, among the rows the Networks row holds

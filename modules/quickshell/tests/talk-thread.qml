@@ -676,13 +676,29 @@ QtObject {
                 ["L1", "L2", "L3"].map(address => Thread.reachedBy(lined, address)),
                 ["Tern", "Tern", "Tern"]);
             // The journal says whether Go To took the key, by the address alone, and the
-            // launcher says a session gone by the press is gone.
+            // thread's foot says why a press didn't go: Go To's why without the name, with it
+            // where that's all it gave, and a notice's Go To's words for a session gone by
+            // the press or a refusal that gave no why, so the foot is never bare.
+            const goneSaid = { gone: "its session isn't here", why: "it has ended" };
             Expect.same("the journal says the key went only where Go To took it",
-                [Thread.wentFor({ went: true }, "LISTEN"), Thread.wentFor({ went: false }, "A1"),
-                    Thread.wentFor(null, "B1")],
-                [{ said: "talk line: went from a thread to LISTEN", gone: false },
-                    { said: "talk line: couldn't go from a thread to A1", gone: false },
-                    { said: "talk line: couldn't go from a thread to B1", gone: true }]);
+                [Thread.wentFor({ went: true, said: "unsaid" }, "LISTEN", goneSaid),
+                    Thread.wentFor({ went: false, said: "not opened", why: "A: not opened" },
+                        "A1", goneSaid),
+                    Thread.wentFor({ went: false, said: "", why: "A: not woken" }, "A2", goneSaid),
+                    Thread.wentFor({ went: false }, "A3", goneSaid),
+                    Thread.wentFor(null, "B1", goneSaid), Thread.wentFor(null, "B2")],
+                [{ said: "talk line: went from a thread to LISTEN", gone: false, went: true,
+                    refused: "" },
+                    { said: "talk line: couldn't go from a thread to A1", gone: false,
+                        went: false, refused: "not opened" },
+                    { said: "talk line: couldn't go from a thread to A2", gone: false,
+                        went: false, refused: "A: not woken" },
+                    { said: "talk line: couldn't go from a thread to A3", gone: false,
+                        went: false, refused: "its session isn't here" },
+                    { said: "talk line: couldn't go from a thread to B1", gone: true,
+                        went: false, refused: "its session isn't here" },
+                    { said: "talk line: couldn't go from a thread to B2", gone: true,
+                        went: false, refused: "" }]);
             // Go To's telling waits while the launcher is up, so the key is offered only in
             // an open thread with the launcher neither open nor opening.
             const launcherAt = (open, opening) => ({ open, opening });
