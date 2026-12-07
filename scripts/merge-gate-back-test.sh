@@ -589,7 +589,6 @@ pass "${stale_tip}"
 expect merges "${stale_tip}" \
   "${came} ${alone:0:12}, ${kept_at} ${apart:0:12}, ${unleft} ${first:0:12}" \
   "a taking back to what a break's taking back left, its tests paid, owes none"
-git push -q -f origin "${alone}:main"
 # A taking back elsewhere, which leaves the folder as it was, is no
 # going back from it; nor is a commit a head takes back that main
 # never held, as where a writer undid a slip of the head's own, or
@@ -626,6 +625,23 @@ pass "${steady_tip}"
 expect merges "${steady_tip}" \
   "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
   "a head that took back a commit of its own went back from nothing of main's"
+# The taking back may lie under a later commit of the head that
+# brought it, and name a commit main holds only under a merge.
+git checkout -q -B head "${both}"
+git revert --no-edit "${crack}" > /dev/null
+echo "a nick" >> src/share/exchange.rs
+git add src/share/exchange.rs
+nick=$(commit "a nick")
+git revert --no-edit "${nick}" > /dev/null
+shorn=$(git rev-parse HEAD)
+tests_kept "${shorn}"
+shorn_in=$(lands "${both}" "${shorn}")
+regrow=$(taken_back "${shorn_in}" "${shorn_in}")
+regrow_tip=$(laid "${shorn_in}" "${regrow}")
+pass "${regrow_tip}"
+expect refuses "${regrow_tip}" \
+  "${regrow:0:12} says it takes back ${shorn_in:0:12}, ${other} ${both:0:12}" \
+  "a taking back under a later commit of its head, of one main holds under a merge, counts"
 # A merge that joined its head to a change there the head didn't hold
 # left a folder the tests ran on at neither: it doesn't count.
 git push -q -f origin "${first}:main"
