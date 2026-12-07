@@ -348,20 +348,25 @@ mod tests {
     fn only_a_source_the_table_says_is_fed_from() {
         assert_eq!(
             feeding_sources(|_| true),
-            [Source::Github, Source::Slack, Source::Calls]
+            [
+                Source::Github,
+                Source::Reviews,
+                Source::Slack,
+                Source::Calls
+            ]
         );
         assert_eq!(
             feeding_sources(|source| source != Source::Github),
-            [Source::Slack, Source::Calls],
+            [Source::Reviews, Source::Slack, Source::Calls],
             "a table leaving GitHub out still fed from it"
         );
         assert!(
             feeding_sources(|source| !matches!(
                 source,
-                Source::Github | Source::Slack | Source::Calls
+                Source::Github | Source::Reviews | Source::Slack | Source::Calls
             ))
             .is_empty(),
-            "a table leaving all three out feeds"
+            "a table leaving all four out feeds"
         );
         assert!(
             feeding_sources(|_| false).is_empty(),

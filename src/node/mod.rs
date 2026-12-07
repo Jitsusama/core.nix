@@ -19662,6 +19662,8 @@ mod tests {
     mod named;
     // And a line that reached nobody.
     mod nowhere;
+    // And a review asked elsewhere than GitHub, fed as GitHub's is.
+    mod reviewed;
     // And a run a room's seat asks to its end on the room beside.
     mod seated;
     // And a run a room beside asks of a room no person works on.
