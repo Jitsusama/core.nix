@@ -434,3 +434,20 @@ fn a_link_let_in_by_a_key_a_way_pinned_says_it_asks_nothing_of_how_a_take_went()
         );
     }
 }
+
+// Council 000169 (F2, F16, F22): a line that sets the variable to
+// nothing read as a hand's, the one saying that failed open, and the
+// likeliest slip of whatever writes the line. A line that says it at
+// all is a way's.
+#[test]
+fn a_link_let_in_by_a_line_that_says_a_way_in_no_word_is_a_ways_all_the_same() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel(home);
+    let _far = linked_as(home, "wren", &[("MYCELIUM_FROM_A_WAY", "")]);
+    let said = fs::read_to_string(said_by(home, "wren")).expect("what it said is read");
+    assert!(
+        said.contains("wren is asked nothing of how its take went over it"),
+        "let in by a line that sets the variable to nothing, it said: {said}"
+    );
+}

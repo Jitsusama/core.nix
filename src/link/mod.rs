@@ -46274,8 +46274,34 @@ mod tests {
     async fn says_it_made_skiff_let_in(
         skiff: &Memory,
         kept: &std::path::Path,
-        (machine, living): (&str, &str),
+        said: (&str, &str),
         keyed: bool,
+    ) -> DialledIn {
+        let by = if keyed {
+            LetInBy::AHandsPin
+        } else {
+            LetInBy::Unkeyed
+        };
+        says_it_made_skiff_let_in_by(skiff, kept, said, by).await
+    }
+
+    /// What let a link in to skiff.
+    #[derive(Clone, Copy, Debug)]
+    enum LetInBy {
+        /// No key that says which machine dialled.
+        Unkeyed,
+        /// A key a hand pinned to the far machine's name.
+        AHandsPin,
+        /// A key pinned to that name from a way passed on to skiff.
+        AWaysPin,
+    }
+
+    /// As [`says_it_made_skiff`], skiff's end let in by `by`.
+    async fn says_it_made_skiff_let_in_by(
+        skiff: &Memory,
+        kept: &std::path::Path,
+        (machine, living): (&str, &str),
+        by: LetInBy,
     ) -> DialledIn {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (store, shares) = (skiff.clone(), places_in(kept));
@@ -46283,14 +46309,14 @@ mod tests {
         let link = tokio::spawn(async move {
             let (reading, writing) = tokio::io::split(near);
             let end = connection(reading, writing);
-            if keyed {
-                let by_key = Proven {
-                    by: realm("skiff"),
-                    far: far_name,
-                };
-                run(store, &by_key, end, Some(shares), None).await
-            } else {
-                run(store, &realm("skiff"), end, Some(shares), None).await
+            let by_key = Proven {
+                by: realm("skiff"),
+                far: far_name,
+            };
+            match by {
+                LetInBy::Unkeyed => run(store, &realm("skiff"), end, Some(shares), None).await,
+                LetInBy::AHandsPin => run(store, &by_key, end, Some(shares), None).await,
+                LetInBy::AWaysPin => run(store, &FromAWay(by_key), end, Some(shares), None).await,
             }
         });
         let (far_reading, mut far_writing) = tokio::io::split(far);
@@ -46304,6 +46330,54 @@ mod tests {
         };
         says(&mut far_writing, &[Frame::Hello(hello), have]).await;
         (far_reading, far_writing, link)
+    }
+
+    // Council 000172 (F1, F2, F8, F13, F14, F18), 7 December 2026:
+    // a way's pin vouched for no maker at the four asks that read
+    // one test, and the hello's own word stood all the same. So an
+    // end such a key let in, saying its way in releases this machine,
+    // was kept as the machine that made it where the record named
+    // none, and where it named that end its told carries were kept
+    // as the maker's, by which a room beside is let arrive. Its word
+    // reads as unsaid, whatever the record names: it is kept as no
+    // maker, and what it tells as any machine's that made nobody
+    // here.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_a_ways_key_let_in_made_nobody_here_whatever_its_hello_says() {
+        for recorded in [None, Some("kestrel")] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            let state = places_in(dir.path()).state;
+            std::fs::create_dir_all(&state).expect("its state");
+            if let Some(maker) = recorded {
+                std::fs::write(state.join("made-by"), maker).expect("its maker kept");
+            }
+            let said = ("kestrel", "walgit");
+            let (_far_reading, mut far_writing, _) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, LetInBy::AWaysPin).await;
+            let mut plain = told_to_skiff(jiff::SignedDuration::from_mins(5));
+            plain.as_object_mut().expect("a line").remove("maker");
+            let carries = vec![plain.clone()];
+            says(
+                &mut far_writing,
+                &[Frame::Carries { carries }, present("walgit")],
+            )
+            .await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "walgit")
+            })
+            .await;
+            assert_eq!(
+                skiff.told_carries().get("kestrel"),
+                Some(&vec![plain]),
+                "its record {recorded:?}: what it tells is kept with no maker's mark"
+            );
+            assert_eq!(
+                places_in(dir.path()).maker().expect("the record is read"),
+                recorded.map(str::to_owned),
+                "its record {recorded:?}: and the record is as it was"
+            );
+        }
     }
 
     #[tokio::test(start_paused = true)]
@@ -52041,6 +52115,58 @@ mod tests {
                 "kestrel asked skiff to lift its mark"
             ],
             "and skiff's log says who asked which"
+        );
+    }
+
+    // HBZALA e0ad4d03 and council 000169 (F13), 7 December 2026: a
+    // key a way pinned under the name of the machine that made this
+    // one is the word of whichever machine passed the way on, and a
+    // room beside may be the first to say one under that name. The
+    // record names a machine, and only a key a hand pinned says the
+    // far end is it: the maker writes its own key as it makes a room.
+    // So a way's pin vouches for no maker, whatever the record names:
+    // no carry is said proven, no start or run said made, and no
+    // brake handed on.
+    #[tokio::test]
+    async fn a_key_a_way_pinned_under_the_makers_name_vouches_for_no_maker() {
+        // The same record under a hand's pin vouches: what this
+        // differs from (council 000172, F11).
+        the_makers_is_proven().await;
+        assert_eq!(
+            made_said_of(Carrier::Maker).await,
+            (vec![true], vec![true]),
+            "the maker's are said made"
+        );
+        let (why, marked) = carry_asked_of_skiff(Carrier::WayPinned).await;
+        assert!(why.ends_with(UNTAKEN), "the carry reached the node: {why}");
+        assert_eq!(marked, [false], "its carry is said unproven");
+        assert_eq!(
+            made_said_of(Carrier::WayPinned).await,
+            (vec![false], vec![false]),
+            "its start and its run reach skiff's node, neither said made"
+        );
+        let before = crate::lines::said().len();
+        let (answers, asked) = brake_asked_of_skiff(Carrier::WayPinned).await;
+        let why = "skiff lays and lifts its mark only at the word of the machine that made it, \
+                   over a key a hand pinned to that machine's name: the key that let kestrel's \
+                   link in was pinned from a way passed on to skiff, which is the word of \
+                   whichever machine passed it on";
+        let refused = json!({"Err": why});
+        assert_eq!(
+            answers,
+            [refused.clone(), refused],
+            "refused, to lay and to lift"
+        );
+        assert_eq!(asked, [Value::Null; 0], "its node is asked nothing");
+        let said = crate::lines::said().into_iter().skip(before);
+        let said: Vec<_> = said.filter(|line| line.ends_with(why)).collect();
+        assert_eq!(
+            said,
+            [
+                format!("kestrel asked skiff to lay its mark, refused: {why}"),
+                format!("kestrel asked skiff to lift its mark, refused: {why}"),
+            ],
+            "and skiff's log says who was refused which, and why"
         );
     }
 

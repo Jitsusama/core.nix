@@ -645,6 +645,24 @@ mod tests {
         );
     }
 
+    // Council 000169 (F4, F9, F15, F23): the mark lasted in one order
+    // of wrapping alone, the one the program happens to build. What
+    // proves a far end by its key says what pinned that key as the
+    // membership beneath it does, so a way's pin shows through.
+    #[test]
+    fn a_ways_pin_shows_whichever_way_round_it_is_wrapped() {
+        let beneath = Proven {
+            by: FromAWay(realm("work", "skiff")),
+            far: "kestrel".to_owned(),
+        };
+        assert_eq!(beneath.pinned(), Pinned::FromAWay, "beneath what proves");
+        let above = FromAWay(Proven {
+            by: realm("work", "skiff"),
+            far: "kestrel".to_owned(),
+        });
+        assert_eq!(above.pinned(), Pinned::FromAWay, "and above it");
+    }
+
     #[test]
     fn a_proven_end_is_admitted_only_as_the_machine_its_key_is() {
         let proven = Proven {
