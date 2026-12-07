@@ -476,6 +476,15 @@ holding a space, as one broken across two lines does, is counted too.
   ... without stopping unless they literally have nothing left to do"
 - Over costs him: work he expects done overnight that nobody is doing.
 
+## Sessions by How They Stand
+
+- Measures: `cells-by-class`
+- Target: none, shown and never judged.
+- Joel, 6 Dec 18:43: "why do we have so many idle cells? it worries me that we have a lot of
+  work that got auto-paused and is slowing down progress."
+- Over costs him: nothing judged. It shows what a count of idle sessions is made of: those
+  between turns, waiting, holding a step, a day without a turn, parked, or on a benched quest.
+
 ## Cells the Map Draws Wrongly
 
 - Measures: `map-cells`

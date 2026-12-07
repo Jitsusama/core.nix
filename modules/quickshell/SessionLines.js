@@ -93,7 +93,9 @@ function startedAgain(id, given, passed, shown) {
     const plain = passed.filter(name => !own(name) && object && names.includes(name)
         && typeof given[name] === "string" && PLAIN_VALUE.test(given[name]));
     const fence = fencing ? fenceAgain(given, shown) : { kept: [], as: "" };
-    const left = names.filter(name => !(own(name) || plain.includes(name)));
+    // An env that's no object is named whole, even one that's the fence's
+    // own name, since it's what couldn't say its fence.
+    const left = names.filter(name => !((object && own(name)) || plain.includes(name)));
     const others = left.filter(name => !passed.includes(name));
     const named = left.filter(name => passed.includes(name)).concat(others.slice(0, NAMES_SAID))
         .map(name => Viewers.wordsSaid(name, shown));
@@ -125,17 +127,31 @@ function startedAgain(id, given, passed, shown) {
 // starts as a fresh session would; and any other string comes back as
 // the fence. It's trimmed by ECMAScript's own white space, as the harness
 // trims it, since Qt's engine's trim takes U+0085 too and would make an
-// off of a value the harness ran fenced. An env that's no object, or a
-// fence that's no string, which no process's environment holds, can't
-// say what it ran with, so it comes back strict, the one never looser;
+// off of a value the harness ran fenced; walked in from each end a unit
+// at a time, so a long run of white space inside a value costs no more
+// than its length. An env that's no object, or a fence that's no string,
+// which no process's environment holds, can't say what it ran with, so
+// it comes back strict, the one never looser, its line naming the value;
 // one naming no fence ran with none asked, and is started so again.
 const FENCES = ["fence", "strict"];
 const OFF = "off";
-const SPACE = "[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a"
-    + "\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]";
-const TRIMMED = new RegExp(`^${SPACE}+|${SPACE}+$`, "gu");
+const SPACE = new RegExp("^[\\t\\n\\v\\f\\r \\u00a0\\u1680\\u2000-\\u200a"
+    + "\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]$", "u");
 const STRICTLY = { kept: [`${FENCE}=strict`],
     as: "under the strict fence, as its record's env can't say its fence" };
+// A value with the white space at each end taken off, every unit of it
+// in the plane SPACE's are, so a unit at a time judges each whole.
+function trimmed(value) {
+    let from = 0;
+    let to = value.length;
+    while (from < to && SPACE.test(value.charAt(from))) {
+        from += 1;
+    }
+    while (to > from && SPACE.test(value.charAt(to - 1))) {
+        to -= 1;
+    }
+    return value.slice(from, to);
+}
 function fenceAgain(given, shown) {
     if (typeof given !== "object" || Array.isArray(given)) {
         return STRICTLY;
@@ -145,9 +161,10 @@ function fenceAgain(given, shown) {
     }
     const value = given[FENCE];
     if (typeof value !== "string") {
-        return STRICTLY;
+        return { kept: STRICTLY.kept, as: "under the strict fence, as its record's "
+            + `${FENCE}, ${Viewers.wordsSaid(value, shown)}, is no text` };
     }
-    const asked = value.replace(TRIMMED, "");
+    const asked = trimmed(value);
     if (FENCES.includes(asked)) {
         return { kept: [`${FENCE}=${asked}`], as: "" };
     }

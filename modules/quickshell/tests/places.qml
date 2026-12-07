@@ -1343,6 +1343,43 @@ QtObject {
             [["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"],
                 ["PI_SANDBOX=fence"], ["PI_SANDBOX=strict"], [], ["PI_SANDBOX=fence"],
                 ["PI_SANDBOX=strict"]]);
+        // Each of the 25 the harness trims is taken off both ends, since one
+        // missed beside strict would bring it back as the plain fence, looser
+        // than it ran; and each just beside them is kept, so it's the fence.
+        const whiteSpace = [9, 10, 11, 12, 13, 32, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002,
+            0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029,
+            0x202f, 0x205f, 0x3000, 0xfeff].map(unit => String.fromCharCode(unit));
+        const nearBy = [8, 14, 0x1c, 0x1d, 0x1e, 0x1f, 0x85, 0x180e, 0x200b, 0x2060]
+            .map(unit => String.fromCharCode(unit));
+        const around = (word, units) => units.map(unit => fenceOf(`${unit}${word}${unit}`));
+        expect("each white space the harness trims is trimmed, and none beside it",
+            [around("strict", whiteSpace), around("off", whiteSpace),
+                around("strict", nearBy).concat(around("off", nearBy))],
+            [whiteSpace.map(() => ["PI_SANDBOX=strict"]), whiteSpace.map(() => []),
+                nearBy.concat(nearBy).map(() => ["PI_SANDBOX=fence"])]);
+        // Only off exactly is off: the harness compares it as it is, so a
+        // case or a space inside makes it another string, the fence.
+        expect("and off only as it is, inside and out",
+            ["OFF", "Off", "o ff", "of\tf", "off x", "off off", "str ict"].map(fenceOf),
+            ["OFF", "Off", "o ff", "of\tf", "off x", "off off", "str ict"]
+                .map(() => ["PI_SANDBOX=fence"]));
+        // A run of white space inside a value costs its length, not its
+        // square: 130,000 spaces, about what one environment string holds,
+        // took the regular expression it replaced 38 s in this engine.
+        const spaced = `x${" ".repeat(130000)}x`;
+        const trimBegan = Date.now();
+        const spacedFence = fenceOf(spaced);
+        const trimTook = Date.now() - trimBegan;
+        expect("and a long run of white space inside a value is walked once",
+            [spacedFence, trimTook < 1000], [["PI_SANDBOX=fence"], true]);
+        expect("and a fence that's no text, and an env that's the fence's name, are named",
+            [SessionLines.startedAgain("A1", { PI_SANDBOX: null }, ["PI_SANDBOX"], 80).said,
+                SessionLines.startedAgain("A1", "PI_SANDBOX", ["PI_SANDBOX"], 80)],
+            ["sessions: A1 starts under the strict fence, as its record's PI_SANDBOX, "
+                + "\"null\", is no text", { kept: ["PI_SANDBOX=strict"], said: "sessions: A1 "
+                + "started without \"PI_SANDBOX\" from its record, since only PI_SANDBOX, each "
+                + "a plain word, are passed on; it starts under the strict fence, as its "
+                + "record's env can't say its fence" }]);
         expect("and strict for an env that's no object, whatever its shape",
             [["PI_SANDBOX=fence"], "PI_SANDBOX=fence", "PI_SANDBOX", "", true, 0].map(env =>
                 SessionLines.startedAgain("A1", env, ["PI_SANDBOX"], 80).kept),

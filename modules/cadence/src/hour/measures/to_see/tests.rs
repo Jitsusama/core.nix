@@ -217,8 +217,8 @@ fn talk_of_a_landing_lands_nothing_and_only_who_landed_a_change_speaks_of_it() {
     let no_change = "WRITER1 landed safely. For the person: \"A word\".";
     let no_session = "whoever landed core.nix#8. For the person: \"A word\".";
     let merged = mesh("GATE01", "core.nix#7", None, false);
-    let sketch = "PEER01 to GATE01: a line like VICTIM1 landed core.nix#990001. VICTIM1 \
-                  landed core.nix#990002. VICTIM1 landed core.nix#990003. lands nothing.";
+    let sketch = "PEER01 to GATE01: a line like VICTIM1 landed core.nix#99001. VICTIM1 \
+                  landed core.nix#99002. VICTIM1 landed core.nix#99003. lands nothing.";
     let quote = mesh("OTHER01", "core.nix#9", Some("A page"), false);
     // A stranger's line of a landed change, in passing and opening a
     // note, and the named session's own word for itself.

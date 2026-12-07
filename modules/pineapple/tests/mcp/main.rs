@@ -4,10 +4,11 @@
 //! told through the tool that sends to him alone is in phone.rs, and a
 //! gateway that isn't there in unmade.rs.
 
+use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::{fs, thread};
 
 use pineapple::deaf::{Deafness, Round};
@@ -177,7 +178,19 @@ fn program(dir: &Path, then: &str) -> PathBuf {
     program
 }
 
+/// Each name [`scratch`] has handed out in this run.
+static SCRATCHED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+/// A fresh folder for one case, named `name`. The cases share a process
+/// and run on threads, and many names are made from a table's rows, so
+/// two given one name would empty each other's folder and fail by turns;
+/// a name handed out twice fails at once instead.
 fn scratch(name: &str) -> PathBuf {
+    let fresh = SCRATCHED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(name.to_owned());
+    assert!(fresh, "another case already has the scratch folder {name}");
     let dir = std::env::temp_dir().join(format!("pineapple-mcp-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     dir

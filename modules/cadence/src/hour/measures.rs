@@ -55,7 +55,7 @@ pub use card::{
 pub use carried::{WORLD_HERE, carried, world_here};
 #[cfg(test)]
 pub use cells::cells;
-pub use cells::{Quest, cells_since, handed_on, mapped, mid_resume, quest, resuming};
+pub use cells::{BY_CLASS, Quest, cells_since, handed_on, mapped, mid_resume, quest, resuming};
 pub(super) use cells::{UNTAKEN, childless_of};
 pub use locked::read as unlocked;
 pub use misses::asked;

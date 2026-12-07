@@ -172,6 +172,14 @@ impl Runs for Machine {
                 }
                 String::new()
             }
+            // mycelium's client prints the node's refusal and still ends 0.
+            ["sessions", "--realm", "refuses"] => {
+                r#"{"Err":"who asks couldn't be told: gone"}"#.to_owned()
+            }
+            ["sessions", "--realm", "bare"] => r#"{"Ok":"Done"}"#.to_owned(),
+            ["starts", "stop" | "resume", "--realm", "refuses"] => {
+                r#"{"Err":"the starts' stop couldn't be changed: read-only"}"#.to_owned()
+            }
             ["sessions", "--realm", "personal"] => r#"{"Ok":{"Sessions":[
                 {"id":"p1","machine":"builder","state":"idle"},
                 {"id":"p2","machine":"here","state":"ended"}]}}"#
@@ -258,6 +266,14 @@ fn scratch(name: &str) -> PathBuf {
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).expect("a scratch state folder");
     dir
+}
+
+#[test]
+#[should_panic(expected = "another case already has the scratch folder scratch-twice")]
+fn a_scratch_name_handed_out_twice_fails_at_once() {
+    let first = scratch("scratch-twice");
+    let _ = fs::remove_dir_all(&first);
+    scratch("scratch-twice");
 }
 
 fn json(path: &Path) -> Value {

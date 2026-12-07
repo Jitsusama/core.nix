@@ -33,5 +33,6 @@
   made, their Desktop row stepped into and its drawer drawn, read of a held notice only its id,
   when it came and who sent it; and the
   margin's own Notices piece, with as many waiting at another line, keeps its drawer, and Now
-  its rows, and has none once none wait
+  its rows, and has none once none wait; and What Moved, told again with the same quests moved,
+  is the row it was, made anew once another moves
 ''

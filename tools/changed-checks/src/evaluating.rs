@@ -1,9 +1,12 @@
 //! Evaluating a flake's checks to their derivations, a chunk at a time,
 //! always pure and past nix's evaluation cache.
 
+use std::cell::RefCell;
 use std::env;
+use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
+use crate::beside::Slots;
 use crate::checks::{self, Derivations};
 use crate::runs::{Evaluation, Run};
 use crate::{HERE, pressure, run};
@@ -49,6 +52,14 @@ pub fn derivations(
 
 /// The names of a flake's checks for a system.
 pub fn names(flake: &str, system: &str) -> Result<Vec<String>, String> {
+    // A base got beside its tree holds its lock by now, which every
+    // other run with that base waits on: its side is owed first call
+    // from here, before its chunks are known (`Slots::owe`).
+    SHARED.with_borrow(|shared| {
+        if let Some((slots, true)) = shared {
+            slots.owe();
+        }
+    });
     let checks = format!("{flake}#checks.{system}");
     let naming: [&str; 6] = [
         "eval",
@@ -62,6 +73,24 @@ pub fn names(flake: &str, system: &str) -> Result<Vec<String>, String> {
     serde_json::from_str(&listed).map_err(|error| format!("nix named the checks oddly: {error}"))
 }
 
+thread_local! {
+    /// The chunks this thread's evaluations share with another side's,
+    /// and whether this side's go first.
+    static SHARED: RefCell<Option<(Arc<Slots>, bool)>> = const { RefCell::new(None) };
+}
+
+/// Do `work` as one of two sides evaluated side by side on a builder made
+/// for the run: each chunk an evaluation this thread begins meanwhile
+/// evaluates takes one of `slots`, which the other side's take too, so
+/// the two together have no more under way than one evaluation takes.
+/// The base's side goes `first` (`beside::Side`).
+pub fn sharing<T>(slots: &Arc<Slots>, first: bool, work: impl FnOnce() -> T) -> T {
+    SHARED.set(Some((Arc::clone(slots), first)));
+    let done = work();
+    SHARED.set(None);
+    done
+}
+
 /// Evaluate these of a flake's checks for a system to their derivations'
 /// paths, noting in the evaluation what each chunk of them took.
 pub fn evaluated(
@@ -73,7 +102,9 @@ pub fn evaluated(
     // As many go at once as a builder made for the run has room for, and two
     // on the person's own machine (`checks::at_once` says why).
     let at_once = checks::at_once_here(env::var_os(HERE).is_some());
-    evaluated_by(flake, system, names, evaluation, at_once)
+    let shared = SHARED.with_borrow(Clone::clone);
+    let shared = shared.as_ref().map(|(slots, first)| (&**slots, *first));
+    evaluated_sharing(flake, system, names, evaluation, (at_once, shared))
 }
 
 /// Evaluate as `evaluated` does, `at_once` chunks at a time.
@@ -84,8 +115,25 @@ pub fn evaluated_by(
     evaluation: &mut Evaluation,
     at_once: usize,
 ) -> Result<Derivations, String> {
+    evaluated_sharing(flake, system, names, evaluation, (at_once, None))
+}
+
+/// Evaluate as `evaluated_by` does, each chunk in one of the places
+/// `shared` holds where another side evaluates beside this one.
+fn evaluated_sharing(
+    flake: &str,
+    system: &str,
+    names: &[String],
+    evaluation: &mut Evaluation,
+    (at_once, shared): (usize, Option<(&Slots, bool)>),
+) -> Result<Derivations, String> {
     let checks = format!("{flake}#checks.{system}");
     let chunks = checks::chunks(names);
+    let side = shared.map(|(slots, first)| slots.side(first, chunks.len()));
+    // Why this evaluation failed, once a chunk of it has: a worker takes
+    // its chunk before it waits for a place, and one that waits as
+    // another fails begins nothing more for a side that failed.
+    let failed = OnceLock::new();
     // The VM tests' chunks begin first, as they take longest, and the answers
     // stay in the names' order. A further chunk begins only while memory
     // isn't stalling: two at once while it was full stalled Joel's launcher
@@ -96,13 +144,32 @@ pub fn evaluated_by(
         at_once,
         || !pressure::memory_stalled(),
         |chunk| {
-            let selecting = checks::selecting(chunk)?;
+            // Said before the place is left, so none that waits takes it:
+            // no chunk of this side's, and where this is the base's no
+            // chunk of the tree's either (`Side::failed`).
+            let said = |why: String| {
+                if let Some(side) = &side {
+                    side.failed();
+                }
+                failed.get_or_init(|| why).clone()
+            };
+            let selecting = checks::selecting(chunk).map_err(said)?;
+            // Beside another side, a chunk waits for a place the two share,
+            // and has none once the base wasn't had. A stall is asked of
+            // there too, as this side's first worker asks nothing of it.
+            let calm = || !pressure::memory_stalled();
+            let gone = || failed.get().cloned();
+            let _place = side
+                .as_ref()
+                .map(|side| side.take(calm, gone))
+                .transpose()?;
             let began = Instant::now();
             let asked: [&str; 6] = ["eval", "--json", &checks, "--apply", &selecting, UNCACHED];
-            let evaluated = run("nix", &pure(&asked))?;
+            let evaluated = run("nix", &pure(&asked)).map_err(said)?;
             let took = began.elapsed();
             let derivations: Derivations = serde_json::from_str(&evaluated)
-                .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))?;
+                .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))
+                .map_err(said)?;
             Ok::<_, String>((chunk.len(), took, derivations))
         },
     )?;
@@ -112,4 +179,23 @@ pub fn evaluated_by(
         found.extend(derivations);
     }
     Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_side_shares_its_chunks_only_while_it_goes_beside_the_other() {
+        let shares = || SHARED.with_borrow(Option::is_some);
+        assert!(!shares(), "a thread began as one of two sides");
+        assert!(
+            sharing(&Arc::new(Slots::of(2)), true, shares),
+            "a side's evaluations weren't given the places the two share"
+        );
+        assert!(
+            !shares(),
+            "a thread kept to the shared places once its side was done"
+        );
+    }
 }
