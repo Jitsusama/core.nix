@@ -3159,7 +3159,8 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
 /// starts, so its first dial may take the other's link over the once,
 /// as that room's does this one's when it comes again; a claim that
 /// can't be looked at rests nothing, said where it ends a rest; and
-/// only a room beside is rested on, never a maker or its room.
+/// only a room beside is rested on, never its room or the maker this
+/// machine keeps.
 async fn resting_on_its_dial(
     dial: &impl Dial,
     store: &impl Store,
@@ -3205,14 +3206,22 @@ async fn resting_on_its_dial(
 /// Whether `room` is a room beside this machine, as far as this node
 /// holds: one it was given and didn't make, no worker of its own by
 /// its way in, that said it declares itself a worker as this machine
-/// does, where the record of which machine made this one names
-/// another than it. So a maker's dial of its room and a room's of its
-/// maker are never this, nor is a machine yet to say what it declares,
-/// or any where that record is missing or can't be read. A record
-/// kept on the first word of an end that said it made this machine
-/// ([`Places::maker_said_first`]) is as good as none here: a room
-/// beside may say that word before the maker does, and the record
-/// would then call the maker another than itself.
+/// does, and that the record of which machine made this one, which
+/// must be read, doesn't name. So a maker's dial of its room and a
+/// room's of the maker it keeps are never this, nor is a machine yet
+/// to say what it declares, or any where that record can't be read
+/// or this node keeps no folder it would stand in.
+///
+/// The record needn't have been laid as this machine was made, nor
+/// name any machine. It had to once, and the rooms of a pool whose
+/// making lays none each kept it on their maker's first word
+/// ([`Places::maker_said_first`]) or kept none, so not one rested: on
+/// 7 December each pair there took its link over about every 70
+/// seconds. What that gives up: a room beside may say the word
+/// before the maker does, or no word be kept, and the maker is then
+/// a machine the record doesn't name; where that maker declares
+/// itself a worker and its name sorts first, this machine rests on
+/// the maker's own dial for as long as it stands here.
 fn beside(
     room: &str,
     store: &impl Store,
@@ -3225,12 +3234,8 @@ fn beside(
         declared.is_some_and(crate::declared::Declared::is_worker)
     };
     let made_by_another = || {
-        let Some(places) = shares else {
-            return false;
-        };
-        let maker = places.maker().ok().flatten();
-        // Read after the record, which is put in place after its mark.
-        maker.is_some_and(|maker| maker != room) && matches!(places.maker_said_first(), Ok(false))
+        let kept = shares.map(Places::maker);
+        matches!(kept, Some(Ok(maker)) if maker.as_deref() != Some(room))
     };
     let (measure, machines) = (starting.measure.as_ref(), store.machines());
     matches!(whose, Whose::Given(_))
@@ -22402,17 +22407,17 @@ mod tests {
 
     // KP0L6A's ruling on the mend: it holds between two rooms alone. A
     // maker always dials its room, and nothing rests a room's dial of
-    // its maker, or a dial where this node can't say both are rooms of
-    // another's making.
+    // the maker it keeps, or a dial where its record of that can't be
+    // read. The ruling asked for a record naming another machine and
+    // laid at the making until 7 December, when no room of the pool
+    // was found to hold one.
     #[tokio::test(start_paused = true)]
     async fn only_a_room_beside_is_rested_on_and_never_a_maker_or_its_room() {
         for wren in [
             Wren::Made,
             Wren::ItsWorker,
             Wren::ItsMaker,
-            Wren::NoMaker,
             Wren::MakerUnread,
-            Wren::MakerSaidFirst,
             Wren::LastingHere,
             Wren::Lasting,
             Wren::Undeclared,
