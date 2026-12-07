@@ -26,7 +26,7 @@ use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, UNRUN, UNSEEN, UNTAKEN,
     UNTESTED, WORLD_HERE, apps, causes, childless_of, heavy, held_for_good, held_unseen, rounds,
-    ruled, site, spared, wear, worst,
+    ruled, site, spared, to_see, wear, worst,
 };
 
 /// How long a queue's ask has before it goes late, as the queues say it,
@@ -443,6 +443,9 @@ fn filed_by_kind(
     if m.key.starts_with(QUEUE) {
         return vec![queue_asked(m, says)];
     }
+    if m.key == to_see::KEY {
+        return vec![landings_asked(m, says)];
+    }
     if m.key == UNTESTED {
         return untested_asked(m, &says);
     }
@@ -786,6 +789,35 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
              once its p90 is back in, and stays yours while your session takes turns; only \
              half a day with none tells the orchestrator, and then not before a week, as its \
              change takes its time."
+        ),
+        says,
+    }
+}
+
+/// The ask of landings in a row that gave him nothing to see. The
+/// measure's own words name no session, so the ask names each run past
+/// his rule, where he sees them, and what closes it, since nothing the
+/// orchestrator fixes itself brings the figure in: a session named lands
+/// something for him, or its run leaves the day.
+fn landings_asked(m: &Measure, says: String) -> Filed {
+    let runs = m
+        .behind
+        .iter()
+        .map(|run| quoted(run))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let most = to_see::IN_A_ROW;
+    Filed {
+        key: format!("hour:{}", m.key),
+        owner: m.owner.clone(),
+        names: Vec::new(),
+        text: format!(
+            "cadence hour: his rule on landings is past, and yours to steer: {says}. Past it: \
+             {runs}. `cadence landed` on this machine lists each landing and what it gave him. \
+             Please have each session named land next something he can see or use, saying \
+             what after `For the person:` in its landing's line. It closes by itself once no \
+             session's run is past {most}: when one lands something for him, or its run leaves \
+             the day."
         ),
         says,
     }
@@ -1856,6 +1888,44 @@ mod tests {
                 && !filed[0].text.contains("Which check"),
             "its owner was asked for a check again, or not told what keeps it theirs: {}",
             filed[0].text
+        );
+    }
+
+    /// The measure's own words name no session, so its ask names each
+    /// run past his rule, where he sees them and what closes it.
+    #[test]
+    fn the_ask_of_landings_with_nothing_to_see_names_each_run_past_his_rule() {
+        use crate::hour::measures::to_see::tests::landing;
+        let landed = [
+            landing(1, "WRITER1", "core.nix#1", None),
+            landing(2, "OTHER1", "mycelium#6", None),
+            landing(3, "WRITER1", "core.nix#2", None),
+            landing(4, "OTHER1", "mycelium#7", None),
+            landing(5, "GATE01", "core.nix#4", None),
+            landing(6, "OTHER1", "mycelium#8", None),
+            landing(7, "WRITER1", "core.nix#3", None),
+            landing(8, "OTHER1", "mycelium#9", None),
+            landing(9, "GATE01", "core.nix#5", None),
+        ];
+        let asked = filed(&to_see::in_a_row(&landed, "ORCH"), None, None);
+        assert_eq!(
+            asked.len(),
+            1,
+            "the landings' runs weren't asked of in one ask"
+        );
+        let (key, owner, text) = (&asked[0].key, &asked[0].owner, &asked[0].text);
+        assert!(
+            key == "hour:landings-nothing-to-see"
+                && owner == "ORCH"
+                && text.contains(
+                    "Past it: \"4 in a row by OTHER1: mycelium#9, mycelium#8, mycelium#7 and 1 \
+                     more\", \"3 in a row by WRITER1: core.nix#3, core.nix#2, core.nix#1\"."
+                )
+                && text.contains("`cadence landed` on this machine lists each landing")
+                && text.contains("It closes by itself once no session's run is past 2:")
+                && !text.contains("GATE01"),
+            "the ask named no run past his rule, or one within it, or didn't say where he \
+             sees them or what closes it: {key} {owner} {text}"
         );
     }
 

@@ -102,7 +102,7 @@ impl Guard {
         }
         // A clear that found nothing inside its folder ran no pass to end
         // the telling, and its disk would say it clears until the next.
-        self.stop_telling(tick);
+        self.end_survey(tick, "clear", surveyed);
         ended?;
         self.remeasure = true;
         Ok(true)
@@ -140,10 +140,47 @@ impl Guard {
         let (mut scan, offers, surveyed) = self
             .offers(tick, Some(&producers))
             .inspect_err(|_| self.stop_telling(tick))?;
+        self.rest_unoffered(tick, &names, &offers);
         let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
         // One that offered nothing ran no pass to end the telling.
-        self.stop_telling(tick);
+        self.end_survey(tick, "producers", surveyed);
         produced.map(|()| true)
+    }
+
+    /// Notes when the survey offered each of `names` nothing, its folder
+    /// gone, no folder or kept, so the owners' look hears it again only an
+    /// hour on: news is spent only by a run, and the look a minute on
+    /// would otherwise survey for nothing each minute the folder stayed
+    /// away. What it heard is kept rather than spent, so it runs once the
+    /// folder is back, the way it would have the minute after.
+    fn rest_unoffered(&mut self, tick: &Tick, names: &[String], offers: &[Offer]) {
+        for name in names {
+            let offered = offers
+                .iter()
+                .any(|offer| matches!(&offer.action, Action::Run { source, .. } if source == name));
+            if offered {
+                self.memory.unoffered.remove(name);
+            } else {
+                say!(
+                    "disk-guard: producer {name} was offered nothing, {}; heard again an hour on",
+                    "its folder gone, no folder or kept"
+                );
+                self.memory.unoffered.insert(name.clone(), tick.wall);
+            }
+        }
+    }
+
+    /// Ends the telling of a survey's passes, journalling its walk when a
+    /// start it told has no pass line after it, its disk offering nothing
+    /// or no pass running there: a start with neither was cut short.
+    fn end_survey(&mut self, tick: &Tick, step: &'static str, surveyed: Walked) {
+        if !self.started.is_empty() {
+            // Stamped with the step, as its start and any pass are, so the
+            // journal's stable sort keeps it after its start and before
+            // the next step's lines.
+            self.journal_walk(tick.wall, step, surveyed, None);
+        }
+        self.stop_telling(tick);
     }
 
     /// Tells a pass for `why` at work on the first watched disk any of
@@ -266,8 +303,9 @@ impl Guard {
             })
             .collect();
         let cleared = self.produce_on(tick, &inside, (Why::Ended, surveyed), &mut scan);
-        // One that found nothing inside ran no pass to end the telling.
-        self.stop_telling(tick);
+        // A tree with no builds left is common, and runs no pass to end
+        // the telling.
+        self.end_survey(tick, "ended", surveyed);
         cleared
     }
 

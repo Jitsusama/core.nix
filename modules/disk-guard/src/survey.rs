@@ -478,10 +478,17 @@ const NEWS_REST: f64 = 3600.0;
 /// time that holds.
 #[must_use]
 pub fn news(watch: &[PathBuf], ran: Option<f64>, said_then: Option<u64>, now: f64) -> bool {
-    let rested = |ran: f64| !(0.0..NEWS_REST).contains(&(now - ran));
     // The clock first is the saving: the other order answers the same and
     // walks every watched folder at each minute's look.
-    ran.is_none_or(rested) && changed(watch, ran, said_then)
+    rested(ran, now) && changed(watch, ran, said_then)
+}
+
+/// Whether `since`, a producer's run or a survey that offered it nothing,
+/// is none or was `NEWS_REST` or more before `now`. One ahead of `now`, by
+/// a clock set back since, holds nothing off.
+#[must_use]
+pub fn rested(since: Option<f64>, now: f64) -> bool {
+    since.is_none_or(|since| !(0.0..NEWS_REST).contains(&(now - since)))
 }
 
 /// How many levels below a watched folder are read.
@@ -664,8 +671,8 @@ mod tests {
         drop((reader, writer));
     }
 
-    /// A link in a file's place is not followed, so a watch says nothing
-    /// of what lies outside it.
+    /// A link in a file's place is not followed, so what a watch reads is
+    /// what stands in its own place.
     #[test]
     fn a_link_in_a_files_place_is_not_followed() {
         let dir = tempfile::tempdir().unwrap();

@@ -392,6 +392,12 @@ fn a_clear_asked_under_a_writers_hold_says_it_clears_from_before_its_survey() {
             .all(|(waiting, why)| waiting.is_null() && why == "clear"),
         "a disk whose clear was surveying wasn't told at work clearing: {seen:?}"
     );
+    // Its pass says it was surveyed, so no walk stands beside it.
+    let beside = walks(&home, "clear");
+    assert!(
+        beside.is_empty(),
+        "a clear that passed journalled a walk: {beside:?}"
+    );
     // A clear of a folder with nothing in it to clear runs no pass, and
     // the disk is told at work no longer once it ends.
     let empty = home.root.join("scratch/nothing-here");
@@ -740,6 +746,11 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
     guard.step(&at(14800.0), &CALM).unwrap();
     assert_eq!(runs(), 4, "an hour on with nothing new");
     assert!(trashed.exists(), "only the producer ran, not all of upkeep");
+    let walked = walks(&home, "producers");
+    assert!(
+        walked.is_empty(),
+        "a producers' pass had a walk beside it: {walked:?}"
+    );
     // Journaled as the producers' own pass, with its survey's seconds.
     let journal = home.journal();
     let pass = journal
@@ -787,15 +798,17 @@ fn six_hourly(home: &Home, marker: &Path, watch: Vec<PathBuf>) -> Config {
     config
 }
 
-/// A producers' pass journals its start as its survey begins, as a whole
-/// survey's does, so a walk a stop cuts short still says a pass began.
-#[test]
-fn a_producers_pass_cut_short_in_its_survey_says_it_began() {
-    let home = Home::new();
-    let marker = home.root.join("ran");
+/// A guard whose one producer, on `folder`, ran at its first step and
+/// whose watched stamp has said something new since, with the tick an
+/// hour and more on at which it's due again.
+fn producer_heard(home: &Home, folder: &Path) -> (Guard, Tick) {
+    use disk_guard::config::Source;
     let stamp = home.root.join("stamp");
     fs::write(&stamp, "").unwrap();
-    let config = six_hourly(&home, &marker, vec![stamp.clone()]);
+    let mut config = six_hourly(home, &home.root.join("ran"), vec![stamp.clone()]);
+    if let Some(Source::Producer { path, .. }) = config.sources.get_mut("gc") {
+        folder.clone_into(path);
+    }
     let start = wall().floor();
     let at = |seconds: f64| Tick {
         wall: start + seconds,
@@ -805,21 +818,171 @@ fn a_producers_pass_cut_short_in_its_survey_says_it_began() {
     let mut guard = home.guard(config);
     guard.step(&at(0.0), &CALM).unwrap();
     fs::write(&stamp, "a version").unwrap();
-    guard.stop_when(Box::new(|| true));
-    let stepped = guard.step(&at(3700.0), &CALM);
+    (guard, at(3700.0))
+}
+
+/// A producer whose folder is a file by its survey is offered nothing,
+/// though its disk is known, and its walk says it was surveyed, where a
+/// start alone was cut short. It's heard again only an hour on, or the
+/// owners' look a minute on would survey it again, and each minute after.
+#[test]
+fn a_producers_survey_that_offers_nothing_journals_its_walk() {
+    let home = Home::new();
+    // The disk stays watched by another source once the producer's
+    // folder is no folder.
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(&cache).unwrap();
+    let (mut guard, due) = producer_heard(&home, &cache);
+    let before = home.journal().len();
+    fs::remove_dir_all(&cache).unwrap();
+    fs::write(&cache, "not a folder").unwrap();
+    guard.step(&due, &CALM).unwrap();
+    let next = Tick {
+        wall: due.wall + 61.0,
+        monotonic: due.monotonic + 61.0,
+        ..tick()
+    };
+    guard.step(&next, &CALM).unwrap();
+    let journal: Vec<_> = home.journal().split_off(before);
+    let looked = |event: &str, key: &str| {
+        let rows = journal.iter().filter(|line| line["event"] == event);
+        rows.filter(|line| line[key] == "producers").count()
+    };
     assert_eq!(
-        stepped.map_err(|error| error.kind()),
-        Err(std::io::ErrorKind::Interrupted),
-        "the stop didn't end the producers' survey"
+        (looked("start", "why"), looked("walk", "step")),
+        (1, 1),
+        "a producer offered nothing wasn't surveyed once, with its start and walk: \
+         {journal:?}"
     );
-    let journal = home.journal();
     let started = journal
         .iter()
         .rposition(|line| line["event"] == "start" && line["why"] == "producers");
+    let walked = journal
+        .iter()
+        .rposition(|line| line["event"] == "walk" && line["step"] == "producers");
     assert!(
-        started.is_some_and(|at| journal[at + 1..].iter().all(|line| line["event"] != "pass")),
-        "a producers' pass cut short journalled no start, or a pass after it: {journal:?}"
+        started.is_some_and(|at| walked > Some(at)),
+        "a producers' survey that offered nothing journalled no start and walk after it: \
+         {journal:?}"
     );
+    // Stamped with its step, as its start is, so sorted by time it still
+    // follows its start rather than the next step's lines.
+    let [start, walk] = [started, walked].map(|at| at.and_then(|at| journal[at]["at"].as_f64()));
+    assert!(
+        start.is_some() && walk == start,
+        "the walk wasn't stamped with its start's step: {start:?} and {walk:?}"
+    );
+    assert!(
+        home.status()["passing"].is_null(),
+        "a producers' survey that offered nothing left its telling: {}",
+        home.status()["passing"]
+    );
+}
+
+/// A producers' pass or a clear journals its start as its survey begins,
+/// as a whole survey's does, so a walk a stop cuts short still says a
+/// pass began, and nothing after it: no pass, nor the walk a survey that
+/// ran to its end and offered nothing journals.
+#[test]
+fn a_pass_cut_short_in_its_survey_says_it_began_and_nothing_more() {
+    for why in ["producers", "clear"] {
+        let home = Home::new();
+        let (mut guard, due) = if why == "clear" {
+            let mut guard = home.guard(home.config("100%", "100%"));
+            guard.step(&tick_at(0.0), &CALM).unwrap();
+            let scratch = home.cold_scratch("build");
+            let state = home.root.join("state");
+            disk_guard::clears::ask(&state, scratch.parent().unwrap(), 60.0).unwrap();
+            (guard, tick_at(60.0))
+        } else {
+            producer_heard(&home, &home.root)
+        };
+        guard.stop_when(Box::new(|| true));
+        let stepped = guard.step(&due, &CALM);
+        assert_eq!(
+            stepped.map_err(|error| error.kind()),
+            Err(std::io::ErrorKind::Interrupted),
+            "the stop didn't end the {why} survey"
+        );
+        let journal = home.journal();
+        let started = journal
+            .iter()
+            .rposition(|line| line["event"] == "start" && line["why"] == why);
+        assert_eq!(
+            started.map(|at| at + 1),
+            Some(journal.len()),
+            "a {why} pass cut short journalled no start, or something after it: {journal:?}"
+        );
+        // Told before its survey, so a survey that ends early must end the
+        // telling, or the status says it's at work until another pass.
+        assert!(
+            home.status()["passing"].is_null(),
+            "a {why} pass cut short was still told at work: {}",
+            home.status()["passing"]
+        );
+    }
+}
+
+/// The ways a producer's survey offers it nothing: its folder a file, or
+/// gone, which names no disk to tell a start on.
+const UNOFFERED: [&str; 2] = ["no folder", "gone"];
+
+/// A producer its survey offered nothing keeps what it heard, so it runs
+/// once its folder is back, as it would have the minute after, but isn't
+/// heard again until an hour on, as after a run: spending its news, as a
+/// run would, lost that run, and hearing it each minute surveyed for
+/// nothing each minute the folder stayed away.
+#[test]
+fn a_producer_offered_nothing_keeps_its_news_and_runs_an_hour_on() {
+    for way in UNOFFERED {
+        let home = Home::new();
+        fs::create_dir_all(home.root.join("scratch")).unwrap();
+        let cache = home.root.join("cache");
+        fs::create_dir_all(&cache).unwrap();
+        let (mut guard, due) = producer_heard(&home, &cache);
+        let said = home.memory()["said"]["gc"].clone();
+        fs::remove_dir_all(&cache).unwrap();
+        if way == "no folder" {
+            fs::write(&cache, "not a folder").unwrap();
+        }
+        let at = |seconds: f64| Tick {
+            wall: due.wall + seconds,
+            monotonic: due.monotonic + seconds,
+            ..tick()
+        };
+        let runs = || {
+            let ran = fs::read_to_string(home.root.join("ran")).unwrap_or_default();
+            ran.lines().count()
+        };
+        guard.step(&due, &CALM).unwrap();
+        guard.step(&at(61.0), &CALM).unwrap();
+        let memory = home.memory();
+        assert_eq!(
+            (
+                runs(),
+                &memory["said"]["gc"],
+                memory["unoffered"]["gc"].as_f64()
+            ),
+            (1, &said, Some(due.wall)),
+            "a producer whose folder was {way} ran, spent its news or wasn't rested: {memory}"
+        );
+        // Back within the hour, it waits the hour out.
+        if way == "no folder" {
+            fs::remove_file(&cache).unwrap();
+        }
+        fs::create_dir_all(&cache).unwrap();
+        guard.step(&at(122.0), &CALM).unwrap();
+        assert_eq!(runs(), 1, "a producer offered nothing ran within the hour");
+        guard.step(&at(3600.0), &CALM).unwrap();
+        let memory = home.memory();
+        assert_eq!(
+            (runs(), &memory["unoffered"]["gc"]),
+            (2, &serde_json::Value::Null),
+            "a producer whose folder was {way} and came back didn't run on what it heard \
+             an hour on, or stayed rested: {memory}"
+        );
+    }
 }
 
 /// The walks outside passes, each journaled with what it read from disk.
@@ -2356,18 +2519,88 @@ fn a_stop_during_the_survey_ends_the_step_taking_nothing() {
     assert_eq!(stepped.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
     assert!(old.exists());
     assert!(home.journal().iter().all(|line| line["event"] != "pass"));
-    // Journalled as its survey began, so a start with no pass says so.
+    // Journalled once, as its survey began, so a start with no pass says
+    // it was cut short.
     let journal = home.journal();
+    let starts: Vec<_> = journal
+        .iter()
+        .filter(|line| line["event"] == "start")
+        .collect();
     assert!(
-        journal
-            .iter()
-            .any(|line| line["event"] == "start" && line["path"].is_string()),
-        "a pass cut short in its survey journalled no start: {journal:?}"
+        matches!(starts[..], [start] if start["path"].is_string()),
+        "a pass cut short in its survey didn't journal one start: {journal:?}"
     );
     let kept = home.memory()["surveyed"].clone();
     assert!(
         kept[0].as_f64() >= Some(tick().wall - 60.0),
         "a survey a stop cut short wasn't kept for the next one's spacing: {kept}"
+    );
+}
+
+/// A pass cut short ended with its step, so the next step's pass on the
+/// same disk journals a start of its own.
+#[test]
+fn a_pass_after_one_cut_short_journals_its_own_start() {
+    let home = Home::new();
+    // Its folder makes the disk watched, and so surveyed.
+    home.trashed("old.txt", "2001-09-09T01:46:40");
+    let mut config = home.config("100%", "100%");
+    // Critically full, so the next survey waits out no spacing.
+    config.bands.nearly_full = Size::Percent(100.0);
+    config.bands.critically_full = Size::Percent(100.0);
+    let mut guard = home.guard(config);
+    guard.stop_when(Box::new(|| true));
+    let stepped = guard.step(&tick(), &CALM);
+    assert_eq!(
+        stepped.map_err(|error| error.kind()).err(),
+        Some(std::io::ErrorKind::Interrupted),
+        "the stop didn't end the step in the survey"
+    );
+    guard.stop_when(Box::new(|| false));
+    guard.step(&tick_at(3700.0), &CALM).unwrap();
+    let journal = home.journal();
+    let count = |event: &str| journal.iter().filter(|line| line["event"] == event).count();
+    assert_eq!(
+        (count("start"), count("pass")),
+        (2, 1),
+        "not a start for each pass begun, the one cut short and the one after: {journal:?}"
+    );
+}
+
+/// A clear that found nothing ran no pass, so the disk's own pass after
+/// it in the same step journals a start of its own, saying why it ran.
+#[test]
+fn a_pass_after_a_clear_that_ran_none_journals_its_own_start() {
+    let home = Home::new();
+    let mut guard = home.guard(home.config("100%", "100%"));
+    let empty = home.root.join("scratch/nothing-here");
+    fs::create_dir_all(&empty).unwrap();
+    disk_guard::clears::ask(&home.root.join("state"), &empty, 3600.0).unwrap();
+    guard.step(&tick_at(3600.0), &CALM).unwrap();
+    let journal = home.journal();
+    let whys = |event: &str| -> Vec<serde_json::Value> {
+        journal
+            .iter()
+            .filter(|line| line["event"] == event)
+            .map(|line| line["why"].clone())
+            .collect()
+    };
+    assert_eq!(
+        (whys("start"), whys("pass")),
+        (vec!["clear".into(), "reach".into()], vec!["reach".into()]),
+        "the clear's start, then the reach's own before its pass, wasn't journalled: \
+         {journal:?}"
+    );
+    // Its walk says it was surveyed, where a start alone was cut short.
+    let clear = journal
+        .iter()
+        .position(|line| line["event"] == "start" && line["why"] == "clear");
+    let walked = journal
+        .iter()
+        .position(|line| line["event"] == "walk" && line["step"] == "clear");
+    assert!(
+        clear.is_some_and(|at| walked > Some(at)),
+        "a clear that found nothing journalled no walk after its start: {journal:?}"
     );
 }
 
@@ -2617,7 +2850,14 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
         },
     );
     let mut guard = home.guard(config);
-    guard.step(&tick_at(3600.0), &CALM).unwrap();
+    // A step stamped well before the pass begins, as a step's second disk
+    // is, so its start's two times tell apart.
+    let stepped = Tick {
+        wall: wall() - 600.0,
+        ..tick_at(3600.0)
+    };
+    let before = wall();
+    guard.step(&stepped, &CALM).unwrap();
     let during: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&seen).expect("the producer never ran")).unwrap();
     assert_eq!(
@@ -2635,10 +2875,13 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
         lines.iter().any(|line| line["event"] == "start"
             && line["why"] == "reach"
             && line["band"].is_string()
-            && line["began"].is_f64())
+            && line["at"]
+                .as_f64()
+                .is_some_and(|at| (at - stepped.wall).abs() < 1e-3)
+            && line["began"].as_f64().is_some_and(|began| began >= before))
             && lines.iter().all(|line| line["event"] != "pass"),
-        "mid-pass the journal held no start saying its band and when it began, or a pass: \
-         {journal}"
+        "mid-pass the journal held no start saying its band, its step's time and when it \
+         truly began, or held a pass: {journal}"
     );
     assert!(
         home.status()["passing"].is_null(),
@@ -3562,6 +3805,11 @@ fn a_trees_end_surveys_that_tree_alone_and_leaves_upkeep_when_it_was() {
         .rfind(|line| line["event"] == "pass")
         .unwrap();
     assert_eq!(ended["why"], "ended", "{ended}");
+    let walk = walks(&home, "ended");
+    assert!(
+        walk.is_empty(),
+        "an ended tree's pass came with a walk: {walk:?}"
+    );
 }
 
 #[test]
@@ -3634,6 +3882,57 @@ fn a_stop_during_an_ended_tree_s_survey_saves_the_tree_noted_itself() {
         home.memory()["ended"][0].as_str(),
         tree.to_str(),
         "a survey a stop cut short left its tree unsaved"
+    );
+    // Told at work from before its survey, so the stop leaves its start
+    // with nothing after it, and the telling ended.
+    let journal = home.journal();
+    let started = journal
+        .iter()
+        .rposition(|line| line["event"] == "start" && line["why"] == "ended");
+    assert!(
+        started.is_some_and(|at| journal.len() == at + 1),
+        "an ended tree's pass cut short journalled no start, or more after it: {journal:?}"
+    );
+    assert!(
+        home.status()["passing"].is_null(),
+        "an ended tree's pass cut short was still told at work: {}",
+        home.status()["passing"]
+    );
+}
+
+/// A tree whose owner ended with no builds left in it is surveyed and
+/// runs no pass, which its journal says apart from a pass cut short.
+#[test]
+fn an_ended_tree_with_nothing_to_take_journals_its_walk() {
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(built.parent().unwrap().parent().unwrap()).unwrap();
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    guard.step(&tick_at(3661.0), &CALM).unwrap();
+    let journal = home.journal();
+    let started = journal
+        .iter()
+        .rposition(|line| line["event"] == "start" && line["why"] == "ended");
+    let walked = journal
+        .iter()
+        .rposition(|line| line["event"] == "walk" && line["step"] == "ended");
+    assert!(
+        started.is_some_and(|at| walked > Some(at)),
+        "an ended tree's survey that found nothing journalled no start and walk after it: \
+         {journal:?}"
+    );
+    assert!(
+        journal
+            .iter()
+            .all(|line| line["event"] != "pass" || line["why"] != "ended"),
+        "an ended tree with nothing in it ran a pass: {journal:?}"
+    );
+    assert!(
+        home.status()["passing"].is_null(),
+        "an ended tree's survey that found nothing left its telling: {}",
+        home.status()["passing"]
     );
 }
 

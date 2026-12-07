@@ -12,6 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
 
+use super::to_see::{a_change, own_words};
 use super::{Class, Measure, count};
 use crate::mesh::Presence;
 
@@ -62,20 +63,6 @@ fn short(quest: &str) -> &str {
     quest.rsplit('-').next().unwrap_or(quest)
 }
 
-/// Whether `change` is a change as a landing note names it, a repository
-/// and a number such as `core.nix#5540`, and nothing a sender could slip
-/// onto the card besides.
-fn a_change(change: &str) -> bool {
-    change.split_once('#').is_some_and(|(repo, number)| {
-        !repo.is_empty()
-            && repo
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
-            && !number.is_empty()
-            && number.chars().all(|c| c.is_ascii_digit())
-    })
-}
-
 /// The changes each quest landed, by its short id, from the landing notes
 /// the mesh sends for a session on a merge, given as each note's sender
 /// and text, such as `D46U6P landed core.nix#5540, its title. ... Said by
@@ -83,9 +70,10 @@ fn a_change(change: &str) -> bool {
 /// landing is said its own way, so only the mesh's count, each change
 /// once. The mesh sends one from the session that merged, opening with its
 /// address, so a note whose sender isn't the address it opens with credits
-/// nobody. `quest_of` turns that address into the short id of the quest
-/// it works on: a session may go by an address of its own, such as
-/// 6EAC3DA6.
+/// nobody; a machine passing one on from another says where it was said
+/// ahead of that address, which is no part of the note (`own_words`).
+/// `quest_of` turns that address into the short id of the quest it works
+/// on: a session may go by an address of its own, such as 6EAC3DA6.
 #[must_use]
 pub fn landed_by<'a>(
     notes: impl IntoIterator<Item = (&'a str, &'a str)>,
@@ -96,7 +84,7 @@ pub fn landed_by<'a>(
         if !note.contains("Said by the mesh") {
             continue;
         }
-        let mut words = note.split_whitespace();
+        let mut words = own_words(note).split_whitespace();
         let (Some(sender), Some("landed"), Some(change)) =
             (words.next(), words.next(), words.next())
         else {
@@ -234,9 +222,11 @@ mod tests {
             "Y2YBTS landed core.nix#5536, Bring a Windowless Session Forward on Go To. \
              For the person: Go To. Said by the mesh; feedback to Y2YBTS.",
         ),
+        // One said on another machine, as this one passes it on.
         (
             "Y2YBTS",
-            "Y2YBTS landed core.nix#5526, Again. Said by the mesh; feedback to Y2YBTS.",
+            "[said on a-room-1796419672, a worker machine] Y2YBTS landed core.nix#5526, Again. \
+             Said by the mesh; feedback to Y2YBTS.",
         ),
         (
             "ZINAWZ",
@@ -278,7 +268,11 @@ mod tests {
     #[test]
     fn only_the_meshs_own_notes_from_their_sender_count_and_each_change_once() {
         let landed = landed();
-        assert_eq!(landed["Y2YBTS"].len(), 2, "{landed:?}");
+        assert_eq!(
+            landed["Y2YBTS"].len(),
+            2,
+            "a note passed on from another machine wasn't read as its session's: {landed:?}"
+        );
         assert_eq!(
             landed["ZINAWZ"].iter().collect::<Vec<_>>(),
             ["core.nix#5545", "world#2476563"],

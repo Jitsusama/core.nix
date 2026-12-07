@@ -595,7 +595,7 @@ impl Guard {
         // the same disk journals its own start.
         self.started.clear();
         if let Err(error) = self.write_status(tick.wall) {
-            say!("disk-guard: writing the status after a clear: {error}");
+            say!("disk-guard: writing the status after a pass's telling: {error}");
         }
     }
 

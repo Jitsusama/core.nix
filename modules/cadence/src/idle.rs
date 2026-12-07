@@ -14,7 +14,9 @@
 //! it under way: each turn begins a spell, so on 6 December
 //! F0BKO3, asked at 16:12 of a step others held, answered at 23:18 that it
 //! held none, and its orchestrator was told at 01:22, the old ask cited,
-//! that it had sat idle two hours. On 18 November OX4WFV sat idle from
+//! that it had sat idle two hours. One no orchestrator leads is asked
+//! itself a day past its last turn, and no one is told of it (see
+//! `UNLED_AFTER`). On 18 November OX4WFV sat idle from
 //! 07:52 to 10:11 past a 09:00 due: only its orchestrator was ever to hear, after
 //! two hours, and each host restart began its spell again. That evening
 //! SEYNT2 sat idle from 20:25 to 23:11 unwoken, naming no step and with
@@ -108,6 +110,22 @@ pub const WAKE_AFTER: i64 = 20 * 60;
 /// How long a session may sit idle before its orchestrator hears of it.
 pub const IDLE_FOR: i64 = 2 * 3600;
 
+/// How long a session no orchestrator leads may sit idle before it is
+/// asked itself: a day. One Joel drives by hand waits on his next line,
+/// often for hours, and a question twenty minutes in would take a turn
+/// of it under him; a day on, a quest still marked moving is stale. On
+/// 6 December seven listening sessions on driving quests had sat from
+/// fifteen to ninety-two hours naming no orchestrator, six of them
+/// naming no step, and none was asked or told of, since a wake went
+/// only to an orchestrator's session. Its orchestrator's line can't
+/// follow, so its wake says that no one else hears of it.
+pub const UNLED_AFTER: i64 = crate::DAY;
+
+/// What a wake says, in place of who hears at two hours, to a session no
+/// orchestrator leads.
+const UNLED_HEARS: &str = "No orchestrator is named for this session, so no one else hears \
+                           of it idle: what it does with this is all that moves it.";
+
 /// How long after a wake to its quest a spell may begin and be the
 /// wake's answer, in seconds: ten minutes, the two ticks after the
 /// wake's own. One whose turns ran on past them was under way at two
@@ -193,6 +211,11 @@ pub struct Quiet {
     pub address: String,
     pub session: String,
     pub quest: Option<String>,
+    /// Whom it is orchestrated by, as the hour's cells measure reads it:
+    /// the one its presence names, else the one orchestration it hears
+    /// (see `Presence::orchestrator`). Read from the name alone, on 6
+    /// December 1047D864 sat fifteen hours with a step of its own,
+    /// hearing its orchestrator's group and naming none, never asked.
     pub orchestrated_by: Option<String>,
     /// Waiting for something to do: listening, not working and not parked.
     pub listening: bool,
@@ -272,7 +295,7 @@ impl Quiet {
             address,
             session: p.session.clone(),
             quest: p.quest.clone(),
-            orchestrated_by: p.orchestrated_by.clone(),
+            orchestrated_by: p.orchestrator(),
             listening: p.state == "listening" && !parked,
             running: this_boot && runs(p),
             turned,
@@ -318,16 +341,24 @@ impl Quiet {
         self.next.as_deref().or(self.stepless.then_some(""))
     }
 
+    /// Whether a line reaches it and may: it listens, its pi runs, and
+    /// its quest neither routes nor rests.
+    fn reached(&self) -> bool {
+        !self.alone && self.listening && self.running
+    }
+
     /// Its orchestrator, when it is one of an orchestrator's, listening
     /// and running.
     fn led(&self) -> Option<&str> {
         let by = self.orchestrated_by.as_deref()?;
-        (!by.is_empty()
-            && !self.alone
-            && !by.eq_ignore_ascii_case(&self.address)
-            && self.listening
-            && self.running)
-            .then_some(by)
+        (!by.is_empty() && !by.eq_ignore_ascii_case(&self.address) && self.reached()).then_some(by)
+    }
+
+    /// Whether it is no orchestrator's, listening and running: its
+    /// presence names none. One that names itself is an orchestrator,
+    /// which neither this nor `led` takes.
+    fn unled(&self) -> bool {
+        self.reached() && self.orchestrated_by.as_deref().is_none_or(str::is_empty)
     }
 
     /// How its spell, begun at `since`, began, with `whose` for its own or
@@ -575,7 +606,8 @@ pub fn due(
 }
 
 /// The sessions to wake now, the longest idle first, at most
-/// `WAKE_AT_MOST` of them. A session is asked once of each step: one that
+/// `WAKE_AT_MOST` of them: an orchestrator's at `WAKE_AFTER`, and one
+/// no orchestrator leads at `UNLED_AFTER`. A session is asked once of each step: one that
 /// answers without moving it is its orchestrator's to hear of, at two
 /// hours, rather than asked again every twenty minutes all night. One
 /// woken to its quest whose answer began the spell it sits in, naming
@@ -589,22 +621,30 @@ fn wakes(
     now: i64,
     clock: &impl Fn(i64) -> String,
 ) -> Vec<Tell> {
-    let mut idle: Vec<(&Quiet, &str, i64, &str)> = sessions
+    let mut idle: Vec<(&Quiet, Option<&str>, i64, &str)> = sessions
         .iter()
         .filter_map(|s| {
-            let by = s.led()?;
+            let by = s.led();
+            // One no orchestrator leads is left a day, and no line of a
+            // lead's follows its answer for it to be left to.
+            let after = match by {
+                Some(_) => WAKE_AFTER,
+                None if s.unled() => UNLED_AFTER,
+                None => return None,
+            };
             let since = spell(s, told)?;
             let next = s.step(since, now)?;
             let asked = told.woken.get(&s.session).is_some_and(|w| {
                 if next.is_empty() {
-                    let left = answered(w, since) && unheard(s, since, by, told, now);
+                    let left =
+                        answered(w, since) && by.is_some_and(|by| unheard(s, since, by, told, now));
                     (w.next.is_empty() && (w.since == since || left))
                         || w.to_quest.is_some_and(|at| now - at < IDLE_FOR)
                 } else {
                     w.asked_of(next, s.starts)
                 }
             });
-            (!asked && now - since >= WAKE_AFTER).then_some((s, by, since, next))
+            (!asked && now - since >= after).then_some((s, by, since, next))
         })
         .collect();
     idle.sort_by_key(|(s, _, since, _)| (*since, s.session.clone()));
@@ -624,9 +664,10 @@ fn wakes(
                 to_quest,
             },
         );
-        let minutes = (now - since) / 60;
-        let (h, m) = (minutes / 60, minutes % 60);
-        let hears = told.promise(s, next, by, now);
+        let hears = by.map_or_else(
+            || UNLED_HEARS.to_owned(),
+            |by| told.promise(s, next, by, now),
+        );
         // Its work's end would have woken it, so one still running past
         // the hour is said, in case it is what the session waits on.
         let how = if s.working() {
@@ -638,43 +679,50 @@ fn wakes(
         } else {
             s.how(since, "its", clock)
         };
-        let text = if next.is_empty() {
-            format!(
-                "{address}: this session has sat idle {h} h {m:02} min on {quest}, naming no \
-                 next step: {how}. Take up its next piece now, and focus a plan whose next \
-                 item says it, so it can be woken to it. If it waits on someone, ask them \
-                 with a question, or run `quest park` with a note saying on whom or on what, \
-                 which rests the quest for every session on it; if its work is done, `quest \
-                 conclude` it, or `quest park` with a note if closing it is another's; if \
-                 its work moved to another session, `quest session-detach` this one. {READ_BY} \
-                 Answer this with re, saying which. \
-                 {ANSWERS_GO} {hears}",
-                address = s.address,
-                quest = quoted(s.quest.as_deref().unwrap_or("its quest")),
-            )
-        } else {
-            format!(
-                "{address}: this session has sat idle {h} h {m:02} min with a next step of \
-                 its own, \"{next}\": {how}. Take it up now. If it waits on someone, ask \
-                 them with a question, or run `quest park` with a note saying on whom, which \
-                 rests the quest for every session on it; if it waits on work it runs in \
-                 the background, say when it ends and leave the quest moving; if it is \
-                 another's, hand it to them by name. \
-                 {READ_BY} Answer this with re, saying which. \
-                 {ANSWERS_GO} {hears}",
-                address = s.address,
-                next = quoted(next),
-            )
-        };
         tells.push(Tell {
             session: s.session.clone(),
             to: s.address.clone(),
-            text,
+            text: wake_words(s, next, (now - since) / 60, &how, &hears),
             wakes: true,
             wrote: Wrote::Nothing,
         });
     }
     tells
+}
+
+/// What a wake says to `s`, idle so many `minutes` in the way `how`
+/// says, of its step `next`, or of its quest where it names none, ending
+/// with who `hears` of it next.
+fn wake_words(s: &Quiet, next: &str, minutes: i64, how: &str, hears: &str) -> String {
+    let (h, m) = (minutes / 60, minutes % 60);
+    if next.is_empty() {
+        format!(
+            "{address}: this session has sat idle {h} h {m:02} min on {quest}, naming no \
+             next step: {how}. Take up its next piece now, and focus a plan whose next \
+             item says it, so it can be woken to it. If it waits on someone, ask them \
+             with a question, or run `quest park` with a note saying on whom or on what, \
+             which rests the quest for every session on it; if its work is done, `quest \
+             conclude` it, or `quest park` with a note if closing it is another's; if \
+             its work moved to another session, `quest session-detach` this one. {READ_BY} \
+             Answer this with re, saying which. \
+             {ANSWERS_GO} {hears}",
+            address = s.address,
+            quest = quoted(s.quest.as_deref().unwrap_or("its quest")),
+        )
+    } else {
+        format!(
+            "{address}: this session has sat idle {h} h {m:02} min with a next step of \
+             its own, \"{next}\": {how}. Take it up now. If it waits on someone, ask \
+             them with a question, or run `quest park` with a note saying on whom, which \
+             rests the quest for every session on it; if it waits on work it runs in \
+             the background, say when it ends and leave the quest moving; if it is \
+             another's, hand it to them by name. \
+             {READ_BY} Answer this with re, saying which. \
+             {ANSWERS_GO} {hears}",
+            address = s.address,
+            next = quoted(next),
+        )
+    }
 }
 
 /// Whether the spell begun at `since` is one an answer to `w`, a wake to
