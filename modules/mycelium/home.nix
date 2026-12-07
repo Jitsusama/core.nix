@@ -206,6 +206,16 @@ let
   # whole table over it. With no desk the file is as it was, which a
   # node from before desks still takes.
   repoPart = "[A-Za-z0-9._-]*[A-Za-z0-9_-][A-Za-z0-9._-]*";
+  # An author a desk may name, as the node takes each: a person's login
+  # as GitHub gives one, letters and digits with single dashes between,
+  # at most 39 characters; or an address as another host gives one, one
+  # `@` with letters, digits, `.`, `-`, `_` and `+` either side, a
+  # letter or digit at each end of both, at most 254. A login holds no
+  # `@`, so which an author is reads from that alone.
+  loginShape = "[A-Za-z0-9]+(-[A-Za-z0-9]+)*";
+  addressSide = "[A-Za-z0-9]([A-Za-z0-9._+-]*[A-Za-z0-9])?";
+  isAddress = lib.hasInfix "@";
+  namesBy = kind: lib.any (desk: lib.any kind desk.by) cfg.desks;
   stimuliTable = {
     say = cfg.stimuli;
   }
@@ -564,18 +574,21 @@ in
               description = "The quest whose live cells on this machine are fed.";
             };
             by = lib.mkOption {
-              # A person's login as GitHub gives one, which is all the
-              # node takes: letters and digits, single dashes between, at
-              # most 39 characters.
+              # A login or an address, which is all the node takes.
               type = lib.types.nonEmptyListOf (
-                lib.types.addCheck (lib.types.strMatching "[A-Za-z0-9]+(-[A-Za-z0-9]+)*") (
-                  login: builtins.stringLength login <= 39
+                lib.types.addCheck (lib.types.strMatching "${loginShape}|${addressSide}@${addressSide}") (
+                  author: builtins.stringLength author <= (if isAddress author then 254 else 39)
                 )
               );
-              example = [ "osprey-dev" ];
+              example = [
+                "osprey-dev"
+                "heron@harbour.example"
+              ];
               description = ''
-                The GitHub logins whose changes go to this desk, each
-                matched whole, ASCII case aside.
+                The authors whose changes go to this desk, each matched
+                whole, ASCII case aside: a GitHub login for a change
+                GitHub's receptor reads, or the address another host
+                gives its author for one the reviews receptor reads.
               '';
             };
             "in" = lib.mkOption {
@@ -602,11 +615,13 @@ in
         The person's desks: quests fed the reviews asked of the person on
         changes no quest here claims, each for the authors it names and
         nobody else's. It is his word alone, in the same store file as
-        `stimuli`, so a desk is fed only while GitHub is among those
-        sources. A node from before desks refuses a table naming one and
-        says nothing at all, so name a desk only once every node of this
-        machine runs a mycelium that takes them. mycelium's PROTOCOL.md
-        says how a desk is fed.
+        `stimuli`, so a desk is fed only while the source that says its
+        authors is among those: GitHub for a login, reviews for an
+        address. A node from before desks refuses a table naming one and
+        says nothing at all, and so does one from before addresses with
+        a desk naming an address, so name either only once every node of
+        this machine runs a mycelium that takes it. mycelium's
+        PROTOCOL.md says how a desk is fed.
       '';
     };
     declares = lib.mkOption {
@@ -798,9 +813,14 @@ in
         }
         {
           # The node reads desks from the table the sources are said in,
-          # and feeds one only what GitHub's receptor keeps.
-          assertion = cfg.desks != [ ] -> lib.elem "github" cfg.stimuli;
-          message = "jitsusama.mycelium.desks names a desk, which is fed only reviews GitHub's receptor reads: name github in jitsusama.mycelium.stimuli too.";
+          # and feeds one only what the receptor that says its authors
+          # keeps: GitHub's a login, the reviews receptor's an address.
+          assertion = namesBy (author: !isAddress author) -> lib.elem "github" cfg.stimuli;
+          message = "jitsusama.mycelium.desks names a desk by a login, which is fed only reviews GitHub's receptor reads: name github in jitsusama.mycelium.stimuli too.";
+        }
+        {
+          assertion = namesBy isAddress -> lib.elem "reviews" cfg.stimuli;
+          message = "jitsusama.mycelium.desks names a desk by an address, which is fed only what the reviews receptor reads: name reviews in jitsusama.mycelium.stimuli too.";
         }
         {
           assertion = linking -> cfg.realm != null;

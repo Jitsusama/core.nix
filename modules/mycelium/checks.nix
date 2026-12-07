@@ -3942,9 +3942,8 @@ onLinux {
           # refused by an assert of the desks' own.
           unsaid =
             stimuli: desks:
-            lib.any (one: !one.assertion && lib.hasPrefix "jitsusama.mycelium.desks " one.message) (
-              linux (desked desks // { inherit stimuli; })
-            ).assertions;
+            lib.any (one: !one.assertion && lib.hasPrefix "jitsusama.mycelium.desks " one.message)
+              (linux (desked desks // { inherit stimuli; })).assertions;
           eachHost = [
             "github"
             "reviews"
