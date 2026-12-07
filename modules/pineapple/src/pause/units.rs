@@ -3,7 +3,7 @@
 //! that a unit gone meanwhile counts as done.
 
 use super::Plan;
-use super::system::Runs;
+use super::system::{Runs, unanswered};
 
 /// The slice agents' work runs in, and the slice beside it for their
 /// timed work. Joel's own terminal's work runs in another, the awaited
@@ -125,6 +125,29 @@ pub fn settle(plan: &Plan, runs: &mut dyn Runs, verb: &str, units: &[String]) ->
         // Not knowing which are left, every one is.
         Err(_) => units.to_vec(),
     }
+}
+
+/// Stops `timers`, and answers those still running with why where
+/// systemd refused. One that is no longer running, as one whose unit a
+/// switch took away, fails the stop of them all and is as good as
+/// stopped, so it isn't a failure; where systemd won't say which run,
+/// or gave the stop no answer and so isn't asked, every one is.
+pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
+    let why = runs.run(&plan.systemctl, &user(&["stop"], timers)).err()?;
+    let shown = if unanswered(&why) {
+        None
+    } else {
+        show(plan, runs, timers).ok()
+    };
+    let running: Vec<String> = match shown {
+        Some(now) => now
+            .into_iter()
+            .filter(|unit| unit.active == "active")
+            .map(|unit| unit.id)
+            .collect(),
+        None => timers.to_vec(),
+    };
+    (!running.is_empty()).then_some((running, why))
 }
 
 /// Whether `name` is `pattern`, where each `*` stands for any run of

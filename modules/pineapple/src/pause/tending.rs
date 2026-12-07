@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use super::standing::{WORK, starts_of};
+use super::standing::{each_look, starts_of};
 use super::{Tended, refused_again, said};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
@@ -85,7 +85,7 @@ impl Tending {
         }
         let fails = |what: &String| tended.unheld.iter().any(|one| one.what == *what);
         self.unheld.retain(|what, told| {
-            let looked_at = tended.asked_starts || what == WORK;
+            let looked_at = tended.asked_starts || each_look(what);
             !looked_at || fails(what) || told.ended(at)
         });
         self.refused

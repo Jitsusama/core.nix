@@ -117,8 +117,9 @@ pub struct Took {
 /// What a stop standing couldn't hold again at a look, and why.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unheld {
-    /// What it is of: a realm's starts, work started since or the stop's
-    /// record, so the journal rations each apart.
+    /// What it is of: a realm's starts, one way agents' work or timers
+    /// couldn't be held or the stop's record, so the journal rations each
+    /// apart.
     pub what: String,
     /// What Joel is told of it, with what it leaves open and when it is
     /// tried again.

@@ -9,7 +9,8 @@
 //! one that went no further than here is held in held.rs, and what each
 //! look of the carrier journals and keeps in look.rs. What the machine's
 //! mycelium answers in each realm is in realms.rs, and how agents' starts
-//! are held while a stop stands in standing.rs.
+//! are held while a stop stands in standing.rs; what its systemctl says
+//! of a name it doesn't know is in systemd.rs.
 
 mod again;
 mod carry;
@@ -22,6 +23,7 @@ mod script;
 mod shell_written;
 mod since;
 mod standing;
+mod systemd;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -60,6 +62,8 @@ struct Machine {
     batches: Vec<usize>,
     timers: Vec<String>,
     units: Vec<Unit>,
+    /// Timers systemd no longer knows, as ones a switch took away.
+    gone: Vec<&'static str>,
     refusing: Option<&'static str>,
     unreached: Option<&'static str>,
     dropped: Option<&'static str>,
@@ -95,19 +99,20 @@ impl Machine {
     fn show(&self, names: &[&str]) -> String {
         names
             .iter()
-            .map(
-                |name| match self.units.iter().find(|unit| unit.id == *name) {
-                    Some(unit) => format!(
-                        "Slice={}\nId={}\nActiveState=active\nFreezerState={}\n",
-                        unit.slice,
-                        unit.id,
-                        if unit.frozen { "frozen" } else { "running" },
-                    ),
-                    None => {
-                        format!("Slice=\nId={name}\nActiveState=inactive\nFreezerState=running\n")
-                    }
-                },
-            )
+            .map(|name| {
+                let unit = self.units.iter().find(|unit| unit.id == *name);
+                let runs = unit.is_some() || self.timers.iter().any(|timer| timer == name);
+                format!(
+                    "Slice={}\nId={name}\nActiveState={}\nFreezerState={}\n",
+                    unit.map_or("", |unit| unit.slice),
+                    if runs { "active" } else { "inactive" },
+                    if unit.is_some_and(|unit| unit.frozen) {
+                        "frozen"
+                    } else {
+                        "running"
+                    },
+                )
+            })
             .collect::<Vec<_>>()
             .join("\n")
     }
@@ -149,10 +154,18 @@ impl Runs for Machine {
             return Err(format!("pineapple: begun there\n{DROPPED}"));
         }
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
-        Ok(match words.as_slice() {
-            ["--user", "list-units", "--type=timer", "--state=active", ..] => self
+        let lost = systemd::lost(self, &words);
+        let answer = match words.as_slice() {
+            [
+                "--user",
+                "list-units",
+                "--type=timer",
+                "--state=active",
+                rest @ ..,
+            ] => self
                 .timers
                 .iter()
+                .filter(|timer| systemd::asked_of(rest, timer))
                 .map(|timer| format!("{timer} loaded active waiting"))
                 .collect::<Vec<_>>()
                 .join("\n"),
@@ -187,7 +200,8 @@ impl Runs for Machine {
                 String::new()
             }
             words => realms::answers(self, words),
-        })
+        };
+        lost.map_or(Ok(answer), Err)
     }
 }
 

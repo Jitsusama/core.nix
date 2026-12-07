@@ -9,6 +9,7 @@ use std::path::Path;
 
 use serde_json::{Value, json};
 
+use super::system::unanswered;
 use super::{Plan, RETRY_MS, Runs, Unheld, couldnt, names, reach, units, write_paused};
 
 /// What holding agents' work and timers again, while a stop stands,
@@ -16,9 +17,9 @@ use super::{Plan, RETRY_MS, Runs, Unheld, couldnt, names, reach, units, write_pa
 pub(super) struct Held {
     /// The work and timers new to the stop, frozen or stopped now.
     pub paused: Vec<String>,
-    /// What couldn't be held, with what it leaves running and when it is
-    /// tried again.
-    pub unheld: Option<Unheld>,
+    /// Each way it couldn't be held, with what that leaves running and
+    /// when it is tried again.
+    pub unheld: Vec<Unheld>,
 }
 
 /// Freezes agents' work and stops agents' timers running again since the
@@ -35,14 +36,19 @@ pub(super) struct Held {
 /// already names is frozen again and the timers it names stopped again
 /// all the same, and what is new runs on. Where systemd can't list the
 /// work or the timers, those the record names are held again too, and
-/// any started since run on. Each of those, and each timer systemd
-/// couldn't stop or unit it couldn't freeze, is answered as what
-/// couldn't be held and not as paused: nothing here fails the look, so
-/// agents' starts are still looked at after it.
+/// any started since run on; but where it gave the list no answer they
+/// aren't, since it would answer a hold no sooner, and each wait holds
+/// up the look and a resume waiting on the stop's folder. Each of
+/// those, and each timer systemd couldn't stop or unit it couldn't
+/// freeze, is answered as what couldn't be held and not as paused, each
+/// way of failing as a thing of its own, so that the journal rations
+/// them apart and one whose words keep changing never spends another's
+/// lines. Nothing here fails the look, so agents' starts are still
+/// looked at after it.
 pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn Runs) -> Held {
     let froze = names(paused, "froze");
     let stopped = names(paused, "timers");
-    let mut failed = Vec::new();
+    let mut unheld = Vec::new();
     let (mut listed, work) = match units::agents_work(plan, runs) {
         Ok(work) => {
             let listed: Vec<String> = work.into_iter().map(|unit| unit.id).collect();
@@ -51,22 +57,19 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
             (listed, new)
         }
         Err(why) => {
-            let told = couldnt("list agents' work", &why);
-            failed.push(format!(
-                "{told}, so any started since the stop runs on; it is listed again at each look"
-            ));
-            (froze.clone(), Vec::new())
+            let unasked = "what the stop froze isn't frozen again";
+            let (again, told) = unlisted(WORK_LISTED, "work", &froze, &why, unasked);
+            unheld.push(told);
+            (again, Vec::new())
         }
     };
     let (mut timers, running) = match units::active_timers(plan, runs) {
         Ok(timers) => (timers.clone(), timers),
         Err(why) => {
-            let told = couldnt("list agents' timers", &why);
-            failed.push(format!(
-                "{told}, so any started since the stop runs on; they are listed again at each \
-                 look"
-            ));
-            (stopped.clone(), Vec::new())
+            let unasked = "those the stop stopped aren't stopped again";
+            let (again, told) = unlisted(TIMERS_LISTED, "timers", &stopped, &why, unasked);
+            unheld.push(told);
+            (again, Vec::new())
         }
     };
     let mut held: Vec<String> = work.iter().cloned().chain(running).collect();
@@ -87,39 +90,74 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
                 listed.retain(|unit| froze.contains(unit));
                 timers.retain(|timer| stopped.contains(timer));
                 held.clear();
-                failed.push(format!(
-                    "couldn't note agents' work or timers started since the stop, so \
-                     they run on, as a pause nothing wrote down is one no resume \
-                     undoes: {error}; the note is tried again at each look"
-                ));
+                unheld.push(Unheld {
+                    what: WORK.to_owned(),
+                    why: format!(
+                        "couldn't note agents' work or timers started since the stop, so \
+                         they run on, as a pause nothing wrote down is one no resume \
+                         undoes: {error}; the note is tried again at each look"
+                    ),
+                });
             }
         }
     }
     // Written down first, so a resume undoes whatever this pauses. What
     // still runs is looked at again next time.
-    if !timers.is_empty() {
-        let asked = units::user(&["stop"], &timers);
-        if let Err(why) = runs.run(&plan.systemctl, &asked) {
-            let told = couldnt(&format!("stop agents' timers {}", timers.join(", ")), &why);
-            failed.push(format!("{told}; they are stopped again at each look"));
-            held.retain(|one| !timers.contains(one));
-        }
+    if !timers.is_empty()
+        && let Some((running, why)) = units::stop(plan, runs, &timers)
+    {
+        let told = couldnt(&format!("stop agents' timers {}", running.join(", ")), &why);
+        unheld.push(Unheld {
+            what: TIMERS.to_owned(),
+            why: format!("{told}; they are stopped again at each look"),
+        });
+        held.retain(|one| !running.contains(one));
     }
     let unfrozen = units::settle(plan, runs, "freeze", &listed);
     if !unfrozen.is_empty() {
-        failed.push(format!(
-            "couldn't freeze {}; it is frozen again at each look",
-            unfrozen.join(", ")
-        ));
+        unheld.push(Unheld {
+            what: FROZEN.to_owned(),
+            why: format!(
+                "couldn't freeze {}; it is frozen again at each look",
+                unfrozen.join(", ")
+            ),
+        });
         held.retain(|one| !unfrozen.contains(one));
     }
     Held {
         paused: held,
-        unheld: (!failed.is_empty()).then(|| Unheld {
-            what: WORK.to_owned(),
-            why: failed.join("; "),
-        }),
+        unheld,
     }
+}
+
+/// What a look holds again of `things`, agents' work or their timers,
+/// that systemd couldn't list and `why`, and how that is told as being
+/// of `what`: those the record `named`, any started since running on;
+/// or none of them, told as `unasked`, where it gave the list no answer.
+fn unlisted(
+    what: &str,
+    things: &str,
+    named: &[String],
+    why: &str,
+    unasked: &str,
+) -> (Vec<String>, Unheld) {
+    let (again, left) = if unanswered(why) {
+        let left = format!(", and {unasked} while systemd doesn't answer");
+        (Vec::new(), left)
+    } else {
+        (named.to_vec(), String::new())
+    };
+    let told = couldnt(&format!("list agents' {things}"), why);
+    let are = if things == "work" {
+        "it is"
+    } else {
+        "they are"
+    };
+    let why = format!(
+        "{told}, so any started since the stop runs on{left}; {are} listed again at each look"
+    );
+    let what = what.to_owned();
+    (again, Unheld { what, why })
 }
 
 /// What asking agents' starts refused again, while a stop stands, came
@@ -247,9 +285,23 @@ pub(super) fn hold_starts(
 /// What a failure to write the stop's record is told as being of.
 const RECORD: &str = "record";
 
-/// What agents' work and timers that couldn't be held are told as being
-/// of. Unlike the rest it is looked at in every look.
+/// What agents' work and timers started since the stop are told as being
+/// of where they couldn't be written down.
 pub(super) const WORK: &str = "work";
+/// What agents' work, and then their timers, are told as being of where
+/// systemd couldn't list them.
+const WORK_LISTED: &str = "work's list";
+const TIMERS_LISTED: &str = "timers' list";
+/// What agents' timers are told as being of where systemd couldn't stop
+/// them, and their work where it couldn't freeze it.
+const TIMERS: &str = "timers";
+const FROZEN: &str = "work's freeze";
+
+/// Whether `what` couldn't be held is of agents' work or timers, which
+/// unlike the rest are looked at in every look.
+pub(super) fn each_look(what: &str) -> bool {
+    [WORK, WORK_LISTED, TIMERS_LISTED, TIMERS, FROZEN].contains(&what)
+}
 
 /// What the starts of `realm`, mycelium's own as the empty name, are
 /// told as being of where they couldn't be refused again.
