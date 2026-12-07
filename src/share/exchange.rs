@@ -21605,8 +21605,7 @@ mod tests {
     #[test]
     fn the_last_of_what_a_worker_holds_reaches_the_ledgers_file_at_a_links_next_look() {
         let (skiff, tern) = given_to_tern();
-        let note = "the last note
-";
+        let note = "the last note\n";
         skiff.write("attachments/note.md", note);
         // Each file is an hour old, so the first look finds its size
         // and time standing and no look after has it to read again.
@@ -21646,6 +21645,10 @@ mod tests {
             (kept.read.get("tern")).is_some_and(|read| read.contains_key(&key))
         };
         assert!(!in_the_file(), "held back, so not yet in the file");
+        // A look before it is due leaves it be: writing at each look
+        // would be the churn again.
+        near.look().expect("skiff looks, too early to write");
+        assert!(!in_the_file(), "a look writes nothing that isn't due");
         // As long as it may be held back has passed, and the link's
         // next look finds nothing changed and holds no ledger.
         super::super::ledger::unwritten_for_here(Duration::ZERO);

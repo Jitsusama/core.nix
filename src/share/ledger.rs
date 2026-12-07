@@ -2091,6 +2091,95 @@ mod tests {
         );
     }
 
+    // Council 000053, 7 December 2026: a look waited on the lock of
+    // each ledger that was due, so one long hold of one quest stalled
+    // the look of every link, those sharing nothing of it among them.
+    #[test]
+    fn a_look_waits_on_no_ledger_another_holds_and_a_later_look_writes_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        kept_soon(&ledgers, quest_id, "one");
+        let held = ledgers.hold_to_look(quest_id).expect("held");
+        // Another link's look, on a thread of its own as a link's is.
+        let (done, ended) = std::sync::mpsc::channel();
+        let state = dir.path().to_owned();
+        let looking = std::thread::spawn(move || {
+            unwritten_for_here(Duration::ZERO);
+            Ledgers::in_state(&state).write_due();
+            let _ = done.send(());
+        });
+        let came = ended.recv_timeout(Duration::from_secs(5));
+        let unwritten = on_disk(dir.path(), quest_id).scratch.is_empty();
+        drop(held);
+        looking.join().expect("the look ends");
+        assert!(came.is_ok(), "the look waited on a ledger another held");
+        assert!(unwritten, "which it left for a later look");
+        unwritten_for_here(Duration::ZERO);
+        ledgers.write_due();
+        assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1);
+    }
+
+    // The same council: where a node's only link ended within the
+    // two seconds no look came after, so what it held back waited
+    // for the node's stop, and was lost with a link that was a
+    // process of its own.
+    #[test]
+    fn a_link_that_ends_writes_what_was_held_back_however_lately() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        kept_soon(&ledgers, quest_id, "one");
+        ledgers.write_as_a_link_ends();
+        assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1);
+    }
+
+    // The same council: an unlocked read that opened the file before
+    // a write put its older parse back as read once the write and a
+    // change kept soon had passed, so the next hold read the file
+    // anew and dropped the change as if another process had written.
+    #[test]
+    fn a_read_begun_before_a_write_stands_over_nothing_kept_since() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        // A read opens the file and parses it, holding no lock.
+        let path = dir.path().join("shared").join(format!("{quest_id}.json"));
+        let mut file = fs::File::open(&path).expect("opened");
+        let stamp = Stamp::of(&file.metadata().expect("its stamp"));
+        let older = parsed(&mut file).expect("parsed");
+        // Meanwhile the ledger is written, and then changed and kept
+        // soon.
+        let mut held = ledgers.hold(quest_id).expect("held");
+        held.ledger.scratch.insert("written".to_owned());
+        held.keep().expect("written");
+        drop(held);
+        kept_soon(&ledgers, quest_id, "one");
+        // Only now does the read keep what it parsed.
+        drop(read_as(&path, stamp, older));
+        let held = ledgers.hold_to_look(quest_id).expect("held");
+        assert!(
+            held.ledger.scratch.contains("one"),
+            "what was kept soon is still read"
+        );
+        assert!(
+            !(crate::lines::said().iter()).any(|line| line.contains("was dropped")),
+            "and nothing is said dropped"
+        );
+    }
+
     // The same council: a quest ended with a change held back kept
     // its whole ledger in memory, and a later hold said it dropped
     // for another's write, which there was none of.
