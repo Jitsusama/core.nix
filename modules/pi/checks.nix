@@ -547,9 +547,10 @@ import ./host-checks.nix args
   # is the one it drives, and there is no pi-claude beside it. The Ask row
   # follows, on the machine's own login. A work machine has none of this.
   # The plan's model is said once, so naming another moves both pis to it.
-  # The provider's file is read as the check builds and never as it's
-  # evaluated: a built path read at evaluation is built there, inside
-  # the first evaluation of the tree's checks on a store that lacks it.
+  # The provider's file is looked for as the check builds and never as
+  # it's evaluated: a built path read at evaluation is built there,
+  # inside the first evaluation of the tree's checks on a store that
+  # lacks it.
   pi-runs-on-the-machines-plan =
     let
       onClaude = account (
