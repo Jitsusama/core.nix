@@ -19,6 +19,13 @@
 //! no builder takes is tried (`STOPS_RIDDEN_FOR`), counted from the
 //! first of the stops in a row.
 //!
+//! Who is aboard is read whole (`riders_read`). Where the riders'
+//! folder can't be listed a rider may be in it, and `ready` boards
+//! each change beside it for that: read as nobody aboard, the train
+//! forgot what it yielded to and the asks it owed, and ended. So a
+//! ride that ended well rides on, its next turn waiting the folder
+//! out, and one that failed forgets nothing.
+//!
 //! Where the train does stop with riders aboard, each is told so on
 //! the mesh, as a landing and a fall are told. A rider is told at
 //! boarding to push nothing until it lands, and the one word that its
@@ -31,7 +38,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use super::{
-    Ended, Rider, UNTAKEN_FOR, UNTAKEN_PAUSE, checkout_in, elsewhere, landing, owed, riders,
+    Ended, Rider, UNTAKEN_FOR, UNTAKEN_PAUSE, checkout_in, elsewhere, landing, owed, riders_read,
     right_of_way, run_git, told, way_by,
 };
 
@@ -69,8 +76,9 @@ pub(super) fn ride_out_by(
         let ridden = ride();
         right_of_way::run_ends(root);
         way_by(root, &Ended::Otherwise, git);
-        let aboard = riders(root);
-        if aboard.is_empty() {
+        let (aboard, unread) = riders_read(root);
+        let unlisted = unread.unlisted.is_some();
+        if aboard.is_empty() && !unlisted {
             // Nobody is left to tell of a yield, or to ask before a cut.
             elsewhere::yields_no_more(root);
             owed::forgotten(root);
@@ -78,7 +86,14 @@ pub(super) fn ride_out_by(
         }
         let Err(why) = ridden else {
             stopped_since = None;
-            say!("merge-net: a change boarded as the ride ended, so the train rides on");
+            say!(
+                "merge-net: {} as the ride ended, so the train rides on",
+                if unlisted {
+                    "its riders couldn't be listed"
+                } else {
+                    "a change boarded"
+                }
+            );
             continue;
         };
         if elsewhere::stopped(&why) {
@@ -93,6 +108,11 @@ pub(super) fn ride_out_by(
                 pause(UNTAKEN_PAUSE);
                 continue;
             }
+        }
+        if unlisted {
+            say!(
+                "merge-net: the train's riders couldn't be listed, so one not read is told nothing"
+            );
         }
         stops_with(root, &aboard, &why);
         return Err(why);

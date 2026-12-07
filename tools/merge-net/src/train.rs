@@ -918,9 +918,13 @@ enum Next {
 
 /// The turn the ride of the train under `root` takes next, asking
 /// as `ride` gives, `splitting` and `waits` kept across turns. It
-/// waits with no run in three places: while a fall left no trace,
-/// while the net is held, and where every rider it could cut waits
-/// on GitHub. Each takes back the ref the train left up before it
+/// waits with no run in four places: while a fall left no trace,
+/// while its riders can't be listed, while the net is held, and
+/// where every rider it could cut waits on GitHub. A train that
+/// can't list its riders can't know that no one waits on it, and
+/// `ready` boards each change beside such a folder: ended there, it
+/// left them aboard a train that wasn't going. Each takes back the
+/// ref the train left up before it
 /// pauses (`waits_unsaid`, `waits_while_held`), as every other
 /// checkout's train yields to that ref for as long as it stands.
 fn next_turn(
@@ -934,7 +938,16 @@ fn next_turn(
         waits_unsaid(root, ride.git, ride.pause);
         return Next::Again;
     }
-    let waiting = riders(root);
+    let (waiting, unread) = riders_read(root);
+    if let Some((riders, why)) = &unread.unlisted {
+        say!(
+            "merge-net: the train's riders at {} couldn't be listed ({why}), and a rider \
+             may be among what wasn't read, so the train starts no run and looks again",
+            riders.display()
+        );
+        waits_unsaid(root, ride.git, ride.pause);
+        return Next::Again;
+    }
     if waiting.is_empty() {
         say!("merge-net: no one waits on the train");
         return Next::Ends;
