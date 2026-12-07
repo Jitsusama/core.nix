@@ -333,13 +333,17 @@ fn held_for(told: impl IntoIterator<Item = Told>, shown: Instant) {
 /// too, since with no window run nothing has yet: one that came with
 /// the terminal raw and nothing listening would end the portal with it
 /// left so. Where a window did ask, each signal is said twice, and
-/// the first lets go.
+/// the first lets go. They are asked for before the line is said, so
+/// the line is a true sign that the hold is listening: a signal sent
+/// on seeing it is never one nothing had asked for yet.
 fn held_until_return((tell, told): Heard) {
     if !(io::stdin().is_terminal() && io::stderr().is_terminal()) {
         return;
     }
-    let said = writeln!(io::stderr().lock(), "\nReturn closes this window.");
-    if said.is_err() || window::stops(tell.clone()).is_err() {
+    if window::stops(tell.clone()).is_err() {
+        return;
+    }
+    if writeln!(io::stderr().lock(), "\nReturn closes this window.").is_err() {
         return;
     }
     if terminal::enable_raw_mode().is_err() {

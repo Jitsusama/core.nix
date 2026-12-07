@@ -1,6 +1,10 @@
 //! The portal as Joel runs it: the command itself, on a pseudo-terminal,
 //! against a node standing in and a cell that is a shell. What's read is
 //! the screen a terminal would show, held as the portal holds a cell's.
+//!
+//! Long because every case here runs the one command on the one
+//! pseudo-terminal harness, which no other test file uses: kept in
+//! `support` it would be dead code to the files that share that.
 
 mod support;
 
