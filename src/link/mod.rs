@@ -17036,6 +17036,56 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
+    async fn a_worker_that_began_a_quest_this_machine_holds_reads_its_session_whole() {
+        // Pins that a worker reads whole a session on a quest it
+        // began, which this machine took up and holds a copy of,
+        // though that copy has come to keep its documents home: the
+        // quest's own files go to that worker whole, its title among
+        // them, so a session's own words of it do. A begun mark
+        // stands for good, and what it opens nothing of is only a
+        // quest this machine holds nothing of.
+        const BEGUN: &str = "QEST-20261116-BEGUNQ";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = places_keeping_home(dir.path());
+        places
+            .begin_for("tern", BEGUN)
+            .expect("begun at tern's word");
+        let folder = places.quests.join(BEGUN);
+        std::fs::create_dir_all(&folder).expect("the quest's folder");
+        std::fs::write(
+            folder.join("README.md"),
+            "---\ndocuments: home\nstatus: active\n---\n# Row\n",
+        )
+        .expect("its README, marked since");
+        let skiff = Memory::default();
+        let mut row = row_on("kept", BEGUN, "A Title Kept Home");
+        row["doing"] = json!("work kept home");
+        skiff.start_here("kept", row.clone(), true);
+        let (_skiff_end, far_reading, mut far_writing) = skiff_over(
+            skiff.clone(),
+            |connection| Connection {
+                worker: true,
+                ..connection
+            },
+            Some(places),
+        );
+        says(&mut far_writing, &opening("tern")).await;
+        says(&mut far_writing, &[lane_on(BEGUN)]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let heard = heard_until(&mut lines, |frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "kept" && body.get("doing").is_some())
+        })
+        .await;
+
+        assert!(
+            matches!(heard.last(), Some(Frame::Presence { body, .. }) if *body == row),
+            "the worker that began the quest, of a session on it: {:?}",
+            heard.last()
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
     async fn a_machine_that_is_no_worker_reads_a_session_on_a_quest_kept_home_whole() {
         // Pins that the person's other machines, which are no workers
         // by their way in and declare themselves none, read a session
