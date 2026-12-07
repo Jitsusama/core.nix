@@ -61,11 +61,11 @@ impl Tending {
     /// at any look, as each look holds it: the same words are told if
     /// it comes back, but its lines of the last hour still count, so a
     /// node that fails and answers by turns costs four lines an hour,
-    /// not one every other minute. Starts told plainly as refused again
-    /// start their failing over, since a failure after would otherwise
-    /// leave the journal's last word on them that they are refused. A
-    /// look passed over says nothing of what stands, so it changes
-    /// nothing here.
+    /// not one every other minute. Starts told as refused again, plainly
+    /// or as that warning, start their failing over, since a failure
+    /// after would otherwise leave the journal's last word on them that
+    /// they are refused. A look passed over says nothing of what stands,
+    /// so it changes nothing here.
     pub fn lines(&mut self, tended: &Tended, at: u64) -> Vec<String> {
         let mut lines = Vec::new();
         if tended.skipped {
@@ -109,7 +109,15 @@ impl Tending {
                  start in between",
                 refused_again(std::slice::from_ref(&realm))
             );
-            lines.extend(self.undone.entry(realm).or_default().tells(line, at));
+            let told = self
+                .undone
+                .entry(realm.clone())
+                .or_default()
+                .tells(line, at);
+            if told.is_some() {
+                self.unheld.remove(&starts_of(&realm));
+            }
+            lines.extend(told);
         }
         for realm in &tended.refused {
             self.refused.insert(realm.clone(), at);
@@ -324,7 +332,7 @@ mod tests {
     /// What a tend couldn't hold of `realm`'s starts, for `why`.
     fn unheld(realm: &str, why: &str) -> Unheld {
         Unheld {
-            what: format!("starts in {realm}"),
+            what: starts_of(realm),
             why: format!("couldn't refuse agents' starts in {realm}: {why}; asked again"),
         }
     }
@@ -572,26 +580,51 @@ mod tests {
 
     #[test]
     fn a_failure_after_starts_told_refused_is_told_though_the_hours_lines_are_spent() {
-        let mut tending = Tending::default();
-        let fails = |minute: u64| open_in("stop-all-1", "late", &format!("try {minute}"));
-        let spent: usize = (0..5)
-            .map(|minute| tending.lines(&fails(minute), minute * MINUTE).len())
-            .sum();
-        assert_eq!(spent, 4, "five ways of failing in an hour cost four lines");
-        assert_eq!(
-            tending.lines(&asked("stop-all-1", &["late"]), 10 * MINUTE),
-            vec!["refused agents' starts again in late, open while a stop stands".to_owned()],
-            "the node then takes the hold, which is told plainly"
-        );
-        assert_eq!(
-            tending.lines(&fails(12), 12 * MINUTE),
-            vec![rationed(
-                "<4>couldn't refuse agents' starts in late: try 12; asked again",
-                1
-            )],
-            "so starts that fail after it are told, the hour's four starting over: the \
-             journal's last word on them would otherwise be that they are refused"
-        );
+        // A realm by its name, and mycelium's own, which goes unnamed.
+        for realm in ["late", ""] {
+            let mut tending = Tending::default();
+            let fails = |minute: u64| open_in("stop-all-1", realm, &format!("try {minute}"));
+            let refused = asked("stop-all-1", &[realm]);
+            let mut told = |tended: &Tended, minute: u64| tending.lines(tended, minute * MINUTE);
+            let first = "line 1 of at most 4 in the last hour";
+            let spent: usize = (0..5)
+                .map(|minute| told(&fails(minute), minute).len())
+                .sum();
+            assert_eq!(spent, 4, "five ways of failing in an hour cost four lines");
+            let plain = told(&refused, 10);
+            let after = told(&fails(11), 11);
+            assert!(
+                plain.len() == 1
+                    && !plain[0].starts_with("<4>")
+                    && after.len() == 1
+                    && after[0].ends_with(first),
+                "the node then takes the hold, told plainly, so starts in {realm:?} that \
+                 fail after it are told, the hour's four starting over: the journal's last \
+                 word on them would otherwise be that they are refused: {plain:?} {after:?}"
+            );
+            let spent: usize = (12..15)
+                .map(|minute| told(&fails(minute), minute).len())
+                .sum();
+            assert_eq!(spent, 3, "which three more ways of failing spend again");
+            let warned = told(&refused, 15);
+            let after = told(&fails(16), 16);
+            assert!(
+                warned.len() == 1
+                    && warned[0].starts_with("<4>refused agents' starts again")
+                    && after.len() == 1
+                    && after[0].ends_with(first),
+                "as they are told after the warning that something keeps letting them \
+                 go, which says they are refused too: {warned:?} {after:?}"
+            );
+            let spent: usize = (17..20)
+                .map(|minute| told(&fails(minute), minute).len())
+                .sum();
+            assert!(
+                spent == 3 && told(&refused, 20).is_empty() && told(&fails(21), 21).is_empty(),
+                "a warning the hour holds back starts nothing over: the last word on them \
+                 is then that they fail, and the hour's lines stay four"
+            );
+        }
     }
 
     #[test]

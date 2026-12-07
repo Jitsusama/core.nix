@@ -407,6 +407,13 @@ fn a_record_in_place_whose_folder_cant_be_synced_is_a_record_written() {
     // Written into and searched, but not opened to be read, as its sync
     // needs.
     fs::set_permissions(&folder, fs::Permissions::from_mode(0o300)).expect("unreadable");
+    // Root opens it all the same, so there the case has nothing to show,
+    // and says so as the carrier's shut folder does (held.rs).
+    if fs::File::open(&folder).is_ok() {
+        eprintln!("an unreadable folder opens here, as for root, so this case shows nothing");
+        let _ = fs::remove_dir_all(&state);
+        return;
+    }
     let stopped = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here);
     fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).expect("readable");
     let record = json(&folder.join("stop-all-1.json"));
