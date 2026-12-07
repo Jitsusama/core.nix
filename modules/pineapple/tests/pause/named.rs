@@ -93,6 +93,28 @@ fn work_started_while_two_stops_stand_is_named_once_by_a_look() {
 }
 
 #[test]
+fn timers_a_resume_cant_start_past_the_most_a_line_names_are_counted() {
+    let state = scratch("named-started");
+    let mut here = machine();
+    here.timers = (10..52).map(|n| format!("cadence-{n}.timer")).collect();
+    let stopped = here.timers.clone();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 2);
+    here.refusing = Some("--user start");
+    let took = pause::settle(&plan(), &state, "here", 2, &mut here).expect("settles");
+    assert_eq!(
+        took[0].failed,
+        vec![format!(
+            "couldn't start agents' timers {} and 2 more: refused here",
+            stopped[..40].join(", ")
+        )],
+        "a resume names forty of the timers it left and counts the two past them, as \
+         a look does those it can't stop"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn timers_a_look_cant_stop_past_the_most_a_line_names_are_counted() {
     let state = scratch("named-counted");
     let mut here = machine();

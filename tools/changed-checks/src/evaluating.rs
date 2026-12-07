@@ -9,7 +9,7 @@ use std::time::Instant;
 use crate::beside::Slots;
 use crate::checks::{self, Derivations};
 use crate::runs::{Evaluation, Run};
-use crate::{HERE, gating, refusing, run};
+use crate::{HERE, costs, gating, refusing, run};
 
 /// Each evaluation goes past nix's evaluation cache. Evaluated through
 /// `--apply`, a result can't be kept there, so the cache saved nothing (one
@@ -146,19 +146,24 @@ fn evaluated_sharing(
     (at_once, shared, refusing): (usize, Option<(&Slots, bool)>, Option<&str>),
 ) -> Result<Derivations, String> {
     let checks = format!("{flake}#checks.{system}");
-    let chunks = checks::chunks(names);
+    // Cut by weight, and by what each check cost at its last evaluation
+    // on this machine where that is kept (`costs.rs`).
+    let costing = costs::keeping(&crate::cache(), system);
+    let known = costs::kept(&costing);
+    let chunks = costs::cut(names, &known);
     let side = shared.map(|(slots, first)| slots.side(first, chunks.len()));
     // Why this evaluation failed, once a chunk of it has: a worker takes
     // its chunk before it waits for a place, and one that waits as
     // another fails begins nothing more for a side that failed.
     let failed = OnceLock::new();
-    // The VM tests' chunks begin first, as they take longest, and the answers
+    // The costliest chunks begin first, the VM tests' where no cost is
+    // known, as they take longest, and the answers
     // stay in the names' order. A further chunk begins only while memory
     // isn't stalling: two at once while it was full stalled Joel's launcher
     // on 29 October.
     let evaluated = checks::each_at_once_in(
         &chunks,
-        &checks::begin_order(&chunks),
+        &costs::order(&chunks, &known),
         at_once,
         gating::may_evaluate,
         |chunk| {
@@ -215,10 +220,13 @@ fn evaluated_sharing(
         },
     )?;
     let mut found = Derivations::new();
-    for (checks, took, derivations) in evaluated {
+    let mut measured = Vec::new();
+    for ((checks, took, derivations), chunk) in evaluated.into_iter().zip(&chunks) {
         evaluation.chunk(checks, took);
+        measured.push((*chunk, took));
         found.extend(derivations);
     }
+    costs::take_in(&costing, &measured);
     Ok(found)
 }
 

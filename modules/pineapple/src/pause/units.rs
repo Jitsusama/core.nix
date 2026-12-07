@@ -192,11 +192,7 @@ pub fn settle(
     }
     let now = match show(plan, runs, units) {
         Ok(now) => now,
-        Err(unshown) => {
-            let (why, unshown) = (first(&why), first(&unshown));
-            let why = format!("{why}, and systemd wouldn't show which are left: {unshown}");
-            return Some((units.to_vec(), why));
-        }
+        Err(unshown) => return Some((units.to_vec(), unshown_too(&why, &unshown))),
     };
     let freezes = verb == "freeze";
     let unnamed = !units.iter().any(|unit| says_of(&why, unit));
@@ -252,6 +248,13 @@ fn says_of(why: &str, unit: &str) -> bool {
         })
 }
 
+/// Why systemd refused, `why`, and that it then wouldn't show which
+/// are left, for `unshown`: the [`first`] line of each.
+fn unshown_too(why: &str, unshown: &str) -> String {
+    let (why, unshown) = (first(why), first(unshown));
+    format!("{why}, and systemd wouldn't show which are left: {unshown}")
+}
+
 /// The first line of what a run said that says something, as
 /// [`says`] has it, so a line of nothing drawn ahead of the cause
 /// isn't told in its place.
@@ -268,15 +271,17 @@ fn first(said: &str) -> &str {
 /// the systemd read here, 262, stops several as one job, which a name
 /// it no longer knows fails for them all, so those still running are
 /// asked stopped once more without it, and why is what that came to.
-/// Where systemd won't say which run, or gave the stop no answer and so
+/// Where systemd won't say which run, every one is, and why says that
+/// it wouldn't show them too; where it gave the stop no answer and so
 /// isn't asked, every one is, and so is one it says nothing of.
 pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     let why = runs.run(&plan.systemctl, &user(&["stop"], timers)).err()?;
     if unanswered(&why) {
         return Some((timers.to_vec(), why));
     }
-    let Ok(now) = show(plan, runs, timers) else {
-        return Some((timers.to_vec(), why));
+    let now = match show(plan, runs, timers) {
+        Ok(now) => now,
+        Err(unshown) => return Some((timers.to_vec(), unshown_too(&why, &unshown))),
     };
     let stopped = |timer: &&String| {
         let shown = now.iter().find(|unit| unit.id == **timer);
@@ -303,11 +308,21 @@ pub fn stop(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<
 /// masked since, is left, and why is what systemd says its unit is,
 /// since what the start said may be of another. The rest are asked
 /// started once more without any of those, and where that fails they
-/// are all left and why is what it came to. A timer systemd says
-/// nothing of is asked with the rest and left where they are, and where
-/// it won't say of any, or gave the start no answer and so isn't asked,
-/// every one is. What systemd shows is taken as it stands at that one
-/// look, so a timer it shows gone then isn't asked after again.
+/// are all left and why is what it came to, and what systemd says each
+/// unit it hasn't loaded is. A timer systemd says nothing of is asked
+/// with the rest and left where they are; where it won't say of any,
+/// every one is, and why says that it wouldn't show them too; and where
+/// it gave the start no answer and so isn't asked, every one is. What
+/// systemd shows is taken as it stands at that one look, so a timer it
+/// shows gone then isn't asked after again.
+///
+/// A timer that stays masked so keeps its resume unfinished, asked each
+/// minute and told as any failure that lasts, until it is unmasked. A
+/// switch that takes its unit away ends that only where systemd then
+/// shows it as not found, which a mask standing apart from the unit
+/// may keep it from. That is chosen over letting it go: a resume that
+/// read as whole would leave a timer the stop stopped stopped with
+/// nothing saying so.
 pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec<String>, String)> {
     if timers.is_empty() {
         return None;
@@ -316,7 +331,10 @@ pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec
     if unanswered(&why) {
         return Some((timers.to_vec(), why));
     }
-    let now = show(plan, runs, timers).unwrap_or_default();
+    let now = match show(plan, runs, timers) {
+        Ok(now) => now,
+        Err(unshown) => return Some((timers.to_vec(), unshown_too(&why, &unshown))),
+    };
     let said = |timer: &String| now.iter().find(|unit| unit.id == *timer);
     let done = |timer: &String| {
         said(timer).is_some_and(|unit| unit.load == "not-found" || unit.active == "active")
@@ -334,17 +352,16 @@ pub fn start(plan: &Plan, runs: &mut dyn Runs, timers: &[String]) -> Option<(Vec
     } else {
         runs.run(&plan.systemctl, &user(&["start"], &able))
     };
+    let states: Vec<String> = unable
+        .iter()
+        .filter_map(said)
+        .map(|unit| format!("{} is {}", unit.id, unit.load))
+        .collect();
     match started {
         Ok(_) if unable.is_empty() => None,
-        Ok(_) => {
-            let states: Vec<String> = unable
-                .iter()
-                .filter_map(said)
-                .map(|unit| format!("{} is {}", unit.id, unit.load))
-                .collect();
-            Some((unable, states.join(", ")))
-        }
-        Err(why) => Some((left, why)),
+        Ok(_) => Some((unable, states.join(", "))),
+        Err(why) if unable.is_empty() => Some((left, why)),
+        Err(why) => Some((left, format!("{}, and {}", first(&why), states.join(", ")))),
     }
 }
 
