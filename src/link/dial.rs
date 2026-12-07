@@ -8,11 +8,14 @@
 //! script.
 
 use std::io;
+use std::pin::Pin;
 use std::process::Stdio;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
+use std::task::{Context, Poll};
 use std::time::Duration;
 
-use tokio::io::{AsyncRead, AsyncWrite};
+use tokio::io::{AsyncRead, AsyncWrite, ReadBuf};
 use tokio::task::JoinHandle;
 
 use crate::link::refused;
@@ -532,9 +535,112 @@ impl Dial for Way {
     }
 }
 
+/// How long a way in's process is waited on to end once its output
+/// closed, before it is stopped as any is when its link is over. A
+/// process that closed its output is ending, so this is waited out
+/// only by one that closes it and runs on; and it is under the two
+/// seconds a node waits before it dials again after a link ended so,
+/// by which time the process of that link runs no longer.
+const ENDS_WITHIN: Duration = Duration::from_secs(1);
+
+/// What a way in's process sends, noting when it closes: that is all
+/// a link reads of a far end that leaves, and of one ended from
+/// outside, and of a way in that lost it.
+struct Closing<R> {
+    reading: R,
+    /// Set once a read finds the output closed.
+    closed: Arc<AtomicBool>,
+}
+
+impl<R: AsyncRead + Unpin> AsyncRead for Closing<R> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        context: &mut Context<'_>,
+        buffer: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        let (before, room) = (buffer.filled().len(), buffer.remaining());
+        let read = Pin::new(&mut self.reading).poll_read(context, buffer);
+        if matches!(read, Poll::Ready(Ok(()))) && room > 0 && buffer.filled().len() == before {
+            self.closed.store(true, Ordering::Relaxed);
+        }
+        read
+    }
+}
+
+/// The process carrying a link, kept until the link is over, when it
+/// is stopped.
+///
+/// One whose output closed first says how it ended, behind `from`: a
+/// link whose far end's words stop is one that ended and no more, so
+/// on 7 December 2026 a home's links to its rooms ended about twelve
+/// times an hour, by nobody's hand, and its log told none that left
+/// from one ended from outside or an SSH that failed. SSH ends with
+/// the status of the command it ran there, or 255 where SSH itself
+/// failed; a provider's program with whatever it passes on. It is
+/// waited on for [`ENDS_WITHIN`], on the runtime, and stopped then.
+///
+/// One whose output still stood is a link this end ended, which the
+/// node says why of: it is stopped at once and says nothing, as one
+/// dropped off any runtime is unless it has ended already.
+struct Carrier {
+    /// The process, until it is dropped.
+    child: Option<tokio::process::Child>,
+    /// What its lines are said behind.
+    from: String,
+    /// Whether its output closed ([`Closing`]).
+    closed: Arc<AtomicBool>,
+}
+
+impl Drop for Carrier {
+    fn drop(&mut self) {
+        let Some(mut child) = self.child.take() else {
+            return;
+        };
+        if !self.closed.load(Ordering::Relaxed) {
+            return;
+        }
+        let from = std::mem::take(&mut self.from);
+        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
+            if let Ok(Some(status)) = child.try_wait() {
+                said!("{from}: {}", closed_and(&how_ended(status)));
+            }
+            return;
+        };
+        runtime.spawn(async move {
+            let how = match tokio::time::timeout(ENDS_WITHIN, child.wait()).await {
+                Ok(Ok(status)) => how_ended(status),
+                Ok(Err(error)) => format!("how it ended can't be read: {error}"),
+                Err(_) => format!(
+                    "still ran {} s later, so it is stopped",
+                    ENDS_WITHIN.as_secs()
+                ),
+            };
+            said!("{from}: {}", closed_and(&how));
+        });
+    }
+}
+
+/// What a way in whose output closed says of its process, which `how`
+/// says the end of.
+fn closed_and(how: &str) -> String {
+    format!("the process carrying it closed its output and {how}")
+}
+
+/// How a process ended, for the log: with its status, or by which
+/// signal.
+fn how_ended(status: std::process::ExitStatus) -> String {
+    use std::os::unix::process::ExitStatusExt;
+    match (status.code(), status.signal()) {
+        (Some(code), _) => format!("ended with status {code}"),
+        (None, Some(signal)) => format!("was ended by signal {signal}"),
+        (None, None) => "ended, with no status to read".to_owned(),
+    }
+}
+
 /// Runs `command` with the link over its input and output, passing on
 /// what it says on its error output behind `from` and reading that for a
-/// refusal.
+/// refusal. Its process says how it ended where its output closed
+/// ([`Carrier`]).
 fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Connection> {
     command
         .stdin(Stdio::piped())
@@ -548,11 +654,21 @@ fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Con
     let said = child
         .stderr
         .take()
-        .map(|said| tokio::spawn(refused::turned_away(said, from)));
+        .map(|said| tokio::spawn(refused::turned_away(said, from.clone())));
+    let closed = Arc::new(AtomicBool::new(false));
+    let reading = Closing {
+        reading,
+        closed: Arc::clone(&closed),
+    };
+    let keep = Carrier {
+        child: Some(child),
+        from,
+        closed,
+    };
     Ok(Connection {
         reading: Box::new(reading),
         writing: Box::new(writing),
-        keep: Box::new(child),
+        keep: Box::new(keep),
         said,
         releases: false,
         worker: false,
