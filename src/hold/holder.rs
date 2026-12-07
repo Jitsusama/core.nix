@@ -2699,7 +2699,8 @@ mod tests {
     ) -> (PathBuf, Held, JoinHandle<io::Result<Option<i32>>>) {
         let dir = root.join("held");
         let folder = root.to_owned();
-        // Nothing listens here, so each end is said on standard error.
+        // Each end is said on standard error unless a test listens
+        // here (`journal_under`), which then reads each as it is said.
         let root_journal = root.join("journal");
         // Each resume is kept in the root's timings, as its machine's.
         let log = Log::at(root.join(timings::FOLDER));
@@ -5006,15 +5007,40 @@ mod tests {
         assert_eq!(ended, Some(3), "the named command ran");
     }
 
+    /// A journal that listens where a holder under `root` says each
+    /// run's end ([`holding_in`]).
+    fn journal_under(root: &Path) -> std::os::unix::net::UnixDatagram {
+        let journal =
+            std::os::unix::net::UnixDatagram::bind(root.join("journal")).expect("a journal");
+        journal
+            .set_nonblocking(true)
+            .expect("a journal read at once");
+        journal
+    }
+
+    /// Each entry `journal` has been sent and not yet read here.
+    fn journalled(journal: &std::os::unix::net::UnixDatagram) -> Vec<String> {
+        let mut entry = vec![0; 4096];
+        let mut said = Vec::new();
+        while let Ok(read) = journal.recv(&mut entry) {
+            said.push(String::from_utf8_lossy(&entry[..read]).into_owned());
+        }
+        said
+    }
+
     // A seat following a newly laid harness writes its own wake and
     // quits as one that parks does, to be started again at once. The
     // journal said it parked all the same, so a room's log read as a
     // park nobody had asked for (7 December).
+    //
+    // The council after it (000079): the journal was read only once
+    // the holder had ended, so an end said late, as the program was
+    // woken, read the same; and the next run was typed to before it
+    // ran, into the gap a Mac's terminal may drop a key in.
     #[tokio::test]
     async fn a_program_started_again_at_once_is_journalled_so_and_one_woken_later_as_parked() {
         let root = tempfile::tempdir().expect("a temporary folder");
-        let journal =
-            std::os::unix::net::UnixDatagram::bind(root.path().join("journal")).expect("a journal");
+        let journal = journal_under(root.path());
         let (dir, held, holder) = holding_sh(root.path()).await;
         let (_watching, mut changes) = super::super::watch(&dir).expect("the folder is watched");
         let mut window = Joined::join(socket(&dir, &held.id), WINDOW, None);
@@ -5024,6 +5050,11 @@ mod tests {
                 "printf '{}' > \"$MYCELIUM_WAKE\"; exit 75\r",
             ))
             .await;
+        runs_anew(&dir, &mut changes, held.pid).await;
+        let said = journalled(&journal);
+        let [again] = &said[..] else {
+            panic!("its first run's end is said by the time the next runs: {said:?}");
+        };
         window.types("echo again $((6 * 7))\r").await;
         window.sees("again 42").await;
         window
@@ -5033,24 +5064,20 @@ mod tests {
             ))
             .await;
         listed_parked(&dir, &mut changes, true).await;
+        let said = journalled(&journal);
+        let [parked] = &said[..] else {
+            panic!("its park is said by the time it stands parked: {said:?}");
+        };
         fs::write(wake(&dir, &held.id), b"{}").expect("the wake is written");
         assert_eq!(exited(holder).await, Some(3), "the named command ran");
-
-        journal
-            .set_nonblocking(true)
-            .expect("a journal read at once");
-        let mut entry = vec![0; 4096];
-        let mut ends = Vec::new();
-        while let Ok(read) = journal.recv(&mut entry) {
-            ends.push(String::from_utf8_lossy(&entry[..read]).into_owned());
-        }
-        let [again, parked, ended] = &ends[..] else {
-            panic!("each of its three runs' ends is said: {ends:?}");
+        let said = journalled(&journal);
+        let [ended] = &said[..] else {
+            panic!("its last run's end is said once: {said:?}");
         };
         assert!(
-            again.contains(") quit to start again at once (exit 75)\n")
+            again.contains(") quit with its wake written, to start again at once (exit 75)\n")
                 && !again.contains("parked"),
-            "one that wrote its own wake is said to start again at once: {again:?}"
+            "one whose wake stood as it quit is said to start again at once: {again:?}"
         );
         assert!(
             again.contains("PRIORITY=6\n") && again.contains("EXIT_CODE=exited\nEXIT_STATUS=75\n"),
