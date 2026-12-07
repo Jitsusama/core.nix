@@ -380,8 +380,9 @@ or launchd, and [`home.nix`][2] the account's.
   guard to find. `disk-guard journal` reads the lines the same way
   (`journal::lines`), a whole line holding such a byte left out with
   the torn: read as text, one such byte had it refuse the account's
-  whole journal. What the guard last cleared is still read from the
-  journal's end with U+FFFD for such a byte. The
+  whole journal. What the guard last cleared is read from the
+  journal's end through the same lines: read with U+FFFD, such a
+  line told the status of a folder cleared that never was. The
   status file tells such a path as the text alone where nothing
   reads it back: a thing cleared, a disk, a frozen writer's disk. A
   holder is read back, by `disk-guard status` to mark what's kept
@@ -484,7 +485,13 @@ or launchd, and [`home.nix`][2] the account's.
   any keep beneath it until it sets `leaves_files` or names the folder
   it clears. A `path` named through a link is offered where it lives,
   as a keep names its own folder: a pass refuses to open a link, so
-  such a command was offered and then failed at every pass. podman's
+  such a command was offered and then failed at every pass. What's
+  offered that is itself a link, as a store root a tool keeps in a
+  tree is, is judged where it lies as well as where it points:
+  judged resolved alone it lay in the store, where no keep on its
+  tree reaches, so a kept tree lost the roots of its shells. A
+  command's folder is never offered as a link, and a pass judges the
+  name its configuration gives it only where that points. podman's
   prunes take images and build cache and never a volume, so a keep
   inside its storage's `volumes` holds neither, and
   one anywhere else in the storage, on it or around it holds both.
@@ -527,7 +534,10 @@ or launchd, and [`home.nix`][2] the account's.
   last told, having judged the keeps against the folders as they
   resolve now: one that found the hold the memory had already changed
   neither memory nor keeps, and what was told from a link that
-  pointed elsewhere stood past it. A kept folder's name is said
+  pointed elsewhere stood past it. It keeps how long a hold that
+  couldn't be judged stood, so the try at its step, failing, stands
+  twice as long: each survey of other commands began the tries from
+  a minute again. A kept folder's name is said
   on one line that names it alone, since a person names it and the
   log and a terminal show it: a backslash doubled, and escaped each
   byte that isn't UTF-8, as `\xe9`, and each character the terminal
@@ -1007,12 +1017,27 @@ or launchd, and [`home.nix`][2] the account's.
   its text it let go of nothing, or of the folder beside it. A quote,
   a backslash and a `!` in such a name go as their `\xNN` too, so
   pasted into a shell with no `$'...'` the line names a folder nobody
-  keeps and runs nothing of the name. `disk-guard
+  keeps and runs nothing of the name. A name that is UTF-8 is said
+  so too when it holds a backslash, which fish reads as an escape
+  inside single quotes, or two blanks together, a tab or a line
+  break, with which the kit draws no line to type. `disk-guard
   keeps` lists every keep, and `disk-guard keeps FOLDER` names the one
   covering it. The words before, `keep FOLDER REASON...` and `unkeep
   FOLDER`, still answer, offered nowhere. They live in the state folder's
   `keeps.json`, read afresh at each survey, so a keep holds from the next
-  step. A holder a keep covers says his reason, and carries it as `kept`,
+  step, and judged again by a pass before each thing it takes, the file
+  read only once it has changed: a pass works for hours on what one
+  survey offered, and a folder kept meanwhile was cleared all the same.
+  What a keep holds then is journalled as kept, with the keep. A
+  command is judged there on the folder its configuration names too,
+  resolved as the pass reaches it, since a link turned since the survey
+  has it clear a folder no survey judged. Keeps that won't read then
+  hold everything a keep could. A command held so isn't counted as run,
+  so it runs at the first pass after its keep is let go. Only what a
+  source offered is judged, as at a survey: no keep holds the store's
+  garbage, a profile's generations or a collect asked of the system
+  daemon, a keep being no root of Nix's.
+  A holder a keep covers says his reason, and carries it as `kept`,
   while `clearable` and `clears` stay what the guard judged of it. The
   command marks the status file's holders itself before it ends, and
   every writer of the file marks what it writes the same way, so the
@@ -1119,6 +1144,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
+| `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/runaways.rs`  | who holds a disk, and freezing a runaway until there is room |

@@ -967,6 +967,7 @@ The launcher's places, in a terminal
 Commands:
   show        A place or a row, as the launcher shows it
   do          What a row does, or an act a place offers
+  find        What typing words in the launcher finds
   completion  Writes a shell's completion
 
 Examples:

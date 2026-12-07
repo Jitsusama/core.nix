@@ -25,5 +25,7 @@
   to keys; and d on what a session asks in For You puts it off, the launcher stepping back out
   of Agents once its last row has gone, the same ask laid again staying out and one asked anew
   back, a step into a landing to try there by Ctrl+], its drawer out, leaves it unread and
-  the step under him, and d on Sessions to Reopen there puts the last boot's off
+  the step under him, d on Agents there takes the row out and what it holds off For You's
+  count, u putting it back, each session still found asking in Agents and a session asking
+  anew bringing the row back whole, and d on Sessions to Reopen there puts the last boot's off
 ''

@@ -381,6 +381,34 @@ function sessionShown(rows, held) {
         || rows.some(row => row?.kind === SESSION);
 }
 
+// The blanks in what's typed, which count for none of its letters.
+const BLANKS = /\s+/g;
+
+// The collections whose answer to a find of `letters` is still on its
+// way, each once, by the name the launcher shows it by, so whoever asked
+// can say what it waited on (`launcher find`). Asked as gathering asks, of
+// two letters or more, and only of those gathering asks at home: a
+// collection searched at home, one that says what it gathers itself, and
+// a source that is no collection, which one of them reads through, as
+// Capture reads screen text. One found only in its own place, as Emoji,
+// adds no row there, so it isn't asked: asking is what sends its search,
+// and its daemon answering late would hold a find of nothing until it
+// gave up, then say more may be found. Named by what it says its answer
+// is for (`findingFor`), else its title, its provider's name only where
+// it has neither.
+function awaited(sources, letters) {
+    if (String(letters).replace(BLANKS, "").length < 2) {
+        return [];
+    }
+    // No collection at all reads as searched: `undefined !== false`.
+    const gathered = source => source.collection?.searched !== false
+        || typeof source.gathers === "function";
+    return Array.from(new Set(sources
+        .filter(source => gathered(source) && source.findingStill?.(letters) === true)
+        .map(source => String(source.findingFor || source.collection?.title
+            || source.settings?.name || ""))));
+}
+
 // Styled text's words, its tags taken away and its entities read.
 function unstyled(text) {
     return text.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, "")
