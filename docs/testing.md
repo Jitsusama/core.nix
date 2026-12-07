@@ -589,7 +589,10 @@ A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in
 `~/.local/state/net/settling` until done, so a restarted net takes them up
-again. A search with no room asks there, not in the round, whether main's
+again. A test whose newest pass took twenty minutes or more runs behind its
+round the same way: the round ends on its other tests and says which go on
+behind it, and what such a test comes to is settled as the round's own are.
+A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping
 it mid-round loses every run in flight; once its new build is installed, it
 starts no more runs and ends when those under way have, and the new build
