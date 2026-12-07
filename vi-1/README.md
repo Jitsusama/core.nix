@@ -1,17 +1,18 @@
 # Normal Mode With Vi's Cursor
 
-Thirteen screens from one real run of the portal built from the branch
-`jitsusama/portal-says-its-keys` at `2b58dd3306cd`, in kitty under niri
-at scale 1.5, each taken after the keys named beside it. The branch's
-head is now `c16308f62504`, which adds tests and takes out two lines
-that did nothing: nothing drawn differs.
+Fourteen screens from one real run of the portal built from the branch
+`jitsusama/portal-says-its-keys` at its head `d5a810115a03`, in kitty
+under niri at scale 1.5, each taken after the keys named beside it.
+They replace the thirteen taken at `2b58dd3306cd`: the head since fixes
+three faults a review found, and `01b-escape` is the one that shows.
 
 ## Key by Key
 
 | Picture                | Keys since the last | What it shows                                       |
 | ---------------------- | ------------------- | --------------------------------------------------- |
 | `01-opened`            | open the portal     | The finder over the first cell, as before.          |
-| `02-at-rest`           | Return              | The cell, and under it no bar: `Shift+Esc normal`.  |
+| `01b-escape`           | Escape              | The finder gone, `NOR`, the block at the prompt.    |
+| `02-at-rest`           | `i`                 | The cell, and under it no bar: `Shift+Esc normal`.  |
 | `03-shift-escape`      | Shift+Escape        | `NOR` on a shaded bar, a steady block at the prompt.|
 | `04-5-waits`           | `5`                 | The count waiting, at the line's right.             |
 | `05-5k`                | `k`                 | The block five rows up, the count gone.             |
@@ -26,6 +27,17 @@ that did nothing: nothing drawn differs.
 
 The run ends with Escape, Shift+Escape, `:q`, Return, which closes the
 window.
+
+## What Changed Since the First Set
+
+- `01b-escape`: leaving the opening finder by Escape, or opening a cell
+  by Alt+n, left the block in the top left corner for good. It now
+  stands where the cell's cursor is until a key of his moves it.
+- A cell that took the other screen (an editor, a pager) while the
+  block stood back in what scrolled off ended the window at the next
+  frame. A test proves it no longer does; no picture shows it.
+- `gg` or `G` onto a row with nothing on it left the block at the
+  row's far right. It rests on the first square now, as Vim's does.
 
 ## What the Pictures Don't Say
 
