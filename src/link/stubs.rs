@@ -705,6 +705,8 @@ fn held_by(presences: &[Presence], now: i64) -> HashMap<String, usize> {
 /// The addresses `body` names, in an address's shape alone, upper case,
 /// each once.
 fn addresses(body: &Value) -> Vec<String> {
+    #[cfg(test)]
+    super::built::one("names");
     let mut named: Vec<String> = body
         .get("addresses")
         .and_then(Value::as_array)
@@ -724,6 +726,8 @@ fn addresses(body: &Value) -> Vec<String> {
 /// none, and its groups, which are none, said as a list so the mesh
 /// reads it.
 fn stub_of(presence: &Presence, machine: &str, held: &HashMap<String, usize>) -> Value {
+    #[cfg(test)]
+    super::built::one("stub");
     let own: Vec<String> = addresses(&presence.body)
         .into_iter()
         .filter(|address| held.get(address).copied().unwrap_or_default() <= 1)
@@ -1015,6 +1019,88 @@ mod tests {
         };
         assert_eq!(from("wren"), "kestrel", "wren is told kestrel's");
         assert_eq!(from("kestrel"), "wren", "and kestrel wren's");
+    }
+
+    /// What tern, a peer, is told of `reading`'s sessions.
+    fn told_tern(reading: &Reading) -> Told {
+        let there = There {
+            name: "tern",
+            worker: false,
+            bare: false,
+            links: &BTreeSet::new(),
+        };
+        told_of(
+            reading,
+            there,
+            workers,
+            |_| true,
+            (|_| None, |_, _| false),
+            0,
+        )
+    }
+
+    #[test]
+    fn a_stub_is_made_once_of_what_a_session_says_however_often_presence_is_read() {
+        // Proves a reading of presence makes a stub only of a session
+        // that says something it didn't, and reads the addresses only
+        // of one that does: every other session's stands as made, and
+        // is the very stub told before. A home node reads presence
+        // anew at each change to any session, about ten a second on
+        // 7 December 2026, and made a stub of each of some 475
+        // sessions living elsewhere at each: three quarters of what
+        // telling of presence cost its one thread, a fifth of it all.
+        const LANES: usize = 8;
+        let lanes: Vec<Presence> = (0..LANES)
+            .map(|n| lane(&format!("made-k{n}"), "kestrel", &[&format!("K{n}MADE")]))
+            .collect();
+        let first = told_tern(&Reading::new(lanes.clone()));
+        super::super::built::taken("stub");
+
+        // One session says another title, and a second only ticks:
+        // each is a body of its own now, the rest the bodies they were.
+        let mut moved = lanes;
+        Arc::make_mut(&mut moved[0].body)["title"] = json!("another lane");
+        Arc::make_mut(&mut moved[1].body)["at"] = json!(2);
+        let again = told_tern(&Reading::new(moved.clone()));
+        let (stubs, names) = (
+            super::super::built::taken("stub"),
+            super::super::built::taken("names"),
+        );
+        assert!(
+            stubs <= 2,
+            "a reading in which two of {LANES} sessions moved made {stubs} stubs"
+        );
+        assert!(
+            names <= 2,
+            "and read the addresses of {names} sessions, where two had moved"
+        );
+        assert_eq!(
+            again.stubs["made-k0"]["title"], "another lane",
+            "the one that moved says what it says now"
+        );
+        for n in 1..LANES {
+            let session = format!("made-k{n}");
+            assert!(
+                Arc::ptr_eq(&first.stubs[&session], &again.stubs[&session]),
+                "{session}, which said nothing new, is the stub told before"
+            );
+        }
+
+        // A name another session comes to go by is left off the stub
+        // of one that said nothing new itself: it is made again.
+        let mut taken = moved;
+        Arc::make_mut(&mut taken[2].body)["addresses"] = json!(["K3MADE"]);
+        let after = told_tern(&Reading::new(taken));
+        assert_eq!(
+            after.stubs["made-k3"]["addresses"],
+            json!([]),
+            "a name two sessions go by now is on neither's stub"
+        );
+        assert_eq!(
+            after.stubs["made-k4"]["addresses"],
+            json!(["K4MADE"]),
+            "and a name still one session's own stays on its stub"
+        );
     }
 
     #[test]
