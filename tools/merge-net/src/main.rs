@@ -289,6 +289,16 @@ fn ready(commit: &str) -> Result<ExitCode, String> {
             .is_ok_and(|status| status.success())
     };
     let on_main = |base: &str| holds(base, &main);
+    if holds(&commit, &main) {
+        // Asked of a head main already held, `ready` said no run had
+        // passed there, and how to bring one from another machine.
+        let (main, commit) = (short(&main), short(&commit));
+        eprintln!(
+            "merge-net: origin's main ({main}) already holds {commit}, so nothing of it is \
+             left to merge"
+        );
+        return Ok(ExitCode::FAILURE);
+    }
     if !holds(&main, &commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
         // moved eight times, none of them in its files, and no rebase ran
