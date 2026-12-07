@@ -926,4 +926,41 @@ expect 0 main script-pin-alone "says it pins and adds no test this can name, so 
 expect 1 main pin-red "set TMPDIR to a folder of your own and run this again" \
   "a pin that fails on main's code is told where it ran"
 
+# Two more that main's check already had, each found by changing a
+# line of the check after this one and seeing no case fail. Code
+# between two blank lines above a file's first tests module is no
+# part of the module:
+git checkout -q -b bare-blank-twice main
+printf '%s\n' 'fn bare() {}' '' 'fn more() {}' '' '#[cfg(test)]' 'mod tests {' '    #[test]' \
+  '    fn plain() {}' '}' > src/bare.rs
+commit 'test(bare): pin that the bare one is plain'
+expect 1 main bare-blank-twice "says it pins, but touches src/bare.rs" \
+  "a pin commit that adds code between blank lines above a first tests module is judged"
+# And a declaration in a comment declares nothing: the folder's file
+# of code is code though a comment above its line reads otherwise.
+git checkout -q -b real-commented main
+printf '%s\n' '/* once:' '#[cfg(test)]' 'mod real;' '*/' '#[cfg(test)]' 'mod stand_in;' \
+  'mod real;' > src/link/mod.rs
+commit 'docs(link): say how it was'
+git checkout -q -b real-commented-touched real-commented
+echo 'pub fn real() { let _ = 1; }' > src/link/real.rs
+commit 'test(link): the real one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 real-commented real-commented-touched \
+  "which isn't a test's alone, so every pin is judged" \
+  "a file of code a comment declares for tests alone is still code"
+# A quote as a character, bare or escaped, opens no string, each
+# alone in its file so no later quote closes what it would open:
+git checkout -q -b quote-alone main
+unit '    use super::*;' "    const QUOTE: char = '\"';" '    #[test]' '    fn plain() {}'
+commit 'test(unit): pin that the unit is plain'
+expect 0 main quote-alone "0 red first, 1 pin that passed before." \
+  "a pin after a quote as a character alone is a pin"
+git checkout -q -b escaped-alone main
+unit '    use super::*;' "    const ESC: char = '\\\"';" '    #[test]' '    fn plain() {}'
+commit 'test(unit): pin that the unit is plain'
+expect 0 main escaped-alone "0 red first, 1 pin that passed before." \
+  "as is one after an escaped quote as a character alone"
+
 exit "${failed}"
