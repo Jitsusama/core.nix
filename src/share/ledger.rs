@@ -2177,6 +2177,42 @@ mod tests {
         assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1);
     }
 
+    // Council 000055, 7 December 2026: a ledger another held as a
+    // link ended was left with no line, so nothing said its marks
+    // still waited, for a look or for the node's stop.
+    #[test]
+    fn a_link_that_ends_says_which_ledger_another_holds_and_waits_on_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ledgers = Ledgers::in_state(dir.path());
+        let quest_id = "QEST-20261013-4UHC5Q";
+        unwritten_for_here(Duration::from_secs(3600));
+        let first = ledgers.hold(quest_id).expect("held");
+        first.keep().expect("kept, so its file is there");
+        drop(first);
+        kept_soon(&ledgers, quest_id, "one");
+        let held = ledgers.hold_to_look(quest_id).expect("held");
+        // The lock is another's, so this returns only if it waits on
+        // none: a second lock on one file waits even in one process.
+        ledgers.write_as_a_link_ends();
+        assert!(on_disk(dir.path(), quest_id).scratch.is_empty());
+        let said = crate::lines::said();
+        assert!(
+            said.iter().any(|line| line.ends_with(
+                "QEST-20261013-4UHC5Q.json is held by another as a link ends, so what is \
+                 held back of it is written by a later look or as the node stops"
+            )),
+            "the log says what still waits: {said:?}"
+        );
+        drop(held);
+        ledgers.write_due();
+        assert!(
+            on_disk(dir.path(), quest_id).scratch.is_empty(),
+            "and it is no sooner due for that"
+        );
+        ledgers.write_unwritten();
+        assert_eq!(on_disk(dir.path(), quest_id).scratch.len(), 1);
+    }
+
     // The same council: an unlocked read that opened the file before
     // a write put its older parse back as read once the write and a
     // change kept soon had passed, so the next hold read the file
