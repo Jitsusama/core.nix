@@ -288,6 +288,53 @@ mod tests {
         );
     }
 
+    // The order was held by one test, of a lend said twice alone: a
+    // budget not kept said ahead of the cuts again would have passed
+    // it, as would cuts that can't be read said ahead of a file not
+    // taken.
+    #[test]
+    fn cuts_come_after_a_file_not_taken_and_before_a_budget_not_kept() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let file = folder.path().join("lend.json");
+        let mut lend = taken();
+        lend["vms"][0]["also"] = json!(["forge"]);
+        fs::write(&file, lend.to_string()).expect("the lend is written");
+        let cuts = folder.path().join("state");
+        fs::create_dir(&cuts).expect("the cuts' folder");
+        let lender = Lender::new(
+            file.clone(),
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+            cuts.clone(),
+            Some(folder.path().to_owned()),
+        );
+        let why = || {
+            let health = lender.health();
+            assert_eq!(health["state"], "refused");
+            health["why"].as_str().expect("why").to_owned()
+        };
+        assert_eq!(
+            why(),
+            "the machines agents-* name the budget forge, which it doesn't keep",
+            "with no machine cut, the budget not kept is said"
+        );
+        cut(&cuts, &Cut::All).expect("all are cut");
+        assert_eq!(
+            why(),
+            "every machine is cut off from it",
+            "a cut of every machine is said before a budget some machines name"
+        );
+        fs::write(cuts.join("cuts.json"), "\"sk-pasted-key\"").expect("the cuts are broken");
+        assert!(
+            why().starts_with("its cuts can't be read, so it lends nothing: "),
+            "as are cuts that can't be read"
+        );
+        fs::write(&file, "{").expect("the lend is broken");
+        assert!(
+            why().starts_with("its file isn't taken: "),
+            "and a file not taken is said before them, as it was"
+        );
+    }
+
     #[test]
     fn a_lend_cut_off_from_every_machine_says_so() {
         let folder = tempfile::tempdir().expect("a folder");

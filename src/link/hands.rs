@@ -437,6 +437,49 @@ mod tests {
         );
     }
 
+    // A link that comes up while the lend file is broken, or the key's
+    // command fails, has handed nothing: the reason is said through
+    // the same look a link's loop makes, and of nothing held.
+    #[tokio::test]
+    async fn a_link_that_comes_up_to_a_fault_says_nothing_it_may_hold_is_taken_back() {
+        use super::super::tests::{handing_tern, rewritten};
+
+        let every = Duration::from_secs(3600);
+        let may_hold_none = || {
+            crate::lines::said()
+                .iter()
+                .filter(|said| {
+                    said.starts_with(
+                        "mycelium: tern is handed nothing, and nothing it may hold is taken \
+                         back: ",
+                    )
+                })
+                .count()
+        };
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = Arc::new(handing_tern(dir.path()));
+        rewritten(&dir.path().join("lends.json"), "{");
+        let (mut noted, mut said_last) = (Noted::of(lender.clone(), "tern"), None);
+        let unread = to_say(lender.looks_at("tern"), &mut noted, &mut said_last, every).await;
+        assert!(unread.is_none(), "a lend that can't be read sends nothing");
+        assert_eq!(
+            (may_hold_none(), said_last.is_none()),
+            (1, true),
+            "and before this link handed anything, it is said of nothing held"
+        );
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let lender = Arc::new(handing_tern(dir.path()));
+        rewritten(&dir.path().join("key.sh"), "exit 1\n");
+        let (mut noted, mut said_last) = (Noted::of(lender.clone(), "tern"), None);
+        let keyless = to_say(lender.looks_at("tern"), &mut noted, &mut said_last, every).await;
+        assert!(keyless.is_none(), "a key not had sends nothing");
+        assert_eq!(
+            (may_hold_none(), said_last.is_none()),
+            (2, true),
+            "as is a key not had before this link handed anything"
+        );
+    }
+
     // Past the most a lender notes it noted no other machine and forgot
     // none: a machine handed no budget held its place for the node's
     // whole run, linked or not, and each machine past them was said at
