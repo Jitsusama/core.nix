@@ -278,9 +278,8 @@ async fn a_line_still_owed_holds_the_floor_back_an_hour_at_most_and_an_ended_sea
 // one owed does, though no seat is owed it. So a node started twice
 // inside five minutes read ten minutes further back each time, and
 // woke a seat for a line the node before the first had judged. A
-// line kept only for those five minutes holds no floor: the node
-// started next reads it again all the same, since it was sent within
-// ten minutes of the floor.
+// line kept for those five minutes holds the floor back no further
+// than where the node before left it, here a moment ago.
 #[tokio::test]
 async fn a_line_kept_for_a_seat_yet_to_present_holds_no_floor_back() {
     let room = tempfile::tempdir().expect("a temporary folder");
@@ -308,6 +307,103 @@ async fn a_line_kept_for_a_seat_yet_to_present_holds_no_floor_back() {
         !wake.exists(),
         "a node started a second time read ten minutes further back"
     );
+}
+
+// Round council-20261207T015113089-000078 (F1, F7, F11, F14): with
+// no line yet to be judged holding the floor in those five minutes,
+// the floor a node kept in them was its own clock, so a node started
+// after it read only ten minutes before that. A line that landed in
+// a stop longer than that, read by the first node started after the
+// stop, was passed over by a second started before its seat was
+// back, and the seat slept on it. Such a line holds the floor where
+// the node before left it, so each start reads as far back as the
+// first did.
+//
+// Round council-20261207T022604503-000080 (F1, F8, F15, F20): and
+// as far as that however long the stop, where the hour a floor is
+// held back by at most would have the second start pass over a
+// line from a stop of more than seventy minutes.
+#[tokio::test(start_paused = true)]
+async fn a_line_from_a_long_stop_is_read_again_by_a_node_started_twice_before_its_seat_is_back() {
+    for (floor, landed) in [(1_200_000, 900_000), (7_200_000, 5_400_000)] {
+        let woken = woken_after_a_stop_and_two_starts(floor, landed).await;
+        assert!(
+            woken,
+            "a node started a second time passed over a line that landed {landed} ms \
+             back, in a stop its floor was left {floor} ms before"
+        );
+    }
+}
+
+/// Whether session 05f6, which ran across a stop of its node, is
+/// woken for a line that landed `landed` milliseconds back while
+/// none ran, where the node before left its floor `floor`
+/// milliseconds back, two nodes are started one after the other,
+/// and the seat presents to the second and parks at once.
+async fn woken_after_a_stop_and_two_starts(floor: i64, landed: i64) -> bool {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let (before, holdings) = parked_room(room.path()).await;
+    let (hold, wake, _) = hold_of(&before);
+    // The seat is woken and runs on as its node ends, which settled
+    // a line for it and left its floor that far back.
+    let first = lands(&before, &sent(3_000, &["@3WRKR5"])).await;
+    assert_eq!(woken_for(&wake), Some(first));
+    fs::remove_file(&wake).expect("the wake is taken");
+    rests(&hold, false);
+    let seat = connects(&before, &holdings, Some(500));
+    said_as(&seat, "listening").expect("it is present, idle");
+    before.read_sessions();
+    let roused = before.held.join("roused");
+    let said = fs::read_to_string(&roused).expect("what it settled is kept");
+    let pairs = said.split_once('\n').map_or("", |(_, pairs)| pairs);
+    let now = jiff::Timestamp::now().as_millisecond();
+    let back = format!("until {}\n{pairs}", now - floor);
+    fs::write(&roused, back).expect("a floor that far back");
+    // A line lands while no node runs.
+    let missed = kept(&before, &sent(landed, &["@3WRKR5"]));
+
+    let apart = tempfile::tempdir().expect("a temporary folder");
+    let second = started_again(apart.path(), &before).await;
+    assert!(!wake.exists(), "a seat yet to present is woken");
+    let later = tempfile::tempdir().expect("a temporary folder");
+    let third = started_again(later.path(), &second).await;
+
+    // The seat presents to the third node, and parks before it can
+    // have taken the line.
+    let holdings = Holdings::default();
+    let seat = connects(&third, &holdings, Some(500));
+    said_as(&seat, "listening").expect("it is present again, idle");
+    third.read_sessions();
+    said_as(&seat, "parked").expect("it is present, parked");
+    rests(&hold, true);
+    seat.leave();
+    looked(&third).await;
+    let woken = woken_for(&wake);
+    assert!(
+        woken.as_ref().is_none_or(|line| *line == missed),
+        "it is woken for the line from the stop and no other: {woken:?}"
+    );
+    woken.is_some()
+}
+
+// Round council-20261207T015113089-000078 (F4, F12, F16): every line
+// stays to be judged in a node's first minutes, so more than the 256
+// kept may wait, and the oldest, those its store held as it started,
+// were let go with no word. The journal says so once, with how many
+// went then.
+#[test]
+fn a_node_says_once_that_it_let_go_lines_yet_to_be_judged() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = reads::room(room.path(), None);
+    shared.read_sessions();
+    // No runtime runs here, so each look is made on this thread.
+    for n in 0..258 {
+        let id = kept(&shared, &line(n, "@9WRKR9", "question"));
+        shared.read_message(&id);
+    }
+    let let_go = "let 1 lines go that were yet to be judged against a seat, the first sent \
+                  of more than the 256 this node keeps for that";
+    assert_eq!(says(let_go), 1, "at the first let go, and not at the next");
 }
 
 // Only for those five minutes: past them a line that waits to be
