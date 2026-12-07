@@ -18288,7 +18288,7 @@ mod tests {
             "state": if busy { "busy" } else { "idle" }, "busy": busy,
             "at": at, "step": step,
             "stepDetail": {"kind": "tool", "name": step, "since": at},
-            "usage": {"turns": {"today": turns}},
+            "usage": {"turns": {"today": turns, "last": {"at": at}}},
             "waits": [], "strip": [format!("now: {step}")],
         })
     }
@@ -18420,6 +18420,16 @@ mod tests {
             !after.iter().any(|frame| presence_of(frame, "lane01")),
             "a sibling was told a session again for a second thing it waits on: {after:?}"
         );
+
+        time_passes(paced::WORKER_REFRESH).await;
+        let refreshed = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        assert!(
+            matches!(
+                refreshed.last(),
+                Some(Frame::Presence { body, .. }) if body["waits"][1]["job"] == "j2"
+            ),
+            "all it waits on goes once ten minutes have passed: {refreshed:?}"
+        );
     }
 
     // A home tells a room whole each of its own sessions that shares a
@@ -18459,6 +18469,13 @@ mod tests {
         assert!(
             !stepped.iter().any(|frame| presence_of(frame, "lane01")),
             "a worker was told a session again for its step and clock alone: {stepped:?}"
+        );
+        time_passes(paced::REFRESH + paced::PACE).await;
+        skiff.start_here("mark", json!({"session": "mark"}), true);
+        let minute = heard_until(&mut lines, |frame| presence_of(frame, "mark")).await;
+        assert!(
+            !minute.iter().any(|frame| presence_of(frame, "lane01")),
+            "a worker was told a step alone a minute on: {minute:?}"
         );
 
         time_passes(paced::WORKER_REFRESH).await;
