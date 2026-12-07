@@ -90,7 +90,13 @@ impl Looked {
     /// This look as a link that is `feeding` or not reads it: over one
     /// that feeds nothing, as a link to an end that is no worker, the
     /// machine is fed nothing whatever the lender feeds, so nothing the
-    /// link says turns on a feeding it never does.
+    /// link says turns on a feeding it never does. A cut then says no
+    /// take-back anew over it. One link holds a machine's name at a
+    /// time (`link::takeover`), so any take-back this one said before
+    /// the cut, carrying none, asked the machine to drop each token a
+    /// link before it had fed; one the machine didn't heed is said
+    /// again as the pace runs out or as a link that hands to it comes
+    /// up anew, the cut bringing it no sooner.
     #[must_use]
     pub const fn over_a_link(mut self, feeding: bool) -> Self {
         self.fed = self.fed && feeding;
