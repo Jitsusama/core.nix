@@ -1,7 +1,7 @@
 //! Whether Nix's garbage is to be listed again, generations having
 //! expired or a batch having found its listing stale, and how soon.
 
-use super::{Guard, Rest};
+use super::Guard;
 use crate::band::Band;
 
 /// How soon another listing is asked for: the soonest last, so `max`
@@ -34,18 +34,30 @@ enum Ask {
 const UNRESTED_IN_A_ROW: u8 = 2;
 
 /// How many passes on a disk may run out uncounted, as leaving nothing,
-/// while the store's garbage is listed again, before the disk empties or
-/// a pass reaches: as many as a filling disk's rests double, half an
-/// hour's worth from no rest. Counted rather than read off the last
-/// rest's length, which a disk just out of a six-hour rest, or one
-/// whose passes waited a quarter hour, had already spent.
+/// while the store's garbage is listed again, before the row begins
+/// again: as many as a filling disk's rests double, half an hour's
+/// worth from no rest. Counted rather than read off the last rest's
+/// length, which a disk just out of a six-hour rest, or one whose
+/// passes waited a quarter hour, had already spent. Whatever drops a
+/// disk's rest begins the row again: a pass that reaches, is stopped
+/// or is cut by its length, a healthy reading, a restart.
 pub(super) const UNCOUNTED_IN_A_ROW: u8 = 5;
 
-/// How many passes ran out uncounted in the row `rest` ends, an emptied
-/// rest beginning the row again as a pass that reaches does.
-pub(super) fn uncounted_before(rest: Option<Rest>) -> u8 {
-    rest.filter(|rest| !rest.emptied)
-        .map_or(0, |rest| rest.relisted)
+/// How many passes have run out uncounted in a row after one that had
+/// `told` before it and went `uncounted` or not. A pass that emptied
+/// the disk with no listing asked for, `renewed`, begins the row again.
+/// One that emptied it while told of a listing does not: a row begun
+/// again at every emptied rest gave an ask that stands, which any
+/// account can keep one doing, seven surveys a rest where it had one,
+/// and on 3 December ten in six hours read 104 GB. A pass that fell
+/// short otherwise neither adds to the row nor begins it again, or
+/// answers that alternate would keep a disk surveyed without end.
+pub(super) fn uncounted_after(told: u8, uncounted: bool, renewed: bool) -> u8 {
+    if renewed {
+        0
+    } else {
+        told + u8::from(uncounted)
+    }
 }
 
 /// The ask for another listing, and how many listings in a row went
@@ -199,11 +211,25 @@ mod tests {
             relist.owes_no_rest(),
             relist.begun(false, true),
         );
+        // That one rested, so two more go unrested, and the second of
+        // them says what it holds the next to as the first row's did.
+        relist.expired(true, true);
+        relist.begun(false, true);
+        relist.expired(true, true);
+        relist.begun(false, true);
+        let later = relist.expired(true, true);
         assert_eq!(
-            (second, third, again, held),
-            ((true, false), (true, true), false, (true, false, false)),
+            (second, third, again, held, later),
+            (
+                (true, false),
+                (true, true),
+                false,
+                (true, false, false),
+                true
+            ),
             "a second listing rested or held the third to a rest, a third didn't go unrested \
-             or didn't hold the fourth, it said so twice, or the fourth was asked unrested"
+             or didn't hold the fourth, it said so twice, the fourth was asked unrested, or \
+             a later row's last held the next to its rest unsaid"
         );
     }
 

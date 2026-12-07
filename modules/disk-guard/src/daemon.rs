@@ -91,8 +91,8 @@ struct Rest {
     /// (`passes::emptied_rest`) and the status says it has
     /// cleared all it may, whatever passes run on other disks meanwhile.
     emptied: bool,
-    /// How many passes up to this rest ran out uncounted while Nix's
-    /// garbage was listed again; an emptied rest begins the row again.
+    /// How many passes in a row, up to this rest, ran out uncounted
+    /// while Nix's garbage was listed again (`relist::uncounted_after`).
     relisted: u8,
 }
 

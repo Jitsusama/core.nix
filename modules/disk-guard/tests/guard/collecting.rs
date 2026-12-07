@@ -331,25 +331,29 @@ impl Store {
 
     /// Has `guard` hear that a user daemon spoke for the store's filesystem
     /// `ago` since, giving where to ask it to collect. A word spoken no
-    /// time ago holds for the case's length: one lasts a minute by the
-    /// real clock, which a loaded builder's waits on a listing outrun.
+    /// time ago is spoken again each second while the guard hears, as a
+    /// user daemon's heartbeat does: one lasts a minute by the real
+    /// clock, which a loaded builder's waits on a listing outrun.
     fn spoken_for(
         &self,
         guard: &mut Guard,
         ago: Duration,
     ) -> mpsc::Sender<(PathBuf, Band, Responder)> {
         let device = disk_guard::pool::pool(&self.root.join("store")).unwrap();
-        let at = if ago.is_zero() {
-            Instant::now() + Duration::from_secs(3600)
-        } else {
-            Instant::now().checked_sub(ago).unwrap()
-        };
-        let spoken = HashMap::from([(device, at)]);
+        let at = Instant::now().checked_sub(ago).unwrap();
+        let spoken = Arc::new(Mutex::new(HashMap::from([(device, at)])));
+        if ago.is_zero() {
+            let heard = Arc::downgrade(&spoken);
+            std::thread::spawn(move || {
+                while let Some(spoken) = heard.upgrade() {
+                    spoken.lock().unwrap().insert(device, Instant::now());
+                    drop(spoken);
+                    std::thread::sleep(Duration::from_secs(1));
+                }
+            });
+        }
         let (asking, collects) = mpsc::channel();
-        guard.hear(Hearing {
-            spoken: Arc::new(Mutex::new(spoken)),
-            collects,
-        });
+        guard.hear(Hearing { spoken, collects });
         asking
     }
 
@@ -1701,7 +1705,7 @@ fn a_collect_that_runs_out_while_the_store_is_to_be_listed_again_says_so() {
 }
 
 #[test]
-fn a_store_left_with_nothing_while_it_is_listed_again_rests_six_hours_five_passes_on() {
+fn a_store_left_with_nothing_while_it_is_listed_again_is_passed_uncounted_five_times_only() {
     // The system's own reach meets the same: a pass that runs out while
     // the listing that would name its garbage is still under way has
     // not emptied the store's disk, whatever the pass after it finds,

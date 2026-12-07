@@ -1556,19 +1556,54 @@ fn a_disk_left_with_nothing_while_the_store_is_listed_again_gets_five_passes_unc
     // for five passes in a row: a listing that can't begin for hours, or
     // an account keeping one asked for, would have it surveyed without end.
     let home = Home::new();
-    // Each well past the rest before it, of 1, 2, 4, 8 and 15 minutes,
-    // then 15 again once a pass counts, and within 15 of its end.
-    let seen = told_at(
-        &home,
-        &[3600.0, 4000.0, 4600.0, 5200.0, 6000.0, 7000.0, 8000.0].map(|at| (at, RELISTING)),
-    );
-    let uncounted = (1..=6).map(|passes| (passes, Vec::new()));
-    let emptied = (7, vec![(21_600.0, false)]);
+    let seen = told_at(&home, &ROW.map(|at| (at, RELISTING)));
     assert_eq!(
-        seen,
-        uncounted.chain([emptied]).collect::<Vec<_>>(),
+        (seen, rests(&home)),
+        (
+            stepped(1..=6, 0).chain([(7, 1)]).collect(),
+            vec![(21_600.0, false)]
+        ),
         "a disk whose store was listed again rested as one left with nothing twice, or \
          never did once five passes in a row had gone uncounted"
+    );
+}
+
+/// When a row of seven passes is stepped: each well past the rest before
+/// it, of 1, 2, 4, 8 and 15 minutes, then 15 again once a pass counts,
+/// and the last within 15 of that one's end.
+const ROW: [f64; 7] = [3600.0, 4000.0, 4600.0, 5200.0, 6000.0, 7000.0, 8000.0];
+
+/// What [`told_at`] returns for steps that each added a pass, `passes`
+/// counting them, with `rests` emptied rests journalled throughout.
+fn stepped(
+    passes: std::ops::RangeInclusive<usize>,
+    rests: usize,
+) -> impl Iterator<Item = (usize, usize)> {
+    passes.map(move |passes| (passes, rests))
+}
+
+#[test]
+fn a_disk_emptied_while_its_store_is_listed_again_gets_five_more_once_emptied_with_none_asked() {
+    // A row begun again at every emptied rest would give an ask that
+    // stands seven surveys a rest where it had one, for as long as any
+    // account kept a listing asked for: on 3 December ten in six hours
+    // read 104 GB. So a disk emptied while told of a listing gets one
+    // pass a rest, and its five again only once a pass told of none
+    // has emptied it.
+    let home = Home::new();
+    // Each 200 s past the six hours before it.
+    let after = [
+        (29_800.0, RELISTING),
+        (51_600.0, "exhausted"),
+        (73_400.0, RELISTING),
+    ];
+    let row = ROW.map(|at| (at, RELISTING));
+    let seen = told_at(&home, &row.into_iter().chain(after).collect::<Vec<_>>());
+    assert_eq!(
+        seen[6..],
+        [(7, 1), (8, 2), (9, 3), (10, 3)],
+        "a disk emptied while told its store was listed again got more than a pass a \
+         rest while the ask stood, or not its five once a pass told of none emptied it"
     );
 }
 
@@ -1579,24 +1614,18 @@ fn a_disk_just_out_of_six_hours_rest_gets_its_five_passes_while_the_store_is_lis
     // already spent: the one pass it got, told the store was listed
     // again, rested it six hours more with that garbage unlisted.
     let home = Home::new();
-    let emptying = [(3600.0, "exhausted"), (3670.0, "exhausted")];
-    // The first ten seconds after the six hours, each 15 minutes and 20
-    // seconds after the one before.
+    let emptying = [(3600.0, "exhausted"), (3700.0, "exhausted")];
+    // The first a hundred seconds past the six hours, and each a hundred
+    // past the 15 minutes' rest before it, for a loaded builder's step.
     let after = [
-        25_280.0, 26_200.0, 27_120.0, 28_040.0, 28_960.0, 29_880.0, 30_800.0,
+        25_400.0, 26_400.0, 27_400.0, 28_400.0, 29_400.0, 30_400.0, 31_400.0,
     ];
     let steps = emptying.into_iter().chain(after.map(|at| (at, RELISTING)));
     let seen = told_at(&home, &steps.collect::<Vec<_>>());
-    let once = vec![(21_600.0, false)];
-    let twice = vec![(21_600.0, false); 2];
-    let rested = (2..=8).map(|passes| (passes, once.clone()));
+    let rested = [(1, 0)].into_iter().chain(stepped(2..=8, 1));
     assert_eq!(
         seen,
-        [(1, Vec::new())]
-            .into_iter()
-            .chain(rested)
-            .chain([(9, twice)])
-            .collect::<Vec<_>>(),
+        rested.chain([(9, 2)]).collect::<Vec<_>>(),
         "a disk just out of a six-hour rest, told its store was listed again, rested six \
          more within five passes, or never did once five had gone uncounted"
     );
@@ -1609,25 +1638,60 @@ fn a_disk_whose_passes_waited_gets_its_five_passes_while_the_store_is_listed_aga
     // resting deletes, then two told the store was listed again, and the
     // disk rested six hours.
     let home = Home::new();
-    let waiting = [3600.0, 4000.0, 4600.0, 5200.0, 6000.0].map(|at| (at, "waiting"));
-    let relisting = [7000.0, 8000.0].map(|at| (at, RELISTING));
-    let steps = waiting.into_iter().chain(relisting);
+    let waiting = ROW.map(|at| (at, "waiting"));
+    // Each a hundred seconds past the 15 minutes' rest before it.
+    let relisting = (0_u8..7).map(|step| (7000.0 + 1000.0 * f64::from(step), RELISTING));
+    let steps = waiting[..5].iter().copied().chain(relisting);
     let seen = told_at(&home, &steps.collect::<Vec<_>>());
     assert_eq!(
-        seen,
-        (1..=7)
-            .map(|passes| (passes, Vec::new()))
-            .collect::<Vec<_>>(),
-        "a disk whose passes had waited a quarter hour rested six hours at the second \
-         pass told its store was listed again"
+        ends(&home)[..5],
+        ["waiting"; 5],
+        "the passes meant to wait ended otherwise, so no rest doubled to its longest"
     );
+    assert_eq!(
+        seen,
+        stepped(1..=11, 0).chain([(12, 1)]).collect::<Vec<_>>(),
+        "a disk whose passes had waited a quarter hour rested six hours within five \
+         passes told its store was listed again, or never did once five had gone uncounted"
+    );
+}
+
+#[test]
+fn a_pass_that_waited_neither_spends_nor_renews_the_passes_a_listing_spares() {
+    // Were a pass that fell short for another reason to begin the row
+    // again, answers that alternate would keep a disk surveyed every
+    // quarter hour without end; were it counted in the row, a disk
+    // waiting on the system daemon's deletes would spend its five.
+    let home = Home::new();
+    let words = [
+        "waiting", RELISTING, "waiting", RELISTING, "waiting", RELISTING, RELISTING, "waiting",
+        RELISTING, RELISTING, RELISTING,
+    ];
+    // Each a hundred seconds or more past the rest before it.
+    let times = (0_u8..).map(|step| 3600.0 + 1000.0 * f64::from(step));
+    let seen = told_at(&home, &times.zip(words).collect::<Vec<_>>());
+    assert_eq!(
+        seen,
+        stepped(1..=10, 0).chain([(11, 1)]).collect::<Vec<_>>(),
+        "a pass that waited was counted among the five a listing spares, so the disk \
+         rested early, or began them again, so it never rested"
+    );
+}
+
+/// How each pass `home`'s guard journalled ended, oldest first.
+fn ends(home: &Home) -> Vec<String> {
+    let journal = home.journal();
+    let passes = journal.iter().filter(|line| line["event"] == "pass");
+    passes
+        .map(|line| line["end"].as_str().unwrap().to_owned())
+        .collect()
 }
 
 /// Steps a user daemon's guard on `home`'s filling disk, nothing on it to
 /// clear, at each time, its system daemon's collect ending then as the
 /// word beside the time says, and returns after each step how many passes
-/// the journal holds and each emptied rest.
-fn told_at(home: &Home, steps: &[(f64, &'static str)]) -> Vec<(usize, Vec<(f64, bool)>)> {
+/// the journal holds and how many emptied rests.
+fn told_at(home: &Home, steps: &[(f64, &'static str)]) -> Vec<(usize, usize)> {
     fs::create_dir_all(home.root.join("scratch")).unwrap();
     let sockets = socket_dir();
     let system = Some(sockets.path().join("system.socket"));
@@ -1638,14 +1702,14 @@ fn told_at(home: &Home, steps: &[(f64, &'static str)]) -> Vec<(usize, Vec<(f64, 
         ..home.places()
     };
     let mut guard = Guard::new(crate::unpaced(home.config("100%", "100%")), &places).unwrap();
-    let stepped = steps.iter().map(|&(at, word)| {
+    let seen = steps.iter().map(|&(at, word)| {
         *ended.lock().unwrap() = word;
         guard.step(&tick_at(at), &CALM).unwrap();
         let journal = home.journal();
         let passes = journal.iter().filter(|line| line["event"] == "pass");
-        (passes.count(), rests(home))
+        (passes.count(), rests(home).len())
     });
-    stepped.collect()
+    seen.collect()
 }
 
 /// Steps a guard on `home` with `config`, whose disk reads in `band` with
