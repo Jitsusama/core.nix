@@ -3345,15 +3345,28 @@ pub(crate) mod tests {
             key: format!("lacks-{name}"),
             effect: Effect::Never,
             why: format!(
-                "its room says a session started there would lack {name} (work that \
-                 needs none may tolerate lacks-{name})"
+                "its room says a session started there would lack {name}, one of 2 things \
+                 it lacks, each refusing by a key of its own (a start that needs none of \
+                 them may tolerate each; no run is kept off by them)"
             ),
         };
         let skiff = lacking(&["tool-gateway", "delta"]);
         assert_eq!(
             lacks(&skiff),
             vec![refuses("tool-gateway"), refuses("delta")],
-            "it refuses once for each thing it lacks, by the name its room said"
+            "it refuses once for each thing it lacks, by the name its room said, and \
+             each says it is one of several, since a row of `machines` names the first"
+        );
+        assert_eq!(
+            lacks(&lacking(&["github"])),
+            vec![Taint {
+                key: "lacks-github".to_owned(),
+                effect: Effect::Never,
+                why: "its room says a session started there would lack github (a start \
+                      that needs none may tolerate lacks-github; no run is kept off by it)"
+                    .to_owned(),
+            }],
+            "one thing lacked is said alone"
         );
         let lone = [skiff.clone()];
         assert_eq!(
@@ -3400,6 +3413,89 @@ pub(crate) mod tests {
                 "so a room that {said} takes work"
             );
         }
+    }
+
+    // A run starts no session, and every run the node asks of a room
+    // beside names no toleration (one that did is refused), so ten
+    // rooms that lost a token would otherwise go dark for builds.
+    #[test]
+    fn a_run_is_kept_off_no_room_by_what_a_session_there_would_lack() {
+        let mut skiff = machine("skiff", "linux", 30, &[]);
+        skiff.room.as_mut().expect("a room").lacks =
+            Some(vec!["tool-gateway".to_owned(), "delta".to_owned()]);
+        let work = needing(Vec::new());
+        let decide =
+            |decide: fn(&Work, &[Machine], &Loads, &[Miss], &Kits, jiff::Timestamp) -> Decision,
+             realm: &[Machine]| {
+                let decision = decide(&work, realm, &Loads::new(), &[], &Kits::default(), now());
+                placed(&decision.placement).map(str::to_owned)
+            };
+        let lone = [skiff.clone()];
+        assert_eq!(
+            decide(decide_newest_as_of, &lone),
+            None,
+            "a start is kept off a room that lacks what its session needs"
+        );
+        assert_eq!(
+            decide(decide_run_as_of, &lone).as_deref(),
+            Some("skiff"),
+            "a run that tolerates nothing lands there all the same"
+        );
+        skiff.declared.as_mut().expect("declared").taints = vec![Taint {
+            key: CORDONED.to_owned(),
+            effect: Effect::Never,
+            why: "being drained".to_owned(),
+        }];
+        assert_eq!(
+            decide(decide_run_as_of, &[skiff]),
+            None,
+            "what refuses for another reason keeps a run off as it did"
+        );
+    }
+
+    // A room that lost its token, idled and was stopped was otherwise
+    // never started again, and a restart is what gives the token back.
+    #[test]
+    fn what_a_room_away_last_said_it_lacks_is_no_reason_to_pass_it_by() {
+        let lacking = |state: Readiness| {
+            let mut tern = machine("tern", "linux", 12, &[]);
+            tern.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+            tern.state = state;
+            tern
+        };
+        for state in [Readiness::Stopped, Readiness::Unreachable] {
+            let keys: Vec<String> = (taints(&lacking(state)).into_iter())
+                .map(|taint| taint.key)
+                .collect();
+            assert_eq!(
+                keys,
+                Vec::<String>::new(),
+                "{state:?}: what it lacked says nothing of it once it is back"
+            );
+        }
+        let work = Work {
+            may_wait: true,
+            ..needing(Vec::new())
+        };
+        let Placement::Pending { misses } = place(&work, &[lacking(Readiness::Unreachable)]) else {
+            panic!("work that may wait waits for a room out of reach, whatever it last lacked")
+        };
+        assert_eq!(
+            misses,
+            [Miss {
+                machine: "tern".to_owned(),
+                because: vec![Because::Unreachable],
+            }],
+            "and its being away is the whole of why not now"
+        );
+        let Placement::Refused { misses } = place(&work, &[lacking(Readiness::Stopped)]) else {
+            panic!("work isn't placed on a stopped machine")
+        };
+        assert_eq!(
+            misses.first().map(|miss| miss.because.len()),
+            Some(1),
+            "a stopped room is missed for being stopped alone, so it may be started again"
+        );
     }
 
     #[test]

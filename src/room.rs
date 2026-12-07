@@ -2188,6 +2188,14 @@ mod tests {
             r#""lacks":"d\u00e9lta""#,
             r#""lacks":"delta delta""#,
             r#""lacks":"delta","lacks":"delta""#,
+            r#""lacks":"del.ta""#,
+            r#""lacks":"del_ta""#,
+            r#""lacks":"del/ta""#,
+            r#""lacks":"del,ta""#,
+            r#""lacks":"del:ta""#,
+            r#""lacks":"del=ta""#,
+            r#""lacks":"deLta""#,
+            r#""lacks":"github folder""#,
             long.as_str(),
             many,
         ] {
@@ -2198,6 +2206,11 @@ mod tests {
                 "{written} is no list of plain names, so none is said and the rest stands"
             );
         }
+        assert_eq!(
+            room_with("lacks", r#""lacks":"a-b-""#).and_then(|room| room.lacks),
+            Some(names(&["a-b-"])),
+            "a `-` may end a name as it may sit within one"
+        );
         let most = format!(r#""lacks":"{} b c d e f g 8""#, "a".repeat(24));
         assert_eq!(
             room_with("lacks", &most).and_then(|room| room.lacks.map(|lacks| lacks.len())),
@@ -2239,6 +2252,12 @@ mod tests {
             "del ta",
             "delta\n",
             "delta\u{1b}[31m",
+            "del.ta",
+            "del_ta",
+            "del/ta",
+            "del,ta",
+            "deLta",
+            "folder",
             long.as_str(),
         ] {
             assert_eq!(
@@ -2280,6 +2299,72 @@ mod tests {
             );
             assert_eq!(heard.in_hand, Some(COUNTED), "and its runs in hand stand");
         }
+    }
+
+    #[test]
+    fn no_name_a_room_may_lack_makes_a_key_the_node_lays_itself() {
+        use crate::placement::{LACKS, LACKS_FOLDER};
+        let folder = LACKS_FOLDER
+            .strip_prefix(LACKS)
+            .expect("a key of the family");
+        assert_eq!(
+            lacks_formed(names(&[folder])),
+            None,
+            "a room that says it lacks `{folder}` says none, since `{LACKS_FOLDER}` is \
+             the refusal of a machine without a start's folder"
+        );
+    }
+
+    // Unread, a `lacks` lays no taint, so the room takes sessions as
+    // one whose harness says none of it: a harness that wrote a list,
+    // or `tool_gateway`, would believe it had said so.
+    #[test]
+    fn a_lacks_said_and_not_read_is_told_to_the_log_by_its_shape_alone() {
+        let lines = || -> Vec<String> {
+            (crate::lines::said().into_iter())
+                .filter(|line| line.contains("what a room lacks"))
+                .collect()
+        };
+        for written in [
+            r#""lacks":"tool_gateway""#,
+            r#""lacks":["delta"]"#,
+            r#""lacks":7"#,
+        ] {
+            assert_eq!(
+                room_with("lacks", written).and_then(|room| room.lacks),
+                None
+            );
+        }
+        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let mut told = serde_json::to_value(&room).expect("a room says itself");
+        told["lacks"] = serde_json::json!(["delta", "Git Hub"]);
+        let heard: Room = serde_json::from_value(told).expect("a room still");
+        assert_eq!(heard.lacks, None);
+        let reads = "which this build doesn't read, so none is said and the room takes \
+                     work as one that says none of it";
+        assert_eq!(
+            lines(),
+            [
+                format!("what a room lacks was said as names that aren't plain, {reads}"),
+                format!("what a room lacks was said as a list, {reads}"),
+                format!("what a room lacks was said as a number, {reads}"),
+                format!(
+                    "what a room lacks was heard from another node as names that aren't \
+                     plain, {reads}"
+                ),
+            ],
+            "each way it is unread is said once, and never the words, which are a \
+             session's to write"
+        );
+        for fine in [r#""lacks":"""#, r#""lacks":"delta""#, r#""lacks":null"#] {
+            let _ = room_with("lacks", fine);
+        }
+        let _ = said(&counting(KEPT_AT).to_string().into_bytes(), KEPT_AT + 30);
+        assert_eq!(
+            lines().len(),
+            4,
+            "what reads, and a record that says none, tell nothing"
+        );
     }
 
     #[test]

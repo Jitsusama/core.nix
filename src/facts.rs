@@ -4259,10 +4259,41 @@ mod tests {
             measure("osprey-linux", &sources).room,
             Some(Room {
                 lacks: None,
-                ..hosts
+                ..hosts.clone()
             }),
             "its room is its host's, and what a session on the host would lack stays \
              the host's to say: a session within is fed by the machine within"
+        );
+        // Its own queue's record is where its own harness says what a
+        // session within would lack, which no word of its host's says.
+        let queue = home.path().join("queue.json");
+        std::fs::write(
+            &queue,
+            serde_json::json!({
+                "v": 1,
+                "at": "2026-11-26T07:30:00.000Z",
+                "heartbeat": jiff::Timestamp::now().as_second(),
+                "machine": {"cores": 16, "availableGib": 23.5,
+                    "pressure": {"cpu": 4.0, "memory": 0.0, "io": 0.0}, "vms": 0},
+                "room": {"vms": 1, "builds": 8, "lacks": "tool-gateway"},
+                "quiet": null,
+                "jobs": []
+            })
+            .to_string(),
+        )
+        .expect("kept");
+        let sources = Sources {
+            queue: Some(queue),
+            ..sources
+        };
+        assert_eq!(
+            measure("osprey-linux", &sources).room,
+            Some(Room {
+                lacks: Some(vec!["tool-gateway".to_owned()]),
+                ..hosts
+            }),
+            "and what a session within would lack is its own record's to say, beside \
+             its host's room"
         );
     }
 
