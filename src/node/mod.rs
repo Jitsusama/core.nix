@@ -19819,6 +19819,8 @@ mod tests {
     // And a start another machine's node answered as started.
     mod far;
     mod from_demand;
+    // And a machine that holds this one off for a while.
+    mod held_off;
     // Kept apart for the same reason: a machine that keeps which one
     // made it.
     mod makers;

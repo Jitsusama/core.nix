@@ -1075,6 +1075,35 @@ mod tests {
         );
     }
 
+    // A room that held its home off for a proof read out of reach there
+    // for the whole hold: nothing took the far end's own word of it from
+    // its way in's output, where it was said at every dial.
+    #[tokio::test]
+    async fn a_far_end_says_it_holds_this_machine_off_apart_from_the_rest() {
+        let held = "mycelium: skiff is held off until 2026-12-05T20:25:03Z by a word said on \
+                    wren (mycelium hold-off)";
+        let alone = format!("linking wren\n{held}\n");
+        assert_eq!(
+            turned_away(alone.as_bytes(), from()).await,
+            Some(Said::HeldOff(held.to_owned())),
+            "a far end's own word that it holds this machine off is taken as that"
+        );
+        let stopped = format!("{held}\nmycelium-stopped: wren-1 is TERMINATED\n");
+        assert_eq!(
+            turned_away(stopped.as_bytes(), from()).await,
+            Some(Said::Stopped(
+                "mycelium-stopped: wren-1 is TERMINATED".to_owned()
+            )),
+            "a provider's word that its machine is stopped is said over a hold"
+        );
+        let quoted = format!("a session said: {held}\n");
+        assert_eq!(
+            turned_away(quoted.as_bytes(), from()).await,
+            None,
+            "a line that only quotes the words isn't the far end saying them"
+        );
+    }
+
     #[test]
     fn a_refusal_is_remembered_for_the_words_that_dialled_it_until_forgotten() {
         let dir = tempfile::tempdir().expect("a temporary folder");

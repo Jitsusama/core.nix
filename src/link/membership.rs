@@ -566,6 +566,51 @@ mod tests {
         }
     }
 
+    // The machine held off reads the words it was refused by, so what
+    // makes them and what reads them are shown against each other.
+    #[test]
+    fn the_words_a_hold_refuses_by_say_until_when_to_the_machine_held_off() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let holds = || HeldOff(dir.path().to_owned());
+        let now = Timestamp::now();
+        holds().hold("skiff", 10, now).expect("skiff is held off");
+        let until = holds().until("skiff", now).expect("the hold stands");
+        let said = Holding::new(realm("work", "wren"), holds())
+            .admit(&realm("work", "skiff").hello())
+            .expect_err("skiff is refused while it is held off");
+        assert_eq!(
+            held_off_until(&said, "skiff", "wren", now),
+            Some(until),
+            "the words say until when skiff is held off: {said}"
+        );
+        assert_eq!(
+            held_off_until(&said, "tern", "wren", now),
+            None,
+            "a hold of another machine holds nothing of this one"
+        );
+        assert_eq!(
+            held_off_until(&said, "skiff", "tern", now),
+            None,
+            "nor does a word said on another machine than the one that refused"
+        );
+        assert_eq!(
+            held_off_until(&said, "skiff", "wren", until),
+            None,
+            "a time that has come holds nothing"
+        );
+        let early = now - SignedDuration::from_mins(i64::from(HELD_OFF_MOST) + 1);
+        assert_eq!(
+            held_off_until(&said, "skiff", "wren", early),
+            None,
+            "nor does one further off than a hold can be set"
+        );
+        assert_eq!(
+            held_off_until("skiff speaks another version", "skiff", "wren", now),
+            None,
+            "nor any other refusal"
+        );
+    }
+
     #[test]
     fn a_machine_of_the_same_realm_is_admitted() {
         let skiff = realm("work", "skiff");
