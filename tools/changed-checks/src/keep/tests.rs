@@ -35,17 +35,16 @@ fn runs(pid: &str) -> bool {
         .is_ok_and(|told| told.success())
 }
 
-/// Whether `pid` has ended. Linux tells a zombie apart at once.
-#[cfg(target_os = "linux")]
+/// Whether `pid` has ended, given a while to. The aside's group is
+/// killed and only the aside itself waited for, so what it started may
+/// still show as running for a moment after the next keep begins, and
+/// for longer on a loaded machine: on 7 December a look made at once
+/// failed a gate's whole run on a room building 470 checks and three
+/// VM tests beside it. On a Mac kill can't tell a zombie from a live
+/// process, so the while is also launchd's to reap what the aside
+/// left. 30 s is far past either, and is waited out only by a failure.
 fn ended(pid: &str) -> bool {
-    !runs(pid)
-}
-
-/// Whether `pid` has ended. kill can't tell a zombie from a live
-/// process, so launchd is given 5 s to reap what the aside left.
-#[cfg(not(target_os = "linux"))]
-fn ended(pid: &str) -> bool {
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = Instant::now() + Duration::from_secs(30);
     while runs(pid) {
         if Instant::now() > deadline {
             return false;
