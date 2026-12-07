@@ -114,6 +114,41 @@ struct Written {
     budgets: BTreeMap<String, Budget>,
 }
 
+impl Written {
+    /// Which of its lends is `machine`'s: of those whose prefix starts
+    /// its name, the one whose prefix is longest, so a lend naming one
+    /// machine whole stands beside the lend its provider's machines
+    /// share. Two that start one name differ only in length, so the
+    /// longest is its own unless more than one lend says it.
+    fn names(&self, machine: &str) -> Named<'_> {
+        let naming = || {
+            self.vms
+                .iter()
+                .filter(|vm| machine.starts_with(vm.prefix.as_str()))
+        };
+        let Some(longest) = naming().map(|vm| vm.prefix.len()).max() else {
+            return Named::ByNone;
+        };
+        let mut longest = naming().filter(|vm| vm.prefix.len() == longest);
+        match (longest.next(), longest.count()) {
+            (Some(vm), 0) => Named::By(vm),
+            (_, more) => Named::BySeveral(more + 1),
+        }
+    }
+}
+
+/// Which lend of a file is one machine's ([`Written::names`]).
+#[derive(Debug)]
+enum Named<'a> {
+    /// No lend's prefix starts its name.
+    ByNone,
+    /// The one lend whose prefix is the longest that starts its name.
+    By(&'a Vm),
+    /// How many lends say the longest prefix that starts its name,
+    /// where more than one does, so none of them is its own.
+    BySeveral(usize),
+}
+
 /// The machines one lend is for.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -215,7 +250,8 @@ pub enum Cut {
 /// Why a machine this one lends to isn't handed its budget now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unhanded {
-    /// The lend file can't be read, or names two lends for the machine,
+    /// The lend file can't be read, or says twice the longest prefix
+    /// that starts the machine's name, so neither lend is its own,
     /// so it says nothing of whether the machine is handed one: what was
     /// handed stands until it lapses, so a bad edit here never stops every
     /// room's model calls at once.
@@ -1074,7 +1110,8 @@ impl Lender {
     ///
     /// # Errors
     ///
-    /// When the file can't be read, names two lends for `machine`, or
+    /// When the file can't be read, says the longest prefix that starts
+    /// `machine`'s name twice, or
     /// the budget it hands is missing or its key can't be had, or the
     /// spend-watch budget it names isn't let be spent here, being silent
     /// or past an allowance, so what was handed is taken back.
@@ -1115,21 +1152,18 @@ impl Lender {
             return Some(why);
         }
         let written: Written = serde_json::from_value(raw(file, declarers).ok()?).ok()?;
-        let mut matching = written
-            .vms
-            .iter()
-            .filter(|vm| machine.starts_with(vm.prefix.as_str()));
-        match (matching.next(), matching.next()) {
-            (None, _) => Some(format!("{LENDS_NOTHING_TO}{machine}")),
-            (Some(vm), None) if vm.hands.is_none() => Some(format!(
+        match written.names(machine) {
+            Named::ByNone => Some(format!("{LENDS_NOTHING_TO}{machine}")),
+            Named::By(vm) if vm.hands.is_none() => Some(format!(
                 "its lend here names no budget to hand it, so {machine} borrows each here"
             )),
-            _ => None,
+            Named::By(_) | Named::BySeveral(_) => None,
         }
     }
 
     /// Whether `machine` is fed what this machine feeds, beside its hand:
-    /// only while the lend file reads and names one lend for it, and it
+    /// only while the lend file reads and one lend in it is the machine's,
+    /// the longest prefix that starts its name being said once, and it
     /// isn't cut off here, so a cut stops its tokens as it stops its
     /// model calls, and a machine the file doesn't lend to is fed nothing.
     #[must_use]
@@ -1145,12 +1179,7 @@ impl Lender {
         }) else {
             return false;
         };
-        written
-            .vms
-            .iter()
-            .filter(|vm| machine.starts_with(vm.prefix.as_str()))
-            .count()
-            == 1
+        matches!(written.names(machine), Named::By(_))
     }
 
     /// The key command and the lend [`Self::handing`] hands `machine`,
@@ -1168,16 +1197,13 @@ impl Lender {
         let raw = raw(file, declarers).map_err(Unhanded::Unread)?;
         let written: Written = serde_json::from_value(raw.clone())
             .map_err(|error| Unhanded::Unread(unparsed(&error)))?;
-        let mut matching = written
-            .vms
-            .iter()
-            .filter(|vm| machine.starts_with(vm.prefix.as_str()));
         // A lend that reads and names no lend for the machine hands it
-        // nothing; one naming two can't say which, so it says why.
-        let vm = match (matching.next(), matching.next()) {
-            (None, _) => return Ok(None),
-            (Some(vm), None) => vm,
-            (Some(_), Some(_)) => {
+        // nothing; one whose longest prefix for it is said by two can't
+        // say which, so it says why.
+        let vm = match written.names(machine) {
+            Named::ByNone => return Ok(None),
+            Named::By(vm) => vm,
+            Named::BySeveral(_) => {
                 return Err(Unhanded::Unread(format!("two lends here name {machine}")));
             }
         };
@@ -1537,7 +1563,8 @@ const CUTS_UNREAD: &str = "this machine's lend cuts can't be read, so it lends n
 /// its name.
 const LENDS_NOTHING_TO: &str = "this machine lends nothing to ";
 
-/// How the words a machine more than one lend names is refused with
+/// How the words a machine whose longest prefix more than one lend
+/// says ([`Written::names`]) is refused with
 /// end.
 const LENT_BY_NONE: &str = ", so it is lent by none";
 
@@ -2200,24 +2227,15 @@ fn allowed(
     if let Some(why) = lender.cut_off_why(machine) {
         return Err(refused(403, why));
     }
-    let mut matching = written
-        .vms
-        .iter()
-        .filter(|vm| machine.starts_with(vm.prefix.as_str()));
-    let (Some(vm), None) = (matching.next(), matching.next()) else {
-        let named = written
-            .vms
-            .iter()
-            .filter(|vm| machine.starts_with(vm.prefix.as_str()))
-            .count();
-        return Err(refused(
-            403,
-            if named == 0 {
-                format!("{LENDS_NOTHING_TO}{machine}")
-            } else {
-                format!("{machine} is named by {named} lends{LENT_BY_NONE}")
-            },
-        ));
+    let vm = match written.names(machine) {
+        Named::By(vm) => vm,
+        Named::ByNone => return Err(refused(403, format!("{LENDS_NOTHING_TO}{machine}"))),
+        Named::BySeveral(named) => {
+            return Err(refused(
+                403,
+                format!("{machine} is named by {named} lends{LENT_BY_NONE}"),
+            ));
+        }
     };
     let named = match lend.budget.as_deref() {
         None => vm.budget.clone(),

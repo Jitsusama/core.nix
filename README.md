@@ -139,10 +139,9 @@ The harness mesh's messages and presence, carried between machines:
   doesn't hold it, why; and, with no verdict, each machine that
   doesn't say its figures and what it lacks. In that sentence alone,
   a name that couldn't be a machine's, or that holds no letter or
-  digit, is said in quotes and cut short past 64 characters. A
-  reading the watch can't tell the time of it counts for none, and
-  the sentence says so. A reading that weighs none says nothing of
-  it.
+  digit, is said in quotes as it was given, in plain ASCII with any
+  other character as its escape, and cut short past 64 characters
+  drawn. A reading that weighs none says nothing of it.
   `-o json` prints the same as one JSON line, what the machines that
   cost money carry as its `paid`, and whether they could carry it on
   one fewer as its `pack`. That weighs those that cost money and take

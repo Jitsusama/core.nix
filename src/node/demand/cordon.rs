@@ -44,7 +44,7 @@ pub const STANDS_FOR: jiff::SignedDuration = jiff::SignedDuration::from_mins(5);
 pub const AHEAD_BY_MOST: jiff::SignedDuration = jiff::SignedDuration::from_secs(30);
 
 /// The most bytes a machine's name holds in a cordon file.
-const MOST_NAME_BYTES: usize = 64;
+pub const MOST_NAME_BYTES: usize = 64;
 
 /// Whether `name` could be a machine's: letters, digits, dashes, dots
 /// and underscores, up to [`MOST_NAME_BYTES`] of them. The name is

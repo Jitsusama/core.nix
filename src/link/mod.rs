@@ -4439,6 +4439,36 @@ impl Handover {
     }
 }
 
+/// Why an arrival a room beside asked starts nothing here.
+#[derive(Debug)]
+struct Unlet {
+    /// What the asking room is told.
+    told: String,
+    /// What this machine's log keeps besides: what this machine holds
+    /// of the quest, or couldn't read. The asking room isn't told it,
+    /// so its answer reads the same whatever is held here, as what
+    /// a room beside is answered of a quest does
+    /// ([`hyphae::reaches_beside`]).
+    kept: Option<String>,
+}
+
+impl From<String> for Unlet {
+    fn from(told: String) -> Self {
+        Self { told, kept: None }
+    }
+}
+
+/// Why a seat's own arrival isn't let.
+#[derive(Debug)]
+enum Unseated {
+    /// By what the arrival says of itself, which its asker said and
+    /// so may be told.
+    Said(String),
+    /// By what this machine keeps or couldn't read, which goes to its
+    /// log alone.
+    Kept(String),
+}
+
 /// Keeps what still waits where the link's run is dropped before it
 /// could leave: a node ends a link itself so, as when its machine's
 /// line leaves the links file, and the link, dropped where it stood,
@@ -8524,7 +8554,8 @@ impl<S: Store> End<S> {
     fn answer_arrival(&self, ask: u64, start: Start) {
         let (room, here) = (&self.other, &self.here);
         let let_by = if self.hears_a_proven_sibling() {
-            crate::carry::sibling_arrival(&start, room, here).and_then(|asked| {
+            let asked = crate::carry::sibling_arrival(&start, room, here).map_err(Unlet::from);
+            asked.and_then(|asked| {
                 // Read only for a proven room's whole arrival, so one
                 // refused sooner costs no read of what was told.
                 let shares = self.exchange.as_ref().map(Exchange::places);
@@ -8547,11 +8578,18 @@ impl<S: Store> End<S> {
                          made this machine"
                     ),
                     Err(untold) if self.said.seats => {
-                        let seats = self.let_as_a_seats_own(places, &start, &asked);
-                        let word = seats.map_err(|why| format!("{untold}, and {why}"))?;
-                        format!("{word}; {untold}")
+                        match self.let_as_a_seats_own(places, &start, &asked) {
+                            Ok(word) => format!("{word}; {untold}"),
+                            Err(Unseated::Said(why)) => {
+                                return Err(format!("{untold}, and {why}").into());
+                            }
+                            Err(Unseated::Kept(why)) => {
+                                let kept = Some(why);
+                                return Err(Unlet { told: untold, kept });
+                            }
+                        }
                     }
-                    Err(untold) => return Err(untold),
+                    Err(untold) => return Err(untold.into()),
                 };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
                 let marked = places.take_for_a_carry(room, quest);
@@ -8564,18 +8602,19 @@ impl<S: Store> End<S> {
                 Ok(format!("the arrival of {session} in {quest}, {word}"))
             })
         } else {
-            Err(format!(
+            Err(Unlet::from(format!(
                 "nothing proved it is {room}, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file"
-            ))
+            )))
         };
         match let_by {
             Ok(arrival) => {
                 said!("carry: let {room}, a sibling room, ask {arrival}");
                 self.hand_on(ask, start);
             }
-            Err(why) => {
-                said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
+            Err(Unlet { told: why, kept }) => {
+                let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
+                said!("carry: refused an arrival {room}, a sibling room, asked: {why}{besides}");
                 // Only to an end that reads the words: nothing was
                 // handed to this machine's node, so nothing started.
                 let opens = if self.said.seats {
@@ -8635,39 +8674,44 @@ impl<S: Store> End<S> {
     /// the quest itself, as a sibling's read of one holds it to
     /// ([`hyphae::reaches_beside`]): that word is kept for a quest
     /// this machine only reaches too, holding none of it, and one a
-    /// person stopped here starts no seat either. Why the record
-    /// couldn't be read goes to the log alone.
+    /// person stopped here, one kept only as the quest above another
+    /// or one whose ledger can't be read starts no seat either.
+    ///
+    /// What the arrival says too little of is told its asker
+    /// ([`Unseated::Said`]). What this machine keeps, or couldn't
+    /// read, goes to its log alone ([`Unseated::Kept`]): told, it
+    /// would say to a room beside which quests this machine holds
+    /// and which its maker gave that room.
     fn let_as_a_seats_own(
         &self,
         places: &Places,
         start: &Start,
         asked: &crate::carry::SiblingArrival<'_>,
-    ) -> Result<String, String> {
+    ) -> Result<String, Unseated> {
         let (room, here) = (&self.other, &self.here);
-        let cell = crate::carry::seats_own_arrival(start, asked)?;
+        let cell = crate::carry::seats_own_arrival(start, asked).map_err(Unseated::Said)?;
         let quest = asked.arrives.quest;
-        let ledgers = places.ledgers();
-        match places.sibling_given(room, quest) {
-            Ok(true) if ledgers.unshared(quest) || !ledgers.shares(quest) => Err(format!(
-                "{here} shares none of {quest} itself, so it starts no seat of it"
-            )),
-            Ok(true) => Ok(format!(
-                "its seat's own, which it says {cell} ordered, on the word of the machine \
-                 that made this one that {room} was given that quest"
-            )),
-            Ok(false) => Err(format!(
+        let given = places.sibling_given(room, quest).map_err(|error| {
+            Unseated::Kept(format!(
+                "what the machine that made {here} said {room} was given can't be read: {error}"
+            ))
+        })?;
+        if !given {
+            return Err(Unseated::Kept(format!(
                 "{here} keeps no word of the machine that made it that {room} was given {quest}"
-            )),
-            Err(error) => {
-                said!(
-                    "carry: what the machine that made {here} said {room} was given can't \
-                     be read: {error}"
-                );
-                Err(format!(
-                    "{here} can't read what the machine that made it said {room} was given"
-                ))
-            }
+            )));
         }
+        let shared = hyphae::shared_in_its_own_right(&places.ledgers(), quest)
+            .map_err(|error| Unseated::Kept(format!("{quest}'s ledger can't be read: {error}")))?;
+        if !shared {
+            return Err(Unseated::Kept(format!(
+                "{here} shares none of {quest} itself, so it starts no seat of it"
+            )));
+        }
+        Ok(format!(
+            "its seat's own, which it says {cell} ordered, on the word of the machine that \
+             made this one that {room} was given that quest"
+        ))
     }
 
     /// Answers the one start a worker may ask, a gate or a lend this
@@ -41254,6 +41298,14 @@ mod tests {
         Shares,
         /// It shared the quest, and a person stopped that here.
         Stopped,
+        /// It shares the quest, and the mark of a person's stop stands
+        /// beside its ledger, as a stop cut short leaves the two.
+        Marked,
+        /// It keeps the quest only as the one above another, for its
+        /// README alone.
+        Above,
+        /// What holds no ledger stands where its ledger would.
+        Spoilt,
     }
 
     /// Whether skiff took [`CARRIED`] back from tern.
@@ -41339,14 +41391,25 @@ mod tests {
         if seats.unmarkable {
             std::fs::create_dir_all(terns.join(CARRIED).join("carry")).expect("a folder");
         }
-        if !matches!(seats.own, Own::Reaches) {
+        let ledgers = shares.state.join("shared");
+        if !matches!(seats.own, Own::Reaches | Own::Spoilt) {
             std::fs::create_dir_all(&shares.state).expect("its state");
-            (shares.ledgers().hold(CARRIED).expect("its ledger held"))
-                .keep()
-                .expect("the quest shared");
+            let mut held = shares.ledgers().hold(CARRIED).expect("its ledger held");
+            held.ledger.above = matches!(seats.own, Own::Above);
+            held.keep().expect("the quest shared");
         }
-        if matches!(seats.own, Own::Stopped) {
-            (shares.ledgers().stop(CARRIED)).expect("stopped by a person");
+        match seats.own {
+            Own::Stopped => (shares.ledgers().stop(CARRIED)).expect("stopped by a person"),
+            Own::Marked => {
+                let mark = ledgers.join(format!("{CARRIED}.unshared"));
+                std::fs::write(mark, "").expect("the mark of a stop written");
+            }
+            Own::Spoilt => {
+                std::fs::create_dir_all(&ledgers).expect("its ledgers' folder");
+                let ledger = ledgers.join(format!("{CARRIED}.json"));
+                std::fs::write(ledger, "no ledger").expect("what holds no ledger written");
+            }
+            Own::Reaches | Own::Shares | Own::Above => {}
         }
         if seats.took == Took::Back {
             let marked = shares.take_for_a_carry("tern", CARRIED);
@@ -41997,13 +42060,13 @@ mod tests {
             given: &[],
             ..Seats::GIVEN
         };
-        let ungiven = format!(
-            "{UNTOLD}, and skiff keeps no word of the machine that made it that tern was \
-             given QEST-20261124-SKIFF1"
-        );
-        let unread = format!(
-            "{UNTOLD}, and skiff can't read what the machine that made it said tern was given"
-        );
+        // What skiff keeps is its log's alone: tern is told the same
+        // whether it was given the quest, given another or the word
+        // couldn't be read (council 000076, 7 December 2026).
+        let ungiven = "skiff keeps no word of the machine that made it that tern was given \
+                       QEST-20261124-SKIFF1";
+        let unread = "what the machine that made skiff said tern was given can't be read: \
+                      siblings/tern: is a link, where the record keeps a folder";
         let another = Seats {
             given: &["QEST-20261124-OTHER1"],
             ..said
@@ -42014,14 +42077,21 @@ mod tests {
             unread: true,
             ..Seats::GIVEN
         };
-        for (made, by, seats, why) in [
-            (MadeBy::Kept("kestrel"), keyed, said, ungiven.as_str()),
-            (MadeBy::Kept("kestrel"), keyed, another, ungiven.as_str()),
+        for (made, by, seats, told, kept) in [
+            (MadeBy::Kept("kestrel"), keyed, said, UNTOLD, Some(ungiven)),
+            (
+                MadeBy::Kept("kestrel"),
+                keyed,
+                another,
+                UNTOLD,
+                Some(ungiven),
+            ),
             (
                 MadeBy::Unkept,
                 keyed,
                 Seats::GIVEN,
                 "skiff keeps no end as the one that made it",
+                None,
             ),
             (
                 MadeBy::Kept("kestrel"),
@@ -42029,29 +42099,33 @@ mod tests {
                 Seats::GIVEN,
                 "nothing proved it is tern, neither the key this link came in by nor this \
                  node's dial of a line of its SSH file",
+                None,
             ),
-            (MadeBy::Kept("kestrel"), keyed, linked, unread.as_str()),
+            (MadeBy::Kept("kestrel"), keyed, linked, UNTOLD, Some(unread)),
         ] {
+            let before = crate::lines::said().len();
             let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
             let (answers, handed, marked) =
                 arrivals_asked_seated(made, true, &[], by, (asked, seats)).await;
             assert_eq!(
                 answers,
-                vec![nothing_started(why)],
-                "refused by what skiff keeps: {seats:?}"
+                vec![nothing_started(told)],
+                "refused by what skiff keeps, which tern isn't told: {seats:?}"
             );
             assert!(
                 handed.is_empty() && !marked,
                 "and nothing is started or marked: {handed:?}"
             );
+            let besides = kept.map(|kept| format!(", and {kept}")).unwrap_or_default();
+            let refused =
+                format!("carry: refused an arrival tern, a sibling room, asked: {told}{besides}");
+            let said = crate::lines::said();
+            assert!(
+                said[before..].contains(&refused),
+                "what skiff keeps goes to its log alone: {:?}",
+                &said[before..]
+            );
         }
-        let said = crate::lines::said();
-        let cause = "carry: what the machine that made skiff said tern was given can't be \
-                     read: siblings/tern: is a link, where the record keeps a folder";
-        assert!(
-            said.iter().any(|line| line == cause),
-            "why it couldn't be read goes to the log alone: {said:?}"
-        );
     }
 
     // The council after this change, 7 December 2026 (000075): the
@@ -42060,7 +42134,6 @@ mod tests {
     // room its maker never gave the quest.
     #[tokio::test]
     async fn a_seats_own_arrival_of_a_quest_skiff_shares_none_of_is_refused_as_nothing_started() {
-        let keyed = (Proof::Key, false);
         let reaches = Seats {
             own: Own::Reaches,
             ..Seats::GIVEN
@@ -42069,26 +42142,62 @@ mod tests {
             own: Own::Stopped,
             ..Seats::GIVEN
         };
-        let why = format!(
-            "{UNTOLD}, and skiff shares none of QEST-20261124-SKIFF1 itself, so it starts \
-             no seat of it"
-        );
         for seats in [reaches, stopped] {
-            let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
-            let made = MadeBy::Kept("kestrel");
-            let (answers, handed, marked) =
-                arrivals_asked_seated(made, true, &[], keyed, (asked, seats)).await;
-            assert_eq!(
-                answers,
-                vec![nothing_started(&why)],
-                "its maker's word that tern was given the quest starts none where skiff \
-                 shares none of it: {seats:?}"
-            );
-            assert!(
-                handed.is_empty() && !marked,
-                "and nothing is started or marked: {handed:?}"
-            );
+            starts_no_seat_untold(seats, SHARES_NONE).await;
         }
+    }
+
+    /// What skiff's log keeps of a seat's own arrival of a quest it
+    /// shares none of in its own right.
+    const SHARES_NONE: &str =
+        "skiff shares none of QEST-20261124-SKIFF1 itself, so it starts no seat of it";
+
+    /// Has tern, given the quest by skiff's maker, ask skiff a seat's
+    /// own arrival where skiff keeps of the quest what `seats` says,
+    /// and holds that none starts, that tern is told only that no
+    /// carry was told for it, and that skiff's log keeps why besides,
+    /// opening with `kept`.
+    async fn starts_no_seat_untold(seats: Seats<'_>, kept: &str) {
+        let before = crate::lines::said().len();
+        let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+        let made = MadeBy::Kept("kestrel");
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made, true, &[], (Proof::Key, false), (asked, seats)).await;
+        assert_eq!(
+            answers,
+            vec![nothing_started(UNTOLD)],
+            "its maker's word that tern was given the quest starts none where skiff \
+             shares none of it in its own right, and tern isn't told which: {seats:?}"
+        );
+        assert!(
+            handed.is_empty() && !marked,
+            "and nothing is started or marked: {handed:?}"
+        );
+        let refused =
+            format!("carry: refused an arrival tern, a sibling room, asked: {UNTOLD}, and {kept}");
+        let said = crate::lines::said();
+        assert!(
+            said[before..].iter().any(|line| line.starts_with(&refused)),
+            "what skiff holds of the quest goes to its log alone: {:?}",
+            &said[before..]
+        );
+    }
+
+    // The council after that one, 7 December 2026 (000076): a ledger
+    // kept only as the quest above another, or one that can't be
+    // read, started a seat still, though skiff answers a room beside
+    // nothing of such a quest, and a stop's mark standing beside a
+    // ledger was laid by no case.
+    #[tokio::test]
+    async fn a_seats_own_arrival_of_a_quest_skiff_shares_not_in_its_own_right_starts_no_seat() {
+        let own = |own| Seats {
+            own,
+            ..Seats::GIVEN
+        };
+        starts_no_seat_untold(own(Own::Marked), SHARES_NONE).await;
+        starts_no_seat_untold(own(Own::Above), SHARES_NONE).await;
+        let unread = "QEST-20261124-SKIFF1's ledger can't be read: ";
+        starts_no_seat_untold(own(Own::Spoilt), unread).await;
     }
 
     // A council on this change, 6 December 2026: a carry its maker
@@ -42124,19 +42233,22 @@ mod tests {
             said.contains(&let_in),
             "the log keeps what the told carry missed: {said:?}"
         );
-        // Given nothing, it is refused for both.
+        // Given nothing, it is refused for both: told what the carry
+        // missed, the rest kept to skiff's log.
         let ungiven = Seats {
             given: &[],
             ..Seats::GIVEN
         };
         let (answers, handed, marked) =
             arrivals_asked_seated(made(), true, &told, keyed, (asked(), ungiven)).await;
-        let neither = format!(
-            "{missed}, and skiff keeps no word of the machine that made it that tern was \
-             given QEST-20261124-SKIFF1"
-        );
-        assert_eq!(answers, vec![nothing_started(&neither)]);
+        assert_eq!(answers, vec![nothing_started(missed)]);
         assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
+        let neither = format!(
+            "carry: refused an arrival tern, a sibling room, asked: {missed}, and skiff keeps \
+             no word of the machine that made it that tern was given QEST-20261124-SKIFF1"
+        );
+        let said = crate::lines::said();
+        assert!(said.contains(&neither), "its log keeps both: {said:?}");
         // An end from before the word is held to the hour, as it was.
         let (answers, handed, marked) =
             arrivals_asked_proven(made(), true, &told, keyed, asked()).await;
@@ -42203,6 +42315,22 @@ mod tests {
                      it, as a seat's own arrival does";
         assert_eq!(answers, vec![nothing_started(stale)]);
         assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
+        // Nor is the person's carry held to skiff sharing the quest
+        // already, as a seat's own arrival is: the carry is what
+        // brings it (council 000076).
+        let reaches = Seats {
+            own: Own::Reaches,
+            ..said
+        };
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let asked = vec![arrival("tern", "skiff", "s1")];
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &told, keyed, (asked, reaches)).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
+            "started on its maker's told word where skiff shares none yet: {answers:?}"
+        );
+        assert!(marked, "its quest's handover is marked as taken from tern");
     }
 
     // A council on this change, 6 December 2026: the mark's own

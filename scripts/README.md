@@ -39,7 +39,9 @@ Programs run beside the repository rather than built into the command:
   than fifteen minutes ago, as the tip and the keeper's record are
   dated. Nothing built the join of those heads with what main gained,
   so it names every check to build at main, and `--after` refuses
-  that main until each passed there.
+  that main until each passed there. Asked so, the gate ends 3 where
+  all it refuses is that the pass carries, which checks built at `SHA`
+  answer, and 1 where no build would change its answer.
 - `merge-train.sh`: how a writer merges its own change, the head named
   by its full sha. `make` lays it onto main as a merge commit and pushes
   the tip as `train/<sha>`; `land` moves main to that tip once main's own
@@ -47,9 +49,14 @@ Programs run beside the repository rather than built into the command:
   heads again onto main as it is and asks the gate whether the pass
   kept at the tip carries, as `--remade` says: it lands with no second
   run of the checks, or says which tip to build them at where a head
-  no longer merges cleanly or the pass grew old. Where main moves once
-  more while that tip is judged or pushed, it lays the heads again,
-  three times more at most; landed again, it says main holds them. Run
+  no longer merges cleanly or the pass grew old; where the gate refuses
+  the tip made again for more than its pass, as one raising a list
+  that only shrinks, it says no build would change that. Where main
+  moves once more while that tip is judged or pushed, or under a tip
+  that held main as `land` read it, it lays the heads again, three
+  times more at most; landed again, it says main holds them. A push
+  that fails with main unreadable after it leaves the landing unknown,
+  and `land` says so: land the tip again once the remote answers. Run
   main's copy, as the gate is run. No train waits to fill and nobody's
   go is asked; heads ready in the same minute may be named together
   and ride one tip, on one run of the checks.

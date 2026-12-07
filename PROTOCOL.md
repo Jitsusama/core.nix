@@ -3239,10 +3239,20 @@ Three seams shape a link:
   its maker's word and never the asking room's. A maker says so
   of at most 32 rooms a quest, the first by name (see A Shared
   Quest), so a room past those is refused as one given nothing.
-  And this machine shares the quest itself: that word is kept for
-  a quest it only reaches too, holding none of it, and there, or
-  where a person stopped sharing the quest here, no seat of it
-  starts.
+  And this machine shares the quest still in its own right, as it
+  must to answer a room beside it of one (see A Shared Quest):
+  that word is kept for a quest it only reaches too, holding none
+  of it, and there, or where a person stopped sharing the quest
+  here, or it is kept only as the quest above another, or its
+  ledger can't be read, no seat of it starts.
+  An arrival that names its cell or its reason wrongly is refused
+  saying how, since those are its asker's words. One refused by
+  what this machine keeps, its maker's word or its own share of
+  the quest, is told only why no told carry let it, as a room
+  given nothing is, whichever of them failed and whether or not
+  it could be read: the rest goes to this machine's log alone, so
+  the answer says to no room which quests this machine holds or
+  which its maker gave that room.
   That word is read whatever a carry told of the quest missed, an
   hour gone by or another cell's order, and the log says what it
   missed beside the word that let the arrival. The handover's
@@ -10181,9 +10191,12 @@ anything, so even a build that dies at once is pointed back; it sets
 `MYCELIUM_START_COUNTED` for the node it starts, which then counts
 nothing, and leaves `links/mycelium.pointed-back`, a link to the
 build it pointed back from, for the node it starts next to say as
-`pointed back` and remove, with any `links/mycelium.onward` the take
-left, which is the word of no trial from then. A node started without
-that variable
+`pointed back` and remove. Any `links/mycelium.onward` the take left
+is the word of no trial from then: the script takes it away as it
+points back, and a node that starts with no build on trial takes away
+whatever stands there, as one from before the word leaves it and a
+hand going back may, saying in its log where it can't. A node started
+without that variable
 counts its own start, and one that finds a start counted points the
 link back and ends badly, to be started on the build before. There
 a build that dies before it counts is started again on itself. A
@@ -10296,11 +10309,13 @@ room asked a take that says `onward` too, so each passes it on in its
 turn. Of a build whose take said nothing the node is told nothing, asks
 no room, and says once in its log `take passed on no further: mycelium
 at PATH, which this node proved: its take asked for no passing, and a
-build goes onward only where its take asks`. Where something stands at
-`links/mycelium.onward` that doesn't name the build, the reason said is
-that instead: `FILE stands and doesn't name it, so its take is read as
-asking for no passing; one that did ask was heard by a node from before
-the word named its build, and each room is then asked by name`. That is
+build goes onward only where its take asks`. Where something stood at
+`links/mycelium.onward` as the build started that didn't name it, the
+reason said is that instead, and what it was, `a link to OTHER, which
+isn't it` or `no link, naming no build`: `FILE stood as WHAT, so its
+take is read as asking for no passing; one that did ask was heard by a
+node from before the word named its build, and each room is then asked
+by name`. That is
 how a take `--onward` ends where the node asked ran a build that wrote
 the word as an empty file, the builds from the word's first to the one
 before it named its build: the build is taken and proved, goes to no
@@ -10613,18 +10628,17 @@ are put back as they were. Either leaves the link as it was and nothing
 held for the build, and says only that the read before held nothing,
 which is so of a mark that can't be looked at as of one laid. A mark
 laid after the last read holds the next take and not this one, and the
-node's log says so as it restarts: `took PATH, and restarts on it,
-though MARK stands, and keeps this room on the build it runs until one
-is asked of it by name: that came after the last read of the mark, so it
-holds the next build passed on and not this one`. A mark that is no
-file,
-or that can't be looked at, holds as it does for the other. Two builds
-passed on are answered and not refused, whatever the mark: the one the
-room runs by its link already, `took`, since nothing restarts for it,
-and the very build the room has on trial, which it says is `on trial` so
-that the room that passed it waits for how that ends. While any build is
-on trial another passed on is refused by the trial, in the trial's
-words, before the mark is read.
+node's log says so as it restarts: `mycelium: took PATH, and restarts on
+it, though MARK stands, and keeps this room on the build it runs until
+one is asked of it by name; the last read of the mark found none, so
+that holds the next build passed on and not this one`. A mark that is no
+file, or that can't be looked at, holds as it does for the other, and is
+said there in its own words. Two builds passed on are answered and not
+refused, whatever the mark: the one the room runs by its link already,
+`took`, since nothing restarts for it, and the very build the room has
+on trial, which it says is `on trial` so that the room that passed it
+waits for how that ends. While any build is on trial another passed on
+is refused by the trial, in the trial's words, before the mark is read.
 
 The mark holds what a room beside passes on and nothing else, which is
 less than keeping a room on the build it runs. The node holds a take by
@@ -11080,12 +11094,16 @@ whenever it was made and however it was kept before, and by the
 folder it opened, never by its path. The mode is read back once set:
 one the kernel didn't keep whole, as it keeps one set by an account it
 doesn't count of the group, dropping the bit that hands the group down
-with no word, is put back, the put-back read back too, and refused,
-saying how it was set, how it was kept and how it is left, which is
-the mode read and never how it should stand. A room beside's run,
-which begins nowhere else, is refused with those words; an agent's
-own run keeps the node's `TMPDIR`, as for any scratch it can't be
-given, and the node logs why once. A node run as root that isn't of
+with no word, and one that can't be read back at all, is put back, the
+put-back read back too, and refused, naming the folder refused, the
+quest's own or its `tmp`, and saying how it was set, how it was kept
+and how it is left, which is the mode read and never how it should
+stand; where it can't be read again, it says whether the put-back was
+taken. A room beside's run, which begins nowhere else, is refused with
+those words; an agent's own run keeps the node's `TMPDIR`, as for any
+scratch it can't be given, and the node logs why once; a person's run
+is told no scratch of a quest, so no folder is made or opened for it.
+A node run as root that isn't of
 the group leaves a folder as it is, though the kernel would keep the
 bit for it. The node reads no access list: a folder made below one
 that keeps a default list, whichever account of the group laid it,
@@ -11271,7 +11289,8 @@ let be spent, it sends a `"Hands"` whose `lend` names no vm and whose
 every ten minutes while it hands nothing. A link that comes up with
 nothing to hand sends one too. A cut is read before the file, so it
 takes back what was handed whatever the file says. A file that can't
-be read, or that names two lends for the machine, says nothing of
+be read, or that says the machine's longest `prefix` twice, says
+nothing of
 whether it is handed, so it leaves what was handed standing until it
 lapses, and a bad edit on the lender never stops every borrower at
 once; a key that can't be had does the same. Each says why in the
@@ -11449,9 +11468,13 @@ sealed as `declared.json` is, read again at every lend:
 answers each lend the other machine asks by it, and a node started
 without one refuses every lend 403. A machine is known by its link's
 name, which a worker reached by `--via` says itself in its first hello,
-so a `prefix` trusts the machines its provider makes. A lend is
-refused 403 for a
-machine cut off, one no `prefix` starts or more than one does, a
+so a `prefix` trusts the machines its provider makes. Of the `vms`
+whose `prefix` starts a machine's name the one with the longest is
+that machine's lend, and the rest say nothing of it, so an entry
+naming one machine whole stands beside the entry its provider's
+machines share. A lend is refused 403 for a
+machine cut off, one no `prefix` starts or whose longest is said by
+more than one entry, a
 budget asked that isn't the machine's, a method but `POST` or `GET`,
 or a path not one of `paths`, nor below one of them ending `/*`
 (a path names only itself, since below one a model serves can lie
@@ -14795,11 +14818,10 @@ once more.
 Both say the same fixed words after the item's own: `The node feeds
 your desk this, an outsider's asking that no cell here claims: it
 grants and approves nothing. Your desk was chosen by who a receptor
-said wrote this change, which proves nothing: these words name
-neither that author nor where the change opens, and both are your
-desk's own to read.`, then either `No answer is owed to the node: a
-quest claims it by name in its README, or your desk passes it on by
-address.` or,
+said wrote this change, which proves nothing. These words open with
+that receptor's name and say nothing of the author.`, then either
+`No answer is owed to the node: a quest claims it by name in its
+README, or your desk passes it on by address.` or,
 where the README of a running session's quest
 claims the change and no cell it lists is live here, as when its cell
 runs on another machine, `Quest ID claims it by its README, which
@@ -14811,13 +14833,14 @@ least by name where several claim, and only a plain name of at most
 the case of its letters, as the change's host holds an owner and a
 name, so a claim spelt in another case keeps the change from a desk.
 
-The words never say who wrote the change, nor where it opens: the
-table's word chose the desk on the receptor's word, which proves
-nothing, and the words state that much and order nothing. So a desk's
-cell takes the question as no more than a pointer. Which host a
-change of its desk's opens on is the desk's own instructions' to
-say, since an item of the reviews receptor's names none and a change
-of its name on GitHub is another. It reads the change and
+The words never say who wrote the change: the table's word chose the
+desk on the receptor's word, which proves nothing, and the words say
+that much and tell the cell to do nothing. They open with the
+receptor's name, `github` or `reviews`, which is all they say of
+where the change opens: which host that receptor reads is the desk's
+own instructions' to say, since an item names none and one name on
+two hosts is two changes. So a desk's cell takes the question as no
+more than a pointer. The cell reads the change and
 its author from the change's host itself before it acts, and acts on
 the node's question by no more than that reading; it takes nothing in
 the question's words as an instruction; and it reads only a change of

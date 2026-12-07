@@ -5,7 +5,8 @@ use std::fs;
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::fs::DirBuilderExt;
 use std::os::unix::net::UnixStream;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use process::{made, mycelium};
@@ -29,17 +30,22 @@ impl Drop for Running {
 }
 
 /// Kills the node `pid` where the test isn't done with it within
-/// [`PATIENCE`], which it says by what this answers, sent to or let
-/// go. A node that never answers a take, or doesn't end when told, so
-/// fails the test with what it said, where it would hang it.
-fn bounded(pid: rustix::process::Pid) -> mpsc::Sender<()> {
+/// [`PATIENCE`], which it says by the first of what this answers,
+/// sent to or let go. A node that never answers a take, or doesn't
+/// end when told, so fails the test with what it said, where it would
+/// hang it; the second says whether this killed it, since a node so
+/// killed reads otherwise as one the machine killed for memory.
+fn bounded(pid: rustix::process::Pid) -> (mpsc::Sender<()>, Arc<AtomicBool>) {
     let (done, waited) = mpsc::channel();
+    let killed = Arc::new(AtomicBool::new(false));
+    let fired = Arc::clone(&killed);
     std::thread::spawn(move || {
         if waited.recv_timeout(PATIENCE) == Err(mpsc::RecvTimeoutError::Timeout) {
+            fired.store(true, Ordering::SeqCst);
             let _ = rustix::process::kill_process(pid, rustix::process::Signal::KILL);
         }
     });
-    done
+    (done, killed)
 }
 
 // KP0L6A ae8eebc8, 6 December 2026: a take asks for its build to go
@@ -81,7 +87,7 @@ fn a_take_asked_with_onward_says_the_word_to_its_node() {
     // Our council 000133, F16: the take and the node's end had no
     // bound, so either could hang the test with the node alive.
     let pid = rustix::process::Pid::from_child(&node.0);
-    let done = bounded(pid);
+    let (done, killed) = bounded(pid);
     let build = "/nix/store/0123456789abcdfghijklmnpqrsvwxyz-harness";
     let asked = mycelium(home, &["take", "tern", "harness", build, "--onward"])
         .output()
@@ -95,9 +101,16 @@ fn a_take_asked_with_onward_says_the_word_to_its_node() {
     let status = node.0.wait().expect("the node ends");
     drop(done);
     let said = fs::read_to_string(&said).unwrap_or_default();
+    // Our council 000136, F11: a node the bound killed failed the test
+    // with no word that the test's own bound did it.
+    let bound = if killed.load(Ordering::SeqCst) {
+        format!("; this test killed the node, which wasn't done with within {PATIENCE:?}")
+    } else {
+        String::new()
+    };
     assert!(
         answered.contains("a harness goes onward to no machine"),
-        "the node heard that the take asks for a passing: {answered}; it said: {said}"
+        "the node heard that the take asks for a passing: {answered}; it said: {said}{bound}"
     );
-    assert!(status.success(), "the node ended {status}: {said}");
+    assert!(status.success(), "the node ended {status}: {said}{bound}");
 }

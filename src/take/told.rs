@@ -170,12 +170,14 @@ pub fn handed((other, here): (&str, &str), take: &Take, refused: Option<&str>) -
 /// and `stays` says the mark holds all the same
 /// ([`super::passed::stays`]). There is a last read of the mark, and
 /// whoever laid it after that read reads here that it came too late,
-/// where the line alone would read as a mark passed over.
+/// where the line alone would read as a mark passed over. It says
+/// what that read found, and not when the mark came: one that can't
+/// be looked at now holds too, and may be no mark laid at all.
 #[must_use]
 pub fn restarts(take: &Take, stays: Option<String>) -> String {
     let late = stays.map_or_else(String::new, |stays| {
         format!(
-            ", though {stays}: that came after the last read of the mark, so it holds the \
+            ", though {stays}; the last read of the mark found none, so that holds the \
              next build passed on and not this one"
         )
     });
