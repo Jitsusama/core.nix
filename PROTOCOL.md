@@ -2620,7 +2620,9 @@ The lines are:
     is not caught for that one ask, whose record crosses. And the
     mark is a README's word as a parent is: where a worker's README
     is read as the person's, as above, one that worker wrote without
-    the mark has its quest answered.
+    the mark has its quest answered. A mark the README here holds is
+    one no worker's README takes off, though
+    ([A Shared Quest](#a-shared-quest)).
     Any other quest, held there or not, is refused in one line that
     names no quest, the same for one held and one not, and says to
     ask for a share of it, and the answering machine's node never
@@ -4911,7 +4913,37 @@ apart while no link stood, each end's entries are all kept, one taken
 out here since among them. A journey whose text above its first entry
 isn't this machine's, or that ends short of a line's end, isn't merged.
 Its README is merged as two nodes' is, where only sessions and trees
-differ and neither copy is past 256 KiB. Where a file isn't merged and
+differ and neither copy is past 256 KiB. A README of the worker's that
+would take off the mark that keeps a quest's documents home
+([One Document of a Quest](#one-document-of-a-quest)), taken whole or
+merged, isn't taken: it is put beside this machine's, which stands
+with its mark and is said again, newer than the worker's, so the
+worker takes it and both hold the mark. The mark is read where an
+answer reads it and by its reading: in this machine's README as it
+stands on the disk, and in the worker's or the merge as it would land
+there, the home folder it crosses marked with written back, since a
+line may read as the mark while it crosses and as none once it
+lands. One said another way is a mark kept. Only a mark said counts,
+on either side, and the two are read apart where a README is cut
+short. This machine's says the mark wherever a whole line read after
+its front matter opens says it, as one cut short after its mark
+does, or one that holds a byte of nothing below it; and where it
+runs past what an answer reads with nothing certain in that, since
+what lies past can't be known to hold no mark. One that holds
+nothing, isn't there or is cut short before any mark says none, so
+a worker's whole one mends it as ever, though an answer keeps such a
+quest home. What would land
+keeps the mark only in a front matter that closes with the mark
+inside it: one cut short would take the mark off in two steps, and
+one left open would lose it to whoever closes it. While this
+machine's store can't be read the README isn't taken, until the
+worker next says it holds it. The quest's other files cross as ever,
+the node's log says it once a link a quest, and the quest's sessions
+are told why the copy is beside, one written apart from this
+machine's too, and to leave the mark to the person. A worker may lay
+the mark, and a worker beside this one is held to nothing here: the
+mark that counts is a lasting machine's.
+Where a file isn't merged and
 one copy only begins the other, both holding something, the longer
 stands, which reads a copy cut short as one not yet appended to. A
 merge that would make a file larger than 16 MiB isn't made. Where the
