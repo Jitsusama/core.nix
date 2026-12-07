@@ -23426,6 +23426,92 @@ mod tests {
         );
     }
 
+    // The council on the second mend (000045), 7 December 2026: the
+    // mark waited up to five seconds for the gifts on the thread a node
+    // serves every link and client on, and no test failed with the
+    // lock taken away.
+    #[test]
+    fn a_carrys_mark_waits_for_no_gifts_another_holds() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        let marked = || places.takes_carry("tern", QUEST).expect("looked for");
+        let held = places
+            .holds_gifts()
+            .expect("held, as a person's word holds them");
+        let began = Instant::now();
+        let refused = places
+            .take_for_a_carry_as_judged("tern", QUEST, None)
+            .expect_err("the gifts are another's just now");
+        let waited = began.elapsed();
+        assert!(
+            refused
+                .to_string()
+                .contains("is judged anew when next asked"),
+            "it is refused, to be asked again: {refused}"
+        );
+        assert!(
+            waited < Duration::from_secs(1) && !marked(),
+            "at once, and with no mark made: {waited:?}"
+        );
+        drop(held);
+        places
+            .take_for_a_carry_as_judged("tern", QUEST, None)
+            .expect("marked once they are free");
+        assert!(marked(), "the mark is made holding them");
+    }
+
+    // The same council: a time that couldn't be kept failed the taking
+    // back with the system's bare word, though the quest was taken
+    // back and an older carry could then bring it back unseen.
+    #[test]
+    fn a_time_that_cant_be_kept_is_said_and_the_quest_taken_back_all_the_same() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        let pair = places.state.join("siblings/tern").join(QUEST);
+        fs::create_dir_all(pair.join("taken-back")).expect("a folder where the time goes");
+        let unkept = places
+            .take_back("tern", QUEST)
+            .expect_err("the time can't be put in place");
+        assert!(
+            unkept.to_string().contains("but when can't be kept"),
+            "it says what wasn't kept: {unkept}"
+        );
+        assert!(
+            !places.given("tern", QUEST),
+            "the quest is taken back all the same"
+        );
+        assert!(
+            places.taken_back("tern", QUEST).is_err(),
+            "and what stands where the time goes reads as no time, which refuses"
+        );
+        let beside: Vec<_> = fs::read_dir(&pair)
+            .expect("the pair's folder")
+            .flatten()
+            .map(|entry| entry.file_name())
+            .filter(|name| name != "taken-back")
+            .collect();
+        assert!(beside.is_empty(), "nothing is left aside: {beside:?}");
+    }
+
+    // The same council: a record of its maker that is there and names
+    // no machine read as no maker, so no time was kept, and a carry
+    // told before it was let once the record was mended.
+    #[test]
+    fn a_record_of_its_maker_that_names_no_machine_keeps_the_time_too() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "").expect("a record that names none");
+        places.take_back("tern", QUEST).expect("taken back");
+        assert!(
+            places
+                .taken_back("tern", QUEST)
+                .expect("it reads")
+                .is_some(),
+            "a record that names no machine is no word that none made this one"
+        );
+    }
+
     // WCJQSG 657c58e9 (2): a share once begun had no stop short of a node
     // restart. Each file asked is judged as it is asked, so taking the
     // quest back from a worker, or stopping its share, sends nothing more
