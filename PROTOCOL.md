@@ -1440,7 +1440,12 @@ The lines are:
    name one. A
    worker that says it links none, as one too old to say, is judged
    as any machine's line is, and so is a line due after the worker
-   said it links that machine no longer. Every dialled
+   said it links that machine no longer. The node reads what the
+   worker links of the record its link keeps, which gains a machine
+   as the worker says it links one more, and loses one only as the
+   worker next says more of itself, as each keep does: a line due in
+   the minute after the worker said it links a machine no longer may
+   be passed over still. Every dialled
    machine tells nothing of a line bound past its own store that
    its end of the link said nothing of (below), each room among
    them; the node that dialled it, whose end of the link is its

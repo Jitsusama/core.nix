@@ -264,27 +264,56 @@ pub struct Linked {
     /// Whether the log was told that some it said were dropped, so it
     /// is said once for as long as the link stands.
     pub dropped: bool,
-    /// The other end's machine as this end last wrote it to the store,
-    /// without the machines it links ([`unlinked`]).
-    pub kept: Option<Box<Machine>>,
+    /// The other end's machine as this end last wrote it to the store.
+    pub kept: Option<Written>,
 }
 
-/// `said` without the machines it says it links. An end says its
-/// machine again, as it last said it, each time those move, and one
-/// that is the last written but for them is not written again, so
-/// the record shows them as of its last write, a keep old at most.
-/// That serves the two that read them there: the node judges a line
+/// A machine as an end last wrote it to the store, the machines it
+/// links held apart. An end says its machine again, as it last said
+/// it, each time those move, and a word is written only where it says
+/// more than the last written ([`Self::holds`]): anything else of the
+/// machine, or a machine linked that the record lacks. So the record
+/// gains a link as it is said, and loses one as of the last word that
+/// said more, which each keep's is, measured anew: a minute old at
+/// most where the other end keeps as this build does.
+///
+/// That serves the two that read them there. The node judges a line
 /// that reached nobody a minute after it was kept, by whether the
-/// worker it was said on linked its reader's machine, and a view
-/// counts the rooms that link another. The stubs told on a link are
-/// chosen of what that link heard, never of the record. At home,
-/// where every room's link is heard on one thread, rooms' records
-/// were written every two seconds, each a whole file told to every
-/// watcher of the store, where a keep says a machine once a minute.
-pub fn unlinked(said: &Machine) -> Box<Machine> {
-    let mut bare = Box::new(said.clone());
-    bare.links.clear();
-    bare
+/// worker it was said on linked its reader's machine: a link missing
+/// there has the line's sender told wrongly that it went nowhere,
+/// where one that stands a minute too long only has a sender told
+/// nothing. A view counts the rooms that link another. The stubs told
+/// on a link are chosen of what that link heard, never of the record.
+/// At home, where every room's link is heard on one thread, rooms'
+/// records were written every two seconds, each a whole file told to
+/// every watcher of the store, where a keep says a machine once a
+/// minute.
+#[derive(Debug)]
+pub struct Written {
+    /// The machine, less the machines it links.
+    bare: Box<Machine>,
+    /// The machines it links.
+    links: Vec<String>,
+}
+
+impl Written {
+    /// `said`, as just written.
+    pub fn of(said: &Machine) -> Self {
+        let mut bare = Box::new(said.clone());
+        let links = std::mem::take(&mut bare.links);
+        Self { bare, links }
+    }
+
+    /// Whether `said` says no more than this: it links no machine
+    /// this doesn't, and is the same machine otherwise.
+    pub fn holds(&self, said: &Machine) -> bool {
+        let gained = said.links.iter().any(|one| !self.links.contains(one));
+        !gained && {
+            let mut bare = said.clone();
+            bare.links.clear();
+            *self.bare == bare
+        }
+    }
 }
 
 impl Linked {

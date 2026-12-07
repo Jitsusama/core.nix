@@ -10048,11 +10048,10 @@ impl<S: Store> End<S> {
             .as_ref()
             .and_then(|declared| declared.leaves_at);
         // Written only where it says more than the last written did
-        // ([`stubs::unlinked`]); one the store refused is put again.
-        let bare = stubs::unlinked(&said);
-        if self.linked.kept.as_ref() != Some(&bare) {
+        // ([`stubs::Written`]); one the store refused is put again.
+        if !(self.linked.kept.as_ref()).is_some_and(|kept| kept.holds(&said)) {
             let put = self.store.put_machine(&said);
-            self.linked.kept = put.is_ok().then_some(bare);
+            self.linked.kept = put.is_ok().then(|| stubs::Written::of(&said));
             self.kept(&said.name, put);
         }
         relinked
@@ -31832,9 +31831,86 @@ mod tests {
     // says its machine again, as it last said it, each time the
     // machines it links itself move. Those who read them of the
     // record judge by the minute, which the next keep's write is
-    // within.
+    // within, and a word that links one more is written as heard
+    // (the case after the next).
     #[tokio::test]
-    async fn a_machine_said_again_with_only_its_links_moved_is_not_kept_again() {
+    async fn a_machine_said_again_linking_no_more_is_not_kept_again() {
+        let mut tern = tern_undeclared();
+        tern.links = vec!["wren".to_owned()];
+        // Said again as it was, then linking wren no longer, then
+        // linking it again, and only then measured anew, which the
+        // record's readers read.
+        let mut apart = tern.clone();
+        apart.links = Vec::new();
+        let mut measured = tern.clone();
+        measured.measured_at = "2026-12-07T09:00:00Z".to_owned();
+        let said = [tern.clone(), apart, tern.clone(), measured.clone()];
+        let (written, kept) = written_of(&tern, &said).await;
+        assert_eq!(written, 1, "only the one that said more was written");
+        assert_eq!(
+            kept.map(|tern| tern.links),
+            Some(measured.links),
+            "and with it the machines it links, as it then said them"
+        );
+    }
+
+    /// How many of the words `said` skiff's end of a link wrote, and
+    /// the record after them, where tern said `first` as the link
+    /// began. Each is heard in its turn, a share said between them,
+    /// since of machines waiting together only the newest is taken.
+    /// The last is measured as none before it, and is waited for.
+    async fn written_of(first: &Machine, said: &[Machine]) -> (u32, Option<Machine>) {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Machine(Box::new(first.clone())),
+            ],
+        )
+        .await;
+        let kept = |store: &Memory| {
+            store
+                .machines()
+                .into_iter()
+                .find(|machine| machine.name == "tern")
+        };
+        until(&skiff, |store| kept(store).is_some()).await;
+        let mut changes = skiff.changes().expect("a memory store tells its changes");
+        let share = Frame::Share(Say::Want {
+            quest: "QEST-20261126-SKIFF1".to_owned(),
+            file: "one".to_owned(),
+            at: None,
+        });
+        let mut frames = Vec::new();
+        for one in said {
+            frames.extend([Frame::Machine(Box::new(one.clone())), share.clone()]);
+        }
+        says(&mut far_writing, &frames).await;
+        let last = said.last().map(|last| last.measured_at.clone());
+        until(&skiff, |store| {
+            kept(store).map(|tern| tern.measured_at) == last
+        })
+        .await;
+        let mut written = 0;
+        while let Ok(change) = changes.changes.try_recv() {
+            written += u32::from(change == Change::Machine("tern".to_owned()));
+        }
+        (written, kept(&skiff))
+    }
+
+    // A session may write the records, and only the node says a
+    // machine left, so the link's word stands over what another hand
+    // wrote there: as of the next word that says more, which each
+    // keep's is, measured anew.
+    #[tokio::test]
+    async fn a_record_written_over_is_put_back_by_the_next_word_that_says_more() {
         let skiff = Memory::default();
         let (_skiff_end, _far_reading, mut far_writing) =
             skiff_over(skiff.clone(), |connection| connection, None);
@@ -31858,38 +31934,44 @@ mod tests {
                 .find(|machine| machine.name == "tern")
         };
         until(&skiff, |store| kept(store).is_some()).await;
-        let mut changes = skiff.changes().expect("a memory store tells its changes");
-        // Said again as it was, then with the machines it links moved,
-        // and only then measured anew, which the record's readers read.
-        let mut relinked = tern.clone();
-        relinked.links = vec!["wren".to_owned()];
-        let mut measured = relinked.clone();
-        measured.measured_at = "2026-12-07T09:00:00Z".to_owned();
-        // A share said between has each heard in its turn: of machines
-        // waiting together only the newest is taken.
-        let share = || {
-            Frame::Share(Say::Want {
-                quest: "QEST-20261126-SKIFF1".to_owned(),
-                file: "one".to_owned(),
-                at: None,
-            })
-        };
-        let [again, relinked, anew] =
-            [tern.clone(), relinked, measured.clone()].map(|said| Frame::Machine(Box::new(said)));
-        says(&mut far_writing, &[again, share(), relinked, share(), anew]).await;
+        let written = kept(&skiff).expect("tern's record");
+        let mut another = written.clone();
+        another.measured_at = "2001-01-01T00:00:00Z".to_owned();
+        another.links = vec!["osprey".to_owned()];
+        skiff.put_machine(&another).expect("another hand writes");
+        let mut anew = tern.clone();
+        anew.measured_at = "2026-12-07T09:00:00Z".to_owned();
+        says(&mut far_writing, &[Frame::Machine(Box::new(anew.clone()))]).await;
         until(&skiff, |store| {
-            kept(store).is_some_and(|tern| tern.measured_at == measured.measured_at)
+            kept(store).is_some_and(|tern| tern.measured_at == anew.measured_at)
         })
         .await;
-        let mut written = 0;
-        while let Ok(change) = changes.changes.try_recv() {
-            written += u32::from(change == Change::Machine("tern".to_owned()));
-        }
-        assert_eq!(written, 1, "only the one that said more was written");
+        let mut said = written;
+        said.measured_at = anew.measured_at;
         assert_eq!(
-            kept(&skiff).map(|tern| tern.links),
-            Some(measured.links),
-            "and with it the machines it links, as it then said them"
+            kept(&skiff),
+            Some(said),
+            "the record is the link's word again, whole"
+        );
+    }
+
+    // The node judges a line that reached nobody by whether the worker
+    // it was said on links its reader's machine, a minute after the
+    // line was kept, and a keep is a minute too: a link gained after
+    // the last keep and before the line must be in the record by
+    // then, or the line's sender is told it went nowhere and says it
+    // again.
+    #[tokio::test]
+    async fn a_machine_said_again_linking_one_more_is_kept_as_it_is_heard() {
+        let tern = tern_undeclared();
+        let mut gained = tern.clone();
+        gained.links = vec!["wren".to_owned()];
+        let mut measured = gained.clone();
+        measured.measured_at = "2026-12-07T09:00:00Z".to_owned();
+        let (written, _) = written_of(&tern, &[gained, measured]).await;
+        assert_eq!(
+            written, 2,
+            "the word that links wren too is written, and the one measured anew"
         );
     }
 
