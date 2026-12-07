@@ -370,6 +370,72 @@ fn a_merge_that_fails_where_main_does_too_says_the_fault_may_be_mains() {
 }
 
 #[test]
+fn a_build_stopped_at_its_limit_isnt_built_again_at_main() {
+    // Main was built after every failure, so a build stopped at its
+    // fifteen minutes was followed by a second fifteen at main, and the
+    // head then told that main fails the checks too.
+    let (repo, main, head) = apart("stopped", ("m", "main's\n"), ("h", "the head's\n"));
+    let asked = RefCell::new(Vec::new());
+    let weighed = weighed_by(&repo, &head, &main, &|lands, _| {
+        asked.borrow_mut().push(lands.to_owned());
+        built(&|| stand_in("exit 124"), "/a", lands, &["one"])
+    });
+    let said = weighed.expect_err("a merge whose build was stopped passed");
+    let asked = asked.into_inner();
+    assert!(
+        asked.len() == 1 && !said.contains("either"),
+        "a build stopped at its limit was followed by one at main, or main was said to \
+         fail too: {asked:?}, {said}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn a_main_that_fails_too_is_quoted_and_asked_for_the_same_checks() {
+    // The refusal said main fails them with none of what main's build
+    // said, so its reader couldn't tell a check failing there from nix
+    // failing on the machine.
+    let (repo, main, head) = apart("main-quoted", ("m", "main's\n"), ("h", "the head's\n"));
+    let asked = RefCell::new(Vec::new());
+    let weighed = weighed_by(&repo, &head, &main, &|lands, checks| {
+        asked.borrow_mut().push(checks.join(" "));
+        let script = if lands == main {
+            "echo \"main's own words\" >&2; exit 1"
+        } else {
+            "echo at the merge >&2; exit 1"
+        };
+        built(&|| stand_in(script), "/a", lands, &["one"])
+    });
+    let said = weighed.expect_err("a merge whose checks fail passed");
+    let asked = asked.into_inner();
+    assert!(
+        asked.len() == 2 && asked[0] == asked[1] && !asked[0].is_empty(),
+        "main wasn't asked for the checks the merge was: {asked:?}"
+    );
+    assert!(
+        said.contains(&format!(
+            "lands as: exit status: 1, saying:\nat the merge\nand they weren't built at \
+             origin's main, {}, either: exit status: 1, saying:\nmain's own words\n",
+            short(&main)
+        )),
+        "the refusal doesn't say what main's build said, after the merge's: {said}"
+    );
+    fs::remove_dir_all(&repo).unwrap();
+}
+
+#[test]
+fn the_check_that_holds_the_list_is_on_it() {
+    // It judges the whole tree as the rest do: one change renaming a
+    // check and another adding its old name to the list each pass it.
+    let checks = checks();
+    assert!(
+        checks.contains(&"every-check-weighed-at-the-merge-exists"),
+        "the check that holds the list to the flake's checks isn't built at the merge: \
+         {checks:?}"
+    );
+}
+
+#[test]
 fn nix_is_run_in_the_foreground_and_stopped_at_its_limit() {
     let nix = bounded();
     let given: Vec<_> = nix.get_args().map(|word| word.to_string_lossy()).collect();
