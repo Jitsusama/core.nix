@@ -683,6 +683,30 @@ if [[ ${under} != "${west}" ]]; then
 fi
 west=${landed}
 git tag -d origin/main > /dev/null
+# And the remote's tags stay the remote's: fetched into a name, main
+# brought every tag on its line with it until the change after 7
+# December 2026, so a tag pushed as origin/main would have stood in
+# for the branch in every checkout a train ran in, wherever it is
+# asked for by that name.
+if git rev-parse -q --verify refs/tags/main > /dev/null; then
+  echo "FAIL a train's reading of main brings none of the remote's tags into" \
+    "the checkout" >&2
+  failed=1
+  git tag -d main > /dev/null
+fi
+# Nor does the reading a refusal is followed by, where the train looks
+# whether main moved while the gate judged.
+unjudged=$(adds "${west}" unjudged)
+rode goes "riding ${unjudged:0:12}" "a train is made that no check is built at" \
+  make "${unjudged}"
+unjudged=$(made)
+rode refuses "nothing kept in" "a tip no check passed at is refused by the gate" \
+  land "${unjudged}"
+if git rev-parse -q --verify refs/tags/main > /dev/null; then
+  echo "FAIL nor does its reading of main after the gate refused" >&2
+  failed=1
+  git tag -d main > /dev/null
+fi
 git push -q origin --delete refs/tags/main
 # Main is read into the checkout's own name for it whatever the checkout
 # is set to fetch: one cloned to follow another branch alone maps no
@@ -699,6 +723,11 @@ pass "${narrowed}"
 west=$(peer_moves)
 rode goes "is ${narrowed:0:12} made again there" \
   "and lands made again on the main a peer moved, which only its own fetch names there" \
+  land "${narrowed}"
+# Landed again there, main is read as the remote has it before anything
+# is judged: the gate, which reads main for itself, is never reached.
+rode goes "main already holds each head ${narrowed:0:12} laid" \
+  "and landed again there says main holds its heads, having read main for itself" \
   land "${narrowed}"
 git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
 git fetch -q origin refs/heads/main
@@ -719,7 +748,8 @@ west=${landed}
 # there. It moves main from the clone of another's MOVES_FROM names, as
 # a peer's landing does, so the checkout the train runs in learns of it
 # only by fetching: moved from that checkout, its own push would tell
-# it, and a train that never fetched again would pass.
+# it, and a train that never fetched again would pass. Where GATE_ENDS
+# is set it judges nothing and ends so, as a gate git failed under does.
 git checkout -q -b moving "${west}"
 cat > scripts/merge-gate.sh << 'GATE'
 #!/usr/bin/env bash
@@ -731,6 +761,10 @@ move() {
   on=$(git -C "${MOVES_FROM}" commit-tree "${at}^{tree}" -p "${at}" -m "main moves on")
   git -C "${MOVES_FROM}" push -q origin "${on}:refs/heads/main"
 }
+if [[ -n ${GATE_ENDS:-} ]]; then
+  echo "fatal: the gate was stopped" >&2
+  exit "${GATE_ENDS}"
+fi
 if [[ -n ${MOVES_ALWAYS:-} || ! -e ${MOVES_ONCE} ]]; then
   : > "${MOVES_ONCE}"
   move
@@ -885,6 +919,7 @@ points refs/heads/main "${west}" "and main stays where it was"
 # A push that lands and still says it failed has landed: main is the
 # tip, and the landing says so rather than that nothing landed.
 rm "${work}/refuses"
+git push -q origin "${base}:refs/tags/main"
 mkdir "${work}/lying"
 real_git=$(command -v git)
 printf '#!%s\n' "${BASH}" > "${work}/lying/git"
@@ -905,6 +940,15 @@ if [[ ${under} != "${west}" || ${said} != *"main is now ${landed:0:12}"* ]]; the
   echo "FAIL and main is the tip made again on ${west:0:12}: ${said}" >&2
   failed=1
 fi
+# The reading of main a failed push is followed by brings none of the
+# remote's tags either.
+if git rev-parse -q --verify refs/tags/main > /dev/null; then
+  echo "FAIL the reading of main after a push that said it failed brings" \
+    "none of the remote's tags into the checkout" >&2
+  failed=1
+  git tag -d main > /dev/null
+fi
+git push -q origin --delete refs/tags/main
 # A push that fails, with main unreadable after it, leaves the train
 # not knowing whether its tip landed, and it says that: until 7 December
 # 2026 it ended on git's words about the fetch, and none on the landing.
@@ -954,6 +998,35 @@ if [[ ${said} != *"landed isn't known"* || ${said} == *"whether ${unread:0:12} l
 fi
 rm "${work}/deafened"
 points refs/heads/main "${landed}" "and main stays where it moved to"
+# The other half of not knowing: the push landed, said it failed, and
+# main went unread after it. Landed again, as it is told to be, the
+# train says main holds it.
+mkdir "${work}/lying-deaf"
+printf '#!%s\n' "${BASH}" > "${work}/lying-deaf/git"
+cat >> "${work}/lying-deaf/git" << DEAF
+if [[ \$1 == push && \${!#} == *:refs/heads/main ]]; then
+  "${real_git}" "\$@"
+  : > "${work}/deafened"
+  exit 1
+fi
+if [[ \$1 == fetch && -e ${work}/deafened ]]; then
+  echo "the remote hung up" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+DEAF
+chmod +x "${work}/lying-deaf/git"
+quiet=$(adds "${landed}" quiet)
+rode goes "riding ${quiet:0:12}" "a train is made whose landing will go unheard" make "${quiet}"
+unheard_of=$(made)
+pass "${unheard_of}"
+PATH="${work}/lying-deaf:${PATH}" rode refuses "land ${unheard_of} again" \
+  "a push that landed, said it failed and left main unread says the landing isn't known" \
+  land "${unheard_of}"
+rm "${work}/deafened"
+rode goes "main already holds ${unheard_of:0:12}" \
+  "and landed again, it says main holds it" land "${unheard_of}"
+landed=${unheard_of}
 # A tip that holds main and that the gate refuses, as one nothing
 # passed at, ends on the gate's own words: nothing is laid again, and
 # nothing is said of a tip made again.
@@ -965,6 +1038,22 @@ rode refuses "says these passed at ${unpassed:0:12}" \
   land "${unpassed}"
 if [[ ${said} == *"made again"* || ${said} == *"laid again"* || ${said} == *"merge-train:"* ]]; then
   echo "FAIL and the train adds no word of its own to the gate's: ${said}" >&2
+  failed=1
+fi
+# Where main moves once the gate has refused it so, its head is laid
+# onto the main that moved and the gate asked of the pass, of which
+# there is none: the tip to build at is the one made again, which
+# holds main, since the one named would be built for nothing.
+MOVES_AFTER="${work}/moved-after-unpassed" rode refuses "build the checks there, then land that" \
+  "a tip nothing passed at, under a main that moved once it was refused, is laid again" \
+  land "${unpassed}"
+named=$(sed -n 's/.*pushed as train\/\([0-9a-f]\{12\}\): build the checks there, then land that.*/\1/p' \
+  <<< "${said}")
+git fetch -q origin main
+landed=$(git rev-parse refs/remotes/origin/main)
+if ! git merge-base --is-ancestor "${landed}" "${named:-none}" 2> /dev/null; then
+  echo "FAIL and the tip named to build at holds main as it is, ${landed:0:12}:" \
+    "${said}" >&2
   failed=1
 fi
 # A main that moves every time ends the laying after three more, told
@@ -986,6 +1075,10 @@ laid_again=$(grep -c "main moved again under" <<< "${said}") || laid_again=0
 if [[ ${laid_again} != 3 ]]; then
   echo "FAIL it is laid again three times more and no further, not" \
     "${laid_again}: ${said}" >&2
+  failed=1
+fi
+if [[ ${said} != *"under each of the 4 tips made of it here"* ]]; then
+  echo "FAIL and it counts the four tips made of it: ${said}" >&2
   failed=1
 fi
 git fetch -q origin main
@@ -1012,8 +1105,46 @@ if [[ ${laid_again} != 2 ]]; then
     "main moving again, not ${laid_again}: ${said}" >&2
   failed=1
 fi
+# Three tips were made of it, and it was the fourth main moved under:
+# until the change after 7 December 2026 it was told of four made.
+if [[ ${said} != *"under each of the 3 tips made of it here"* ]]; then
+  echo "FAIL and it counts the three tips made of it, not itself: ${said}" >&2
+  failed=1
+fi
 git fetch -q origin main
 west=$(git rev-parse refs/remotes/origin/main)
+
+# An end of the gate that is neither its yes nor a refusal of its own,
+# 1 or 3, is no verdict: git failed under it, or it was stopped. Until
+# the change after 7 December 2026 the train read any such end as the
+# gate's considered no, and told the writer of a tip made again that
+# no build would change it and to make the train again.
+stopped=$(adds "${west}" stopped)
+rode goes "riding ${stopped:0:12}" "a train is made that the gate will be stopped over" \
+  make "${stopped}"
+halted=$(made)
+pass "${halted}"
+GATE_ENDS=2 rode refuses "the gate ended 2 without judging ${halted:0:12}" \
+  "a tip the gate was stopped over is said as not judged" land "${halted}"
+if [[ ${said} != *"land ${halted} again"* ]]; then
+  echo "FAIL and it is told to land the tip again: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${west}" "and nothing lands"
+west=$(moves "${west}")
+GATE_ENDS=128 rode refuses "the gate ended 128 without judging" \
+  "a tip made again the gate was stopped over is said as not judged" land "${halted}"
+if [[ ${said} == *"no build of its checks would change that"* \
+  || ${said} == *"build the checks there"* ]]; then
+  echo "FAIL and it is told neither to build nor that no build would help:" \
+    "${said}" >&2
+  failed=1
+fi
+if [[ ${said} != *"land ${halted} again"* ]]; then
+  echo "FAIL and it is told to land the tip that passed again: ${said}" >&2
+  failed=1
+fi
+points refs/heads/main "${west}" "and nothing lands"
 
 # Main moves while the gate judges a tip that held it: the push that
 # would land refuses rather than force, main keeps what came first, and

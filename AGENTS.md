@@ -101,8 +101,9 @@ How this repository keeps Joel's repository standard:
   where that is its writer, whoever reads a wire word does. A change
   that only tightens the rule, or touches the scripts' flow and words,
   merges as any other. What is guarded is the take, not the merge. To
-  merge, run main's own copy
-  after `git fetch -q origin refs/heads/main`, as `git show
+  merge, run main's own copy, main fetched first into the name the
+  copy is read from (`git fetch -q --no-tags origin
+  +refs/heads/main:refs/remotes/origin/main`), as `git show
   refs/remotes/origin/main:scripts/merge-train.sh | bash -s -- make
   SHA`, with the head's full sha: it lays the head onto main as a
   tip, and the checks a merge waits for are built at that tip, not at
