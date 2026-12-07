@@ -61,6 +61,10 @@ async fn answers(probe: &Probe) -> bool {
     match probe {
         Probe::Connect(address) => opens(address).await,
         Probe::Run(command) => succeeds(command).await,
+        // One this build can't read has no way to be asked here. A
+        // machine's own file holding one declares nothing, so none
+        // comes this far.
+        Probe::Other(_) => false,
     }
 }
 

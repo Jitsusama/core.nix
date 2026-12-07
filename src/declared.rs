@@ -109,12 +109,12 @@ pub struct Declared {
     pub reach: Vec<String>,
     /// The networks work there reaches only some of the time, such as a
     /// laptop's `home`, each reached while its probe answers.
-    /// A probe of a kind this build doesn't know is left out of what is
-    /// read ([`probes_known_here`]).
+    /// A probe of a kind this build doesn't know is kept as it was said
+    /// ([`Probe::Other`]), so its network keeps its name.
     #[serde(
         default,
         skip_serializing_if = "BTreeMap::is_empty",
-        deserialize_with = "probes_known_here"
+        deserialize_with = "probes_as_said"
     )]
     pub probes: BTreeMap<String, Probe>,
     /// What a session held there outlives. A word this build doesn't
@@ -882,6 +882,15 @@ pub enum Probe {
     /// a network no address tells apart, such as one known by its Wi-Fi
     /// or a tunnel's link, which only the machine itself can say.
     Run(Vec<String>),
+    /// One this build doesn't read, of a kind a later build knows, kept
+    /// as it was said: its network keeps its name, which is what tells a
+    /// network the person's own machines reach and a machine reaching
+    /// one lent, and it is written on unchanged. Nothing here runs it: a
+    /// machine's own file holding one declares nothing ([`read`]), and
+    /// another machine's probes are never run, only what it says it
+    /// reached is read.
+    #[serde(untagged)]
+    Other(serde_json::Value),
 }
 
 /// Something a held session can outlive.
@@ -958,26 +967,23 @@ where
     }))
 }
 
-/// The probes a machine is said to have, each this build reads. One it
-/// doesn't, of a kind a later build knows, is left out, so its network
-/// reads as unreached whatever the machine says it reached. The log is
-/// told by the probe's kind ([`crate::facts::passed_over`]); one of a
-/// kind known here in a shape that isn't is left out and told the same
-/// way.
-fn probes_known_here<'de, D>(said: D) -> Result<BTreeMap<String, Probe>, D::Error>
+/// The probes a machine is said to have. One this build doesn't read,
+/// of a kind a later build knows or of a kind known here in a shape
+/// that isn't, is kept as said ([`Probe::Other`]), so its network reads
+/// as its machine says it reached, and the log is told by the probe's
+/// kind ([`crate::facts::passed_over`]).
+fn probes_as_said<'de, D>(said: D) -> Result<BTreeMap<String, Probe>, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    let said = BTreeMap::<String, serde_json::Value>::deserialize(said)?;
-    let known = |(network, probe): (String, serde_json::Value)| {
-        let known = Probe::deserialize(&probe).ok();
-        if known.is_none() {
-            let reads = "is left out, so its network reads as unreached";
-            crate::facts::passed_over("a network's probe", &kind_of(&probe), reads);
+    let said = BTreeMap::<String, Probe>::deserialize(said)?;
+    for probe in said.values() {
+        if let Probe::Other(probe) = probe {
+            let reads = "is kept as said, so its network reads as its machine says it reached";
+            crate::facts::passed_over("a network's probe", &kind_of(probe), reads);
         }
-        Some((network, known?))
-    };
-    Ok(said.into_iter().filter_map(known).collect())
+    }
+    Ok(said)
 }
 
 /// The kind `probe` is said as: its first key, or the whole of it
@@ -1004,8 +1010,14 @@ fn passed_over_elsewhere(said: &serde_json::Value) -> Option<(&'static str, serd
         return Some(("how hard a taint refuses", effect.clone()));
     }
     let mut probes = (said["probes"].as_object().into_iter().flatten()).map(|(_, probe)| probe);
+    let read = |probe: &&serde_json::Value| {
+        matches!(
+            Probe::deserialize(*probe),
+            Ok(Probe::Connect(_) | Probe::Run(_))
+        )
+    };
     probes
-        .find(|probe| Probe::deserialize(*probe).is_err())
+        .find(|probe| !read(probe))
         .map(|probe| ("a network's probe", kind_of(probe)))
 }
 
