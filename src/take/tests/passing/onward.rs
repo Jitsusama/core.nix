@@ -28,6 +28,19 @@ fn unasked(path: &Path) -> String {
     )
 }
 
+/// What a node's log says of a build it proved beside a word that
+/// names another build, or none.
+fn stray(tern: &Stood, path: &Path) -> String {
+    format!(
+        "take passed on no further: mycelium at {}, which this node proved: {} stands and \
+         doesn't name it, so its take is read as asking for no passing; one that did ask was \
+         heard by a node from before the word named its build, and each room is then asked \
+         by name",
+        path.display(),
+        tern.given.links.join("mycelium.onward").display()
+    )
+}
+
 // KP0L6A ae8eebc8, 6 December 2026: a proof passed its build on
 // whoever asked its take and whatever they meant by it, and then no
 // proof did, since a take had no word to ask a passing with. The word
@@ -117,6 +130,32 @@ async fn a_take_says_beside_the_link_that_it_goes_onward_only_where_it_asked() {
     );
 }
 
+// Our council 000133, F8, 7 December 2026: each half of the word's way
+// was shown, the take laying it and the proof reading it, and nothing
+// showed one take carry it from the one to the other.
+#[tokio::test]
+async fn a_take_that_asked_onward_is_told_to_its_node_once_its_build_proves() {
+    let mut tern = stood();
+    let before = tern.build("aaa-mycelium", true);
+    std::os::unix::fs::symlink(&before, tern.links().join(pointed::LINK)).expect("its link");
+    let path = tern.build("bbb-mycelium", true);
+    let said = here(&tern.given, &onward(&path)).await;
+    assert_eq!(said.expect("it is taken")["ended"], "restarting");
+
+    // The node that starts as the build taken.
+    tern.given.runs = path.join("bin/mycelium");
+    let Started::Proving(was) = started::started(&tern.given) else {
+        panic!("its first start proves it");
+    };
+    let taken = started::settle(&tern.given, &was, async { Ok(()) }).await;
+    assert_eq!(taken.ended, "took", "the build stands");
+    assert_eq!(
+        told(&tern.given).await,
+        Some(onward(&path)),
+        "its node is told of the take as it was asked"
+    );
+}
+
 // Our council 000131, F1, 7 December 2026: the word was an empty
 // file, so it named no build. A node of a build older than the word
 // neither lays it nor takes it away: one asked onward onto such a
@@ -145,12 +184,28 @@ async fn a_word_said_of_another_build_sends_this_one_no_further() {
             None,
             "its node is told nothing of a build nobody asked onward (named: {named})"
         );
+        // Our council 000133, F1: the log said its take asked for no
+        // passing, which the word left by a node that wrote it as an
+        // empty file makes untrue. It says what it read instead.
         assert_eq!(
             said_of_passing().last(),
-            Some(&unasked(&path)),
-            "and its log says why"
+            Some(&stray(&tern, &path)),
+            "and its log says what stands there (named: {named})"
+        );
+        assert!(
+            !beside(&tern, "mycelium.onward"),
+            "which goes with the trial all the same"
         );
     }
+
+    // A take that asked for no passing leaves nothing there, and is
+    // said as that.
+    let (tern, _, path) = restarted_on("jjj-mycelium");
+    let Started::Proving(was) = started::started(&tern.given) else {
+        panic!("its first start proves it");
+    };
+    started::settle(&tern.given, &was, async { Ok(()) }).await;
+    assert_eq!(said_of_passing().last(), Some(&unasked(&path)));
 }
 
 // Our council 000131, F19: the word was seen let go only where the
@@ -167,6 +222,26 @@ async fn a_trial_that_fails_takes_its_word_with_it() {
     let taken = started::settle(&tern.given, &was, failed).await;
     assert_eq!(taken.ended, "pointed back");
     assert_eq!(told(&tern.given).await, None, "its node is told nothing");
+    assert!(
+        !beside(&tern, "mycelium.onward"),
+        "and the word goes with the trial it was said of"
+    );
+}
+
+// Our council 000133, F9: and so does one a second start ends, which
+// points back before any health is asked.
+#[test]
+fn a_trial_started_twice_takes_its_word_with_it() {
+    let (tern, _, path) = restarted_on("jjj-mycelium");
+    word_of(&tern, &path);
+    assert!(
+        matches!(started::started(&tern.given), Started::Proving(_)),
+        "its first start proves it"
+    );
+    assert!(
+        matches!(started::started(&tern.given), Started::PointedBack(_)),
+        "its second points back"
+    );
     assert!(
         !beside(&tern, "mycelium.onward"),
         "and the word goes with the trial it was said of"
@@ -194,21 +269,42 @@ async fn a_build_on_trial_gains_no_word_from_a_take_passed_on_after() {
     );
 }
 
-// And a word that stands where no take waits to be proved is read by
-// nothing: a start there proves no build, so none goes onward.
-#[tokio::test]
-async fn a_word_beside_a_link_with_no_take_to_prove_is_read_by_nothing() {
+// Our council 000133, F3 and F18: the word outlived two trials. What
+// starts the node points back from a build started twice and takes
+// away only what says a take waits, so the word went on naming the
+// build that failed, for a node from before the word to leave under a
+// later take of that build.
+#[test]
+fn the_word_of_a_build_its_unit_pointed_back_from_goes_with_it() {
     let tern = stood();
-    let path = tern.build("aaa-mycelium", true);
-    std::os::unix::fs::symlink(&path, tern.links().join(pointed::LINK)).expect("its link");
-    word_of(&tern, &path);
+    let before = tern.build("aaa-mycelium", true);
+    std::os::unix::fs::symlink(&before, tern.links().join(pointed::LINK)).expect("its link");
+    let trial = tern.build("rrr-mycelium", true);
+    std::os::unix::fs::symlink(&trial, tern.links().join("mycelium.pointed-back"))
+        .expect("what its unit left");
+    word_of(&tern, &trial);
+    assert_eq!(started::started(&tern.given), Started::Standing);
     assert!(
-        matches!(started::started(&tern.given), Started::Standing),
-        "no take waits to be proved"
+        !beside(&tern, "mycelium.onward"),
+        "the word goes with the trial it was said of"
     );
-    assert_eq!(
-        told(&tern.given).await,
-        None,
-        "and its node is told nothing"
+}
+
+// And a take refused because its record couldn't be written had laid
+// the word already, and left it.
+#[test]
+fn a_take_whose_record_cant_be_written_leaves_no_word_of_it() {
+    let tern = stood();
+    let path = tern.build("bbb-mycelium", true);
+    // A folder that holds something: no link can be moved over it.
+    let was = tern.links().join("mycelium.was");
+    std::fs::create_dir_all(was.join("kept")).expect("a folder in the record's place");
+
+    pointed::point(&tern.given.links, &path, None, (true, true))
+        .expect_err("its record can't be written");
+    assert!(
+        !beside(&tern, "mycelium.onward"),
+        "no word is left of a take that wasn't made"
     );
+    assert_eq!(tern.linked(), None, "and its link is pointed at nothing");
 }
