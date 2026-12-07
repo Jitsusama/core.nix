@@ -328,8 +328,11 @@ running what it names is enough. `ready` refuses before any of this when
 the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
-rules main has left; the refusal gives the `nix build` that builds
-main's. It then builds the checks `tools/merge-net/at-the-merge.txt` names
+rules main has left. An older merge-net builds main's with nix itself,
+asks it `needs` where the commit asked of is the one checked out, and
+hands it the ask, ending as it ends; where nix can't build it, or the
+merge-net handed the ask is older too, it refuses and gives the `nix
+build` that builds main's. It then builds the checks `tools/merge-net/at-the-merge.txt` names
 at what the head lands as, the head itself where it holds main and else
 the commit merging it into main makes, and refuses a head they fail at:
 each judges the whole tree, so two changes that touch no file of each
