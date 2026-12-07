@@ -1294,6 +1294,56 @@ onLinux {
         && refused (mac (both // named))
       );
 
+  # Only a machine told to acts on the pack verdict its balance keeps: a
+  # loop in the agents' slice, under a name no node's is taken for, keeps
+  # new work off the one machine the watch holds one fewer of, in a file
+  # of its own folder that the home realm's node alone is told to read.
+  # A machine told nothing runs no loop and its node reads no file, and
+  # one told to where no loop can run is refused.
+  mycelium-packs-only-where-told =
+    holds "mycelium-packs-only-where-told"
+      "A machine told to pack doesn't run the loop that keeps new work off the one machine its balance holds one fewer of, runs it outside the agents' slice or with no folder of its own, its home realm's node isn't told to read the loop's file or a further realm's is, a machine not told to runs the loop or reads a file, or one told to off Linux or in no realm isn't refused."
+      (
+        let
+          told = {
+            packs = true;
+          };
+          packing = linux (both // told);
+          units = packing.systemd.user.services;
+          loop = units.packs-paid-machines;
+          folder = "${packing.xdg.stateHome}/mycelium/pack";
+          file = "${folder}/cordon.json";
+          reads = unit: lib.hasInfix " --cordon ${file}" (toString unit.Service.ExecStart);
+          refused =
+            home:
+            lib.any (
+              one: !one.assertion && lib.hasInfix "jitsusama.mycelium.packs " one.message
+            ) home.assertions;
+        in
+        lib.hasSuffix "/bin/mycelium --realm home pack --cordon ${file} --follow" (
+          toString loop.Service.ExecStart
+        )
+        && lib.hasSuffix "/bin/mkdir -p -m 0700 ${folder}" (toString loop.Service.ExecStartPre)
+        && loop.Service.Slice == "agents.slice"
+        && loop.Service.Restart == "always"
+        && loop.Install.WantedBy == [ "default.target" ]
+        && reads units.mycelium
+        && !(lib.hasInfix "--cordon" (toString units.mycelium-other.Service.ExecStart))
+        && !refused packing
+        # No unit of the agents' slice named as a realm's node is.
+        && !(units ? mycelium-pack)
+        && !(units ? mycelium-packs)
+        && !(bothLinux ? packs-paid-machines)
+        && !(lib.hasInfix "--cordon" (toString bothLinux.mycelium.Service.ExecStart))
+        && !refused bothOn
+        && !((linux told).systemd.user.services ? packs-paid-machines)
+        && refused (linux told)
+        && refused (mac (both // told))
+        && !(lib.any (lib.hasInfix "cordon")
+          (mac (both // told)).launchd.agents.mycelium.config.ProgramArguments
+        )
+      );
+
   # The home realm's node on Linux shows the Nix builders nix-offload's
   # lists name beside the machines, the lent one among them, by the folder
   # its lender keeps its health in; a further realm's node shows none, as
