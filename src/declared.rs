@@ -109,9 +109,17 @@ pub struct Declared {
     pub reach: Vec<String>,
     /// The networks work there reaches only some of the time, such as a
     /// laptop's `home`, each reached while its probe answers.
-    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    /// A probe of a kind this build doesn't know is kept as it was said
+    /// ([`Probe::Other`]), so its network keeps its name.
+    #[serde(
+        default,
+        skip_serializing_if = "BTreeMap::is_empty",
+        deserialize_with = "probes_as_said"
+    )]
     pub probes: BTreeMap<String, Probe>,
-    /// What a session held there outlives.
+    /// What a session held there outlives. A word this build doesn't
+    /// know is left out of what is read ([`outlives_known_here`]).
+    #[serde(deserialize_with = "outlives_known_here")]
     pub outlives: Vec<Outlives>,
     /// Whether work there costs money.
     pub costs_money: bool,
@@ -874,6 +882,15 @@ pub enum Probe {
     /// a network no address tells apart, such as one known by its Wi-Fi
     /// or a tunnel's link, which only the machine itself can say.
     Run(Vec<String>),
+    /// One this build doesn't read, of a kind a later build knows, kept
+    /// as it was said: its network keeps its name, which is what tells a
+    /// network the person's own machines reach and a machine reaching
+    /// one lent, and it is written on unchanged. Nothing here runs it: a
+    /// machine's own file holding one declares nothing ([`read`]), and
+    /// another machine's probes are never run, only what it says it
+    /// reached is read.
+    #[serde(untagged)]
+    Other(serde_json::Value),
 }
 
 /// Something a held session can outlive.
@@ -895,7 +912,9 @@ pub enum Outlives {
 pub struct Taint {
     /// What work names to tolerate it, such as `person-works`.
     pub key: String,
-    /// How hard it refuses.
+    /// How hard it refuses: never, where it is said in a word this
+    /// build doesn't know ([`effect_or_never`]).
+    #[serde(deserialize_with = "effect_or_never")]
     pub effect: Effect,
     /// Why, for a person reading where work went.
     pub why: String,
@@ -911,10 +930,146 @@ pub enum Effect {
     PreferNot,
 }
 
+/// What a machine is said to outlive, each word this build knows. One
+/// it doesn't is left out, so the machine reads as not outliving it,
+/// which claims less of it: read strictly it cost a reader the machine
+/// and every other in the answer. The log is told
+/// ([`crate::facts::passed_over`]).
+fn outlives_known_here<'de, D>(said: D) -> Result<Vec<Outlives>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let said = Vec::<serde_json::Value>::deserialize(said)?;
+    let known = |word: &serde_json::Value| {
+        let known = Outlives::deserialize(word).ok();
+        if known.is_none() {
+            let reads = "is left out, so it reads as not outliving it";
+            pass_over("what a machine outlives", word, reads);
+        }
+        known
+    };
+    Ok(said.iter().filter_map(known).collect())
+}
+
+/// How hard a taint refuses: never, where it is said in a word this
+/// build doesn't know, so a refusal a later build softens or sharpens
+/// is never read as softer than it is, and is said on so. Left out, as
+/// other unknown words are, it would open the machine to work it
+/// refuses. The log is told ([`crate::facts::passed_over`]).
+fn effect_or_never<'de, D>(said: D) -> Result<Effect, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let said = serde_json::Value::deserialize(said)?;
+    Ok(Effect::deserialize(&said).unwrap_or_else(|_| {
+        pass_over("how hard a taint refuses", &said, "reads as never");
+        Effect::Never
+    }))
+}
+
+/// The probes a machine is said to have. One this build doesn't read,
+/// of a kind a later build knows or of a kind known here in a shape
+/// that isn't, is kept as said ([`Probe::Other`]), so its network reads
+/// as its machine says it reached, and the log is told by the probe's
+/// kind ([`crate::facts::passed_over`]).
+fn probes_as_said<'de, D>(said: D) -> Result<BTreeMap<String, Probe>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let said = BTreeMap::<String, Probe>::deserialize(said)?;
+    for probe in said.values() {
+        if let Probe::Other(probe) = probe {
+            let reads = "is kept as said, so its network reads as its machine says it reached";
+            pass_over("a network's probe", &kind_of(probe), reads);
+        }
+    }
+    Ok(said)
+}
+
+/// The kind `probe` is said as: its first key, or the whole of it
+/// where it is no map.
+fn kind_of(probe: &serde_json::Value) -> serde_json::Value {
+    (probe.as_object())
+        .and_then(|kinds| kinds.keys().next())
+        .map_or_else(|| probe.clone(), |kind| kind.as_str().into())
+}
+
+/// Whether the read under way on this thread is one made whole
+/// ([`whole`]), and the first word it came to that a reader elsewhere
+/// passes over.
+#[derive(Default)]
+enum Whole {
+    /// It isn't: such a word is passed over.
+    #[default]
+    Not,
+    /// It is, and has come to no such word.
+    Clean,
+    /// It is, and came to this, said in this word.
+    Came(&'static str, serde_json::Value),
+}
+
+thread_local! {
+    /// What the read under way on this thread is.
+    static WHOLE: std::cell::RefCell<Whole> = const { std::cell::RefCell::new(Whole::Not) };
+}
+
+/// Reads with `read` what is this machine's own to say, whole or not
+/// at all: its configuration file, a word of its person's, what a
+/// provider's program offers. A word of what a machine declares that
+/// a reader of another machine's passes over (something it outlives,
+/// how hard a taint refuses, a network's probe) refuses the read
+/// here, since whoever wrote it can mend it once told which word, and
+/// a machine that half reads its own configuration runs on what
+/// nobody wrote. It is the one read asked, so no shape the read takes
+/// is missed by it.
+///
+/// # Errors
+///
+/// When `read` fails, saying why, or came to such a word, naming it.
+pub fn whole<T, E: std::fmt::Display>(read: impl FnOnce() -> Result<T, E>) -> Result<T, String> {
+    /// Puts back what was under way before, however the read ends.
+    struct Before(Whole);
+    impl Drop for Before {
+        fn drop(&mut self) {
+            WHOLE.with(|whole| *whole.borrow_mut() = std::mem::take(&mut self.0));
+        }
+    }
+    let before = Before(WHOLE.with(|whole| whole.replace(Whole::Clean)));
+    let answer = read();
+    let came = WHOLE.with(std::cell::RefCell::take);
+    drop(before);
+    match came {
+        Whole::Came(what, word) => Err(format!(
+            "this build doesn't read {what} said as {}",
+            crate::facts::shown(&word)
+        )),
+        Whole::Not | Whole::Clean => answer.map_err(|error| error.to_string()),
+    }
+}
+
+/// Passes over `word`, said for `what`, which this build doesn't know
+/// and `reads` so: told to the whole read under way on this thread,
+/// which it refuses ([`whole`]), and to the log otherwise
+/// ([`crate::facts::passed_over`]).
+fn pass_over(what: &'static str, word: &serde_json::Value, reads: &str) {
+    let whole = WHOLE.with(|whole| {
+        let mut whole = whole.borrow_mut();
+        if matches!(*whole, Whole::Clean) {
+            *whole = Whole::Came(what, word.clone());
+        }
+        !matches!(*whole, Whole::Not)
+    });
+    if !whole {
+        crate::facts::passed_over(what, word, reads);
+    }
+}
+
 /// What the configuration at `file` declares, or nothing known where it
 /// declares nothing. A file in a shape this build doesn't read is told
 /// of, since its configuration meant to say something, as is each part
 /// of its ceiling that isn't ([`Lively::misshapen`]), naming the file.
+/// A word a reader elsewhere passes over is such a shape here
+/// ([`whole`]): a machine's own file is read whole or not at all.
 #[must_use]
 pub fn read(file: &Path) -> Option<Declared> {
     let text = match fs::read(file) {
@@ -925,9 +1080,9 @@ pub fn read(file: &Path) -> Option<Declared> {
             return None;
         }
     };
-    let declared: Declared = serde_json::from_slice(&text)
-        .inspect_err(|error| {
-            said!("what {} declares isn't read: {error}", file.display());
+    let declared: Declared = whole(|| serde_json::from_slice(&text))
+        .inspect_err(|why| {
+            said!("what {} declares isn't read: {why}", file.display());
         })
         .ok()?;
     for line in declared
@@ -2012,6 +2167,200 @@ mod tests {
         )
         .expect("written");
         assert_eq!(read(&file), None, "nor is a word this build doesn't know");
+    }
+
+    /// Each line said on this thread that holds `words`.
+    fn lines_with(words: &str) -> Vec<String> {
+        (crate::lines::said().into_iter())
+            .filter(|line| line.contains(words))
+            .collect()
+    }
+
+    // A machine's own file is read whole or not at all, whatever a
+    // reader elsewhere makes of a word it doesn't know.
+    #[test]
+    fn a_file_saying_an_effect_or_a_probe_unknown_here_declares_nothing_known() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        for said in [
+            r#"{"reach": [], "outlives": [], "costs_money": false, "taints":
+                [{"key": "person-works", "effect": "mostly", "why": "a person works here"}]}"#,
+            r#"{"reach": [], "probes": {"home": {"ping": "192.0.2.1"}}, "outlives": [],
+                "costs_money": false, "taints": []}"#,
+            r#"{"reach": [], "outlives": ["sleep", "moving"], "costs_money": false,
+                "taints": []}"#,
+            // A taint, or the whole of it, said as a list reads as one
+            // said by its fields does, so it is asked the same.
+            r#"{"reach": [], "outlives": [], "costs_money": false, "taints":
+                [["person-works", "mostly", "a person works here"]]}"#,
+            r#"[[], {"home": {"ping": "192.0.2.1"}}, ["moving"], false, []]"#,
+        ] {
+            fs::write(&file, said).expect("written");
+            let before = lines_with("declares isn't read").len();
+            assert_eq!(read(&file), None, "{said}");
+            assert_eq!(
+                lines_with("declares isn't read").len(),
+                before + 1,
+                "and the log is told once: {said}"
+            );
+            assert_eq!(
+                lines_with("which this build doesn't know"),
+                [""; 0],
+                "in no words of a machine heard from elsewhere: {said}"
+            );
+        }
+    }
+
+    /// What a machine elsewhere declares, as a reader hears it: the
+    /// least a machine says, and `with` over it.
+    fn heard(with: &serde_json::Value) -> Result<Declared, String> {
+        let mut said = serde_json::json!({
+            "reach": [], "outlives": [], "costs_money": false, "taints": [],
+        });
+        for (key, value) in with.as_object().expect("a map") {
+            said[key] = value.clone();
+        }
+        serde_json::from_value(said).map_err(|refused| refused.to_string())
+    }
+
+    // A part in no shape a machine says it in is refused, word or no.
+    #[test]
+    fn what_a_machine_declares_is_still_refused_where_a_part_is_in_no_shape() {
+        for said in [
+            serde_json::json!({"outlives": "sleep"}),
+            serde_json::json!({"taints": [{"key": "costs", "why": "it costs money"}]}),
+            serde_json::json!({"probes": ["home"]}),
+        ] {
+            assert!(heard(&said).is_err(), "a shape, not a word: {said}");
+        }
+    }
+
+    #[test]
+    fn a_file_not_read_for_a_word_unknown_here_says_which_word() {
+        let folder = tempfile::tempdir().expect("a temporary folder");
+        let file = folder.path().join("declared.json");
+        for (said, which) in [
+            (
+                r#"{"reach": [], "outlives": ["sleep", "moving"], "costs_money": false,
+                    "taints": []}"#,
+                "what a machine outlives said as `moving`",
+            ),
+            (
+                r#"{"reach": [], "outlives": [], "costs_money": false, "taints":
+                    [{"key": "person-works", "effect": "mostly", "why": "a person works"}]}"#,
+                "how hard a taint refuses said as `mostly`",
+            ),
+            (
+                r#"{"reach": [], "probes": {"home": {"ping": "192.0.2.1"}}, "outlives": [],
+                    "costs_money": false, "taints": []}"#,
+                "a network's probe said as `ping`",
+            ),
+            // One of a kind known here in a shape that isn't is named by
+            // its kind too, as one this build doesn't read.
+            (
+                r#"{"reach": [], "probes": {"home": {"connect": 22}}, "outlives": [],
+                    "costs_money": false, "taints": []}"#,
+                "a network's probe said as `connect`",
+            ),
+        ] {
+            fs::write(&file, said).expect("written");
+            assert_eq!(read(&file), None, "{said}");
+            let line = format!(
+                "what {} declares isn't read: this build doesn't read {which}",
+                file.display()
+            );
+            assert_eq!(lines_with(which), [line], "the log names the word");
+        }
+    }
+
+    // The council on #1474: these three were the words of a machine's
+    // `declared` still read strictly, each costing a reader a build
+    // behind every machine in the answer.
+    #[test]
+    fn something_a_machine_outlives_in_a_word_unknown_here_is_left_out() {
+        let said = serde_json::json!({"outlives": ["sleep", "moving", "reboot", 3]});
+        assert_eq!(
+            heard(&said).map(|declared| declared.outlives),
+            Ok(vec![Outlives::Sleep, Outlives::Reboot]),
+            "those known here are kept, in their order"
+        );
+        assert_eq!(
+            lines_with("outlives"),
+            [
+                "what a machine outlives was said as `moving`, which this build doesn't know \
+                 and is left out, so it reads as not outliving it",
+                "what a machine outlives was said as a number, which this build doesn't know \
+                 and is left out, so it reads as not outliving it",
+            ],
+            "and each left out is said"
+        );
+    }
+
+    #[test]
+    fn a_taint_that_refuses_in_a_word_unknown_here_reads_as_never() {
+        let taint = |key: &str, effect: serde_json::Value| serde_json::json!({"key": key, "effect": effect, "why": "as its machine says"});
+        let said = serde_json::json!({"taints": [
+            taint("person-works", "mostly".into()),
+            taint("costs", "prefer_not".into()),
+            taint("quiet", serde_json::Value::Null),
+        ]});
+        let read = heard(&said).expect("it reads");
+        let effects: Vec<Effect> = read.taints.iter().map(|taint| taint.effect).collect();
+        assert_eq!(
+            effects,
+            [Effect::Never, Effect::PreferNot, Effect::Never],
+            "an unknown effect refuses as hard as any does, never softer"
+        );
+        assert_eq!(
+            serde_json::to_value(&read.taints[0]).expect("it writes")["effect"],
+            "never",
+            "and is said on as it was read"
+        );
+        assert_eq!(
+            lines_with("a taint refuses"),
+            [
+                "how hard a taint refuses was said as `mostly`, which this build doesn't know \
+                 and reads as never",
+                "how hard a taint refuses was said as nothing, which this build doesn't know \
+                 and reads as never",
+            ],
+            "and each is said"
+        );
+    }
+
+    // A probe's name is what keeps its network the person's own, and a
+    // room reaching Aquifer a worker, so one of a later build's kind
+    // keeps its name and is written on as it was said.
+    #[test]
+    fn a_probe_of_a_kind_unknown_here_is_kept_as_it_was_said() {
+        let said = serde_json::json!({"probes": {
+            "home": {"ping": "192.0.2.1"},
+            "lab": {"connect": "192.0.2.2:22"},
+            "office": {"connect": 22},
+            "yard": "always",
+        }});
+        let probes = heard(&said).map(|declared| declared.probes);
+        assert_eq!(
+            probes.as_ref().map(|probes| probes.get("lab")),
+            Ok(Some(&Probe::Connect("192.0.2.2:22".to_owned()))),
+            "the one known here reads as it did"
+        );
+        assert_eq!(
+            probes.map(|probes| serde_json::json!({ "probes": probes })),
+            Ok(said),
+            "and each this build doesn't know keeps its network, written on as said"
+        );
+        let line = |kind: &str| {
+            format!(
+                "a network's probe was said as `{kind}`, which this build doesn't know and is \
+                 kept as said, so its network reads as its machine says it reached"
+            )
+        };
+        assert_eq!(
+            lines_with("probe"),
+            [line("ping"), line("connect"), line("always")],
+            "and each kept so is said by its kind"
+        );
     }
 
     #[test]

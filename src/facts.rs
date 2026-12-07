@@ -782,7 +782,7 @@ fn says_unknown(shown: &str) -> bool {
 /// characters between backticks, each that is no letter, digit, dash
 /// or underscore as `?`, so it can neither close the quote nor begin
 /// a line. Anything else is named by its shape.
-fn shown(state: &serde_json::Value) -> String {
+pub(crate) fn shown(state: &serde_json::Value) -> String {
     match state {
         serde_json::Value::String(word) => {
             let plain = |one: char| one.is_ascii_alphanumeric() || matches!(one, '-' | '_');
@@ -2371,6 +2371,42 @@ mod tests {
             other => panic!("the answer reads as no machines: {other:?}"),
         };
         assert_eq!(names, ["kestrel", "osprey"], "each machine reads");
+    }
+
+    // The same read, with each word a later node may say in what a
+    // machine declares.
+    #[test]
+    fn a_programs_read_of_its_nodes_machines_passes_each_word_one_declares() {
+        let mut later = in_state("osprey", "ready".into());
+        later["declared"] = serde_json::json!({
+            "reach": ["internet"],
+            "probes": {"home": {"ping": "192.0.2.1"}},
+            "outlives": ["sleep", "moving"],
+            "costs_money": false,
+            "taints": [{"key": "person-works", "effect": "mostly", "why": "a person works here"}],
+        });
+        let line = serde_json::json!({"Ok": {"Machines": [
+            in_state("kestrel", "ready".into()),
+            later,
+        ]}})
+        .to_string();
+        let machines = match serde_json::from_str(&line) {
+            Ok(crate::wire::Answer::Ok(crate::wire::Response::Machines(machines))) => machines,
+            other => panic!("the answer reads as no machines: {other:?}"),
+        };
+        let names: Vec<&str> = machines.iter().map(|one| one.name.as_str()).collect();
+        assert_eq!(names, ["kestrel", "osprey"], "each machine reads");
+        let its = machines[1].declared.as_ref().expect("what osprey declares");
+        assert_eq!(
+            its.taints[0].effect,
+            declared::Effect::Never,
+            "osprey refusing as hard as any taint does"
+        );
+        assert_eq!(its.outlives, [declared::Outlives::Sleep]);
+        assert!(
+            its.probes.contains_key("home"),
+            "and its network kept by name, whatever its probe's kind"
+        );
     }
 
     #[test]

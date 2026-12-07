@@ -1178,6 +1178,25 @@ mod tests {
     }
 
     #[test]
+    fn a_room_probing_for_aquifer_in_a_later_builds_way_stays_a_worker() {
+        let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
+        let mut room = in_the_cloud(BTreeMap::new());
+        room.worker = true;
+        room.held_for = HeldFor::Agents;
+        let said = serde_json::json!({
+            "reach": [], "outlives": [], "costs_money": false, "taints": [],
+            "probes": {"aquifer": {"ping": "192.0.2.7"}},
+        });
+        let heard: Declared = serde_json::from_value(said).expect("it reads");
+        room.declared.as_mut().expect("declared").probes = heard.probes;
+        assert_eq!(
+            Lent::at(&room, now),
+            Lent::TakesNone,
+            "its probe keeps its name, whatever its kind"
+        );
+    }
+
+    #[test]
     fn a_room_that_declares_nothing_is_a_worker_taking_none_until_it_does() {
         let now: jiff::Timestamp = "2026-11-26T17:00:00Z".parse().expect("a time");
         let mut room = in_the_cloud(BTreeMap::new());

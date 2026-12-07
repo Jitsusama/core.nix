@@ -61,6 +61,10 @@ async fn answers(probe: &Probe) -> bool {
     match probe {
         Probe::Connect(address) => opens(address).await,
         Probe::Run(command) => succeeds(command).await,
+        // One this build can't read has no way to be asked here. A
+        // machine's own file holding one declares nothing, so none
+        // comes this far.
+        Probe::Other(_) => false,
     }
 }
 
@@ -184,6 +188,20 @@ mod tests {
                 ("office".to_owned(), false),
             ]),
             "only a command that exits 0 reaches its network"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_probe_of_a_kind_unknown_here_never_answers() {
+        let said = serde_json::json!({
+            "reach": [], "outlives": [], "costs_money": false, "taints": [],
+            "probes": {"home": {"ping": "192.0.2.1"}},
+        });
+        let heard: declared::Declared = serde_json::from_value(said).expect("it reads");
+        assert_eq!(
+            probe(&heard.probes).await,
+            BTreeMap::from([("home".to_owned(), false)]),
+            "nothing here knows how to ask it"
         );
     }
 
