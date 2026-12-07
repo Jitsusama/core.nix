@@ -94,6 +94,11 @@ pub struct Heard {
     /// How many records under no name are untold, unseen or undated, each
     /// counted, since a machine can't be told from another without one.
     pub nameless: usize,
+    /// Whether a node's list held more than one record written as this
+    /// machine, so none was passed over as its own and each counted under
+    /// no name: the cause of what's said of them there, which no name of
+    /// a peer's says.
+    pub here_twice: bool,
 }
 
 /// What this machine's nodes under `runtimes` hear of its peers now, on
@@ -157,6 +162,7 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
     let mut past: BTreeMap<String, Said> = BTreeMap::new();
     let mut a_nameless_call = false;
     let mut nameless = 0;
+    let mut here_twice = false;
     let records = answers
         .iter()
         .filter_map(|answer| answer["Ok"]["Machines"].as_array())
@@ -181,6 +187,7 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
                 .iter()
                 .filter(|&&(written, _)| as_own(written))
                 .count();
+            here_twice |= own_records > 1;
             listed
                 .into_iter()
                 .filter_map(|(written, said)| Some((written, said?)))
@@ -218,6 +225,7 @@ pub fn judge(answers: &[Value], here: &str, now: i64) -> Heard {
         nameless_call: a_nameless_call,
         unnamed,
         nameless,
+        here_twice,
         ..Heard::default()
     };
     for (name, said) in machines {

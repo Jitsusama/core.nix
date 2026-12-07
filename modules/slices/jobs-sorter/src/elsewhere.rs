@@ -111,7 +111,9 @@ impl Heard {
 
 /// The name this machine's node goes by, from what reading the kernel's
 /// `hostname` gave, and when that is none, the line saying why: the read's
-/// own error, or the name as read, which cuts to nothing at its first dot.
+/// own error, a name that is empty, or the name as read, which cuts to
+/// nothing at its first dot. The name is read once, at the sorter's start,
+/// so each mend says it needs the sorter restarted.
 fn named_here(hostname: io::Result<Vec<u8>>) -> (String, Option<String>) {
     match hostname {
         Err(error) => (
@@ -123,12 +125,21 @@ fn named_here(hostname: io::Result<Vec<u8>>) -> (String, Option<String>) {
         ),
         Ok(hostname) => {
             let here = own_name(&hostname);
+            let read = String::from_utf8_lossy(&hostname);
+            let read = read.trim();
             let why = here.is_empty().then(|| {
-                format!(
-                    "this machine's host name, {:?}, holds nothing before its first dot, \
-                     {BRAKED_PAST_ITS_OWN}; a host name that opens with no dot mends it",
-                    String::from_utf8_lossy(&hostname).trim()
-                )
+                if read.is_empty() {
+                    format!(
+                        "this machine's host name is empty, {BRAKED_PAST_ITS_OWN}; setting \
+                         one, then restarting the sorter, mends it"
+                    )
+                } else {
+                    format!(
+                        "this machine's host name, {read:?}, holds nothing before its first \
+                         dot, {BRAKED_PAST_ITS_OWN}; one that opens with no dot, then \
+                         restarting the sorter, mends it"
+                    )
+                }
             });
             (here, why)
         }
@@ -190,29 +201,78 @@ fn answered(answer: &str, now: i64, here: &str) -> Answered {
     said
 }
 
-/// Asks each realm's node in `sockets`, every [`EVERY`], into `heard`.
-/// The first time a list holds two records written as `here`, it says so
-/// once: from then this machine's own call brakes builds past its end, and
-/// the brake's own line names a call on another machine.
+/// The realms whose node last listed this machine twice, so what follows
+/// is said as it begins and as it ends, not every round: the brake's own
+/// line names a call on another machine while this one's own record is
+/// what brakes.
+#[derive(Debug, Default)]
+struct Twice {
+    realms: Vec<String>,
+}
+
+impl Twice {
+    /// What to say of one round's `answers`, each by its realm, written as
+    /// `here`: the realms that have come to list it twice, or that none
+    /// does now, or nothing when that is as it was. A realm whose node
+    /// didn't answer is as it was, so one missed ask says nothing.
+    fn said(&mut self, answers: &[(String, Answered)], here: &str) -> Option<String> {
+        let answering = |realm: &String| answers.iter().any(|(each, _)| each == realm);
+        let mut realms: Vec<String> = answers
+            .iter()
+            .filter(|(_, answered)| answered.here_twice)
+            .map(|(realm, _)| realm.clone())
+            .chain(
+                self.realms
+                    .iter()
+                    .filter(|realm| !answering(realm))
+                    .cloned(),
+            )
+            .collect();
+        realms.sort();
+        realms.dedup();
+        if realms == self.realms {
+            return None;
+        }
+        self.realms = realms;
+        Some(match self.realms.as_slice() {
+            [] => format!(
+                "no node lists more than one machine as {here:?} now, so this machine's own \
+                 call record is passed over again"
+            ),
+            [realm] => format!(
+                "the {realm} realm's node lists more than one machine as {here:?}, \
+                 {BRAKED_PAST_ITS_OWN}, until it lists one"
+            ),
+            many => format!(
+                "the nodes of the {} realms list more than one machine as {here:?}, \
+                 {BRAKED_PAST_ITS_OWN}, until each lists one",
+                many.join(", ")
+            ),
+        })
+    }
+}
+
+/// Asks each realm's node in `sockets`, every [`EVERY`], into `heard`,
+/// saying when one comes to list `here` twice and when none does again.
+/// Every realm is asked each round, though one yes is enough to brake, so
+/// a node listing this machine twice is heard whichever realm it serves.
 fn follow(sockets: &Path, mycelium: &Path, here: &str, heard: &Mutex<Heard>) {
-    let mut told_twice = false;
+    let mut twice = Twice::default();
     loop {
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| i64::try_from(since.as_secs()).unwrap_or(0));
-        let answers: Vec<Answered> = realms(sockets)
-            .iter()
-            .filter_map(|(realm, socket)| ask(mycelium, realm, socket))
-            .map(|answer| answered(&answer, now, here))
+        let answers: Vec<(String, Answered)> = realms(sockets)
+            .into_iter()
+            .filter_map(|(realm, socket)| {
+                let answer = ask(mycelium, &realm, &socket)?;
+                Some((realm, answered(&answer, now, here)))
+            })
             .collect();
-        if !told_twice && answers.iter().any(|answer| answer.here_twice) {
-            told_twice = true;
-            eprintln!(
-                "jobs-sorter: a node lists more than one machine as {here:?}, \
-                 {BRAKED_PAST_ITS_OWN}, for as long as it does"
-            );
+        if let Some(line) = twice.said(&answers, here) {
+            eprintln!("jobs-sorter: {line}");
         }
-        let yes = answers.iter().any(|answer| answer.call);
+        let yes = answers.iter().any(|(_, answered)| answered.call);
         heard
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -369,8 +429,74 @@ mod tests {
             "a host name that read but cut to nothing wasn't said as read: {said:?}"
         );
         assert!(
-            said.ends_with("mends it"),
+            said.ends_with("restarting the sorter, mends it"),
             "the line for a host name cut to nothing doesn't say what mends it: {said:?}"
+        );
+        for empty in [&b""[..], &b"\n"[..], &b"  \n"[..]] {
+            let (here, said) = named_here(Ok(empty.to_vec()));
+            let said = said.unwrap_or_default();
+            assert_eq!(here, "", "an empty host name was taken for a name");
+            assert!(
+                said.contains("is empty")
+                    && !said.contains("dot")
+                    && said.ends_with("restarting the sorter, mends it"),
+                "the empty host name {} wasn't said as empty, with its mend: {said:?}",
+                empty.escape_ascii()
+            );
+        }
+    }
+
+    #[test]
+    fn this_machine_listed_twice_is_said_as_it_begins_and_as_it_ends() {
+        let listing = |twice| Answered {
+            call: false,
+            here_twice: twice,
+        };
+        let mut twice = Twice::default();
+        let rounds = [
+            vec![("work".to_owned(), listing(false))],
+            vec![("work".to_owned(), listing(true))],
+            vec![("work".to_owned(), listing(true))],
+            // Its node didn't answer: as it was.
+            vec![],
+            vec![
+                ("work".to_owned(), listing(true)),
+                ("personal".to_owned(), listing(true)),
+            ],
+            vec![
+                ("personal".to_owned(), listing(false)),
+                ("work".to_owned(), listing(false)),
+            ],
+            vec![("work".to_owned(), listing(false))],
+            vec![("work".to_owned(), listing(true))],
+        ];
+        let said: Vec<Option<String>> = rounds
+            .iter()
+            .map(|answers| twice.said(answers, HERE))
+            .collect();
+        let begun = format!(
+            "the work realm's node lists more than one machine as \"cistern\", \
+             {BRAKED_PAST_ITS_OWN}, until it lists one"
+        );
+        let ended = "no node lists more than one machine as \"cistern\" now, so this \
+                     machine's own call record is passed over again";
+        assert_eq!(
+            said,
+            [
+                None,
+                Some(begun.clone()),
+                None,
+                None,
+                Some(format!(
+                    "the nodes of the personal, work realms list more than one machine as \
+                     \"cistern\", {BRAKED_PAST_ITS_OWN}, until each lists one"
+                )),
+                Some(ended.to_owned()),
+                None,
+                Some(begun),
+            ],
+            "this machine listed twice wasn't said once as it began, once as it ended, \
+             and again as it came back"
         );
     }
 
@@ -386,21 +512,30 @@ mod tests {
             ([at(true), at(false)], "a call beside a no"),
             ([stale, at(true)], "a call beside a stale record"),
         ] {
-            let said = answered(&listed(&records), now, HERE);
-            assert!(
-                said.call,
-                "{why}, both written as this machine, wasn't heard"
+            assert_eq!(
+                answered(&listed(&records), now, HERE),
+                Answered {
+                    call: true,
+                    here_twice: true,
+                },
+                "{why}, both written as this machine, wasn't heard, or told as it twice"
             );
-            assert!(said.here_twice, "{why} wasn't told as this machine twice");
         }
-        for (records, why) in [
-            ([stale_call.clone(), at(false)], "a stale call beside a no"),
-            ([at(false), at(false)], "two noes"),
-            ([stale_call.clone(), stale_call], "two stale calls"),
+        for records in [
+            vec![stale_call.clone(), at(false)],
+            vec![at(false), at(false)],
+            vec![stale_call.clone(), stale_call],
+            vec![at(false), at(false), at(false)],
         ] {
-            assert!(
-                !a_call_in(&listed(&records), now, HERE),
-                "{why}, both written as this machine and neither a fresh call, was heard as one"
+            assert_eq!(
+                answered(&listed(&records), now, HERE),
+                Answered {
+                    call: false,
+                    here_twice: true,
+                },
+                "{} records written as this machine, none a fresh call, were heard as one, \
+                 or not told as it twice: {records:?}",
+                records.len()
             );
         }
         // Each realm's node lists it once, so two answers hold no peer.
@@ -417,13 +552,18 @@ mod tests {
         let now = AT_0916 + 30;
         let own = record(HERE, "2026-11-17T14:16:00Z", true);
         let skiff = |call| record("skiff", "2026-11-17T14:16:00Z", call);
-        assert!(
-            !a_call_in(&listed(&[own.clone(), skiff(false)]), now, HERE),
-            "its own call beside a peer's no was heard as a call elsewhere"
+        assert_eq!(
+            answered(&listed(&[own.clone(), skiff(false)]), now, HERE),
+            Answered::default(),
+            "its own call beside a peer's no was heard as a call elsewhere, or as it twice"
         );
-        assert!(
-            a_call_in(&listed(&[own, skiff(true)]), now, HERE),
-            "a peer's call beside this machine's own wasn't heard"
+        assert_eq!(
+            answered(&listed(&[own, skiff(true)]), now, HERE),
+            Answered {
+                call: true,
+                here_twice: false,
+            },
+            "a peer's call beside this machine's own wasn't heard, or was told as it twice"
         );
     }
 
@@ -474,10 +614,6 @@ mod tests {
                 answer("not a time", r#"{"call":true}"#),
                 "a record with no time",
             ),
-            (
-                answer("9223372036854775807-01-01T00:00:00Z", r#"{"call":true}"#),
-                "a record from a year past 9999",
-            ),
             (r#"{"Err":"no such realm"}"#.to_owned(), "a refusal"),
             ("not json".to_owned(), "an answer that isn't JSON"),
         ] {
@@ -486,6 +622,18 @@ mod tests {
                 "{why} was heard as a call: {said}"
             );
         }
+        // Read at its own time, a record from past 9999 would be fresh to a
+        // reader with no bound on the year, in any build; calls' reader
+        // takes no such year, so it is no call.
+        let past_9999 = 253_402_300_800;
+        assert!(
+            !a_call_in(
+                &answer("10000-01-01T00:00:00Z", r#"{"call":true}"#),
+                past_9999 + 30,
+                HERE
+            ),
+            "a record from the year 10000, read then, was heard as a call"
+        );
     }
 
     #[test]
