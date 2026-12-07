@@ -22,6 +22,20 @@ pub struct Answer {
     pub touching: Vec<Process>,
 }
 
+impl Answer {
+    /// Whether every path it holds is UTF-8, and so reads the same to a
+    /// guard from before paths crossed to the byte.
+    pub fn plain(&self) -> bool {
+        self.touching.iter().all(|process| {
+            let paths = process.exe.iter().chain(&process.cwd);
+            paths
+                .chain(&process.files)
+                .chain(&process.maps)
+                .all(|path| path.to_str().is_some())
+        })
+    }
+}
+
 use crate::activity::BUILD_VARIABLES;
 
 /// Whether `uid` owns `path` or a directory it lies in, and so whether

@@ -64,6 +64,7 @@ fn roots() -> Request {
     Request::Processes {
         roots: vec![PathBuf::from("/home/u/src")],
         pids: vec![],
+        kept: false,
     }
 }
 
@@ -98,6 +99,16 @@ fn a_path_crosses_the_socket_as_text_and_one_that_isnt_utf8_to_the_byte() {
             serde_json::json!("/home/u/src/app"),
         ),
         "a path that is UTF-8 no longer crosses as it did"
+    );
+    let kept = Request::Processes {
+        roots: vec![],
+        pids: vec![],
+        kept: true,
+    };
+    assert_eq!(
+        wire(&kept),
+        serde_json::json!({"processes": {"roots": [], "pids": [], "kept": true}}),
+        "an asker that reads such a path doesn't say so"
     );
     let odd = PathBuf::from("/home/u").join(crate::odd(b"caf\xe9"));
     let (_dir, path, asked, _) = serving(Duration::ZERO, 2);

@@ -414,7 +414,12 @@ or launchd, and [`home.nix`][2] the account's.
   kept every candidate while that process lived,
   and a disk mounted by such a name failed the heartbeat for every
   disk. For the moments of a switch that one daemon is from before,
-  it reads such a path as one naming nothing. `disk-guard
+  it is sent no such path, since it reads one as naming nothing and
+  a process sitting in such a folder as touching none of the
+  account's files: the asker says it reads such a path (`kept`), a
+  daemon from before refuses the word and is asked again without it
+  and never with such a root, and an asker that didn't say it is
+  refused an answer holding one. `disk-guard
   journal` shows the account's guard and the machine's together, by time,
   each line saying whose: the machine's guard owns the store and what lies
   outside every home, so the account's alone never said where most of a
