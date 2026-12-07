@@ -4622,6 +4622,10 @@ thread_local! {
     /// for the test that holds asks that only read apart from the
     /// node's thread.
     static ANSWERED_HERE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// What this thread runs as it begins to write a line a client
+    /// reads, for the test that holds the node's lock free by then.
+    static AS_A_LINE_BEGINS: std::cell::RefCell<Option<Box<dyn Fn()>>> =
+        const { std::cell::RefCell::new(None) };
 }
 
 /// What the node's loop and every client share.
@@ -20103,6 +20107,8 @@ fn read_apart(request: &Request) -> bool {
 
 /// `value` as the line a client reads of it.
 fn as_line(value: &impl serde::Serialize) -> io::Result<Vec<u8>> {
+    #[cfg(test)]
+    AS_A_LINE_BEGINS.with_borrow(|begins| begins.iter().for_each(|begins| begins()));
     let mut line = serde_json::to_vec(value).map_err(io::Error::other)?;
     line.push(b'\n');
     Ok(line)
@@ -39014,16 +39020,7 @@ exec sleep 30 >/dev/null 2>&1
         let (reading, mut writing) = ours.into_split();
         let mut said = BufReader::new(reading).lines();
         let asking = async move {
-            let reads = [
-                Request::Machines,
-                Request::Machine,
-                Request::Sessions,
-                Request::Messages {
-                    groups: Pattern::new("peer.*").expect("a valid pattern"),
-                    limit: 10,
-                },
-            ];
-            for request in reads {
+            for request in asks_that_only_read() {
                 write(&mut writing, &request).await.expect("asked");
                 let line = said.next_line().await.expect("an answer read");
                 let answer: Option<Answer> = line.and_then(|line| serde_json::from_str(&line).ok());
@@ -39039,6 +39036,79 @@ exec sleep 30 >/dev/null 2>&1
         let ((apart, after), ()) = tokio::join!(asking, serve(theirs, shared));
         assert_eq!(apart, 0, "none on the thread every link shares");
         assert_eq!(after, 1, "and another ask is answered there");
+    }
+
+    /// The four asks that only read.
+    fn asks_that_only_read() -> [Request; 4] {
+        [
+            Request::Machines,
+            Request::Machine,
+            Request::Sessions,
+            Request::Messages {
+                groups: Pattern::new("peer.*").expect("a valid pattern"),
+                limit: 10,
+            },
+        ]
+    }
+
+    // KP0L6A, 7 December: a slow answer on a worker must not delay a
+    // link's frame heard in the same instant. The sessions are read
+    // under the node's lock, which another thread holds here, so the
+    // answer can't be made; the node's thread is given back all the
+    // same, at its first look at the answer.
+    #[tokio::test]
+    async fn an_answer_held_up_apart_does_not_hold_the_nodes_thread() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[]);
+        let (holding, held) = std::sync::mpsc::channel();
+        let (letting_go, let_go) = std::sync::mpsc::channel::<()>();
+        let holder = std::thread::spawn({
+            let shared = shared.clone();
+            move || {
+                let _lock = shared.lock();
+                holding.send(()).expect("the test waits to hear");
+                // Held until told, or for no longer than a thread held
+                // up by the answer would make this case hang.
+                let_go.recv_timeout(Duration::from_secs(5)).is_ok()
+            }
+        });
+        held.recv().expect("the lock is held");
+        let mut making = std::pin::pin!(shared.line_apart(Request::Sessions));
+        let made_at_once = std::future::poll_fn(|context| {
+            std::task::Poll::Ready(making.as_mut().poll(context).is_ready())
+        })
+        .await;
+        assert!(!made_at_once, "no answer is made while the lock is held");
+        // The thread is here, free, with the answer still unmade.
+        let told = letting_go.send(()).is_ok();
+        let line = making.await.expect("the answer, once the lock is let go");
+        let line = String::from_utf8(line).expect("a line of JSON");
+        assert!(line.starts_with(r#"{"Ok":{"Sessions":"#), "{line}");
+        assert!(line.ends_with('\n'), "a whole line: {line}");
+        let let_go_in_time = holder.join().expect("the holder ends");
+        assert!(
+            told && let_go_in_time,
+            "the thread was given back before the answer could be made"
+        );
+    }
+
+    // KP0L6A, 7 December: were the node's lock held while the JSON is
+    // written, the node's thread would wait on the worker for as long,
+    // and nothing would be won.
+    #[test]
+    fn the_nodes_lock_is_free_as_an_answers_line_is_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[]);
+        let free = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        AS_A_LINE_BEGINS.set(Some(Box::new({
+            let (shared, free) = (shared.clone(), free.clone());
+            move || free.borrow_mut().push(shared.inner.try_lock().is_ok())
+        })));
+        for request in asks_that_only_read() {
+            shared.line(request).expect("a line");
+        }
+        AS_A_LINE_BEGINS.set(None);
+        assert_eq!(*free.borrow(), [true; 4], "at each of the four lines");
     }
 
     /// What `lent_here` makes of `answers`, this machine's own lend ending
