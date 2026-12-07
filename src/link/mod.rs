@@ -18989,15 +18989,17 @@ mod tests {
     }
 
     /// What `lines` hears of skiff's sessions once `tern01` lives
-    /// there and two paces have passed, up to a marker said then.
+    /// there and two paces have passed, up to a marker said then,
+    /// whose id sorts after each session watched, so a pass that
+    /// said one said it first.
     async fn heard_once_terns_lives(
         store: &Memory,
         lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
     ) -> Vec<Frame> {
         until(store, |store| lives_on(store, "tern01", "tern")).await;
         time_passes(paced::PACE * 2).await;
-        store.start_here("mark", json!({"session": "mark"}), true);
-        heard_until(lines, |frame| presence_of(frame, "mark")).await
+        store.start_here("zmark0", json!({"session": "zmark0"}), true);
+        heard_until(lines, |frame| presence_of(frame, "zmark0")).await
     }
 
     /// The body `heard` last says of `session`.
@@ -19029,6 +19031,8 @@ mod tests {
             let mut body = at_work(session, groups, first, true);
             body["doing"] = json!("building");
             body["fence"] = json!("none");
+            body["paused"] = json!(false);
+            body["trees"] = json!(["one"]);
             body
         };
         store.start_here("with01", lane("with01", shared), true);
@@ -19044,7 +19048,11 @@ mod tests {
             with["doing"] == "building" && with["step"] == "look",
             "a session that works with one of a sibling's goes whole: {with}"
         );
-        for field in ["strip", "fence"] {
+        assert_eq!(
+            with["paused"], false,
+            "whether one that works with a sibling's is paused: {with}"
+        );
+        for field in ["strip", "fence", "trees"] {
             assert!(
                 with.get(field).is_none(),
                 "a sibling was told {field} of a session that works with one of its own: {with}"
@@ -19068,10 +19076,46 @@ mod tests {
             "usage",
             "strip",
             "fence",
+            "paused",
+            "trees",
         ] {
             assert!(
                 apart.get(field).is_none(),
                 "a sibling was told {field} of a session that works with none of its own: {apart}"
+            );
+        }
+    }
+
+    // A room's opening pass goes before the other end has said its
+    // machine, which may be a lasting one, so it tells up to 64 of its
+    // sessions whole. Once the other says it is a worker each goes
+    // again as a room beside this one reads it, though nothing else
+    // has moved: a room that said its machine and no session held
+    // every fence it was told as the link opened.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_a_sibling_again_as_it_reads_once_it_says_it_is_a_worker() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let mut body = at_work("lane01", &[], ("look", "2026-12-07T12:46:00Z", 1), true);
+        body["fence"] = json!("none");
+        store.start_here("lane01", body, true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        says(&mut far, &opening("tern")).await;
+        let whole = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        assert_eq!(
+            last_said_of(&whole, "lane01")["fence"],
+            "none",
+            "an end yet to say its machine may be a lasting one, and is told whole"
+        );
+
+        says(&mut far, &[tern_declaring(Some(declares(true)))]).await;
+        let again = heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        let told = last_said_of(&again, "lane01");
+        for field in ["fence", "step", "usage", "strip"] {
+            assert!(
+                told.get(field).is_none(),
+                "a sibling that works with none of them kept {field} of a session: {told}"
             );
         }
     }
