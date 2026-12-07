@@ -3,6 +3,7 @@
   inks by --color, NO_COLOR, FORCE_COLOR and the terminal in that order, lays rows out giving way
   by whole items, opens help with the line to type and lists commands ahead of options, answers
   a group typed bare with its help, refuses a wrong word with the line put right, says a failure
-  in three parts with its exit code, makes a panic a bug, and reads a local time and writes one
+  in three parts with its exit code, writes one asked for as JSON with each character it keeps
+  from a terminal as its escape, makes a panic a bug, and reads a local time and writes one
   back as Eastern time's clocks say them, summer's hour included
 ''

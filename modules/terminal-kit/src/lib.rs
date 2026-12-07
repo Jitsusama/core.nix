@@ -497,9 +497,12 @@ fn asked_for_help(help: &Help, context: &mut Context) {
 fn failed(context: &Context, environment: &Environment, failure: &Failure) -> Ending {
     let verbose = context.shared.verbose;
     // A failure said already was said in words for people; a reader of
-    // JSON still gets its object, the only form it reads.
+    // JSON still gets its object, the only form it reads. Its words can
+    // be from outside and stderr a terminal, so what the kit keeps from
+    // one is written as its escape.
     let said = if context.shared.format.is_json() {
-        format!("{}\n", failure.json(verbose))
+        let written = failure.json(verbose).to_string();
+        format!("{}\n", layout::json_escaped(&written))
     } else if failure.said {
         String::new()
     } else {

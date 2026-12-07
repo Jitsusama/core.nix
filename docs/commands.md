@@ -788,9 +788,13 @@ without a rebuild:
   semicolon. `say` writes what it's given as it is, so a
   command saying words from outside through it draws them through the
   pen or `layout::one_line` first. The JSON forms keep the words as they
-  are, escaped as JSON escapes them, which leaves C1 controls, DEL and
-  direction marks as written: they're for programs, not for reading in a
-  terminal.
+  are for a program, and an agent asks for JSON at a terminal too, so a
+  failure's object writes each character the kit keeps from a terminal
+  as its JSON escape (`layout::json_escaped`), which a program reads as
+  the same string. JSON's own escapes stop at U+001F and would leave C1
+  controls, DEL and direction marks as written. A command's answer is
+  the command's to write, so one holding words from outside writes it
+  through the same, as `launcher` does.
 
 ## How It Reads
 
