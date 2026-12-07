@@ -743,6 +743,64 @@ pub fn write_by(
     Ok(file(folder, source))
 }
 
+/// What follows a source's name in the file that keeps what its
+/// feeder fed this node's desks. It ends in no `.json`, so nothing
+/// reads it as a receptor's record.
+pub const DESKED: &str = ".desked";
+
+/// The file that keeps what `source`'s feeder fed this node's desks,
+/// in the receptors' `folder`.
+#[must_use]
+pub fn desks_file(folder: &Path, source: Source) -> PathBuf {
+    folder.join(format!("{}{DESKED}", source.name()))
+}
+
+/// What one source's feeder fed this node's desks, as its file keeps
+/// it for the node started next: never who wrote a change.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Desks {
+    /// Each desk's cell and the change it was fed, with why, while the
+    /// change stands, and when that change was first read as it stood
+    /// then: one first read later went and came back since.
+    pub fed: BTreeMap<(String, Named, Reason), Timestamp>,
+    /// When each desk's cell last had its turn started by a feeding.
+    pub started: BTreeMap<String, Timestamp>,
+}
+
+impl Desks {
+    /// Whether it holds nothing, which no file is kept for.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.fed.is_empty() && self.started.is_empty()
+    }
+}
+
+/// What `source`'s feeder of `realm` fed this node's desks, as the
+/// receptors' `folder` keeps it: nothing fed where the file or its
+/// folder is missing.
+///
+/// # Errors
+///
+/// When either is there but can't be trusted, saying why.
+pub fn read_desks(
+    _folder: &Path,
+    _source: Source,
+    _realm: &str,
+    _now: Timestamp,
+) -> Result<Desks, &'static str> {
+    Ok(Desks::default())
+}
+
+/// Keeps `desks` as what `source`'s feeder of `realm` fed this node's
+/// desks, whole, in the receptors' `folder`.
+///
+/// # Errors
+///
+/// When the file can't be written.
+pub fn keep_desks(_folder: &Path, _source: Source, _realm: &str, _desks: &Desks) -> io::Result<()> {
+    Ok(())
+}
+
 /// A cell that may be fed: its address, its session, and what its quest
 /// says of itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -893,6 +951,24 @@ pub struct Feeder {
 }
 
 impl Feeder {
+    /// A feeder taking up what the node before this one `kept` of its
+    /// desks: each feeding held as fed and each start as made, or
+    /// nothing where what it kept isn't known.
+    #[must_use]
+    pub fn resumed(_kept: Option<Desks>) -> Self {
+        Self::default()
+    }
+
+    /// What this feeder fed its desks, where it isn't what its file
+    /// is known to hold: what is to be kept.
+    #[must_use]
+    pub fn to_keep(&self) -> Option<Desks> {
+        None
+    }
+
+    /// Takes `desks` as what its file now holds.
+    pub fn kept(&mut self, _desks: Desks) {}
+
     /// The cells of `realm` among `claimants` that `items` feed now, at
     /// `now`, each once: an item fed before is fed again only once it
     /// went and came back. Each is taken as said.
@@ -2633,6 +2709,240 @@ mod tests {
             .map(|entry| entry.file_name())
             .collect();
         assert_eq!(left, ["github.items.json"], "a staged name was left");
+    }
+
+    // What a feeder fed this node's desks is kept as the cell, the
+    // change and why, with when each turn was started, and reads
+    // back as it was kept, to its own source and realm alone. One
+    // that holds nothing keeps no file.
+    #[test]
+    fn what_a_feeder_fed_its_desks_reads_back_as_it_was_kept() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = state.path().join("receptors");
+        let read = |realm: &str| read_desks(&folder, Source::Github, realm, at(NOW));
+        assert_eq!(
+            read("work"),
+            Ok(Desks::default()),
+            "a folder that isn't there holds nothing fed"
+        );
+        crate::receptor::owned(&folder).expect("made");
+        assert_eq!(
+            read("work"),
+            Ok(Desks::default()),
+            "a file that isn't there holds nothing fed"
+        );
+
+        let (named, reason) = asked("jsama/tern", 12);
+        let first_read = at("2026-11-18T05:59:59.000000001Z");
+        let desks = Desks {
+            fed: BTreeMap::from([(("DESK01".to_owned(), named, reason), first_read)]),
+            started: BTreeMap::from([("DESK01".to_owned(), at(NOW))]),
+        };
+        keep_desks(&folder, Source::Github, "work", &desks).expect("kept");
+        assert_eq!(read("work"), Ok(desks.clone()), "it reads back as kept");
+        assert_eq!(
+            read("home"),
+            Err("it is another source's or another realm's"),
+            "another realm's is unknown, never none"
+        );
+        assert_eq!(
+            read_desks(&folder, Source::Slack, "work", at(NOW)),
+            Ok(Desks::default()),
+            "and another source's file holds none of it"
+        );
+        // A node keeps no time ahead of its clock: the start here is
+        // a nanosecond ahead of this one, and the first read isn't.
+        assert_eq!(
+            read_desks(
+                &folder,
+                Source::Github,
+                "work",
+                at("2026-11-18T05:59:59.999999999Z")
+            ),
+            Err("it holds a time ahead of the clock"),
+            "a start ahead of the clock is none a node kept"
+        );
+        let mode = fs::metadata(desks_file(&folder, Source::Github))
+            .expect("a file")
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600, "the file is its account's alone");
+
+        keep_desks(&folder, Source::Github, "work", &Desks::default()).expect("let go");
+        assert!(
+            !desks_file(&folder, Source::Github).exists(),
+            "a feeder that fed nothing still standing kept a file"
+        );
+    }
+
+    // A feeder that takes up what was kept holds each feeding as fed
+    // and each start as made, and has nothing to keep until one of
+    // them moves; one with nothing known keeps the file anew.
+    #[test]
+    fn a_feeder_takes_up_what_the_one_before_it_kept() {
+        let (named, reason) = asked("jsama/tern", 12);
+        let kept = Desks {
+            fed: BTreeMap::from([(("DESK01".to_owned(), named.clone(), reason), at(NOW))]),
+            started: BTreeMap::from([("DESK01".to_owned(), at(NOW))]),
+        };
+        let mut feeder = Feeder::resumed(Some(kept.clone()));
+        assert_eq!(feeder.to_keep(), None, "what it took up is on file");
+        // The cell's quest claims the change now: fed it before, it
+        // isn't again.
+        let claims = [cell("DESK01", &["jsama/tern#12"])];
+        let fed = feeder.feed(&[item("jsama/tern", 12)], &claims, "work", at(NOW));
+        assert!(fed.is_empty(), "a feeding taken up was said again: {fed:?}");
+        assert_eq!(feeder.to_keep(), None, "nothing moved, so nothing is kept");
+
+        // The change no longer stands, so its feeding is let go of.
+        feeder.feed(&[], &claims, "work", at(NOW));
+        let fewer = Desks {
+            fed: BTreeMap::new(),
+            started: kept.started.clone(),
+        };
+        assert_eq!(
+            feeder.to_keep(),
+            Some(fewer.clone()),
+            "a feeding let go of is to be kept as gone"
+        );
+        feeder.kept(fewer);
+        assert_eq!(feeder.to_keep(), None, "once kept, nothing is to be");
+        // Ten minutes on, the start holds nothing off, and goes too.
+        feeder.fade(at("2026-11-18T06:10:00Z"));
+        assert_eq!(
+            feeder.to_keep(),
+            Some(Desks::default()),
+            "a start let go of is to be kept as gone"
+        );
+
+        assert_eq!(
+            Feeder::resumed(None).to_keep(),
+            Some(Desks::default()),
+            "with nothing known of the file, it is kept anew"
+        );
+
+        // One read as first read earlier, as after a clock is set
+        // back, stands, and what is kept follows the items.
+        let mut earlier = Feeder::resumed(Some(kept.clone()));
+        let before = at("2026-11-18T05:59:59Z");
+        let stood = Item::new(named.clone(), reason, before);
+        let fed = earlier.feed(&[stood], &claims, "work", at(NOW));
+        assert!(fed.is_empty(), "one first read earlier was fed: {fed:?}");
+        let first_reads =
+            |desks: Option<Desks>| desks.map(|desks| desks.fed.into_values().collect::<Vec<_>>());
+        assert_eq!(
+            first_reads(earlier.to_keep()),
+            Some(vec![before]),
+            "what is kept follows the items' own first read"
+        );
+        // What was taken up is judged by the first items read, once:
+        // a first read written anew after that is no asking again,
+        // as it is none to a feeder that took nothing up.
+        let anew = at("2026-11-18T06:00:00.000000001Z");
+        let rewritten = Item::new(named.clone(), reason, anew);
+        let fed = earlier.feed(&[rewritten], &claims, "work", at(NOW));
+        assert!(fed.is_empty(), "a first read written anew was fed: {fed:?}");
+        assert_eq!(
+            first_reads(earlier.to_keep()),
+            Some(vec![anew]),
+            "and what is kept follows it, for the node started next"
+        );
+
+        // A change first read after the one kept went and came back
+        // while no node watched, so it is another asking.
+        let mut later = Feeder::resumed(Some(kept));
+        let again = Item::new(named, reason, at("2026-11-18T06:00:00.000000001Z"));
+        let fed = later.feed(&[again], &claims, "work", at(NOW));
+        assert_eq!(fed_cells(&fed), ["DESK01"], "one asked again is fed again");
+    }
+
+    // A write staged for the kept file by a node that stopped is
+    // swept as an items file's is, and a name no writer stages
+    // stays.
+    #[test]
+    fn a_keeping_takes_the_names_a_node_stopped_long_ago_staged_for_one() {
+        let state = tempfile::tempdir().expect("a folder");
+        let hour = std::time::Duration::from_secs(3600);
+        let me = std::process::id();
+        let stopped = planted(state.path(), &format!(".github.desked.{}", me + 1), hour);
+        let unstaged = planted(state.path(), &format!("..desked.{}", me + 1), hour);
+        let (named, reason) = asked("jsama/tern", 12);
+        let desks = Desks {
+            fed: BTreeMap::from([(("DESK01".to_owned(), named, reason), at(NOW))]),
+            started: BTreeMap::new(),
+        };
+        keep_desks(state.path(), Source::Github, "work", &desks).expect("kept");
+        assert!(!stopped.exists(), "a name staged an hour ago was left");
+        assert!(unstaged.exists(), "a name no writer stages was taken");
+    }
+
+    // A desks file holds 1,600 feedings and 512 KiB at most, as
+    // PROTOCOL.md says, as it is kept and as it is read: a keeping
+    // refuses one more of either and leaves the file as it was, and
+    // one another hand wrote past either is unsound.
+    #[test]
+    fn a_desks_file_is_held_to_its_bounds_as_kept_and_as_read() {
+        let state = tempfile::tempdir().expect("a folder");
+        let folder = state.path();
+        let file = desks_file(folder, Source::Github);
+        let fed = |count: u64, repo: &str| Desks {
+            fed: (1..=count)
+                .map(|number| {
+                    let (named, reason) = asked(repo, number);
+                    (("DESK01".to_owned(), named, reason), at(NOW))
+                })
+                .collect(),
+            started: BTreeMap::new(),
+        };
+        let read = || read_desks(folder, Source::Github, "work", at(NOW));
+        let keep = |desks: &Desks| keep_desks(folder, Source::Github, "work", desks);
+        let most = fed(1600, "jsama/tern");
+        keep(&most).expect("kept");
+        assert_eq!(read(), Ok(most.clone()), "1,600 feedings are kept and read");
+        let whole = fs::read_to_string(&file).expect("kept");
+
+        let starts = Desks {
+            fed: BTreeMap::new(),
+            started: (0..1601)
+                .map(|cell| (format!("C{cell}"), at(NOW)))
+                .collect(),
+        };
+        let long = format!("jsama/{}", "t".repeat(400));
+        for (over, what) in [
+            (fed(1601, "jsama/tern"), "1,601 feedings"),
+            (starts, "1,601 starts"),
+            (fed(1600, &long), "feedings past 512 KiB"),
+        ] {
+            let refused = keep(&over).expect_err(what);
+            assert_eq!(refused.kind(), io::ErrorKind::InvalidInput, "{refused}");
+            assert_eq!(
+                fs::read_to_string(&file).expect("left"),
+                whole,
+                "a keeping of {what} left the file other than it was"
+            );
+        }
+
+        // Written by another hand: one feeding more.
+        let mut written: Value = serde_json::from_str(&whole).expect("as a node keeps it");
+        let mut one_more = written["fed"][0].clone();
+        one_more["number"] = 1601.into();
+        written["fed"]
+            .as_array_mut()
+            .expect("its feedings")
+            .push(one_more);
+        fs::write(&file, written.to_string()).expect("planted");
+        assert_eq!(read(), Err("it holds more feedings than a node keeps"));
+
+        // The same feedings filled out to 512 KiB read, and a byte
+        // past it they don't.
+        let filled = |bytes: usize| format!("{whole}{}", " ".repeat(bytes - whole.len()));
+        fs::write(&file, filled(512 * 1024)).expect("planted");
+        assert_eq!(read(), Ok(most), "512 KiB is read");
+        fs::write(&file, filled(512 * 1024 + 1)).expect("planted");
+        assert_eq!(
+            read(),
+            Err("it is no file a node reads, or is larger than one it keeps")
+        );
     }
 
     /// A desk's cell fed a change, which `quest` claims where one is

@@ -33,14 +33,9 @@ struct Machine {
     shared: Shared<Memory>,
 }
 
-/// The node of `skiff` in realm `work`, its `quests` written and read,
-/// each as its id, realm, claims and active sessions, and `sessions`
-/// standing.
-fn machine(quests: &[(&str, &str, &[&str], &[&str])], sessions: Vec<Session>) -> Machine {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let receptors = dir.path().join("receptors");
-    fs::create_dir_all(&receptors).expect("its folder");
-    fs::set_permissions(&receptors, fs::Permissions::from_mode(0o700)).expect("kept");
+/// A node of `skiff` in realm `work` over the receptors' folder
+/// `receptors`, holding nothing: a store of its own, and no session.
+fn node_over(receptors: &Path) -> Shared<Memory> {
     let (to_dial, _) = mpsc::unbounded_channel();
     let membership = Realm {
         name: "work".to_owned(),
@@ -50,11 +45,23 @@ fn machine(quests: &[(&str, &str, &[&str], &[&str])], sessions: Vec<Session>) ->
         Memory::default(),
         (membership.hello(), "/nowhere/node".into()),
         Given {
-            receptors: Some(receptors.clone()),
+            receptors: Some(receptors.to_owned()),
             ..bare("/nowhere/steer".into(), None)
         },
         to_dial,
     );
+    shared
+}
+
+/// The node of `skiff` in realm `work`, its `quests` written and read,
+/// each as its id, realm, claims and active sessions, and `sessions`
+/// standing.
+fn machine(quests: &[(&str, &str, &[&str], &[&str])], sessions: Vec<Session>) -> Machine {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let receptors = dir.path().join("receptors");
+    fs::create_dir_all(&receptors).expect("its folder");
+    fs::set_permissions(&receptors, fs::Permissions::from_mode(0o700)).expect("kept");
+    let shared = node_over(&receptors);
     shared.lock().state.set_sessions(sessions);
     let stood = Machine {
         dir,
@@ -936,5 +943,486 @@ async fn only_a_table_naming_a_desk_has_the_quests_of_cells_elsewhere_read() {
         stood.asked_for(),
         [DESK],
         "with no desk named, only this machine's running cells' quests are read"
+    );
+}
+
+/// Starts the desk's node again on `stood`'s folders, holding nothing
+/// the one before it said or fed: a store of its own, the desk's
+/// cell standing and its quest read.
+fn started_again(stood: &mut Machine) {
+    stood.shared = node_over(&stood.receptors);
+    let cell = on_quest("s-desk", "DESK01", "skiff", "idle", DESK);
+    stood.shared.lock().state.set_sessions(vec![cell]);
+    stood.reads(DESK);
+}
+
+/// The file that keeps what GitHub's feeder fed `stood`'s desks.
+fn kept_of(stood: &Machine) -> PathBuf {
+    feed::desks_file(&stood.receptors, receptor::Source::Github)
+}
+
+// A node is started again at each take of a new build, and one that
+// kept what it fed its desks only while it ran started a desk's turn
+// over every review still asked, each time. What it fed is kept on
+// file, so the node after it feeds a desk only what is new.
+#[tokio::test]
+async fn a_node_started_again_feeds_a_desk_only_what_the_one_before_hadnt() {
+    let mut stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later = now + jiff::SignedDuration::from_secs(crate::stimuli::QUIET_FOR);
+    let by = Some("osprey-dev");
+    stood.asked(&[("jsama/tern", 12, by)], now);
+    stood.feeds(&table, now).await;
+    assert_eq!(tally(stood.lines()).1, 1, "its turn is started");
+
+    started_again(&mut stood);
+    stood.feeds(&table, later).await;
+    assert_eq!(
+        stood.lines(),
+        SILENT,
+        "a node started again fed its desk what the one before it had"
+    );
+
+    stood.asked(&[("jsama/tern", 12, by), ("jsama/tern", 13, by)], now);
+    stood.feeds(&table, later).await;
+    assert_eq!(
+        tally(stood.lines()),
+        (0, 1, BTreeSet::from([unclaimed("jsama/tern#13")])),
+        "and one read since is fed, alone"
+    );
+}
+
+// When a desk's turn was last started is kept with what it was fed,
+// so a node started again within the ten minutes holds the next off
+// for the rest of them, as the one before it would have.
+#[tokio::test]
+async fn a_node_started_again_holds_a_desks_turn_off_for_the_rest_of_its_ten_minutes() {
+    let mut stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later = |seconds: i64| now + jiff::SignedDuration::from_secs(seconds);
+    let by = Some("osprey-dev");
+    stood.asked(&[("jsama/tern", 12, by)], now);
+    stood.feeds(&table, now).await;
+    assert_eq!(tally(stood.lines()).1, 1, "its turn is started");
+
+    started_again(&mut stood);
+    stood.asked(&[("jsama/tern", 12, by), ("jsama/tern", 13, by)], now);
+    stood
+        .feeds(&table, later(crate::stimuli::QUIET_FOR - 1))
+        .await;
+    assert_eq!(
+        stood.lines(),
+        SILENT,
+        "a node started again started the desk's turn within its ten minutes"
+    );
+    stood.feeds(&table, later(crate::stimuli::QUIET_FOR)).await;
+    assert_eq!(
+        tally(stood.lines()),
+        (0, 1, BTreeSet::from([unclaimed("jsama/tern#13")])),
+        "ten minutes on the one held is said, and starts the turn"
+    );
+}
+
+// What is kept is of the change as it stood: a review withdrawn and
+// asked again while no node ran is first read later than the one
+// kept, so it is fed again, as it would be by a node that never
+// stopped, and one that stood throughout isn't.
+#[tokio::test]
+async fn a_review_withdrawn_and_asked_again_while_no_node_ran_is_fed_again() {
+    let mut stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later = |seconds: i64| now + jiff::SignedDuration::from_secs(seconds);
+    let by = Some("osprey-dev");
+    let both = [("jsama/tern", 12, by), ("jsama/tern", 13, by)];
+    stood.asked(&both, now);
+    stood.feeds(&table, now).await;
+    assert_eq!(tally(stood.lines()).1, 1, "its turn is started");
+    stood.asked(&[("jsama/tern", 13, by)], later(1));
+    stood.asked(&both, later(2));
+
+    started_again(&mut stood);
+    stood.feeds(&table, later(crate::stimuli::QUIET_FOR)).await;
+    assert_eq!(
+        tally(stood.lines()),
+        (0, 1, BTreeSet::from([unclaimed("jsama/tern#12")])),
+        "the one withdrawn and asked again is fed again, and the one that stood isn't"
+    );
+}
+
+// Whoever may write the receptors' folder may write the kept file,
+// so one that can't be trusted is as nothing kept: the log says so,
+// what still stands is fed once more, and the file is kept anew, so
+// the start after that one feeds nothing twice.
+#[tokio::test]
+async fn what_was_kept_that_cant_be_trusted_is_as_nothing_kept_and_is_kept_anew() {
+    let mut stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later =
+        |turns: i64| now + jiff::SignedDuration::from_secs(turns * crate::stimuli::QUIET_FOR);
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+    stood.feeds(&table, now).await;
+    let kept = fs::read_to_string(kept_of(&stood)).expect("what it fed its desk is kept");
+    assert!(
+        kept.contains("DESK01") && kept.contains("jsama/tern") && !kept.contains("osprey"),
+        "the cell and the change are kept, never who wrote it: {kept}"
+    );
+
+    let ahead = {
+        let (before, rest) = (kept.split_once(r#""since":""#)).expect("a first read is kept");
+        let (_, after) = rest.split_once('"').expect("as a string");
+        format!(r#"{before}"since":"2999-01-01T00:00:00Z"{after}"#)
+    };
+    let long = format!(r#""cell":"{}""#, "A".repeat(33));
+    let shape = "it doesn't read as what a node keeps";
+    let other = "it is another source's or another realm's";
+    let cell = "it names a cell by what is no address";
+    let unsound = [
+        ("{ not whole".to_owned(), shape),
+        (
+            kept.replace(r#""realm":"work""#, r#""realm":"home""#),
+            other,
+        ),
+        (
+            kept.replace(r#""source":"github""#, r#""source":"slack""#),
+            other,
+        ),
+        (
+            kept.replace(r#""cell":"DESK01""#, r#""cell":"DESK01/x""#),
+            cell,
+        ),
+        (kept.replace(r#""cell":"DESK01""#, &long), cell),
+        (
+            kept.replace(r#""number":12"#, r#""number":12,"by":"osprey-dev""#),
+            shape,
+        ),
+        (
+            kept.replace(r#""number":12"#, r#""number":0"#),
+            "it names a change its source may not name",
+        ),
+        (ahead, "it holds a time ahead of the clock"),
+    ];
+    for (turn, (planted, why)) in (1..).zip(unsound) {
+        assert_ne!(planted, kept, "the case plants what was kept: {planted}");
+        fs::write(kept_of(&stood), &planted).expect("planted");
+        let said_before = crate::lines::said().len();
+        started_again(&mut stood);
+        stood.feeds(&table, later(2 * turn - 1)).await;
+        assert_eq!(
+            tally(stood.lines()).1,
+            1,
+            "what still stands wasn't fed once more over {planted}"
+        );
+        let said: Vec<String> = (crate::lines::said().into_iter().skip(said_before))
+            .filter(|line| line.contains("fed this node's desks before it started couldn't"))
+            .collect();
+        assert_eq!(
+            said.len(),
+            1,
+            "the log says so once over {planted}: {said:?}"
+        );
+        let from = format!("couldn't be read from {}, so", kept_of(&stood).display());
+        assert!(
+            said[0].contains(&from) && said[0].ends_with(&format!("fed once more: {why}")),
+            "the log names the file and why over {planted}: {said:?}"
+        );
+        assert!(
+            !said[0].contains("osprey"),
+            "in none of its words: {said:?}"
+        );
+
+        started_again(&mut stood);
+        stood.feeds(&table, later(2 * turn)).await;
+        assert_eq!(
+            stood.lines(),
+            SILENT,
+            "the file wasn't kept anew over {planted}"
+        );
+    }
+}
+
+// A file that can't be kept stops no feeding: the log says so once
+// until one is kept, and each pass tries again.
+#[tokio::test]
+async fn what_a_node_fed_its_desks_that_cant_be_kept_is_said_once_and_tried_again() {
+    let stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later = |seconds: i64| now + jiff::SignedDuration::from_secs(seconds);
+    // A folder where the file goes, which no file is renamed over.
+    fs::create_dir(kept_of(&stood)).expect("made");
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+    let unkept = || {
+        (crate::lines::said().into_iter())
+            .filter(|line| line.contains("couldn't keep what it fed this node's desks"))
+            .count()
+    };
+
+    for seconds in 0..3 {
+        stood.feeds(&table, later(seconds)).await;
+    }
+    assert_eq!(tally(stood.lines()).1, 1, "the desk is fed all the same");
+    assert_eq!(unkept(), 1, "the log is told once while it can't be kept");
+
+    fs::remove_dir(kept_of(&stood)).expect("out of the way");
+    stood.feeds(&table, later(3)).await;
+    assert!(
+        kept_of(&stood).is_file(),
+        "the pass after it could be kept didn't keep it"
+    );
+    assert_eq!(unkept(), 1, "and nothing more is said of it");
+
+    // One kept, the next that can't be is news again, once.
+    fs::remove_file(kept_of(&stood)).expect("out of the way");
+    fs::create_dir(kept_of(&stood)).expect("made");
+    for seconds in 0..3 {
+        let then = later(crate::stimuli::QUIET_FOR + seconds);
+        stood.feeds(&table, then).await;
+    }
+    assert_eq!(
+        unkept(),
+        2,
+        "one that can't be kept after one was is said, once"
+    );
+}
+
+/// A whole pass of `feeder` over what GitHub's receptor keeps for
+/// `stood`, as a node makes one: its claimants fed, then its desks
+/// as [`pass`] says, `say` judging each.
+fn whole_pass(
+    feeder: &mut feed::Feeder,
+    stood: &Machine,
+    claimants: &[feed::Claimant],
+    now: jiff::Timestamp,
+    say: impl Fn(&feed::Desked) -> bool,
+) -> Vec<(String, bool, Option<String>)> {
+    let items = feed::read(&stood.receptors, receptor::Source::Github, "work", now)
+        .expect("its items are sound");
+    let fed = feeder.feed(&items, claimants, "work", now);
+    assert!(fed.is_empty(), "no cell's quest claims a change: {fed:?}");
+    pass(feeder, stood, claimants, now, say)
+}
+
+// A feeding is kept only once it is said. One kept unsaid would be
+// held back by the node started next for as long as its change
+// stood, and a start kept unmade would hold a turn off that never
+// was: the worst this file could do, so it is pinned.
+#[tokio::test]
+async fn a_desks_feeding_that_couldnt_be_said_is_never_kept() {
+    let stood = desk_alone();
+    let cells = [held(DESK, "DESK01", true, &[])];
+    let now = jiff::Timestamp::now();
+    let by = Some("osprey-dev");
+    stood.asked(&[("jsama/tern", 12, by), ("jsama/tern", 13, by)], now);
+    let change = |number: u64, starts: bool| (format!("jsama/tern#{number}"), starts, None);
+
+    let mut feeder = feed::Feeder::resumed(Some(feed::Desks::default()));
+    assert_eq!(whole_pass(&mut feeder, &stood, &cells, now, |_| false), []);
+    assert_eq!(
+        feeder.to_keep(),
+        None,
+        "feedings that couldn't be said are to be kept"
+    );
+    assert_eq!(
+        whole_pass(&mut feeder, &stood, &cells, now, |each| !each.starts),
+        [change(12, false)],
+        "the fyi is said, and the start is refused"
+    );
+    let kept = feeder.to_keep().expect("the one said is to be kept");
+    let changes: Vec<String> = (kept.fed.keys())
+        .map(|(_, named, _)| named.claim())
+        .collect();
+    assert_eq!(changes, ["jsama/tern#12"], "the one said is kept, alone");
+    assert!(
+        kept.started.is_empty(),
+        "a start that couldn't be said is kept as made: {kept:?}"
+    );
+
+    let mut next = feed::Feeder::resumed(Some(kept));
+    assert_eq!(
+        whole_pass(&mut next, &stood, &cells, now, |_| true),
+        [change(13, true)],
+        "the node started next says the one unsaid, and starts the turn"
+    );
+}
+
+// A session says its own address, and one no cell could have is fed
+// all the same where it can be said to. Kept, it would make the file
+// one no node reads, and every desk's cell would be fed once more at
+// each start for as long as it sat there; so it is left out, a
+// keeping refuses it, and the file a feeder keeps is one read back.
+#[tokio::test]
+async fn a_cell_by_no_address_is_fed_and_never_kept() {
+    let stood = desk_alone();
+    let long = "A".repeat(forage::ADDRESS_MOST + 1);
+    let longest = "B".repeat(forage::ADDRESS_MOST);
+    let cells = [
+        held(DESK, &long, true, &[]),
+        held(DESK, &longest, true, &[]),
+    ];
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+    let mut feeder = feed::Feeder::default();
+    let said = whole_pass(&mut feeder, &stood, &cells, now, |_| true);
+    assert_eq!(said.len(), 2, "each cell is fed: {said:?}");
+
+    let kept = feeder.to_keep().expect("what it fed is to be kept");
+    let fed: Vec<&String> = kept.fed.keys().map(|(cell, ..)| cell).collect();
+    assert_eq!(fed, [&longest], "the cell by an address is kept, alone");
+    assert_eq!(kept.started.keys().collect::<Vec<_>>(), [&longest]);
+    let github = receptor::Source::Github;
+    let read = || feed::read_desks(&stood.receptors, github, "work", now);
+    feed::keep_desks(&stood.receptors, github, "work", &kept).expect("kept");
+    assert_eq!(read(), Ok(kept.clone()), "what a feeder keeps reads back");
+    feeder.kept(kept.clone());
+    assert_eq!(
+        feeder.to_keep(),
+        None,
+        "the one left out is nothing more to keep"
+    );
+
+    for started in [false, true] {
+        let mut with_long = kept.clone();
+        if started {
+            with_long.started.insert(long.clone(), now);
+        } else {
+            let (fed, since) = kept.fed.iter().next().expect("one feeding");
+            with_long
+                .fed
+                .insert((long.clone(), fed.1.clone(), fed.2), *since);
+        }
+        let refused = feed::keep_desks(&stood.receptors, github, "work", &with_long)
+            .expect_err("kept a cell by no address");
+        assert_eq!(refused.kind(), io::ErrorKind::InvalidInput, "{refused}");
+        assert_eq!(read(), Ok(kept.clone()), "and the file stands as it was");
+    }
+}
+
+// A receptor that can't read its own items file writes each change
+// as first read then. A node that fed them while it ran holds its
+// feedings by the changes alone, as before any was kept, so it
+// starts no turn over; and what it keeps follows the items, so the
+// node started after it starts none either.
+#[tokio::test]
+async fn first_reads_written_anew_under_a_running_node_feed_a_desk_nothing_again() {
+    let mut stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later =
+        |turns: i64| now + jiff::SignedDuration::from_secs(turns * crate::stimuli::QUIET_FOR);
+    let asked = [("jsama/tern", 12, Some("osprey-dev"))];
+    stood.asked(&asked, now);
+    stood.feeds(&table, now).await;
+    assert_eq!(tally(stood.lines()).1, 1, "its turn is started");
+
+    let items = feed::file(&stood.receptors, receptor::Source::Github);
+    fs::write(&items, "{ not whole").expect("damaged");
+    stood.feeds(&table, later(1)).await;
+    stood.asked(&asked, later(2));
+    let read = feed::read(&stood.receptors, receptor::Source::Github, "work", later(2))
+        .expect("its items are sound again");
+    assert_eq!(
+        read[0].since(),
+        later(2),
+        "the case writes its first read anew"
+    );
+    stood.feeds(&table, later(2)).await;
+    assert_eq!(
+        tally(stood.lines()).1,
+        1,
+        "a node that never stopped started a turn over first reads written anew"
+    );
+
+    started_again(&mut stood);
+    stood.feeds(&table, later(3)).await;
+    assert_eq!(
+        stood.lines(),
+        SILENT,
+        "and so did the node started after it, though what it kept follows the items"
+    );
+}
+
+// A node started while its source's items can't be read takes up
+// what was kept only as it first reads them, and judges it by those.
+// Where the receptor wrote them anew between the two nodes, each
+// first read is later than the one kept, which reads as a change
+// that went and came back: each is fed once more, the one case that
+// is, and never held back.
+#[tokio::test]
+async fn what_was_kept_is_taken_up_as_its_source_is_first_read() {
+    let mut stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later =
+        |turns: i64| now + jiff::SignedDuration::from_secs(turns * crate::stimuli::QUIET_FOR);
+    let asked = [("jsama/tern", 12, Some("osprey-dev"))];
+    stood.asked(&asked, now);
+    stood.feeds(&table, now).await;
+    assert_eq!(tally(stood.lines()).1, 1, "its turn is started");
+    let items = feed::file(&stood.receptors, receptor::Source::Github);
+    let sound = fs::read(&items).expect("its items");
+
+    fs::write(&items, "{ not whole").expect("damaged");
+    started_again(&mut stood);
+    stood.feeds(&table, later(1)).await;
+    assert_eq!(
+        stood.lines(),
+        SILENT,
+        "a source that can't be read fed a desk"
+    );
+    assert!(
+        kept_of(&stood).is_file(),
+        "what was kept went before its source was read"
+    );
+    fs::write(&items, &sound).expect("as it was");
+    stood.feeds(&table, later(2)).await;
+    assert_eq!(
+        stood.lines(),
+        SILENT,
+        "what was kept wasn't taken up once its source was read"
+    );
+
+    fs::write(&items, "{ not whole").expect("damaged");
+    started_again(&mut stood);
+    stood.asked(&asked, later(3));
+    stood.feeds(&table, later(3)).await;
+    assert_eq!(
+        tally(stood.lines()).1,
+        1,
+        "first reads written anew between two nodes are fed once more"
+    );
+}
+
+// A node started again reads its source before its cells are back
+// and their quests read, so what it took up is judged with no cell
+// standing, and holds when the desk's cell is there again.
+#[tokio::test]
+async fn a_node_started_again_before_its_cells_are_back_feeds_a_desk_nothing_twice() {
+    let mut stood = desk_alone();
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later = now + jiff::SignedDuration::from_secs(crate::stimuli::QUIET_FOR);
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+    stood.feeds(&table, now).await;
+    assert_eq!(tally(stood.lines()).1, 1, "its turn is started");
+
+    stood.shared = node_over(&stood.receptors);
+    stood.feeds(&table, later).await;
+    assert!(
+        kept_of(&stood).is_file(),
+        "what was kept went while no cell stood"
+    );
+    let cell = on_quest("s-desk", "DESK01", "skiff", "idle", DESK);
+    stood.shared.lock().state.set_sessions(vec![cell]);
+    stood.feeds(&table, later).await;
+    stood.reads(DESK);
+    stood.feeds(&table, later).await;
+    assert_eq!(
+        stood.lines(),
+        SILENT,
+        "the desk's cell, back, was fed what the node before had fed it"
     );
 }
