@@ -1,0 +1,27 @@
+# Portal Pictures
+
+Pictures of the portal for WCJQSG to look at before a change rides a
+switch. Not for merging: this branch holds pictures only, and goes once
+they have been looked at.
+
+## met
+
+Main at 75a0ea7f (it holds #8515), the portal as the launcher's row
+opens it (`portal --hold`, no cell named), in the account's kitty on a
+nested niri at scale 1.5, the account's theme and font. The node is a
+stand-in fed the realm's 194 cells as `mycelium cells --all` listed
+them on the room at 02:40Z; each cell's screen is one stand-in script
+drawn as a pi session, since a room's node refuses the cell watch. So
+the list, the names, the count and every square the portal draws are
+real; what a cell shows inside is not, and the listing gave every cell
+as moving, so none is listed as needing him.
+
+1. `1-opened`: what the row opens on where no cell needs him.
+2. `2-finder-moved`: Down twice.
+3. `3-cell`: Return; the cell has the keys.
+4. `4-normal`: Shift+Escape.
+5. `5-question-mark`: `?` pressed in Normal.
+6. `6-leader`: Space, waited.
+7. `7-finder-over-a-cell`: Space f.
+8. `8-finder-typed`: "launcher" typed.
+9. `9-command`: Escape, then `:`.
