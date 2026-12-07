@@ -542,8 +542,10 @@ async fn of_the_lends_that_name_a_machine_the_longest_prefix_is_its_own() {
         "and one beside it by the lend they share, which hands nothing"
     );
     assert_eq!(
-        lending.lender.hands_nothing_why("agents-b2").as_deref(),
-        Some("its lend here names no budget to hand it, so agents-b2 borrows each here"),
+        lending.lender.hand_for("agents-b2"),
+        Ok(Hand::Nothing(Some(
+            "its lend here names no budget to hand it, so agents-b2 borrows each here".to_owned()
+        ))),
     );
 }
 
@@ -1356,32 +1358,147 @@ async fn a_machine_handed_nothing_is_told_why_where_the_lend_says_so() {
         }},
     });
     let lending = Lending::with(&lend);
-    let why = |machine| lending.lender.hands_nothing_why(machine);
-    assert_eq!(why("skiff-1"), None, "one handed a budget has no why");
+    // Why comes of the look that decides whether it is handed, so each
+    // is asked beside what `hands_to` says.
+    let hand = |machine| {
+        let hand = lending.lender.hand_for(machine);
+        assert_eq!(
+            lending.lender.hands_to(machine),
+            hand.clone().map(|hand| hand == Hand::Budget),
+            "{machine}"
+        );
+        hand
+    };
+    let nothing = |why: &str| Ok(Hand::Nothing(Some(why.to_owned())));
+    assert_eq!(hand("skiff-1"), Ok(Hand::Budget), "one handed a budget");
     assert_eq!(
-        why("tern-1").as_deref(),
-        Some("its lend here names no budget to hand it, so tern-1 borrows each here"),
+        hand("tern-1"),
+        nothing("its lend here names no budget to hand it, so tern-1 borrows each here"),
         "a lend that names no budget to hand says so"
     );
     assert_eq!(
-        why("wren-1").as_deref(),
-        Some("this machine lends nothing to wren-1"),
+        hand("wren-1"),
+        nothing("this machine lends nothing to wren-1"),
         "as does a file that names no lend for the machine"
     );
-    assert_eq!(why("kestrel-1"), None, "two lends naming it can't say");
+    assert!(
+        matches!(hand("kestrel-1"), Err(Unhanded::Unread(_))),
+        "two lends naming it can't say"
+    );
     cut(&lending.state(), &Cut::Machine("skiff-1".to_owned())).expect("cut");
     assert_eq!(
-        why("skiff-1").as_deref(),
-        Some("skiff-1 is cut off from this machine's lend"),
+        hand("skiff-1"),
+        nothing("skiff-1 is cut off from this machine's lend"),
         "a cut is why, whatever the file hands"
     );
     fs::write(lending.folder.path().join("lend.json"), "{").expect("the lend broken");
-    assert_eq!(why("tern-1"), None, "a lend that can't be read can't say");
+    assert!(
+        matches!(hand("tern-1"), Err(Unhanded::Unread(_))),
+        "a lend that can't be read can't say"
+    );
     assert_eq!(
-        Lender::handed(false, false).hands_nothing_why("skiff-1"),
-        None,
+        Lender::handed(false, false).hand_for("skiff-1"),
+        Ok(Hand::Nothing(None)),
         "and one that reads no lend file hands no machine anything"
     );
+    // Cuts that can't be read are why, and are said in the log by the
+    // look that found them: once a look, where the reason asked again.
+    fs::write(lending.state().join("cuts.json"), "{").expect("the cuts broken");
+    let unread = || said_of("lend cuts, in").len();
+    let before = unread();
+    assert_eq!(
+        lending.lender.hand_for("tern-1"),
+        nothing(CUTS_UNREAD),
+        "cuts that can't be read cut every machine off"
+    );
+    assert_eq!(unread(), before + 1, "said once for the one look");
+}
+
+// The node said what a hand changed from its own looks before and after
+// it, and wrote that it had said so while asking: two hands together
+// could say a state the room was never in. The lender answers it from
+// one look, a hand at a time.
+#[test]
+fn a_hand_answers_what_it_changed_of_what_stood() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let relay = folder.path().join("relay.sock");
+    let handed = Lender::handed_in(
+        folder.path().join("handed"),
+        folder.path().to_owned(),
+        Some(folder.path().to_owned()),
+    );
+    let lend = || hands(&relay, "Bearer handed-key");
+    let no_lend = || Hands {
+        key: Key(String::new()),
+        ..lend()
+    };
+    let taken_back = || handed.heard(Hands::taken_back());
+    assert_eq!(taken_back(), Heard::NoneAnew, "none held, said once");
+    assert_eq!(taken_back(), Heard::NoneAgain, "and not again");
+    assert!(
+        matches!(handed.heard(no_lend()), Heard::NoLend { stood: false, .. }),
+        "what is no lend, where none stood, changes nothing"
+    );
+    assert_eq!(
+        taken_back(),
+        Heard::NoneAgain,
+        "so it lets none be said anew"
+    );
+    assert_eq!(handed.heard(lend()), Heard::Lend);
+    assert_eq!(handed.heard(lend()), Heard::LendAgain);
+    assert_eq!(taken_back(), Heard::TakenBack);
+    assert_eq!(taken_back(), Heard::NoneAgain, "said as it was taken back");
+    assert_eq!(handed.heard(lend()), Heard::Lend);
+    assert!(
+        matches!(handed.heard(no_lend()), Heard::NoLend { stood: true, .. }),
+        "what is no lend takes the place of one that stood"
+    );
+    assert_eq!(
+        taken_back(),
+        Heard::NoneAgain,
+        "which its node says, so a take-back after adds no word"
+    );
+    let reads_a_file = Lender::new(
+        folder.path().join("lend.json"),
+        Vec::new(),
+        folder.path().join("state"),
+        None,
+    );
+    assert!(
+        matches!(
+            reads_a_file.heard(lend()),
+            Heard::NoLend { stood: false, .. }
+        ),
+        "one that reads its file is handed nothing"
+    );
+}
+
+// A lend that ended with a link reaching its lender, which sent no word
+// of it, said nothing: the log's last word stayed that it was handed.
+#[test]
+fn a_lend_that_lapses_with_a_link_says_so_once() {
+    let lapsed = || said_of("has lapsed, with no word of it from osprey since");
+    let before = lapsed().len();
+    let seen = Seen::new(true);
+    assert!(seen.stands(nearly(HOUR)), "it stands its time");
+    assert_eq!(lapsed().len(), before, "and says nothing while it does");
+    assert!(!seen.stands(HOUR), "past its time it ends");
+    assert!(!seen.stands(HOUR + MINUTE), "for good");
+    let said = lapsed();
+    assert_eq!(said.len(), before + 1, "said once: {said:?}");
+    assert!(
+        said.last()
+            .is_some_and(|line| line.ends_with("so it holds none and borrows each from osprey")),
+        "{said:?}"
+    );
+    assert_eq!(
+        seen.lender.heard(Hands::taken_back()),
+        Heard::NoneAgain,
+        "a take-back after it adds no word"
+    );
+    let seen = seen.handed();
+    assert!(!seen.stands(HOUR), "handed again, it ends again");
+    assert_eq!(lapsed().len(), before + 2, "and says so again");
 }
 
 #[tokio::test]

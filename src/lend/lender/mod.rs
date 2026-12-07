@@ -247,6 +247,53 @@ pub enum Cut {
     All,
 }
 
+/// What a hand changed of what a lender handed its lend holds
+/// ([`Lender::heard`]), which its node says in the log.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Heard {
+    /// A lend, where none it held stood.
+    Lend,
+    /// A lend in place of one that stood.
+    LendAgain,
+    /// A take-back of a lend that stood.
+    TakenBack,
+    /// A take-back where none stood, the first since the log last said
+    /// this machine holds a lend, or since this lender was made.
+    NoneAnew,
+    /// A take-back where none stood, after the log said it holds none.
+    NoneAgain,
+    /// No lend, as `why` says, so nothing is held from now, in place
+    /// of a lend that `stood` or of none.
+    NoLend {
+        /// Why it is no lend.
+        why: String,
+        /// Whether a lend stood that it replaced with nothing.
+        stood: bool,
+    },
+}
+
+/// What a lender's cuts and file say of handing one machine a budget
+/// ([`Lender::hand_for`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Hand {
+    /// It is handed one.
+    Budget,
+    /// It is handed none, and why where the cuts or the file say: none
+    /// where this machine reads no lend file, so hands none anything.
+    Nothing(Option<String>),
+}
+
+/// What [`Lender::to_hand`] finds for one machine.
+enum ToHand {
+    /// The key command and the lend it is handed.
+    Budget(Vec<String>, serde_json::Value),
+    /// Nothing, as [`Hand::Nothing`] says.
+    Nothing(Option<String>),
+}
+
+/// How many machines' reasons a lender notes ([`Lender::notes_anew`]).
+const NOTED_MOST: usize = 1024;
+
 /// Why a machine this one lends to isn't handed its budget now.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Unhanded {
@@ -527,10 +574,17 @@ pub struct Lender {
     kept: Option<kept::Keeps>,
     /// Set once the log has said that what it is handed isn't kept.
     unkept: OnceLock<()>,
-    /// Whether it has heard that it is handed nothing since it was
-    /// last handed a lend, so its node says so once and not each time
-    /// a take-back is said again ([`Self::hears_none_anew`]).
+    /// Whether the log's last word of what it is handed is that it
+    /// holds none: set as each such line is said and cleared as a lend
+    /// is said to be handed, so a take-back said again adds no line
+    /// ([`Self::heard`]).
     told_none: std::sync::atomic::AtomicBool,
+    /// Held while a hand is taken, so of two that come together each
+    /// says what the other left and not what both found.
+    hearing: Mutex<()>,
+    /// Why each machine was last said to be handed nothing here
+    /// ([`Self::notes_anew`]).
+    noted: Mutex<BTreeMap<String, String>>,
     /// Held while a count is read and written, so two never count as one.
     counting: Mutex<()>,
     /// The lends being answered, which the node's stop waits on.
@@ -563,6 +617,8 @@ impl Lender {
             kept: None,
             unkept: OnceLock::new(),
             told_none: std::sync::atomic::AtomicBool::new(false),
+            hearing: Mutex::new(()),
+            noted: Mutex::default(),
             counting: Mutex::new(()),
             lends: Lends::default(),
             feeds: None,
@@ -622,6 +678,8 @@ impl Lender {
             kept,
             unkept: OnceLock::new(),
             told_none: std::sync::atomic::AtomicBool::new(false),
+            hearing: Mutex::new(()),
+            noted: Mutex::default(),
             counting: Mutex::new(()),
             lends: Lends::default(),
             feeds: None,
@@ -721,30 +779,36 @@ impl Lender {
     /// it kept before, and what it is left holding nothing it keeps no
     /// more ([`kept`]); where it can't keep it, the log says why, once.
     ///
-    /// # Errors
-    ///
-    /// When this lender reads its file, or `hands` is no lend, as where a
-    /// budget runs a key command or reaches an upstream outside this
-    /// login's runtime folder.
-    pub fn hand(&self, hands: Hands) -> Result<(), String> {
+    /// It answers what the hand changed, for its node to say: judged
+    /// from one look at what stood, one hand at a time, so the log's
+    /// word is of a state this lender was in. No lend is one this
+    /// lender reading its file is handed, or `hands` that is none, as
+    /// where a budget runs a key command or reaches an upstream
+    /// outside this login's runtime folder.
+    pub fn heard(&self, hands: Hands) -> Heard {
+        use std::sync::atomic::Ordering::Relaxed;
+
         let Source::Handed(held) = &self.source else {
-            return Err(
-                "this machine lends as its own file says, and is handed nothing".to_owned(),
-            );
+            return Heard::NoLend {
+                why: "this machine lends as its own file says, and is handed nothing".to_owned(),
+                stood: false,
+            };
         };
+        let _one_at_a_time = self
+            .hearing
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let now = Instant::now();
-        if !hands.is_taken_back() {
-            self.told_none
-                .store(false, std::sync::atomic::Ordering::Relaxed);
-        }
-        let (handed, taken) = if hands.is_taken_back() {
-            (None, Ok(()))
+        let stood = self.held_at(now).is_some();
+        let (handed, refused) = if hands.is_taken_back() {
+            (None, None)
         } else {
             match handed_written(&hands, self.runtime.as_deref()) {
-                Ok(_) => (Some(Held::of(hands, Duration::ZERO, clock())), Ok(())),
-                Err(why) => (None, Err(why)),
+                Ok(_) => (Some(Held::of(hands, Duration::ZERO, clock())), None),
+                Err(why) => (None, Some(why)),
             }
         };
+        let lend = handed.is_some();
         let (was, unkept) = {
             // Kept as it is held, so what is kept is never other than
             // what was handed last.
@@ -774,17 +838,71 @@ impl Lender {
                 usd(was.past.charged)
             );
         }
-        taken
+        // The flag moves only beside the word it stands for: each arm
+        // that leaves it holding none says so, or said so before.
+        match (refused, lend, stood) {
+            (Some(why), _, stood) => {
+                if stood {
+                    self.told_none.store(true, Relaxed);
+                }
+                Heard::NoLend { why, stood }
+            }
+            (None, true, true) => Heard::LendAgain,
+            (None, true, false) => {
+                self.told_none.store(false, Relaxed);
+                Heard::Lend
+            }
+            (None, false, true) => {
+                self.told_none.store(true, Relaxed);
+                Heard::TakenBack
+            }
+            (None, false, false) if self.told_none.swap(true, Relaxed) => Heard::NoneAgain,
+            (None, false, false) => Heard::NoneAnew,
+        }
     }
 
-    /// Whether it hears now, for the first time since it was made or
-    /// last handed a lend, that it is handed none: what its node asks
-    /// as a take-back comes, to say it once and not each time the
-    /// machine it borrows from says it again.
-    pub fn hears_none_anew(&self) -> bool {
-        !self
-            .told_none
-            .swap(true, std::sync::atomic::Ordering::Relaxed)
+    /// Takes `hands` as [`Self::heard`] does, for a test that asks only
+    /// whether it was a lend.
+    ///
+    /// # Errors
+    ///
+    /// When it is no lend, saying why.
+    #[cfg(test)]
+    pub fn hand(&self, hands: Hands) -> Result<(), String> {
+        match self.heard(hands) {
+            Heard::NoLend { why, .. } => Err(why),
+            _ => Ok(()),
+        }
+    }
+
+    /// Whether `why` is another reason `machine` is handed nothing than
+    /// the one last said of it here, which it notes: so the log says a
+    /// reason once for this lender, whichever link asks, and not again
+    /// at each link-up. Past [`NOTED_MOST`] machines all are forgotten,
+    /// so each reason is said once more rather than kept without end.
+    pub fn notes_anew(&self, machine: &str, why: &str) -> bool {
+        let mut noted = self
+            .noted
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if noted.get(machine).is_some_and(|said| said == why) {
+            return false;
+        }
+        if noted.len() >= NOTED_MOST && !noted.contains_key(machine) {
+            noted.clear();
+        }
+        noted.insert(machine.to_owned(), why.to_owned());
+        true
+    }
+
+    /// Forgets why `machine` was last handed nothing, as it is handed a
+    /// budget or nothing is to be said of it, so a reason that comes
+    /// back is said again.
+    pub fn notes_none(&self, machine: &str) {
+        self.noted
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(machine);
     }
 
     /// Keeps `held` through its node's start in place of what was kept,
@@ -857,12 +975,30 @@ impl Lender {
             if let Some(kept) = &self.kept {
                 kept.forget();
             }
-            if within_day || !apart {
-                return None;
-            }
-            (day_ago, (held.past.lends, held.past.charged))
+            let a_day_apart = !within_day && apart;
+            (
+                if a_day_apart { day_ago } else { ago },
+                a_day_apart.then_some((held.past.lends, held.past.charged)),
+            )
         };
         let from = self.from();
+        let told = self
+            .told_none
+            .swap(true, std::sync::atomic::Ordering::Relaxed);
+        let Some(past) = past else {
+            // It ended with a link reaching the machine that handed it,
+            // which sent no word: said, or the log's last word of it
+            // stays that a lend was handed.
+            if !told {
+                said!(
+                    "mycelium: what {from} handed this machine {} ago has lapsed, with no \
+                     word of it from {from} since, so it holds none and borrows each from \
+                     {from}",
+                    spelt(ago)
+                );
+            }
+            return None;
+        };
         said!(
             "mycelium: what {from} handed this machine {} ago has ended, a day on with no \
              link reaching {from}: it lent {} past when that stands with a link, charged ${} \
@@ -1116,7 +1252,8 @@ impl Lender {
     /// spend-watch budget it names isn't let be spent here, being silent
     /// or past an allowance, so what was handed is taken back.
     pub async fn handing(&self, machine: &str) -> Result<Option<Hands>, String> {
-        let Some((command, lend)) = self.to_hand(machine).map_err(Unhanded::into_why)? else {
+        let ToHand::Budget(command, lend) = self.to_hand(machine).map_err(Unhanded::into_why)?
+        else {
             return Ok(None);
         };
         let key = key(&command).await.map_err(|refusal| refusal.why)?;
@@ -1135,30 +1272,24 @@ impl Lender {
     /// As [`Self::handing`], but for the key, saying apart a lend file
     /// that can't be read from one that reads and refuses ([`Unhanded`]).
     pub fn hands_to(&self, machine: &str) -> Result<bool, Unhanded> {
-        self.to_hand(machine).map(|to_hand| to_hand.is_some())
+        self.hand_for(machine).map(|hand| hand == Hand::Budget)
     }
 
-    /// Why this machine hands `machine` no budget, where [`Self::hands_to`]
-    /// says it hands none: `machine` is cut off here, its file names
-    /// no lend for it, or the lend it names hands it nothing. None where
-    /// this machine reads no lend file, so hands no machine anything,
-    /// and where its file hands one or can't say ([`Unhanded`]).
-    #[must_use]
-    pub fn hands_nothing_why(&self, machine: &str) -> Option<String> {
-        let Source::File(file, declarers) = &self.source else {
-            return None;
-        };
-        if let Some(why) = self.cut_off_why(machine) {
-            return Some(why);
-        }
-        let written: Written = serde_json::from_value(raw(file, declarers).ok()?).ok()?;
-        match written.names(machine) {
-            Named::ByNone => Some(format!("{LENDS_NOTHING_TO}{machine}")),
-            Named::By(vm) if vm.hands.is_none() => Some(format!(
-                "its lend here names no budget to hand it, so {machine} borrows each here"
-            )),
-            Named::By(_) | Named::BySeveral(_) => None,
-        }
+    /// Whether this machine hands `machine` a budget now, as
+    /// [`Self::hands_to`] says, and where it hands none, why: `machine`
+    /// is cut off here, its file names no lend for it, or the lend it
+    /// names hands it nothing. The reason comes of the look that
+    /// decided it, so the two never disagree and the cuts and the
+    /// file are read once.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::hands_to`].
+    pub fn hand_for(&self, machine: &str) -> Result<Hand, Unhanded> {
+        self.to_hand(machine).map(|to_hand| match to_hand {
+            ToHand::Budget(..) => Hand::Budget,
+            ToHand::Nothing(why) => Hand::Nothing(why),
+        })
     }
 
     /// Whether `machine` is fed what this machine feeds, beside its hand:
@@ -1184,15 +1315,15 @@ impl Lender {
 
     /// The key command and the lend [`Self::handing`] hands `machine`,
     /// before the key is had; none where it hands it nothing.
-    fn to_hand(&self, machine: &str) -> Result<Option<(Vec<String>, serde_json::Value)>, Unhanded> {
+    fn to_hand(&self, machine: &str) -> Result<ToHand, Unhanded> {
         let Source::File(file, declarers) = &self.source else {
-            return Ok(None);
+            return Ok(ToHand::Nothing(None));
         };
         // A machine cut off here is handed nothing, so what it was handed
         // before is taken back, whatever the lend file says or fails to:
         // looked at first, a cut holds even while the file can't be read.
-        if self.cut_off_why(machine).is_some() {
-            return Ok(None);
+        if let Some(why) = self.cut_off_why(machine) {
+            return Ok(ToHand::Nothing(Some(why)));
         }
         let raw = raw(file, declarers).map_err(Unhanded::Unread)?;
         let written: Written = serde_json::from_value(raw.clone())
@@ -1201,14 +1332,20 @@ impl Lender {
         // nothing; one whose longest prefix for it is said by two can't
         // say which, so it says why.
         let vm = match written.names(machine) {
-            Named::ByNone => return Ok(None),
+            Named::ByNone => {
+                return Ok(ToHand::Nothing(Some(format!(
+                    "{LENDS_NOTHING_TO}{machine}"
+                ))));
+            }
             Named::By(vm) => vm,
             Named::BySeveral(_) => {
                 return Err(Unhanded::Unread(format!("two lends here name {machine}")));
             }
         };
         let Some(name) = &vm.hands else {
-            return Ok(None);
+            return Ok(ToHand::Nothing(Some(format!(
+                "its lend here names no budget to hand it, so {machine} borrows each here"
+            ))));
         };
         let handed = written.budgets.get(name).ok_or_else(|| {
             Unhanded::Refused(format!("the budget {name} isn't in this machine's lend"))
@@ -1244,7 +1381,7 @@ impl Lender {
             }],
             "budgets": {name.as_str(): budget},
         });
-        Ok(Some((command, lend)))
+        Ok(ToHand::Budget(command, lend))
     }
 
     /// Why `machine` is cut off, as the cuts say now, where it is: cuts

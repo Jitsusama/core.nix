@@ -9951,6 +9951,8 @@ impl<S: Store> Shared<S> {
     /// with are taken together, and never said back. The tokens fed with
     /// them are written where this node is told to, and held nowhere.
     fn take_hands(&self, from: &str, mut hands: crate::lend::Hands) -> Result<Response, String> {
+        use crate::lend::lender::Heard;
+
         if self.lends_from.as_deref() != Some(from) {
             // A machine that hands nothing here takes nothing back, so its
             // lender's end saying so as a link comes up is let pass unsaid.
@@ -9968,40 +9970,35 @@ impl<S: Store> Shared<S> {
             crate::lend::lender::feeds::Hand::Feeds(&fed)
         };
         self.feeds_to.take(hand, jiff::Timestamp::now().as_second());
-        let taken_back = hands.is_taken_back();
-        let held = self.handed.lends();
-        // What isn't a lend replaces what was handed with nothing, so it
-        // fails closed, said once as it goes rather than each time after.
-        if let Err(why) = self.handed.hand(hands) {
-            if held {
-                said!(
-                    "mycelium: what {from} handed this machine isn't a lend, so it holds none \
-                     and borrows each from {from}: {why}"
-                );
-            }
-            return Err(why);
-        }
-        // A take-back is said apart from a lend handed, and once: the
-        // machine it borrows from says one again every ten minutes
-        // while it hands nothing.
-        match (
-            taken_back,
-            held,
-            taken_back && self.handed.hears_none_anew(),
-        ) {
-            (false, false, _) => said!(
+        // Each word is of what the lender says the hand changed, from
+        // its one look. A take-back is said apart from a lend handed,
+        // and once: the machine it borrows from says one again every
+        // ten minutes while it hands nothing. What isn't a lend
+        // replaces what was handed with nothing, so it fails closed,
+        // said once as it goes rather than each time after.
+        match self.handed.heard(hands) {
+            Heard::Lend => said!(
                 "mycelium: {from} handed this machine a lend of its own, so its sessions' \
                  calls go straight up"
             ),
-            (true, true, _) => said!(
+            Heard::TakenBack => said!(
                 "mycelium: {from} took back the lend it handed this machine, so it holds \
                  none and borrows each from {from}"
             ),
-            (true, false, true) => said!(
+            Heard::NoneAnew => said!(
                 "mycelium: {from} hands this machine no lend of its own, so it borrows each \
                  from {from}"
             ),
-            _ => {}
+            Heard::LendAgain | Heard::NoneAgain => {}
+            Heard::NoLend { why, stood } => {
+                if stood {
+                    said!(
+                        "mycelium: what {from} handed this machine isn't a lend, so it \
+                         holds none and borrows each from {from}: {why}"
+                    );
+                }
+                return Err(why);
+            }
         }
         Ok(Response::Handed)
     }
