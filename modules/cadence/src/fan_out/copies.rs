@@ -191,9 +191,11 @@ fn bookings(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
             continue;
         }
         state.bookings.insert(id.to_owned(), Value::from(look.now));
+        // The sheet is written on a room by whoever books: a name in
+        // it is told only where it is a session under the lead.
         let asker = cell(row, "asked_by")
             .split_whitespace()
-            .find(|word| look.runs(word))
+            .find(|word| look.under(word))
             .or_else(|| look.who.keepers.get("bookings").map(String::as_str))
             .unwrap_or(&look.who.lead);
         by_asker.entry(asker).or_default().push(named(row, behind));
@@ -237,29 +239,36 @@ fn bookings(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
 /// The other rows a queued row's `waits_on` names, where it names
 /// rows and nothing else: whatever its words name beside them may
 /// still be waited on, and the sheet can't say, so such a row gives
-/// nothing.
+/// nothing. A row is named by its whole id as a word of its own: an id
+/// found inside a longer one, or inside a word, names nothing.
 fn named_rows<'a>(rows: &'a [Row], row: &Row) -> Option<Vec<&'a str>> {
-    let mut on = cell(row, "waits_on").to_owned();
-    let mut named: Vec<&str> = rows
+    let ids: BTreeSet<&str> = rows
         .iter()
         .map(|other| cell(other, "id"))
-        .filter(|id| !id.is_empty() && *id != cell(row, "id") && on.contains(id))
+        .filter(|id| !id.is_empty() && *id != cell(row, "id"))
         .collect();
-    named.sort_unstable();
-    for id in &named {
-        on = on.replace(id, " ");
+    let mut named: BTreeSet<&str> = BTreeSet::new();
+    let mut rest = false;
+    let words = cell(row, "waits_on")
+        .split(|mark: char| !(mark.is_ascii_alphanumeric() || "'-_".contains(mark)))
+        .filter(|word| !word.is_empty());
+    for word in words {
+        if let Some(id) = ids.get(word) {
+            named.insert(*id);
+        } else {
+            rest |= !JOINS.contains(&word.to_lowercase().as_str());
+        }
     }
-    let rest = on
-        .to_lowercase()
-        .split(|mark: char| !(mark.is_ascii_alphanumeric() || mark == '\'' || mark == '-'))
-        .any(|word| !word.is_empty() && !JOINS.contains(&word));
-    (!named.is_empty() && !rest).then_some(named)
+    (!named.is_empty() && !rest).then(|| named.into_iter().collect())
 }
 
 /// What is due of the heads: each handed and not begun twenty minutes
-/// on said once to the hub whose head it is, where the table names
-/// one that runs a session, and a reader with three or more waiting
-/// said once a spell to the lead of them all.
+/// on said once to the hub whose head it is, where the table names a
+/// session under the lead, else to the table's keeper where one was
+/// given; one with neither is left unsaid, so it is said once its hub
+/// runs again. A reader with three or more waiting is said once a
+/// spell to the lead of them all. A head is one head whichever waiting
+/// state it passes through.
 fn heads(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
     let waiting: Vec<(&Row, i64)> = rows
         .iter()
@@ -270,58 +279,17 @@ fn heads(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
         .filter_map(|row| Some((row, look.now - stamped(cell(row, "since"))?)))
         .filter(|(_, age)| *age >= HEAD_WAITED)
         .collect();
-    let key = |row: &Row| format!("{}:{}", cell(row, "sha"), cell(row, "state"));
-    state
-        .heads
-        .retain(|kept, _| waiting.iter().any(|(row, _)| &key(row) == kept));
-    let named = |row: &Row, age: i64| {
-        let on = match cell(row, "waits_on") {
-            "" | "-" => String::new(),
-            on => format!(", waits on {on}"),
-        };
-        let sha: String = cell(row, "sha").chars().take(8).collect();
-        format!(
-            "{} ({sha}) {} with {} {} min{on}",
-            cell(row, "change"),
-            cell(row, "state"),
-            cell(row, "reader"),
-            age / 60
-        )
-    };
-    let keeper = look.who.keeper("heads", "the readers' hub");
-    let mut by_hub: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-    for (row, age) in &waiting {
-        if state.heads.contains_key(&key(row)) {
-            continue;
-        }
-        state.heads.insert(key(row), Value::from(look.now));
-        let hub = cell(row, "hub");
-        if look.runs(hub) {
-            by_hub.entry(hub).or_default().push(named(row, *age));
-        }
-    }
-    let mut due: Vec<Line> = by_hub
-        .iter()
-        .map(|(hub, theirs)| {
-            Line::new(
-                hub,
-                format!(
-                    "Cadence signal: {} of your heads wait on a read twenty minutes on: {}. \
-                     Cheapest cure: go on with work that doesn't stand on the ruling, or ask \
-                     {keeper} for a free reader. Said once for each.",
-                    theirs.len(),
-                    theirs.join("; ")
-                ),
-            )
-        })
-        .collect();
+    let mut due = hubs_heads(look, &waiting, state);
     let mut by_reader: BTreeMap<&str, Vec<String>> = BTreeMap::new();
     for (row, age) in &waiting {
         let reader = match cell(row, "reader") {
             "" => "no reader",
             reader => reader,
         };
-        by_reader.entry(reader).or_default().push(named(row, *age));
+        by_reader
+            .entry(reader)
+            .or_default()
+            .push(head_named(row, *age));
     }
     state.readers.retain(|reader, _| {
         by_reader
@@ -343,6 +311,90 @@ fn heads(look: &Look, rows: &[Row], state: &mut State) -> Vec<Line> {
                  a free reader. Said once while three or more wait on it.",
                 theirs.len(),
                 theirs.join("; ")
+            ),
+        ));
+    }
+    due
+}
+
+/// A waiting head as a line names it: its change, sha, state, reader,
+/// minutes and what it waits on.
+fn head_named(row: &Row, age: i64) -> String {
+    let on = match cell(row, "waits_on") {
+        "" | "-" => String::new(),
+        on => format!(", waits on {on}"),
+    };
+    let sha: String = cell(row, "sha").chars().take(8).collect();
+    format!(
+        "{} ({sha}) {} with {} {} min{on}",
+        cell(row, "change"),
+        cell(row, "state"),
+        cell(row, "reader"),
+        age / 60
+    )
+}
+
+/// The lines of the waiting heads not yet said: each hub's own in one
+/// line, and those whose hub is no session under the lead in one line
+/// to the table's keeper.
+fn hubs_heads(look: &Look, waiting: &[(&Row, i64)], state: &mut State) -> Vec<Line> {
+    // The first cut kept a head by its sha and state, so one it said
+    // is known by either.
+    let said = |heads: &BTreeMap<String, Value>, row: &Row| {
+        let sha = cell(row, "sha");
+        heads.contains_key(sha) || heads.contains_key(&format!("{sha}:{}", cell(row, "state")))
+    };
+    state.heads.retain(|kept, _| {
+        let sha = kept.split(':').next().unwrap_or(kept.as_str());
+        waiting.iter().any(|(row, _)| cell(row, "sha") == sha)
+    });
+    let keeper = look.who.keepers.get("heads").map(String::as_str);
+    let mut by_hub: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    let mut hubless: Vec<String> = Vec::new();
+    for &(row, age) in waiting {
+        if said(&state.heads, row) {
+            continue;
+        }
+        let hub = cell(row, "hub");
+        let theirs = if look.under(hub) {
+            by_hub.entry(hub).or_default()
+        } else if keeper.is_some() {
+            &mut hubless
+        } else {
+            // Nobody to tell: left unsaid, for when its hub runs.
+            continue;
+        };
+        theirs.push(head_named(row, age));
+        state
+            .heads
+            .insert(cell(row, "sha").to_owned(), Value::from(look.now));
+    }
+    let readers = look.who.keeper("heads", "the readers' hub");
+    let mut due: Vec<Line> = by_hub
+        .iter()
+        .map(|(hub, theirs)| {
+            Line::new(
+                hub,
+                format!(
+                    "Cadence signal: {} of your heads wait on a read twenty minutes on: {}. \
+                     Cheapest cure: go on with work that doesn't stand on the ruling, or ask \
+                     {readers} for a free reader. Said once for each.",
+                    theirs.len(),
+                    theirs.join("; ")
+                ),
+            )
+        })
+        .collect();
+    if let Some(keeper) = keeper.filter(|_| !hubless.is_empty()) {
+        due.push(Line::new(
+            keeper,
+            format!(
+                "Cadence signal: {} heads wait on a read twenty minutes on, and the hub the \
+                 table names for each is no session under {}: {}. Cheapest cure: a free reader \
+                 for each, or its writer told. Said once for each.",
+                hubless.len(),
+                look.who.lead,
+                hubless.join("; ")
             ),
         ));
     }

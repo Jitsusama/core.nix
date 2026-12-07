@@ -1,12 +1,12 @@
-//! The signal's cases: who leads whom, and what each record gives a
-//! line for, said once.
+//! The signal's cases: who leads whom, and what the node's records and
+//! the seats' give a line for, said once. Those of the records copied
+//! from rooms are in copied.rs.
 
 use std::fs;
 
 use serde_json::json;
 
 use super::*;
-use crate::fan_out::copies::{self, ALL, copied, table};
 use crate::fan_out::led::sessions;
 
 #[test]
@@ -167,6 +167,73 @@ fn a_room_with_room_again_ends_its_spell_and_a_show_speaks_at_once() {
     );
 }
 
+#[test]
+fn facts_that_place_nothing_start_an_unsaid_spell_over_and_the_newest_balance_is_read() {
+    let scene = Scene::new();
+    let over = rooms::machines(&balance()).expect("the balance reads");
+    // The same rooms with facts too old to place anything.
+    let old = rooms::machines(&balance().replace("\"age\":10,", "\"age\":700,"))
+        .expect("the balance reads");
+    let mut spells = BTreeMap::new();
+    rooms::lines(&scene.look(NOW), &over, &mut spells, false);
+    rooms::lines(&scene.look(NOW + 600), &old, &mut spells, false);
+    assert!(
+        !spells.contains_key("room-000001"),
+        "one read over was kept through a read that placed nothing: {spells:?}"
+    );
+    let first_again = rooms::lines(&scene.look(NOW + 1200), &over, &mut spells, false);
+    assert!(
+        !told(&first_again).contains(&"LEAD01"),
+        "two reads over with one between that placed nothing were said as two running"
+    );
+    let said = rooms::lines(&scene.look(NOW + 1800), &over, &mut spells, false);
+    assert!(told(&said).contains(&"LEAD01"), "{said:?}");
+    // Once said, a read that places nothing leaves it said.
+    rooms::lines(&scene.look(NOW + 2400), &old, &mut spells, false);
+    let after = rooms::lines(&scene.look(NOW + 3000), &over, &mut spells, false);
+    assert!(
+        !told(&after).contains(&"LEAD01"),
+        "a spell said was said again after a read that placed nothing"
+    );
+    // A balance of several lines is read by its last, the newest.
+    let calm = balance().replace("\"over\":true", "\"over\":false");
+    let newest = rooms::machines(&format!("{calm}\n{}\n\n", balance())).expect("it reads");
+    assert_eq!(newest, over, "an older line of the balance was read");
+}
+
+#[test]
+fn what_went_unsent_is_not_kept_as_said_and_a_state_unread_is_set_aside() {
+    let before = State::default();
+    let moved = State {
+        many_asks: true,
+        ..State::default()
+    };
+    assert!(
+        to_keep(&before, &moved, 2, 1).many_asks && to_keep(&before, &moved, 0, 0).many_asks,
+        "a read with a line sent, or with none due, wasn't kept as it moved"
+    );
+    assert!(
+        !to_keep(&before, &moved, 2, 2).many_asks,
+        "a read whose every line went unsent was kept as said"
+    );
+    let folder = tempfile::tempdir().expect("a folder");
+    let kept_at = folder.path().join(KEPT);
+    assert!(
+        !kept(&kept_at).many_asks && fs::read_dir(folder.path()).expect("it").next().is_none(),
+        "no state yet wasn't read as nothing said, or laid a file"
+    );
+    fs::write(&kept_at, "{\"many_asks\": tr").expect("a torn state");
+    let aside = folder.path().join("fan-out-signal.json.unread");
+    assert!(
+        !kept(&kept_at).many_asks && aside.exists() && !kept_at.exists(),
+        "a state that couldn't be read wasn't set aside for a start anew"
+    );
+    assert!(
+        keep(&kept_at, &moved).is_ok() && kept(&kept_at).many_asks,
+        "what was kept wasn't read back"
+    );
+}
+
 fn seats_record(now: i64) -> serde_json::Value {
     json!({"at": now - 5, "asks": [
         {"id": "HUBAAA-A", "by": "HUBAAA", "asked_at": now - 900, "state": "waits-on-a-room",
@@ -181,6 +248,10 @@ fn seats_record(now: i64) -> serde_json::Value {
         {"id": "HUBAAA-D", "by": "HUBAAA", "asked_at": "2026-12-07T05:31:16Z",
          "state": "waits-on-its-quest", "room": null, "address": null, "seated_at": null},
         {"id": "HUBAAA-E", "by": "HUBAAA", "asked_at": "soon", "state": "starting"},
+        {"id": "WORK04-A", "by": "WORK04", "asked_at": now - 1200, "state": "waits-on-a-room"},
+        // Asked by a session of another orchestration: the queue's
+        // owner's alone.
+        {"id": "OUTSID-A", "by": "OUTSID", "asked_at": now - 1200, "state": "waits-on-a-room"},
     ]})
 }
 
@@ -192,8 +263,8 @@ fn a_seat_not_seated_ten_minutes_on_is_said_once_and_once_more_if_it_fails() {
     let due = seats::lines(&scene.look(NOW), &asks, &mut state);
     assert_eq!(
         told(&due),
-        ["ROOMS1", "HUBAAA", "LEAD01", "ROOMS1", "LEAD01"],
-        "the runner's line, each asker's (one gone, so the lead's), the owner's, the lead's"
+        ["ROOMS1", "HUBAAA", "WORK04", "ROOMS1", "LEAD01"],
+        "the runner's line, each asker's under the lead, the owner's, the lead's"
     );
     assert!(
         due[0]
@@ -211,21 +282,27 @@ fn a_seat_not_seated_ten_minutes_on_is_said_once_and_once_more_if_it_fails() {
         due[1].text
     );
     assert!(
-        due[2].text.contains("GONE00-A failed for 000001 25 min"),
+        due[2].text.contains("1 of the seats you asked for")
+            && due[2].text.contains("WORK04-A waits-on-a-room 20 min"),
         "{}",
         due[2].text
     );
+    // The owner's line counts every ask, whoever asked.
     assert!(
         due[3].text.contains(
-            "seat-asks-waiting=3 oldest-minutes=25 \
-             by-state=failed:1+waits-on-a-room:1+waits-on-its-quest:1 seated-last-hour=1 \
-             new-this-read=HUBAAA-A+GONE00-A+HUBAAA-D"
+            "seat-asks-waiting=5 oldest-minutes=25 \
+             by-state=failed:1+waits-on-a-room:3+waits-on-its-quest:1 seated-last-hour=1 \
+             new-this-read=HUBAAA-A+GONE00-A+HUBAAA-D+WORK04-A+OUTSID-A"
         ),
         "{}",
         due[3].text
     );
+    // The lead's counts those asked under it: not one whose asker runs
+    // no more, nor one asked from outside.
     assert!(
-        due[4].text.contains("3 seats asked for under you"),
+        due[4].text.contains("3 seats asked for under you")
+            && !due[4].text.contains("GONE00-A")
+            && !due[4].text.contains("OUTSID-A"),
         "{}",
         due[4].text
     );
@@ -287,7 +364,7 @@ fn a_queue_at_the_nodes_pace_is_said_as_the_pace_and_a_stale_record_is_unread() 
     let read = seats::record(&path, NOW).expect("a fresh record reads");
     assert_eq!(
         read.map(|asks| asks.len()),
-        Some(38),
+        Some(40),
         "an ask with no id was kept, or one with an id dropped"
     );
     assert_eq!(
@@ -410,239 +487,26 @@ fn three_sessions_waiting_on_the_same_one_cost_the_lead_once() {
         "{}",
         due[1].text
     );
+    // One of the three works for a read and then stops: its question
+    // is the one already said, and the three still have theirs open.
+    let stand = |scene: &mut Scene, standing: &str| {
+        for cell in scene.cells.iter_mut().filter(|cell| cell.name == "QUIET1") {
+            standing.clone_into(&mut cell.standing);
+        }
+    };
+    stand(&mut scene, "moving");
+    let working = waits::lines(&scene.look(NOW + 600), &questions, &mut state);
+    stand(&mut scene, "quiet");
+    let quiet = waits::lines(&scene.look(NOW + 1200), &questions, &mut state);
+    assert!(
+        working.is_empty() && quiet.is_empty(),
+        "what was said was said again once an asker had worked a read: {working:?} {quiet:?}"
+    );
     let fewer = waits::questions(&unanswered("QUIET1", &["OUTSID"], 900, "when?"));
-    let rested = waits::lines(&scene.look(NOW + 60), &fewer, &mut state);
+    let rested = waits::lines(&scene.look(NOW + 1260), &fewer, &mut state);
     assert!(
         rested.is_empty() && state.waited_on.is_empty(),
         "{rested:?}"
-    );
-}
-
-const BOOKINGS: &str = "# bookings, kept by the sheet's keeper. written=2026-12-07T05:47:29Z.\n\
-id\twhat\tmachines\tasked_by\tstate\tbegan\tended\tdue\twaits_on\n\
-cure-1\tdeploy of a cure\tcp-1\tSHEET1\tdone\t2026-12-07T02:16:08Z\t2026-12-07T02:29:04Z\t-\t-\n\
-pages-2\tdeploy\tnode-2\tSHEET1\tdone\tx\ty\t-\t-\n\
-quiet\tthe quiet\tall\tLEAD01\twindow\t-\t-\t2026-12-07T15:30Z..end\tthe lead's word ends it\n\
-slot-a\tdial trial\tcp-1\tHUBAAA writer WORK01\tqueued\t-\t-\t-\tquiet ends; a reader's yes\n\
-slot-b\twarm trial\tnode-2\tHUBAAA writer WORK02\tqueued\t-\t-\t-\tpages-2\n\
-car-1\tfirst car\tcp-1\tGONE00\tqueued\t-\t-\t-\tslot-a\n\
-car-2\tclone\tnode-1\tHUBAAA\tqueued\t-\t-\t-\tcure-1 and pages-2\n\
-car-3\tdaemon\tnode-1\tGONE00 writer GONE01\tqueued\t-\t-\t-\tcure-1\n\
-car-4\tx\tcp-1\tHUBAAA\tqueued\t-\t-\t-\tcure-1 landed; a reader's yes\n";
-
-#[test]
-fn a_booking_is_said_only_where_every_row_it_waits_on_is_done() {
-    let scene = Scene::new();
-    let rows = table(BOOKINGS, "id").expect("the sheet reads");
-    assert_eq!(rows.len(), 9);
-    let mut state = State::default();
-    let due = (ALL[0].lines)(&scene.look(NOW), &rows, &mut state);
-    assert_eq!(told(&due), ["HUBAAA", "SHEET1", "LEAD01"], "{due:?}");
-    assert!(
-        due[0]
-            .text
-            .contains("2 of your staging bookings wait on nothing the sheet shows")
-            && due[0]
-                .text
-                .contains("slot-b (warm trial) is queued behind pages-2, done")
-            && due[0]
-                .text
-                .contains("car-2 (clone) is queued behind cure-1, pages-2, done")
-            && due[0]
-                .text
-                .contains("have the sheet's keeper (SHEET1) name what else"),
-        "{}",
-        due[0].text
-    );
-    // Its asker runs no session, so the sheet's keeper hears of it.
-    assert!(due[1].text.contains("car-3 (daemon)"), "{}", due[1].text);
-    assert!(
-        due[2]
-            .text
-            .contains("3 staging bookings are queued behind rows that are done")
-            && !due[2].text.contains("car-4")
-            && !due[2].text.contains("slot-a"),
-        "a row waiting on more than rows, or on one not done, was said: {}",
-        due[2].text
-    );
-    let again = (ALL[0].lines)(&scene.look(NOW + 600), &rows, &mut state);
-    assert_eq!(again, Vec::new(), "a booking already said was said again");
-}
-
-fn heads_table() -> String {
-    let at = |ago: i64| {
-        jiff::Timestamp::from_second(NOW - ago)
-            .expect("a time")
-            .to_string()
-    };
-    let row =
-        |sha: &str, change: &str, reader: &str, state: &str, ago: i64, on: &str, hub: &str| {
-            let sha = sha.repeat(40);
-            format!(
-                "{sha}\t{change}\tareas/x\t{reader}\t{state}\t{}\t{on}\t{hub}",
-                at(ago)
-            )
-        };
-    [
-        "sha\tchange\tzone\treader\tstate\tsince\twaits_on\thub".to_owned(),
-        row("a", "101", "READR1", "handed", 1500, "", "HUBAAA"),
-        row("b", "102", "READR1", "handed", 2500, "-", "GONE00"),
-        row("c", "103", "READR1", "waits", 1300, "a fetch", ""),
-        row(
-            "d",
-            "104",
-            "READR2",
-            "waits",
-            9000,
-            "a writer's next hex",
-            "HUBAAA",
-        ),
-        row("e", "105", "READR2", "reading", 9000, "", "HUBAAA"),
-        row("f", "106", "READR2", "handed", 600, "", "HUBAAA"),
-        // Its time said to the minute, as a table kept by hand has it.
-        "g\t107\tareas/y\tREADR2\thanded\t2026-12-07T05:00Z\t\tHUBAAA".to_owned(),
-    ]
-    .join("\n")
-}
-
-#[test]
-fn a_head_handed_and_not_begun_twenty_minutes_on_is_said_by_hub_and_by_reader() {
-    let scene = Scene::new();
-    let rows = table(&heads_table(), "sha").expect("the table reads");
-    let mut state = State::default();
-    let due = (ALL[1].lines)(&scene.look(NOW), &rows, &mut state);
-    assert_eq!(told(&due), ["HUBAAA", "LEAD01"], "{due:?}");
-    assert!(
-        due[0]
-            .text
-            .contains("2 of your heads wait on a read twenty minutes on")
-            && due[0]
-                .text
-                .contains("101 (aaaaaaaa) handed with READR1 25 min")
-            && due[0].text.contains("107 (g) handed with READR2 42 min")
-            && due[0]
-                .text
-                .contains("ask the readers' hub for a free reader"),
-        "{}",
-        due[0].text
-    );
-    assert!(
-        due[1].text.contains("3 heads wait on READR1 for a read")
-            && due[1]
-                .text
-                .contains("103 (cccccccc) waits with READR1 21 min, waits on a fetch")
-            && !due[1].text.contains("104")
-            && !due[1].text.contains("105")
-            && !due[1].text.contains("106"),
-        "one waiting on its writer, being read or young was counted: {}",
-        due[1].text
-    );
-    let again = (ALL[1].lines)(&scene.look(NOW + 300), &rows, &mut state);
-    assert_eq!(again, Vec::new(), "a head already said was said again");
-}
-
-fn pairs(pairs: &[(&str, &str, &str, &str)]) -> Vec<copies::Row> {
-    let rows: Vec<String> = pairs
-        .iter()
-        .map(|(a, b, a_state, b_state)| format!("{a}\t{b}\t3\t{a_state}\taaa\t{b_state}\tbbb"))
-        .collect();
-    let text = format!(
-        "# pairs, with their limits\na\tb\tshared_paths\ta_state\ta_head\tb_state\tb_head\n{}\n",
-        rows.join("\n")
-    );
-    table(&text, "a").expect("the pairs read")
-}
-
-#[test]
-fn three_ready_changes_joined_by_shared_files_are_said_and_again_only_when_one_joins() {
-    let scene = Scene::new();
-    let mut state = State::default();
-    let first = pairs(&[
-        ("11", "12", "ready", "ready"),
-        ("12", "13", "ready", "ready"),
-        ("21", "22", "ready", "ready"),
-        ("11", "31", "ready", "draft"),
-        ("11", "32", "not-read", "ready"),
-    ]);
-    let due = (ALL[2].lines)(&scene.look(NOW), &first, &mut state);
-    assert_eq!(
-        told(&due),
-        ["LEAD01"],
-        "a pair alone, or one not ready, was said: {due:?}"
-    );
-    assert!(
-        due[0]
-            .text
-            .contains("3 changes ready to land share files with one another")
-            && due[0]
-                .text
-                .contains("11 with 12 (3 paths); 12 with 13 (3 paths)")
-            && due[0].text.contains("said by the keeper of those lists"),
-        "{}",
-        due[0].text
-    );
-    // One lands out of it: the two left are a pair, said to no one.
-    let landed = pairs(&[
-        ("11", "12", "ready", "ready"),
-        ("21", "22", "ready", "ready"),
-    ]);
-    assert_eq!(
-        (ALL[2].lines)(&scene.look(NOW + 600), &landed, &mut state),
-        Vec::new()
-    );
-    // One joins: the set is said again.
-    let joined = pairs(&[
-        ("11", "12", "ready", "ready"),
-        ("12", "13", "ready", "ready"),
-        ("13", "14", "ready", "ready"),
-    ]);
-    (ALL[2].lines)(&scene.look(NOW + 1200), &first, &mut state);
-    let grown = (ALL[2].lines)(&scene.look(NOW + 1800), &joined, &mut state);
-    assert!(
-        grown.len() == 1 && grown[0].text.contains("4 changes ready to land"),
-        "{grown:?}"
-    );
-    assert_eq!(
-        (ALL[2].lines)(&scene.look(NOW + 2400), &joined, &mut state),
-        Vec::new()
-    );
-}
-
-#[test]
-fn a_copy_is_judged_by_its_stamp_and_one_with_no_header_row_is_refused() {
-    let folder = tempfile::tempdir().expect("a folder");
-    let at = |name: &str| folder.path().join(name);
-    assert_eq!(
-        copied(folder.path(), "sheet.tsv", "id", NOW),
-        Ok(None),
-        "no copy yet"
-    );
-    fs::write(at("sheet.tsv"), BOOKINGS).expect("the copy");
-    fs::write(at("sheet.tsv.read"), "2026-12-07T05:40:00Z 6007783d\n").expect("the stamp");
-    let rows = copied(folder.path(), "sheet.tsv", "id", NOW).expect("a fresh copy reads");
-    assert_eq!(rows.map(|rows| rows.len()), Some(9));
-    assert_eq!(
-        copied(folder.path(), "sheet.tsv", "id", NOW + 900),
-        Err("it was last copied 17 min ago".to_owned()),
-        "a copy three rounds old was read"
-    );
-    // The copier's own error line, laid as the record on 7 December.
-    fs::write(
-        at("sheet.tsv"),
-        "cat: /x/heads.tsv: No such file or directory\n",
-    )
-    .expect("it");
-    assert_eq!(
-        copied(folder.path(), "sheet.tsv", "id", NOW),
-        Err(
-            "it opens with no header row but: cat: /x/heads.tsv: No such file or directory"
-                .to_owned()
-        )
-    );
-    fs::write(at("sheet.tsv.read"), "soon\n").expect("the stamp");
-    assert_eq!(
-        copied(folder.path(), "sheet.tsv", "id", NOW),
-        Err("the stamp beside it names no time".to_owned())
     );
 }
 
@@ -729,6 +593,22 @@ fn a_time_is_read_as_seconds_or_as_written_and_the_first_cuts_state_is_kept() {
         told(&due),
         Vec::<&str>::new(),
         "a spell the first cut said was said again"
+    );
+    // One read over that the first cut had counted and not yet said is
+    // said at this one's first read, so its count was carried.
+    let counted = r#"{"machines": {"room-000001": {"reads": 1, "since": 1796622176.25,
+        "said": false}}}"#;
+    let mut counted: State = serde_json::from_str(counted).expect("it reads");
+    let second = rooms::lines(
+        &scene.look(NOW + 600),
+        &machines,
+        &mut counted.machines,
+        false,
+    );
+    assert_eq!(
+        told(&second),
+        ["HUBAAA", "ROOMS1", "LEAD01"],
+        "a read the first cut counted wasn't carried"
     );
     assert!(
         state.many_asks && state.asks.contains_key("HUBAAA-A") && state.heads.is_empty(),

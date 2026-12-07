@@ -14,7 +14,10 @@
 //!
 //! Each question left is said once to its asker's lead, a session with
 //! several open as one entry, and the lead of them all hears where
-//! three sessions wait on the same one.
+//! three sessions wait on the same one. Once means once while the node
+//! still says it unanswered: an asker that works for one read and then
+//! stops is not a new wait, and counting it one said the same question
+//! again at each such turn.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -118,14 +121,19 @@ impl Question {
     }
 }
 
-/// A question that stands as a wait: on whom outside, and how long.
+/// A question still unanswered that is of a kind to wait on: on whom
+/// outside, how long, and whether it stands as a wait this read.
 struct Open<'a> {
     question: &'a Question,
     outside: Vec<&'a str>,
     minutes: i64,
+    /// Whether it costs its asker now: ten minutes on, and its asker
+    /// not working meanwhile.
+    stands: bool,
 }
 
-/// The questions that stand as waits now, by id.
+/// The questions of a kind to wait on, by id, each marked with
+/// whether it stands as a wait now.
 fn open<'a>(look: &Look, questions: &'a [Question]) -> BTreeMap<&'a str, Open<'a>> {
     let working: BTreeSet<&str> = look
         .cells
@@ -133,27 +141,26 @@ fn open<'a>(look: &Look, questions: &'a [Question]) -> BTreeMap<&'a str, Open<'a
         .filter(|cell| cell.working())
         .map(|cell| cell.name.as_str())
         .collect();
-    let inside = |address: &str| address == look.who.lead || look.leads.contains_key(address);
     questions
         .iter()
         .filter(|question| look.leads.contains_key(&question.from))
-        .filter(|question| !working.contains(question.from.as_str()))
         .filter(|question| !question.closes_itself() && question.put_to.len() <= 2)
         .filter_map(|question| {
             let mut outside: Vec<&str> = question
                 .put_to
                 .iter()
                 .map(String::as_str)
-                .filter(|address| !inside(address))
+                .filter(|address| !look.under(address))
                 .collect();
             outside.sort_unstable();
             let age = look.now - question.heard / 1000;
-            let waits = !outside.is_empty() && age >= WAITED;
-            waits.then(|| {
+            let stands = age >= WAITED && !working.contains(question.from.as_str());
+            (!outside.is_empty()).then(|| {
                 let found = Open {
                     question,
                     outside,
                     minutes: age / 60,
+                    stands,
                 };
                 (question.id.as_str(), found)
             })
@@ -165,6 +172,8 @@ fn open<'a>(look: &Look, questions: &'a [Question]) -> BTreeMap<&'a str, Open<'a
 /// on.
 pub fn lines(look: &Look, questions: &[Question], state: &mut State) -> Vec<Line> {
     let open = open(look, questions);
+    // One said stays said while it is unanswered, whether or not it
+    // stands as a wait this read.
     state
         .questions
         .retain(|id, _| open.contains_key(id.as_str()));
@@ -172,7 +181,7 @@ pub fn lines(look: &Look, questions: &[Question], state: &mut State) -> Vec<Line
     // has open: its oldest, whom they wait on between them, how many.
     let mut fresh: BTreeMap<&str, Vec<&Open>> = BTreeMap::new();
     for (id, found) in &open {
-        if state.questions.contains_key(*id) {
+        if !found.stands || state.questions.contains_key(*id) {
             continue;
         }
         state
@@ -228,36 +237,45 @@ pub fn lines(look: &Look, questions: &[Question], state: &mut State) -> Vec<Line
     due
 }
 
-/// The lead's lines of a session outside that three or more of its
-/// sessions wait on, each said once while three or more do.
-fn crowded(look: &Look, open: &BTreeMap<&str, Open>, state: &mut State) -> Vec<Line> {
+/// Who has a question open to each session outside, with how long,
+/// among `found`.
+fn waited_on<'a>(
+    found: impl Iterator<Item = &'a Open<'a>>,
+) -> BTreeMap<&'a str, Vec<(&'a str, i64)>> {
     let mut waited_on: BTreeMap<&str, Vec<(&str, i64)>> = BTreeMap::new();
-    for found in open.values() {
-        for outside in &found.outside {
+    for one in found {
+        for outside in &one.outside {
             waited_on
                 .entry(*outside)
                 .or_default()
-                .push((found.question.from.as_str(), found.minutes));
+                .push((one.question.from.as_str(), one.minutes));
         }
     }
-    // Each session waited on by three or more, with who waits on it.
-    let crowds: BTreeMap<&str, BTreeSet<&str>> = waited_on
-        .iter()
-        .map(|(outside, all)| {
-            let askers = all.iter().map(|(asker, _)| *asker);
-            (*outside, askers.collect::<BTreeSet<&str>>())
-        })
-        .filter(|(_, askers)| askers.len() >= COSTS_THE_LEAD_AT)
-        .collect();
-    state
-        .waited_on
-        .retain(|outside, _| crowds.contains_key(outside.as_str()));
+    waited_on
+}
+
+/// The sessions among `all` that ask, each once.
+fn askers<'a>(all: &[(&'a str, i64)]) -> BTreeSet<&'a str> {
+    all.iter().map(|(asker, _)| *asker).collect()
+}
+
+/// The lead's lines of a session outside that three or more of its
+/// sessions wait on, each said once while three or more have a
+/// question to it unanswered.
+fn crowded(look: &Look, open: &BTreeMap<&str, Open>, state: &mut State) -> Vec<Line> {
+    // One said stays said while three or more still have a question
+    // open to it, whether or not each stands as a wait this read.
+    let still = waited_on(open.values());
+    state.waited_on.retain(|outside, _| {
+        still
+            .get(outside.as_str())
+            .is_some_and(|all| askers(all).len() >= COSTS_THE_LEAD_AT)
+    });
+    let standing = waited_on(open.values().filter(|found| found.stands));
     let mut due = Vec::new();
-    for (outside, all) in &waited_on {
-        let Some(waiting) = crowds.get(outside) else {
-            continue;
-        };
-        if state.waited_on.contains_key(*outside) {
+    for (outside, all) in &standing {
+        let waiting = askers(all);
+        if waiting.len() < COSTS_THE_LEAD_AT || state.waited_on.contains_key(*outside) {
             continue;
         }
         state

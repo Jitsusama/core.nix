@@ -471,8 +471,8 @@ in
           `copies` holds) and tells the session leading each one
           slowed, and this lead only where one thing costs three or
           more, once for each spell (src/fan_out.rs). It needs
-          `roomsOwner`: set without it, the build is refused. Null
-          runs nothing.
+          `roomsOwner`: set without it, or with either as empty words,
+          the build is refused. Null runs nothing.
         '';
       };
       roomsOwner = lib.mkOption {
@@ -532,7 +532,10 @@ in
         description = ''
           The mesh address of the session that keeps each copied record,
           by the record's name (`bookings`, `heads` or `shares`), which
-          a line names as the one to ask.
+          a line names as the one to ask. A keeper also hears of a row
+          whose own session is none under the lead: a booking's asker,
+          or the hub of a head handed to a reader. With no keeper of
+          the heads named, such a head is said to no one.
         '';
       };
     };
@@ -631,17 +634,20 @@ in
           assertion = cfg.revive.restart == null || reviving;
           message = "jitsusama.cadence.revive: `restart` is set, yet no session is revived without both `jitsusama.cadence.orchestrator` and `jitsusama.cadence.watcher`: set them, or leave `restart` null.";
         }
+        # A lead with no rooms' owner, or either set as empty words: the
+        # run would be refused each ten minutes for want of an address,
+        # saying so only in its journal.
+        {
+          assertion =
+            (cfg.fanOut.lead == null || cfg.fanOut.roomsOwner != null)
+            && !blank cfg.fanOut.lead
+            && !blank cfg.fanOut.roomsOwner;
+          message = "jitsusama.cadence.fanOut: `lead` is set with no `roomsOwner`, or one of the two is empty words, and the signal is refused without both addresses: name a session's address in each, or leave `lead` null.";
+        }
         # An address set as empty words reads as set and names nobody: a
         # line to it is written without error and read by no one, so
         # every line for the orchestrator, or the watcher, went nowhere
         # with nothing saying so.
-        # A lead with no rooms' owner: the run would be refused each ten
-        # minutes for want of its second address, saying so only in its
-        # journal.
-        {
-          assertion = cfg.fanOut.lead == null || cfg.fanOut.roomsOwner != null;
-          message = "jitsusama.cadence.fanOut: `lead` is set, yet `roomsOwner` is not, and the signal tells the rooms' owner of each machine over its room: set both, or neither.";
-        }
         {
           assertion = !blank cfg.orchestrator && !blank cfg.watcher;
           message = "jitsusama.cadence.addresses: `orchestrator` or `watcher` is set as empty words, which name no session, so a line sent there is read by no one: name a session's address, or leave it null.";
