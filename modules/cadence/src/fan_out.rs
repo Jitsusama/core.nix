@@ -62,7 +62,7 @@
 //! `cadence fan-out --show` says what it would send now, a line owed
 //! from an earlier read among them, sends nothing and keeps nothing.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -266,6 +266,9 @@ pub struct State {
     /// record still unread, in a question that went.
     #[serde(default)]
     asked: BTreeMap<String, u32>,
+    /// The copies that have read, by file: one gone since is unread.
+    #[serde(default)]
+    copied: BTreeSet<String>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
     #[serde(skip)]
@@ -710,17 +713,7 @@ fn further(
     }
     let folder = asked.copies.as_deref();
     if let Some(folder) = folder {
-        for copy in copies::ALL {
-            match copies::copied(folder, copy.file, copy.first, look.now) {
-                Ok(None) => got.read_as.push(format!("no copy of the {}", copy.what)),
-                Ok(Some(rows)) => {
-                    let read = format!("{} {} read", rows.len(), copy.what);
-                    got.read_as.push(read);
-                    got.due.extend((copy.lines)(look, &rows, state));
-                }
-                Err(why) => got.went_unread(state, &format!("the {}", copy.what), &why),
-            }
-        }
+        copies::gathered(folder, look, state, &mut got);
     }
     if let Some(path) = asked.merges.as_deref() {
         let hubs = folder.map_or_else(BTreeMap::new, |folder| copies::hubs(folder, look.now));

@@ -96,58 +96,163 @@ fn a_session_that_doesnt_come_back_with_its_room_is_said_at_its_second_ready_rea
     );
 }
 
-// A room that started again inside one gap between reads never reads
-// not ready. Three or more that sat there, and half of them or more,
-// gone between two reads are held as lost all the same, and said at
-// the next read where they are still sessions nowhere, to the lead of
-// them all too at three. One gone from a room is one that ended, and
-// a `show` speaks at the first read.
+// Sessions gone from a room that never read not ready are sessions
+// that ended, however many went together: a lead ends its workers
+// three at a time. They are held one read as having left and said to
+// nobody, at the next read or at a `show`.
 #[test]
-fn sessions_gone_together_from_a_room_never_read_not_ready_are_said_as_lost() {
+fn sessions_gone_together_from_a_room_that_stayed_ready_are_said_to_nobody() {
     let ready = balance(&[("room-000001", true), ("room-000002", true)]);
     let thinned = lacking(&["WORK02", "WORK03", "WORK04", "QUEST1"]);
     let mut sat = BTreeMap::new();
     let whole = away::lines(&Scene::new().look(NOW), &ready, &mut sat, false);
     let mut shown_from = sat.clone();
     let first = away::lines(&thinned.look(NOW + 600), &ready, &mut sat, false);
+    let held = serde_json::to_string(&sat).expect("what is held is JSON");
+    let second = away::lines(&thinned.look(NOW + 1200), &ready, &mut sat, false);
+    let shown = away::lines(&thinned.look(NOW + 600), &ready, &mut shown_from, true);
     assert!(
-        whole.is_empty() && first.is_empty(),
-        "a room ready was said, or those gone were said at the first read: {whole:?}, \
+        whole.is_empty() && first.is_empty() && second.is_empty() && shown.is_empty(),
+        "sessions that ended on a room ready throughout were said as lost: {first:?}, \
+         {second:?}, {shown:?}"
+    );
+    let kept = serde_json::to_string(&sat).expect("what is held is JSON");
+    assert!(
+        held.contains(r#""left":{"WORK02":"HUBAAA","WORK03":"HUBAAA","WORK04":"LEAD01"}"#)
+            && !kept.contains("WORK02"),
+        "those gone weren't held one read as having left, or were held on: {held}, {kept}"
+    );
+}
+
+// A room that goes on stopping reads not ready again before its next
+// ready read. One lost at its first spell is said at that ready read
+// all the same, and one lost at the second waits for the read after.
+#[test]
+fn a_room_that_stops_again_still_has_its_lost_said_at_its_next_ready_read() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let gone = balance(&[("room-000001", false), ("room-000002", true)]);
+    let (whole, frozen) = (Scene::new(), without("room-000001"));
+    let (one_lost, two_lost) = (lacking(&["WORK02"]), lacking(&["WORK02", "WORK03"]));
+    let turns = [
+        (&whole, &ready),
+        (&frozen, &gone),
+        (&one_lost, &ready),
+        (&frozen, &gone),
+        (&two_lost, &ready),
+        (&two_lost, &ready),
+    ];
+    let mut sat = BTreeMap::new();
+    let said: Vec<Vec<Line>> = turns
+        .iter()
+        .zip(0..)
+        .map(|((scene, facts), read)| {
+            away::lines(&scene.look(NOW + 600 * read), facts, &mut sat, false)
+        })
+        .collect();
+    let counts: Vec<usize> = said.iter().map(Vec::len).collect();
+    assert_eq!(
+        counts,
+        [0, 0, 0, 0, 1, 1],
+        "one lost wasn't said at the room's next ready read, a spell between or not"
+    );
+    let lost = "reads ready again after one read not ready. 1 of the sessions you lead that \
+                sat there are no longer sessions anywhere";
+    assert!(
+        said[4][0].to == "HUBAAA" && said[4][0].text.contains(&format!("{lost} (WORK02).")),
+        "the one lost at the first spell wasn't said alone to its lead: {:?}",
+        said[4]
+    );
+    assert!(
+        said[5][0].to == "HUBAAA" && said[5][0].text.contains(&format!("{lost} (WORK03).")),
+        "the one lost at the second spell wasn't said at the read after: {:?}",
+        said[5]
+    );
+}
+
+// A room the balance leaves out for a read is held as it was, and
+// counts as one that read not ready: one that sat there and is a
+// session nowhere once the room is back is held as lost, and said at
+// the next ready read. Left out three reads running, what was held of
+// the room is let go.
+#[test]
+fn a_room_the_balance_leaves_out_is_held_two_reads_and_let_go_at_the_third() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let left_out = balance(&[("room-000002", true)]);
+    let (frozen, back) = (without("room-000001"), lacking(&["WORK02"]));
+    let mut sat = BTreeMap::new();
+    let whole = away::lines(&Scene::new().look(NOW), &ready, &mut sat, false);
+    let out = away::lines(&frozen.look(NOW + 600), &left_out, &mut sat, false);
+    let first = away::lines(&back.look(NOW + 1200), &ready, &mut sat, false);
+    assert!(
+        whole.is_empty() && out.is_empty() && first.is_empty(),
+        "a room left out a read, or back at its first read, was said: {whole:?}, {out:?}, \
          {first:?}"
     );
-    let second = away::lines(&thinned.look(NOW + 1200), &ready, &mut sat, false);
+    let second = away::lines(&back.look(NOW + 1800), &ready, &mut sat, false);
     assert_eq!(
         told(&second),
-        ["HUBAAA", "LEAD01"],
-        "three gone together weren't said to who led two and to the lead of them all, \
-         once each"
+        ["HUBAAA"],
+        "one gone with a room the balance left out wasn't said to its lead"
     );
-    let hub = &second[0].text;
     assert!(
-        hub.contains(
-            "room-000001 (…000001) reads ready, and sessions that sat on it went together \
-             between two reads. 2 of the sessions you lead that sat there are no longer \
-             sessions anywhere (WORK02, WORK03)."
+        second[0].text.contains(
+            "room-000001 (…000001) is in the node's balance again after a read that left it \
+             out. 1 of the sessions you lead that sat there are no longer sessions anywhere \
+             (WORK02)."
         ),
-        "{hub}"
+        "{}",
+        second[0].text
     );
-    let lead = &second[1].text;
-    assert!(
-        lead.contains(
-            "3 sessions under you that sat there are no longer sessions anywhere (by lead: \
-             HUBAAA 2, LEAD01 1; led by you: WORK04). The node doesn't tell one that ended"
-        ),
-        "{lead}"
-    );
-    assert!(
-        second.iter().all(|line| !line.text.contains("room-000002")),
-        "one session gone from a room was said as lost with it: {second:?}"
-    );
-    let shown = away::lines(&thinned.look(NOW + 600), &ready, &mut shown_from, true);
+    let held: Vec<(usize, bool)> = (0..3)
+        .map(|read| {
+            let later = frozen.look(NOW + 2400 + 600 * read);
+            let said = away::lines(&later, &left_out, &mut sat, false);
+            (said.len(), sat.contains_key("room-000001"))
+        })
+        .collect();
     assert_eq!(
-        told(&shown),
-        ["HUBAAA", "LEAD01"],
-        "a show didn't speak of those gone at the first read"
+        held,
+        [(0, true), (0, true), (0, false)],
+        "a room left out was said, or wasn't held two reads and let go at the third"
+    );
+}
+
+// A room said as ready again is said so to those its spell was said
+// to that are sessions still, each of those named to it then: a lead
+// that ended since is told nothing, and what it led isn't said as
+// another's.
+#[test]
+fn a_room_ready_again_is_said_only_to_those_its_spell_was_said_to_that_still_run() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let gone = balance(&[("room-000001", false), ("room-000002", true)]);
+    let frozen = without("room-000001");
+    let mut sat = BTreeMap::new();
+    let whole = away::lines(&Scene::new().look(NOW), &ready, &mut sat, false);
+    let first = away::lines(&frozen.look(NOW + 600), &gone, &mut sat, false);
+    let spell = away::lines(&frozen.look(NOW + 1200), &gone, &mut sat, false);
+    assert!(
+        whole.is_empty() && first.is_empty() && told(&spell) == ["HUBAAA", "ROOMS1", "LEAD01"],
+        "the spell wasn't said at its second read to who leads those that sat there: \
+         {spell:?}"
+    );
+    let kept = serde_json::to_string(&sat).expect("what is held is JSON");
+    assert!(
+        kept.contains(r#""told":{"HUBAAA":["WORK01","WORK02","WORK03"],"LEAD01":["WORK04"]}"#),
+        "who the spell was said to wasn't kept with those named to each: {kept}"
+    );
+    let hub_ended = lacking(&["HUBAAA"]);
+    let back = away::lines(&hub_ended.look(NOW + 1800), &ready, &mut sat, false);
+    assert_eq!(
+        told(&back),
+        ["LEAD01"],
+        "a lead that ended was told, or the room wasn't said as ready again"
+    );
+    assert!(
+        back[0]
+            .text
+            .contains("1 of the sessions you lead sat there (WORK04);"),
+        "what the ended lead led was said as another's: {}",
+        back[0].text
     );
 }
 
