@@ -107,17 +107,39 @@ fn a_host_name_that_gives_no_name_is_said_with_its_cause() {
     }
 }
 
-#[test]
-fn this_machine_listed_twice_is_said_as_each_realm_begins_and_is_let_go() {
-    // Its node listing machines, and whether this one twice among them.
-    let listing = |realm: &str, twice| {
-        let answered = Answered {
-            here_twice: twice,
-            listed: true,
-            ..Answered::default()
-        };
-        (realm.to_owned(), answered)
+/// `realm`'s node listing machines, and this one `twice` among them.
+fn listing(realm: &str, twice: bool) -> (String, Answered) {
+    let answered = Answered {
+        here_twice: twice,
+        listed: true,
+        ..Answered::default()
     };
+    (realm.to_owned(), answered)
+}
+
+/// What a [`Twice`] says over `rounds`, each the answers heard and the
+/// realms served.
+fn said_over(rounds: &[(Vec<(String, Answered)>, Vec<String>)]) -> Vec<Vec<String>> {
+    let mut twice = Twice::default();
+    rounds
+        .iter()
+        .map(|(answers, served)| twice.said(answers, served, HERE))
+        .collect()
+}
+
+/// The line said as `realm`'s node comes to list this machine twice.
+fn begun(realm: &str) -> String {
+    format!(
+        "the \"{realm}\" realm's node lists more than one machine as \"cistern\", \
+         {BRAKED_PAST_ITS_OWN}, until it lists one"
+    )
+}
+
+/// How a line letting the last realm go ends.
+const PASSED: &str = ", so this machine's own call record is passed over again";
+
+#[test]
+fn this_machine_listed_twice_is_said_as_each_realm_begins_and_ends() {
     let refused = answered(r#"{"Err":"no such realm"}"#, AT_0916, HERE);
     let all = ["home", "personal", "work"].map(str::to_owned).to_vec();
     let rounds = [
@@ -149,37 +171,13 @@ fn this_machine_listed_twice_is_said_as_each_realm_begins_and_is_let_go() {
         ),
         // A refusal lists no machines, so it is a missed ask too.
         (vec![("work".to_owned(), refused)], all.clone()),
-        (vec![listing("work", false)], all.clone()),
-        (vec![listing("work", true)], all.clone()),
-        (vec![], all.clone()),
-        (vec![], all.clone()),
-        (vec![], all.clone()),
-        (vec![], all.clone()),
-        (vec![], all.clone()),
-        (vec![listing("work", true)], all),
-        // Its socket gone, it is let go at once.
-        (
-            vec![listing("personal", false)],
-            vec!["personal".to_owned()],
-        ),
+        (vec![listing("work", false)], all),
     ];
-    let mut twice = Twice::default();
-    let said: Vec<Vec<String>> = rounds
-        .iter()
-        .map(|(answers, served)| twice.said(answers, served, HERE))
-        .collect();
-    let begun = |realm: &str| {
-        format!(
-            "the \"{realm}\" realm's node lists more than one machine as \"cistern\", \
-             {BRAKED_PAST_ITS_OWN}, until it lists one"
-        )
-    };
     let ended = |realm: &str, still: &str| {
         format!("the \"{realm}\" realm's node lists one machine as \"cistern\" again{still}")
     };
-    let passed = ", so this machine's own call record is passed over again";
     assert_eq!(
-        said,
+        said_over(&rounds),
         [
             vec![],
             vec![begun("work")],
@@ -197,7 +195,33 @@ fn this_machine_listed_twice_is_said_as_each_realm_begins_and_is_let_go() {
                 ", while the \"work\" realm's node still lists it more than once"
             )],
             vec![],
-            vec![ended("work", passed)],
+            vec![ended("work", PASSED)],
+        ],
+        "each realm listing this machine twice wasn't said once as it began and once as \
+         it ended, with what still lists it twice"
+    );
+}
+
+#[test]
+fn a_realm_listing_this_machine_twice_is_let_go_when_its_node_is_silent_or_gone() {
+    let all = ["personal", "work"].map(str::to_owned).to_vec();
+    let rounds = [
+        (vec![listing("work", true)], all.clone()),
+        (vec![], all.clone()),
+        (vec![], all.clone()),
+        (vec![], all.clone()),
+        (vec![], all.clone()),
+        (vec![], all.clone()),
+        (vec![listing("work", true)], all),
+        // Its socket gone, it is let go at once.
+        (
+            vec![listing("personal", false)],
+            vec!["personal".to_owned()],
+        ),
+    ];
+    assert_eq!(
+        said_over(&rounds),
+        [
             vec![begun("work")],
             vec![],
             vec![],
@@ -205,16 +229,16 @@ fn this_machine_listed_twice_is_said_as_each_realm_begins_and_is_let_go() {
             vec![],
             vec![format!(
                 "the \"work\" realm's node has listed no machines in 5 rounds running, so it \
-                 is no longer said to list \"cistern\" twice{passed}"
+                 is no longer said to list \"cistern\" twice{PASSED}"
             )],
             vec![begun("work")],
             vec![format!(
                 "the \"work\" realm's socket is gone, so its node is no longer said to list \
-                 \"cistern\" twice{passed}"
+                 \"cistern\" twice{PASSED}"
             )],
         ],
-        "each realm listing this machine twice wasn't said once as it began and once as \
-         it was let go, with what still lists it twice"
+        "a realm listing this machine twice wasn't let go once its node was silent past \
+         its brake, or at once when its socket went"
     );
     assert_eq!(
         EVERY * UNHEARD_AT_MOST,
@@ -225,14 +249,9 @@ fn this_machine_listed_twice_is_said_as_each_realm_begins_and_is_let_go() {
 
 #[test]
 fn a_realm_is_said_as_its_name_is_written() {
-    let mut twice = Twice::default();
-    let forged = "work\n<0>jobs-sorter: forged".to_owned();
-    let answered = Answered {
-        here_twice: true,
-        listed: true,
-        ..Answered::default()
-    };
-    let said = twice.said(&[(forged.clone(), answered)], &[forged], HERE);
+    let forged = "work\n<0>jobs-sorter: forged";
+    let said = said_over(&[(vec![listing(forged, true)], vec![forged.to_owned()])]);
+    let said = said.concat();
     assert!(
         said.len() == 1 && said.iter().all(|line| !line.contains('\n')),
         "a realm's name opened a journal line of its own: {said:?}"
