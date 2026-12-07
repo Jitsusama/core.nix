@@ -10233,8 +10233,9 @@ impl<S: Store> Shared<S> {
     /// asked, as the kernel says, and how it ended
     /// ([`crate::take::told`]), since a take has a new build run on a
     /// machine; `from` is the machine a link's end says it asks for,
-    /// and `passed` whether that end heard a room beside this machine
-    /// say its node proved the build and passes it on.
+    /// and `passed` whether that end heard its asker, any but the
+    /// machine that made this one, say its node proved the build and
+    /// passes it on, or name this machine among the rooms it goes to.
     async fn take_build(
         &self,
         machine: &str,
