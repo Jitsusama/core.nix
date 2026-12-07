@@ -362,7 +362,8 @@ pub struct Changes {
 /// December those of some forty woke home's node and each of its links
 /// five times a second, each wake judging every session or reading the
 /// living ones whole, for most of a core. Half a second leaves a
-/// reader two wakes a second at most. Everything told as a change of
+/// reader two wakes a second for presence alone, and one more with
+/// each message that finds a change of presence held. Everything told as a change of
 /// presence waits it alike, a session's end, a lease moved and a fence
 /// narrowed among them: the store's own reading moves before any is
 /// told, so whoever asks reads each at once, and only the node's
@@ -474,9 +475,11 @@ impl Changes {
     /// ([`Beat::gather`]). One held as the store stops telling is the
     /// last told.
     ///
-    /// It is cancel safe, as `select!` needs: nothing is taken but in
-    /// the wait for the first, and what is held is kept in the beat,
-    /// not in the wait.
+    /// It is cancel safe, as `select!` needs: a change taken while
+    /// nothing is yet handed on is a change of presence held, which is
+    /// kept in the beat, not in the wait. It waits on a timer where
+    /// one is held, so its runtime needs time enabled, and one without
+    /// would fail only then.
     pub async fn gathered(&mut self) -> Option<Vec<Change>> {
         let mut gathered = Vec::new();
         while gathered.is_empty() {

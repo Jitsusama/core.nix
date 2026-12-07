@@ -38,7 +38,9 @@
 //! are routed by, wakes read, and the fence and quest far authorisation
 //! reads go at once rather than on the pace, as leases, the holder and
 //! the starter do, since a far end holds back a message from a link by
-//! where its peers live, and a narrowed fence must not wait.
+//! where its peers live, and a narrowed fence must not wait. At once
+//! is as the link is told: the store hands a change of presence on by
+//! its half-second beat (`store::PRESENCE_BEAT`), a fence's among them.
 //!
 //! The first change a far end reads after a send that moved the leases
 //! goes at once too. A lease may go with the word said before it: the

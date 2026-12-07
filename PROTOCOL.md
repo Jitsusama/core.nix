@@ -700,19 +700,23 @@ one closing and the next, it is judged by its process as before.
 The node reads presence once for each change handed to it, and every link
 shares that one reading rather than reading the folder again for itself.
 A change of presence is handed to the node, and to each link, at once
-only where none was in the half second before it: one told within that
-is held and handed on once as the half second ends, however many came,
-so presence wakes each no oftener than twice a second whatever the
-sessions write. That holds for all that is told as a change of presence
-alike, a session's end, a lease taken or let go and a fence narrowed
-among them: whoever reads the store reads each the moment it happens,
-but the node's judgement of it and a link's word of it, where this
-document says the moment or at once, may follow by up to half a second.
-A message waits on no such beat and takes a change of presence held
-ahead of it, so no session's word is handed on before its presence;
-what a machine says and carries wait on nothing either. A watch that
-may have missed something has presence read whole, so it stands for a
-change of presence held or told right behind it.
+only where none was handed to it in the half second before: one told
+within that is held and handed on once as that half second ends, however
+many came, so presence alone wakes each no oftener than twice a second
+whatever the sessions write. That holds for all that is told as a change
+of presence alike, a session's end, a lease taken or let go and a fence
+narrowed among them, and on any machine whose sessions are writing, not
+only a busy one: whoever reads the store reads each the moment it
+happens, but the node's judgement of it and a link's word of it, where
+this document says the moment or at once, may follow by up to half a
+second. A message waits on no such beat and takes a change of presence
+held ahead of it, so no session's word is handed on before its presence;
+the half second runs again from there, so where messages come between
+the writes, presence is handed on once with each as well. What a machine
+says and carries wait on nothing either, and take nothing held with
+them. A watch that may have missed something has presence read whole, so
+it stands for a change of presence held or told right behind it, and one
+told in the half second after it is held as after any other.
 The presence of a session elsewhere is kept with its process taken out, which
 the mesh takes as there, and with `machine` naming where it runs. It never
 goes over a session of this machine's or of a third machine's.
