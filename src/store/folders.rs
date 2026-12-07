@@ -2747,6 +2747,7 @@ impl Store for Folders {
             // In this order, as a tuple drops: the watch stops standing
             // before its watcher goes, so nothing it would see is missed.
             keep: Box::new((watch, watcher, ends)),
+            beat: super::Beat::default(),
         })
     }
 }

@@ -20,6 +20,7 @@ async fn waiting_changes_are_told_once_each() {
     let mut changes = Changes {
         changes: told,
         keep: Box::new(()),
+        beat: Beat::default(),
     };
     for change in [
         Change::Presence,
@@ -55,6 +56,7 @@ async fn a_flood_of_changes_is_taken_in_parts() {
     let mut changes = Changes {
         changes: told,
         keep: Box::new(()),
+        beat: Beat::default(),
     };
     for id in 0..=GATHERED_AT_MOST {
         telling

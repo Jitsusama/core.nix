@@ -1479,6 +1479,7 @@ impl Store for Memory {
         Ok(Changes {
             changes,
             keep: Box::new(()),
+            beat: super::Beat::default(),
         })
     }
 }
