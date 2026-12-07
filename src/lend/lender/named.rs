@@ -35,9 +35,14 @@ impl Written {
             serde_json::from_slice(text).map_err(|error| unparsed(&error))?;
         // A lend is read of the JSON, as it always was, so what is
         // taken is unchanged; what is read so has no place in the text,
-        // so a fault is found again in the text for where it is.
+        // so a fault is found again in the text for where it is. The
+        // text is read in its own order and stops at a key said twice,
+        // which the JSON keeps the last of, so its place is said only
+        // where it stops at a fault that reads as this one does.
         let said = Said::deserialize(&raw).map_err(|unplaced| {
-            let placed = serde_json::from_slice::<Said>(text).err();
+            let placed = serde_json::from_slice::<Said>(text)
+                .err()
+                .filter(|placed| reads_alike(placed, &unplaced));
             unparsed(placed.as_ref().unwrap_or(&unplaced))
         })?;
         Self::held(said).map(|written| (raw, written))
@@ -88,11 +93,9 @@ impl Written {
                 .filter(|other| other.whom == vm.whom)
                 .count();
             (lends > 1).then(|| match &vm.whom {
-                Whom::Name(name) => Doubled {
-                    lends,
-                    prefix: None,
+                Whom::Name(name) => {
+                    format!("{lends} lends here name {name:?} whole{LENT_BY_NONE}")
                 }
-                .why(name),
                 Whom::Prefix(prefix) => format!(
                     "{lends} lends here say the prefix {prefix:?}, so a machine it is the \
                      longest for is lent by none"
@@ -190,6 +193,17 @@ impl Doubled<'_> {
             None => format!("{lends} lends here name {machine} whole{LENT_BY_NONE}"),
         }
     }
+}
+
+/// Whether `placed`, a fault found reading a lend's text, reads as
+/// `unplaced` does, the fault that reading its JSON found: the words
+/// a parser says of each are compared and never kept or said.
+fn reads_alike(placed: &serde_json::Error, unplaced: &serde_json::Error) -> bool {
+    let place = format!(" at line {} column {}", placed.line(), placed.column());
+    placed
+        .to_string()
+        .strip_suffix(&place)
+        .is_some_and(|said| said == unplaced.to_string())
 }
 
 /// Which machines a lend is for, as it says them.

@@ -152,7 +152,7 @@ async fn to_say(
         // A key not had leaves what was handed standing, and is asked
         // again at the next look.
         Ok(Handed::Keyless(why)) => {
-            noted.note_standing(&why);
+            noted.note_standing(&why, said_last.as_ref());
             None
         }
         // A lender that reads no lend file says no reason.
@@ -209,7 +209,7 @@ fn unhanded(
 ) -> Option<Hands> {
     match why {
         Unhanded::Unread(why) => {
-            noted.note_standing(&why);
+            noted.note_standing(&why, said_last.as_ref());
             None
         }
         Unhanded::Refused(why) => {
@@ -254,12 +254,24 @@ impl Noted {
     /// [`Self::note`] does, where what it was handed is left standing:
     /// its lend can't be read, or more than one names it, or its key
     /// can't be had. So nobody reads a hand as taken back that its
-    /// sessions still call with until it lapses.
-    fn note_standing(&mut self, why: &str) {
-        if self.anew(why) {
+    /// sessions still call with until it lapses. Only a link that
+    /// `said_last` a budget knows the machine holds one: after a
+    /// take-back, or before this link said anything, it may hold none
+    /// or what another link handed, so the log says only that nothing
+    /// is taken back.
+    fn note_standing(&mut self, why: &str, said_last: Option<&Said>) {
+        if !self.anew(why) {
+            return;
+        }
+        if said_last.is_some_and(|said| said.handed) {
             said!(
                 "mycelium: {} is handed nothing new, and what it holds stands until it \
                  lapses: {why}",
+                self.machine
+            );
+        } else {
+            said!(
+                "mycelium: {} is handed nothing, and nothing it may hold is taken back: {why}",
                 self.machine
             );
         }

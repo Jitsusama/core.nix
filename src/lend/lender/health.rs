@@ -11,25 +11,22 @@ impl Lender {
     /// source: `refused` with why while its file isn't taken, a machine
     /// it lends to names a budget it doesn't keep, more than one of its
     /// lends names one machine whole or says one prefix, its cuts can't
-    /// be read or every machine is cut off, and `answering` otherwise. Read
+    /// be read or every machine is cut off, and `answering` otherwise.
+    /// What stops every machine is said before what stops some, so
+    /// whoever mends it mends the wider fault first. Read
     /// afresh at each ask and said nowhere else, since health is asked
     /// often and the log already has each lend's why.
     #[must_use]
     pub fn health(&self) -> serde_json::Value {
-        let why = match (
-            self.read()
-                .map(|written| unkept(&written).or_else(|| written.doubled())),
-            cuts(&self.folder),
-        ) {
+        let why = match (self.read(), cuts(&self.folder)) {
             (Err(why), _) => Some(format!("its file isn't taken: {why}")),
-            (Ok(Some(why)), _) => Some(why),
-            (Ok(None), Err(error)) => Some(format!(
+            (Ok(_), Err(error)) => Some(format!(
                 "its cuts can't be read, so it lends nothing: {error}"
             )),
-            (Ok(None), Ok(cut)) if cut.iter().any(|cut| cut == EVERY) => {
+            (Ok(_), Ok(cut)) if cut.iter().any(|cut| cut == EVERY) => {
                 Some("every machine is cut off from it".to_owned())
             }
-            (Ok(None), Ok(_)) => None,
+            (Ok(written), Ok(_)) => unkept(&written).or_else(|| written.doubled()),
         };
         // The node asks health only of a lender reading its file; one
         // handed its lend reads none, and names what it holds instead.
