@@ -8977,11 +8977,17 @@ impl<S: Store> Shared<S> {
     /// ([`demand::Demand::cordon_over`]). One stopped
     /// reads so only where [`Shared::stop_stands`], else out of reach, so
     /// placement and a start waiting for a redial judge a stop as health
-    /// does.
+    /// does. One no way in names any more ([`given::Unnamed`]) is left
+    /// out, so it reads out of reach on no run after its way went,
+    /// unless the book holds a make of it, may have lost one, or names
+    /// it a room.
     fn others(&self) -> Vec<facts::Machine> {
         let now = jiff::Timestamp::now();
         let rooms = self.book.agent_rooms();
-        let doubt = self.book.ends().doubt;
+        let made::Ends { until, doubt } = self.book.ends();
+        let booked =
+            |name: &String| rooms.contains(name) || until.contains_key(name) || doubt.of(name);
+        let mut unnamed = self.run.unnamed(&self.store);
         let tainted = self.demand.tainted();
         let mut others: Vec<facts::Machine> = self
             .store
@@ -8990,6 +8996,7 @@ impl<S: Store> Shared<S> {
             .filter(|one| {
                 one.name != self.machine
                     && !one.declared.as_ref().is_some_and(|said| said.has_left(now))
+                    && (booked(&one.name) || !unnamed.leaves_out(&one.name))
             })
             .map(|mut one| {
                 // Held as the node names it, set both ways, so a carry
