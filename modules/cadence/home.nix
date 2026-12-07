@@ -385,10 +385,11 @@ in
         is missing, torn, more than two hours old or names no count of
         open work, the third is past its target and asks its owner, the
         orchestrator unless an owner line for `hour:open-work-unread`
-        names another. That ask names the file and the stop it tells
-        of, closes the hour the counts are read again, and is asked
-        anew at the next stop. Left unset, the card shows none of
-        them, and an ask left open closes at the next hour; unset after
+        names another. That ask names the file, closes the hour the
+        counts are read again, and is asked anew at the next stop, up
+        to three stops a day. Left unset, the hour is handed `none`,
+        the card shows none of them, and an ask left open closes at
+        the next hour; unset after
         it was set, the card's count of red lines falling goes unjudged
         for a week, one measure fewer being made than a week back. Only
         letters, digits and `._/+-` are taken, since the unit's line is
@@ -746,9 +747,11 @@ in
           )
           ++ reading
           ++ owning
-          ++ lib.optionals (cfg.openWork != null) [
+          # Always said, a file or `none`: an hour handed nothing is one
+          # typed by hand, which closes no ask as a file no longer named.
+          ++ [
             "--open-work"
-            cfg.openWork
+            (if cfg.openWork == null then "none" else cfg.openWork)
           ]
         );
         # git for the three mains, and journalctl for update-to-main's
