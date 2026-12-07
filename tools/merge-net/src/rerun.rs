@@ -1045,6 +1045,27 @@ mod tests {
     }
 
     #[test]
+    fn a_run_whose_log_has_no_ending_speaks_from_any_tree() {
+        // A run `ready` started in one tree goes as that tree's unit,
+        // and ready's own words send the writer to another tree at the
+        // same head. Asked from there, no unit of that tree's goes, and
+        // the log, which has no ending while the run goes, was read
+        // only for one that failed: the head was weighed over the run.
+        let folder = Path::new("/trees/another-tree");
+        let root = state("speaks-unended");
+        let log = log(&root, "c1");
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        std::fs::write(&log, "changed-checks: evaluates the tree\n").unwrap();
+        let stand_ins = StandIns::new("rerun-speaks-unended", "machine");
+        let spoke = stand_ins.with(nothing, |manager| speaks_with(&root, folder, "c1", manager));
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            spoke,
+            "a run that goes on as another tree's unit didn't speak for its head"
+        );
+    }
+
+    #[test]
     fn a_folder_that_ends_in_no_name_is_taken_as_holding_a_run() {
         // Asked of `.`, the unit was named after nothing, so a run that
         // went in the tree was never found and didn't speak for its head.
