@@ -151,6 +151,16 @@ impl Words {
         self.word("nothingToDo", &[])
     }
 
+    /// `find` given no words to type.
+    pub fn nothing_to_find(&self) -> String {
+        self.word("nothingToFind", &[])
+    }
+
+    /// Words that found nothing, said back.
+    pub fn unfound(&self, typed: &str) -> String {
+        self.word("unfound", &[("words", typed)])
+    }
+
     /// `completion` given no shell to write it for.
     pub fn no_shell(&self) -> String {
         self.word("noShell", &[])

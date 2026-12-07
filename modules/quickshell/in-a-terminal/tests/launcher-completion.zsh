@@ -80,7 +80,7 @@ refuse() {
   done
 }
 
-expect 'launcher ' show do
+expect 'launcher ' show do find
 expect 'launcher show ' now machine sessions-to-reopen
 expect 'launcher show m' machine
 refuse 'launcher show m' now
@@ -96,4 +96,7 @@ refuse 'launcher show zebra ' disk now
 expect 'launcher do machine ' disk power
 expect 'launcher do machine -' --yes
 refuse 'launcher do machine -- ' disk power
+# find's words are typed, never a row's name, so none is offered.
+refuse 'launcher find ' now machine sessions-to-reopen
+expect 'launcher find -' --json
 exit $failed

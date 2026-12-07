@@ -1,6 +1,6 @@
 //! Asking the running desktop what the launcher shows, and to do what it
-//! offers, through Quickshell's `qs ipc call launcher show`, `names` and
-//! `doing`, as pi-ask's tool asks it for the catalogue.
+//! offers, through Quickshell's `qs ipc call launcher show`, `names`,
+//! `found` and `doing`, as pi-ask's tool asks it for the catalogue.
 
 use std::io::Read;
 use std::process::{Command, Stdio};
@@ -67,9 +67,22 @@ const ASK_AGAIN: Duration = Duration::from_millis(150);
 /// simply unknown never waits, since only the desktop knows whether it's coming,
 /// and a step missed among rows still being read is asked again the same way.
 pub fn settled(qs: &str, steps: &[String], drawers: bool) -> Result<Answer, String> {
+    settling(|| show(qs, steps, drawers))
+}
+
+/// Asks what typing `words` at the top of the launcher finds, with the
+/// launcher left shut (Launcher.qml's foundToTerminal), again while a
+/// provider of a row found is still reading it, as `settled` asks a place.
+pub fn found(qs: &str, words: &str) -> Result<Answer, String> {
+    settling(|| call(qs, "found", words))
+}
+
+/// Asks again while the desktop says its answer is still being read, until
+/// it's read or `SETTLING` has passed.
+fn settling(ask: impl Fn() -> Result<Answer, String>) -> Result<Answer, String> {
     let began = Instant::now();
     loop {
-        let answer = show(qs, steps, drawers)?;
+        let answer = ask()?;
         if !answer.reading() || began.elapsed() >= SETTLING {
             return Ok(answer);
         }
@@ -379,7 +392,7 @@ pub mod stand_in {
     use std::{env, fs, process};
 
     /// Each stand-in's name and the answer it prints.
-    const ANSWERS: [(&str, &str); 10] = [
+    const ANSWERS: [(&str, &str); 11] = [
         (
             "missed-reading",
             r#"{"missing":"speed","near":[],"in":["Network","Office"],"reading":true}"#,
@@ -395,6 +408,12 @@ pub mod stand_in {
         (
             "read",
             r#"{"reading":false,"in":[],"path":[],"row":null,"rows":[]}"#,
+        ),
+        (
+            "found",
+            r#"{"reading":false,"found":"reviews","in":[],"path":[],"row":null,"acts":[],
+                "rows":[{"id":"caught:jsama/tern#12","name":"Review asked on jsama/tern#12",
+                "kind":"thing","holds":false,"side":"asked on GitHub"}]}"#,
         ),
         ("failed", r#"{"failed":true}"#),
         ("unopened", r#"{"unopened":true,"in":["Passwords"]}"#),

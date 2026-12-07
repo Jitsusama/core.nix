@@ -141,7 +141,9 @@ fn place(shown: &Value, look: &Look, room: Room, words: &Words) -> String {
         .unwrap_or_default();
     let row = shown.get("row").filter(|row| row.is_object());
     if row.is_none() {
-        blocks.push(vec![look.title(words.home())]);
+        // What `find` typed heads what it found, as the field holds it.
+        let typed = shown.get("found").and_then(Value::as_str);
+        blocks.push(vec![look.title(typed.unwrap_or(words.home()))]);
     }
     if let Some(row) = row {
         if let Some(drawer) = row.get("drawer").filter(|drawer| drawer.is_object()) {
@@ -552,6 +554,19 @@ mod tests {
              \u{25c8} Now  2 need you\n\
              \u{25c6} Machine  Disk \u{b7} Power \u{b7} Sound\n\
              \u{25c6} Disk    412 GB free \u{b7} nvme0n1\n"
+        );
+    }
+
+    #[test]
+    fn what_find_typed_heads_what_it_found() {
+        assert_eq!(
+            laid(
+                r#"{"found":"reviews","in":[],"path":[],"row":null,"rows":[
+                    {"id":"caught:jsama/tern#12","name":"Review asked on jsama/tern#12",
+                     "glyph":"\u25c6","side":"asked on GitHub"}]}"#,
+                100
+            ),
+            "reviews\n\n\u{25c6} Review asked on jsama/tern#12  asked on GitHub\n"
         );
     }
 

@@ -2,6 +2,7 @@
 # beside it, which the folder's checks.nix gathers with every other place's; its
 # opening comment says why each place keeps its own.
 {
+  launcherOnNiri,
   lib,
   noFonts,
   passesClippy,
@@ -42,6 +43,24 @@
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml showing.qml
       touch $out
     '';
+
+  # What `launcher find` is told typing finds is what the launcher lists
+  # for the same words, asked of the real shell with the launcher shut:
+  # the reviews the to-do daemon serves from a receptors' folder, found
+  # by typing and nowhere else, each while its receptor keeps it
+  # (modules/quickshell/tests/found-from-a-terminal-on-niri-test.py).
+  a-terminal-is-told-what-typing-finds-on-niri = launcherOnNiri {
+    name = "a-terminal-is-told-what-typing-finds-on-niri";
+    tests = ../tests/found-from-a-terminal-on-niri-test.py;
+    # What the receptors caught comes with a workstation's to-do daemon,
+    # which the account here isn't, so its rows and what they work out
+    # beside them are given as the to-do module gives them.
+    shell.launcher.providers.caught = {
+      order = 47;
+      source = ../../to-do/Caught.qml;
+    };
+    beside."quickshell/launcher/Caught.js" = ../../to-do/Caught.js;
+  };
 
   # clippy finds nothing in launcher-say, its tests included.
   launcher-say-passes-clippy = passesClippy "launcher-say-passes-clippy" (

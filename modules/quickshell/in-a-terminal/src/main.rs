@@ -25,6 +25,17 @@
 //! An act that asks for words takes them after `--`. A blank step names
 //! no row, so it's refused. It prints nothing once it's done.
 //!
+//!     launcher find [--json] word ...
+//!
+//! `find` prints what typing the words at the top of the launcher finds,
+//! in the list's order, with the launcher left shut (Launcher.qml's
+//! foundToTerminal): every place and thing they find by the search's own
+//! rule, and each collection's best. Never an answer made of the words,
+//! as a sum is, a spot a level inside a thing, what's found by meaning,
+//! what the first row lists under it, nor the row that ends a search,
+//! which only an open list makes, and nothing a place withholds from a
+//! walk from outside, as Passwords does. Finding nothing, it exits 66.
+//!
 //! For the shell: `launcher completion zsh` writes zsh's completion, and
 //! `launcher names [step ...]` the rows a place holds as it offers them.
 //!
@@ -73,6 +84,8 @@ enum Asked {
         words: String,
         yes: bool,
     },
+    /// What typing these words at the top finds, the launcher left shut.
+    Find { words: String },
     /// The rows a place holds, as zsh's completion offers them.
     Names { steps: Vec<String> },
     /// zsh's completion itself.
@@ -142,6 +155,16 @@ fn help() -> Help {
                     Exit::Refused,
                     "answered no, no one to ask, or the desktop refused it",
                 ),
+        )
+        .subcommand(
+            Help::new("find", "what typing words in the launcher finds")
+                .example(
+                    "launcher find reviews",
+                    "the rows typing reviews lists, the launcher left shut",
+                )
+                .argument("<word>...", "the words to type")
+                .exit(Exit::NotFound, "the words found nothing")
+                .exit(Exit::Unavailable, "the desktop isn't answering"),
         )
         .subcommand(
             Help::new("completion", "writes a shell's completion")
@@ -215,6 +238,16 @@ fn asked(arguments: &[String]) -> Asked {
                 yes: before.iter().any(|one| one == "--yes"),
             }
         }
+        // Every word after it is typed, a space between, one starting
+        // with a hyphen too, since it takes no flag of its own.
+        Some("find") => Asked::Find {
+            words: rest
+                .iter()
+                .filter(|one| *one != "--")
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" "),
+        },
         Some("names") => Asked::Names {
             steps: rest.to_vec(),
         },
@@ -270,6 +303,20 @@ fn run(asked: Asked, json: bool, words: &Words, look: &Look) -> Result<(), Failu
             }
             done(&qs(), &steps, &said, yes, words)
         }
+        Asked::Find { words: typed } => {
+            let shown = found(&qs(), &typed, words)?;
+            let out = if json {
+                format!(
+                    "{}\n",
+                    serde_json::to_string_pretty(&shown).unwrap_or_default()
+                )
+            } else {
+                layout::shown(&shown, look, Room::of_stdout(), words, false)
+            };
+            // A pipe closed early, as `| head` does, isn't a failure.
+            let _ = io::stdout().write_all(out.as_bytes());
+            Ok(())
+        }
         // Completion wants only names, so it doesn't wait for figures.
         Asked::Names { steps } => {
             let shown = ask(&steps, Ask::Names, words)?;
@@ -291,6 +338,25 @@ fn run(asked: Asked, json: bool, words: &Words, look: &Look) -> Result<(), Failu
             Ok(())
         }
     }
+}
+
+/// What typing the words at the top of the launcher finds, as the desktop
+/// says it, shaped as a place's rows; or how to exit where none were
+/// given, since qs takes no empty argument, or they found nothing, said
+/// back so a script reads a miss by its exit and never by an empty list.
+fn found(qs: &str, typed: &str, words: &Words) -> Result<Value, Failure> {
+    if typed.trim().is_empty() {
+        return Err(misused(words.nothing_to_find()));
+    }
+    let shown = heard(asking::found(qs, typed), words)?;
+    let none = shown
+        .get("rows")
+        .and_then(Value::as_array)
+        .is_none_or(Vec::is_empty);
+    if none {
+        return Err(Failure::new(Exit::NotFound, words.unfound(typed)));
+    }
+    Ok(shown)
 }
 
 /// Does what the steps name: asked once unsure, and where the desktop asks
@@ -465,6 +531,7 @@ mod tests {
             "Commands:",
             "  show        A place or a row, as the launcher shows it",
             "  do          What a row does, or an act a place offers",
+            "  find        What typing words in the launcher finds",
             "  completion  Writes a shell's completion",
             "",
             "Examples:",
@@ -595,6 +662,43 @@ mod tests {
             said.unopened("Passwords"),
             "Passwords won't open from a terminal"
         );
+    }
+
+    #[test]
+    fn find_types_every_word_after_it_a_space_between() {
+        assert_eq!(
+            asked(&words(&["find", "review", "tern"])),
+            Asked::Find {
+                words: "review tern".to_string()
+            }
+        );
+        assert_eq!(
+            asked(&words(&["find", "--", "-5", "dB"])),
+            Asked::Find {
+                words: "-5 dB".to_string()
+            }
+        );
+    }
+
+    #[test]
+    fn what_the_words_find_is_given_and_a_miss_is_an_exit_of_its_own() {
+        let said = Words::from_value(&serde_json::json!({"terminal": {
+            "unfound": "typing {words} finds nothing",
+            "nothingToFind": "launcher find needs words to type"}}));
+        let rows = found(&asking::stand_in::qs("found"), "reviews", &said)
+            .expect("the stand-in found a row");
+        assert_eq!(
+            rows.pointer("/rows/0/name").and_then(Value::as_str),
+            Some("Review asked on jsama/tern#12")
+        );
+        let missed = found(&asking::stand_in::qs("read"), "reviews", &said)
+            .expect_err("words that find nothing are a miss");
+        assert_eq!(missed.exit, Exit::NotFound);
+        assert_eq!(missed.what, "typing reviews finds nothing");
+        let none = found(&asking::stand_in::qs("found"), " ", &said)
+            .expect_err("no words are nothing to type");
+        assert_eq!(none.exit, Exit::Usage);
+        assert_eq!(none.what, "launcher find needs words to type");
     }
 
     #[test]

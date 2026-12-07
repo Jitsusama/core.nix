@@ -390,9 +390,9 @@ def test_open_the_website_hands_chrome_the_website_as_the_launcher_goes(shell: S
 def test_a_walk_from_outside_the_launcher_reaches_no_entry(shell: Shell) -> None:
     """A walk from outside the launcher, as any process's qs ipc call makes, finds no entry.
 
-    `launcher show` and `launcher do` walk its places for any process of the account's, so
-    Passwords holds nothing for them and asks its daemon nothing: only Joel's keys reach an
-    entry, an act on one, a manager's let-in or a check.
+    `launcher show`, `launcher do` and `launcher find` walk its places for any process of the
+    account's, so Passwords holds nothing for them and asks its daemon nothing: only Joel's keys
+    reach an entry, an act on one, a manager's let-in or a check.
     """
     let_in(shell)
     opened(shell)
@@ -409,6 +409,12 @@ def test_a_walk_from_outside_the_launcher_reaches_no_entry(shell: Shell) -> None
     walked = json.dumps({"steps": ["Passwords", "GitHub", "Copy the Password"]})
     done = json.loads(shell.as_account(f"{walk} doing {shlex.quote(walked)}"))
     assert done.get("missing") == "GitHub", f"a do from outside reached GitHub: {done}"
+    # What typing an entry's name finds with the launcher open is the entry; from outside, none.
+    for typed in ["github", "bank card"]:
+        found = json.loads(shell.as_account(f"{walk} found {shlex.quote(typed)}"))
+        names = [row["name"] for row in found["rows"]]
+        assert "GitHub" not in names, f"typing {typed} from outside found an entry: {found}"
+        assert "Bank Card" not in names, f"typing {typed} from outside found an entry: {found}"
     assert len(asked()) == before, f"a walk from outside asked: {asked()[before:]}"
     shell.launcher_until(lambda shown: not shown["open"])
 
