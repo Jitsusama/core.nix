@@ -239,8 +239,8 @@ pub(super) fn unlisted(realm: &str, why: &str) -> String {
 /// stop that took, so that isn't told as a failure, here or there.
 ///
 /// Every realm's hold is asked together, and then every second list, so
-/// a node that doesn't answer costs a stop or a look two asks' wait and
-/// not two for each realm.
+/// a node that doesn't answer costs a stop or a look two asks' wait
+/// after the list before them, and not two for each realm.
 pub(super) fn refuse_starts(
     plan: &Plan,
     runs: &mut dyn Runs,

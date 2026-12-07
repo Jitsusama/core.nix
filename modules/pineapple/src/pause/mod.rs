@@ -408,7 +408,10 @@ pub fn tend(
             continue;
         }
         if standing.contains(&id) {
-            // Frozen first, so nothing asked of mycelium holds that up.
+            // Frozen first, so nothing asked of mycelium holds that up
+            // in this look. A node that never answers still holds up the
+            // look after it, and a resume waiting on the pause folder,
+            // by up to three asks' wait once a minute, as it does a stop.
             match standing::hold(plan, state, &mut paused, runs) {
                 Ok(froze) => tended.froze.extend(froze),
                 Err(unheld) => tended.unheld.push(unheld),
@@ -750,7 +753,11 @@ fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
     // minute: a machine that loses power keeps the old record or the new,
     // never an empty one that no resume could undo.
     file.sync_all()?;
-    fs::rename(&written, &path)
+    fs::rename(&written, &path)?;
+    // And its folder, so a realm written down before it is asked is still
+    // written down after a power loss that its node's hold outlasts.
+    path.parent()
+        .map_or(Ok(()), |folder| File::open(folder)?.sync_all())
 }
 
 /// An id as the file its record is kept in, as [`record::keep`] names it.

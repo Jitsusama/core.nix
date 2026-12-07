@@ -21,17 +21,18 @@ use super::{Plan, RETRY_MS, Runs, Unheld, names, reach, units, write_paused};
 /// itself, and systemd goes on saying it is frozen.
 ///
 /// What is new is written down before it is paused, so a resume undoes
-/// whatever this pauses. Where the record can't be written, what it
-/// already names is frozen again all the same and what is new runs on,
-/// which is answered as what couldn't be held: nothing here fails the
-/// look, so agents' starts are still looked at after it.
+/// whatever this pauses. Where the record can't be written, the work it
+/// already names is frozen again and the timers it names stopped again
+/// all the same, and what is new runs on, which is answered as what
+/// couldn't be held: nothing here fails the look, so agents' starts are
+/// still looked at after it.
 pub(super) fn hold(
     plan: &Plan,
     state: &Path,
     paused: &mut Value,
     runs: &mut dyn Runs,
 ) -> Result<Vec<String>, Unheld> {
-    let listed: Vec<String> = units::agents_work(plan, runs)
+    let mut listed: Vec<String> = units::agents_work(plan, runs)
         .unwrap_or_default()
         .into_iter()
         .map(|unit| unit.id)
@@ -42,46 +43,43 @@ pub(super) fn hold(
         .filter(|unit| !froze.contains(unit))
         .cloned()
         .collect();
-    let timers = units::active_timers(plan, runs).unwrap_or_default();
-    if work.is_empty() && timers.is_empty() {
-        // What still runs is looked at again next time.
-        let _ = units::settle(plan, runs, "freeze", &listed);
-        return Ok(Vec::new());
-    }
-    let id = paused["id"].as_str().unwrap_or_default().to_owned();
-    let mut noted = paused.clone();
-    for (key, more) in [("froze", &work), ("timers", &timers)] {
-        let mut all = names(&noted, key);
-        all.extend(
-            more.iter()
-                .filter(|one| !all.contains(one))
-                .cloned()
-                .collect::<Vec<_>>(),
+    let mut timers = units::active_timers(plan, runs).unwrap_or_default();
+    let stopped = names(paused, "timers");
+    let unnamed = |timer: &&String| !stopped.contains(*timer);
+    let mut unheld = None;
+    if !work.is_empty() || timers.iter().any(|timer| unnamed(&timer)) {
+        let id = paused["id"].as_str().unwrap_or_default().to_owned();
+        let mut noted = paused.clone();
+        noted["froze"] = json!(froze.iter().chain(&work).collect::<Vec<_>>());
+        noted["timers"] = json!(
+            stopped
+                .iter()
+                .chain(timers.iter().filter(unnamed))
+                .collect::<Vec<_>>()
         );
-        noted[key] = json!(all);
+        match write_paused(state, &id, &noted) {
+            Ok(()) => *paused = noted,
+            Err(error) => {
+                listed.retain(|unit| froze.contains(unit));
+                timers.retain(|timer| stopped.contains(timer));
+                unheld = Some(Unheld {
+                    what: "work".to_owned(),
+                    why: format!(
+                        "couldn't note agents' work or timers started since the stop, so \
+                         they run on, as a pause nothing wrote down is one no resume \
+                         undoes: {error}; the note is tried again at each look"
+                    ),
+                });
+            }
+        }
     }
-    if let Err(error) = write_paused(state, &id, &noted) {
-        let known: Vec<String> = listed
-            .into_iter()
-            .filter(|unit| froze.contains(unit))
-            .collect();
-        let _ = units::settle(plan, runs, "freeze", &known);
-        return Err(Unheld {
-            what: "work".to_owned(),
-            why: format!(
-                "couldn't note agents' work or timers started since the stop, so they run \
-                 on, as a pause nothing wrote down is one no resume undoes: {error}; the \
-                 note is tried again at each look"
-            ),
-        });
-    }
-    *paused = noted;
+    // Written down first, so a resume undoes whatever this pauses. What
+    // still runs is looked at again next time.
     if !timers.is_empty() {
         let _ = runs.run(&plan.systemctl, &units::user(&["stop"], &timers));
     }
-    // Written down first, so a resume thaws whatever this freezes.
     let _ = units::settle(plan, runs, "freeze", &listed);
-    Ok(work.into_iter().chain(timers).collect())
+    unheld.map_or_else(|| Ok(work.into_iter().chain(timers).collect()), Err)
 }
 
 /// What asking agents' starts refused again, while a stop stands, came

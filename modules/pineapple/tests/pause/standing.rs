@@ -345,10 +345,15 @@ fn a_record_that_cant_be_written_still_has_agents_work_frozen_and_asks_nothing_o
     pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     fs::create_dir_all(state.join("paused/stop-all-1.new")).expect("a folder in the way");
     for at in [60_001, 60_003] {
+        // A switch starts a timer the stop stopped.
+        here.timers.push("cadence.timer".to_owned());
         let unwritten = tended(&realms, &state, at, &mut here);
         assert!(
-            !asked_with(&here, "systemctl --user freeze").is_empty(),
-            "agents' work is frozen again whatever becomes of the starts: {:?}",
+            !asked_with(&here, "systemctl --user freeze").is_empty()
+                && asked_with(&here, "systemctl --user stop")
+                    == ["systemctl --user stop cadence.timer"],
+            "agents' work is frozen again and a timer the stop wrote down stopped again, \
+             whatever becomes of the starts, as neither needs anything written: {:?}",
             here.asked
         );
         let told = whys(&unwritten);
@@ -373,6 +378,26 @@ fn a_record_that_cant_be_written_still_has_agents_work_frozen_and_asks_nothing_o
 }
 
 #[test]
+fn a_look_that_lists_starts_for_one_stop_says_so_though_another_cant_note_its_ask() {
+    let state = scratch("starts-one-unwritable");
+    let mut here = machine();
+    let realms = joining(&["work"]);
+    for (id, at) in [("stop-all-1", 1), ("stop-all-2", 2)] {
+        pause::stop(&realms, &state, id, "here", at, &mut here).expect("stops");
+    }
+    fs::create_dir_all(state.join("paused/stop-all-2.new")).expect("a folder in the way");
+    let look = tended(&realms, &state, 60_002, &mut here);
+    assert_eq!(
+        (look.asked_starts, whys(&look).len()),
+        (true, 1),
+        "both stops' asks fall due: the first lists the starts, which the look says \
+         though the second, after it, couldn't note its ask and tells that: {:?}",
+        here.asked
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn work_started_since_that_cant_be_written_down_runs_on_and_the_look_goes_on() {
     let state = scratch("work-unwritable");
     let mut here = machine();
@@ -380,6 +405,9 @@ fn work_started_since_that_cant_be_written_down_runs_on_and_the_look_goes_on() {
     let way = state.join("paused/stop-all-1.new");
     fs::create_dir_all(&way).expect("a folder in the way");
     here.units.push(running("work-9-9.scope", "jobs.slice"));
+    // A switch starts a timer the stop stopped, and one it never saw.
+    here.timers
+        .extend(["cadence.timer", "pain-hear.timer"].map(str::to_owned));
     // The jobs sorter thaws one the stop froze.
     here.unit("work-1-2.scope")
         .expect("frozen at the stop")
@@ -390,6 +418,15 @@ fn work_started_since_that_cant_be_written_down_runs_on_and_the_look_goes_on() {
         froze.contains("work-1-2.scope") && !froze.contains("work-9-9.scope"),
         "what the stop wrote down is frozen again, and work it couldn't write down runs \
          on, since nothing would thaw it at the resume: {froze}"
+    );
+    assert_eq!(
+        (asked_with(&here, "systemctl --user stop"), &here.timers),
+        (
+            vec!["systemctl --user stop cadence.timer".to_owned()],
+            &vec!["pain-hear.timer".to_owned()]
+        ),
+        "so too of timers: the one the stop wrote down is stopped again, and the one it \
+         couldn't write down runs on"
     );
     let told = whys(&unwritten);
     assert!(
@@ -405,18 +442,40 @@ fn work_started_since_that_cant_be_written_down_runs_on_and_the_look_goes_on() {
         "which is told, and the look goes on to agents' starts, told too: {told:?}"
     );
     fs::remove_dir(&way).expect("the way cleared");
+    here.timers.push("cadence.timer".to_owned());
     let written = tended(&plan(), &state, 60_003, &mut here);
     assert_eq!(
-        (written.froze, written.unheld.len(), written.asked_starts),
-        (vec!["work-9-9.scope".to_owned()], 0, true),
-        "once the record can be written the work is frozen and the starts listed"
+        (
+            written.froze,
+            written.unheld.len(),
+            written.asked_starts,
+            asked_with(&here, "systemctl --user stop")
+        ),
+        (
+            ["work-9-9.scope", "pain-hear.timer", "cadence.timer"]
+                .map(str::to_owned)
+                .to_vec(),
+            0,
+            true,
+            vec!["systemctl --user stop pain-hear.timer cadence.timer".to_owned()]
+        ),
+        "once the record can be written the work is frozen, each timer stopped and the \
+         starts listed"
     );
-    assert_eq!(
-        json(&state.join("paused/stop-all-1.json"))["froze"]
+    let record = json(&state.join("paused/stop-all-1.json"));
+    let times = |key: &str, name: &str| {
+        record[key]
             .as_array()
-            .map(|froze| froze.iter().filter(|one| *one == "work-9-9.scope").count()),
-        Some(1),
-        "and it is written down once, for the resume to thaw"
+            .map(|all| all.iter().filter(|one| *one == name).count())
+    };
+    assert_eq!(
+        (
+            times("froze", "work-9-9.scope"),
+            times("timers", "pain-hear.timer"),
+            times("timers", "cadence.timer")
+        ),
+        (Some(1), Some(1), Some(1)),
+        "and each is written down once, for the resume to undo: {record}"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -467,6 +526,59 @@ fn starts_a_node_keeps_refusing_are_journalled_once_through_the_looks_of_two_min
         ],
         "two asks and the looks between them cost the journal one warning, which says \
          what stands open and when it is tried again"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn starts_let_go_between_two_stops_asks_are_journalled_as_a_warning() {
+    let state = scratch("starts-two-stops");
+    let mut here = machine();
+    let realms = joining(&["work"]);
+    pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    pause::stop(&realms, &state, "stop-all-2", "here", 30_000, &mut here).expect("stops again");
+    let mut tending = Tending::default();
+    let mut looks = Vec::new();
+    let asks = [
+        (60_001, true),
+        (90_000, false),
+        (120_001, true),
+        (150_000, false),
+        (180_001, true),
+    ];
+    for (at, let_go) in asks {
+        // Something lets the realm's starts go once a minute, before the
+        // first stop's ask, so the second's finds them refused.
+        if let_go {
+            here.held.clear();
+        }
+        let look = tended(&realms, &state, at, &mut here);
+        assert_eq!(
+            (&look.stood, look.asked_starts, look.refused.len()),
+            (
+                &["stop-all-1", "stop-all-2"].map(str::to_owned).to_vec(),
+                true,
+                usize::from(let_go)
+            ),
+            "at {at} one of the two stops standing lists the starts, in its own minute, \
+             and refuses them again where they were let go"
+        );
+        looks.extend(tending.lines(&look, at));
+    }
+    let plain = "refused agents' starts again in work, open while a stop stands";
+    assert_eq!(
+        looks,
+        [
+            plain.to_owned(),
+            format!(
+                "<4>{plain}, as minutes before: something keeps letting them go, so agents \
+                 may start in between; told again hourly while it fails the same way, line \
+                 1 of at most 4 in the last hour"
+            )
+        ],
+        "starts let go each minute are told as they are with one stop standing, plainly \
+         once and then as a warning the hour rations, though the other stop's ask finds \
+         them refused in between"
     );
     let _ = fs::remove_dir_all(&state);
 }

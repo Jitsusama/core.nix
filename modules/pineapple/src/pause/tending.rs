@@ -25,7 +25,8 @@ pub(super) const TELLS_AN_HOUR: usize = 4;
 /// What the journal was told of each tend, as the daemon holds it from
 /// one look to the next: each stop's failing resume by its id, each thing
 /// a standing stop couldn't hold by what it is of, a realm's starts
-/// among them, and each realm whose starts keep being let go. So one
+/// among them, and each realm whose starts keep being let go, with
+/// when they were last refused again. So one
 /// stop's or one realm's failing words hold back none of another's, and
 /// one realm failing in two ways spends one ration.
 #[derive(Default)]
@@ -33,9 +34,15 @@ pub struct Tending {
     stood: Vec<String>,
     resuming: BTreeMap<String, Hourly>,
     unheld: BTreeMap<String, Hourly>,
-    refused: Vec<String>,
+    refused: BTreeMap<String, u64>,
     undone: BTreeMap<String, Hourly>,
 }
+
+/// How long after a realm's starts were refused again another refusal of
+/// them reads as something that keeps letting them go, in milliseconds:
+/// some minutes, so that two stops standing, each asking in its own
+/// minute, read as one stop's asks do.
+const LET_GO_MS: u64 = 5 * 60_000;
 
 impl Tending {
     /// The journal lines for what a tend at `at`, in milliseconds, did:
@@ -43,8 +50,9 @@ impl Tending {
     /// hold, and how each machine took each stop's resume. A resume that
     /// finished and starts refused are told each time; a failure of
     /// either is told as [`Hourly`] rations it, saying so, and so are
-    /// starts refused again at one ask after another, which something
-    /// keeps letting go. A stop's resume starts over once it finishes,
+    /// starts refused again within [`LET_GO_MS`] of the last time, which
+    /// something keeps letting go. A stop's resume starts over once it
+    /// finishes, starts let go once that long passes without them,
     /// and what couldn't be held once starts are listed and it isn't
     /// among what fails, or the stops standing aren't those of the last
     /// look, so the same failure after any of those, a new stop's among
@@ -70,27 +78,29 @@ impl Tending {
         if tended.asked_starts {
             let fails = |what: &String| tended.unheld.iter().any(|one| one.what == *what);
             self.unheld.retain(|what, _| fails(what));
-            self.undone
-                .retain(|realm, _| tended.refused.contains(realm));
         }
+        self.refused
+            .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
+        self.undone
+            .retain(|realm, _| self.refused.contains_key(realm));
         let (again, first): (Vec<String>, Vec<String>) = tended
             .refused
             .iter()
             .cloned()
-            .partition(|realm| self.refused.contains(realm));
+            .partition(|realm| self.refused.contains_key(realm));
         if !first.is_empty() {
             lines.push(refused_again(&first));
         }
         for realm in again {
             let line = format!(
-                "<4>{}, as at the last ask: something keeps letting them go, so agents may \
+                "<4>{}, as minutes before: something keeps letting them go, so agents may \
                  start in between",
                 refused_again(std::slice::from_ref(&realm))
             );
             lines.extend(self.undone.entry(realm).or_default().tells(line, at));
         }
-        if tended.asked_starts {
-            self.refused.clone_from(&tended.refused);
+        for realm in &tended.refused {
+            self.refused.insert(realm.clone(), at);
         }
         for unheld in &tended.unheld {
             let told = self.unheld.entry(unheld.what.clone()).or_default();
@@ -376,7 +386,7 @@ mod tests {
             "starts found open once are told plainly"
         );
         let warned = format!(
-            "<4>{plain}, as at the last ask: something keeps letting them go, so agents may \
+            "<4>{plain}, as minutes before: something keeps letting them go, so agents may \
              start in between"
         );
         assert_eq!(
@@ -392,12 +402,19 @@ mod tests {
         );
         assert!(
             tending.lines(&stand, 3 * MINUTE).is_empty()
-                && tending.lines(&again, 4 * MINUTE) == [plain.to_owned()]
-                && tending.lines(&again, 5 * MINUTE) == [rationed(&warned, 1)],
-            "starts that stayed refused through an ask start over: told plainly, then as \
-             a warning told at once"
+                && tending.lines(&again, 4 * MINUTE).is_empty()
+                && tending.lines(&again, 4 * MINUTE + LET_GO_MS).is_empty(),
+            "nor does an ask that finds them refused, as another stop's does between two \
+             of this one's, nor minutes without them"
         );
-        let quiet: usize = (6..60)
+        let later = 4 * MINUTE + 2 * LET_GO_MS + 1;
+        assert!(
+            tending.lines(&again, later) == [plain.to_owned()]
+                && tending.lines(&again, later + MINUTE) == [rationed(&warned, 1)],
+            "starts that stayed refused longer than that start over: told plainly, then \
+             as a warning told at once"
+        );
+        let quiet: usize = (16..60)
             .map(|minute| tending.lines(&again, minute * MINUTE).len())
             .sum();
         assert_eq!(quiet, 0, "and not sixty lines an hour");
