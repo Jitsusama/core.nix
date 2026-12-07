@@ -52615,6 +52615,46 @@ mod tests {
         );
     }
 
+    // Council 000097's F1 and F10, 7 December 2026: the word is said
+    // at a keep and by a link that leaves, so one dropped where it
+    // stood within its minute, as each link a node serves is when a
+    // newer build is installed, took a worker's word and said
+    // nothing of it. It says it as it is dropped.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_dropped_within_its_minute_says_whose_word_it_took() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let (id, body) = line_to(0, "GULL02", "@HERN01");
+        says_pathed(&mut writing, &id, json!({"body": body, "path": ["heron"]})).await;
+        // A frame is taken whole before the next is read, so the
+        // path is noted once a later line is kept.
+        let (after, body) = line_to(1, "GULL02", "@HERN01");
+        says_pathed(&mut writing, &after, json!({"body": body})).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        let words = "skiff takes gull's word that 1 of its lines went on to heron";
+        assert_eq!(
+            said_past(before, words).len(),
+            0,
+            "no keep has come to say it: {:?}",
+            said_past(before, words)
+        );
+
+        end.abort();
+        let ended = end.await;
+        assert!(
+            ended.is_err_and(|ended| ended.is_cancelled()),
+            "the link is dropped where it stood, and doesn't leave"
+        );
+        assert_eq!(
+            said_past(before, words).len(),
+            1,
+            "the link dropped says whose word it took: {:?}",
+            said_past(before, "word that")
+        );
+    }
+
     /// Gull, a room skiff's node dialled, so reached as a worker.
     const DIALLED: Far = Far {
         machine: "gull",
