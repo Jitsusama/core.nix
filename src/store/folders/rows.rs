@@ -20,16 +20,17 @@
 //! renamed or taken away there moves, the claims and staged writes
 //! beside the rows among them: a listing then, with no row opened whose
 //! stamp stands. A name made in the tick the folder was last listed in
-//! leaves its stamp as it was, so a listing of a folder changed within
-//! [`FRESH`] is made once more when that has passed: such a name is
-//! read no later than that, or at the folder's next change.
+//! leaves its stamp as it was, so a folder listed within [`FRESH`] of
+//! its last change is listed again at the next ask, as a row is read,
+//! and only a listing made later than that is kept. An entry the
+//! system can't say is passed over, and that listing is not kept.
 //!
 //! Nothing here holds a mark the node laid on a machine: the store lays
 //! those on what this answers, at each ask.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{self, Read as _};
+use std::io::Read as _;
 use std::path::Path;
 #[cfg(test)]
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -131,7 +132,8 @@ struct Row {
 struct Listed {
     /// The folder's stamp, taken before it was listed.
     stamp: Stamp,
-    /// Whether it was listed while fresh, so it is listed once more.
+    /// Whether it was listed while fresh, or not whole, so it is
+    /// listed again.
     fresh: bool,
     /// The names of its rows.
     names: BTreeSet<String>,
@@ -167,11 +169,10 @@ impl Rows {
         let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
         let Kept { listed, rows } = &mut *kept;
         let now = now();
-        // Listed where its stamp moved since it last was, or where that
-        // listing was of a fresh folder that no longer is.
+        // Listed where its stamp moved since it last was, or where it
+        // was last listed while fresh.
         let stamp = stamp_at(claims);
-        let moved =
-            |last: &Listed| Some(last.stamp) != stamp || (last.fresh && !last.stamp.fresh(now));
+        let moved = |last: &Listed| last.fresh || Some(last.stamp) != stamp;
         if listed.as_ref().is_none_or(moved) {
             *listed = stamp.and_then(|stamp| {
                 #[cfg(test)]
@@ -218,16 +219,24 @@ fn stamp_at(path: &Path) -> Option<Stamp> {
 
 /// The names of the rows in `claims`, whose stamp was `stamp` before it
 /// was listed, so a folder changed as it is listed bears a later one
-/// than is kept. None where it can't be listed whole.
+/// than is kept. An entry the system can't say is passed over, the
+/// rest answered, and the listing counts as fresh, so the folder is
+/// listed again at the next ask. None where it can't be listed at all.
 fn list(claims: &Path, stamp: Stamp, now: i128) -> Option<Listed> {
-    let entries = fs::read_dir(claims).and_then(Iterator::collect::<io::Result<Vec<_>>>);
+    let mut whole = true;
+    let names = fs::read_dir(claims)
+        .ok()?
+        .filter_map(|entry| {
+            whole &= entry.is_ok();
+            entry.ok()
+        })
+        .filter_map(|entry| entry.file_name().into_string().ok())
+        .filter(|name| name.ends_with(SAID))
+        .collect();
     Some(Listed {
         stamp,
-        fresh: stamp.fresh(now),
-        names: (entries.ok()?.into_iter())
-            .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter(|name| name.ends_with(SAID))
-            .collect(),
+        fresh: !whole || stamp.fresh(now),
+        names,
     })
 }
 
