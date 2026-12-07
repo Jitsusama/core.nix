@@ -404,7 +404,7 @@ impl Membership for Realm {
             senses: true,
             ways: true,
             many: true,
-            seats: false,
+            seats: true,
         }
     }
 

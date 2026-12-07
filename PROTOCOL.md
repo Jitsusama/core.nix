@@ -926,7 +926,7 @@ The lines are:
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
-   "senses", "ways", "many"}}`,
+   "senses", "ways", "many", "seats"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -978,7 +978,12 @@ The lines are:
    skip the frame, so it is sent none. `many` says that, a worker, it
    tells another worker up to 256 of its machine's sessions and keeps
    as many of that one's (Presence, below); an end older than it keeps
-   64, so it is told no more.
+   64, so it is told no more. `seats` says that, a room, it lets a
+   sibling room's arrival of a seat that carries itself (see what a
+   worker is asked, below), and opens its refusal of an arrival with
+   `nothing started:` to an end that says `seats` too; an end older
+   than it lets only a carry its maker told of and refuses in other
+   words, so no room parks a seat toward it.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -3140,11 +3145,61 @@ Three seams shape a link:
   the start then fails. One that
   misses any of these, or whose mark can't be made, is refused
   saying which, and none is started narrower.
+  Where the asking room's end said `seats` in its hello, an arrival
+  no such carry was told for is let on another word of that maker,
+  as a seat's own: one a cell on that room ordered carried. It
+  names the cell that ordered it by a cell's address, letters and
+  digits, 32 at most, and never as `person`; and a reason of at
+  most 1024 bytes that holds no control character, no line or
+  paragraph separator and no format character, so it shows whole
+  on one line. Both are the asking room's words alone: nothing
+  here proves which cell ordered it.
+  It bears no mark as the person's carry, so this machine's node
+  starts it as an agent's, in its agent fence or stricter, and it
+  stands here as a new cell. And the machine kept as having made
+  this one said that room was given its quest: the record
+  `siblings/<machine>/<quest>/given` that a run goes by (below),
+  its maker's word and never the asking room's. A maker says so
+  of at most 32 rooms a quest, the first by name (see A Shared
+  Quest), so a room past those is refused as one given nothing.
+  That word is read whatever a carry told of the quest missed, an
+  hour gone by or another cell's order, and the log says what it
+  missed beside the word that let the arrival. The handover's
+  mark is made for a seat's own as for a told carry, before this
+  machine's node is asked, and no hour bounds it: while its
+  maker's word stands the room's next such ask puts back a mark
+  taken away, and the mark outlives the word, until the quest is
+  taken back from that room by hand. So a maker that gives a room
+  a quest lets that room, whenever it asks, start sessions of the
+  quest as agents' on each room given it, in that room's agent
+  fence or stricter, and have its own handover folder of the
+  quest taken there.
+  An end that said no `seats` is answered as before, word for
+  word. To one that said it, each refusal this end makes of an
+  arrival it weighed as a sibling room's, as above, opens with
+  `nothing started:` and a space, then why: this end refused that
+  ask before it handed anything to its machine's node, so that
+  ask started nothing and never will. The words speak for the one
+  ask they answer. A start asked before under the same name, with
+  no answer heard, may have been handed on then, so the asking
+  room starts its seat again where it was only where every ask
+  it made of that start was answered in these words. What this
+  machine's node answers of a start handed on never goes back in
+  them, to any end: one that opens so is sent after
+  `its node answered:` and a space. On every other failure, and
+  where no answer comes, the start may have begun here, so the
+  asking room starts its seat nowhere again: the seat stays
+  parked there until what became of it is read. Some refusals
+  that hand nothing on are among those all the same, worded as
+  they were: of an arrival asked before both ends have said what
+  they declare, of one asked by a worker of this machine's by its
+  way in, and where this machine's node can't be reached.
   A carry is told only by
   a node that runs, so with
-  the machine that made two rooms asleep no new carry between them
-  starts, while one told before it slept still arrives within its
-  hour. Any other start is taken of a sibling only where a pinned
+  the machine that made two rooms asleep no new carry of the
+  person's between them starts, while one told before it slept
+  still arrives within its hour, and a seat's own goes by the
+  word its maker last said. Any other start is taken of a sibling only where a pinned
   key proved it: the key its link came in by, or, where
   this room dialled it, the host key SSH held the far end to over a
   line of this room's SSH file, since of two rooms one dials and the

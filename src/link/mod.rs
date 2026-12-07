@@ -8360,8 +8360,9 @@ impl<S: Store> End<S> {
 
     /// Hands `start` to this machine's node as it stands, its mark as
     /// the person's carry with it ([`Self::answer`]). Beyond a link
-    /// its key proved, only a sibling room's arrival of a carry its
-    /// maker told of goes so ([`Self::answer_arrival`]): the word
+    /// its key proved, only a sibling room's arrival goes so, of a
+    /// carry its maker told of or of a seat's own for a quest its
+    /// maker gave that room ([`Self::answer_arrival`]): the word
     /// that lets it is the machine's that made this one, not the
     /// room's, whichever pinned key proved the room. It is said
     /// `made` where the other end is the machine kept as having made
@@ -8380,6 +8381,19 @@ impl<S: Store> End<S> {
         let said = (self.proven || sibling, self.vouches_for_its_maker());
         tokio::spawn(async move {
             let reply = starts::answer(node, named, start, said).await;
+            // Only this end's own refusal says that nothing started
+            // ([`Self::answer_arrival`]): whatever its node answers
+            // of a start handed on, the start may have begun. So
+            // for every end and every start, whatever its hello
+            // said: the one word a node could change is one that
+            // opens so, and none in this tree does.
+            let reply = reply.map_err(|why| {
+                if crate::wire::nothing_started(&why) {
+                    format!("its node answered: {why}")
+                } else {
+                    why
+                }
+            });
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -8439,9 +8453,30 @@ impl<S: Store> End<S> {
     /// which, never started narrower,
     /// and the log says either way, naming the room that asked and,
     /// where it is let, the end whose word let it. The log's words are
-    /// this end's own but for a quest and a session, each held to an
-    /// id's letters; what this machine's node then answers of one let
-    /// goes to the room that asked.
+    /// this end's own but for a quest, a session and a cell, each held
+    /// to an id's letters; what this machine's node then answers of
+    /// one let goes to the room that asked.
+    ///
+    /// Where the room's end said it carries a seat's own arrival
+    /// (`seats` in its hello), one its maker told of no carry that
+    /// lets it is let on that maker's other word
+    /// ([`Self::let_as_a_seats_own`]), the log saying what the told
+    /// carries missed beside it, and the mark is made on that word
+    /// as on a told carry's: bounded by no hour, put back at the
+    /// room's next such ask while the word stands, and outliving it.
+    /// Each refusal here opens with
+    /// [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED): this end
+    /// refuses before its node is handed anything, so this ask
+    /// started nothing and never will, which is said of no earlier
+    /// ask of the same start. An end that
+    /// said no such thing is answered word for word as before, but
+    /// for what its node answers in those very words
+    /// ([`Self::hand_on`]). The refusals of an arrival made elsewhere
+    /// hand nothing on and are worded as they were: of one asked
+    /// before both ends said what they declare, or over a link that
+    /// hands its node nothing and so declares nothing
+    /// ([`Self::asks_an_arrival`]), and of a node that can't be
+    /// reached.
     fn answer_arrival(&self, ask: u64, start: Start) {
         let (room, here) = (&self.other, &self.here);
         let let_by = if self.hears_a_proven_sibling() {
@@ -8460,7 +8495,18 @@ impl<S: Store> End<S> {
                 let mut told = self.store.told_carries();
                 told.retain(|teller, _| *teller == made);
                 let now = jiff::Timestamp::now();
-                let maker = crate::carry::told_by_its_maker(&told, &asked, here, now)?;
+                let word = match crate::carry::told_by_its_maker(&told, &asked, here, now) {
+                    Ok(maker) => format!(
+                        "on the word of {maker}, which told of its carry as the end that \
+                         made this machine"
+                    ),
+                    Err(untold) if self.said.seats => {
+                        let seats = self.let_as_a_seats_own(places, &start, &asked);
+                        let word = seats.map_err(|why| format!("{untold}, and {why}"))?;
+                        format!("{word}; {untold}")
+                    }
+                    Err(untold) => return Err(untold),
+                };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
                 let marked = places.take_for_a_carry(room, quest);
                 marked.map_err(|error| {
@@ -8469,10 +8515,7 @@ impl<S: Store> End<S> {
                          for a carry: {error}"
                     )
                 })?;
-                Ok(format!(
-                    "the arrival of {session} in {quest}, on the word of {maker}, which told \
-                     of its carry as the end that made this machine"
-                ))
+                Ok(format!("the arrival of {session} in {quest}, {word}"))
             })
         } else {
             Err(format!(
@@ -8487,9 +8530,59 @@ impl<S: Store> End<S> {
             }
             Err(why) => {
                 said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
-                let refused = Err(format!("{here} starts no arrival for {room}: {why}"));
+                // Only to an end that reads the words: nothing was
+                // handed to this machine's node, so nothing started.
+                let opens = if self.said.seats {
+                    crate::wire::NOTHING_STARTED
+                } else {
+                    ""
+                };
+                let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.answering.send((ask, refused));
+            }
+        }
+    }
+
+    /// The word that lets `asked` start as the arrival of a seat that
+    /// carried itself from the room at the other end, which the end
+    /// that made this machine told of no carry for, or why none does.
+    /// It is such an arrival by what it says
+    /// ([`crate::carry::seats_own_arrival`]): ordered by a cell and
+    /// never marked the person's carry, so this machine's node starts
+    /// it as an agent's, in its agent fence or stricter. And the
+    /// machine kept as having made this one said that room was given
+    /// its quest ([`Places::sibling_given`]), the word a run for a
+    /// room beside goes by ([`Self::lets_a_run`]): its maker's, kept
+    /// on this machine's disk, and never the asking room's. That word
+    /// names so many rooms a quest and no more, so a room past that
+    /// count is refused as one given nothing. Why the record couldn't
+    /// be read goes to the log alone.
+    fn let_as_a_seats_own(
+        &self,
+        places: &Places,
+        start: &Start,
+        asked: &crate::carry::SiblingArrival<'_>,
+    ) -> Result<String, String> {
+        let (room, here) = (&self.other, &self.here);
+        let cell = crate::carry::seats_own_arrival(start, asked)?;
+        let quest = asked.arrives.quest;
+        match places.sibling_given(room, quest) {
+            Ok(true) => Ok(format!(
+                "its seat's own, which it says {cell} ordered, on the word of the machine \
+                 that made this one that {room} was given that quest"
+            )),
+            Ok(false) => Err(format!(
+                "{here} keeps no word of the machine that made it that {room} was given {quest}"
+            )),
+            Err(error) => {
+                said!(
+                    "carry: what the machine that made {here} said {room} was given can't \
+                     be read: {error}"
+                );
+                Err(format!(
+                    "{here} can't read what the machine that made it said {room} was given"
+                ))
             }
         }
     }
