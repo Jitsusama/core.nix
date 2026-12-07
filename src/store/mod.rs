@@ -348,10 +348,14 @@ pub(crate) fn presence_unread(session: &str, error: &io::Error) -> io::Error {
 
 /// A store's changes as they happen, until this is dropped.
 pub struct Changes {
+    /// Whatever keeps the changes coming, let go when this is. Ahead
+    /// of the changes, as fields drop: a watch readers share is let
+    /// go by its last before that one stops receiving, so no reader
+    /// begun between the two is handed a watch that has found nobody
+    /// left to tell and stopped.
+    pub keep: Box<dyn Send>,
     /// Each change, in the order it was seen.
     pub changes: mpsc::UnboundedReceiver<Change>,
-    /// Whatever keeps the changes coming, let go when this is.
-    pub keep: Box<dyn Send>,
     /// Where this reader stands in the beat its changes of presence are
     /// handed on by.
     pub beat: Beat,
