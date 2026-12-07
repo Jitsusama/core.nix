@@ -320,6 +320,27 @@ async fn an_address_withheld_from_an_orderer_is_said_with_whose_it_is_too() {
     );
 }
 
+// A session elsewhere is known by the id its own machine says of it,
+// a linked node's word, and the address a claim was made by may be a
+// session's word of itself: said plainly, a line break in either
+// began a line of its own in the node's log.
+#[tokio::test]
+async fn a_session_named_where_an_address_is_withheld_is_quoted_in_the_log() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let tern: Beside<'_> = ("s-tern\nmycelium: forged", "tern", "idle", &["STWRD9"]);
+    let shared = knowing(dir.path(), &["STWRD9"], &[tern]);
+    assert_eq!(shared.asked_as("s-steward", "WCJQSG\nmycelium: too"), None);
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|line| {
+            line.contains(r#""s-tern\nmycelium: forged""#)
+                && line.contains(r#""WCJQSG\nmycelium: too""#)
+                && !line.contains('\n')
+        }),
+        "each is said quoted, its line break escaped: {said:?}"
+    );
+}
+
 // The one case that withheld an address made every guard true at once
 // (our hand mutants on #1518), so each is held alone from here on.
 #[tokio::test]
