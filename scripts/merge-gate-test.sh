@@ -510,6 +510,7 @@ remade() {
   local meant=$1 old=$2 new=$3 words=$4 why=$5 said code=0
   said=$(bash "${gate}" --remade "${old}" "${new}" 2>&1) || code=$?
   said_last=${said}
+  ended_last=${code}
   local did=merges
   ((code == 0)) || did=refuses
   if [[ ${did} != "${meant}" || ${said} != *"${words}"* ]]; then
@@ -517,8 +518,16 @@ remade() {
     failed=1
   fi
 }
-# What the gate said when last asked so.
+# What the gate said when last asked so, and how it ended.
 said_last=""
+ended_last=""
+# Whether the gate, last asked so, ended `$1`, as `$2` says it should.
+ended() {
+  if [[ ${ended_last} != "$1" ]]; then
+    echo "FAIL $2: it ended ${ended_last}, saying: ${said_last}" >&2
+    failed=1
+  fi
+}
 was=$(git rev-parse HEAD)
 carried=$(adds "${was}" carried)
 beside=$(adds "${was}" beside)
@@ -551,21 +560,28 @@ remade merges "${old}" "${new}" "No Mac built it" \
   "a Mac's build of the tip it was is no Mac's build of the tip made again"
 remade refuses "${old}" "${old}" "doesn't hold main as it is now" \
   "a tip named as itself made again still has to hold main"
+ended 1 "a tip that doesn't hold main ends as any refusal does, no build at it being asked for"
 # The pass carries only while it is fresh, as the keeper's record is dated.
 touch -d '16 minutes ago' "${MERGE_GATE_PASSED}/${old}"
 remade refuses "${old}" "${new}" "more than the fifteen minutes a pass carries for" \
   "a pass older than fifteen minutes doesn't carry"
+# A refusal that says only that the pass doesn't carry ends 3, apart
+# from every other: checks built at the tip made again would answer it,
+# and whatever lands a train reads that end rather than the words.
+ended 3 "a pass too old to carry is one a build at the tip made again would answer"
 touch -d '14 minutes ago' "${MERGE_GATE_PASSED}/${old}"
 remade merges "${old}" "${new}" "made again there" \
   "one a little younger does"
 touch -d '5 minutes' "${MERGE_GATE_PASSED}/${old}"
 remade refuses "${old}" "${new}" "is dated ahead of this machine's clock" \
   "a record dated ahead of the clock says nothing of its age"
+ended 3 "as is a record dated ahead of the clock"
 for check in "${waited_for[@]}"; do
   pass "${old}" "${check}"
   remade refuses "${old}" "${new}" \
     "says these passed at ${old:0:12}: checks.x86_64-linux.${check}. Build" \
     "a tip that lacked ${check} alone carries no pass, naming it"
+  ended 3 "a pass lacking ${check} is one a build would answer"
 done
 rm "${MERGE_GATE_PASSED}/${old}"
 remade refuses "${old}" "${new}" "says these passed at ${old:0:12}" \
@@ -583,6 +599,7 @@ swapped=$(laid "${onward}" "${beside}")
 swapped=$(laid "${swapped}" "${carried}")
 remade refuses "${old}" "${swapped}" "doesn't lay the heads ${old:0:12} laid, in their order" \
   "a tip laying the same heads in another order is no remaking"
+ended 3 "a tip laying other heads may still merge on checks of its own"
 short=$(laid "${onward}" "${carried}")
 remade refuses "${old}" "${short}" "doesn't lay the heads ${old:0:12} laid, in their order" \
   "nor is one laying fewer"
@@ -599,6 +616,7 @@ onto_main="isn't a line of merges, each the tree git itself makes of the one"
 onto_main+=" before and a head, onto main as it is now"
 remade refuses "${old}" "${forged}" "${forged:0:12} ${onto_main}" \
   "a tip made again holding another tree than git's merge is refused"
+ended 3 "a tip that is no remaking may still merge on checks of its own"
 inner=$(git commit-tree "${extra}" -p "${onward}" -p "${carried}" -m forged)
 forged=$(laid "${inner}" "${beside}")
 remade refuses "${old}" "${forged}" "${forged:0:12} ${onto_main}" \
@@ -615,6 +633,7 @@ pass "${mended}"
 remade refuses "${mended}" "${new}" \
   "${mended:0:12} isn't a line of merges, each the tree git itself makes" \
   "a passed tip holding another tree than git's merge carries no pass"
+ended 3 "a passed tip that was no line of merges leaves the tip made again to its own checks"
 # Made on a main of main's own line, as every train is: a commit a merge
 # put under main never was main.
 aside=$(adds "${rider}" aside)
@@ -650,6 +669,7 @@ aged=$(GIT_COMMITTER_DATE="$((now - 960)) +0000" laid "${was}" "${carried}")
 pass "${aged}"
 remade refuses "${aged}" "${lone}" "not within the fifteen minutes a pass carries for" \
   "a tip made over fifteen minutes ago carries no pass, however lately its record was written"
+ended 3 "a tip too old for its pass to carry is one a build would answer"
 young=$(GIT_COMMITTER_DATE="$((now - 840)) +0000" laid "${was}" "${carried}")
 pass "${young}"
 remade merges "${young}" "${lone}" "made again there: the same 1 head in" \
@@ -661,6 +681,7 @@ remade refuses "${ahead}" "${lone}" "not within the fifteen minutes a pass carri
 pass "${was}"
 remade refuses "${was}" "${onward}" "lays no head" \
   "a main named as a passed tip lays nothing to make again"
+ended 3 "a passed tip that laid nothing leaves the commit asked of to its own checks"
 # A head that clashes with what main gained can't be made again by git.
 git checkout -q -B clashing "${was}"
 clashing=$(commit clashing)
@@ -692,6 +713,7 @@ pass "${rose}"
 risen=$(laid "${onward}" "${rising}")
 remade refuses "${rose}" "${risen}" "raises a count above main's as it is now" \
   "a tip made again that raises a count is sent to build its checks"
+ended 3 "a count raised by a reader the tip brings is judged once its checks are built"
 # Main's counts judge the tree of the tip made again, the one reading of
 # the join with what main gained that is kept: a count raised there
 # under main's own reader is refused too, and isn't said to be a
@@ -708,6 +730,7 @@ listed_again=$(laid "${onward}" "${listing}")
 remade refuses "${listed_at}" "${listed_again}" \
   "with main's own reader: fix the code the line names rather than listing it" \
   "a tip made again raising a count under main's own reader is refused outright"
+ended 1 "and ends as a refusal no build would change"
 if [[ ${said_last} == *"build the checks"* ]]; then
   echo "FAIL and isn't sent to build checks that would only be refused" \
     "the same: ${said_last}" >&2
@@ -736,5 +759,23 @@ gate_flag=--after expect merges "${moved}" "${moved:0:12} is on main's line" \
 git push -q origin --delete refs/tags/main
 git tag -d main > /dev/null 2>&1 || true
 git update-ref refs/remotes/origin/main "${read_last}"
+
+# Main is read into the checkout's own name for it whatever the checkout
+# is set to fetch: one cloned to follow another branch alone maps no
+# main, so fetching main there writes nothing the gate then reads, and
+# until 7 December 2026 it judged by main as that checkout last had it.
+at=$(git ls-remote origin refs/heads/main)
+at=${at%%$'\t'*}
+git checkout -q -B narrow-head "${at}"
+held=$(commit "held main")
+pass "${held}"
+expect merges "${held}" "holds main" "a head on main as the remote has it merges"
+git config remote.origin.fetch '+refs/heads/other:refs/remotes/origin/other'
+git checkout -q -B narrow-main "${at}"
+beyond=$(commit "main beyond")
+git push -q origin "${beyond}:refs/heads/main"
+expect refuses "${held}" "doesn't hold main as it is now, ${beyond:0:12}" \
+  "a checkout set to fetch another branch alone still judges by main as the remote has it"
+git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*'
 
 finish
