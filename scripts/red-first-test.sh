@@ -963,4 +963,41 @@ commit 'test(unit): pin that the unit is plain'
 expect 0 main escaped-alone "0 red first, 1 pin that passed before." \
   "as is one after an escaped quote as a character alone"
 
+# Four more of the fix, each written after it for a change to a line
+# of the check that no case failed on, and each failing on the check
+# as main had it. A quote escaped as a character opens no string, and
+# one escaped in a string closes none:
+git checkout -q -b escaped main
+unit '    use super::*;' "    const ESC: char = '\\\"';" '    const SCRIPT: &str = "say() {' \
+  '  echo \"held' '}' 'say";' '    #[test]' '    fn plain() {}'
+commit 'test(unit): pin that the unit is plain'
+expect 0 main escaped "0 red first, 1 pin that passed before." \
+  "a pin after an escaped quote, as a character and in a string, is a pin"
+# An attribute of several lines is the pin's words in every line, a
+# comment that ends as code does among them:
+git checkout -q -b pin-panics-within main
+printf '%s\n' '#[cfg_attr(' '    all(),' '    // kept so;' '    allow(unused)' ')]' '#[test]' \
+  'fn plain() {}' >> src/tests.rs
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[cfg_attr(' '    all(),' '    // kept so;' '    should_panic' ')]' \
+  '#[test]' 'fn plain() {}' > src/tests.rs
+commit 'test(src): it should panic'
+expect 1 main pin-panics-within "isn't as that commit left it" \
+  "a pin a later commit changed a line within its attribute is seen rewritten"
+# Each of cargo's own files, and one under `benches`, stands as
+# `Cargo.toml` does:
+beside=0
+for file in Cargo.lock .cargo/config.toml rust-toolchain rust-toolchain.toml benches/rows.txt; do
+  beside=$((beside + 1))
+  git checkout -q -b "beside-${beside}" main
+  mkdir -p "$(dirname "${file}")"
+  echo 'more' > "${file}"
+  commit 'test(src): what the tests need'
+  add_test plain '#[test]'
+  commit 'test(src): pin that it is plain'
+  expect 1 main "beside-${beside}" \
+    "touches ${file}, which isn't a test's alone, so every pin is judged" \
+    "a test commit that touches ${file} sets every pin aside"
+done
+
 exit "${failed}"
