@@ -5,7 +5,8 @@
 // folder on the way held above it and each saying the one held deepest, so
 // the path is one folder, said as the folders on the way are whatever
 // slashes the program wrote, and home's where the path is longer than the
-// kernel takes; it lists the files opened lately
+// kernel takes or deeper than the chooser reads; it lists the files
+// opened lately
 // elsewhere first, then its folders, then the files the filter passes, by
 // name, then the program's filters, each group apart; a file is one row,
 // though it was opened lately too, and the hidden ones show once a "." is
@@ -610,18 +611,22 @@ ShellRoot {
     // folders on the way to one are, each run of slashes one and none
     // ending it, so the folder the ask opens in is one of them (Asked.js,
     // whose own check holds its edges). A path longer than the kernel
-    // takes is no folder's: the ask starts in the folder of the file it
-    // saves over, else at home.
+    // takes, or more folders deep than the chooser reads, is none it
+    // stands in: the ask starts in the folder of the file it saves over,
+    // else at home.
     function saidAsOnTheWay() {
         const far = `/${"a/".repeat(2048)}`;
+        const deep = `/${"a/".repeat(129)}`;
         const starts = [{ folder: "/srv//notes///" }, { folder: "///" },
             { folder: far, current: "/srv/notes//a.md" }, { folder: far, current: `${far}a.md` },
-            { folder: "notes" }].map(one => theChooser.startOf(one)).join(" ");
+            { folder: deep }, { folder: "notes" }].map(one => theChooser.startOf(one)).join(" ");
         expect("an ask starts in the folder asked for as it's said on the way, or the saved"
-            + " file's, or home", starts === `/srv/notes / /srv/notes ${home} ${home}`, starts);
-        const way = theChooser.onTheWay(theChooser.startOf({ folder: "/srv//notes/" }));
+            + " file's, or home",
+            starts === `/srv/notes / /srv/notes ${home} ${home} ${home}`, starts);
+        const start = theChooser.startOf({ folder: "/srv//notes/" });
+        const way = theChooser.onTheWay(start);
         expect("the folder it starts in is the last on the way to it",
-            way[way.length - 1] === "/srv/notes", way.join(" "));
+            way[way.length - 1] === start, `${start} of ${way.join(" ")}`);
         const typed = ["sub//deep/", "/srv//notes/", "//", "~/"]
             .map(path => theChooser.resolved("/srv", path)).join(" ");
         expect("a path typed is read the same, slashes alone the root",

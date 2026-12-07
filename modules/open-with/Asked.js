@@ -13,12 +13,20 @@
 // counted here in characters, each a byte at the least.
 const LONGEST = 4095;
 
+// The most folders deep a program's path may be. The chooser makes a row
+// and a reader for each folder on the way to the one it starts in, and
+// each change in one has every row asked for again, so its work grows
+// with the square of the depth: a path of one-letter folders as long as
+// the kernel takes is 2047 deep. No folder a person keeps is near this.
+const DEEPEST = 128;
+
 // Whether a program's word names a path the chooser could stand in: from
-// the root, and no longer than the kernel takes. A longer one names no
-// folder there is, and the chooser makes a row and a reader for each
-// folder on the way to the one it starts in, each saying its whole path.
+// the root, no longer than the kernel takes, which no folder there is
+// can be, and no deeper than the chooser reads. The length is asked
+// first, so the folders of a longer one are never counted.
 function stands(path) {
-    return path.startsWith("/") && path.length <= LONGEST;
+    return path.startsWith("/") && path.length <= LONGEST
+        && path.split("/").filter(part => part !== "").length <= DEEPEST;
 }
 
 // A path from the root as the chooser says it: each run of slashes one,

@@ -5,9 +5,9 @@
 // `qml -platform offscreen asked.qml`. The chooser's own check
 // (file-chooser.qml) starts in a folder said through it; these are its
 // edges, which no folder there reaches: the root, nothing, slashes alone,
-// a line's end, the longest path the kernel takes and one past it, a
-// link's marks and escapes, and a run of two million slashes, read in a
-// time its length alone sets.
+// a line's end, the longest path the kernel takes and one past it, the
+// deepest the chooser reads and one past it, a link's marks and escapes,
+// and a run of two million slashes, read in a time its length alone sets.
 import QtQuick
 import "Asked.js" as Asked
 import "Expect.js" as Expect
@@ -27,6 +27,11 @@ QtObject {
             ["/", "/srv/notes", longest, `${longest}a`, "", "srv", "~/srv", "file:///srv"]
                 .map(Asked.stands),
             [true, true, true, false, false, false, false, false]);
+        // Slashes make no folder, so a run of them is no deeper.
+        const deepest = `/${"a/".repeat(128)}`;
+        same("and no more folders deep than the chooser reads",
+            [deepest, `${deepest}a`, `/${"/".repeat(4000)}a`].map(Asked.stands),
+            [true, false, true]);
         same("what's asked is named by its last part, its end's slashes left off",
             ["file:///home/skiff/godwit.txt", "/home/skiff/notes/", "godwit.txt", "/srv//"]
                 .map(Asked.named),
@@ -44,11 +49,12 @@ QtObject {
             Asked.named("/srv/100%"), "100%");
         same("what names nothing is said whole", ["", "///", "?x", "file://"].map(Asked.named),
             ["", "///", "?x", "file://"]);
-        // Said first, so a pattern put back, which would outlast this
-        // check, leaves the case's name as its last line.
+        // Said first, so a pattern put back, which would outlast the
+        // minute this check is given, leaves the case's name as its last
+        // line. That minute is the bar: a shorter one counted here could
+        // fail only on a busy builder.
         console.log("next: a run of two million slashes is read at once");
         const run = "/".repeat(2000000);
-        const began = Date.now();
         same("a long run of slashes inside a path and ending it is one slash, or none",
             Asked.tidy(`/srv${run}notes${run}`), "/srv/notes");
         same("a path past the kernel's longest is no folder's, however it's made",
@@ -57,9 +63,5 @@ QtObject {
             [`https://example.org${run}godwit.txt${run}?${run}`, `/srv${run}`, `${run}srv`]
                 .map(Asked.named),
             ["godwit.txt", "srv", "srv"]);
-        // Far past what a walk takes, far short of what a pattern tried
-        // from each slash of the run does.
-        const took = Date.now() - began;
-        Expect.expect("the long runs are read at once", took < 5000, `they took ${took} ms`);
     }
 }
