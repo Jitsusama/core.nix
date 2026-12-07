@@ -70,6 +70,9 @@ pub struct Place {
 /// One holder, as the status file says it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Holder {
+    // Told as text alone, as the status file tells every path: one that
+    // isn't UTF-8 refused the whole file, just as a disk filled.
+    #[serde(serialize_with = "crate::state::paths::shown")]
     pub path: PathBuf,
     pub bytes: u64,
     pub owner: Owner,

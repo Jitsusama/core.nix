@@ -48,6 +48,44 @@ fn a_declared_keep_follows_the_configuration_and_leaves_a_hand_keep_be() {
     );
 }
 
+// A folder named in another encoding was refused by `keeps FOLDER add`
+// and by `clear FOLDER`, each naming serde's reason and neither the
+// folder: the two things a person does about a holder so named.
+#[test]
+fn a_folder_whose_name_isnt_utf8_is_kept_and_asked_cleared_by_its_name() {
+    use disk_guard::clears::{ask, asked};
+    use disk_guard::keeps::covering;
+    let dir = tempfile::tempdir().unwrap();
+    let state = dir.path().join("state");
+    fs::create_dir_all(&state).unwrap();
+    let (odd, plain) = (crate::odd(b"/home/u/caf\xe9"), dir.path().join("plain"));
+    keep(&state, &plain, "mine", 1.0).unwrap();
+    keep(&state, &odd, "the only copies", 2.0)
+        .unwrap_or_else(|error| panic!("the keep was refused: {error}"));
+    let keeps = load(&state).unwrap();
+    assert_eq!(
+        (
+            covering(&keeps, &odd.join("deep/file")).map(|keep| keep.reason.as_str()),
+            covering(&keeps, &plain).map(|keep| keep.reason.as_str()),
+            covering(&keeps, &crate::odd(b"/home/u/caf\xe8")),
+        ),
+        (Some("the only copies"), Some("mine"), None),
+        "a keep wasn't found again by its folder, or covered a sibling read alike"
+    );
+    assert!(unkeep(&state, &odd).unwrap(), "its keep wasn't let go");
+    ask(&state, &odd, 3.0).unwrap_or_else(|error| panic!("the ask was refused: {error}"));
+    let asks: Vec<_> = asked(&state)
+        .unwrap()
+        .into_iter()
+        .map(|(_, ask)| ask.path)
+        .collect();
+    assert_eq!(
+        asks,
+        [odd],
+        "the ask didn't name the folder it was made for"
+    );
+}
+
 #[test]
 fn a_declared_keep_needs_a_plain_path_and_a_reason() {
     let base = r#"{ "version": 1, "scope": "user", "sources": {}, "keep": "#;

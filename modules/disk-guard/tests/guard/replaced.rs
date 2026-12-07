@@ -720,6 +720,33 @@ fn uses_written_before_scratch_was_heard_still_read() {
     );
 }
 
+// One entry of a quest's `tmp/` named in another encoding refused every
+// save of what uses each source, and of the answers saved after it: the
+// next guard started from the last file that saved, the opens heard
+// since forgotten, and dated what was only read by its last write.
+#[test]
+fn uses_naming_paths_that_arent_utf8_are_saved_and_loaded_as_they_were() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("uses.json");
+    let entry = crate::odd(b"/quests/QEST-20200101-ABCDEF/tmp/caf\xe9");
+    let profile = crate::odd(b"/t/\xff/target/debug");
+    let mut uses = Uses::default();
+    uses.opened_scratch(&entry, 5.0);
+    uses.opened(&profile.join("deps/liba.rlib"), 6.0);
+    uses.watched.insert(profile, 1.0);
+    disk_guard::state::save(&file, &uses)
+        .unwrap_or_else(|error| panic!("what uses each source was refused: {error}"));
+    let loaded: Uses = disk_guard::state::load(&file)
+        .unwrap()
+        .expect("nothing was saved");
+    assert_eq!(loaded, uses, "a path came back other than it was kept");
+    assert_eq!(
+        loaded.scratch_opened(&entry),
+        Some(5.0),
+        "the entry's last open wasn't found again by its name"
+    );
+}
+
 fn names(dir: &Path) -> Vec<String> {
     let mut names: Vec<String> = fs::read_dir(dir)
         .unwrap()
