@@ -73,6 +73,30 @@ pub(super) const READ: &[(&str, &str, Read, Read)] = &[
         Read::Stand,
         Read::Untold,
     ),
+    // So is one with anything beside `Ok`, or beside `Starts` in it,
+    // since the script wants `Starts` to end the answer.
+    (
+        "beside-ok",
+        r#"{"Ok":{"Starts":{"stopped":true,"newest":[]}},"id":7}"#,
+        Read::Stand,
+        Read::Untold,
+    ),
+    (
+        "beside-starts",
+        r#"{"Ok":{"Starts":{"stopped":true,"newest":[]},"at":1}}"#,
+        Read::Stand,
+        Read::Untold,
+    ),
+    // And the one parting that reads a hold there where none is said:
+    // something after `Starts` in `Ok` that ends with a `stopped`, which
+    // sh can't tell from the end of `Starts`. mycelium prints `Starts`
+    // alone in its `Ok`, so it takes a wire that changed to meet it.
+    (
+        "after-starts",
+        r#"{"Ok":{"Starts":{},"Other":{"at":1,"stopped":true}}}"#,
+        Read::Untold,
+        Read::Stand,
+    ),
     (
         "open",
         r#"{"Ok":{"Starts":{"stopped":false,"newest":[]}}}"#,

@@ -42,6 +42,17 @@ struct Ran {
     said: String,
 }
 
+impl Ran {
+    /// What Joel is told of a run that failed: the first line it said on
+    /// its error output after the one saying it began, since a failure
+    /// there is told by its first line and no later one.
+    fn told(&self) -> Option<&str> {
+        self.said
+            .lines()
+            .find(|line| *line != "pineapple: begun there")
+    }
+}
+
 /// mycelium's answer to a stop or a resume of starts that took, as its
 /// node answers each act with how the starts now stand.
 fn starts_stand(stopped: bool) -> String {
@@ -111,7 +122,9 @@ fn listing(lists: &[(&str, u8)], answer: &str, starts_end: u8) -> Fake {
 
 /// The fake mycelium's own script: it writes down what it's asked, then
 /// prints the file that holds its answer and ends with the status kept
-/// beside it, so no answer's own quotes are read as the script's.
+/// beside it, so no answer's own quotes are read as the script's. One
+/// that ends badly says so on its error output first, as mycelium's
+/// client does.
 const FAKE: &str = "#!/bin/sh\necho \"$@\" >> \"$HOME/asked\"\n\
     f=\"$HOME/says/act\"\n\
     if [ \"$1 $2\" = 'starts list' ]; then\n\
@@ -119,7 +132,9 @@ const FAKE: &str = "#!/bin/sh\necho \"$@\" >> \"$HOME/asked\"\n\
     [ -e \"$f\" ] || f=\"$HOME/says/list\"\n\
     fi\n\
     cat \"$f\"\n\
-    exit \"$(cat \"$f.ends\")\"\n";
+    e=$(cat \"$f.ends\")\n\
+    [ \"$e\" = 0 ] || echo 'mycelium: its node is gone' >&2\n\
+    exit \"$e\"\n";
 
 /// Runs the script a machine runs for `act` of `said` in `realm`, with
 /// `fake` as the mycelium on its path, answering what it asked of it, how
@@ -244,7 +259,7 @@ fn the_script_reads_a_refusal_with_only_the_few_programs_it_names() {
                 *) echo '{\"Err\":\"read-only\"}';;\nesac\n";
     let stop = script_bare(&home, &said, "stop", Some(fake));
     assert_eq!(
-        (stop.ended, stop.said.lines().last()),
+        (stop.ended, stop.told()),
         (
             Some(70),
             Some(r#"agents' starts weren't refused: mycelium answered {"Err":"read-only"}"#)
@@ -461,7 +476,7 @@ fn a_refusal_mycelium_prints_there_ends_the_script_failed() {
     let stop = script_answered(&home, &said, "stop", None, false, refusal, 0);
     let told = format!("agents' starts weren't refused: mycelium answered {refusal}");
     assert_eq!(
-        (stop.ended, stop.said.lines().last()),
+        (stop.ended, stop.told()),
         (Some(70), Some(told.as_str())),
         "a refused hold on starts, though mycelium ends 0, is a stop that failed there, \
          told as the hold on starts it was"
@@ -499,11 +514,25 @@ fn a_resume_mycelium_refuses_there_is_asked_again() {
             "which marks nothing resumed"
         );
     }
-    let quiet = script_answered(&home, &said, "resume", None, false, "", 0);
+    for nothing in ["", " \t "] {
+        let quiet = script_answered(&home, &said, "resume", None, false, nothing, 0);
+        assert_eq!(
+            quiet.told(),
+            Some("agents' starts weren't let go: mycelium answered nothing"),
+            "an answer of {nothing:?} is told as an empty one, as here"
+        );
+    }
+    // The one answer this machine reads and the script can't: the starts
+    // were let go, and the resume is asked each minute all the same.
+    let middle = r#"{"Ok":{"Starts":{"at":1,"stopped":false,"newest":[]}}}"#;
+    let unread = script_answered(&home, &said, "resume", None, false, middle, 0);
     assert_eq!(
-        quiet.said.lines().last(),
-        Some("agents' starts weren't let go: mycelium answered nothing"),
-        "an empty answer is told as one"
+        (unread.ended, unread.told()),
+        (
+            Some(70),
+            Some(format!("agents' starts weren't let go: mycelium answered {middle}").as_str())
+        ),
+        "a resume answered with `stopped` between two other things is untold there"
     );
     assert_eq!(
         script_run(&home, &said, "resume", false),
@@ -545,7 +574,7 @@ fn a_refusal_that_follows_a_hold_that_landed_is_a_stop_that_took() {
     );
     let told = format!("agents' starts weren't refused: mycelium answered {REFUSAL}");
     assert_eq!(
-        (stop.asked.as_str(), stop.ended, stop.said.lines().last()),
+        (stop.asked.as_str(), stop.ended, stop.told()),
         (
             "starts list\nstarts stop\nstarts list\n",
             Some(70),
@@ -565,7 +594,8 @@ fn a_refusal_that_follows_a_hold_that_landed_is_a_stop_that_took() {
 #[test]
 fn a_refusal_the_list_no_longer_speaks_to_is_kept_and_told_so() {
     let said = pause::record("stop-all-1", "here", 1);
-    for (name, after) in [("fails", ("", 1)), ("refuses", (REFUSAL, 0))] {
+    // A list that fails says nothing, whatever it printed as it did.
+    for (name, after) in [("fails", (OPEN, 1)), ("refuses", (REFUSAL, 0))] {
         let home = scratch(&format!("script-list-{name}"));
         let fake = listing(&[(OPEN, 0), after], REFUSAL, 0);
         let stop = script_against(&home, &said, "stop", None, &fake);
@@ -574,14 +604,15 @@ fn a_refusal_the_list_no_longer_speaks_to_is_kept_and_told_so() {
              answered {REFUSAL}"
         );
         assert_eq!(
-            (stop.asked.as_str(), stop.ended, stop.said.lines().last()),
+            (stop.asked.as_str(), stop.ended, stop.told()),
             (
                 "starts list\nstarts stop\nstarts list\n",
                 Some(70),
                 Some(told.as_str())
             ),
             "only a list that says the starts stand open shows a refused hold never landed; \
-             one that {name} ends the script with its own code, told as it is"
+             one that {name} ends the script with its own code, told as it is and not as \
+             the list's own complaint"
         );
         assert_eq!(
             script_run(&home, &said, "resume", false),
@@ -599,12 +630,16 @@ fn a_refusal_where_the_list_never_said_how_starts_stood_is_forgotten_unasked() {
         let home = scratch(&format!("script-unlisted-{name}"));
         let fake = listing(&[before, (HELD, 0)], REFUSAL, 0);
         let stop = script_against(&home, &said, "stop", None, &fake);
+        let told = format!(
+            "agents' starts weren't refused, nor listed before, so a resume leaves them: \
+             mycelium answered {REFUSAL}"
+        );
         assert_eq!(
-            (stop.asked.as_str(), stop.ended),
-            ("starts list\nstarts stop\n", Some(70)),
+            (stop.asked.as_str(), stop.ended, stop.told()),
+            ("starts list\nstarts stop\n", Some(70), Some(told.as_str())),
             "a node that refuses a list as it does a hold, as where no person's login asks, \
-             isn't asked for the list again: {:?}",
-            stop.said
+             isn't asked for the list again, and a list that {name} is told as one that \
+             never said, not by its own complaint"
         );
         assert_eq!(
             script_run(&home, &said, "resume", false),
@@ -620,13 +655,13 @@ fn a_refusal_where_the_list_never_said_how_starts_stood_is_forgotten_unasked() {
 fn a_list_of_starts_that_fails_there_still_has_them_refused() {
     let home = scratch("script-list-failed");
     let said = pause::record("stop-all-1", "here", 1);
-    let fake = listing(&[("", 1)], HELD, 0);
+    let fake = listing(&[(HELD, 1)], HELD, 0);
     let stop = script_against(&home, &said, "stop", None, &fake);
     assert_eq!(
         (stop.asked.as_str(), stop.ended),
         ("starts list\nstarts stop\n", Some(0)),
-        "starts mycelium can't list are refused, which is harmless twice, and the list's \
-         own failing doesn't end the script: {:?}",
+        "starts mycelium can't list are refused, which is harmless twice, whatever a list \
+         that failed printed, and the list's own failing doesn't end the script: {:?}",
         stop.said
     );
     assert_eq!(
@@ -687,13 +722,29 @@ fn an_answer_told_from_there_is_cut_to_its_start() {
     );
     let stop = script_answered(&home, &said, "stop", None, false, &refusal, 0);
     let told = format!(
-        "agents' starts weren't refused: mycelium answered {}",
+        "agents' starts weren't refused: mycelium answered {} ...",
         &refusal[..80]
     );
     assert_eq!(
-        stop.said.lines().last(),
+        stop.told(),
         Some(told.as_str()),
-        "an answer's first 80 bytes are told, and nothing after them"
+        "an answer's first 80 bytes are told, marked as cut, and nothing after them"
+    );
+    let whole = format!(r#"{{"Err":"{}"}}"#, "x".repeat(70));
+    assert_eq!(whole.len(), 80, "an answer of just what is told");
+    let stop = script_answered(&home, &said, "stop", None, false, &whole, 0);
+    assert_eq!(
+        stop.told(),
+        Some(format!("agents' starts weren't refused: mycelium answered {whole}").as_str()),
+        "one that fits is told whole and unmarked"
+    );
+    let pretty = "{\n\t\"Err\": \"read-only\"\r\n}";
+    let stop = script_answered(&home, &said, "stop", None, false, pretty, 0);
+    assert_eq!(
+        stop.told(),
+        Some("agents' starts weren't refused: mycelium answered {  \"Err\": \"read-only\"  }"),
+        "and one printed over several lines is told on one, so its cause isn't dropped \
+         with every line but the first"
     );
     let _ = fs::remove_dir_all(&home);
 }

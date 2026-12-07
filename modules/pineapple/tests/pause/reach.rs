@@ -533,11 +533,10 @@ fn a_refusal_that_follows_a_hold_that_landed_keeps_its_realm_to_be_let_go() {
     let took = pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut here).expect("stops");
     let line = pause::said("stopping", &took, None);
     assert!(
-        line.contains(
-            "couldn't refuse agents' starts in lands: the newest starts couldn't be read, \
-             though mycelium now says they are refused"
-        ),
-        "a refusal is told, with what the list says after it: {line}"
+        !line.contains("in lands")
+            && line.contains("couldn't refuse agents' starts in refuses: the starts' stop"),
+        "starts that stand refused after a refusal are a stop that took, untold here as \
+         there, while a hold that never landed is told: {line}"
     );
     assert_eq!(
         (
@@ -573,13 +572,13 @@ fn a_refusal_is_told_by_its_start_alone() {
     let start = "this asks from app-pi-0123456789abcdef0123456789abcdef0.scope, an agent's, so it";
     assert_eq!(start.chars().count(), 80, "the first 80 characters of why");
     for told in [
-        format!("couldn't list the sessions in wordy: {start}, so"),
-        format!("couldn't refuse agents' starts in wordy: {start}"),
+        format!("couldn't list the sessions in wordy: {start} ..., so"),
+        format!("couldn't refuse agents' starts in wordy: {start} ..."),
     ] {
         assert!(
             line.contains(&told) && !line.contains("can't stop"),
             "a refusal's words are cut as any answer told is, to a start that says its \
-             cause: {line}"
+             cause, marked as cut: {line}"
         );
     }
     let _ = fs::remove_dir_all(&state);
@@ -629,6 +628,35 @@ fn each_answer_to_a_stop_of_starts_is_read_here_as_the_table_says() {
     }
 }
 
+#[test]
+fn an_answer_is_told_on_one_line_and_marked_where_it_was_cut() {
+    let odd = format!(r#"{{"Err":{{"why":"{}"}}}}"#, "x".repeat(100));
+    let fits = format!(r#"{{"Err":"{}"}}"#, "y".repeat(80));
+    let what = "couldn't refuse agents' starts in reads";
+    for (name, answer, told) in [
+        ("blank", " \n", "mycelium answered nothing".to_owned()),
+        (
+            "pretty",
+            "{\n\t\"Ok\": \"Done\"\r\n}",
+            "mycelium answered without how they stand: { \"Ok\": \"Done\" }".to_owned(),
+        ),
+        (
+            "odd",
+            odd.as_str(),
+            format!(r#"{{"why":"{} ..."#, "x".repeat(72)),
+        ),
+        ("fits", fits.as_str(), "y".repeat(80)),
+    ] {
+        let (_, failed, _) = stopped_reading(&format!("told-{name}"), &[("stop", &[answer])]);
+        assert_eq!(
+            failed,
+            vec![format!("{what}: {told}")],
+            "an answer of {answer:?} is told on one line, whole where it fits in 80 \
+             characters and marked where it was cut"
+        );
+    }
+}
+
 const OPEN: &str = r#"{"Ok":{"Starts":{"stopped":false,"newest":[]}}}"#;
 const HELD: &str = r#"{"Ok":{"Starts":{"stopped":true,"newest":[]}}}"#;
 const NOT_JOELS: &str = concat!(
@@ -639,7 +667,8 @@ const NOT_JOELS: &str = concat!(
 #[test]
 fn a_refusal_where_the_list_never_said_how_starts_stood_is_forgotten_unasked() {
     let told = "couldn't refuse agents' starts in reads: this asks from a.scope, an agent's, so \
-                it can't stop, resume or list agents' sta";
+                it can't stop, resume or list agents' sta ..., and mycelium didn't say how \
+                they stood before, so the resume leaves them as they are";
     for (name, list) in [("refused", NOT_JOELS), ("mute", "")] {
         let (kept, failed, asked) = stopped_reading(
             &format!("starts-unlisted-{name}"),
