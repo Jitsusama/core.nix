@@ -4685,7 +4685,7 @@ onLinux {
   # would refuse or read wider than meant is refused as the machine builds.
   mycelium-lends-from-the-store =
     holds "mycelium-lends-from-the-store"
-      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and refuse one that no prefix or more than one lend's does, wherever its main file asks, the reading of those lines takes a run with a line added, moved or missing or a count or reach that is off, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
+      "A lending NixOS machine doesn't evaluate, its home realm node isn't given its lend as a store file holding it, a switch may stop or restart a running Linux node or anything restarts one in its place or a unit it requires, a kept node doesn't root a file holding its start word for word, given up after 30 s and killed 5 s on, or let that root go as it stops, a unit is ordered after a node, a lending node's stop timeout isn't a minute past its drain or the locked mycelium doesn't read the drain in seconds, the lend's fields aren't the locked mycelium's own by name and type, from structs serde reads plainly and the lender parses the file into, the lender doesn't make of a lend saying a prefix alone a lend for that prefix with every other field as said, or doesn't lend a machine by the one lend whose prefix is the longest that starts its name and refuse one that no prefix or more than one lend's does, wherever its main file or its look at a hand asks, the reading of those lines takes a run with a line added, moved or missing or a count that is off, the lender doesn't join a relative upstream onto its runtime folder, the struct scan takes a struct serde reads otherwise, the kind scan takes an enum serde reads otherwise, the budget kinds lend.nix takes or its default aren't the words serde takes for the lender's Kind, a lend leaving a machine's also and a budget's kind unsaid, beside a forge budget a machine names, isn't written with their defaults, a lend capping no spend and pricing no model isn't written without them and warned of, its prices aren't read as defaulted, a budget naming no spend-watch budget or pricing none isn't warned of, a priced one or a machine lending only a forge is warned of, a model priced at nothing is taken, a budget with no key says one, a further realm's node or a machine lending nothing is given a lend, a Mac's lend isn't refused and kept from its node, a lend with plain prefixes, dotted paths or a key package is refused, a machine handed a budget with no usd_a_day is taken, or a lend with no realm, naming a budget it lacks, with overlapping or empty prefixes, a key outside the store, climbing out of it, named as text or empty, a whole upstream or one with a dot part, a host with a scheme, a header with a space, a budget of a kind the lender has none of, or a path lending everything or nothing is taken."
       (
         let
           # The machine whole, for its own pkgs, and its account.
@@ -4857,6 +4857,10 @@ onLinux {
           saying = lib.splitString "\n" (
             builtins.readFile "${self.inputs.mycelium}/src/lend/lender/named.rs"
           );
+          # The lender's file that looks once at what a machine is handed.
+          looking = lib.splitString "\n" (
+            builtins.readFile "${self.inputs.mycelium}/src/lend/lender/looked.rs"
+          );
           reads = readsIn lines;
           # Whether LINES hold the first of WANTED, and the rest in order
           # within SIZE lines after it.
@@ -4875,8 +4879,9 @@ onLinux {
           # The lender joins a relative upstream onto the runtime folder
           # place::login_runtime finds, refusing the request where there is
           # none, which is all that keeps the type's relative upstream in
-          # the account's own folder; and it parses the file as Written,
-          # the struct the scan reads, in read, which written takes it from.
+          # the account's own folder; and it reads the file as Said, the
+          # struct the scan reads, each lend of it then held as a Vm, by
+          # the one function read and so written take it from.
           joins =
             reads 14 [
               "    let upstream = if budget.upstream.is_absolute() {"
@@ -4886,16 +4891,55 @@ onLinux {
               "            .join(&budget.upstream)"
             ]
             && lib.hasInfix "crate::place::login_runtime())" source;
-          parsing = ".map_err(|error| unparsed(&error)))";
+          unfolds = [
+            "    pub(super) fn of_text(text: &[u8]) -> Result<(serde_json::Value, Self), String> {"
+            "        let raw: serde_json::Value ="
+            "            serde_json::from_slice(text).map_err(|error| unparsed(&error))?;"
+            "        // A lend is read of the JSON, as it always was, so what is"
+            "        // taken is unchanged; what is read so has no place in the text,"
+            "        // so a fault is found again in the text for where it is."
+            "        let said = Said::deserialize(&raw).map_err(|unplaced| {"
+            "            let placed = serde_json::from_slice::<Said>(text).err();"
+            "            unparsed(placed.as_ref().unwrap_or(&unplaced))"
+            "        })?;"
+            "        Self::held(said).map(|written| (raw, written))"
+            "    }"
+          ];
+          gathers = [
+            "    fn held(said: Said) -> Result<Self, String> {"
+            "        let vms = said"
+            "            .vms"
+            "            .into_iter()"
+            "            .enumerate()"
+            "            .map(|(before, vm)| {"
+            "                Vm::held(vm).map_err(|why| {"
+            "                    format!("
+            "                        \"it isn't a lend: of its vms, entry {} counting from 1 {why}\","
+            "                        before + 1"
+            "                    )"
+            "                })"
+            "            })"
+            "            .collect::<Result<_, _>>()?;"
+            "        Ok(Self {"
+            "            vms,"
+            "            budgets: said.budgets,"
+            "        })"
+            "    }"
+          ];
           parses =
             reads 5 [
               "    fn read(&self) -> Result<Written, String> {"
-              ("            .and_then(|raw| serde_json::from_value(raw)" + parsing)
+              "        lend_of(file, declarers).map(|(_, written)| written)"
             ]
-            && reads 3 [
-              "fn raw(file: &Path, declarers: &[u32]) -> Result<serde_json::Value, String> {"
-              ("        .and_then(|text| serde_json::from_slice(&text)" + parsing)
+            && runsIn "mod.rs" lines [
+              "fn lend_of(file: &Path, declarers: &[u32]) -> Result<(serde_json::Value, Written), String> {"
+              "    crate::declared::sealed(file, declarers)"
+              "        .and_then(|()| plain_file::read(file).map_err(|error| error.to_string()))"
+              "        .and_then(|text| Written::of_text(&text))"
+              "}"
             ]
+            && runsIn "named.rs" saying unfolds
+            && runsIn "named.rs" saying gathers
             # A lender handed its lend, with no file, takes it from what
             # was handed before it reaches read.
             && reads 12 [
@@ -4928,21 +4972,6 @@ onLinux {
           runsIn =
             file: lines: wanted:
             reading (runScan file lines wanted);
-          # Whether FILE's LINES hold SECOND within REACH lines after
-          # FIRST, said where they don't.
-          nearScan =
-            file: lines: reach: first: second:
-            if
-              readsIn lines reach [
-                first
-                second
-              ]
-            then
-              { read = true; }
-            else
-              {
-                failed = "lender's ${file} has no '${second}' within ${toString reach} lines after '${first}'";
-              };
           # Whether WANTED of FILE's LINES hold INFIX, and how many do
           # where not.
           countScan =
@@ -4956,18 +4985,46 @@ onLinux {
               {
                 failed = "lender's ${file} has '${infix}' in ${toString found} lines where this check reads ${toString wanted}";
               };
-          # What the lender makes of a lend serde read, whole, so a line
-          # added to it, as a refusal of what core writes would be, fails
-          # here: one saying a prefix alone is for that prefix, and every
-          # other field is kept as said.
+          # How serde reads a lend's prefix and name: a string as said, a
+          # key left out as left out, and a null as neither.
+          stated = [
+            "#[derive(Debug, Default)]"
+            "enum Stated {"
+            "    /// The lend doesn't say the key."
+            "    #[default]"
+            "    LeftOut,"
+            "    /// It says it as `null`."
+            "    Null,"
+            "    /// It says it, so."
+            "    Said(String),"
+            "}"
+            ""
+            "impl<'de> Deserialize<'de> for Stated {"
+            "    fn deserialize<D: Deserializer<'de>>(from: D) -> Result<Self, D::Error> {"
+            "        Option::<String>::deserialize(from).map(|said| said.map_or(Self::Null, Self::Said))"
+            "    }"
+            "}"
+          ];
+          # What the lender makes of a lend serde read, its impl whole, so
+          # a line added to it, as a refusal of what core writes would be,
+          # fails here: one saying a prefix and leaving the name out is
+          # for that prefix, and every other field is kept as said.
           converts = [
-            "    fn try_from(said: VmSaid) -> Result<Self, Self::Error> {"
+            "impl Vm {"
+            "    /// A lend says a prefix or a name: one that says both can't say"
+            "    /// which it means, and one that says neither, or a name that is"
+            "    /// empty, is for no machine. A `null` is neither said nor left"
+            "    /// out, so it is refused rather than read as either. Why is what"
+            "    /// the lend says wrong, to follow which lend it is"
+            "    /// ([`Written::of`])."
+            "    fn held(said: VmSaid) -> Result<Self, &'static str> {"
             "        let whom = match (said.prefix, said.name) {"
-            "            (Some(prefix), None) => Whom::Prefix(prefix),"
-            "            (None, Some(name)) if !name.is_empty() => Whom::Name(name),"
-            "            (None, Some(_)) => return Err(\"a lend's name is a machine's whole name, never empty\"),"
-            "            (Some(_), Some(_)) => return Err(\"a lend says a prefix or a name, never both\"),"
-            "            (None, None) => return Err(\"a lend says a prefix or a name\"),"
+            "            (Stated::Null, _) | (_, Stated::Null) => return Err(SAYS_NULL),"
+            "            (Stated::Said(prefix), Stated::LeftOut) => Whom::Prefix(prefix),"
+            "            (Stated::LeftOut, Stated::Said(name)) if !name.is_empty() => Whom::Name(name),"
+            "            (Stated::LeftOut, Stated::Said(_)) => return Err(SAYS_NO_NAME),"
+            "            (Stated::Said(_), Stated::Said(_)) => return Err(SAYS_BOTH),"
+            "            (Stated::LeftOut, Stated::LeftOut) => return Err(SAYS_NEITHER),"
             "        };"
             "        Ok(Self {"
             "            whom,"
@@ -4978,6 +5035,7 @@ onLinux {
             "            hands: said.hands,"
             "        })"
             "    }"
+            "}"
           ];
           # Which lend is a machine's, the function whole: the one naming
           # it whole, which core never writes, and where none does, of the
@@ -4986,36 +5044,43 @@ onLinux {
           # does.
           chooses = [
             "    pub(super) fn names(&self, machine: &str) -> Named<'_> {"
-            "        let whole = || {"
-            "            self.vms"
-            "                .iter()"
-            "                .filter(|vm| matches!(&vm.whom, Whom::Name(name) if name == machine))"
-            "        };"
-            "        match (whole().next(), whole().count()) {"
-            "            (Some(vm), 1) => return Named::By(vm),"
-            "            (Some(_), lends) => {"
+            "        let mut whole = self"
+            "            .vms"
+            "            .iter()"
+            "            .filter(|vm| matches!(&vm.whom, Whom::Name(name) if name == machine));"
+            "        match (whole.next(), whole.count()) {"
+            "            (Some(vm), 0) => return Named::By(vm),"
+            "            (Some(_), more) => {"
             "                return Named::BySeveral(Doubled {"
-            "                    lends,"
+            "                    lends: more + 1,"
             "                    prefix: None,"
             "                });"
             "            }"
             "            (None, _) => {}"
             "        }"
-            "        let starting = || {"
-            "            self.vms.iter().filter_map(|vm| match &vm.whom {"
-            "                Whom::Prefix(prefix) if machine.starts_with(prefix.as_str()) => Some((prefix, vm)),"
-            "                Whom::Prefix(_) | Whom::Name(_) => None,"
-            "            })"
-            "        };"
-            "        let Some(longest) = starting().map(|(prefix, _)| prefix.len()).max() else {"
-            "            return Named::ByNone;"
-            "        };"
-            "        let mut longest = starting().filter(|(prefix, _)| prefix.len() == longest);"
-            "        match (longest.next(), longest.count()) {"
-            "            (None, _) => Named::ByNone,"
-            "            (Some((_, vm)), 0) => Named::By(vm),"
-            "            (Some((prefix, _)), more) => Named::BySeveral(Doubled {"
-            "                lends: more + 1,"
+            "        // The longest prefix that starts its name, the first lend that"
+            "        // says it, and how many do."
+            "        let mut own: Option<(&str, &Vm, usize)> = None;"
+            "        for vm in &self.vms {"
+            "            let Whom::Prefix(prefix) = &vm.whom else {"
+            "                continue;"
+            "            };"
+            "            if !machine.starts_with(prefix.as_str()) {"
+            "                continue;"
+            "            }"
+            "            own = match own {"
+            "                Some((longest, ..)) if longest.len() > prefix.len() => own,"
+            "                Some((longest, first, lends)) if longest.len() == prefix.len() => {"
+            "                    Some((longest, first, lends + 1))"
+            "                }"
+            "                Some(_) | None => Some((prefix, vm, 1)),"
+            "            };"
+            "        }"
+            "        match own {"
+            "            None => Named::ByNone,"
+            "            Some((_, vm, 1)) => Named::By(vm),"
+            "            Some((prefix, _, lends)) => Named::BySeveral(Doubled {"
+            "                lends,"
             "                prefix: Some(prefix),"
             "            }),"
             "        }"
@@ -5023,8 +5088,8 @@ onLinux {
           ];
           # What the lender does with that answer, each place it asks: a
           # request is refused where no lend or more than one is the
-          # machine's, and a machine is handed nothing, or the file said
-          # unread, there too.
+          # machine's, and in its look at a hand a machine is handed
+          # nothing, or the file said unread, there too.
           lends = [
             "    let vm = match written.names(machine) {"
             "        Named::By(vm) => vm,"
@@ -5033,49 +5098,55 @@ onLinux {
             "    };"
           ];
           hands = [
-            "        let vm = match written.names(machine) {"
-            "            Named::ByNone => {"
-            "                return Ok(ToHand::Nothing(Some(format!("
-            "                    \"{LENDS_NOTHING_TO}{machine}\""
-            "                ))));"
-            "            }"
-            "            Named::By(vm) => vm,"
-            "            Named::BySeveral(doubled) => return Err(Unhanded::Unread(doubled.why(machine))),"
-            "        };"
+            "        match written.names(machine) {"
+            "            Named::ByNone => Looked::unfed(Ok(ToHand::Nothing(Some(format!("
+            "                \"{LENDS_NOTHING_TO}{machine}\""
+            "            ))))),"
+            "            Named::BySeveral(doubled) => Looked::unfed(Err(Unhanded::Unread(doubled.why(machine)))),"
+            "            Named::By(vm) => Looked {"
+            "                found: self.hands_of(machine, vm, &written, &raw),"
+            "                fed: self.feeds.is_some(),"
+            "            },"
+            "        }"
           ];
           # The lender reads each lend as VmSaid, the struct the scan
-          # reads, and its Written holds the Vm made of it, the one this
-          # file says and no other. Its main file names the function that
-          # chooses in three lines and no fourth, and reads the lends
-          # themselves in none; the function's own file names it once,
-          # where it stands, and reads the lends in its two lines alone.
-          # The lender's other files aren't read here. The rule lend.nix's
-          # words and home.nix's assertion say is the one these lines
-          # hold. Each clause says what it missed, a run before the line
-          # that ties it to its impl, so a first line that moved is named.
+          # reads, its prefix and name as Stated, and its Written, which
+          # serde doesn't read, holds the Vm made of each, the one this
+          # file says and no other. Its main file and its look at a hand
+          # each name the function that chooses in one line, and read the
+          # lends themselves in none; the function's own file names it
+          # once, where it stands, and holds one impl of each and no
+          # other thing serde reads. The lender's other files aren't read
+          # here. The rule lend.nix's words and home.nix's assertion say
+          # is the one these lines hold. Each clause says what it missed.
           says =
             runsIn "mod.rs" lines [ "use named::{Named, Vm, Whom};" ]
-            && runsIn "named.rs" saying [
-              "#[serde(try_from = \"VmSaid\")]"
-              "pub(super) struct Vm {"
+            && runsIn "mod.rs" lines [
+              "/// prefix or a name ([`Written::of`])."
+              "#[derive(Debug)]"
+              "struct Written {"
             ]
+            && runsIn "named.rs" saying stated
             && runsIn "named.rs" saying converts
-            && reading (nearScan "named.rs" saying 6 "impl TryFrom<VmSaid> for Vm {" (lib.head converts))
             && runsIn "named.rs" saying chooses
-            && reading (nearScan "named.rs" saying 8 "impl Written {" (lib.head chooses))
             && runsIn "mod.rs" lines lends
-            && runsIn "mod.rs" lines hands
-            && runsIn "mod.rs" lines [ "        matches!(written.names(machine), Named::By(_))" ]
-            && reading (countScan "mod.rs" lines "names(" 3)
+            && runsIn "looked.rs" looking hands
+            && reading (countScan "mod.rs" lines "names(" 1)
             && reading (countScan "mod.rs" lines ".vms" 0)
+            && reading (countScan "looked.rs" looking "names(" 1)
+            && reading (countScan "looked.rs" looking ".vms" 0)
             && reading (countScan "named.rs" saying "names(" 1)
-            && reading (countScan "named.rs" saying ".vms" 2);
+            && reading (countScan "named.rs" saying ".vms" 5)
+            && reading (countScan "named.rs" saying "Deserialize" 5)
+            && reading (countScan "named.rs" saying "fn held(" 2)
+            && reading (countScan "named.rs" saying "impl Written {" 1)
+            && reading (countScan "named.rs" saying "impl Vm {" 1);
           # Lines read in order within their reach, and refused past it,
           # out of order or with no first; a run read whole where it
           # first stands, and refused, saying which line and what stands
           # there, with a line added in it, two changing places, its end
           # cut off, no first, or its first standing earlier too; and a
-          # count and a reach read, and refused saying what was found.
+          # count read, and refused saying how many were found.
           trio = [
             "one"
             "between"
@@ -5131,11 +5202,6 @@ onLinux {
             && refusedFor (lines: countScan "file" lines "o" 2) {
               lines = trio ++ [ "more" ];
               why = "file has 'o' in 3 lines where this check reads 2";
-            }
-            && nearScan "file" trio 2 "one" "other" == { read = true; }
-            && refusedFor (lines: nearScan "file" lines 1 "one" "other") {
-              lines = trio;
-              why = "file has no 'other' within 1 lines after 'one'";
             };
           # The fields of struct NAME in LINES, each by its name to its
           # type. serde reads them so only while the struct derives
@@ -5169,7 +5235,10 @@ onLinux {
           structScan =
             lines: struct:
             let
-              from = lib.lists.findFirstIndex (line: line == "struct ${struct} {") null lines;
+              # A struct the lender's other files may see is read alike.
+              from = lib.lists.findFirstIndex (
+                line: line == "struct ${struct} {" || line == "pub(super) struct ${struct} {"
+              ) null lines;
               rest = lib.drop (from + 1) lines;
               to = lib.lists.findFirstIndex (line: line == "}") null rest;
               body = lib.take to rest;
@@ -5237,7 +5306,17 @@ onLinux {
               };
           # Each struct's lines: a lend's own where the lender says whom it
           # is for, every other in the lender's own file.
-          linesOf = struct: if struct == "VmSaid" then saying else lines;
+          linesOf =
+            struct:
+            if
+              lib.elem struct [
+                "Said"
+                "VmSaid"
+              ]
+            then
+              saying
+            else
+              lines;
           fields = struct: scan (linesOf struct) struct;
           named = struct: lib.attrNames (fields struct);
           defaults = struct: (structScan (linesOf struct) struct).defaulted or [ ];
@@ -5385,15 +5464,16 @@ onLinux {
           # positive Nix integer fits, and prices and spend any Nix number
           # fits, each optional field read as none where it is left out.
           shapes = {
-            Written = {
-              vms = "Vec<Vm>";
+            Said = {
+              vms = "Vec<VmSaid>";
               budgets = "BTreeMap<String, Budget>";
             };
-            # A lend says a prefix or one machine's whole name, so each is
-            # optional; core writes the prefix alone.
+            # A lend says a prefix or one machine's whole name, so each
+            # may be left out, and is read as a string where said; core
+            # writes the prefix alone, a string.
             VmSaid = {
-              prefix = "Option<String>";
-              name = "Option<String>";
+              prefix = "Stated";
+              name = "Stated";
               budget = "String";
               also = "Vec<String>";
               requests_a_day = "u64";
@@ -5799,7 +5879,10 @@ onLinux {
         && scan plainVm "Vm" == plainFields
         && lib.all (lines: scan lines "Vm" == plainFields) endedVms
         && lib.all (refusedFor (lines: structScan lines "Vm")) unread
-        && named "Written" == lib.attrNames lending
+        &&
+          scan (map (line: if line == "struct Vm {" then "pub(super) struct Vm {" else line) plainVm) "Vm"
+          == plainFields
+        && named "Said" == lib.attrNames lending
         && says
         && reaches
         # Core writes every field of a lend but `name`: it lends by prefix.

@@ -17,16 +17,17 @@
   into, by name and type, all but the whole name of one machine, which core never writes,
   from structs that derive Deserialize with only deny_unknown_fields over
   them and no field attribute but default or skip, a skipped field left out as never read
-  from the file, which a scan shown to refuse eleven other layouts reads; the lender makes of each lend it
-  read the one its file holds by lines read whole, taking a prefix said alone as that prefix
-  and every other field as said, and names as a machine's lend the one whose prefix is the
+  from the file, which a scan shown to refuse eleven other layouts reads; the lender reads the file as those
+  structs and makes of each lend it read the one its file holds by lines read whole, taking
+  a prefix said as a string with the name left out as that prefix and every other field as
+  said, and names as a machine's lend the one whose prefix is the
   longest that starts its name, and none where no prefix starts it or more than one lend
   says that prefix, by its function read whole from its first line; the lender's
-  main file names that function in three lines and no fourth and reads the lends themselves
-  in none, one line asking only whether a lend is the machine's and the other two refusing
-  the request, or handing the machine nothing or saying the file unread, where no one lend
-  is, by lines read whole, and the function's own file names it once and reads the lends in
-  its two lines alone, the lender's other files not being read; a reading shown to say which
+  main file and the file that looks at what a machine is handed each name that function in
+  one line and read the lends themselves in none, the first refusing the request, and the
+  second handing the machine nothing or saying the file unread, where no one lend is the
+  machine's, by lines read whole, and the function's own file names it once, the lender's
+  other files not being read; a reading shown to say which
   line is out of place, and what stands there, where one is added, moved or missing, and how
   many it found where a count is off; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds
