@@ -1030,6 +1030,31 @@ ShellRoot {
                 `${theQuests.tally.rows - root.counted} rows`);
             expect("counted again", theQuests.counted() === "3 open, 1 driving",
                 theQuests.counted());
+            // A terminal's find is followed by no closing, so the launcher
+            // tells each collection to let go itself (searchRests): the
+            // answer held goes, and one still asked is no longer awaited.
+            const held = theQuests.searchedThrough.searchState();
+            expect("the answer found is held until it's let go",
+                held.foundWords === "retune banner", JSON.stringify(held));
+            root.pending = null;
+            theQuests.search("banner");
+            expect("words asked afresh are still asked",
+                theQuests.searchedThrough.searchState().asking === "banner",
+                JSON.stringify(theQuests.searchedThrough.searchState()));
+            // A terminal's find is told an answer is coming for as long as
+            // one is asked through its ReadyRows, whatever its own awaits
+            // says: no words await none here, so only the search still
+            // asked says so (Provider.qml's findingStill), as it does for
+            // Programs, Code, Tabs and Capture, which await nothing.
+            const coming = theQuests.findingStill("");
+            theQuests.searchRests();
+            expect("a find is told an answer is coming only while one is asked",
+                coming === true && theQuests.findingStill("") === false,
+                `${coming} then ${theQuests.findingStill("")}`);
+            const rested = theQuests.searchedThrough.searchState();
+            expect("told to rest, it lets go of what it found and what it asked",
+                rested.foundWords === null && rested.asking === ""
+                && rested.ended === held.ended + 1, JSON.stringify(rested));
             Qt.callLater(root.movedCases);
         } catch (error) {
             fail(error.message);

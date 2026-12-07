@@ -351,6 +351,34 @@ Scope {
         return false;
     }
 
+    // The rows found (`listed`) and each collection's best (`gathered`) as
+    // one list in the order it's shown, given the key latched for what's
+    // typed, the answer above them and whether it's home. The list's own
+    // placing, which `launcher find` reads too (foundToTerminal).
+    function placedOf(listed, gathered, { latched, answer, atHome }) {
+        // A category named as a thing is, or as an answer asks, gives way to
+        // it, so "sound" is Sound and "weather" the weather; its word and a
+        // space still step into it.
+        // At home, every category is listed, to be browsed.
+        const things = new Set(listed.filter(row => !row.category && !row.byMeaning)
+            .map(row => Fuzzy.plainly(row.name)));
+        const found = listed.filter(row => !row.category || atHome
+            || !(things.has(Fuzzy.plainly(row.name)) || (answer && !answer.question)));
+        // A thing shows once: a collection found whole stands for what's in
+        // it, so neither its own rows, nor the things that live in it
+        // (`inside` names it), nor a shortcut that opens it, whose chord its
+        // row already draws, are listed beside it.
+        const whole = new Set(found.filter(row => row.key.startsWith("collection:"))
+            .map(row => row.opens));
+        const once = row => row.key.startsWith("collection:")
+            || !(whole.has(row.inside ?? "") || whole.has(row.opens ?? ""));
+        // And a thing found more than one way is one row, as the one
+        // with the most to say.
+        // A program's own keys named as it is are the program's, a step in.
+        return Rank.keysHeld(Rank.once(Rank.placed(found.filter(once),
+            gathered.filter(row => !whole.has(row.from.settings.name)), latched)));
+    }
+
     // An answer with detail is one row above what was found, named by what
     // it says, its detail a step in, so a question never lists a column of
     // bare figures. A sum's, with none, is said in the field. Asked afresh,
@@ -380,33 +408,14 @@ Scope {
         // the aside saying Open-Meteo didn't answer (VKCF3Z, 2026-11-02).
         const missed = !!answer && answer.missed === true;
         const rows = parted(answer) || holds || missed ? [answered(answer)] : [];
-        // A category named as a thing is, or as an answer asks, gives way to
-        // it, so "sound" is Sound and "weather" the weather; its word and a
-        // space still step into it.
-        // At home, every category is listed, to be browsed.
-        const things = new Set(listed.filter(row => !row.category && !row.byMeaning)
-            .map(row => Fuzzy.plainly(row.name)));
-        const found = listed.filter(row => !row.category || atHome
-            || !(things.has(Fuzzy.plainly(row.name)) || (answer && !answer.question)));
-        // A thing shows once: a collection found whole stands for what's in
-        // it, so neither its own rows, nor the things that live in it
-        // (`inside` names it), nor a shortcut that opens it, whose chord its
-        // row already draws, are listed beside it.
-        const whole = new Set(found.filter(row => row.key.startsWith("collection:"))
-            .map(row => row.opens));
-        const once = row => row.key.startsWith("collection:")
-            || !(whole.has(row.inside ?? "") || whole.has(row.opens ?? ""));
         // The row it was on, by what it is, so rows that come late, as a
         // collection's or an answer's do, never move it.
         const was = !fresh && current >= 0 && matches[current]
             ? Rank.identity(matches[current]) : "";
         // The second of two alike stays the second (Steady.selection).
         const nth = was === "" ? 0 : Steady.alikeAbove(matches, current, Rank.identity);
-        // And a thing found more than one way is one row, as the one
-        // with the most to say.
-        // A program's own keys named as it is are the program's, a step in.
-        const below = underFirst(Rank.keysHeld(Rank.once(Rank.placed(found.filter(once),
-            gathered.filter(row => !whole.has(row.from.settings.name)), latch))));
+        const below = underFirst(placedOf(listed, gathered,
+            { latched: latch, answer: answer, atHome: atHome }));
         // Searched again only to say what's there now, it keeps the order
         // it's shown in (reshow), unless a place still being made is said
         // again in its own order (ordering).
@@ -1371,6 +1380,31 @@ Scope {
         onTriggered: root.terminalSees = { walked: [], listed: [] }
     }
 
+    // A terminal's `launcher find` asks each collection as a key does, but
+    // no closing follows it to end their searches, so an answer taken for
+    // its words would stand at the next opening for what's typed on from
+    // them (ReadyRows.qml's ended). They're ended a moment after it last
+    // asked, long past the 300 ms and a qs start it asks again in while
+    // an answer is coming, or as the launcher opens, whichever is first.
+    // One that fires between two asks of the same find costs that find a
+    // search asked again, never a wrong row.
+    Timer {
+        id: foundResting
+
+        interval: 2000
+        onTriggered: root.foundRested()
+    }
+    function foundRested() {
+        for (const source of sources)
+            source.searchRests?.();
+    }
+    function foundRestsNow() {
+        if (!foundResting.running)
+            return;
+        foundResting.stop();
+        foundRested();
+    }
+
     function catalogue() {
         cataloguing = true;
         try {
@@ -2204,6 +2238,97 @@ Scope {
         const seen = trail.concat(listed);
         return sources.some(source => source.stillReading === true
             && seen.some(one => one?.live === source || one?.from === source));
+    }
+
+    // What typing `letters` at the top finds, for `launcher find` in a
+    // terminal, with the launcher left shut: every place and thing the
+    // words find by the search's own rule (choiceFound, orderedOf) and
+    // each collection's best (gathering), in the list's own order
+    // (placedOf), shaped as a place's rows are for `launcher show`, but
+    // for each row's `id`, which is the row's own and no path from home:
+    // `show` and `do` walk it only for a row at home.
+    // It's walked from outside as the catalogue is, so a place that holds
+    // nothing for a walk from outside, as Passwords, is found nothing in.
+    // Never an answer made of the words, as a sum is, a spot a level
+    // inside a thing, what a source finds by meaning, what the first row
+    // lists under it, nor the row that ends a search, each made only for
+    // a list that's open; `launcher find` says so. No answer is asked
+    // for, so a place the words name is told even where the open list
+    // gives it way to their answer, as "weather" lists the weather.
+    //
+    // Only with the launcher shut: each collection is asked as a key asks
+    // it, and one searched by a daemon tells the launcher once its answer
+    // comes, which searches an open list again and puts its selection on
+    // the first row. Open or opening, nothing is asked, and it says so
+    // (`open`) with `reading`, so the terminal asks again until it's shut.
+    // An answer still coming is `reading` too, as a collection's first
+    // ask finds only what stood before it, with the collections it's
+    // coming from by name (`awaits`).
+    function foundToTerminal(letters) {
+        const typedNow = String(letters ?? "");
+        if (open || opening)
+            return { reading: true, open: true, awaits: [], found: typedNow, in: [], path: [],
+                row: null, rows: [], acts: [] };
+        cataloguing = true;
+        try {
+            freshen();
+            return foundFor(typedNow);
+        } finally {
+            cataloguing = false;
+            foundResting.restart();
+        }
+    }
+
+    function foundFor(letters) {
+        const typedWords = Fuzzy.words(letters);
+        const need = Fuzzy.letters(typedWords);
+        // What's been picked, as it stands now: the search's own is taken
+        // as the launcher opens, and shut it's the last opening's, or none
+        // in a shell that hasn't opened yet.
+        const pickedOften = picks.counts();
+        const pickedLately = picks.lately();
+        const found = [];
+        for (const choice of typedWords.length === 0 ? [] : choices) {
+            const as = choiceFound(choice, typedWords, need, letters, pickedLately);
+            if (as !== null && as !== keptForMore)
+                found.push(as);
+        }
+        // What each collection took is the last key's to say, never this.
+        const took = listsTook;
+        const best = typedWords.length === 0 ? [] : gathering(letters);
+        listsTook = took;
+        // The collections whose answer is still on its way, so whoever
+        // asked can say what it waited on: only those gathering asks
+        // here, each once by the name the launcher shows it by
+        // (Showing.awaited, which tests/showing.qml holds).
+        const coming = Showing.awaited(sources, letters);
+        const { learned, latched, ordered } = orderedOf(found, best, letters, pickedOften);
+        const made = ordered.map(f => Member.copied(f.choice, {
+            byWord: f.byWord === true,
+            times: (learned[f.choice.key] ?? { times: 0 }).times,
+            grade: f.grade,
+            tier: f.tier,
+            kept: !!learned[f.choice.key]
+        }));
+        const rows = placedOf(made, best, { latched: latched, answer: null, atHome: false })
+            .filter(one => !!one && !one.gone && (one.name ?? "") !== "");
+        // Built before `reading` is reckoned, as a place's rows are.
+        const shown = {
+            found: letters,
+            in: [],
+            path: [],
+            row: null,
+            rows: rows.map(one => Showing.shaped(one, {
+                id: steadyId(one),
+                kind: Catalogue.kindOf(one),
+                verb: verbOf(one),
+                holds: showsMore(one),
+                drawer: null
+            })),
+            acts: []
+        };
+        return Object.assign({ reading: seenByTerminal([], rows, false) || coming.length > 0,
+            awaits: coming }, shown);
     }
 
     // The rows steps name from home, each by its steady id or its name as
@@ -7608,6 +7733,75 @@ Scope {
             }));
     }
 
+    // One choice as the words typed find it at the top, by its name or else
+    // by its other words, with its score, grade and tier for Rank.order;
+    // `keptForMore` for one kept for a letter more, and null for one they don't
+    // find. The search's own rule, which `launcher find` reads too
+    // (foundToTerminal), so a terminal is told what typing finds and never
+    // what a rule of its own would.
+    // What's been opened lately is the opening's (`lately`) unless it's
+    // given, as a find made with the launcher shut gives it.
+    readonly property string keptForMore: "kept for more"
+    function choiceFound(choice, words, need, letters, opened) {
+        // A part whose whole is all that's named is found in it, and kept
+        // for a word past the whole's name.
+        if (choice.of && partHidden(choice, words))
+            return keptForMore;
+        const byName = (choice.prepared.mask & need) === need
+            ? Fuzzy.match(choice.prepared, words, false) : { score: -1 };
+        if (byName.score >= 0)
+            return {
+                item: choice.prepared,
+                score: byName.score * choice.weight,
+                grade: byName.grade,
+                tier: Rank.rowTier(choice, letters, opened ?? lately),
+                choice: choice
+            };
+        if (!choice.keywords || (choice.keywords.mask & need) !== need)
+            return null;
+        const byWord = Fuzzy.match(choice.keywords, words, false);
+        if (byWord.score < 0)
+            return null;
+        // A collection's own words are found by their start from three
+        // letters, and below that only whole, so "pi" is pi's sessions and
+        // not the Clipboard's pictures.
+        if (choice.named && Fuzzy.plainly(letters).length < 3
+                && !Rank.says(choice.keywords.text ?? "", letters))
+            return keptForMore;
+        return {
+            item: choice.prepared,
+            score: byWord.score * choice.weight / (choice.named ? 1 : 4),
+            grade: byWord.grade,
+            tier: choice.named ? 1
+                : Rank.wordTier(choice.keywords.text ?? "", letters, oldNames(choice)),
+            choice: choice,
+            byWord: true
+        };
+    }
+
+    // What was found, in Rank.js's order for what's typed: what's been
+    // picked for it (`learned`), who's there to count, the collections'
+    // matches among them (`here`), the key latched for it (`latched`) and
+    // the rows in order (`ordered`). The search's own, as choiceFound is, and
+    // as it, counted by the opening's picks (`often`) unless they're given.
+    function orderedOf(found, gathered, letters, counted) {
+        const learned = picks.weights(letters);
+        const here = {};
+        for (const f of found)
+            here[f.choice.key] = Rank.leastOf(f.choice);
+        for (const row of gathered)
+            for (const member of row.verbs())
+                here[member.key] = Rank.leastOf(member);
+        const latched = picks.latched(letters, Rank.foundNow(here),
+            namedAs[Rank.plainly(letters)] ?? []);
+        const ordered = Rank.order(found, {
+            latched: latched,
+            picked: learned,
+            often: counted ?? often
+        });
+        return { learned, here, latched, ordered };
+    }
+
     function search(letters) {
         const searchBegan = Date.now();
         lateAnswers.drop();
@@ -7817,64 +8011,19 @@ Scope {
             const looked = !narrowing || widened ? choices : !steadying ? candidates
                 : candidates.map(choice => onOffer(choice.key)).filter(choice => !!choice);
             for (const choice of looked) {
-                // A part whose whole is all that's named is found in it,
-                // and kept for a word past the whole's name.
-                if (choice.of && partHidden(choice, words)) {
+                const as = choiceFound(choice, words, need, letters);
+                if (as === keptForMore)
                     early.push(choice);
-                    continue;
-                }
-                const byName = (choice.prepared.mask & need) === need
-                    ? Fuzzy.match(choice.prepared, words, false) : { score: -1 };
-                if (byName.score >= 0) {
-                    found.push({
-                        item: choice.prepared,
-                        score: byName.score * choice.weight,
-                        grade: byName.grade,
-                        tier: Rank.rowTier(choice, letters, lately),
-                        choice: choice
-                    });
-                    continue;
-                }
-                if (!choice.keywords || (choice.keywords.mask & need) !== need)
-                    continue;
-                const byWord = Fuzzy.match(choice.keywords, words, false);
-                // A collection's own words are found by their start from
-                // three letters, and below that only whole, so "pi" is pi's
-                // sessions and not the Clipboard's pictures.
-                const tooShort = choice.named && Fuzzy.plainly(letters).length < 3
-                    && !Rank.says(choice.keywords.text ?? "", letters);
-                if (byWord.score >= 0 && tooShort)
-                    early.push(choice);
-                else if (byWord.score >= 0)
-                    found.push({
-                        item: choice.prepared,
-                        score: byWord.score * choice.weight / (choice.named ? 1 : 4),
-                        grade: byWord.grade,
-                        tier: choice.named ? 1
-                            : Rank.wordTier(choice.keywords.text ?? "", letters, oldNames(choice)),
-                        choice: choice,
-                        byWord: true
-                    });
+                else if (as !== null)
+                    found.push(as);
             }
             candidates = found.map(f => f.choice).concat(early);
             if (looked === choices)
                 candidatesJoined = choicesJoined;
             const matchedAll = Date.now();
-            const learned = picks.weights(letters);
-            const here = {};
-            for (const f of found)
-                here[f.choice.key] = Rank.leastOf(f.choice);
-            for (const row of gathered)
-                for (const member of row.verbs())
-                    here[member.key] = Rank.leastOf(member);
+            const { learned, here, latched, ordered } = orderedOf(found, gathered, letters);
             foundHere = here;
-            latch = picks.latched(letters, Rank.foundNow(here),
-                namedAs[Rank.plainly(letters)] ?? []);
-            const ordered = Rank.order(found, {
-                latched: latch,
-                picked: learned,
-                often: often
-            });
+            latch = latched;
             const orderedAll = Date.now();
             // Made a kind at a time, so a slow key's line says whose rows
             // its making spent on; an answer's rows say no kind. Each
@@ -9688,6 +9837,13 @@ Scope {
         // again while it's true.
         function show(path: string): string {
             return JSON.stringify(root.shownToTerminal(path, false, false));
+        }
+
+        // What typing words at the top finds, with the launcher left shut,
+        // for `launcher find` in a terminal, as JSON shaped as `show`'s
+        // (foundToTerminal).
+        function found(words: string): string {
+            return JSON.stringify(root.foundToTerminal(words));
         }
 
         // The same for completion, which wants names alone, so it's read
@@ -12291,6 +12447,10 @@ Scope {
         // own work, which is no part of an opening still watched.
         if (!open)
             feltHeard(lapped);
+        // An opening that never drew from what it kept ends here what a
+        // terminal's find left the collections holding (foundResting).
+        if (open)
+            foundRestsNow();
         const parts = { before: open && openAsked >= 0 ? lapped - openAsked : 0 };
         if (open)
             leaveOpeningRoom();
@@ -13370,6 +13530,7 @@ Scope {
         spotsLater.stop();
         spotsFreshened.stop();
         leavingLater.stop();
+        foundRestsNow();
         openLap("stopping");
         opening = true;
         openLap("showing");

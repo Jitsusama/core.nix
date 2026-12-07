@@ -278,7 +278,9 @@ class Shell:
     def to_do(self) -> None:
         """Start the to-do daemon the check gives as TO_DO, over the looks folder, with no to-do.
 
-        The folder is made first, since a case writes its looks there once the shell is up.
+        The folder is made first, since a case writes its looks there once the shell is up. It
+        serves what a receptors' folder keeps too (`receptors`), as the account's does, which
+        holds nothing until a case writes an items file there.
         """
         state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
         looks = state / "pi/agentic-harness.pi/looks"
@@ -303,10 +305,18 @@ class Shell:
                     str(looks),
                     "--settled",
                     str(own / "settled.json"),
+                    "--caught",
+                    str(self.receptors()),
                 ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
+
+    def receptors(self) -> Path:
+        """Give the receptors' folder the to-do daemon serves what was caught from, made."""
+        folder = self.log.parent / "to-do" / "receptors"
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
 
     def machine(self) -> None:
         """Start the machine daemon the check gives as MACHINE, in MACHINE_WORDS' words."""

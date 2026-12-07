@@ -168,8 +168,13 @@ command -v merge-net >/dev/null || kept "merge-net isn't on its PATH, so it merg
 git checkout --quiet --force -B "$branch" "$head" >&2 ||
   kept "its branch couldn't be checked out at $short"
 
-passed=true
-said=$(merge-net ready "$head" 2>&1) || passed=false
+# Ready has passed only once it says so. Said before the ask and taken
+# back on a refusal, the word stood through whatever ended the ask
+# without its refusal being heard.
+passed=false
+if said=$(merge-net ready "$head" 2>&1); then
+  passed=true
+fi
 if [ "$passed" = false ]; then
   echo "$said" >&2
   # A mark with no words is one written before 7 December, as its gate
@@ -238,8 +243,9 @@ if [ "$passed" = false ]; then
     # Its pass ends its count, and no other test's.
     rm -f -- "$count"
   done <<<"$tests"
-  passed=true
-  said=$(merge-net ready "$head" 2>&1) || passed=false
+  if said=$(merge-net ready "$head" 2>&1); then
+    passed=true
+  fi
   if [ "$passed" = false ]; then
     echo "$said" >&2
     kept "merge-net ready refused $short: ${said##*$'\n'}$before"
@@ -250,7 +256,7 @@ fi
 # ended, the steps above left a head ready had refused to be merged
 # here, until 7 December.
 if [ "$passed" != true ]; then
-  kept "merge-net ready didn't pass at $short, and a fault ended the steps that ask it again"
+  kept "merge-net ready didn't pass at $short, and a fault ended the steps that ask it"
 fi
 "$pr" pr merge "$url" --merge --match-head-commit "$head" --body "$words" >&2 ||
   kept "merge-net ready passed at $short, and the merge was refused"

@@ -1,0 +1,344 @@
+//! What `ready` weighs at the merge itself. A head behind main merges as
+//! it stands where main moved none of its files, on the pass at its own
+//! tree. A check that judges the whole tree is moved by every change,
+//! though, and that pass doesn't speak for it: on 7 December two changes,
+//! each under the held count of repeated lines, merged within minutes of
+//! each other, and main counted 10753 against the 10750 it is held at.
+//! So the checks `at-the-merge.txt` names are built at what the head
+//! lands as: itself where it holds main, else the commit merging it into
+//! main makes, written to the repository and named by no ref.
+//!
+//! They are built on the machine `ready` is asked on, by the checkout's
+//! own flake at that commit: a builder elsewhere couldn't fetch a commit
+//! nothing has pushed. The list holds only checks that read the tree's
+//! text, so each builds in seconds, and one already built at the same
+//! tree on this machine builds nothing. On 7 December the five took
+//! under three seconds at a commit nix hadn't read, the evaluation
+//! holding 270 MB, from a clone and from a linked tree alike; where the
+//! store lacks code-health, which two of them run, it is built first.
+//!
+//! A machine that doesn't build for the checks' system weighs nothing
+//! and says so: a Mac asked `ready` would otherwise refuse every head
+//! for a builder it lacks. A check the merge doesn't have is said and
+//! passed over, so a change that renames or drops one can land with the
+//! program main builds. Every other way the build fails refuses the
+//! head, and the refusal's last line says what to do on its own, since
+//! lock-follows keeps only that line. Main is then built too: where it
+//! fails as well the fault isn't the head's alone, and the line says so
+//! rather than sending each writer behind a red main to mend it, after
+//! what main's build said. A build stopped at its limit isn't followed
+//! by one at main, which would wait as long and say nothing of the head.
+
+use std::path::Path;
+use std::process::{Command, Output};
+
+use crate::state::short;
+use crate::{SYSTEM, git, git_at};
+
+/// The checks built at the merge, as `at-the-merge.txt` lists them.
+const AT_THE_MERGE: &str = include_str!("../../at-the-merge.txt");
+
+/// Who and when the commit of a merge is said to be made by. Each is
+/// fixed, so the same head merged into the same main is the same commit
+/// however often it is asked of, and nix reads it once.
+const MADE: [(&str, &str); 6] = [
+    ("GIT_AUTHOR_NAME", "merge-net"),
+    ("GIT_AUTHOR_EMAIL", "merge-net@localhost"),
+    ("GIT_AUTHOR_DATE", "2000-01-01T00:00:00Z"),
+    ("GIT_COMMITTER_NAME", "merge-net"),
+    ("GIT_COMMITTER_EMAIL", "merge-net@localhost"),
+    ("GIT_COMMITTER_DATE", "2000-01-01T00:00:00Z"),
+];
+
+/// How many of a failed build's last lines are said.
+const SAID: usize = 15;
+
+/// How long the build may take, in seconds, before it is stopped: the
+/// checks take seconds, and code-health built first takes minutes, so
+/// one past fifteen waits on something that isn't coming.
+const WITHIN: &str = "900";
+
+/// How `timeout` ends when it stopped what it ran, and when it had to
+/// kill it ten seconds on.
+const STOPPED: [i32; 2] = [124, 137];
+
+/// The checks built at the merge.
+fn checks() -> Vec<&'static str> {
+    named_in(AT_THE_MERGE)
+}
+
+/// The checks `list` names: each line that isn't blank or a comment.
+fn named_in(list: &str) -> Vec<&str> {
+    list.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with('#'))
+        .collect()
+}
+
+/// Refuses `commit` where a check judging the whole tree doesn't pass at
+/// what it lands on `main` as, saying what nix said.
+pub fn weighed(commit: &str, main: &str) -> Result<(), String> {
+    use std::env::consts::{ARCH, OS};
+    if let Some(unweighed) = built_elsewhere(OS, ARCH) {
+        eprintln!(
+            "merge-net: what {} lands as isn't weighed: {unweighed}",
+            short(commit)
+        );
+        return Ok(());
+    }
+    let top = git(&["rev-parse", "--show-toplevel"])?;
+    weighed_by(Path::new("."), commit, main, &|lands, checks| {
+        eprintln!(
+            "merge-net: building the {} checks that judge the whole tree at {}, here",
+            checks.len(),
+            short(lands)
+        );
+        built(&bounded, &top, lands, checks)
+    })
+}
+
+/// Nix, stopped where it isn't done `WITHIN` and killed ten seconds on
+/// where it doesn't stop. In the foreground: left to itself `timeout`
+/// takes what it runs into a group of its own, so a Ctrl-C at ready's
+/// terminal never reached nix, and the build ran on unseen.
+fn bounded() -> Command {
+    let mut nix = Command::new("timeout");
+    nix.args(["--foreground", "-k", "10", WITHIN, "nix"]);
+    nix
+}
+
+/// Why a machine of `os` and `arch` builds none of the checks, or none
+/// where it builds for their system.
+fn built_elsewhere(os: &str, arch: &str) -> Option<String> {
+    let here = format!("{arch}-{os}");
+    (here != SYSTEM).then(|| {
+        format!(
+            "the checks that judge the whole tree are built for {SYSTEM}, and this machine \
+             is {here}, so the net is the first to build them, after the merge"
+        )
+    })
+}
+
+/// A build that failed.
+#[derive(Clone, Debug, PartialEq)]
+struct Unbuilt {
+    /// How it ended, and the last of what it said.
+    said: String,
+    /// Whether it was stopped at its limit, not ended by itself.
+    stopped: bool,
+}
+
+/// Builds the checks it is given at the commit it is given.
+type Build<'a> = &'a dyn Fn(&str, &[&str]) -> Result<(), Unbuilt>;
+
+/// [`weighed`] in the repository at `repo`, by `build`.
+fn weighed_by(repo: &Path, commit: &str, main: &str, build: Build) -> Result<(), String> {
+    let lands = lands_as(repo, main, commit)?;
+    build(&lands, &checks()).map_err(|unbuilt| {
+        // Main is asked only once the head is refused, so a head that
+        // passes pays nothing for it, and not after a build stopped at
+        // its limit: one at main would wait as long again, and then
+        // say main fails for what was a slow machine.
+        let mains = if unbuilt.stopped {
+            None
+        } else {
+            build(main, &checks()).err()
+        };
+        let (what, mend) = if lands == commit {
+            (short(commit).to_owned(), "mend it")
+        } else {
+            (
+                format!(
+                    "{} merged into origin's main, {},",
+                    short(commit),
+                    short(main)
+                ),
+                "take origin/main in, mend it there",
+            )
+        };
+        let head = short(commit);
+        // What main's build said goes before the last line: without it
+        // a check failing at main reads as nix failing on the machine.
+        let (at_main, way_out) = match mains {
+            Some(mains) => (
+                format!(
+                    "\nand they weren't built at origin's main, {}, either: {}",
+                    short(main),
+                    mains.said
+                ),
+                format!(
+                    "{head} can't merge as it stands, and not for a fault of its own alone: \
+                     they don't build at origin's main, {}, either. Where main fails one, \
+                     whoever broke it or this head mends it, and every head behind main \
+                     waits; where nix itself failed, ask again once it builds",
+                    short(main)
+                ),
+            ),
+            None => (
+                String::new(),
+                format!(
+                    "{head} can't merge as it stands: where one of the checks failed, {mend} \
+                     and ask again; where nix itself failed, ask again once it builds"
+                ),
+            ),
+        };
+        format!(
+            "the checks that judge the whole tree weren't built at what {what} lands as: \
+             {}{at_main}\n{way_out}",
+            unbuilt.said
+        )
+    })
+}
+
+/// The commit `commit` lands on `main` as in the repository at `repo`:
+/// itself where it holds main, else the commit merging it into main
+/// makes, which is written and named by no ref.
+fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, String> {
+    // Asked for as a commit the repository holds: a full name git
+    // doesn't hold is otherwise given back as it was asked.
+    let held = |rev: &str| {
+        git_at(
+            repo,
+            &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
+        )
+    };
+    let (main, commit) = (held(main)?, held(commit)?);
+    if git_at(repo, &["merge-base", &main, &commit])? == main {
+        return Ok(commit);
+    }
+    let ran = |command: &mut Command| {
+        command
+            .output()
+            .map_err(|error| format!("git didn't run: {error}"))
+    };
+    let merged = ran(Command::new("git").arg("-C").arg(repo).args([
+        "merge-tree",
+        "--write-tree",
+        &main,
+        &commit,
+    ]))?;
+    let said = String::from_utf8_lossy(&merged.stdout);
+    let tree = said.lines().next().unwrap_or_default();
+    let between = format!("{} into origin's main, {}", short(&commit), short(&main));
+    match merged.status.code() {
+        Some(0) if !tree.is_empty() => {}
+        // A conflict exits 1 and writes a tree with its markers in.
+        Some(1) => {
+            return Err(format!(
+                "merging {between}, conflicts, so it can't merge as it stands: take \
+                 origin/main in"
+            ));
+        }
+        _ => {
+            return Err(format!(
+                "git couldn't merge {between}, to weigh what it lands as: {}",
+                String::from_utf8_lossy(&merged.stderr).trim()
+            ));
+        }
+    }
+    // Never signed: nothing reads it but nix, and a key asked for here
+    // would hold `ready` on a prompt.
+    let made = ran(Command::new("git")
+        .arg("-C")
+        .arg(repo)
+        .args(["commit-tree", "--no-gpg-sign", tree, "-p", &main, "-p"])
+        .args([&commit, "-m", "What merge-net ready weighs"])
+        .envs(MADE))?;
+    let lands = String::from_utf8_lossy(&made.stdout).trim().to_owned();
+    if !made.status.success() || lands.is_empty() {
+        return Err(format!(
+            "git couldn't write the commit merging {between}, to weigh what it lands as: {}",
+            String::from_utf8_lossy(&made.stderr).trim()
+        ));
+    }
+    Ok(lands)
+}
+
+/// What `nix` is given to build `checks` at `lands`, a commit of the
+/// checkout at `top`.
+fn build_args(top: &str, lands: &str, checks: &[&str]) -> Vec<String> {
+    let mut arguments = vec!["build".to_owned(), "--no-link".to_owned()];
+    arguments.extend(
+        checks
+            .iter()
+            .map(|check| format!("git+file://{top}?rev={lands}#checks.{SYSTEM}.{check}")),
+    );
+    arguments
+}
+
+/// Makes the command that runs nix, before what nix is given.
+type Nix<'a> = &'a dyn Fn() -> Command;
+
+/// Build `checks` at `lands` with `nix`, giving the last lines of what
+/// it said where it fails. A check the flake at `lands` doesn't have is
+/// said and left out, and the rest built again.
+fn built(nix: Nix, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
+    let mut checks = checks.to_vec();
+    while !checks.is_empty() {
+        let mut nix = nix();
+        let ran = nix
+            .args(build_args(top, lands, &checks))
+            .output()
+            .map_err(|error| Unbuilt {
+                said: format!(
+                    "{} didn't run: {error}",
+                    nix.get_program().to_string_lossy()
+                ),
+                stopped: false,
+            })?;
+        if ran.status.success() {
+            return Ok(());
+        }
+        let said = String::from_utf8_lossy(&ran.stderr);
+        let had = checks.len();
+        checks.retain(|check| {
+            let lacked = lacks(&said, check);
+            if lacked {
+                eprintln!(
+                    "merge-net: {} has no check named {check}, so it isn't built there",
+                    short(lands)
+                );
+            }
+            !lacked
+        });
+        if checks.len() == had {
+            return Err(failed(&ran, &said));
+        }
+    }
+    Ok(())
+}
+
+/// Whether nix, saying `said`, found no `check` in the flake it was
+/// asked of. Read from its words, as it ends 1 for this as for a check
+/// that fails; words it changes read as a failure, which refuses. Only
+/// a line that opens as nix's own error is read: a check that fails
+/// has its log echoed, indented, and the tree's text writes that log.
+fn lacks(said: &str, check: &str) -> bool {
+    let named = format!("'checks.{SYSTEM}.{check}'");
+    said.lines().any(|line| {
+        line.starts_with("error: flake ")
+            && line.contains("does not provide attribute")
+            && line.contains(&named)
+    })
+}
+
+/// How a build that `ran` and said `said` failed: how it ended, and its
+/// last lines.
+fn failed(ran: &Output, said: &str) -> Unbuilt {
+    let lines: Vec<&str> = said.lines().collect();
+    let last = lines[lines.len().saturating_sub(SAID)..].join("\n");
+    let code = ran.status.code();
+    let stopped = code.is_some_and(|code| STOPPED.contains(&code));
+    let ended = if stopped {
+        format!("stopped, not done within {WITHIN} seconds")
+    } else {
+        ran.status.to_string()
+    };
+    Unbuilt {
+        said: format!("{ended}, saying:\n{last}"),
+        stopped,
+    }
+}
+
+#[cfg(test)]
+mod tests;
