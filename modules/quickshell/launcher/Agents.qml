@@ -1640,6 +1640,7 @@ Provider {
     function say(heard, text, now) {
         const said = Object.assign({ ask: "talk", address: heard.to, text },
             now ? { now: true } : {});
+        Sessions.visit(heard.to);
         if (rowsKind)
             rowsKind.ask(said, answer => Sessions.steered(heard.to, answer));
         else
@@ -3325,6 +3326,7 @@ Provider {
     // Only answerKept sends one, having refused a walk or a second answer first.
     function answerWant(address, fields, then) {
         const said = Object.assign({ ask: "answer", address: String(address) }, fields);
+        Sessions.visit(address);
         if (!rowsKind) {
             then(Sessions.steered(address, null));
             return;

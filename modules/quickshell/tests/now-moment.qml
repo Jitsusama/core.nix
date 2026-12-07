@@ -3082,6 +3082,7 @@ ShellRoot {
         answersInPlace(forYou);
         everyAskHasAWayOut(forYou, toDo);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
+        clearedSessionStaysOut(forYou);
         latelyRowGoesOut(toDo);
         reopenRowGoesOut(toDo);
         doneKept(toDo);
@@ -3901,7 +3902,7 @@ ShellRoot {
                 since: since, said: "Which?" } } });
         const three = [asks("OUTA", "2026-12-06T07:00:00Z"), asks("OUTB", "2026-12-06T07:01:00Z"),
             asks("OUTC", "2026-12-06T07:02:00Z")];
-        const anew = asks("OUTA", "2026-12-06T09:00:00Z");
+        const anew = asks("OUTD", "2026-12-06T09:00:00Z");
         WaitingOnYou.now = [toDo("Sign In")];
         Sessions.wanting = three;
         now.lookTexts = { "a.json": lookAt("a", "Read A"), "b.json": lookAt("b", "Read B") };
@@ -3950,7 +3951,8 @@ ShellRoot {
         // One of the three is answered while the row is out: taken off once.
         Sessions.wanting = three.slice(1);
         steps.push(says());
-        // It asks the same again: still out. Then something new: back whole.
+        // It asks the same again: still out. Then a session that wasn't
+        // there asks, in its place: back whole.
         Sessions.wanting = three;
         steps.push(says());
         Sessions.wanting = [anew, three[1], three[2]];
@@ -4008,6 +4010,77 @@ ShellRoot {
         now.lookTexts = {};
         WaitingOnYou.now = [];
         Sessions.wanting = [];
+    }
+
+    // A session whose ask Agents held as he took it out stays out however
+    // often it asks again: pi's harness stamps a new since each time a
+    // session takes a turn and ends wanting him again, and held to that
+    // the row was back at each (four times in 106 minutes from one
+    // session, 2026-12-07; Joel, 2026-12-06: a row he takes out "stays
+    // gone"). Once he has been to it, by the keys going to its own window
+    // or by an act of his from here, the ask standing then stays out and
+    // the next it raises brings Agents back whole; so does a session that
+    // wasn't there. Let go with the launcher shut, the counts say the
+    // same once it's open.
+    function clearedSessionStaysOut(forYou) {
+        const asks = (address, since) => ({ address: address, title: `Session ${address}`,
+            presence: { session: `s-${address}`, addresses: [], wants: { kind: "question",
+                since: `2026-12-07T${since}:00Z`, said: "Which?" } } });
+        const both = since => [asks("STAYA", since), asks("STAYB", "07:01")];
+        const agentsKey = "on:waitingOnYou:kind:agent";
+        const clear = () => now.waiting.verbs().find(row => row.key === agentsKey)
+            .operands().find(act => act.act === "ending").run();
+        // How many ask by For You's rows, by its count and by the tray's,
+        // and whether Agents is out.
+        const says = () => [forYou().filter(row => row.forYou?.kind === "agent").length,
+            now.toDoCount, ForYouHolds.count, agentsKey in now.givenGone];
+        now.openedAt = Date.now() - 1000;
+        Sessions.wanting = both("07:00");
+        const steps = [says()];
+        clear();
+        steps.push(says());
+        // It takes three turns, each ending on the same need anew.
+        for (const since of ["08:00", "09:00", "10:00"]) {
+            Sessions.wanting = both(since);
+            steps.push(says());
+        }
+        // The keys go to its own window as that ask stands: still out.
+        Sessions.running = [{ address: "STAYA", window: { id: 7 } },
+            { address: "STAYB", window: { id: 8 } }];
+        Niri.focused = 7;
+        steps.push(says());
+        // What it asks after he was there is new: back whole, and let go.
+        Sessions.wanting = both("11:00");
+        steps.push(says());
+        // Out again, he tells the other a line from here, its ask standing.
+        clear();
+        Sessions.visit("stayb");
+        steps.push(says());
+        // The launcher shut, that one asks anew: the counts say it whole,
+        // and the same once it's open, where the row is let go.
+        now.openedAt = Number.POSITIVE_INFINITY;
+        Sessions.wanting = [asks("STAYA", "11:00"), asks("STAYB", "12:00")];
+        const shut = [now.toDoCount, ForYouHolds.count];
+        now.openedAt = Date.now() - 1000;
+        steps.push(says());
+        // Out once more, a session that wasn't there brings it back whole.
+        clear();
+        steps.push(says());
+        Sessions.wanting = Sessions.wanting.concat([asks("STAYC", "12:30")]);
+        steps.push(says());
+        const out = [0, 0, 0, true];
+        const back = [2, 2, 2, false];
+        expect("Agents taken out stays out as a session he cleared asks again, three times "
+            + "and with the keys in its window; is back on what it asks after he was at it, "
+            + "by its window or an act from here; and on a session that wasn't there",
+            JSON.stringify(steps) === JSON.stringify([back, out, out, out, out, out, back, out,
+                back, out, [3, 3, 3, false]]), JSON.stringify(steps));
+        expect("let go with the launcher shut, its counts read the same once it's open",
+            JSON.stringify(shut) === "[2,2]", JSON.stringify(shut));
+        now.givenLeaves({});
+        Sessions.wanting = [];
+        Sessions.running = [];
+        Niri.focused = null;
     }
 
     // Desktop stands in For You while it holds a critical notice unread,

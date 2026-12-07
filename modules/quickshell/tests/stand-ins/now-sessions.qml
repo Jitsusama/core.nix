@@ -10,6 +10,8 @@
 // not as the case sets (reaches), as Sessions.qml's steer says them,
 // or, while the case holds them (holds), kept unanswered (held) for it
 // to answer later, as a node slow to say comes back after other keys;
+// a going there of Joel's is said as the real one says it (visit), by
+// the case, since nothing here goes anywhere;
 // and each Put It Off asked is kept as its session's address and the
 // ask it names, which the case sets by address (knowns).
 pragma Singleton
@@ -39,6 +41,11 @@ Singleton {
     // putOff says them; the case sets it.
     property var putOff: ({})
     property var knowns: ({})
+
+    signal visited(string address)
+    function visit(address) {
+        visited(String(address).toUpperCase());
+    }
 
     function putOffWant(address, known) {
         putOffAsked = putOffAsked.concat([`${address} ${known}`]);

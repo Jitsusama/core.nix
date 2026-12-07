@@ -1279,9 +1279,55 @@ QtObject {
         expect("a row holding rows is out while it holds what it did, or less of it",
             [Gone.holdsOnly(folded, agents, ["item:Sign In", "want:A:question:1"]),
                 Gone.holdsOnly(folded, agents, ["item:Sign In"])], [true, true]);
-        expect("not once it holds one that wasn't there, a session's new ask among them",
-            [Gone.holdsOnly(folded, agents, ["item:Sign In", "want:A:question:2"]),
-                Gone.holdsOnly(folded, agents, ["item:Sign In", "look:x"])], [false, false]);
+        expect("not once it holds one that wasn't there",
+            Gone.holdsOnly(folded, agents, ["item:Sign In", "look:x"]), false);
+        // A session's ask is the same ask whenever it was raised: pi's
+        // harness stamps a new since each time a session takes a turn and
+        // ends wanting him again, and held to it the row was back at each.
+        const stays = (gone, names) => names.map(name => Gone.holdsOnly(gone, agents, [name]));
+        expect("a session he cleared stays out however often it asks again",
+            stays(folded, ["want:A:question:2", "want:A:question:3", "want:A:question:4"]),
+            [true, true, true]);
+        expect("another kind of ask of its, or another session's, is one that wasn't there",
+            stays(folded, ["want:A:approval:1", "want:B:question:1"]), [false, false]);
+        // He goes to it as its second ask stands: that one he has seen,
+        // and what it asks after he was there is new.
+        const been = Gone.visited(folded, agents, "a", ["want:A:question:2", "item:Sign In"]);
+        expect("been to, the ask standing as he went stays out, and the next is back",
+            stays(been, ["want:A:question:2", "want:A:question:3", "want:A:question:1",
+                "item:Sign In"]), [true, false, false, true]);
+        const beenIdle = Gone.visited(folded, agents, "A", ["item:Sign In"]);
+        expect("been to while it asks nothing, the ask he cleared is the one that stays out",
+            stays(beenIdle, ["want:A:question:1", "want:A:question:2"]), [true, false]);
+        expect("going to one the row never held, to one been to, or with no row out is nothing",
+            [Gone.visited(folded, agents, "B", ["want:B:question:1"]) === folded,
+                Gone.visited(been, agents, "A", ["want:A:question:2"]) === been,
+                Gone.visited(out, agents, "A", []) === out], [true, true, true]);
+        expect("only those not been to are watched for",
+            [Gone.unvisited(folded, agents), Gone.unvisited(been, agents),
+                Gone.unvisited(out, agents)], [["A"], [], []]);
+        expect("been to, it's read back from its file as it was written",
+            stays(Gone.read(JSON.stringify(been)), ["want:A:question:2", "want:A:question:3"]),
+            [true, false]);
+        // A since is a time, with colons of its own.
+        const stamped = Gone.heldTaken(out, agents,
+            [Gone.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z")]);
+        const spells = ["2026-12-07T15:21:00.000Z", "2026-12-07T15:52:00.000Z"]
+            .map(since => Gone.wantNamed("A", "blocked", since));
+        expect("a name says its session in capitals, the kind and since when",
+            [Gone.wantNamed("a", "blocked", "2026-12-07T14:34:00.000Z"), Gone.wantNamed("a")],
+            ["want:A:blocked:2026-12-07T14:34:00.000Z", "want:A::"]);
+        expect("a since read whole: each later spell stays out, and been to at one, only it",
+            [stays(stamped, spells),
+                stays(Gone.visited(stamped, agents, "A", [spells[0]]), spells)],
+            [[true, true], [true, false]]);
+        // The keys in a window say he's at a session only where the
+        // window is that session's alone.
+        const windowed = [{ address: "a", window: { id: 7 } }, { address: "b", window: null },
+            { address: "c", window: { id: 9 } }, { address: "d", window: { id: 9 } }];
+        expect("a window is one session's where no other is placed in it",
+            [Gone.windowsOwner(windowed, 7), Gone.windowsOwner(windowed, 9),
+                Gone.windowsOwner(windowed, 8), Gone.windowsOwner([], 7)], ["A", "", "", ""]);
         expect("nor holding nothing, nor one he never took out, nor a given row's words",
             [Gone.holdsOnly(folded, agents, []), Gone.holdsOnly(folded, toRead, ["look:x"]),
                 Gone.holdsOnly(out, breached.key, [breached.name, breached.side])],
