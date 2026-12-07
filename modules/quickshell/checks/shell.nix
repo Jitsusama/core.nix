@@ -101,7 +101,8 @@
   };
 
   # The shell's own Qt compiles each of its QML files ahead of time only once
-  # what the file imports is made, as
+  # what the file imports is made
+  # (qtdeclarative-qml-compiled-after-what-it-imports.patch), as
   # modules/quickshell/tests/qt-compiles-qml-after-what-it-imports.py reads
   # from the graph Qt's build is run by. A file compiled before a module it
   # imports had its types written kept fewer of its functions compiled, with
