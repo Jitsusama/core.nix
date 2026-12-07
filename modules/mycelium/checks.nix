@@ -7472,18 +7472,23 @@ onLinux {
         # proves the other machine's name. The other is this node's own
         # dial, where that dial pins the name of the machine it reaches,
         # goes over no way a provider's program keeps and reaches no
-        # machine it can give back. One dial is so, a line of a file
-        # `--ssh-file` names: it pins the name first said over the line,
-        # and what it proves is no name but the place the line's writer
-        # named. No module of core passes `--ssh-file`. The dials core
-        # does make are not so. That of an `--ssh` word, one for each
-        # machine `links` names, pins no name. That through a provider's
-        # program, to a machine a line of the `--vias-file` names as to
-        # one the node made, pins a name, the one the provider said as it
-        # made a machine and else the first said over it, but goes over a
-        # way the program keeps to a machine it can give back. So on a
-        # machine core builds the ask is answered only over a link that
-        # came in by a key, and a machine this one dialled is refused. An
+        # machine the node can give back. One dial is so, a line of a
+        # file `--ssh-file` names: it pins the name its link first says,
+        # and behind that name is no key's proof but the word of the
+        # line's writer, with a host key only as far as the options the
+        # node dials with hold the far end to one, which it neither sets
+        # nor checks. No module of core passes `--ssh-file`. The dials
+        # core does make are not so. That of an `--ssh` word, one for
+        # each machine `links` names, pins no name. That through a
+        # provider's program does pin a name: of a machine the node made,
+        # the one its provider said as it made it, or else, as of a
+        # machine a line of the `--vias-file` names, the one its link
+        # first says. But it goes over a way the program keeps, to a
+        # machine the node can give back. So on a machine core builds the
+        # ask is answered only over a link that came in by a key, and
+        # over a link this node dialled it is refused. Whether a room's
+        # end so answers its maker rests on how the provider's program
+        # brings the link in there, which this list doesn't read. An
         # asker sends the frame only to a link end whose hello says
         # `stood`, since one older would skip a frame it can't read: that
         # word is the link end's own and no condition on who is answered,
@@ -7500,8 +7505,9 @@ onLinux {
         # from. It holds no session's id and nothing the asker chose, and
         # the ask changes nothing here. Each end of a link has at most
         # two such asks with its node at once and refuses one past them.
-        # Read at mycelium e8658844, where it came in, and again at
-        # 3397dfbf, main's lock as it moved up.
+        # Read at mycelium e8658844, where it came in, and named with the
+        # lock at 9069eb1c; read again at 3397dfbf, the lock after it,
+        # which these words are from.
         "frame Stood"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
