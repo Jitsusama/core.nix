@@ -3,6 +3,9 @@
 # November a test of a reply passed with the reply's handling deleted, and
 # six of a tracker's cases of a test that can't fail were this
 # repository's. A test that passes without its change proves nothing of it.
+# Long because each way a `test` commit could carry code past a pin, and
+# each way a file of Rust misleads a reader of its lines, is told apart
+# here.
 #
 #   red-first.sh BASE HEAD
 #
@@ -69,8 +72,9 @@
 # judged (exit 2). Until 7 December 2026 a pin failed the check beside
 # the red test it came with, and until the change after that one a pin
 # was left out on its commit's word and never run. A pin that fails is
-# told what the run said under its name. The last line of a run that
-# ends 0 says both counts.
+# told what the run said under its name, twelve lines of it from the
+# one it panicked on. The last line of a run that ends 0 says both
+# counts.
 #
 # It reads the repository from its top, wherever it is asked from: git
 # reads a path given it as from the folder it is run in.
@@ -139,7 +143,10 @@ fi
 # it ends in code, `s` in a plain string, `c` and how deep in block
 # comments, which nest, or the mark that closes the raw string it ends
 # in. A `//` comment runs to the line's end, a `'` opens a character
-# only where its close stands two or more along, and a string is raw
+# only where its close stands two or more along, or as far along as
+# the bytes of one character outside ASCII run under an awk that
+# counts bytes, which read such a character's close as another's
+# opening until a council of 7 December 2026; and a string is raw
 # where `r`, after `b` or `c` or no letter, and any `#` come before
 # its quote: after a `'` it is a lifetime's name, and opens none.
 reads_rust='
@@ -164,7 +171,10 @@ reads_rust='
           j = index(substr(line, i + 3), "\047")
           i += j ? j + 3 : 1
         } else {
-          i += substr(line, i + 2, 1) == "\047" ? 3 : 1
+          j = i + 2
+          if (substr(line, i + 1, 1) !~ /[\t -~]/)
+            while (j <= i + 4 && substr(line, j, 1) != "" && substr(line, j, 1) !~ /[\t -~]/) j++
+          i = substr(line, j, 1) == "\047" ? j + 1 : i + 1
         }
       } else if (state == "s") {
         if (!match(substr(line, i), /["\\]/)) return state
@@ -285,9 +295,12 @@ code_of() {
 # blank line or one whose code, a `//` comment after it set aside,
 # ends in `}` or `;`, so an attribute over several lines, or with a
 # comment under it or after it, is among them; and that attribute
-# through the line its function closes on, or nothing.
+# through the line its function closes on, or nothing. A line that
+# ends inside a string or a comment ends no code, and a blank one
+# inside either parts nothing, so an attribute whose string wraps
+# is among them whole.
 words_of() {
-  git show "$1:$2" 2> /dev/null | awk -v name="$3" '
+  git show "$1:$2" 2> /dev/null | awk -v name="$3" "${reads_rust}"'
     # The line up to a `//` that stands outside a plain string.
     function code_in(line,    i, c, quoted) {
       for (i = 1; i <= length(line); i++) {
@@ -300,6 +313,7 @@ words_of() {
       }
       return line
     }
+    { was = open; open = left_open($0, open) }
     said { next }
     taking {
       print
@@ -327,7 +341,9 @@ words_of() {
       next
     }
     holding { held = held "\n" $0; next }
-    /^[[:space:]]*$/ || code_in($0) ~ /[};][[:space:]]*$/ { above = ""; next }
+    (was == "" && /^[[:space:]]*$/) ||
+      (open == "" && (was == "" || was == "s") &&
+        code_in(was == "s" ? "\"" $0 : $0) ~ /[};][[:space:]]*$/) { above = ""; next }
     above != "" { above = above "\n" $0; next }
     /^[[:space:]]*#\[/ { above = $0 }
   ' || true
@@ -348,15 +364,33 @@ words_of() {
 # cargo's own files, a file Rust in main's code here names for the
 # compiler to read, and anything else under `src` or `benches` but a
 # folder's `README.md`, which the tree's rules make each folder carry.
+# A path the commit holds and main's code here doesn't is no test's
+# alone: a commit reverted here moved the file, and what this one did
+# to it lies in main's code under a name nobody judged. And a file
+# that code in main's code here names for the compiler, out of any
+# test's own lines, is read as code wherever it lies: under a `tests`
+# folder, named `tests.rs`, or declared for tests alone beside.
 not_tests_alone() {
   local sha=$1 only=${2:-} file before after hunks outside
-  local touched
+  local touched by_code
   touched=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}")
   while read -r file; do
     [[ -n ${file} ]] || continue
+    by_code=""
+    if [[ ${only} == rust ]]; then
+      if git cat-file -e "${sha}:${file}" 2> /dev/null &&
+        ! git cat-file -e "${main_code}:${file}" 2> /dev/null; then
+        echo "${file}"
+        return
+      fi
+      if grep -qxF -e "${file}" <<< "${read_by_code}"; then
+        by_code=yes
+      fi
+    fi
     case ${file} in
-      tests/* | */tests/*) continue ;;
-      tests.rs | */tests.rs) continue ;;
+      tests/* | */tests/* | tests.rs | */tests.rs)
+        [[ -n ${by_code} ]] || continue
+        ;;
       *.rs) ;;
       Cargo.toml | Cargo.lock | .cargo/* | rust-toolchain | rust-toolchain.toml)
         echo "${file}"
@@ -373,9 +407,11 @@ not_tests_alone() {
         return
         ;;
     esac
-    after=$(for_tests_alone "${main_code}" "${file}")
-    if [[ -n ${after} ]]; then
-      continue
+    if [[ -z ${by_code} ]]; then
+      after=$(for_tests_alone "${main_code}" "${file}")
+      if [[ -n ${after} ]]; then
+        continue
+      fi
     fi
     before=$(tests_of "${sha}^" "${file}")
     after=$(tests_of "${sha}" "${file}")
@@ -497,6 +533,14 @@ main_code=$(git write-tree)
 # change after 7 December 2026 any string at HEAD that began `../`
 # was taken for one, which made a README a link names stand in every
 # pin's way and missed a file named otherwise or in code HEAD dropped.
+# Those that code names are kept apart from those a test's own lines
+# name: a file under a `tests` folder or named `tests.rs`, one built
+# for tests alone, a file's tests module, or the line straight under
+# a `#[cfg(test)]` at the margin. A naming file git can't show stops
+# the run, where all but the last were passed in silence until a
+# council of that day; and a name with no string on its line or
+# the two under it is said, and sets every pin aside, since the file
+# it names could be one a `test` commit here touches.
 found=0
 naming=$(git -c core.quotePath=false grep -l -E 'include(_str|_bytes)?!|#!?\[path' \
   "${main_code}" -- '*.rs') || found=$?
@@ -505,10 +549,25 @@ if ((found > 1)); then
     "(it ended ${found}), so a file a pin passes by could go unseen."
   exit 2
 fi
-read_by_rust=$(while read -r file; do
+read_by_rust="" read_by_code="" unread=""
+while read -r file; do
   [[ -n ${file} ]] || continue
   file=${file#"${main_code}":}
-  git show "${main_code}:${file}" | awk -v from="${file}" '
+  if ! git show "${main_code}:${file}" > "${red}/naming"; then
+    echo "Can't judge: git couldn't read ${file} as main's code holds it, so a file it" \
+      "names for the compiler could go unseen."
+    exit 2
+  fi
+  whose=code
+  case ${file} in
+    tests/* | */tests/* | tests.rs | */tests.rs) whose=tests ;;
+    *)
+      for_tests=$(for_tests_alone "${main_code}" "${file}")
+      [[ -z ${for_tests} ]] || whose=tests
+      ;;
+  esac
+  its_tests=$(tests_of "${main_code}" "${file}")
+  named_here=$(awk -v from="${file}" -v whose="${whose}" -v bounds="${its_tests}" '
     function from_top(path,    part, kept, n, m, i, out) {
       if (path !~ /^\//) path = dir "/" path
       n = split(path, part, "/")
@@ -522,7 +581,11 @@ read_by_rust=$(while read -r file; do
       for (i = 1; i <= m; i++) out = out (i > 1 ? "/" : "") kept[i]
       return out
     }
-    BEGIN { dir = from; if (!sub(/\/[^\/]*$/, "", dir)) dir = "" }
+    BEGIN {
+      dir = from
+      if (!sub(/\/[^\/]*$/, "", dir)) dir = ""
+      split(bounds, bound, " ")
+    }
     {
       line = $0
       while (line != "") {
@@ -530,18 +593,33 @@ read_by_rust=$(while read -r file; do
           if (!match(line, /include(_str|_bytes)?![[:space:]]*[[({]|#!?\[path[[:space:]]*=/)) break
           line = substr(line, RSTART + RLENGTH)
           waits = 3
+          at = NR
+          by = whose
+          if (under || (bounds != "" && NR >= bound[1] + 0 && NR <= bound[2] + 0)) by = "tests"
         }
         if (!match(line, /"[^"]*"/)) break
         path = substr(line, RSTART + 1, RLENGTH - 2)
         line = substr(line, RSTART + RLENGTH)
         if (path == "CARGO_MANIFEST_DIR") continue
-        print from_top(path)
+        print by "\t" from_top(path)
         waits = 0
       }
-      if (waits) waits--
+      if (waits && !--waits) print "?\t" at
+      under = /^#\[cfg\(test\)\]$/
     }
-  '
-done <<< "${naming}" | sort -u)
+  ' "${red}/naming")
+  while IFS=$'\t' read -r by path; do
+    case ${by} in
+      '') ;;
+      '?') unread+="${file} line ${path}"$'\n' ;;
+      code)
+        read_by_code+="${path}"$'\n'
+        read_by_rust+="${path}"$'\n'
+        ;;
+      *) read_by_rust+="${path}"$'\n' ;;
+    esac
+  done <<< "${named_here}"
+done <<< "${naming}"
 
 # The pins: tests a `test` commit that says it pins adds, where it
 # touches tests alone, no other commit adds the name, and HEAD holds
@@ -561,6 +639,9 @@ while read -r sha subject; do
       stands+=" it touches ${code}, which isn't a test's alone, so every pin is judged as any"
       stands+=" test is. For pins that count as pins, put what it does to ${code} in a commit"
       stands+=" that is no \`test\` commit, or land that, or the pins, in a change of its own."
+      stands+=" It is read as main's code here holds it, every commit that is no \`test\`"
+      stands+=" commit reverted, so what one of those lends ${code}, as a \`#[cfg(test)]\`"
+      stands+=" over it or the name it goes by, isn't there."
       stands+=$'\n'
     fi
   fi
@@ -587,6 +668,13 @@ while read -r sha subject; do
   fi
   others+="${adds}"$'\n'
 done <<< "${changes}"
+while read -r where; do
+  [[ -n ${where} ]] || continue
+  stands+="${where} of main's code here names a file for the compiler with no string on that"
+  stands+=" line or the two under it, so this can't say which file, and every pin is judged"
+  stands+=" as any test is. For pins that count as pins, put the file's name within those"
+  stands+=" lines."$'\n'
+done <<< "${unread}"
 pinned=$(sort -u <<< "${pinned}")
 others=$(sort -u <<< "${others}")
 pins=$(comm -12 <(printf '%s\n' "${names}") <(printf '%s\n' "${pinned}"))
@@ -672,16 +760,44 @@ if ((${#unheld[@]})); then
   # The run's own words for each settle why, and went with the tree
   # until the change after that one: what libtest says under a
   # failed test's name, its first lines.
+  # Twelve lines of it, and where it said more, the twelve from the
+  # line it panicked on, which settles why, or the last twelve where
+  # fewer stand from there: the first twelve were said, with no word
+  # that more was cut, until a council of that day.
   for name in "${unheld[@]}"; do
     awk -v name="${name}" '
+      function tell(    from, which, i) {
+        if (!taking) return
+        print "The run said of " name ":"
+        from = 1
+        if (lines > 12) {
+          which = "The first 12"
+          if (panicked > lines - 11) {
+            from = lines - 11
+            which = "The last 12"
+          } else if (panicked) {
+            from = panicked
+            which = "From the one it panicked on, 12"
+          }
+        }
+        for (i = from; i < from + 12 && i <= lines; i++) print "  " said[i]
+        if (lines > 12) print "  (" which " of the " lines " lines the run said under it.)"
+        taking = 0
+      }
       /^---- .* stdout ----$/ {
+        tell()
         n = split($2, part, "::")
         taking = part[n] == name
-        if (taking) { print "The run said of " name ":"; lines = 0 }
+        lines = 0
+        panicked = 0
         next
       }
-      /^failures:$/ { taking = 0 }
-      taking && !/^[[:space:]]*$/ && lines < 12 { print "  " $0; lines++ }
+      /^failures:$/ { tell() }
+      taking && !/^[[:space:]]*$/ {
+        said[++lines] = $0
+        if (!panicked && / panicked( at |:)/) panicked = lines
+      }
+      END { tell() }
     ' <<< "${ran}"
   done
   echo "They ran under ${TMPDIR:-/tmp}: where a test fails for the folder it ran in," \
