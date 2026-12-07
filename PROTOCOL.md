@@ -741,10 +741,15 @@ was settled: so it wakes a seat for a line that landed while none
 ran and for none settled before, and reads no older line however
 many its store holds. A seat that ran across the start reads as
 ended until it presents to the node started after, since its
-presence was the node before's, so each line read then stays to
-be judged for 5 minutes after, among the 256 kept, and is owed a
-seat from when the seat is first read, not from when the line
-was: a seat that presents later than that is owed none of them.
+presence was the node before's. So for 5 minutes after a node's
+first look each line it holds, one read then or one that landed
+since, stays to be judged, among the 256 kept, and is owed a seat
+from when the seat is first read, not from when the line landed.
+Past those 5 minutes each is a line as any other, owed from when
+it landed, so a seat that presents later is read as having run on
+it. A line kept only for those 5 minutes holds no floor back, or
+each node started within them would read 10 minutes further back
+than the last.
 A line stamped further ahead would be sent
 after every floor to come, so it is passed over, and the journal
 says how many were. A line the node's watch lost while it ran,
