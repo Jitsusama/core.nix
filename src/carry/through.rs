@@ -77,7 +77,7 @@ pub struct Through {
     /// the node that a link proved them ([`Self::proven`]).
     proven: bool,
     /// When the carry began, before any session was told: a refusal
-    /// older than this is an earlier carry's.
+    /// saying a time before this is an earlier carry's.
     began: jiff::Timestamp,
     /// The hash of each done file as [`Hands::done`] last read it, by
     /// session: what a start's mark says the start was of, whatever
@@ -1004,9 +1004,10 @@ fn carried(mut hands: Through, (quest, here, to): (&str, &str, &str)) -> Result<
 }
 
 /// The refusals in `handover` written since `since`, by session: each
-/// file changed since, saying a time since, whose session is the one
-/// its name gives. One changed before is passed over unread, whatever
-/// it holds. One changed since that can't be read is passed over this
+/// file changed since ([`changed_since`]), saying a time since, whose
+/// session is the one its name gives. One changed before is passed
+/// over unread, whatever it holds. One changed since that can't be read
+/// is passed over this
 /// time and read again at the next look, so a refusal caught half
 /// written still gives its reason once whole, though the harness writes
 /// each whole, beside it and renamed into place. One that names another
@@ -1048,13 +1049,24 @@ fn refusal(path: &Path, session: &str, since: jiff::Timestamp) -> Result<Option<
         .map(|one| one.why))
 }
 
-/// Whether the file at `path` is there and changed since `since`.
+/// How far behind the clock a file's change time may be stamped: the
+/// kernel stamps it from its tick, up to a tick behind the clock a
+/// carry's start is read from, and some filesystems keep whole seconds,
+/// or two.
+const STAMPED_BEHIND: jiff::SignedDuration = jiff::SignedDuration::from_secs(2);
+
+/// Whether the file at `path` is there and changed since `since`, or
+/// within [`STAMPED_BEHIND`] before it: a refusal written as its
+/// carry began may be stamped before that start, and read as changed
+/// before it would be passed over at every look. So the
+/// change time only spares reading what an earlier carry left, and the
+/// time a refusal says is what tells whose it is.
 fn changed_since(path: &Path, since: jiff::Timestamp) -> bool {
     fs::metadata(path)
         .and_then(|file| file.modified())
         .ok()
         .and_then(|changed| jiff::Timestamp::try_from(changed).ok())
-        .is_some_and(|changed| changed >= since)
+        .is_some_and(|changed| since.duration_since(changed) <= STAMPED_BEHIND)
 }
 
 /// The refusal at `path`, named for `session`: nothing while it can't be

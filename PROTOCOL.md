@@ -6713,10 +6713,12 @@ lease, mid-push or mid-rebase, or with background work running, writes
 the file is named for, and the carry fails at once with `<address>
 refused its carry: <why>`, never waiting it out. The harness writes it
 whole, beside the folder's files and renamed into place. Only a file
-changed since this carry began, saying a time since, counts; one
-changed before is passed over, read only to learn whether one that
-named another session has mended, and one that can't be read yet is
-read again at the next look. One naming another session than its
+saying a time since this carry began counts, and only one changed
+since then, or within two seconds before, is read: a file's change
+time may be stamped behind the clock, so it tells only what an earlier
+carry left. One changed earlier is passed over, read only to learn
+whether one that named another session has mended, and one that can't
+be read yet is read again at the next look. One naming another session than its
 file stops the carry. Each session it carried starts with `pi-carry
 arrive ... --by=<address> --why=<reason>` after the person's arrival
 words, each value joined to its option so a reason opening with a dash
