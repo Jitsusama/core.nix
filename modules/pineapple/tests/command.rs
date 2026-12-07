@@ -316,6 +316,9 @@ fn one_file_writes_every_stand_in_and_no_test_makes_a_program_runnable_itself() 
     let mut files = Vec::new();
     rust_files(&root.join("src"), &mut files);
     rust_files(&root.join("tests"), &mut files);
+    // A folder is read in no promised order, and the files named below
+    // are compared in theirs.
+    files.sort();
     // Spelled apart, so this file holds none of them.
     let by_a_shell = ["chmod", " 755"].concat();
     let by_the_test = [
