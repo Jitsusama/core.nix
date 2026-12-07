@@ -1,8 +1,9 @@
 //! Whether the hour's call may run: no call of Joel's on, as `a-call-is-on`
 //! says, no meeting of his within ten minutes of it, as the google
 //! daemon's calendar says, and Joel away from the keys but for every other
-//! hour, so his apps' figures never go unread for it. The test call takes no camera of his, but it
-//! loads the machine, and a meeting may start a call any moment.
+//! hour, so his apps' figures never go unread for it. The test call takes
+//! no camera of his, but it loads the machine, and a meeting may start a
+//! call any moment.
 
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Write};
