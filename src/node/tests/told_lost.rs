@@ -102,12 +102,34 @@ fn lane_saying(
 /// folder, as one started there judges its sessions and tells of the
 /// idle and the lost among them in its first minute.
 fn started(dir: &Path, store: &Memory) -> Shared<Memory> {
+    // A node here first kept word of lost lanes two days ago.
+    let kept = dir.join("lost-asked-work.jsonl");
+    if !kept.exists() {
+        let first = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(48);
+        let line = json!({"first": first.to_string()});
+        fs::write(kept, format!("{line}\n")).expect("kept");
+    }
+    taking_first(dir, store)
+}
+
+/// As [`started`], on a machine where no node has kept word of lost
+/// lanes unless `dir` holds it.
+fn taking_first(dir: &Path, store: &Memory) -> Shared<Memory> {
     let processes = Processes::Folder("/nowhere/proc".into()).unattended();
     let mut skiff = holding_skiff(dir, store.clone(), None, processes);
     skiff.held = dir.join("held");
     skiff.read_sessions();
     skiff.tell_idle();
     skiff
+}
+
+/// Has `skiff` read its sessions and look for lost lanes as it would
+/// `minutes` from now.
+fn looks_in(skiff: &Shared<Memory>, minutes: i64) {
+    skiff.read_sessions();
+    let sessions = skiff.lock().state.sessions();
+    let at = jiff::Timestamp::now() + jiff::SignedDuration::from_mins(minutes);
+    skiff.tell_lost(&sessions, at);
 }
 
 // On 7 December 2026 a lane's pi on a room was killed as the room ran
@@ -434,5 +456,225 @@ async fn a_lane_elsewhere_is_named_by_no_word_its_machine_made_up() {
             && text.contains("its session is 0e52")
             && !text.contains("gull"),
         "and an address that is none is left out: {text}"
+    );
+}
+
+// Our council 000124, 7 December 2026, on the change that first told
+// of lost lanes. A node that first runs it knows nothing of the ends
+// asked before it: which lanes elsewhere were ended on purpose it
+// never kept, and a holder from before it kept no process to name a
+// session by. So it tells of no lane already ended, here or
+// elsewhere, however it is started again; each cell would else be
+// told, on the day its machine took the change, of every lane it had
+// ended in the last day, with words to bring each back.
+#[tokio::test]
+async fn a_node_that_first_runs_this_tells_of_no_lane_already_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "skiff", "n1", &json!({}));
+    booked(dir.path(), "tern", "n2", &json!({}));
+    booked(dir.path(), "skiff", "n3", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    ended_session(&store, "0n01", "LANE01", 6001);
+    ended_here(dir.path(), "n1", 2, &json!({"signal": 9, "pid": 6001}));
+    lane_on(&store, ("0n02", "LANE02"), ("tern", "n2"), 11);
+    store.remove_presence("0n02", "tern").expect("let go");
+
+    let skiff = taking_first(dir.path(), &store);
+    looks_in(&skiff, 11);
+    let told = told_lost(&store);
+    assert_eq!(
+        told.len(),
+        0,
+        "nothing of a lane that ended before it first ran: {told:?}"
+    );
+
+    drop(skiff);
+
+    // One lost from here on is told as any is, by a node started
+    // since: it is the first node here that counts, not each.
+    ended_session(&store, "0n03", "LANE03", 6003);
+    ended_here(dir.path(), "n3", 0, &json!({"signal": 9, "pid": 6003}));
+    let again = taking_first(dir.path(), &store);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its starter is told of it: {told:?}");
+    assert!(
+        told[0].contains("held n3,") && listed(&told[0]) == 1,
+        "of that one alone: {told:?}"
+    );
+    looks_in(&again, 11);
+    assert_eq!(
+        told_lost(&store).len(),
+        1,
+        "and it tells of none from before the first"
+    );
+}
+
+// The same council: the ends a node relayed were kept for its own
+// life, and a node started again counts a lane elsewhere gone from
+// its presence's last word. So each start told every starter of each
+// lane it had ended through this node in the last day, as ended with
+// no end asked, with words to bring it back. They are kept beside
+// what was told.
+#[tokio::test]
+async fn an_end_this_node_relayed_is_told_by_no_node_started_after_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "r1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0r01", "LANE01"), ("tern", "r1"), 11);
+    let skiff = started(dir.path(), &store);
+    // Its starter ends it through this node, and tern takes the end.
+    skiff.lost.relayed_end("tern", "r1");
+    store.remove_presence("0r01", "tern").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 12);
+    assert_eq!(told_lost(&store).len(), 0, "an end it relayed is no loss");
+    drop(skiff);
+
+    let again = started(dir.path(), &store);
+    looks_in(&again, 12);
+    let told = told_lost(&store);
+    assert_eq!(
+        told.len(),
+        0,
+        "nor is it to the node started next, which reads what this one kept: {told:?}"
+    );
+    let kept = fs::read_to_string(dir.path().join("lost-asked-work.jsonl")).unwrap_or_default();
+    assert!(
+        kept.contains("\"first\"") && kept.contains("\"tern\"") && kept.contains("\"r1\""),
+        "its realm's own file beside the book keeps when it began and the end: {kept:?}"
+    );
+}
+
+// The same council: every lane due was marked told though a notice
+// lists twenty, so one of a room that ran short of memory with more
+// was never named to anybody. A lane lost is no session a cell can
+// look up, so only those listed are marked, and the rest are told at
+// the next look.
+#[tokio::test]
+async fn lanes_past_the_twentieth_are_told_at_the_next_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let holds: Vec<String> = (0..23).map(|n| format!("m{n:02}")).collect();
+    for held in &holds {
+        booked(dir.path(), "skiff", held, &json!({}));
+    }
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    let skiff = started(dir.path(), &store);
+    for held in &holds {
+        ended_here(dir.path(), held, 0, &json!({"signal": 9}));
+    }
+    skiff.tell_idle();
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "one finding: {told:?}");
+    assert!(
+        told[0].starts_with("23 lanes") && told[0].contains("\n- and 3 more"),
+        "saying how many, and how many it doesn't list: {told:?}"
+    );
+    assert_eq!(listed(&told[0]), 21, "twenty listed and that line");
+
+    skiff.tell_idle();
+    skiff.tell_idle();
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 2, "the rest at the next look, once: {told:?}");
+    assert_eq!(listed(&told[1]), 3, "the three it didn't list: {told:?}");
+    let both = told.join("\n");
+    for held in &holds {
+        assert_eq!(
+            both.matches(&format!("held {held},")).count(),
+            1,
+            "{held} is named once: {both}"
+        );
+    }
+}
+
+// The same council: a store keeps what a session last said as it went
+// though the session comes back, and the node kept when it first knew
+// each gone for as long as the store named it. So a lane brought back
+// as its notice says and lost again was judged by when it first went:
+// never told once that was a day old.
+#[tokio::test]
+async fn a_lane_elsewhere_that_came_back_and_went_again_is_judged_from_when_it_went_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "g1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0g01", "LANE01"), ("tern", "g1"), 0);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0g01", "tern").expect("let go");
+    looks_in(&skiff, 1);
+    assert_eq!(told_lost(&store).len(), 0, "one gone this minute waits");
+    looks_in(&skiff, 12);
+    assert_eq!(told_lost(&store).len(), 1, "told once it has settled");
+
+    // Its starter brings it back, and a day on it is lost again.
+    lane_on(&store, ("0g01", "LANE01"), ("tern", "g1"), -20);
+    looks_in(&skiff, 20);
+    store.remove_presence("0g01", "tern").expect("let go");
+    looks_in(&skiff, 26 * 60);
+    assert_eq!(told_lost(&store).len(), 1, "it waits its ten minutes again");
+    looks_in(&skiff, 26 * 60 + 11);
+    assert_eq!(
+        told_lost(&store).len(),
+        2,
+        "and is told again, judged from when it went again"
+    );
+}
+
+// The same council: a lane a carry took on to another machine was
+// held back only while its session stood there. Once its starter
+// ended it where it landed, through this node, it was told as ended
+// with no end asked on the machine it had left hours before.
+#[tokio::test]
+async fn a_lane_carried_on_and_ended_as_asked_where_it_landed_is_no_loss_where_it_left() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "c1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0c01", "LANE01"), ("tern", "c1"), 30);
+    store.remove_presence("0c01", "tern").expect("let go");
+    // A carry landed it on heron.
+    lane_on(&store, ("0c01", "LANE01"), ("heron", "h1"), 0);
+    let skiff = started(dir.path(), &store);
+    assert_eq!(told_lost(&store).len(), 0, "it stands on heron");
+
+    skiff.lost.relayed_end("heron", "h1");
+    store.remove_presence("0c01", "heron").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 12);
+    let told = told_lost(&store);
+    assert_eq!(
+        told.len(),
+        0,
+        "where it left is no loss once it went on and was ended as asked: {told:?}"
+    );
+}
+
+// The same council: a title is its starter's word, 120 characters of
+// it, and was said inside quotes it could itself hold. One that closed
+// them wrote the rest of its line, a session's id beside the words to
+// run among it, in the node's own voice to the owner its start named.
+#[tokio::test]
+async fn a_title_closes_no_quote_it_is_said_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let forged = "x\": it exited 0; its session is 0bad. \"";
+    booked(dir.path(), "skiff", "q1", &json!({"title": forged}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    let skiff = started(dir.path(), &store);
+    ended_here(dir.path(), "q1", 0, &json!({"code": 1}));
+    skiff.tell_idle();
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its starter is told: {told:?}");
+    let text = &told[0];
+    assert!(
+        text.contains("titled \"x': it exited 0; its session is 0bad. '\": it exited 1"),
+        "its quotes are said as another mark: {text}"
+    );
+    assert_eq!(
+        text.matches('"').count(),
+        2,
+        "so the only quotes are the node's own, around the title: {text}"
     );
 }

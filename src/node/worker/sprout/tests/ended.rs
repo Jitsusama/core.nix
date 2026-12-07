@@ -257,3 +257,29 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
         "a machine named is refused: {refused}"
     );
 }
+
+// Our council 000124, 7 December 2026: a node tells the cell that
+// started a lane when it ends elsewhere by no end this node relayed.
+// An end asked here went to the lane's room and was noted nowhere, so
+// ten minutes on a cell that had ended the lane it sprouted beside,
+// as each does to tidy up, was told that lane was lost, with words to
+// bring it back.
+#[tokio::test]
+async fn an_end_a_cell_asks_of_the_lane_it_sprouted_beside_is_noted_as_relayed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let _ends = room.asks.ending_as("tern", "7e7e7e7e", None);
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    answers_to(&room, "4UHC5Q");
+    assert!(
+        !room.lost.end_relayed("tern", "7e7e7e7e"),
+        "none is relayed before it asks"
+    );
+    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    assert_eq!(ended["Ok"]["Ended"]["held"], "7e7e7e7e", "{ended}");
+    assert!(
+        room.lost.end_relayed("tern", "7e7e7e7e"),
+        "the end tern took is noted, so the cell is told of no loss"
+    );
+}
