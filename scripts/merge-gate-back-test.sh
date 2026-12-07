@@ -770,6 +770,126 @@ pass "${retwain_tip}"
 expect refuses "${retwain_tip}" \
   "${retwain:0:12} says it takes back ${twained:0:12}, ${other} ${both:0:12}" \
   "a taking back that names the break after a commit main never held counts"
+# A taking back that changed the folder counts by what it undid,
+# whatever commit it names. One that names a commit this checkout
+# never held, as the tip a writer built and no train landed:
+git checkout -q -B back "${both}"
+git revert --no-commit -m 1 "${cracked}" > /dev/null
+git commit -q -m "Take the tip back" \
+  -m "This reverts commit 0123456789012345678901234567890123456789."
+stray=$(git rev-parse HEAD)
+tests_kept "${stray}"
+strayed=$(lands "${both}" "${stray}")
+restray=$(taken_back "${strayed}" "${strayed}")
+restray_tip=$(laid "${strayed}" "${restray}")
+pass "${restray_tip}"
+expect refuses "${restray_tip}" \
+  "${restray:0:12} says it takes back ${strayed:0:12}, ${other} ${both:0:12}" \
+  "a taking back that names a commit no checkout holds counts by what it undid"
+# One that names another merge of the break's head than the one main
+# laid, which this checkout holds and main's line never did:
+kin=$(git commit-tree "${cracked}^{tree}" -p "${first}" -p "${crack}" -m "a tip a writer built")
+git checkout -q -B back "${both}"
+git revert --no-edit -m 1 "${kin}" > /dev/null
+unkin=$(git rev-parse HEAD)
+tests_kept "${unkin}"
+unkinned=$(lands "${both}" "${unkin}")
+rekin=$(taken_back "${unkinned}" "${unkinned}")
+rekin_tip=$(laid "${unkinned}" "${rekin}")
+pass "${rekin_tip}"
+expect refuses "${rekin_tip}" \
+  "${rekin:0:12} says it takes back ${unkinned:0:12}, ${other} ${both:0:12}" \
+  "a taking back that names a twin of the break main never held counts"
+# Commits taken back as one by a list keep git's words for the last
+# listed alone, here a commit of the head's own beside the break.
+git checkout -q -B head "${both}"
+echo "a whim" >> src/other.rs
+git add src/other.rs
+whim=$(commit "a whim")
+git revert --no-commit "${crack}" "${whim}" > /dev/null
+git commit -q --no-edit
+dewhim=$(git rev-parse HEAD)
+words=$(git log -1 --format=%B "${dewhim}")
+if [[ ${words} != *"This reverts commit ${whim}"* || ${words} == *"${crack}"* ]]; then
+  echo "FAIL the taking back of the case below names the head's own commit alone" >&2
+  failed=1
+fi
+tests_kept "${dewhim}"
+dewhimmed=$(lands "${both}" "${dewhim}")
+rewhim=$(taken_back "${dewhimmed}" "${dewhimmed}")
+rewhim_tip=$(laid "${dewhimmed}" "${rewhim}")
+pass "${rewhim_tip}"
+expect refuses "${rewhim_tip}" \
+  "${rewhim:0:12} says it takes back ${dewhimmed:0:12}, ${other} ${both:0:12}" \
+  "a taking back named for a commit of its own head, the break out beside, counts"
+# A change laid since and the break taken back as one, named for the
+# change: the break then comes again with its tests, and taking the
+# change alone back after is no way back to the folder main left.
+late=$(head_on "${both}" src/share/third.rs)
+lated=$(lands "${both}" "${late}")
+git checkout -q -B back "${lated}"
+git revert --no-commit -m 1 "${cracked}" "${lated}" > /dev/null
+git commit -q --no-edit
+lump=$(git rev-parse HEAD)
+words=$(git log -1 --format=%B "${lump}")
+if [[ ${words} != *"This reverts commit ${lated}"* || ${words} == *"${cracked}"* ]]; then
+  echo "FAIL the taking back of the case below names the later change alone" >&2
+  failed=1
+fi
+tests_kept "${lump}"
+lumped=$(lands "${lated}" "${lump}")
+git checkout -q -B head "${lumped}"
+git revert --no-edit "${lump}" > /dev/null
+relump=$(git rev-parse HEAD)
+tests_kept "${relump}"
+relumped=$(lands "${lumped}" "${relump}")
+unlate=$(taken_back "${relumped}" "${lated}")
+unlate_tip=$(laid "${relumped}" "${unlate}")
+pass "${unlate_tip}"
+if ! git diff --quiet "${both}" "${unlate_tip}" -- src/share; then
+  echo "FAIL the tip of the case below holds src/share as the break and the other did" >&2
+  failed=1
+fi
+expect refuses "${unlate_tip}" \
+  "${unlate:0:12} says it takes back ${lated:0:12}, ${other} ${both:0:12}" \
+  "a taking back of the break and a later change as one, named for the later, counts"
+# Git cuts a name as short as four where a writer's settings ask.
+git checkout -q -B back "${both}"
+git -c core.abbrev=4 -c revert.reference=true revert --no-edit -m 1 "${cracked}" > /dev/null
+curt=$(git rev-parse HEAD)
+words=$(git log -1 --format=%B "${curt}")
+if [[ ${words} != *"This reverts commit ${cracked:0:4}"* || ${words} == *"${cracked:0:7}"* ]]; then
+  echo "FAIL the taking back of the case below names its commit in under seven" >&2
+  failed=1
+fi
+tests_kept "${curt}"
+curted=$(lands "${both}" "${curt}")
+recurt=$(taken_back "${curted}" "${curted}")
+recurt_tip=$(laid "${curted}" "${recurt}")
+pass "${recurt_tip}"
+expect refuses "${recurt_tip}" \
+  "${recurt:0:12} says it takes back ${curted:0:12}, ${other} ${both:0:12}" \
+  "a taking back that names its commit in under seven counts"
+# A head cut before the last main that held the folder, which took
+# back a commit of its own there, counts too: the gate can't tell
+# it from one that took back a twin of a change main holds, so the
+# way back from it pays the tests.
+git checkout -q -B head "${cracked}"
+echo "a lapse" >> src/share/third.rs
+git add src/share/third.rs
+lapse=$(commit "a lapse")
+git revert --no-edit "${lapse}" > /dev/null
+echo "and what was meant" >> src/share/ledger.rs
+git add src/share/ledger.rs
+lag=$(commit "what was meant, cut before")
+tests_kept "${lag}"
+lagged=$(lands "${both}" "${lag}")
+relag=$(taken_back "${lagged}" "${lagged}")
+relag_tip=$(laid "${lagged}" "${relag}")
+pass "${relag_tip}"
+expect refuses "${relag_tip}" \
+  "${relag:0:12} says it takes back ${lagged:0:12}, ${other} ${both:0:12}" \
+  "a head cut before the last main to hold the folder, taking back its own, counts"
 # Nor is a taking back of a commit that never changed the folder,
 # brought by a head that changed it otherwise.
 git checkout -q -B head "${plinthed}"
