@@ -3996,8 +3996,6 @@ impl Exchange {
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
-            machine,
-            deleted_whole: SentDeleted::at_the_word_of(&other),
             // Boxed, so the talk a link holds is no larger for it.
             no_body: Box::new(SentNoBody::by(&other)),
             // Unread, none is known to be staged, so each is asked from its
@@ -4006,6 +4004,8 @@ impl Exchange {
                 said!("couldn't read what an earlier link to {other} left staged: {error}");
                 BTreeMap::new()
             }),
+            machine,
+            deleted_whole: SentDeleted::at_the_word_of(&other),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
