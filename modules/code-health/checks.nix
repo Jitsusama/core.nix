@@ -150,9 +150,11 @@
       refusedDay = setOn: refusedFrom (dayed setOn);
     in
     holds "code-health-reads-hourly-against-targets"
-      "code-health doesn't read each hour, or a read that hangs isn't ended in twenty minutes, or it isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
+      "code-health doesn't read each hour clear of the hour's turn, on at most one core and giving way to the rest of the background, or a read that hangs isn't ended in twenty minutes, or it isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
       (
-        home.systemd.user.timers.code-health.Timer.OnCalendar == "hourly"
+        home.systemd.user.timers.code-health.Timer.OnCalendar == "*-*-* *:06:30"
+        && home.systemd.user.services.code-health.Service.CPUQuota == "100%"
+        && home.systemd.user.services.code-health.Service.CPUWeight == 10
         && home.systemd.user.services.code-health.Service.TimeoutStartSec == "20min"
         && handed [
           "--target"

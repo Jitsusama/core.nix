@@ -17,10 +17,10 @@
 # figure the hour before, with the first files counted, those of a file
 # holding more than the day before's counts by file first, and each of
 # those files' entries by the owner `folders` gives its folder;
-# `cadence hour` reads it at ten past. A read takes about half a minute,
-# so hourly costs little. It runs before `cadence day`, which holds each
-# figure against the days before it, so a repository getting messier is
-# named the day it does.
+# `cadence hour` reads it at ten past. A read keeps about two thirds of a
+# core busy for a minute and a half. It runs before `cadence day`, which
+# holds each figure against the days before it, so a repository getting
+# messier is named the day it does.
 # jitsusama.code-health.path puts a machine's own programs ahead of core's
 # git, for a repository kept by a git of its own that stock git refuses;
 # core's coreutils come after, for such a git that is a script.
@@ -248,6 +248,12 @@ in
           }"
         ];
         Slice = "background.slice";
+        # A read keeps about two thirds of a core busy for a minute and a
+        # half, and at the top of the hour on 7 December Joel's apps waited
+        # for CPU past their bar beside it, at a load of 34. So it takes at
+        # most one core, and gives way to the rest of the background too.
+        CPUQuota = "100%";
+        CPUWeight = 10;
         # No git it asks is timed, and a timed run saying no bound of its
         # own is ended only after three hours (home-manager/home.nix), so
         # one that hung held back the next two hours' reads unsaid. The
@@ -260,9 +266,11 @@ in
     systemd.user.timers.code-health = {
       Unit.Description = "Reads how messy each repository is getting, each hour";
       Timer = {
-        # On the hour, so the hour's file is fresh when `cadence hour` reads
-        # it at ten past, and the 17:00 read is in before cadence's day.
-        OnCalendar = "hourly";
+        # Clear of the hour, when most timers fire, the quest backup's among
+        # them within its five minutes, yet early enough that the hour's
+        # file is fresh when `cadence hour` reads it at ten past, and the
+        # 17:06 read is in before cadence's day.
+        OnCalendar = "*-*-* *:06:30";
         Persistent = true;
       };
       Install.WantedBy = [ "timers.target" ];
