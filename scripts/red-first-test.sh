@@ -7,7 +7,9 @@
 # why. A test that pins what already held, in a `test` commit of its own
 # that says so and touches tests alone, is run there too and must pass:
 # it is counted apart, and one that fails, never ran, or was changed
-# after the commit that pins it is no pin. A
+# after the commit that pins it is no pin. A change of pins alone,
+# every commit a `test` commit touching tests alone, is built no
+# second time, and says it judged nothing. A
 # stand-in cargo passes a test only where src/lib.rs names
 # it, and reads the code as it stands in the tree it's run in. A build
 # folder the caller shares with other trees is never the one main's
@@ -383,8 +385,23 @@ expect 0 main four-pins "1 red first, 4 pins that passed before." \
 git checkout -q -b pin-alone main
 add_test weak '#[test]'
 commit 'test: pin that it is weak'
-expect 0 main pin-alone "0 red first, 1 pin that passed before." \
-  "a change of pins alone runs them and ends as any does, with or without a scope"
+# A change of pins alone, with or without a scope: no commit of it is
+# reverted, so main's code is HEAD's own tree, which the suite at HEAD
+# builds and runs. Until the change after 7 December 2026's seventh
+# that tree was built here a second time, seven minutes of each such
+# landing; it is built no more, a cargo that can't run being all one
+# to it, and its last line says nothing was judged and why.
+RED_FIRST_CARGO="${work}/no-such-cargo" expect 0 main pin-alone \
+  "the change, 1 pin, touches tests alone" \
+  "a change of pins alone, with or without a scope, runs no cargo"
+expect 0 main pin-alone "pin, not run here: weak" "and names each pin as not run"
+silent main pin-alone "passed before" "and counts none as having passed"
+last=$(bash "${check}" main pin-alone 2>&1 | tail -n 1)
+if [[ ${last} != "Nothing judged: no commit of BASE..HEAD is other than a \`test\` commit, "* ||
+  ${last} != *"HEAD's own tree, which the suite at HEAD builds and runs; it isn't built here a"* ]]; then
+  echo "FAIL the last line of a change of pins alone says nothing was judged and why: ${last}" >&2
+  failed=1
+fi
 
 # A pin is what held on main's code: one that fails there is a test
 # red first under the wrong name, and one that never ran pins nothing.
@@ -406,14 +423,27 @@ git checkout -q -b pin-ignored ignores
 add_test plain '#[test]' '#[ignore]'
 commit 'test(src): pin that it is plain'
 expect 2 ignores pin-ignored "plain is ignored" "an ignored pin can't be judged"
+expect 2 ignores pin-ignored "built here all the same, since the change adds an \`#[ignore\`" \
+  "and the check says why a change of pins alone was built"
 git checkout -q -b builds-less main
 echo plain > unbuilt
 commit 'chore: the stand-in never builds plain'
 git checkout -q -b pin-unbuilt builds-less
-add_test plain '#[test]'
+mkdir src/more
+printf '%s\n' '#[test]' 'fn plain() {}' > src/more/tests.rs
 commit 'test(src): pin that it is plain'
 expect 2 builds-less pin-unbuilt "named no result for plain" \
-  "a pin the run never names can't be judged"
+  "a pin the run never names, in a file its change adds, can't be judged"
+expect 2 builds-less pin-unbuilt \
+  "built here all the same, since the change adds src/more/tests.rs, which nothing may name" \
+  "and the check says why a change of pins alone was built"
+# Not so a pin put in a file that stood before and that the build
+# leaves out: the change is tests alone, so nothing is built to say so.
+git checkout -q -b pin-left-out builds-less
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 builds-less pin-left-out "Nothing judged" \
+  "a pin in a file that stood before, which the build leaves out, is no longer said"
 
 # A pin is the test its commit left: one a later commit rewrote is
 # judged as any test, whatever that commit is.
@@ -438,18 +468,18 @@ expect 1 main pin-retested "prove nothing of HEAD's change: plain" \
 git checkout -q -b unit-pin main
 unit '    use super::*;' '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main unit-pin "0 red first, 1 pin that passed before." \
+expect 0 main unit-pin "the change, 1 pin, touches tests alone" \
   "a pin last under a file's own tests module is a pin"
 git checkout -q -b unit-first main
 unit '    #[test]' '    fn plain() {}' '    use super::*;'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main unit-first "0 red first, 1 pin that passed before." \
+expect 0 main unit-first "the change, 1 pin, touches tests alone" \
   "as is one put first under it"
 git checkout -q -b open-pin main
 printf '%s\n' 'fn open() {}' '#[cfg(test)]' 'pub(crate) mod tests {' '    use super::*;' \
   '    #[test]' '    fn plain() {}' '}' > src/open.rs
 commit 'test(open): pin that the open one is plain'
-expect 0 main open-pin "0 red first, 1 pin that passed before." \
+expect 0 main open-pin "the change, 1 pin, touches tests alone" \
   "and one under a module opened to the crate"
 # A file's first tests module, the pin in it: lines added, all of them
 # the module's.
@@ -457,7 +487,7 @@ git checkout -q -b bare-pin main
 printf '%s\n' 'fn bare() {}' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' '}' \
   > src/bare.rs
 commit 'test(bare): pin that the bare one is plain'
-expect 0 main bare-pin "0 red first, 1 pin that passed before." \
+expect 0 main bare-pin "the change, 1 pin, touches tests alone" \
   "a pin commit that gives a file its first tests module pins"
 git checkout -q -b bare-and-code main
 printf '%s\n' 'fn bare() {}' 'fn more() {}' '#[cfg(test)]' 'mod tests {' '    #[test]' \
@@ -619,7 +649,7 @@ printf '%s\n' 'fn a() {}' 'fn b() {}' 'fn c() {}' 'fn d() {}' 'fn code() {}' '#[
   'mod tests {' '    use super::*;' '    #[test]' '    fn plain() {}' '}' > "${globbed}"
 unit '    use super::*;' '    #[test]' '    fn weak() {}'
 commit 'test(unit): pin that the units are plain and weak'
-expect 0 main glob-pin "0 red first, 2 pins that passed before." \
+expect 0 main glob-pin "the change, 2 pins, touches tests alone" \
   "a pin in a file whose name reads as a pattern is a pin, as is one in the file it matches"
 # A file git would quote unless told is read under its own name, both
 # for what its commit touches and for what a later commit rewrote.
@@ -627,7 +657,7 @@ git checkout -q -b quoted-pin main
 printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '    #[test]' \
   '    fn plain() {}' '}' > "${quoted}"
 commit 'test(unit): pin that the unit is plain'
-expect 0 main quoted-pin "0 red first, 1 pin that passed before." \
+expect 0 main quoted-pin "the change, 1 pin, touches tests alone" \
   "a pin in a file git would quote is a pin"
 printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '    #[test]' \
   '    fn plain() { let _ = 1; }' '}' > "${quoted}"
@@ -640,7 +670,7 @@ git checkout -q -b closed-pin main
 printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '    #[test]' \
   '    fn plain() {}' '} // tests' 'struct Closed;' 'impl Closed {' '}' > src/closed.rs
 commit 'test(closed): pin that the closed one is plain'
-expect 0 main closed-pin "0 red first, 1 pin that passed before." \
+expect 0 main closed-pin "the change, 1 pin, touches tests alone" \
   "a pin under a module closed by a brace with words after it is a pin"
 # Code after the close of a module that holds a raw string is no test's.
 git checkout -q -b raw-and-after main
@@ -655,7 +685,7 @@ git checkout -q -b worded-pin main
 printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
   '    const WORD: &str = "error#";' '    #[test]' '    fn plain() {}' '}' > src/worded.rs
 commit 'test(worded): pin that the worded one is plain'
-expect 0 main worded-pin "0 red first, 1 pin that passed before." \
+expect 0 main worded-pin "the change, 1 pin, touches tests alone" \
   "a pin after a string ending as a raw one opens is a pin"
 # A script's cases go in a `test` commit too, and carry no code a pin
 # could pass by.
@@ -675,7 +705,7 @@ commit 'test(src): pin that it is plain'
 printf '%s\n' '// tests' '#[allow(unused)]' 'fn helper() {}' '#[test]' 'fn plain() {}' \
   > src/tests.rs
 commit 'test(src): a helper above it'
-expect 0 main pin-below "0 red first, 1 pin that passed before." \
+expect 0 main pin-below "the change, 1 pin, touches tests alone" \
   "a pin stays a pin where a later commit puts an attribute over something above it"
 # A test commit that touches code stands in a pin's way and in no
 # other test's, so where nothing pins nothing is said of it.
@@ -698,7 +728,7 @@ printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
   '    const SCRIPT: &str = r#"say() {' '  echo held' '}' 'say"#;' '    #[test]' \
   '    fn plain() {}' '}' > src/raw.rs
 commit 'test(raw): pin that the raw one is plain'
-expect 0 main raw-pin "0 red first, 1 pin that passed before." \
+expect 0 main raw-pin "the change, 1 pin, touches tests alone" \
   "a pin after a raw string that holds a brace at the margin is a pin"
 # And the other way: a module that closes sooner than the first bare
 # `}` at the margin let a pin's commit carry the code below it.
@@ -759,7 +789,7 @@ printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
   '    const PAIR: [&str; 2] = [r#"a"#, r#"say() {' '}' 'say"#];' '    #[test]' \
   '    fn plain() {}' '}' > src/raw.rs
 commit 'test(raw): pin that the raw one is plain'
-expect 0 main raw-twice "0 red first, 1 pin that passed before." \
+expect 0 main raw-twice "the change, 1 pin, touches tests alone" \
   "a pin after raw strings of two marks, and two on a line, is a pin"
 # Every attribute straight above a pin's `#[test]` is its words, not
 # the nearest alone:
@@ -788,7 +818,7 @@ printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
   '    const SCRIPT: &str = r#"#!/bin/sh' 'say() {' '  echo held' '}' 'say' '"#;' \
   '    #[test]' '    fn plain() {}' '}' > src/raw.rs
 commit 'test(raw): pin that the raw one is plain'
-expect 0 main raw-shebang "0 red first, 1 pin that passed before." \
+expect 0 main raw-shebang "the change, 1 pin, touches tests alone" \
   "a pin after a raw string that opens on a script's first line is a pin"
 # A raw string of no `#` ends at its first quote, a `\` before it or
 # not, and so does one of bytes:
@@ -796,7 +826,7 @@ git checkout -q -b raw-bare main
 unit '    use super::*;' '    const PATH: &str = r"say\";' '    const BYTES: &[u8] = br"say\";' \
   '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main raw-bare "0 red first, 1 pin that passed before." \
+expect 0 main raw-bare "the change, 1 pin, touches tests alone" \
   "a pin after raw strings of no mark that end in a backslash is a pin"
 # A quote as a character, a lifetime and an apostrophe in a comment
 # open no string:
@@ -805,7 +835,7 @@ unit '    use super::*;' "    const QUOTE: char = '\"';" "    const TICK: char =
   "    const BRACE: u8 = b'{';" "    fn held<'a>(word: &'a str) -> &'a str { word }" \
   "    // it's a \"word" '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main quotes "0 red first, 1 pin that passed before." \
+expect 0 main quotes "the change, 1 pin, touches tests alone" \
   "a pin after quotes that open no string is a pin"
 # An attribute a later commit puts under a pin's `#[test]`, where
 # this tree keeps `#[should_panic]`, is the pin rewritten:
@@ -861,7 +891,7 @@ git checkout -q -b comment-raw main
 unit '    use super::*;' '    // a script goes in r#" and its close' '    #[test]' \
   '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main comment-raw "0 red first, 1 pin that passed before." \
+expect 0 main comment-raw "the change, 1 pin, touches tests alone" \
   "a pin after a comment that holds a raw string's opening is a pin"
 git checkout -q -b comment-raw-and-after main
 unit '    use super::*;' '    // a script goes in r#" and its close' '    #[test]' \
@@ -877,19 +907,19 @@ git checkout -q -b plain-string main
 unit '    use super::*;' '    const SCRIPT: &str = "say() {' '  echo \"held\"' '}' 'say";' \
   '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main plain-string "0 red first, 1 pin that passed before." \
+expect 0 main plain-string "the change, 1 pin, touches tests alone" \
   "a pin after a plain string that holds a brace at the margin is a pin"
 git checkout -q -b raw-bare-brace main
 unit '    use super::*;' '    const SCRIPT: &str = r"say() {' "  echo \\" '}' 'say";' \
   '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main raw-bare-brace "0 red first, 1 pin that passed before." \
+expect 0 main raw-bare-brace "the change, 1 pin, touches tests alone" \
   "a pin after a raw string of no mark that holds a brace at the margin is a pin"
 git checkout -q -b commented main
 unit '    use super::*;' '    /* as a script has it: /* say() { */' '}' '    say */' \
   '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main commented "0 red first, 1 pin that passed before." \
+expect 0 main commented "the change, 1 pin, touches tests alone" \
   "a pin after a comment in a comment that holds a brace at the margin is a pin"
 # A file's first tests module comes under a blank line, which is the
 # module's too: src/link/fared.rs got its own so on 6 December 2026,
@@ -898,7 +928,7 @@ git checkout -q -b bare-blank main
 printf '%s\n' 'fn bare() {}' '' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' \
   '}' > src/bare.rs
 commit 'test(bare): pin that the bare one is plain'
-expect 0 main bare-blank "0 red first, 1 pin that passed before." \
+expect 0 main bare-blank "the change, 1 pin, touches tests alone" \
   "a pin commit that gives a file its first tests module under a blank line pins"
 # A pin's words are all that stands above its `#[test]` from the
 # first attribute there: one laid over several lines, or with a
@@ -927,7 +957,7 @@ echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
 commit 'test(link): the stand-in says more'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 main stand-in "0 red first, 1 pin that passed before." \
+expect 0 main stand-in "the change, 1 pin, touches tests alone" \
   "a test commit that touches a file built for tests alone leaves a pin a pin"
 git checkout -q -b stand-in-deep main
 printf '%s\n' 'mod deep;' 'pub fn fake() {}' > src/link/stand_in.rs
@@ -1005,12 +1035,12 @@ expect 1 real-commented real-commented-touched \
 git checkout -q -b quote-alone main
 unit '    use super::*;' "    const QUOTE: char = '\"';" '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main quote-alone "0 red first, 1 pin that passed before." \
+expect 0 main quote-alone "the change, 1 pin, touches tests alone" \
   "a pin after a quote as a character alone is a pin"
 git checkout -q -b escaped-alone main
 unit '    use super::*;' "    const ESC: char = '\\\"';" '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main escaped-alone "0 red first, 1 pin that passed before." \
+expect 0 main escaped-alone "the change, 1 pin, touches tests alone" \
   "as is one after an escaped quote as a character alone"
 
 # More of the fix, each written after it for a change to a line
@@ -1021,7 +1051,7 @@ git checkout -q -b escaped main
 unit '    use super::*;' "    const ESC: char = '\\\"';" '    const SCRIPT: &str = "say() {' \
   '  echo \"held' '}' 'say";' '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main escaped "0 red first, 1 pin that passed before." \
+expect 0 main escaped "the change, 1 pin, touches tests alone" \
   "a pin after an escaped quote, as a character and in a string, is a pin"
 # An attribute of several lines is the pin's words in every line, a
 # comment that ends as code does among them:
@@ -1061,7 +1091,7 @@ echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
 commit 'test(link): the stand-in says more'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 long-parent long-parent-stand-in "0 red first, 1 pin that passed before." \
+expect 0 long-parent long-parent-stand-in "the change, 1 pin, touches tests alone" \
   "a file built for tests alone is read so where a long file declares it"
 
 # Pins of 7 December 2026, for shapes a council found no case held.
@@ -1078,7 +1108,7 @@ echo 'pub fn fake() { let _ = 1; }' > src/carry/stand_in.rs
 commit 'test(carry): the stand-in says more'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 carry-base carry-stand-in "0 red first, 1 pin that passed before." \
+expect 0 carry-base carry-stand-in "the change, 1 pin, touches tests alone" \
   "a stand-in a file of its folder's name declares is a test's whole"
 git checkout -q -b open-base main
 printf '%s\n' '#[cfg(test)]' 'pub(crate) mod stand_in;' 'mod real;' > src/link/mod.rs
@@ -1088,7 +1118,7 @@ echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
 commit 'test(link): the stand-in says more'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 open-base open-stand-in "0 red first, 1 pin that passed before." \
+expect 0 open-base open-stand-in "the change, 1 pin, touches tests alone" \
   "as is one declared for the crate"
 git checkout -q -b folder-base main
 mkdir src/link/stand_in
@@ -1099,7 +1129,7 @@ echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in/mod.rs
 commit 'test(link): the stand-in says more'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 folder-base folder-stand-in "0 red first, 1 pin that passed before." \
+expect 0 folder-base folder-stand-in "the change, 1 pin, touches tests alone" \
   "and one that is its folder's own file"
 # A file Rust names for the compiler to read stands where the string
 # is on the line under the name, and where a module is pointed at it:
@@ -1255,7 +1285,7 @@ expect 1 two-crates-base two-crates "touches src/shared.rs, which isn't a test's
 git checkout -q -b lifetime-r main
 unit '    use super::*;' "    m!('r\"\\\"\");" '    #[test]' '    fn plain() {}'
 commit 'test(unit): pin that the unit is plain'
-expect 0 main lifetime-r "0 red first, 1 pin that passed before." \
+expect 0 main lifetime-r "the change, 1 pin, touches tests alone" \
   "a pin after a lifetime named r before a string is a pin"
 git checkout -q -b lifetime-r-and-after main
 unit '    use super::*;' "    m!('r\"\\\"\");" '    #[test]' '    fn plain() {}'
@@ -1280,7 +1310,7 @@ echo 'pub fn fake() { let _ = 1; }' > src/helper.rs
 commit 'test(src): the stand-in says more'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 lib-base lib-stand-in "0 red first, 1 pin that passed before." \
+expect 0 lib-base lib-stand-in "the change, 1 pin, touches tests alone" \
   "a stand-in the crate's own file declares is a test's whole"
 git checkout -q -b noted-base main
 printf '%s\n' '/* once:' 'mod stand_in;' '*/' '#[cfg(test)]' 'mod stand_in;' 'mod real;' \
@@ -1291,7 +1321,7 @@ echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
 commit 'test(link): the stand-in says more'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 noted-base noted-stand-in "0 red first, 1 pin that passed before." \
+expect 0 noted-base noted-stand-in "the change, 1 pin, touches tests alone" \
   "a stand-in a comment declares bare is a test's whole still"
 # A fix that changes a file's code beside the test its change adds
 # to the file's tests module leaves a pin a pin:
@@ -1315,7 +1345,7 @@ git checkout -q -b module-between two-base
 printf '%s\n' 'fn one() {}' '' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' '}' \
   'fn two() {}' > src/two.rs
 commit 'test(two): pin that the two are plain'
-expect 0 two-base module-between "0 red first, 1 pin that passed before." \
+expect 0 two-base module-between "the change, 1 pin, touches tests alone" \
   "a pin commit that lays a first tests module between lines of code pins"
 # A test commit that changes a file's code stands in every pin's
 # way, and a pin's commit that then touches the file's tests module
@@ -1486,7 +1516,7 @@ echo 'more rows' > tests/rows.txt
 commit 'test(kit): the kit says more'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 kit-base kit-more "0 red first, 1 pin that passed before." \
+expect 0 kit-base kit-more "the change, 1 pin, touches tests alone" \
   "a file under tests that a test's own lines name is a test's still"
 # An attribute whose string wraps, a `;` at a line's end inside it or
 # a blank line, and a name whose string stands two lines under it,
@@ -1495,7 +1525,7 @@ git checkout -q -b pin-wrapped main
 printf '%s\n' '// tests' '#[should_panic(expected = "first;' '' 'second")]' '#[test]' \
   'fn plain() {}' > src/tests.rs
 commit 'test(src): pin that it is plain'
-expect 0 main pin-wrapped "0 red first, 1 pin that passed before." \
+expect 0 main pin-wrapped "the change, 1 pin, touches tests alone" \
   "a pin under an attribute whose string wraps is a pin"
 git checkout -q -b named-under main
 echo 'words' > UNDER.md
@@ -1636,7 +1666,7 @@ commit 'feat(bare): read two on a line'
 git checkout -q -b named-beside named-beside-base
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 named-beside-base named-beside "0 red first, 1 pin that passed before." \
+expect 0 named-beside-base named-beside "the change, 1 pin, touches tests alone" \
   "a string before a second name on its line is the first name's"
 git checkout -q -b named-beside-touched named-beside-base
 echo 'more words' > tests/two.txt
@@ -1689,14 +1719,14 @@ commit 'feat(bare): say what could be read'
 git checkout -q -b named-in-prose named-in-prose-base
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 named-in-prose-base named-in-prose "0 red first, 1 pin that passed before." \
+expect 0 named-in-prose-base named-in-prose "the change, 1 pin, touches tests alone" \
   "a name in a comment, with no string, sets no pin aside"
 git checkout -q -b named-in-prose-touched named-in-prose-base
 echo 'more words' > tests/near.txt
 commit 'test(near): more words'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 named-in-prose-base named-in-prose-touched "0 red first, 1 pin that passed before." \
+expect 0 named-in-prose-base named-in-prose-touched "the change, 1 pin, touches tests alone" \
   "and a file a comment names is no code's"
 # A name with another beside it on its line before any string names
 # a file nobody can say, as one with another under it does:
@@ -1795,7 +1825,7 @@ commit 'test(src): pin that it is plain'
 printf '%s\n' '// tests' '#[doc = "other' 'second"] fn other() {}' '#[test]' 'fn plain() {}' \
   > src/tests.rs
 commit 'test(src): the other says another thing'
-expect 0 main pin-under-wrapped "0 red first, 1 pin that passed before." \
+expect 0 main pin-under-wrapped "the change, 1 pin, touches tests alone" \
   "a pin under an item whose wrapped string changed is a pin still"
 # A file of tests is one under any `tests` folder or named
 # `tests.rs` wherever it lies, in what it names as in what it is:
@@ -1809,7 +1839,7 @@ echo 'more rows' > tests/rows.txt
 commit 'test(rows): more rows'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 kit-deep-base kit-deep "0 red first, 1 pin that passed before." \
+expect 0 kit-deep-base kit-deep "the change, 1 pin, touches tests alone" \
   "a file that tests in a deeper folder and at the top name is a test's still"
 # Only a `#[cfg(test)]` at the margin makes the line under it a
 # test's own; under one set in, the name is code's:
@@ -1832,7 +1862,7 @@ git rm -q tests/uses.rs
 commit 'test(kit): nothing uses it that way'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 kit-base kit-gone "0 red first, 1 pin that passed before." \
+expect 0 kit-base kit-gone "the change, 1 pin, touches tests alone" \
   "a test's file a test commit removed leaves a pin a pin"
 # Nor does a test's file one `test` commit adds and a later one
 # renames or takes away: main's code here doesn't hold it under the
@@ -1855,7 +1885,7 @@ git rm -q tests/first.rs
 commit 'test(first): they go again'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 main cases-dropped "0 red first, 1 pin that passed before." \
+expect 0 main cases-dropped "the change, 1 pin, touches tests alone" \
   "a test's file a later test commit took away leaves a pin a pin"
 # Not where any commit that is no `test` commit laid the path or
 # took it away, though `test` commits did so after it: reverted
@@ -2058,7 +2088,7 @@ expect 1 main untexted "prove nothing of HEAD's change: weak" \
 git checkout -q -b listed main
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
-expect 0 main listed "pin: plain" "a pin alone is a pin"
+expect 0 main listed "pin, not run here: plain" "a pin alone is a pin"
 mkdir "${work}/bin-list"
 cat > "${work}/bin-list/git" << EOF
 #!${BASH}
@@ -2101,10 +2131,10 @@ PATH="${work}/bin-unlisted:${PATH}" expect 2 main listed "git couldn't list what
 # And a tool git hands patches to hides nothing of a pin: what its
 # commit adds, what that touches out of its tests, and whether the
 # pin stands as it was left.
-GIT_EXTERNAL_DIFF="${work}/differ" expect 0 main listed "pin: plain" \
+GIT_EXTERNAL_DIFF="${work}/differ" expect 0 main listed "pin, not run here: plain" \
   "a pin read under a tool git hands patches to is still a pin"
 GIT_EXTERNAL_DIFF="${work}/differ" expect 0 main unit-first \
-  "0 red first, 1 pin that passed before." \
+  "the change, 1 pin, touches tests alone" \
   "one put among a file's tests is still read as among them"
 GIT_EXTERNAL_DIFF="${work}/differ" expect 1 main pin-above \
   "says it pins, but touches src/unit.rs, which isn't a test's alone" \
@@ -2123,7 +2153,7 @@ GIT_GLOB_PATHSPECS=1 expect 1 main green "prove nothing of HEAD's change: weak" 
 GIT_NOGLOB_PATHSPECS=1 expect 1 main green "prove nothing of HEAD's change: weak" \
   "nor one that has it read no pattern"
 GIT_DIFF_OPTS=--unified=5 expect 0 main unit-first \
-  "0 red first, 1 pin that passed before." \
+  "the change, 1 pin, touches tests alone" \
   "lines the shell has git keep either side of a change set no pin aside"
 # Nor one that has it match a path whatever its case, which read a
 # file that is no Rust as Rust.
@@ -2705,5 +2735,79 @@ EOF
 chmod +x "${work}/bin-later/git"
 GIT_A_LATER_NAME=held PATH="${work}/bin-later:${PATH}" expect 0 main red "red: holds" \
   "a name a later git lists as a repository's own is set aside too"
+
+# A change that touches any line a node runs is never taken for one
+# of tests alone, whatever its commits are named: it is built, and
+# judged, as before. Each of these holds `test` commits alone, every
+# test it adds in a commit that says it pins: a line of code in the
+# pin's own commit; one in a `test` commit beside it; cargo's own
+# file; a file under `src` that is no Rust; one Rust names by a path
+# out of its folder; a file of another kind that no build reads,
+# which leaves a pin a pin and is no test's alone all the same; a pin
+# under an attribute that could leave it out; a test that is no pin
+# beside one; and a line of code one commit laid and the next took
+# back, where the tree is HEAD's own and commits were reverted to
+# make it.
+built() {
+  local base=$1 branch=$2 why=$3 said
+  rm -f "${work}/built-into"
+  said=$(BUILT_INTO="${work}/built-into" bash "${check}" "${base}" "${branch}" 2>&1) || true
+  if [[ ! -e ${work}/built-into || ${said} == *"Nothing judged"* ]]; then
+    echo "FAIL ${why}: it said: ${said}" >&2
+    failed=1
+  fi
+}
+built main pin-after-close "a line of code in a pin's own commit is built"
+git checkout -q -b code-beside main
+echo 'fn sneaked() {}' >> src/unit.rs
+commit 'test(unit): what the tests lean on'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+built main code-beside "as is one in a test commit beside the pin's"
+expect 1 main code-beside "touches src/unit.rs, which isn't a test's alone, so every pin is judged" \
+  "and its pin is judged as any test is, as before"
+built main list-beside "and cargo's own file in a test commit"
+built main table-beside "and a file under src that is no Rust"
+built main climbed-beside "and a file Rust names by a path out of its folder"
+git checkout -q -b script-beside main
+echo ': more cases' >> scripts/cases-test.sh
+commit 'test(scripts): more cases'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+built main script-beside "a file of another kind beside a pin is built"
+expect 0 main script-beside "0 red first, 1 pin that passed before." \
+  "its pin run and counted, as before"
+expect 0 main script-beside \
+  "built here all the same, since the change touches scripts/cases-test.sh, which isn't a test's" \
+  "and the check says which file had it built"
+git checkout -q -b pin-under-cfg main
+add_test plain '#[test]' '#[cfg(unix)]'
+commit 'test(src): pin that it is plain'
+built main pin-under-cfg "a pin under an attribute that could leave it out is built"
+git checkout -q -b pin-and-unsaid main
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+add_test weak '#[test]'
+commit 'test(src): it is weak too'
+built main pin-and-unsaid "a test that is no pin beside a pin is built"
+expect 1 main pin-and-unsaid "prove nothing of HEAD's change: weak" \
+  "and fails the check, as before"
+git checkout -q -b undone main
+echo 'plain weak calm still more' > src/lib.rs
+commit 'fix(src): more'
+echo 'plain weak calm still' > src/lib.rs
+commit 'fix(src): no more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+built main undone "a line of code laid and taken back in the range is built"
+expect 0 main undone "0 red first, 1 pin that passed before." "its pin run and counted, as before"
+# And a change of pins alone is not built, by the same reading.
+rm -f "${work}/built-into"
+BUILT_INTO="${work}/built-into" expect 0 main pin-alone "Nothing judged" \
+  "a change of pins alone says it judged nothing"
+if [[ -e ${work}/built-into ]]; then
+  echo "FAIL a change of pins alone runs no cargo: it built into $(< "${work}/built-into")" >&2
+  failed=1
+fi
 
 exit "${failed}"

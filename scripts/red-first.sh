@@ -105,6 +105,18 @@
 # one it panicked on. The last line of a run that ends 0 says both
 # counts.
 #
+# A change of tests alone is built no second time. Where no commit of
+# the range is other than a `test` commit none is reverted, so main's
+# code here is HEAD's own tree, which the suite at HEAD builds and
+# runs. Where every test added is a pin besides, and the range, read
+# whole, touches no file of any kind other than as a test's alone, no
+# cargo is run: each pin is said as `pin, not run here:` and the last
+# line says nothing was judged and why (exit 0). A change that touches
+# any line a node runs is never one of these. Nor is one that adds a
+# Rust file, or a line holding `#[ignore` or a `#[cfg` other than
+# `#[cfg(test)]`: those are built as before, the check saying why,
+# since the build alone says a pin was ignored or never named.
+#
 # It reads the repository from its top, wherever it is asked from: git
 # reads a path given it as from the folder it is run in.
 #
@@ -754,10 +766,12 @@ anothers
 cd "${red}/tree"
 git -c advice.detachedHead=false checkout -q "${head}"
 # Newest first, so each revert meets the code as its commit left it.
+reverted=0
 while read -r sha subject; do
   if [[ ${subject} == test\(* || ${subject} == test:* ]]; then
     continue
   fi
+  reverted=$((reverted + 1))
   if ! git -c core.editor=true revert --no-commit "${sha}" > /dev/null 2>&1; then
     echo "Can't judge: ${sha:0:12} (${subject}) doesn't revert cleanly over the commits after it."
     exit 2
@@ -980,6 +994,66 @@ while read -r name; do
   [[ -n ${name} ]] || continue
   pin[${name}]=1
 done <<< "${pins}"
+
+# A change of tests alone: no commit of the range was reverted, so
+# main's code here is HEAD's own tree, which the suite at HEAD builds
+# and runs, and every test added is a pin, which must do there what
+# it does in that suite. Until the change after 7 December 2026's
+# seventh that tree was built here a second time, some seven minutes
+# of each such landing, to say what the suite had said. So it isn't
+# built: nothing is judged, and the last line says so and why. It is
+# built as before wherever the build could say what the suite
+# doesn't, or the change is more than tests: a commit reverted, a
+# test that is no pin, anything said above to stand in a pin's way,
+# which leaves no pin a pin,
+# a file the range touches, read whole and whatever its kind, other
+# than as a test's alone, so that a change touching any line a node
+# runs is never passed here; a Rust file the range adds, which
+# nothing may name to be built; and an added line holding `#[ignore`
+# or a `#[cfg` other than `#[cfg(test)]`, under which a pin may
+# never run. What is no longer
+# said of a change passed here: that a pin in a file the build
+# already left out, or under an attribute that stood before, never
+# ran, and that tests of its name elsewhere disagree.
+if ((reverted == 0)) && [[ -n ${pins} && ${pins} == "${names}" ]]; then
+  whole=$(git rev-parse --verify "${head}^{tree}")
+  builds=""
+  if [[ ${main_code} != "${whole}" ]]; then
+    builds="the tree laid here isn't HEAD's own"
+  fi
+  if [[ -z ${builds} ]]; then
+    code=$(not_tests_alone "${base}" "${head}")
+    [[ -z ${code} ]] || builds="the change touches ${code}, which isn't a test's alone"
+  fi
+  if [[ -z ${builds} ]]; then
+    laid=$(git -c core.quotePath=false diff --no-renames --diff-filter=A --name-only \
+      "${base}" "${head}" -- '*.rs') || unlisted "${base}" "${head}"
+    laid=${laid%%$'\n'*}
+    [[ -z ${laid} ]] || builds="the change adds ${laid}, which nothing may name to be built"
+  fi
+  if [[ -z ${builds} ]]; then
+    shown=$(git diff "${own_patch[@]}" "${base}" "${head}" -- '*.rs') ||
+      unlisted "${base}" "${head}"
+    if grep -qE '^\+.*#!?\[[[:space:]]*(ignore|cfg)' <<< "${shown//'#[cfg(test)]'/}"; then
+      builds="the change adds an \`#[ignore\` or a \`#[cfg\`, under which a pin may never run"
+    fi
+  fi
+  if [[ -z ${builds} ]]; then
+    count=0
+    while read -r name; do
+      echo "pin, not run here: ${name}"
+      count=$((count + 1))
+    done <<< "${pins}"
+    plural=pins
+    ((count != 1)) || plural=pin
+    echo "Nothing judged: no commit of BASE..HEAD is other than a \`test\` commit, and the" \
+      "change, ${count} ${plural}, touches tests alone, so main's code here is HEAD's own tree," \
+      "which the suite at HEAD builds and runs; it isn't built here a second time."
+    exit 0
+  fi
+  echo "Every commit of BASE..HEAD is a \`test\` commit, so main's code here is HEAD's own" \
+    "tree; it is built here all the same, since ${builds}."
+fi
 
 # Every name as a filter, pins among them, so one run builds once; a
 # filter matches more than its own test, so only a result whose last
