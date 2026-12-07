@@ -4438,6 +4438,7 @@ def refused_in_its_thread(shell: Shell, key: str, shoot: Callable[[str], None]) 
     shut; the next key takes the why off; and the journal says the key went nowhere.
     """
     since = shell.mark()
+    waiting = shell.showing()["toldWaiting"]
     shell.send_key("ctrl-bracketright")
     shell.launcher_until(
         lambda shown: (
@@ -4452,6 +4453,12 @@ def refused_in_its_thread(shell: Shell, key: str, shoot: Callable[[str], None]) 
     assert (stayed["thread"] or {}).get("key") == key, f"a press refused left the thread: {stayed}"
     assert not refused["open"], "a press refused from a thread opened the launcher to say so"
     assert not refused["opening"], "a press refused from a thread began opening the launcher"
+    # Said here, it's kept for no opening of the launcher, which would say it a second time
+    # over whatever he opened it for.
+    assert refused["toldWaiting"] == waiting, (
+        f"a press refused from a thread left its why for the launcher's next opening: "
+        f"{refused['toldWaiting']} waiting there, where {waiting} waited before"
+    )
     # The why stands inside the card and ends before the keys begin, none drawn over.
     assert 0 < stayed["footEnds"] <= stayed["footKeysAt"], (
         f"the why ends at {stayed['footEnds']}, the keys begin at {stayed['footKeysAt']}"
