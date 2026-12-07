@@ -48,6 +48,8 @@
 //! [`discovery`]'s.
 
 mod build_said;
+#[cfg(test)]
+mod built;
 pub mod carried;
 mod declared_heard;
 pub mod dial;
@@ -15423,6 +15425,69 @@ mod tests {
             last_of("far"),
             Some(json!({"session": "far", "groups": ["#quest/z"], "worksOn": "z"})),
             "a session of another quest, as a stub"
+        );
+    }
+
+    // Home's node ran forty-two links on one thread with ninety-two
+    // sessions living (7 December 2026), and at every change to any
+    // session's presence each link judged every session again: what
+    // the other end reads of it, whether it wants it, what it holds.
+    // Half that thread went on the links' loops.
+    #[tokio::test(start_paused = true)]
+    async fn a_wake_judges_only_what_moved_however_many_links_and_sessions() {
+        const LINKS: usize = 40;
+        const SESSIONS: usize = 90;
+        let skiff = Memory::default();
+        let row = |n: usize, title: &str, at: &str| {
+            json!({"session": format!("cell{n:02}"), "addresses": [format!("CELL{n:02}")],
+                   "groups": [format!("#quest/q{n:02}")], "title": title, "worksOn": title,
+                   "state": "idle", "since": "2026-12-07T05:00:00Z", "at": at})
+        };
+        for n in 0..SESSIONS {
+            let cell = row(n, "a title", "2026-12-07T05:00:00Z");
+            skiff.start_here(&format!("cell{n:02}"), cell, true);
+        }
+        let mut ends = Vec::new();
+        for n in 0..LINKS {
+            let (end, far_reading, mut far_writing) = skiff_over(
+                skiff.clone(),
+                |connection| Connection {
+                    worker: true,
+                    ..connection
+                },
+                None,
+            );
+            says(&mut far_writing, &opening(&format!("room-{n:02}"))).await;
+            let mut lines = BufReader::new(far_reading).lines();
+            let last = format!("cell{:02}", SESSIONS - 1);
+            heard_until(&mut lines, |frame| presence_of(frame, &last)).await;
+            ends.push((end, lines, far_writing));
+        }
+        // One session's title moves, which each link sends once its
+        // pace allows; what each did until then is all one wake and
+        // the pass its pace brought.
+        tokio::time::advance(paced::PACE).await;
+        skiff.start_here(
+            "cell00",
+            row(0, "another title", "2026-12-07T05:00:00Z"),
+            true,
+        );
+        for (_, lines, _) in &mut ends {
+            heard_until(lines, |frame| presence_of(frame, "cell00")).await;
+        }
+        built::taken("judged");
+        // A session only ticks, which sends a worker nothing, and one
+        // begins, which every link says: two changes, and each link
+        // has passed both once it has said the second.
+        skiff.start_here("cell01", row(1, "a title", "2026-12-07T05:00:30Z"), true);
+        skiff.start_here("zed", json!({"session": "zed"}), true);
+        for (_, lines, _) in &mut ends {
+            heard_until(lines, |frame| presence_of(frame, "zed")).await;
+        }
+        let judged = built::taken("judged");
+        assert!(
+            judged <= 4 * LINKS,
+            "{LINKS} links judged {judged} sessions as two of {SESSIONS} moved"
         );
     }
 

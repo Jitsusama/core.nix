@@ -262,6 +262,8 @@ impl Pacing {
     /// What far ends read of `session`'s `body`: the read last judged
     /// while the body is the same one, else judged again.
     pub fn read(&mut self, session: &str, body: &Arc<Value>) -> Arc<Value> {
+        #[cfg(test)]
+        super::built::one("judged");
         match self.reads.get(session) {
             Some((last, read)) if Arc::ptr_eq(last, body) => Arc::clone(read),
             _ => {
