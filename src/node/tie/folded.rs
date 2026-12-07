@@ -86,3 +86,74 @@ impl Folded {
         fold
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+
+    /// What [`Folded::at`] is asked at `now`, by the counts `told` holds,
+    /// each fold counted in `folds` and run through `folding` first.
+    fn ask(folded: &Folded, told: &Cell<[u64; 2]>, now: i64, folding: impl FnOnce()) -> Arc<Fold> {
+        let who = Who::from([("KELP01".to_owned(), "KELP01".to_owned())]);
+        folded.at(
+            || told.get(),
+            (&who, now),
+            || {
+                folding();
+                BTreeMap::new()
+            },
+        )
+    }
+
+    // Keeping by a count rests on this: a node holds a change before it
+    // counts it, so a fold that read the count first may hold a change
+    // not yet counted, and never lacks one that was.
+    #[test]
+    fn a_change_counted_while_a_fold_is_made_is_folded_at_the_next_ask() {
+        let folded = Folded::default();
+        let told = Cell::new([7, 0]);
+        let folds = Cell::new(0);
+        let fold = || folds.set(folds.get() + 1);
+        ask(&folded, &told, 1_000, || {
+            fold();
+            // A message comes, and is counted, while this fold is made.
+            told.set([8, 0]);
+        });
+        ask(&folded, &told, 1_001, fold);
+        assert_eq!(
+            folds.get(),
+            2,
+            "a fold begun before a change was counted may lack it, so the next ask folds"
+        );
+        ask(&folded, &told, 1_002, fold);
+        assert_eq!(folds.get(), 2, "and what was folded at the count is kept");
+        told.set([8, 1]);
+        ask(&folded, &told, 1_003, fold);
+        assert_eq!(
+            folds.get(),
+            3,
+            "until a carry is noted, which no watch is told of"
+        );
+    }
+
+    #[test]
+    fn a_fold_is_kept_for_a_minute_after_it_and_never_before_it() {
+        let folded = Folded::default();
+        let told = Cell::new([7, 0]);
+        let folds = Cell::new(0);
+        let fold = || folds.set(folds.get() + 1);
+        ask(&folded, &told, 1_000, fold);
+        ask(&folded, &told, 999, fold);
+        assert_eq!(folds.get(), 2, "a clock stepped back folds anew");
+        ask(&folded, &told, 999 + KEPT - 1, fold);
+        assert_eq!(
+            folds.get(),
+            2,
+            "a fold stands through its minute's last moment"
+        );
+        ask(&folded, &told, 999 + KEPT, fold);
+        assert_eq!(folds.get(), 3, "and no longer");
+    }
+}
