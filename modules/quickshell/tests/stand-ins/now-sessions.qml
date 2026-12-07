@@ -1,8 +1,9 @@
 // pi's sessions, for the launcher's Now (tests/now-moment.qml): where an
 // item is done names its session, and For You lists the sessions wanting
 // Joel, those parked, and those to reopen, each as the case gives, the
-// last boot's and those apart, with the boot they're restored from, the
-// last boot's gone once put off, as the agents daemon then offers;
+// last boot's and those apart, with the boot they're restored from, a
+// put-off of the last boot's only counted, since the real one only asks
+// the agents daemon, which offers them until it has answered;
 // Go To says the session it went to, as it was handed it, and each steer
 // is kept as it was sent, and said put or not as the case sets (puts),
 // a node's answer given with it, a refusal where not put, and sent or
@@ -45,8 +46,6 @@ Singleton {
 
     function putOffLastBoot() {
         lastBootPutOff += 1;
-        lastBoot = [];
-        toReopen = apart;
     }
 
     function wantKnown(address) {

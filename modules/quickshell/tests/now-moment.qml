@@ -4196,11 +4196,14 @@ ShellRoot {
         expect("holding the last boot's alone, d reads its own Not Now",
             dReads() === '["Not Now undefined"]', dReads());
         // With one carried here too, Not Now puts the last boot's off as
-        // before, and now the row goes with them.
+        // before, and now the row goes with them: at once, while the
+        // daemon still offers them, and still once it has answered.
         holds(["s-boot"], [ferried("s-carried", "1")]);
         expect("holding one carried here with them, d reads Not Now still, with no way back",
             dReads() === '["Not Now undefined"]', dReads());
         clearIt();
+        steps.push(says());
+        holds([], [ferried("s-carried", "1")]);
         steps.push(says());
         // One that wasn't there is carried here: back, holding both.
         holds([], [ferried("s-carried", "1"), ferried("s-new", "2")]);
@@ -4243,8 +4246,8 @@ ShellRoot {
         const out = [false, 1, 1, "1", "1 to do", "Sign In"];
         // The last of each is how often the last boot's were put off: once
         // by each Not Now, never by Clear It or by u.
-        const wanted = [[there, 0], [out, 1], [there, 1], [there, 1], [out, 1], [there, 1],
-            [out, 1], [there, 1], [there, 2], [out, 3], [out, 3]]
+        const wanted = [[there, 0], [out, 1], [out, 1], [there, 1], [there, 1], [out, 1],
+            [there, 1], [out, 1], [there, 1], [there, 2], [out, 3], [out, 3]]
             .map(step => step[0].concat([step[1]]));
         expect("Sessions to Reopen taken out of For You with d is off every count, Agents' row "
             + "made or not, the last boot's put off by Not Now alone, back on a session that "
