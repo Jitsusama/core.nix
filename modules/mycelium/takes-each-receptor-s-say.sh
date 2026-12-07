@@ -59,6 +59,7 @@ while IFS=$'\t' read -r source state words; do
           failed=1
         fi
         ;;
+      *) ;;
     esac
   done
 done <"$table"
