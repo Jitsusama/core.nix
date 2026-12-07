@@ -20269,6 +20269,8 @@ mod tests {
     // beside to a machine that keeps which one made it.
     mod beside;
     pub(in crate::node) mod carried;
+    // And a carry a room's seat asks of itself.
+    mod carries_itself;
     // And the build a node says it runs.
     mod built;
     // Kept apart for the same reason: a node given a cordon file.

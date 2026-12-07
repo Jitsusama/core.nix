@@ -65,6 +65,12 @@ module of its `tests` that shares its helpers:
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
   other room dialled, let by that room's own end, and said back whole.
+- `carries_itself.rs`: a carry a room's seat asks of itself, of its
+  own node's worker socket. The seat the kernel names is told to carry
+  its work and end, kept as carried by itself, only to a room the
+  machine that made its own said was given its quest and only from a
+  hold its node started looser than strict, one such carry at a time,
+  and its cell is told by its node how one that failed ended.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of

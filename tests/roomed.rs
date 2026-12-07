@@ -103,6 +103,16 @@ fn answer(node: Node, line: &str) -> Option<String> {
         };
         return Some(said.to_owned());
     }
+    // A carry a seat asks of itself: that the node carries it on, or
+    // why it told no seat; one that breaks a line that is neither.
+    if line.starts_with(r#"{"CarryOwn":"#) && node != Node::Older {
+        let said = match node {
+            Node::Whole => r#"{"Ok":{"Carrying":{"quest":"QEST-20261106-KP0L6A","to":"tern"}}}"#,
+            Node::Alone => r#"{"Err":"this process runs in no hold here"}"#,
+            Node::Older | Node::Breaks => "{}",
+        };
+        return Some(said.to_owned());
+    }
     if node == Node::Older {
         return Some(OLDER.to_owned());
     }
@@ -628,6 +638,70 @@ fn a_session_with_no_node_socket_asks_its_run_of_the_worker_socket() {
         "the room and the command, and nothing else"
     );
     no_seats_run_asks_the_nodes_own_socket(home.path(), &worker, &asked);
+}
+
+// Until 7 December 2026 `mycelium carry --itself` asked only
+// the node's own socket and opened its state, which a room's session
+// has neither of, so no seat could ask to be carried to the room
+// beside. It asks the worker socket its node named to it, with the
+// quest, the room and why alone.
+#[test]
+fn a_session_with_no_node_socket_asks_its_own_carry_of_the_worker_socket() {
+    let quest = "QEST-20261106-KP0L6A";
+    let why = "skiff is short of memory";
+    let carry = ["carry", quest, "--to", "tern", "--itself", "--why", why];
+    let home = tempfile::tempdir().expect("a home");
+    let (worker, asked) = worker(home.path(), true);
+    let (ran, printed) = read(home.path(), &worker, &carry);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "its node carries it on: {said}");
+    assert_eq!(
+        taken(&asked),
+        [format!(
+            r#">{{"CarryOwn":{{"quest":"{quest}","to":"tern","why":"{why}"}}}}"#
+        )],
+        "asked of the worker socket, once, naming no session"
+    );
+    assert!(printed.contains("Carrying"), "it says so: {printed}");
+
+    for (node, refused) in [
+        (Node::Alone, "this process runs in no hold here"),
+        (
+            Node::Older,
+            "the node here was started before it took a seat's carry of itself through its \
+             worker socket: restart it on this build (not an ask of the worker socket",
+        ),
+        (Node::Breaks, "answered neither"),
+    ] {
+        let home = tempfile::tempdir().expect("a home");
+        let (worker, _) = worker_of(home.path(), node);
+        let (ran, printed) = read(home.path(), &worker, &carry);
+        let said = String::from_utf8_lossy(&ran.stderr);
+        assert!(
+            !ran.status.success() && said.contains(refused),
+            "it fails saying {refused:?}: {said}"
+        );
+        assert!(printed.is_empty(), "and prints nothing: {printed}");
+    }
+
+    // An orchestrator's carry, and one held in another realm or told
+    // none, ask the node's own as they did.
+    let ordered = ["carry", quest, "--to", "tern", "--why", why];
+    for ran in [
+        mycelium(home.path(), &worker, "work", &ordered),
+        mycelium(home.path(), &worker, "home", &carry),
+        told(home.path(), &worker, None, &carry),
+    ] {
+        assert!(
+            !ran.status.success(),
+            "no node's own socket is there: {ran:?}"
+        );
+    }
+    assert_eq!(
+        taken(&asked),
+        [""; 0],
+        "and the worker socket is asked none"
+    );
 }
 
 // Council 000034 (F10, F27): a run the node answered and that never

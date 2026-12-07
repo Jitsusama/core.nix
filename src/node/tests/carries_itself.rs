@@ -1,0 +1,360 @@
+//! A carry a room's seat asks of itself, of its own node's worker
+//! socket: the seat the kernel names is told to carry its work and
+//! end, kept as carried by itself, only to a room the machine that
+//! made its own said was given its quest, one such carry at a time,
+//! and its cell hears from its node how a carry that failed ended.
+
+use super::super::worker::tests::reads::client_of;
+use super::super::worker::tests::{presence, worker_within};
+use super::seated::{QUEST, declares_a_room, shares_of_a_room};
+use super::*;
+
+/// Why skiff's seat carries itself.
+const WHY: &str = "skiff is short of memory";
+
+/// Skiff as a room's node judges and answers, all it keeps in `dir`:
+/// its sessions run as an account of their own, it keeps kestrel as
+/// the machine that made it, which said tern was given [`QUEST`], and
+/// the one session in the hold this process runs below, which it
+/// started in the agent fence and whose pi shows that fence, says it
+/// works on that quest. It serves no quests' record, as a room's
+/// node is started serving none, so none gainsays it. Tern and heron
+/// each stand in its realm as a room like it, a worker by its link
+/// here, that says it takes carries and that a carried session
+/// starts there, as a room made to take them says.
+fn skiff_seated(dir: &Path, store: &Memory) -> Shared<Memory> {
+    let socket = dir.join("work.sock");
+    declares_a_room(&socket);
+    let within = worker_within(dir, Some(P4242));
+    let given = Given {
+        held: within.held,
+        processes: within.processes,
+        worker: within.worker,
+        serves: BTreeMap::new(),
+        ..given_beside(&socket, None, Some(shares_of_a_room(&socket, "tern")))
+    };
+    // As a node makes it, whatever this run's mask leaves a new folder.
+    fs::set_permissions(&given.held, fs::Permissions::from_mode(0o700))
+        .expect("the folder of holds is the node's alone");
+    let pi = P4242.cast_signed();
+    let mut seat = presence("01b2", "7WRKR1");
+    seat["owner"] = json!({"pid": P4242, "startTicks": started_at(pi)});
+    seat["fence"] = json!("fence");
+    store.start_here("01b2", seat, true);
+    pi_runs(&socket, pi, "PI_SANDBOX=fence\0");
+    holds_log(&socket, pi, "01b2");
+    let said = crate::declared::read(&socket.with_file_name("declared.json"));
+    let mut said = serde_json::to_value(said.expect("it declares")).expect("written");
+    said["starts_carried"] = json!(true);
+    said["takes_carries"] = json!(true);
+    for beside in ["tern", "heron"] {
+        let room = facts::Machine {
+            declared: Some(serde_json::from_value(said.clone()).expect("read again")),
+            ..facts::measure(beside, &facts::Sources::nowhere())
+        };
+        store.put_machine(&room).expect("what it said is kept");
+        store.mark_worker(beside, true);
+    }
+    let membership = Realm {
+        name: "work".to_owned(),
+        machine: "skiff".to_owned(),
+    };
+    let (to_dial, _) = mpsc::unbounded_channel();
+    let (mut room, _) = Shared::of(store.clone(), (membership.hello(), socket), given, to_dial);
+    room.starts_apart = true;
+    hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Fence).expect("said fenced");
+    room.read_sessions();
+    room
+}
+
+/// What skiff's seat is answered `asked`, the first ask of a
+/// connection of its own to `room`'s worker socket.
+async fn asks(room: &Shared<Memory>, asked: Value) -> Value {
+    let room = room.clone();
+    tokio::task::spawn_blocking(move || client_of(&room).ask(&asked))
+        .await
+        .expect("the seat asks")
+}
+
+/// The carry of itself skiff's seat asks, to the room `to`.
+fn carry_to(to: &str) -> Value {
+    json!({"CarryOwn": {"quest": QUEST, "to": to, "why": WHY}})
+}
+
+/// Each steer in the inbox of skiff's seat, all `dir` holds of them.
+fn told_its_seat(dir: &Path) -> Vec<Value> {
+    let Ok(inbox) = fs::read_dir(dir.join("steer").join("7WRKR1")) else {
+        return Vec::new();
+    };
+    inbox
+        .filter_map(|one| fs::read(one.ok()?.path()).ok())
+        .map(|steer| serde_json::from_slice(&steer).expect("a steer is JSON"))
+        .collect()
+}
+
+/// Each finding skiff's node said, as the store holds them.
+fn found(store: &Memory) -> Vec<Message> {
+    store
+        .message_ids(0)
+        .iter()
+        .filter_map(|id| store.message(id))
+        .filter_map(|body| mesh::message(&body))
+        .collect()
+}
+
+// Until 7 December 2026 a seat on a room could ask its
+// node for a run and a lane on the room beside it, and not to be
+// carried there itself: `mycelium carry --itself` asks the node's own
+// socket and opens its state, and a room's session has neither. It
+// asks its own node's worker socket, and the node tells it to carry
+// its work and end as it tells a session at home.
+#[tokio::test]
+async fn a_rooms_seat_asks_its_own_node_to_carry_it_to_the_room_beside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store);
+    let before = crate::lines::said().len();
+    let said = asks(&room, carry_to("tern")).await;
+    assert_eq!(
+        said,
+        json!({"Ok": {"Carrying": {"quest": QUEST, "to": "tern"}}}),
+        "its node carries it on, for the quest it holds it in"
+    );
+    let told = told_its_seat(dir.path());
+    let [steer] = told.as_slice() else {
+        panic!("its seat is told once: {told:?}");
+    };
+    assert_eq!(
+        (
+            &steer["act"],
+            &steer["to"],
+            &steer["why"],
+            &steer["by"],
+            &steer["from"]
+        ),
+        (
+            &json!("ordered-carry"),
+            &json!("tern"),
+            &json!(WHY),
+            &json!("7WRKR1"),
+            &json!("7WRKR1")
+        ),
+        "told as a carry ordered by itself, whatever it said of who asks: {steer}"
+    );
+    let kept = fs::read_to_string(dir.path().join("carries.jsonl")).expect("the carry is kept");
+    let line: Value = serde_json::from_str(kept.trim_end()).expect("one JSON line");
+    assert_eq!(
+        (
+            &line["by"],
+            &line["asker"],
+            &line["itself"],
+            &line["quest"],
+            &line["from"],
+            &line["to"]
+        ),
+        (
+            &json!("7WRKR1"),
+            &json!("01b2"),
+            &json!(true),
+            &json!(QUEST),
+            &json!("skiff"),
+            &json!("tern")
+        ),
+        "kept as carried by itself, the session the kernel named: {line}"
+    );
+    let asked = format!("7WRKR1 in 5e551011 asks its own carry to tern for {QUEST}");
+    assert!(
+        crate::lines::said()[before..].contains(&asked),
+        "and its node's log says who asked, where to and for which quest"
+    );
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+// A seat's start on the room beside is let by that room's own end, on
+// the word of the machine that made it. A carry that room would
+// refuse is refused here, before the seat is told and ends: it would
+// have ended on skiff and started nowhere.
+#[tokio::test]
+async fn a_seat_is_carried_only_where_its_rooms_maker_gave_the_room_beside_its_quest() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store);
+    let ask = |quest: &str, to: &str, why: &str| {
+        asks(
+            &room,
+            json!({"CarryOwn": {"quest": quest, "to": to, "why": why}}),
+        )
+    };
+    let other = "QEST-20261115-HARBOR";
+    let long = "y".repeat(1025);
+    for (quest, to, why, refused) in [
+        // Heron is a room in reach that kestrel gave another quest.
+        (QUEST, "heron", WHY, "that \"heron\" was given"),
+        // Kestrel made skiff, and is its home and no room beside it.
+        (QUEST, "kestrel", WHY, "that \"kestrel\" was given"),
+        (QUEST, "skiff", WHY, "that \"skiff\" was given"),
+        (QUEST, "../tern", WHY, "was given"),
+        (other, "tern", WHY, "a quest this node doesn't hold it in"),
+        (QUEST, "tern", " ", "says why in a line of 1024 bytes"),
+        (
+            QUEST,
+            "tern",
+            "one\ntwo",
+            "says why in a line of 1024 bytes",
+        ),
+        (QUEST, "tern", &long, "says why in a line of 1024 bytes"),
+    ] {
+        let said = ask(quest, to, why).await;
+        assert!(
+            said["Err"].as_str().is_some_and(|it| it.contains(refused)),
+            "{quest} to {to:?} for {} bytes is refused saying {refused:?}: {said}",
+            why.len()
+        );
+    }
+    // Nothing a session adds names another session, a fence or a folder.
+    let mut named = carry_to("tern");
+    named["CarryOwn"]["session"] = json!("02f9");
+    let said = asks(&room, named).await;
+    assert!(
+        (said["Err"].as_str()).is_some_and(|it| it.contains("unknown field `session`")),
+        "an ask that says more is none: {said}"
+    );
+    // And it opens a connection, so nothing held through one asks it.
+    let seated = room.clone();
+    let said = tokio::task::spawn_blocking(move || {
+        let mut seat = client_of(&seated);
+        // Another's, as the node keeps the seat's own as a session here.
+        let present = seat.ask(&json!({"Presence": {"presence": presence("02c3", "8WRKR2")}}));
+        assert_eq!(present, json!({"Ok": "Present"}));
+        seat.ask(&carry_to("tern"))
+    })
+    .await
+    .expect("the seat asks");
+    assert_eq!(
+        said,
+        json!({"Err": "a seat's carry of itself opens a connection"}),
+        "asked after a presence, it is refused"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        [json!(null); 0],
+        "no seat is told"
+    );
+    assert!(
+        !dir.path().join("carries.jsonl").exists(),
+        "and no carry is kept"
+    );
+}
+
+// Only a room's seat asks one of the worker socket: a hold its node
+// says it started looser than strict, on a machine that keeps which
+// one made it. A strict hold is told nothing of the rooms here.
+#[tokio::test]
+async fn a_strict_hold_or_a_machine_nothing_made_asks_no_carry_of_itself() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store);
+    let made_by = dir.path().join("places").join("state").join("made-by");
+    fs::remove_file(&made_by).expect("skiff keeps no maker");
+    let said = asks(&room, carry_to("tern")).await;
+    assert_eq!(
+        said,
+        json!({"Err": "skiff keeps no machine as having made it, so it is no room and none \
+                       stands beside it: 5e551011's seat asks no carry of itself here"}),
+        "a machine nothing made is no room"
+    );
+    fs::write(&made_by, "kestrel").expect("kestrel made it again");
+    hold::say_fenced(&room.held, "5e551011", crate::declared::Kind::Strict).expect("said strict");
+    let said = asks(&room, carry_to("heron")).await;
+    assert_eq!(
+        said,
+        json!({"Err": "this node says 5e551011 runs strictly fenced, so 5e551011's seat asks \
+                       no carry of itself here: only a hold its node says it started looser \
+                       than strict asks one of the worker socket"}),
+        "a strict hold asks none, and is told nothing of heron"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        [json!(null); 0],
+        "no seat is told"
+    );
+}
+
+// A seat that asks again and again would have its node carry on a
+// carry for each ask, each waiting out the seat's end on a thread of
+// its own. Its node carries on one at a time for a hold, tells its
+// cell how that one ended, and tells its seat no other that minute.
+#[tokio::test]
+async fn a_seats_node_carries_on_one_carry_of_it_at_a_time_and_says_how_it_ended() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store);
+    let said = asks(&room, carry_to("tern")).await;
+    assert!(said.get("Ok").is_some(), "its node carries it on: {said}");
+    let again = asks(&room, carry_to("tern")).await;
+    assert_eq!(
+        again,
+        json!({"Err": "this node still carries on the carry 5e551011's seat asked of itself \
+                       before, so it asks no other until that one ends"}),
+        "while that one goes on, it asks no other"
+    );
+    assert_eq!(told_its_seat(dir.path()).len(), 1, "and is told once");
+
+    // Its session refuses, as the harness writes it: whole, beside
+    // its name, and renamed into place.
+    let host = rustix::system::uname()
+        .nodename()
+        .to_string_lossy()
+        .into_owned();
+    let scratch = dir.path().join("places").join("scratch");
+    let handover = through::handover(&scratch, QUEST, &host);
+    fs::create_dir_all(&handover).expect("its handover");
+    let refusal = json!({"session": "01b2", "why": "it holds a lease",
+                         "at": jiff::Timestamp::now().to_string()});
+    let written = handover.join("01b2.refused.json.new");
+    fs::write(&written, refusal.to_string()).expect("its refusal");
+    fs::rename(&written, handover.join("01b2.refused.json")).expect("put in place");
+    tokio::time::timeout(PATIENCE, async {
+        while found(&store).is_empty() {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
+    })
+    .await
+    .expect("its cell is told in time");
+    let told = found(&store);
+    let [told] = told.as_slice() else {
+        panic!("one finding: {told:?}");
+    };
+    assert_eq!(
+        (&told.groups, told.intent),
+        (
+            &vec![Group::new("peer.7wrkr1").expect("a valid group")],
+            Some(Intent::Finding)
+        ),
+        "a finding to the seat's cell, which asked it: {told:?}"
+    );
+    assert!(
+        told.text
+            .contains("7WRKR1 refused its carry: it holds a lease"),
+        "saying why it went nowhere: {}",
+        told.text
+    );
+    // The carry ended, and its seat is told no other within the minute.
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    tokio::time::timeout(PATIENCE, async {
+        loop {
+            let next = asks(&room, carry_to("tern")).await;
+            let why = next["Err"].as_str().expect("refused in a line");
+            if why.contains("told 5e551011's seat to carry itself less than a minute ago") {
+                break;
+            }
+            assert!(why.contains("still carries on"), "refused as paced: {why}");
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    })
+    .await
+    .expect("its node let the carry go once it had told its cell");
+    assert_eq!(told_its_seat(dir.path()).len(), 1, "told once in all");
+}

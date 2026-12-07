@@ -11,7 +11,7 @@ use super::super::worker::tests::{Client as Seat, presence, worker_within};
 use super::*;
 
 /// The quest skiff's seat works on, as its presence says.
-const QUEST: &str = "QEST-20261106-KP0L6A";
+pub(super) const QUEST: &str = "QEST-20261106-KP0L6A";
 
 /// How many bytes tern's node says of each run it is handed: far more
 /// than the link's window and every channel's backlog hold.
@@ -23,7 +23,7 @@ const PIECE: usize = 1 << 16;
 /// Declares, beside `socket`, a room as its image does: paid for,
 /// cutting a tree for a start's zone, with an agent fence beside the
 /// strict one that opens no forge and no secret.
-fn declares_a_room(socket: &Path) {
+pub(super) fn declares_a_room(socket: &Path) {
     declares_runs(socket, true);
     let declared = socket.with_file_name("declared.json");
     declares_agent_fence(&declared, |_| {});
@@ -38,7 +38,7 @@ fn declares_a_room(socket: &Path) {
 
 /// Where the room at `socket` keeps what it shares, kestrel kept as
 /// the machine that made it, which said `beside` was given [`QUEST`].
-fn shares_of_a_room(socket: &Path, beside: &str) -> Places {
+pub(super) fn shares_of_a_room(socket: &Path, beside: &str) -> Places {
     let folder = socket.with_file_name("places");
     let state = folder.join("state");
     let mark = state.join("siblings").join(beside).join(QUEST);
