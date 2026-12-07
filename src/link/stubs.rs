@@ -232,6 +232,27 @@ pub struct Linked {
     /// Whether the log was told that some it said were dropped, so it
     /// is said once for as long as the link stands.
     pub dropped: bool,
+    /// The other end's machine as this end last wrote it to the store,
+    /// without the machines it links ([`unlinked`]).
+    pub kept: Option<Box<Machine>>,
+}
+
+/// `said` without the machines it says it links. An end says its
+/// machine again, as it last said it, each time those move, and one
+/// that is the last written but for them is not written again, so
+/// the record shows them as of its last write, a keep old at most.
+/// That serves the two that read them there: the node judges a line
+/// that reached nobody a minute after it was kept, by whether the
+/// worker it was said on linked its reader's machine, and a view
+/// counts the rooms that link another. The stubs told on a link are
+/// chosen of what that link heard, never of the record. At home,
+/// where every room's link is heard on one thread, rooms' records
+/// were written every two seconds, each a whole file told to every
+/// watcher of the store, where a keep says a machine once a minute.
+pub fn unlinked(said: &Machine) -> Box<Machine> {
+    let mut bare = Box::new(said.clone());
+    bare.links.clear();
+    bare
 }
 
 impl Linked {

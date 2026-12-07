@@ -9847,7 +9847,14 @@ impl<S: Store> End<S> {
             .declared
             .as_ref()
             .and_then(|declared| declared.leaves_at);
-        self.kept(&said.name, self.store.put_machine(&said));
+        // Written only where it says more than the last written did
+        // ([`stubs::unlinked`]); one the store refused is put again.
+        let bare = stubs::unlinked(&said);
+        if self.linked.kept.as_ref() != Some(&bare) {
+            let put = self.store.put_machine(&said);
+            self.linked.kept = put.is_ok().then_some(bare);
+            self.kept(&said.name, put);
+        }
         relinked
     }
 
@@ -29990,6 +29997,73 @@ mod tests {
                     .is_none_or(|declared| !declared.has_left(jiff::Timestamp::now()))
         });
         assert!(!staying, "tern is no longer among the machines");
+    }
+
+    // At home on 7 December rooms' records were written every two
+    // seconds, each on the one thread every link there is heard on,
+    // where a room's keep says its machine once a minute: an end
+    // says its machine again, as it last said it, each time the
+    // machines it links itself move. Those who read them of the
+    // record judge by the minute, which the next keep's write is
+    // within.
+    #[tokio::test]
+    async fn a_machine_said_again_with_only_its_links_moved_is_not_kept_again() {
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) =
+            skiff_over(skiff.clone(), |connection| connection, None);
+        let tern = tern_undeclared();
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                Frame::Machine(Box::new(tern.clone())),
+            ],
+        )
+        .await;
+        let kept = |store: &Memory| {
+            store
+                .machines()
+                .into_iter()
+                .find(|machine| machine.name == "tern")
+        };
+        until(&skiff, |store| kept(store).is_some()).await;
+        let mut changes = skiff.changes().expect("a memory store tells its changes");
+        // Said again as it was, then with the machines it links moved,
+        // and only then measured anew, which the record's readers read.
+        let mut relinked = tern.clone();
+        relinked.links = vec!["wren".to_owned()];
+        let mut measured = relinked.clone();
+        measured.measured_at = "2026-12-07T09:00:00Z".to_owned();
+        // A share said between has each heard in its turn: of machines
+        // waiting together only the newest is taken.
+        let share = || {
+            Frame::Share(Say::Want {
+                quest: "QEST-20261126-SKIFF1".to_owned(),
+                file: "one".to_owned(),
+                at: None,
+            })
+        };
+        let [again, relinked, anew] =
+            [tern.clone(), relinked, measured.clone()].map(|said| Frame::Machine(Box::new(said)));
+        says(&mut far_writing, &[again, share(), relinked, share(), anew]).await;
+        until(&skiff, |store| {
+            kept(store).is_some_and(|tern| tern.measured_at == measured.measured_at)
+        })
+        .await;
+        let mut written = 0;
+        while let Ok(change) = changes.changes.try_recv() {
+            written += u32::from(change == Change::Machine("tern".to_owned()));
+        }
+        assert_eq!(written, 1, "only the one that said more was written");
+        assert_eq!(
+            kept(&skiff).map(|tern| tern.links),
+            Some(measured.links),
+            "and with it the machines it links, as it then said them"
+        );
     }
 
     /// A leaving the node let go of as it made a machine of that name
