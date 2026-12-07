@@ -13,6 +13,10 @@
 # folder the caller shares with other trees is never the one main's
 # code is built into.
 #
+# Long because each way a pin's commit could carry code, and each way
+# a file of Rust misleads a reader of its lines, is a branch of its
+# own here.
+#
 #   red-first-test.sh RED_FIRST
 set -euo pipefail
 
@@ -115,6 +119,13 @@ quoted=$(printf 'src/\303\274nit.rs')
 printf '%s\n' 'fn a() {}' 'fn b() {}' 'fn c() {}' 'fn d() {}' 'fn code() {}' '#[cfg(test)]' \
   'mod tests {' '    use super::*;' '}' > "${globbed}"
 cp src/unit.rs "${quoted}"
+# A folder of code whose stand-in is built for tests alone, as its
+# parent declares it at the margin straight under `#[cfg(test)]`,
+# beside a file of code declared bare.
+mkdir src/link
+printf '%s\n' '#[cfg(test)]' 'mod stand_in;' 'mod real;' > src/link/mod.rs
+echo 'pub fn fake() {}' > src/link/stand_in.rs
+echo 'pub fn real() {}' > src/link/real.rs
 mkdir scripts
 echo ': cases' > scripts/cases-test.sh
 git add src scripts
@@ -718,5 +729,78 @@ add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 1 main carried-unscoped "prove nothing of HEAD's change: plain" \
   "a pin beside a test commit of no scope that touches code is judged as any test"
+
+# What the change after that one leaves as it was, each as main's
+# check already had it. The raw string of src/node/mod.rs as it
+# opens there, on a script's first line:
+git checkout -q -b raw-shebang main
+printf '%s\n' 'fn code() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    const SCRIPT: &str = r#"#!/bin/sh' 'say() {' '  echo held' '}' 'say' '"#;' \
+  '    #[test]' '    fn plain() {}' '}' > src/raw.rs
+commit 'test(raw): pin that the raw one is plain'
+expect 0 main raw-shebang "0 red first, 1 pin that passed before." \
+  "a pin after a raw string that opens on a script's first line is a pin"
+# A raw string of no `#` ends at its first quote, a `\` before it or
+# not, and so does one of bytes:
+git checkout -q -b raw-bare main
+unit '    use super::*;' '    const PATH: &str = r"say\";' '    const BYTES: &[u8] = br"say\";' \
+  '    #[test]' '    fn plain() {}'
+commit 'test(unit): pin that the unit is plain'
+expect 0 main raw-bare "0 red first, 1 pin that passed before." \
+  "a pin after raw strings of no mark that end in a backslash is a pin"
+# A quote as a character, a lifetime and an apostrophe in a comment
+# open no string:
+git checkout -q -b quotes main
+unit '    use super::*;' "    const QUOTE: char = '\"';" "    const TICK: char = '\\'';" \
+  "    const BRACE: u8 = b'{';" "    fn held<'a>(word: &'a str) -> &'a str { word }" \
+  "    // it's a \"word" '    #[test]' '    fn plain() {}'
+commit 'test(unit): pin that the unit is plain'
+expect 0 main quotes "0 red first, 1 pin that passed before." \
+  "a pin after quotes that open no string is a pin"
+# An attribute a later commit puts under a pin's `#[test]`, where
+# this tree keeps `#[should_panic]`, is the pin rewritten:
+git checkout -q -b pin-panics-below main
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[test]' '#[should_panic]' 'fn plain() {}' > src/tests.rs
+commit 'test(src): it should panic'
+expect 1 main pin-panics-below "isn't as that commit left it" \
+  "a pin a later commit put an attribute under its test attribute is seen rewritten"
+# A file of code beside a stand-in, declared bare under it, is code:
+git checkout -q -b real-touched main
+echo 'pub fn real() { let _ = 1; }' > src/link/real.rs
+commit 'test(link): the real one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main real-touched "which isn't a test's alone, so every pin is judged" \
+  "a test commit that touches code declared under a stand-in's line sets every pin aside"
+# As is the file that declares a stand-in, in the commit that has it
+# declare one more:
+git checkout -q -b declared-now main
+printf '%s\n' '#[cfg(test)]' 'mod stand_in;' '#[cfg(test)]' 'mod fresh;' 'mod real;' \
+  > src/link/mod.rs
+echo 'pub fn fresh() {}' > src/link/fresh.rs
+commit 'test(link): a fresh stand-in'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main declared-now "which isn't a test's alone, so every pin is judged" \
+  "a test commit that declares a stand-in touches the code that declares it"
+# A file no build reads, in a test commit, carries nothing a pin
+# could pass by:
+git checkout -q -b readme-beside main
+echo 'words' > README.md
+commit 'test(src): say how the tests are run'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main readme-beside "0 red first, 1 pin that passed before." \
+  "a file no build reads, in a test commit, leaves a pin a pin"
+# A line of code over the blank line above a file's first tests
+# module is no part of the module:
+git checkout -q -b bare-blank-and-code main
+printf '%s\n' 'fn bare() {}' 'fn more() {}' '' '#[cfg(test)]' 'mod tests {' '    #[test]' \
+  '    fn plain() {}' '}' > src/bare.rs
+commit 'test(bare): pin that the bare one is plain'
+expect 1 main bare-blank-and-code "says it pins, but touches src/bare.rs" \
+  "a pin commit that adds code over the blank line above a first tests module is judged"
 
 exit "${failed}"
