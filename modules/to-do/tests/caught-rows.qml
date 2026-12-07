@@ -1,4 +1,4 @@
-// What For You's rows of what the receptors caught work out of the to-do
+// What the launcher's rows of what the receptors caught work out of the to-do
 // daemon's `caught` records (Caught.js): each change once however many
 // sources caught it, however it's spelt, the longest waiting first, a
 // call and anything that isn't a change left out, the page Return opens,
@@ -66,7 +66,7 @@ QtObject {
             [spelt.length, spelt[0].key, Caught.named(spelt[0]), spelt[0].reasons],
             [1, "jsama/tern#12", "Jsama/Tern#12", ["review", "slack-link"]]);
 
-        // For You orders them by how long each has waited; alike in time,
+        // They're ordered by how long each has waited; alike in time,
         // they keep one order however they're told.
         expect("the longest waiting first, and those alike by name",
             [[record({ repo: "a/new", since: "2026-12-06T00:00:00Z" }),

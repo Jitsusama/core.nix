@@ -1,11 +1,13 @@
 pragma ComponentBehavior: Bound
-// Drives For You's rows of what the receptors caught
+// Drives the rows of what the receptors caught
 // (modules/to-do/Caught.qml) through Quickshell itself, over a stand-in for
 // the to-do daemon serving its `caught` records, with the launcher shut and
 // niri stood in. A review asked is one row, worded and drawn from its
 // repository, number and reason, and a call none; Return shuts the launcher
-// and opens the change's page through xdg-open. A change only linked in
-// Slack is named as linked, not as asked. Shut, as the bar's For You count reads them, a line
+// and opens the change's page through xdg-open. It's a row typing finds,
+// "reviews" among its words, and For You is given none of them, however
+// many are caught and however each was, so its count counts none. A change
+// only linked in Slack is named as linked, not as asked. Shut, a line
 // that changes no record makes no row, a change caught anew makes its own
 // row alone, and a change's cell named makes that row alone again. A review
 // asked on another host, of the same name as GitHub's and alike in every
@@ -16,6 +18,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "launcher" as Launcher
+import "launcher/ForYou.js" as ForYou
+import "Fuzzy.js" as Fuzzy
 import "Watch.js" as Watch
 import "Expect.js" as Expect
 
@@ -107,7 +111,18 @@ ShellRoot {
     }
 
     function rows() {
-        return theCaught.forYou.map(one => one.row);
+        return theCaught.things;
+    }
+    // What For You is given of them, to do or done, as its count reads it
+    // (ForYou.js's given); qmllint holds that the source has no `forYou`.
+    function givenForYou() {
+        const given = ForYou.given([theCaught], Date.now(), "");
+        return [given.waiting.length, given.done.length];
+    }
+    // Whether typing `typed` finds a row, by its name or its words, as the
+    // launcher's search asks a row (Fuzzy.js).
+    function finds(row, typed) {
+        return Fuzzy.match(row.keywords ?? row.prepared, typed).score >= 0;
     }
     function made() {
         return theCaught.tally.rows - root.counted;
@@ -156,8 +171,14 @@ ShellRoot {
             ["Review jsama/tern#12"]);
         Expect.same("it says how it was caught and that no cell has it", row.side,
             "asked of you \u00b7 no cell has this");
-        Expect.same("it's For You's, a thing to do", [row.forYou, theCaught.forYou[0].thing.kind],
-            [{ kind: "do", source: "caught" }, "todo"]);
+        Expect.same("For You is given none of it, to do or done",
+            [givenForYou(), row.forYou === undefined], [[0, 0], true]);
+        Expect.same("typing finds it, by reviews, its name's words, and nothing unlike them",
+            ["reviews", "review tern", "jsama", "pull requests", "weather"]
+                .map(typed => finds(row, typed)),
+            [true, true, true, true, false]);
+        Expect.same("it says what it is beside the field, and is keyed as its own",
+            [row.what, row.key], ["change", "caught:jsama/tern#12"]);
         Expect.same("it shuts the launcher before it opens",
             [row.later, row.stays === true], [true, false]);
         const drawer = row.drawer();
@@ -232,6 +253,8 @@ ShellRoot {
         Expect.expect("each keyed by itself", rows()[1].key !== rows()[2].key, "one key");
         Expect.expect("GitHub's row kept", rows()[2] === root.before[1], "made anew");
         Expect.same("one row made for one change caught elsewhere", made(), 1);
+        Expect.same("and For You is still given none, three caught three ways",
+            [givenForYou(), rows().every(one => finds(one, "reviews"))], [[0, 0], true]);
         rows()[1].run();
         rows()[2].run();
         Expect.same("each opens its own page", Niri.spawned.slice(-2),

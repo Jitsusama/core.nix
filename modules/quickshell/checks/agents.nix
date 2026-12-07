@@ -154,9 +154,10 @@
       touch $out
     '';
 
-  # For You's rows of what the receptors caught (../../to-do/Caught.qml), over
+  # The rows of what the receptors caught (../../to-do/Caught.qml), over
   # a stand-in for the to-do daemon's caught records with the launcher shut:
-  # a review is one row, drawn from what it names, its Return opening its page,
+  # a review is one row typing finds, For You given none, drawn from what it
+  # names, its Return opening its page,
   # and a line that changes nothing makes no row, while one change caught or
   # changed makes its row alone, and a review asked on another host is a row
   # of its own beside GitHub's of its name, opening at its own place
