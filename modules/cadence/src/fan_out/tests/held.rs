@@ -43,6 +43,43 @@ fn a_run_whose_state_went_unread_holds_the_spell_of_three_waiting() {
     );
 }
 
+// Which third row holds the spell of three with two that wait: one
+// that may be an ask under the lead, and no stray line, no session
+// outside the lead's, and no ask a day old.
+#[test]
+fn only_a_row_that_may_be_an_ask_under_the_lead_holds_the_spell_of_three() {
+    let scene = Scene::new();
+    let waits = |tag: &str, asker: &str| ask(tag, asker, "waiting", 700, "-");
+    let with = |third: String| asked(&[waits("a", "WORK01"), waits("b", "WORK02"), third]);
+    let read_with = |third: String| {
+        let mut state = State::default();
+        let said = runs::lines(&scene.look(NOW), &with(waits("c", "WORK04")), &mut state);
+        let blind = runs::lines(&scene.look(NOW + 600), &with(third), &mut state);
+        (said.len(), blind.len(), state.runs_waited.is_some())
+    };
+    for (third, held, what) in [
+        (
+            ask("c", "WORK04", "", 700, "-"),
+            true,
+            "its state left empty",
+        ),
+        (
+            ask("c", "WORK04", "queued", 700, "-"),
+            true,
+            "a state unknown",
+        ),
+        (ask("c", "OUTSID", "-", 700, "-"), false, "an asker outside"),
+        (ask("c", "-", "-", 700, "-"), false, "no asker and no state"),
+        (ask("c", "WORK04", "-", 90_000, "-"), false, "a day gone by"),
+    ] {
+        assert_eq!(
+            read_with(third),
+            (3, 0, held),
+            "a third row with {what} held the spell of three, or didn't, wrongly"
+        );
+    }
+}
+
 // A hold kept as words, as nothing, or as a time a day ahead, which a
 // clock set back leaves: each counts from this read and lasts a day
 // from it, not for as long as the clock had been ahead.
@@ -103,9 +140,48 @@ fn a_run_row_naming_no_ask_holds_what_was_said_a_day_and_no_longer() {
         state.runs
     );
     let anew = runs::lines(&scene.look(from + 86_460), &road, &mut state);
+    assert_eq!(
+        told(&anew),
+        ["HUBAAA"],
+        "an ask let go wasn't said anew once named: {anew:?}"
+    );
+    let forgotten = runs::lines(&scene.look(from + 2 * 86_400), &road, &mut state);
     assert!(
-        told(&anew) == ["HUBAAA"] && state.runs_nameless.is_none(),
-        "an ask let go wasn't said anew once named, or the hold outlived its rows: {anew:?}"
+        forgotten.is_empty() && state.runs_unnamed.is_empty(),
+        "a row's words unfound for a day were kept, or the ask was said twice: {:?}",
+        state.runs_unnamed
+    );
+}
+
+// The day is each row's own: one that never names its ask uses up its
+// own, and a row that goes nameless after it still holds what was
+// said, where one day for the whole table would let it go.
+#[test]
+fn a_run_row_long_nameless_leaves_the_day_of_one_that_goes_nameless_after_it() {
+    let scene = Scene::new();
+    let stray = ask("stray", "WORK02", "waiting", 700, "-").replace("ask-000001-stray", "-");
+    let named = ask("make", "WORK01", "waiting", 700, "-");
+    let mut state = State::default();
+    let only = asked(std::slice::from_ref(&stray));
+    let alone = runs::lines(&scene.look(NOW), &only, &mut state);
+    let both = asked(&[stray.clone(), named.clone()]);
+    let first = runs::lines(&scene.look(NOW + UNPROVEN), &both, &mut state);
+    assert!(
+        alone.is_empty() && told(&first) == ["HUBAAA"],
+        "the stray row was said, or the named ask wasn't: {alone:?} {first:?}"
+    );
+    let blink = asked(&[stray, named.replace("ask-000001-make", "-")]);
+    let held = runs::lines(&scene.look(NOW + UNPROVEN + 600), &blink, &mut state);
+    assert!(
+        held.is_empty() && state.runs.len() == 1,
+        "a row a day nameless used up the day of one nameless after it: {:?}",
+        state.runs
+    );
+    let back = runs::lines(&scene.look(NOW + UNPROVEN + 1200), &both, &mut state);
+    assert_eq!(
+        back,
+        Vec::new(),
+        "an ask held through its row's blink was said again"
     );
 }
 
@@ -136,9 +212,42 @@ fn a_request_row_naming_no_change_holds_what_was_said_a_day_and_no_longer() {
         state.merges
     );
     let anew = merges::lines(&scene.look(from + 86_460), &queue, &hubs, &mut state);
+    let later = merges::lines(&scene.look(from + 2 * 86_400), &queue, &hubs, &mut state);
     assert!(
-        told(&anew) == ["HUBAAA"] && state.merges_nameless.is_none(),
-        "a request let go wasn't said anew once named, or the hold outlived its rows: {anew:?}"
+        told(&anew) == ["HUBAAA"] && later.is_empty() && state.merges_unnamed.is_empty(),
+        "a request let go wasn't said anew once named, or its row's words were kept: {anew:?} \
+         {:?}",
+        state.merges_unnamed
+    );
+}
+
+// The same of the requests' table, whose rows are known by their
+// branch, when they were asked and the head they were asked at.
+#[test]
+fn a_request_row_long_nameless_leaves_the_day_of_one_nameless_after_it() {
+    let scene = Scene::new();
+    let hubs = hubbed(&["231"]);
+    let (stray, named) = (standing("77", 2500, "0"), standing("231", 2500, "0"));
+    let stray = stray.replacen("77", "-", 1);
+    let queue = rows(&[stray.clone(), named.clone()]);
+    let mut state = State::default();
+    let alone = merges::lines(&scene.look(NOW), &rows(&[stray.clone()]), &hubs, &mut state);
+    let first = merges::lines(&scene.look(NOW + UNPROVEN), &queue, &hubs, &mut state);
+    assert!(
+        alone.is_empty() && told(&first) == ["HUBAAA"],
+        "the stray row was said, or the named request wasn't: {alone:?} {first:?}"
+    );
+    let blink = rows(&[stray, named.replacen("231", "-", 1)]);
+    let held = merges::lines(&scene.look(NOW + UNPROVEN + 600), &blink, &hubs, &mut state);
+    let back = merges::lines(
+        &scene.look(NOW + UNPROVEN + 1200),
+        &queue,
+        &hubs,
+        &mut state,
+    );
+    assert!(
+        held.is_empty() && back.is_empty() && state.merges.len() == 1,
+        "a row a day nameless used up the day of one nameless after it: {held:?} {back:?}"
     );
 }
 

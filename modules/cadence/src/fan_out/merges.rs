@@ -22,8 +22,8 @@
 //! stays said where it was, and one that may have stood long keeps
 //! the queue's spell from ending, alone for a day and no longer. A
 //! row that names no change may be any request said, and holds them
-//! all for a day and no longer too. Such rows are counted on the run's
-//! own line ([`unjudged_of`]).
+//! all for a day of its own and no longer too. Such rows are counted
+//! on the run's own line ([`unjudged_of`]).
 //!
 //! The table names no session. A request is told to the hub the heads'
 //! table names for its change, where that is a session under the
@@ -34,7 +34,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::copies::{Row, cell, copied};
+use super::copies::{Row, cell, copied, worded};
 use super::{COSTS_THE_LEAD_AT, Line, Look, State, holds_all, lapse, stamped};
 
 /// The first name of the table's header.
@@ -50,6 +50,9 @@ const LEFT: i64 = 1800;
 const LONG_LEFT: i64 = 86_400;
 /// The code of a request its own writer took out of the queue.
 const TAKEN_OUT: &str = "user_dequeue";
+/// The parts of a row that stay as they are while its request does,
+/// by which a row that names no change is known from read to read.
+const STAYS: [&str; 3] = ["branch", "asked", "asked_head"];
 
 /// A request that costs its writer: the key it is kept by, its
 /// change's number, how a line names it, and whether it still stands.
@@ -122,8 +125,8 @@ fn might_stand(row: &Row, now: i64) -> bool {
 }
 
 /// Whether `row` names no change: it may be any request said, so it
-/// holds what was said of them all, while such rows have been there
-/// under a day ([`holds_all`]).
+/// holds what was said of them all, for under a day from the first
+/// read that found it so ([`holds_all`]).
 fn nameless(row: &Row) -> bool {
     numbered(cell(row, "change")).is_empty()
 }
@@ -201,11 +204,11 @@ pub fn lines(
     let waits: Vec<Wait> = rows.iter().filter_map(|row| wait(row, look.now)).collect();
     let held: Vec<String> = rows.iter().filter_map(unjudged).collect();
     let unasked: Vec<String> = rows.iter().filter_map(unasked).collect();
-    let unnamed = holds_all(
-        &mut state.merges_nameless,
-        rows.iter().any(nameless),
-        look.now,
-    );
+    let rows_unnamed = rows
+        .iter()
+        .filter(|row| nameless(row))
+        .map(|row| worded(row, &STAYS));
+    let unnamed = holds_all(&mut state.merges_unnamed, rows_unnamed, look.now);
     state.merges.retain(|kept, _| {
         unnamed
             || held.contains(kept)
