@@ -282,8 +282,19 @@ QtObject {
             // The line whose thread is open stays past them, so it never leaves under him
             // (our council, 2026-11-21, round 3).
             Expect.same("and the one whose thread is open, past them",
-                shown(Said.gathered([], lines, events, { seen, keep: lines[0].since })),
+                shown(Said.gathered([], lines, events, { seen, keep: [lines[0]] })),
                 ["line 17:49", "line 17:48", "line 17:46", "line 16:32"]);
+            // The line picked stays as the open one does, as it was or as the void keeps it
+            // since it was said here a moment before: one that left under a Return on its
+            // way sent what was typed instead (council 000005 over #8517).
+            const saidBefore = { since: lines[0].since - 1000, sent: lines[0].sent };
+            Expect.same("and the line picked, as it was or as the void keeps it since",
+                [shown(Said.gathered([], lines, events, { seen, keep: [null, lines[1]] })),
+                    shown(Said.gathered([], lines, events, { seen, keep: [saidBefore] })),
+                    shown(Said.gathered([], lines, events, { seen, keep: [null, null] }))],
+                [["line 17:49", "line 17:48", "line 17:46", "line 17:45"],
+                    ["line 17:49", "line 17:48", "line 17:46", "line 16:32"],
+                    ["line 17:49", "line 17:48", "line 17:46"]]);
             const waiting = events.filter(event => event.msg !== "a1632");
             Expect.same("one still waiting shows first, seen or not",
                 shown(Said.gathered([], lines, waiting, { seen })),

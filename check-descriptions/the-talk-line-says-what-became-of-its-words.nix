@@ -5,6 +5,7 @@
   begun from it and whoever has it, where still here, and a step pinned under it names that
   session and whether it's parked, as one that hasn't ended once the line is answered or
   landed; a line waits on the cell begun for it while that cell is still here, whoever let
-  it go since, and says the cell ended once it's gone; a pick stays on its line as the
-  list moves; the foot's hints give way whole
+  it go since, until someone is named after it, and says the cell ended once it's gone,
+  the list and the thread reading who has it by one rule; a line picked or open stays in
+  the list and on its line as the list moves; the foot's hints give way whole
 ''

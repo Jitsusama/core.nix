@@ -67,7 +67,13 @@ Scope {
     readonly property var talks: Said.gathered(
         saidHere.filter(one => Thread.threadKeyOf(one.sent) === ""),
         servedLines.filter(one => Thread.threadKeyOf(one.sent) === ""), listed,
-        { seen: seen, keep: openedSince })
+        { seen: seen, keep: [root.heldAs(openedSince, openedSent),
+            root.heldAs(pickedSince, pickedSent)] })
+    // A line held by when he said it and its words, which is all the list needs to keep it,
+    // or the one the void keeps in its place; null for none.
+    function heldAs(since, sent) {
+        return since === 0 ? null : { since, sent };
+    }
     readonly property var servedLines: heard.filter(one => !Said.unanswered(one))
         .map(one => Said.fromServed(hears.to, one))
     // The replies said here and those the void keeps, which their threads show.
@@ -177,6 +183,7 @@ Scope {
         commanding = false;
         picked = -1;
         openedSince = 0;
+        openedSent = "";
         nerdy = false;
         const kept = launcher.drafts.kept(key);
         prompt.text = kept.text;
@@ -384,10 +391,10 @@ Scope {
     // a cell's end only when its owner answers (8GYNJ6 [ccf26d10]). Which have gone is held
     // by value and read only while the line's up, so a session starting or parking remakes
     // the lines only when a cell begun goes (TalkThread.js's goneSaid and listedOf). A cell
-    // is here by its session's first address, as the thread's key reaches one and never
-    // the void (reachedBy), and until the sessions are heard every cell reads as gone, so
-    // its line as closed.
-    readonly property string goneSaid: root.up ? Thread.goneSaid(root.events,
+    // is here by any address its session goes by, as the thread's key reaches one and never
+    // the void (reachedBy), and none reads as gone until the sessions have been heard once,
+    // since "ended" is then said on no evidence (council 000005 over #8517).
+    readonly property string goneSaid: root.up && Sessions.relived ? Thread.goneSaid(root.events,
         address => Thread.reachedBy(root.agents() ?? null, address) === null ? null : address)
         : ""
     readonly property var listed: Thread.listedOf(root.events, root.goneSaid)
@@ -403,19 +410,30 @@ Scope {
     // falls down the list as the cell it waited on goes, and Return would open the line
     // now in its place, a reply going out under that one's key (council 000002 over
     // #8517), and to a line just said as the void's kept one takes its place (council
-    // 000004). One that's left the list is picked no more.
-    property var pickedTalk: null
-    onPickedChanged: pickedTalk = talks[picked] ?? null
+    // 000004). The list keeps a picked line while it's picked, as it keeps an open thread's
+    // (gathered's keep), so it never leaves under a Return on its way, which would then
+    // send what's typed (council 000005). Held by value, so holding it remakes no list.
+    property real pickedSince: 0
+    property string pickedSent: ""
+    function holdPicked() {
+        pickedSince = talks[picked]?.since ?? 0;
+        pickedSent = String(talks[picked]?.sent ?? "");
+    }
+    onPickedChanged: holdPicked()
     onTalksChanged: {
+        // An open thread goes with its line to the one the void keeps in its place.
+        const still = Thread.openedOf(talks, heldAs(openedSince, openedSent));
+        if (still !== null && still.since !== openedSince)
+            openedSince = still.since;
         if (picked < 0)
             return;
-        picked = Thread.comingBack(picked, talks, pickedTalk?.since ?? 0, pickedTalk);
-        pickedTalk = talks[picked] ?? null;
+        picked = Thread.comingBack(picked, talks, pickedSince, heldAs(pickedSince, pickedSent));
+        holdPicked();
     }
     property real openedSince: 0
+    property string openedSent: ""
     property bool nerdy: false
-    readonly property var opened: openedSince === 0 ? null
-        : talks.find(one => one.since === openedSince) ?? null
+    readonly property var opened: Thread.openedOf(talks, heldAs(openedSince, openedSent))
     readonly property var thread: opened === null ? null
         : Thread.threadOf(opened, events, said, { dayOf: since => root.dayOf(since), replies })
 
@@ -427,6 +445,7 @@ Scope {
     function returned() {
         const since = Thread.opening(picked, talks, opened);
         if (since !== 0) {
+            openedSent = String(talks.find(one => one.since === since)?.sent ?? "");
             openedSince = since;
             nerdy = false;
             prompt.typing();

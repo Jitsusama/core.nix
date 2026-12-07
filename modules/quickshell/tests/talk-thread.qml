@@ -167,9 +167,10 @@ QtObject {
             Expect.same("a cell begun holds open no line whose every answer he has seen",
                 [Said.open(threaded, begunSince, {}), Said.open(threaded, begunSince, seenAll),
                     Said.open(threaded, listedHere(begunLast), seenAll)], [true, false, true]);
-            // A cell begun has the line past a let-go, a taking back or his reply since, as
-            // the thread follows it, till the line is routed, taken up or answered again
-            // (council 000004 over #8517: the list read the last event alone).
+            // A cell begun has the line past a let-go or a taking back, which end only who
+            // was named, as the thread follows it, till someone is named after it, his
+            // reply's owner too, or it's answered (councils 000004 and 000005 over #8517:
+            // the list read the last event alone, then a rule of its own).
             const since = (event, more) => Object.assign({ line: replyKey, event,
                 who: "Your orchestrator", owner: "WCJQSG" }, more ?? {});
             const passed = events => {
@@ -178,14 +179,26 @@ QtObject {
                 return [Said.past(listed, lineKey).waiting, shown.stands,
                     Said.open(threaded, listed, {}), Thread.finished(lineKey, listed)];
             };
-            Expect.same("a cell begun has the line past a let-go, a taking back or a reply",
+            Expect.same("a cell begun has the line past a let-go or a taking back, no further",
                 [passed([since("let-go")]), passed([since("undone")]),
-                    passed([since("taken", { text: "On it." }), begunFor, replyWritten]),
+                    passed([since("taken", { text: "On it." }), since("let-go")]),
+                    passed([since("replied")]),
                     passed([since("let-go"), since("routed", { who: "Delta" })]),
                     passed([since("answered", { text: "Done." })])],
                 [["Delta deploy", "", true, false], ["Delta deploy", "", true, false],
-                    ["Delta deploy", "", true, false], ["Delta", "", true, false],
-                    ["", "", true, true]]);
+                    ["Delta deploy", "", true, false], ["your orchestrator", "", true, false],
+                    ["Delta", "", true, false], ["", "", true, true]]);
+            // His thanks on an answered line leaves it waiting on nobody though a cell begun
+            // before it is still here: the reply went to whoever answered, never to the
+            // cell (council 000005 over #8517). A cell written after his reply has the line,
+            // the file's order being the only one there is.
+            const thanked = order => Said.past(listedHere(routedFirst.concat(order)),
+                lineKey).waiting;
+            const done = since("answered", { text: "Done." });
+            Expect.same("a thanks on an answered line waits on no cell begun before it",
+                [thanked([done, begunFor, since("replied")]),
+                    thanked([begunFor, done, since("replied")]),
+                    thanked([done, since("replied"), begunFor])], ["", "", "Delta deploy"]);
             // The void writes of a cell's end only when its owner answers on the line, so a
             // line waits on a cell begun only while its session is still here, running or
             // parked, and closes once it's gone (8GYNJ6 [ccf26d10]): the list reads the
@@ -227,12 +240,18 @@ QtObject {
                     agreeing([begunGone].concat(routedFirst)),
                     agreeing(routedFirst.concat([begunFor, since("let-go")])),
                     agreeing(routedFirst.concat([begunFor, since("undone")])),
-                    agreeing(routedFirst.concat([begunGone, since("let-go")]))],
+                    agreeing(routedFirst.concat([begunGone, since("let-go")])),
+                    agreeing(routedFirst.concat([begunFor, since("taken", { text: "On it." }),
+                        since("let-go")])),
+                    agreeing(routedFirst.concat([begunFor, since("replied")])),
+                    agreeing(routedFirst.concat([begunFor, since("taken")]))],
                 [["Delta deploy", false, "FXLDGN"], ["Delta deploy", false, "FXLDGN"],
                     ["", true, "WCJQSG"], ["Delta deploy", false, "FXLDGN"],
                     ["your orchestrator", false, "WCJQSG"],
                     ["Delta deploy", false, "FXLDGN"], ["Delta deploy", false, "FXLDGN"],
-                    ["", true, ""]]);
+                    ["", true, ""], ["Delta deploy", false, "FXLDGN"],
+                    ["your orchestrator", false, "WCJQSG"],
+                    ["your orchestrator", false, "WCJQSG"]]);
             const goneLast = routedFirst.concat([begunGone]);
             const goneListed = Thread.listedOf(goneLast, Thread.goneSaid(goneLast, hereOnly));
             Expect.same("a line whose cell has gone says it ended, waits on nobody and closes",
@@ -295,6 +314,19 @@ QtObject {
                     Thread.comingBack(0, kept, 4100, { since: 4100, sent: "other" }),
                     Thread.comingBack(0, kept, 4100), Thread.comingBack(0, kept, 0, saidHere),
                     Thread.comingBack(0, kept, 5000, saidHere)], [1, -1, -1, 0, 1]);
+            // The same words said twice in that moment are two lines: the pick goes to the
+            // one kept soonest after its own, never the newer (council 000005 over #8517).
+            const twice = [{ since: 9000, sent: "hi" }, { since: 5000, sent: "hi" }];
+            Expect.same("of two lines of the same words, the pick goes to its own",
+                [Thread.comingBack(0, twice, 4100, saidHere),
+                    Thread.comingBack(0, twice, 8900, { since: 8900, sent: "hi" })], [1, 0]);
+            // A thread opened on a line just said stays open on the one the void keeps of
+            // it, where before it closed under him (council 000005 over #8517).
+            Expect.same("an open thread goes with its line to the one the void keeps of it",
+                [Thread.openedOf(kept, saidHere), Thread.openedOf(kept, kept[0]),
+                    Thread.openedOf(kept, null), Thread.openedOf(twice, saidHere),
+                    Thread.openedOf(kept, { since: 4100, sent: "other" })],
+                [kept[1], kept[0], null, twice[1], null]);
             // The foot says how to pick a line, that Return opens it, and how to come back,
             // by the keys of the mode he's in (Joel, 2026-11-21 10:23: "I have no clue how to
             // step into a thread").

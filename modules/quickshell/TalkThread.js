@@ -8,6 +8,7 @@
 // tests/talk-thread.qml holds it to its cases in Qt's own engine.
 .pragma library
 .import "TalkLine.js" as Said
+.import "TalkHeld.js" as Held
 
 // The events whose words are someone's answer, set as answers are in the list.
 const ANSWERS = ["answered", "landed", "taken"];
@@ -82,7 +83,7 @@ function pendingOf(key, replies, written) {
 // routing's, taking up's or reply's, whose `who` is whoever the void sent it on to (8GYNJ6
 // [0543317b]), as the list says (TalkLine.js's past); "" where none names one. The list's
 // HOLDING has a cell's beginning too, which holds a line and names no owner, so never here.
-const HOLDING = ["routed", "taken", "replied"];
+const HOLDING = Held.HOLDING;
 function heldBy(own) {
     const held = (own ?? []).filter(event => HOLDING.includes(event.event));
     return held.length > 0 ? Said.midSentence(held[held.length - 1].who) : "";
@@ -150,8 +151,29 @@ function comingBack(picked, talks, openedSince, held) {
         return picked;
     }
     const at = (talks ?? []).findIndex(one => one.since === openedSince);
-    return at >= 0 || (held ?? null) === null ? at
-        : (talks ?? []).findIndex(one => Said.same(held, one));
+    return at >= 0 ? at : (talks ?? []).indexOf(keptOf(talks, held));
+}
+
+// The line the void keeps in the place of `held`, one said here: of those with its words
+// kept a moment after it (TalkLine.js's same), the one kept soonest after, since the same
+// words said twice in that moment are two lines (council 000005 over #8517); null for none.
+function keptOf(talks, held) {
+    if ((held ?? null) === null) {
+        return null;
+    }
+    const near = one => Math.abs(one.since - held.since);
+    return (talks ?? []).filter(one => Said.same(held, one))
+        .reduce((best, one) => (best === null || near(one) < near(best) ? one : best), null);
+}
+
+// The line whose thread is open: the one opened (`held`), by when he said it, or the one
+// the void keeps in its place since, so a thread opened on a line just said stays open as
+// the void's own copy takes that line's place (council 000005 over #8517); null for none.
+function openedOf(talks, held) {
+    if ((held ?? null) === null) {
+        return null;
+    }
+    return (talks ?? []).find(one => one.since === held.since) ?? keptOf(talks, held);
 }
 
 // The keys the foot offers, each a key and what it does as KeyHints takes them: in an open
@@ -258,8 +280,9 @@ function followed(key, events, reach) {
         const to = event.event === "spawned" ? at(addressOf(event.cell)) : null;
         return to === null ? newest : { index, to };
     }, null);
-    const since = heldSince(own);
-    const holder = since > (cell?.index ?? -1) ? at(addressOf(own[since].owner)) : null;
+    // Whichever has it, as the list reads it (TalkHeld.js); whoever was named, only if here.
+    const has = Held.hasIt(own, cell?.index ?? -1);
+    const holder = has >= 0 && has !== cell?.index ? at(addressOf(own[has].owner)) : null;
     return holder ?? cell?.to ?? null;
 }
 
@@ -276,7 +299,7 @@ function finishedBy(own) {
 }
 
 // Whether the thread `key` is finished, among the events as the list reads them (`listed`,
-// listedOf's), so the two never disagree: nobody has it (heldSince), or the cell that had it
+// listedOf's), so the two never disagree: nobody has it (TalkHeld.js), or the cell that had it
 // has gone. A session followed still, where it's here, since the void writes nothing of a
 // cell's end, is then said only as one that hasn't ended (onItOf; council 000001 over
 // #8470).
@@ -421,20 +444,6 @@ function fittedKeys(keys, room, advance, gap) {
 // An address as an event names one, in capitals, as Sessions keeps them; "" for none.
 function addressOf(named) {
     return String(named ?? "").toUpperCase();
-}
-
-// Where among a line's events in the order written whoever has it now was named, as heldBy
-// names them: its last routing, taking up or reply, whose owner is their address; -1 for
-// none, as once it was let go or taken back, or answered or landed since, after which the
-// list says it waits on nobody (TalkLine.js's past), so the thread names nobody on it.
-const ENDING = ["let-go", "undone", "answered", "landed"];
-function heldSince(own) {
-    return own.reduce((since, event, index) => {
-        if (ENDING.includes(event.event)) {
-            return -1;
-        }
-        return HOLDING.includes(event.event) ? index : since;
-    }, -1);
 }
 
 // The line j and k pick, `count` down from `picked` or up where it's less than

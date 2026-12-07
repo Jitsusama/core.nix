@@ -9,6 +9,7 @@
 
 .import "Told.js" as Told
 .import "TalkNotes.js" as Notes
+.import "TalkHeld.js" as Held
 
 // The heading the void's Context reads what's attached under (QCXZEB's
 // slice C): a word of the protocol between the line and the void, so it's
@@ -228,12 +229,9 @@ const TAKING = ["taking", "taken", "told"];
 // The events that carry an answer's words: answered, landed once it's done, and taken where
 // whoever took it up said something (QCXZEB [203d9e2c]); one with no words is dropped.
 const ANSWERING = ["answered", "landed", "taken"];
-// The events after which someone has the line and it waits on them; his reply, which the
-// void sends on to whoever has it and writes under their name (8GYNJ6 [0543317b]), too, and
-// a cell the void began for it (`spawned`), which has it by the name the void gave it.
-const HOLDING = ["routed", "taken", "replied", "spawned"];
-// What may follow a cell's beginning and leave the line with that cell.
-const PASSED = ["spawned", "let-go", "undone", "replied"];
+// The events after which someone has the line and it waits on them: whoever was named
+// (TalkHeld.js), and a cell the void began for it, by the name the void gave it.
+const HOLDING = Held.HOLDING.concat(["spawned"]);
 
 // Whether a line is still open: it has an answer he hasn't seen, nobody has answered it yet,
 // or he's taking it back and the void hasn't said; `seen` holds how many of each line's
@@ -255,8 +253,12 @@ function open(talk, events, seen) {
 // The lines a talk line shows, each once: those the void keeps, and those said in this
 // shell it hasn't yet, or that are being taken back here. Lines still waiting, and lines
 // with answers he hasn't seen, come first and all of them, newest first; then the newest
-// KEPT_TALKS of the rest (WCJQSG [a2eb9575]), and the one `keep` names, whose thread is open.
+// KEPT_TALKS of the rest (WCJQSG [a2eb9575]), and those `keep` holds, the line whose thread
+// is open and the line picked, each as it was or as the void keeps it since (same): a line
+// that left under his pick left Return to send what's typed (council 000005 over #8517).
 function gathered(here, served, events, { seen, keep } = {}) {
+    const held = (keep ?? []).filter(one => (one ?? null) !== null);
+    const stays = line => held.some(one => one.since === line.since || same(one, line));
     const lines = (served ?? []).filter(one => Number.isFinite(one.since));
     for (const one of here ?? []) {
         const kept = lines.findIndex(line => same(one, line));
@@ -270,7 +272,7 @@ function gathered(here, served, events, { seen, keep } = {}) {
     const lined = keyed(lines, events);
     const opened = lined.filter(line => open(line, events, seen));
     const rest = lined.filter(line => !opened.includes(line));
-    return opened.concat(rest.filter((line, at) => at < KEPT_TALKS || line.since === keep));
+    return opened.concat(rest.filter((line, at) => at < KEPT_TALKS || stays(line)));
 }
 
 // Each line's key from the void's own routings: a talk carries only its latest reply, and
@@ -374,15 +376,14 @@ function answersIn(own) {
 // What became of a line past the void, from its events as the list reads them (TalkThread.js's
 // listedOf, which leaves a beginning only while its cell is here and the line unfinished):
 // every answer; who has it while the last names them, else ""; and the last event, which is
-// a cell's beginning past any let-go, taking back or reply since, as the thread follows it.
+// the one that has the line where one does, as the thread follows it (TalkHeld.js's hasIt).
 function past(events, key) {
     const own = key === "" ? [] : (events ?? []).filter(event => event.line === key);
-    const cell = own.map(event => event.event).lastIndexOf("spawned");
-    const has = cell >= 0 && own.slice(cell).every(event => PASSED.includes(event.event));
-    const last = own.length > 0 ? own[has ? cell : own.length - 1] : { event: "", who: "" };
+    const has = Held.hasIt(own, own.map(event => event.event).lastIndexOf("spawned"));
+    const last = own.length > 0 ? own[has < 0 ? own.length - 1 : has] : { event: "", who: "" };
     const answers = answersIn(own);
     // A reply after its answers waits in its thread, never here: a thanks nobody answers
-    // would read as work left for good (Joel, 2026-11-13 23:39). A cell begun holds either way.
+    // would read as work left for good (Joel, 2026-11-13 23:39), a cell begun before it too.
     const waits = HOLDING.includes(last.event) && (last.event !== "replied" || answers.length < 1);
     return { answers, last: last.event, waiting: waits ? midSentence(last.who) : "",
         lastWho: midSentence(last.who) };
