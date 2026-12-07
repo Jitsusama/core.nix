@@ -63,7 +63,7 @@ pub(super) fn hold(
                 listed.retain(|unit| froze.contains(unit));
                 timers.retain(|timer| stopped.contains(timer));
                 unheld = Some(Unheld {
-                    what: "work".to_owned(),
+                    what: WORK.to_owned(),
                     why: format!(
                         "couldn't note agents' work or timers started since the stop, so \
                          they run on, as a pause nothing wrote down is one no resume \
@@ -207,15 +207,27 @@ pub(super) fn hold_starts(
 /// What a failure to write the stop's record is told as being of.
 const RECORD: &str = "record";
 
-/// `why` the starts of `realm`, mycelium's own as the empty name,
-/// couldn't be refused again, as what couldn't be held.
-fn starts_in(realm: &str, why: String) -> Unheld {
-    let what = if realm.is_empty() {
+/// What agents' work and timers that couldn't be held are told as being
+/// of. Unlike the rest it is looked at in every look.
+pub(super) const WORK: &str = "work";
+
+/// What the starts of `realm`, mycelium's own as the empty name, are
+/// told as being of where they couldn't be refused again.
+pub(super) fn starts_of(realm: &str) -> String {
+    if realm.is_empty() {
         "starts".to_owned()
     } else {
         format!("starts in {realm}")
-    };
-    Unheld { what, why }
+    }
+}
+
+/// `why` the starts of `realm`, mycelium's own as the empty name,
+/// couldn't be refused again, as what couldn't be held.
+fn starts_in(realm: &str, why: String) -> Unheld {
+    Unheld {
+        what: starts_of(realm),
+        why,
+    }
 }
 
 /// What Joel is told when the stop's record can't be written before

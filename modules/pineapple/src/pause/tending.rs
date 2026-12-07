@@ -8,6 +8,7 @@
 
 use std::collections::BTreeMap;
 
+use super::standing::{WORK, starts_of};
 use super::{Tended, refused_again, said};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
@@ -56,11 +57,15 @@ impl Tending {
     /// what couldn't be held once the stops standing aren't those of the
     /// last look, so the same failure after any of those, a new stop's
     /// among them, is told at once. What couldn't be held and isn't
-    /// among what fails once starts are listed has ended: the same words
-    /// are told if it comes back, but its lines of the last hour still
-    /// count, so a node that fails and answers by turns costs four lines
-    /// an hour, not one every other minute. A look passed over says
-    /// nothing of what stands, so it changes nothing here.
+    /// among what fails has ended, starts once they are listed and work
+    /// at any look, as each look holds it: the same words are told if
+    /// it comes back, but its lines of the last hour still count, so a
+    /// node that fails and answers by turns costs four lines an hour,
+    /// not one every other minute. Starts told plainly as refused again
+    /// start their failing over, since a failure after would otherwise
+    /// leave the journal's last word on them that they are refused. A
+    /// look passed over says nothing of what stands, so it changes
+    /// nothing here.
     pub fn lines(&mut self, tended: &Tended, at: u64) -> Vec<String> {
         let mut lines = Vec::new();
         if tended.skipped {
@@ -78,11 +83,11 @@ impl Tending {
             self.refused.clear();
             self.stood.clone_from(&tended.stood);
         }
-        if tended.asked_starts {
-            let fails = |what: &String| tended.unheld.iter().any(|one| one.what == *what);
-            self.unheld
-                .retain(|what, told| fails(what) || told.ended(at));
-        }
+        let fails = |what: &String| tended.unheld.iter().any(|one| one.what == *what);
+        self.unheld.retain(|what, told| {
+            let looked_at = tended.asked_starts || what == WORK;
+            !looked_at || fails(what) || told.ended(at)
+        });
         self.refused
             .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
         self.undone
@@ -94,6 +99,9 @@ impl Tending {
             .partition(|realm| self.refused.contains_key(realm));
         if !first.is_empty() {
             lines.push(refused_again(&first));
+        }
+        for realm in &first {
+            self.unheld.remove(&starts_of(realm));
         }
         for realm in again {
             let line = format!(
@@ -548,6 +556,42 @@ mod tests {
             "a node whose list fails one minute and whose hold fails the next is told \
              once for each, not at every ask: {told:?}"
         );
+        let mut tending = Tending::default();
+        let answers = asked("stop-all-1", &[]);
+        let told: Vec<String> = [&unlisted, &unrefused, &answers, &unlisted]
+            .into_iter()
+            .zip(0..)
+            .flat_map(|(tended, minute)| tending.lines(tended, minute * MINUTE))
+            .collect();
+        assert!(
+            told.len() == 3 && told[2].ends_with("line 3 of at most 4 in the last hour"),
+            "and once an ask finds neither failing, the older of the two is told when it \
+             comes back, though the newer was told since: {told:?}"
+        );
+    }
+
+    #[test]
+    fn a_failure_after_starts_told_refused_is_told_though_the_hours_lines_are_spent() {
+        let mut tending = Tending::default();
+        let fails = |minute: u64| open_in("stop-all-1", "late", &format!("try {minute}"));
+        let spent: usize = (0..5)
+            .map(|minute| tending.lines(&fails(minute), minute * MINUTE).len())
+            .sum();
+        assert_eq!(spent, 4, "five ways of failing in an hour cost four lines");
+        assert_eq!(
+            tending.lines(&asked("stop-all-1", &["late"]), 10 * MINUTE),
+            vec!["refused agents' starts again in late, open while a stop stands".to_owned()],
+            "the node then takes the hold, which is told plainly"
+        );
+        assert_eq!(
+            tending.lines(&fails(12), 12 * MINUTE),
+            vec![rationed(
+                "<4>couldn't refuse agents' starts in late: try 12; asked again",
+                1
+            )],
+            "so starts that fail after it are told, the hour's four starting over: the \
+             journal's last word on them would otherwise be that they are refused"
+        );
     }
 
     #[test]
@@ -566,6 +610,17 @@ mod tests {
         assert_eq!(
             told, 1,
             "a record that can't be written, found so at every look, is told once an hour"
+        );
+        let mut tending = Tending::default();
+        let told: Vec<String> = [&unwritable, &waiting("stop-all-1"), &unwritable]
+            .into_iter()
+            .zip(0..)
+            .flat_map(|(tended, look)| tending.lines(tended, look * 2_000))
+            .collect();
+        assert!(
+            told.len() == 2 && told[1].ends_with("line 2 of at most 4 in the last hour"),
+            "a look that held the work ends it, though no starts were listed, as none \
+             are on a machine without mycelium: it is told when it comes back: {told:?}"
         );
     }
 

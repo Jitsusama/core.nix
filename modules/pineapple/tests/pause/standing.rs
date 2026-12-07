@@ -398,6 +398,31 @@ fn a_look_that_lists_starts_for_one_stop_says_so_though_another_cant_note_its_as
 }
 
 #[test]
+fn a_record_in_place_whose_folder_cant_be_synced_is_a_record_written() {
+    use std::os::unix::fs::PermissionsExt;
+    let state = scratch("folder-unsynced");
+    let mut here = machine();
+    let folder = state.join("paused");
+    fs::create_dir_all(&folder).expect("the pause folder");
+    // Written into and searched, but not opened to be read, as its sync
+    // needs.
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o300)).expect("unreadable");
+    let stopped = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here);
+    fs::set_permissions(&folder, fs::Permissions::from_mode(0o700)).expect("readable");
+    let record = json(&folder.join("stop-all-1.json"));
+    assert!(
+        stopped.is_ok()
+            && record["froze"]
+                .as_array()
+                .is_some_and(|all| !all.is_empty()),
+        "the record took its place, so the stop isn't said to have failed for a sync \
+         that only keeps it through a power loss: {:?} {record}",
+        stopped.err()
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_look_passed_over_while_the_pause_folder_is_held_says_so_and_asks_nothing() {
     let state = scratch("tend-passed-over");
     let mut here = machine();
