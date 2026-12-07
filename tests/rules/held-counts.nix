@@ -70,8 +70,10 @@
 # file would change the call's test while a case of it is quarantined,
 # and VM tests' lines by 6 more: 5 for the call's test telling a second
 # held in Joel's CAKE from one passed by it, since the cap keeps the
-# download turned with nothing limiting it, and 1 for the cap's test
-# waiting out an IFB not yet made rather than failing on it.
+# download turned with nothing limiting it, 1 for the cap's test
+# waiting out an IFB not yet made rather than failing on it, and 19 for
+# it reading agents' policer, the one thing that holds the cap on an
+# empty line, and waiting for the line to be empty before it reads one.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -88,7 +90,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46336;
+    vm-test-lines = 46355;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

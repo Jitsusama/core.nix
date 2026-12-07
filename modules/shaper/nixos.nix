@@ -650,6 +650,10 @@ in
     # take back (src/restart.rs): at 13:29 on 16 November the link went
     # 5 s unshaped, and the gateway's round trip rose from 10 to 30 ms to
     # 102. A stop, or a restart after a crash, still takes them all away.
+    # A shaper from before agents' download cap can't take back the IFB
+    # this one leaves, and rebuilds it every second, so rolling back or
+    # reverting past the cap needs `systemctl stop shaper`, then a start,
+    # on each machine.
     stopIfChanged = false;
     serviceConfig = {
       ExecStart =

@@ -75,9 +75,11 @@ LOST_MOST = 0.01
 # The most the cap's path may add to the median way back, in ms, against the switch off, with
 # nothing downloading: one filter and one class more than straight in. And the most a fetch
 # held to the cap may add, which leaves the router's 90 Mbit/s far from full, so its queue
-# stays empty, and goes in a class of its own on the IFB.
-ADDED_MOST = 1.0
-BESIDE_MOST = 2.0
+# stays empty, and goes in a class of its own on the IFB. The recorder stamps each way back
+# in whole ms, so either median moves a whole ms on a sample's rounding alone: a bar of 1 ms
+# would fail on two roundings that met, and these allow one more than the cost they hold.
+ADDED_MOST = 2.0
+BESIDE_MOST = 3.0
 # The least share of a call's bytes on an empty line that passes the CAKE by, and the most
 # that goes through it, so it's known the passing class carried the call.
 PASSED_LEAST = 0.9
@@ -115,6 +117,24 @@ class Rig:
         queues: list[Json] = json.loads(text)
         queue = next((q for q in queues if q["handle"] == handle), None)
         return int(queue["bytes"]) if queue else 0
+
+    def policed(self) -> int:
+        """Give the bytes agents' policer has seen, kept or dropped, none before it's made."""
+        listed: list[Json] = json.loads(self.client.succeed("tc -s -j actions show action police"))
+        actions = [action for entry in listed for action in entry.get("actions", [])]
+        ours = next((a for a in actions if a.get("index") == POLICER), {})
+        return int(ours.get("stats", {}).get("bytes", 0))
+
+    def straight(self) -> None:
+        """Wait until the shaper says nothing limits eth1's download, as on an empty line."""
+
+        def taken(last_try: bool) -> bool:
+            now = self.link().get("straight") is True
+            if last_try and not now:
+                print(f"something limits the download:\n{self.trace()}")
+            return now
+
+        retry(taken, timeout=SWITCHING)
 
     def filters(self) -> str:
         """Give the filters on eth1's IFB, none before it's made: the upload's CAKE comes first."""
@@ -277,6 +297,8 @@ def test_the_cap_is_on_and_the_line_empty(rig: Rig) -> None:
     listed: list[Json] = json.loads(rig.client.succeed("tc -j actions show action police"))
     indices = [action.get("index") for entry in listed for action in entry.get("actions", [])]
     assert POLICER in indices, f"no policer for agents among {indices}:\n{rig.trace()}"
+    # With nothing downloading, nothing limits the line, so the cap is all that turns it.
+    rig.straight()
 
 
 def test_a_call_on_the_empty_line_is_whole_and_unslowed(rig: Rig) -> None:
@@ -287,7 +309,7 @@ def test_a_call_on_the_empty_line_is_whole_and_unslowed(rig: Rig) -> None:
     nothing limiting the download the call passes the CAKE by, which drops what a full line
     sends it at a rate the line never reaches (src/qdisc/'s `unturn` says when).
     """
-    assert rig.link().get("straight") is True, f"something limits the download:\n{rig.trace()}"
+    rig.straight()
     capped = rig.quiet_way_back()
     passed, caked = rig.queued(PASSING_QUEUE), rig.queued(JOEL_CAKE)
     result = rig.call()
@@ -318,17 +340,18 @@ def test_world_prefetch_keeps_to_the_cap(rig: Rig) -> None:
     and the way back it shares waits little longer than on the empty line.
     """
     quiet = rig.quiet_way_back()
-    queued = rig.queued()
+    queued, policed = rig.queued(), rig.policed()
     rig.prefetch()
     since = rig.now_ms()
     result = rig.call()
     during = rig.way_back(since, rig.now_ms())
     seconds = rig.took("world-prefetch")
     kbit = round(REPOSITORY_BYTES * 8 / 1000 / seconds)
-    through = rig.queued() - queued
+    through, policed = rig.queued() - queued, rig.policed() - policed
     count, sent = lost(result)
     print(
-        f"the prefetch carried {kbit} kbit/s, {through} bytes through agents' queue; the way"
+        f"the prefetch carried {kbit} kbit/s, {through} bytes through agents' queue, {policed}"
+        f" by their policer; the way"
         f" back {quiet:.2f} ms quiet, {during:.2f} beside it; the call lost {count} of {sent}"
     )
     assert CAP_KBIT * CAP_LEAST <= kbit <= CAP_KBIT * CAP_MOST, (
@@ -336,6 +359,10 @@ def test_world_prefetch_keeps_to_the_cap(rig: Rig) -> None:
     )
     assert through >= QUEUED_LEAST, (
         f"only {through} bytes of the prefetch went through agents' queue:\n{rig.trace()}"
+    )
+    # The policer holds the cap while nothing limits the download, so all of it passed there.
+    assert policed >= QUEUED_LEAST, (
+        f"only {policed} bytes of the prefetch met agents' policer:\n{rig.trace()}"
     )
     assert count <= sent * LOST_MOST, f"the call lost {count} of {sent}:\n{rig.trace()}"
     assert during <= quiet + BESIDE_MOST, (

@@ -60,6 +60,7 @@ mod waiting;
 mod why;
 
 use probe::{Echo, Probes};
+use qdisc::steer;
 use rate::{Bounds, Direction, float};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -388,9 +389,9 @@ struct Shaped {
     /// Whether a limit holds what the link receives.
     download: Download,
     /// How what the link receives goes, as last moved, and when a move
-    /// last failed, so the next waits its turn (`steer_when_due`).
+    /// last failed, so the next waits its turn.
     way: qdisc::Way,
-    steer_failed: Option<Instant>,
+    retry: steer::Retry,
     /// Whether its download is held under the line for a call.
     room: room::Room,
     /// The line its download is held under for a call, its own or its
@@ -784,7 +785,7 @@ fn start(
         told_at: None,
         download: Download::Turned,
         way,
-        steer_failed: None,
+        retry: steer::Retry::default(),
         room: room::Room::default(),
         line: None,
         line_told: (false, None),
@@ -851,7 +852,14 @@ fn install(
         false
     };
     // Taking the IFB back took its filters off with the rest.
-    Some(steer(link, ifb, qdisc::Way::installed(turned), way, true))
+    let (reached, failed) = steer::steer(&mut sh, (link, ifb), qdisc::Way::installed(turned), way);
+    if let Some(e) = failed {
+        eprintln!("{e}");
+    }
+    if !reached.holds_cap() {
+        eprintln!("{link}: {}", said_of_the_cap(false, way.capped));
+    }
+    Some(reached)
 }
 
 /// Where agents' download cap is switched off until it's removed or the
@@ -862,86 +870,9 @@ fn install(
 /// would hold back no agent; status says when it's there.
 const UNCAPPED: &str = "/run/shaper-held/agents-download-uncapped";
 
-/// Whether tc's `error` taking something away says it wasn't there.
-fn gone_already(error: &str) -> bool {
-    ["Cannot find", "not found", "No such file"]
-        .iter()
-        .any(|said| error.contains(said))
-}
-
 /// Whether agents' download cap holds: unless `UNCAPPED` is there.
 fn capped() -> bool {
     !Path::new(UNCAPPED).exists()
-}
-
-/// Moves what `dev` receives through `ifb` from the way it `was` to the
-/// way it goes `now`, stopping at the first move that fails, since each is
-/// put in an order that keeps what nothing limits out of the CAKE only if
-/// every one before it took. A filter or a turn to take away that's
-/// already gone is nothing to tell. When agents' cap won't go on, what
-/// arrives goes the way it would with the cap off, so a cap that fails
-/// never keeps a limit's CAKE from Joel's download nor lets what passes
-/// stand alone. Gives the way it reached, `now` when every move took.
-/// A failing command's words go to the journal only when `tell`.
-fn steer(dev: &str, ifb: &str, was: qdisc::Way, now: qdisc::Way, tell: bool) -> qdisc::Way {
-    let reached = steer_to(dev, ifb, (was, now), tell);
-    if reached == now || !now.holds_cap() || reached.holds_cap() {
-        return reached;
-    }
-    steer_to(dev, ifb, (reached, now.uncapped()), tell)
-}
-
-/// How long a move that failed waits before it's tried again, so a tc
-/// that keeps refusing runs once a second rather than at each step, as
-/// the journal and the status say.
-const STEER_AGAIN: Duration = Duration::from_secs(1);
-
-/// `steer`, unless a move `failed` less than `STEER_AGAIN` ago, when what
-/// arrives stays as it `was`; notes when a move fails, and tells the
-/// journal only the first failure in a row, so a fault that lasts says
-/// itself once rather than every second.
-fn steer_when_due(
-    (dev, ifb): (&str, &str),
-    was: qdisc::Way,
-    now: qdisc::Way,
-    failed: &mut Option<Instant>,
-) -> qdisc::Way {
-    if was == now {
-        *failed = None;
-        return was;
-    }
-    if failed.is_some_and(|at| at.elapsed() < STEER_AGAIN) {
-        return was;
-    }
-    let reached = steer(dev, ifb, was, now, failed.is_none());
-    if reached == now {
-        *failed = None;
-    } else {
-        *failed = Some(Instant::now());
-    }
-    reached
-}
-
-/// `steer`'s moves alone, giving where the last whole step left it.
-fn steer_to(dev: &str, ifb: &str, (was, now): (qdisc::Way, qdisc::Way), tell: bool) -> qdisc::Way {
-    let mut reached = was;
-    for (way, commands) in qdisc::steps(dev, ifb, was, now) {
-        for command in commands {
-            let taking_away = command.get(2).is_some_and(|verb| verb == "del");
-            match sh(&command) {
-                Err(e) if taking_away && gone_already(&e) => {}
-                Err(e) => {
-                    if tell {
-                        eprintln!("{e}");
-                    }
-                    return reached;
-                }
-                Ok(_) => {}
-            }
-        }
-        reached = way;
-    }
-    reached
 }
 
 /// Gives each link the round trips its probes heard since the last step.
@@ -1773,7 +1704,13 @@ fn run(options: &Options) -> Result<(), Failure> {
             h.up_tins_kbit = up_tins.kbit();
             (link, h)
         });
-        write_status(&options.runtime, &shaped, heard.as_ref(), seen.said());
+        let ridden = (primary.as_deref(), &vpns.0);
+        write_status(
+            &options.runtime,
+            (&shaped, ridden),
+            heard.as_ref(),
+            seen.said(),
+        );
         if let Some(second) = live.traced() {
             traces.write(&traced(second, &shaped, &house));
         }
@@ -1894,7 +1831,7 @@ struct Vpn {
     down: u64,
     ifb: String,
     way: qdisc::Way,
-    steer_failed: Option<Instant>,
+    retry: steer::Retry,
     mark: Option<String>,
 }
 
@@ -2102,7 +2039,10 @@ fn follow_vpns(
             every_read &= vpn_taken_up(true, true, false);
             continue;
         };
-        let turned = qdisc::turned(&json);
+        // An ingress tc made with its turn's filter refused turns nothing, so
+        // a VPN kept here is turned only as its own way says, and one met
+        // first, as a restart leaves it, as its queues say.
+        let turned = qdisc::turned(&json) && was.filter(|_| same_ifb).is_none_or(|v| v.way.turned);
         let mut kept = Vpn {
             up: was_up.unwrap_or(0),
             down: was_down.unwrap_or(0),
@@ -2113,7 +2053,9 @@ fn follow_vpns(
                     turned,
                     ..v.way
                 }),
-            steer_failed: was.filter(|_| same_ifb).and_then(|v| v.steer_failed),
+            retry: was
+                .filter(|_| same_ifb)
+                .map_or_else(steer::Retry::default, |v| v.retry),
             mark: vpn_mark(name),
         };
         if !qdisc::vpn_ours(&json) || moved(was_up, up) {
@@ -2171,7 +2113,11 @@ fn follow_vpn_back(
     }
     // An IFB that couldn't be made is no place to turn to.
     if built || !way.turned {
-        kept.way = steer_when_due((name, &ifb), kept.way, way, &mut kept.steer_failed);
+        let (reached, failed) =
+            kept.retry
+                .steer(&mut sh, (name, &ifb), (kept.way, way), Instant::now());
+        say_the_cap(&format!("VPN {name}"), (kept.way, way, reached), failed);
+        kept.way = reached;
     }
 }
 
@@ -2978,16 +2924,14 @@ fn go_straight(s: &mut Shaped, straight: bool) {
     let straight = straight && s.download != Download::Kept;
     let way = qdisc::Way::of(straight, capped());
     if straight == s.download.straight() && way == s.way {
+        s.retry.clear();
         return;
     }
     let name = s.uplink.name.clone();
-    let reached = steer_when_due((&name, &s.ifb), s.way, way, &mut s.steer_failed);
-    if reached.holds_cap() != s.way.holds_cap() {
-        eprintln!(
-            "{name}: {}",
-            said_of_the_cap(reached.holds_cap(), way.capped)
-        );
-    }
+    let (reached, failed) = s
+        .retry
+        .steer(&mut sh, (&name, &s.ifb), (s.way, way), Instant::now());
+    say_the_cap(&name, (s.way, way, reached), failed);
     s.way = reached;
     // A turn that failed leaves the download as it was, tried again next
     // step.
@@ -3007,6 +2951,28 @@ fn go_straight(s: &mut Shaped, straight: bool) {
         } else {
             Download::Turned
         };
+    }
+}
+
+/// Tells the journal what a move of `dev`'s download from the way it
+/// `was` toward the one asked `now` did to agents' cap, having `reached`
+/// another: what tc said as the first of a run of failures, and the cap
+/// going on or off, or failing to go on as that run begins.
+fn say_the_cap(
+    dev: &str,
+    (was, now, reached): (qdisc::Way, qdisc::Way, qdisc::Way),
+    failed: Option<String>,
+) {
+    let began = failed.is_some();
+    if let Some(e) = failed {
+        eprintln!("{e}");
+    }
+    let cap_refused = began && now.holds_cap() && !reached.holds_cap();
+    if reached.holds_cap() != was.holds_cap() || cap_refused {
+        eprintln!(
+            "{dev}: {}",
+            said_of_the_cap(reached.holds_cap(), now.capped)
+        );
     }
 }
 
@@ -3126,15 +3092,38 @@ struct LinkStatus {
     sent: Option<classes::sent::Sent>,
 }
 
+/// The links shaped, and the one VPNs ride, if any, with the VPNs.
+type Links<'a> = (
+    &'a BTreeMap<String, Shaped>,
+    (Option<&'a str>, &'a BTreeMap<String, Vpn>),
+);
+
+/// Whether status says agents' downloads on a link are held to their
+/// cap, and why not: its `way` must hold the cap, as must the VPNs riding
+/// it (`vpns_hold`), and a cap that doesn't was switched off unless
+/// `switched_on`.
+fn cap_of(way: qdisc::Way, vpns_hold: bool, switched_on: bool) -> (bool, Option<Uncapped>) {
+    match (way.holds_cap() && vpns_hold, switched_on) {
+        (true, _) => (true, None),
+        (false, false) => (false, Some(Uncapped::SwitchedOff)),
+        (false, true) => (false, Some(Uncapped::Failed)),
+    }
+}
+
 fn write_status(
     runtime: &Path,
-    shaped: &BTreeMap<String, Shaped>,
+    (shaped, (primary, vpns)): Links,
     heard: Option<&(&str, live::Heard)>,
     agents: &classes::agents::Said,
 ) {
+    let vpns_hold = vpns.values().all(|v| v.way.holds_cap());
     let all: Vec<LinkStatus> = shaped
         .values()
-        .map(|s| LinkStatus {
+        .map(|s| {
+            let ridden = primary == Some(s.uplink.name.as_str());
+            (s, cap_of(s.way, vpns_hold || !ridden, capped()))
+        })
+        .map(|(s, (capped, uncapped))| LinkStatus {
             name: s.uplink.name.clone(),
             ifb: s.ifb.clone(),
             network: s.network.clone(),
@@ -3146,12 +3135,8 @@ fn write_status(
             live: s.real_time.flowing() != realtime::Flowing::Nothing,
             live_typed: s.real_time.flowing() == realtime::Flowing::Typed,
             straight: !s.way.turned || s.way.passing,
-            capped: Some(s.way.holds_cap()),
-            uncapped: match (s.way.holds_cap(), capped()) {
-                (true, _) => None,
-                (false, false) => Some(Uncapped::SwitchedOff),
-                (false, true) => Some(Uncapped::Failed),
-            },
+            capped: Some(capped),
+            uncapped,
             heard: heard
                 .filter(|(link, _)| *link == s.uplink.name)
                 .map(|(_, heard)| heard.clone()),
@@ -5153,6 +5138,31 @@ mod tests {
             house_holds(&houses, Some(&ear), stale).get("00:00:5e:00:53:01"),
             Some(&(500, 6_500)),
             "a stale address saying more held over a fresh one"
+        );
+    }
+
+    #[test]
+    fn status_says_the_cap_holds_only_once_it_bites() {
+        let held = qdisc::Way::of(true, true);
+        let unturned = qdisc::Way {
+            turned: false,
+            ..held
+        };
+        assert_eq!(cap_of(held, true, true), (true, None), "a cap that holds");
+        assert_eq!(
+            cap_of(unturned, true, true),
+            (false, Some(Uncapped::Failed)),
+            "a cap whose turn failed was said to hold"
+        );
+        assert_eq!(
+            cap_of(held, false, true),
+            (false, Some(Uncapped::Failed)),
+            "a cap a VPN riding the link lacks was said to hold"
+        );
+        assert_eq!(
+            cap_of(held.uncapped(), true, false),
+            (false, Some(Uncapped::SwitchedOff)),
+            "a cap switched off"
         );
     }
 }
