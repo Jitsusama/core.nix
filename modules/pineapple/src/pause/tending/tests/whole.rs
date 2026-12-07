@@ -411,9 +411,9 @@ fn the_one_line_keeps_the_two_rations_apart_and_the_looks_line_reads_whole() {
         [
             "<4>what a stop paused has gone unlooked at for five minutes or more: its \
              lock is held, paused/.lock in pineapple's state folder, as by a stop or a \
-             resume that hangs, so while a stop stands nothing agents start is paused \
-             and nothing it paused that has since come loose is paused again, a resume \
-             ends its stop here but leaves what it paused, and the stop on each machine \
+             resume that hangs, so while a stop-all stands nothing agents start is \
+             paused and nothing it paused that has since come loose is paused again, a \
+             resume ends it here but leaves what it paused, and the stop on each machine \
              it reached, as they are until the lock is let go, and a new stop-all, \
              where none stands, waits on the same lock; told again hourly while it \
              fails the same way, line 1 of at most 4 in the last hour"

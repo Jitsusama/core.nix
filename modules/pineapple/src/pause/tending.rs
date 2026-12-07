@@ -72,9 +72,9 @@ const PASSED_GAP_MS: u64 = 60_000;
 /// at each telling.
 const UNLOOKED: &str = "<4>what a stop paused has gone unlooked at for five minutes or more: \
                         its lock is held, paused/.lock in pineapple's state folder, as by a \
-                        stop or a resume that hangs, so while a stop stands nothing agents \
-                        start is paused and nothing it paused that has since come loose is \
-                        paused again, a resume ends its stop here but leaves what it \
+                        stop or a resume that hangs, so while a stop-all stands nothing \
+                        agents start is paused and nothing it paused that has since come \
+                        loose is paused again, a resume ends it here but leaves what it \
                         paused, and the stop on each machine it reached, as they are until \
                         the lock is let go, and a new stop-all, where none stands, waits \
                         on the same lock";

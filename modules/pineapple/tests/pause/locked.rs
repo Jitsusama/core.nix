@@ -25,6 +25,31 @@ fn held(state: &Path) -> fs::File {
     lock
 }
 
+/// What `asked` answers once `lock` is let go, having been found still
+/// waiting, and `untouched` still so, some time after it was asked.
+fn waited<T: Send + 'static>(
+    lock: &fs::File,
+    asked: impl FnOnce() -> T + Send + 'static,
+    untouched: impl Fn() -> bool,
+) -> T {
+    let (about, heard) = mpsc::channel();
+    let asking = thread::spawn(move || {
+        about.send(()).expect("the case waits to hear");
+        asked()
+    });
+    heard.recv().expect("it is about to be asked");
+    // Long enough for one that didn't wait to finish; one that waits is
+    // found waiting however slow the machine.
+    thread::sleep(Duration::from_millis(300));
+    assert!(
+        !asking.is_finished() && untouched(),
+        "what is asked while the pause folder is held waits on it, and changes nothing \
+         while it does"
+    );
+    lock.unlock().expect("let go");
+    asking.join().expect("the thread that asked")
+}
+
 #[test]
 fn a_resume_on_a_held_pause_folder_ends_its_stop_and_undoes_nothing_until_let_go() {
     let state = scratch("locked-resume");
@@ -57,32 +82,54 @@ fn a_resume_on_a_held_pause_folder_ends_its_stop_and_undoes_nothing_until_let_go
 }
 
 #[test]
+fn a_resume_typed_at_a_terminal_waits_on_a_held_pause_folder_to_undo() {
+    let state = scratch("locked-settle");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let lock = held(&state);
+    resumed(&state, 5);
+    here.asked.clear();
+    let paused = state.join("paused/stop-all-1.json");
+    let (took, asked) = waited(
+        &lock,
+        {
+            let state = state.clone();
+            move || {
+                let took = pause::settle(&plan(), &state, "here", 6, &mut here);
+                (took.map(|took| took.len()), here.asked)
+            }
+        },
+        || json(&paused)["undone"].is_null(),
+    );
+    assert!(
+        took.as_ref().is_ok_and(|took| *took > 0)
+            && asked.iter().any(|asked| asked.contains(" thaw "))
+            && !json(&paused)["undone"].is_null(),
+        "the undo of a resume typed at a terminal waits on the lock, and is done once \
+         it is let go: {took:?} {asked:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_new_stop_all_where_none_stands_waits_on_a_held_pause_folder() {
     let state = scratch("locked-stop");
     let lock = held(&state);
-    let (about, heard) = mpsc::channel();
-    let stopping = thread::spawn({
-        let state = state.clone();
-        move || {
-            let mut here = machine();
-            about.send(()).expect("the case waits to hear");
-            pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).map(|_| ())
-        }
-    });
-    heard.recv().expect("the stop is about to be asked");
-    // Long enough for a stop that didn't wait to finish; one that waits
-    // is found waiting however slow the machine.
-    thread::sleep(Duration::from_millis(300));
-    assert!(
-        !stopping.is_finished() && pause::stands(&state).is_none() && !state.join("stops").exists(),
-        "a stop-all asked while the pause folder is held waits on it, and writes no \
-         record while it does"
+    let stopped = waited(
+        &lock,
+        {
+            let state = state.clone();
+            move || {
+                let mut here = machine();
+                pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).map(|_| ())
+            }
+        },
+        || pause::stands(&state).is_none() && !state.join("stops").exists(),
     );
-    lock.unlock().expect("let go");
-    let stopped = stopping.join().expect("the stop's thread");
     assert!(
         stopped.is_ok() && pause::stands(&state).as_deref() == Some("stop-all-1"),
-        "and it stops once the lock is let go: {stopped:?}"
+        "a stop-all asked while the pause folder is held writes no record until it is \
+         let go, and stops then: {stopped:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
