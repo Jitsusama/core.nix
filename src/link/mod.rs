@@ -40680,6 +40680,17 @@ mod tests {
         arrivals_asked_seated(made_by, rooms, told, ends, (starts, Seats::UNSAID)).await
     }
 
+    /// What skiff's own ledger holds of [`CARRIED`].
+    #[derive(Debug, Clone, Copy)]
+    enum Own {
+        /// Nothing: skiff only reaches the quest.
+        Reaches,
+        /// It shares the quest, as a room given it does.
+        Shares,
+        /// It shared the quest, and a person stopped that here.
+        Stopped,
+    }
+
     /// What stands between tern and skiff of a seat's own arrival.
     #[derive(Debug, Clone, Copy)]
     struct Seats<'a> {
@@ -40697,6 +40708,8 @@ mod tests {
         /// [`CARRIED`]'s handover as taken from tern, so the mark
         /// can't be made.
         unmarkable: bool,
+        /// What skiff holds of [`CARRIED`] itself.
+        own: Own,
     }
 
     impl Seats<'_> {
@@ -40707,12 +40720,15 @@ mod tests {
             unread: false,
             node_fails: None,
             unmarkable: false,
+            own: Own::Reaches,
         };
         /// Tern's end says it carries a seat's own arrival, and skiff
-        /// keeps its maker's word that tern was given [`CARRIED`].
+        /// keeps its maker's word that tern was given [`CARRIED`],
+        /// which skiff shares too.
         const GIVEN: Self = Seats {
             said: true,
             given: &[CARRIED],
+            own: Own::Shares,
             ..Self::UNSAID
         };
     }
@@ -40742,6 +40758,15 @@ mod tests {
         }
         if seats.unmarkable {
             std::fs::create_dir_all(terns.join(CARRIED).join("carry")).expect("a folder");
+        }
+        if !matches!(seats.own, Own::Reaches) {
+            std::fs::create_dir_all(&shares.state).expect("its state");
+            (shares.ledgers().hold(CARRIED).expect("its ledger held"))
+                .keep()
+                .expect("the quest shared");
+        }
+        if matches!(seats.own, Own::Stopped) {
+            (shares.ledgers().stop(CARRIED)).expect("stopped by a person");
         }
     }
 
@@ -41399,6 +41424,43 @@ mod tests {
             said.iter().any(|line| line == cause),
             "why it couldn't be read goes to the log alone: {said:?}"
         );
+    }
+
+    // The council after this change, 7 December 2026 (000075): the
+    // word that tern was given a quest is kept on a room that only
+    // reaches the quest too, so a seat's own arrival started on a
+    // room its maker never gave the quest.
+    #[tokio::test]
+    async fn a_seats_own_arrival_of_a_quest_skiff_shares_none_of_is_refused_as_nothing_started() {
+        let keyed = (Proof::Key, false);
+        let reaches = Seats {
+            own: Own::Reaches,
+            ..Seats::GIVEN
+        };
+        let stopped = Seats {
+            own: Own::Stopped,
+            ..Seats::GIVEN
+        };
+        let why = format!(
+            "{UNTOLD}, and skiff shares none of QEST-20261124-SKIFF1 itself, so it starts \
+             no seat of it"
+        );
+        for seats in [reaches, stopped] {
+            let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+            let made = MadeBy::Kept("kestrel");
+            let (answers, handed, marked) =
+                arrivals_asked_seated(made, true, &[], keyed, (asked, seats)).await;
+            assert_eq!(
+                answers,
+                vec![nothing_started(&why)],
+                "its maker's word that tern was given the quest starts none where skiff \
+                 shares none of it: {seats:?}"
+            );
+            assert!(
+                handed.is_empty() && !marked,
+                "and nothing is started or marked: {handed:?}"
+            );
+        }
     }
 
     // A council on this change, 6 December 2026: a carry its maker
