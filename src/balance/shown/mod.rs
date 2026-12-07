@@ -4,14 +4,16 @@
 //! what follows, and one saying whether the machines that cost money
 //! pack.
 
+mod flags;
+
 use std::fmt::Write as _;
 
 use super::{
-    Flag, HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Verdict, VerdictHeld, WINDOW,
-    why_kept,
+    HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Verdict, VerdictHeld, WINDOW, why_kept,
 };
 use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
+use flags::{flagged, refusing, shorts};
 
 /// The table's columns after the machine's name and how it stands, each
 /// as wide as its header or its widest figure.
@@ -209,11 +211,7 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
                 .to_owned(),
         )]
     } else {
-        reading
-            .flags
-            .iter()
-            .map(|flag| sentence(flag, reading))
-            .collect()
+        flagged(reading)
     };
     // A machine that stands lively is over though its queue names no
     // limit it is past, so why is said, or it reads as one out of room.
@@ -239,21 +237,16 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
         }
         Some(("cordoned", said))
     }));
-    // One that refuses by the cordon's key is named too, or its row
-    // reads as one with room that placement is passing over.
-    sentences.extend(reading.machines.iter().filter_map(|one| {
-        let why = why_kept(one.refuses.as_deref()?);
-        let mut said = format!("{} {TOLERATING}", named(&one.machine));
-        if !why.is_empty() {
-            let _ = write!(said, ", since {why}");
-        }
-        Some(("refuses", said))
-    }));
+    // Those that refuse are named too, by the key they refuse by, or
+    // their rows read as ones placement is passing over.
+    sentences.extend(refusing(reading));
     if let Some(held) = reading.held.as_ref().filter(|held| !held.is_empty()) {
-        let named: Vec<String> = held.iter().map(short).collect();
         sentences.push((
             "held",
-            format!("{}, in most of the last ten minutes", named.join(", ")),
+            format!(
+                "{}, in most of the last ten minutes",
+                shorts(held, reading).join(", ")
+            ),
         ));
     }
     if let Some(said) = reading.pack.as_deref().and_then(packs) {
@@ -506,7 +499,9 @@ fn aged(seconds: i64) -> String {
 }
 
 /// How a machine stands, in a word: lively where it is over by the
-/// ceiling it is kept lively to and its queue names no limit it is past.
+/// ceiling it is kept lively to and its queue names no limit it is
+/// past, and refusing where it isn't over and takes only work that
+/// tolerates a key, whatever room it has.
 fn stands(one: &Load) -> &'static str {
     if !one.ready {
         "not ready"
@@ -514,6 +509,8 @@ fn stands(one: &Load) -> &'static str {
         "lively"
     } else if one.over {
         "over"
+    } else if one.refuses.is_some() {
+        "refuses"
     } else if one.room {
         "room"
     } else {
@@ -526,163 +523,6 @@ fn stands(one: &Load) -> &'static str {
 /// none and one too old to say read the same, as [`Load::past`] says.
 fn lively_only(one: &Load) -> bool {
     one.ready && one.over && one.past.is_empty() && one.lively.is_some()
-}
-
-/// The sentence saying what `flag` means and what follows from it, as
-/// its word and the rest.
-fn sentence(flag: &Flag, reading: &Reading) -> (&'static str, String) {
-    let load = |name: &str| reading.machines.iter().find(|one| one.machine == name);
-    match flag {
-        // A cool machine that refuses takes none of the work.
-        Flag::HotWhileCool { hot, cool } if load(cool).is_some_and(|one| one.refuses.is_some()) => {
-            (
-                "hot while cool",
-                format!(
-                    "{hot} is over while {cool} has room, but {cool} {TOLERATING}",
-                    hot = unmarked(hot),
-                    cool = unmarked(cool),
-                ),
-            )
-        }
-        // A cordoned machine with room goes before one that is over,
-        // so the cordon keeps work off the cool one only for a machine
-        // with room that isn't cordoned, which is no fault of place's
-        // weights. With none, the work still goes to the cordoned one.
-        Flag::HotWhileCool { hot, cool }
-            if load(cool).is_some_and(|one| one.cordoned.is_some()) =>
-        {
-            let said = if reading.machines.iter().any(takes_as_any) {
-                format!(
-                    "{hot} is over while {cool} has room, but {cool} is cordoned, so {ONLY_WHERE}",
-                    hot = unmarked(hot),
-                    cool = unmarked(cool),
-                )
-            } else {
-                format!(
-                    "{hot} is over while {cool} has room; new work should go to {cool}, \
-                     cordoned as it is, since no machine that isn't has room, and each minute \
-                     of this counts against place's weights",
-                    hot = unmarked(hot),
-                    cool = unmarked(cool),
-                )
-            };
-            ("hot while cool", said)
-        }
-        Flag::HotWhileCool { hot, cool } => (
-            "hot while cool",
-            format!(
-                "{hot} is over while {cool} has room; new work should go to {cool}, \
-                 and each minute of this counts against place's weights",
-                hot = unmarked(hot),
-                cool = unmarked(cool),
-            ),
-        ),
-        Flag::Stranded { machine, spent } if spent == "memory" => (
-            "stranded",
-            format!(
-                "{machine}'s memory is nearly all used while its processors idle; \
-                 work there waits on memory while the processors go unused",
-                machine = unmarked(machine),
-            ),
-        ),
-        Flag::Stranded { machine, .. } => (
-            "stranded",
-            format!(
-                "{machine}'s processors are spent while half its memory or more is \
-                 free; work there waits on processors while the memory goes unused",
-                machine = unmarked(machine),
-            ),
-        ),
-        Flag::Stale { machine } => {
-            let old = load(machine)
-                .and_then(|one| one.age)
-                .map_or_else(|| "unknown".to_owned(), aged);
-            (
-                "stale",
-                format!(
-                    "{machine}'s facts are {old} old, too old to place by; its link may \
-                     be slow or down, and placing there is placing blind",
-                    machine = unmarked(machine),
-                ),
-            )
-        }
-        Flag::Imbalanced => ("imbalanced", imbalanced(reading)),
-    }
-}
-
-/// What placement keeps of a cordoned machine, as the sentences of a
-/// machine it would otherwise send new work to end. Of work that
-/// doesn't tolerate the cordon's key, which weighs it as any machine.
-const ONLY_WHERE: &str = "new work goes there only where no other machine fits as well";
-
-/// What a machine that refuses by the cordon's key does, after its
-/// name: the key is said as a start names it (`--tolerate`).
-const TOLERATING: &str = "takes only work that tolerates `cordoned`";
-
-/// Whether `one` takes new work as any machine does: ready, with room,
-/// and neither cordoned nor refusing by the cordon's key.
-fn takes_as_any(one: &Load) -> bool {
-    one.ready && one.room && one.cordoned.is_none() && one.refuses.is_none()
-}
-
-/// What an imbalanced realm means: which machine carries most, which
-/// least, and where new work leans, or would but for a cordon.
-fn imbalanced(reading: &Reading) -> String {
-    let mut known: Vec<&Load> = reading
-        .machines
-        .iter()
-        .filter(|one| one.ready && one.load.is_some())
-        .collect();
-    known.sort_by(|a, b| b.load.unwrap_or(0.0).total_cmp(&a.load.unwrap_or(0.0)));
-    let (Some(most), Some(least)) = (known.first(), known.last()) else {
-        return format!("the machines' loads spread past {IMBALANCE:.2}");
-    };
-    let per_core = |one: &Load, long: bool| match (one.busy_per_core, long) {
-        (Some(each), true) => format!(" and {each:.2} busy sessions a core"),
-        (Some(each), false) => format!(" and {each:.2}"),
-        (None, _) => String::new(),
-    };
-    // The machine a packer cordons is the emptiest, so where new work
-    // is kept off the least loaded the lean is said as a cordon keeps
-    // it, whatever the others are: one over, saturated or unheard
-    // doesn't fit as well, and the work still goes to the cordoned.
-    let leans = if least.refuses.is_some() {
-        format!(
-            "which would lean new work to {}, but it {TOLERATING}",
-            unmarked(&least.machine)
-        )
-    } else if least.cordoned.is_some() {
-        format!(
-            "which would lean new work to {}, but it is cordoned, so {ONLY_WHERE}",
-            unmarked(&least.machine)
-        )
-    } else {
-        format!(
-            "so new work leans to {} until the two even out",
-            unmarked(&least.machine)
-        )
-    };
-    format!(
-        "{} carries {}{}, {} {}{}; place weighs headroom, {leans}",
-        unmarked(&most.machine),
-        percent(most.load),
-        per_core(most, true),
-        unmarked(&least.machine),
-        percent(least.load),
-        per_core(least, false),
-    )
-}
-
-/// A flag in a few words, for the flags held.
-fn short(flag: &Flag) -> String {
-    match flag {
-        Flag::HotWhileCool { hot, cool } => {
-            format!("{} hot while {} cool", unmarked(hot), unmarked(cool))
-        }
-        Flag::Stranded { machine, .. } => format!("{} stranded", unmarked(machine)),
-        Flag::Stale { machine } => format!("{} stale", unmarked(machine)),
-        Flag::Imbalanced => "imbalanced".to_owned(),
-    }
 }
 
 /// `word: rest` wrapped to `width`, each later line under the first word

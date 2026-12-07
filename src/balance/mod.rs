@@ -178,7 +178,7 @@ pub struct Reading {
 }
 
 /// One machine's load.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Load {
     /// The machine.
     pub machine: String,
@@ -226,19 +226,27 @@ pub struct Load {
     /// file does; a machine may also say it of itself, which placement
     /// orders alike, so it is said alike. The row can't tell the two
     /// apart: the why is the machine's own free text there, and may be
-    /// the node's very words. One that refuses by that key, whatever
-    /// else it says by it, isn't said here but in [`Load::refuses`].
+    /// the node's very words. One that refuses, by that key or any
+    /// other, isn't said here but in [`Load::refuses`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cordoned: Option<String>,
-    /// Why it takes only work that tolerates the cordon's key: what
-    /// its first taint by that key that refuses (`never`) says, as
-    /// [`why_kept`] keeps it. Without it the row of a machine placement
-    /// sends no other work to reads as one with room, and the
-    /// sentences lean new work to it. Of the cordon's key alone: a
-    /// refusal by any other key isn't read, and such a machine still
-    /// reads as any other.
+    /// Why it takes only work that tolerates a key: what its first
+    /// taint that refuses (`never`) says, the cordon's key before any
+    /// other, as [`why_kept`] keeps it. Read of every taint placement
+    /// holds it to ([`placement::taints`]): those its configuration
+    /// declares, its maker or the node asked gives it, and its
+    /// conditions set. Placement sends such a machine no work that
+    /// doesn't tolerate the key, so the sentences offer it as no place
+    /// for new work, though a flag still names it where it has room
+    /// beside one that is over: what reads the flags, a carry among
+    /// them, tries it and says its refusal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refuses: Option<String>,
+    /// The key [`refuses`](Self::refuses) is by, kept as a why is,
+    /// being the machine's own word. None in a row kept before it was
+    /// said, where it is the cordon's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refuses_by: Option<String>,
     /// Whether it has room for more: not over, stalling under
     /// [`ROOM_STALL`] and using under [`ROOM_MEMORY`] of its memory.
     pub room: bool,
@@ -367,18 +375,21 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         .zip(room)
         .and_then(|(lively, room)| placement::past_lively(lively, room));
     let over = !past.is_empty() || lively.is_some();
-    let by_key = |effect: crate::declared::Effect| {
-        let declared = machine.declared.as_ref()?;
-        let taint = declared
-            .taints
+    let taints = placement::taints(machine);
+    let first = |effect: crate::declared::Effect, cordon: bool| {
+        taints
             .iter()
-            .find(|taint| taint.key == placement::CORDONED && taint.effect == effect)?;
-        Some(why_kept(&taint.why))
+            .find(|taint| taint.effect == effect && (!cordon || taint.key == placement::CORDONED))
     };
-    let refuses = by_key(crate::declared::Effect::Never);
-    // One that refuses by the key is said as that, whatever else it
-    // says by it: only work that tolerates the key goes there.
-    let cordoned = by_key(crate::declared::Effect::PreferNot).filter(|_| refuses.is_none());
+    let never = crate::declared::Effect::Never;
+    let refusal = first(never, true).or_else(|| first(never, false));
+    let refuses = refusal.map(|taint| why_kept(&taint.why));
+    let refuses_by = refusal.map(|taint| why_kept(&taint.key));
+    // One that refuses is said as that, whatever it would rather not:
+    // only work that tolerates the key goes there.
+    let cordoned = first(crate::declared::Effect::PreferNot, true)
+        .filter(|_| refusal.is_none())
+        .map(|taint| why_kept(&taint.why));
     let has_room = !over
         && stall.is_some_and(|stall| stall < ROOM_STALL)
         && processor.is_some_and(|processor| processor < ROOM_PROCESSOR)
@@ -413,6 +424,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         lively,
         cordoned,
         refuses,
+        refuses_by,
         room: has_room,
         busy,
         idle: count(State::Idle),
@@ -792,7 +804,7 @@ mod tests {
         };
         let mut own = machine("tern", 16, 64, 40, 4.6, 20);
         own.declared.get_or_insert_with(Default::default).taints = vec![
-            taint("fleets", Effect::Never, "no fleets here"),
+            taint("fleets", Effect::PreferNot, "no fleets here"),
             taint(
                 placement::CORDONED,
                 Effect::PreferNot,
@@ -899,8 +911,7 @@ mod tests {
 
     // Council 000121: with the row silent, the sentences said new work
     // leans to the one machine that takes none of it, so the row says
-    // that it refuses, and why. Of the cordon's key alone: balance
-    // reads no other key.
+    // that it refuses, and why, by whatever key it does.
     #[test]
     fn a_machine_that_refuses_by_the_cordons_key_says_so_in_its_row() {
         use crate::declared::{Effect, Taint};
@@ -921,10 +932,93 @@ mod tests {
             "kept as a cordon's why is"
         );
         assert!(row(placement::CORDONED, Effect::PreferNot).is_null());
-        assert!(
-            row("fleets", Effect::Never).is_null(),
-            "another key isn't read"
+        assert_eq!(
+            row("fleets", Effect::Never),
+            kept,
+            "and so is a refusal by any other key"
         );
+    }
+
+    // WCJQSG's look at home (2026-12-07): balance named machines
+    // that refuse as places for new work. Placement refuses by a
+    // `never` of any key the work doesn't tolerate, so balance reads
+    // every one. Its room is a fact of its load still, so the flag
+    // names it for what reads the flags, a carry among them, which
+    // quotes its refusal; what a person is shown leaves it out.
+    #[test]
+    fn a_machine_that_refuses_by_any_key_says_which_and_keeps_its_flag() {
+        use crate::declared::{Effect, Taint};
+        let taint = |key: &str, effect: Effect, why: &str| Taint {
+            key: key.to_owned(),
+            effect,
+            why: why.to_owned(),
+        };
+        let tainted = |taints: Vec<Taint>| {
+            let mut one = machine("tern", 16, 64, 40, 4.6, 20);
+            one.declared.get_or_insert_with(Default::default).taints = taints;
+            one
+        };
+        // What tern's row says of its refusal and by which key, and
+        // the machines said to have room beside one that is over.
+        let row = |tern: Machine| {
+            let hot = machine("kestrel", 12, 48, 41, 86.0, 20);
+            let cool = machine("osprey", 16, 64, 40, 4.6, 20);
+            let reading = read(&[hot, tern, cool], &[], now());
+            let cools: Vec<String> = reading
+                .flags
+                .iter()
+                .filter_map(|flag| match flag {
+                    Flag::HotWhileCool { cool, .. } => Some(cool.clone()),
+                    _ => None,
+                })
+                .collect();
+            let tern = of(&reading, "tern");
+            assert!(tern.room, "its room is its own to say");
+            let row = serde_json::to_value(tern).expect("a row");
+            let said = |field: &str| row.get(field).cloned().unwrap_or_default();
+            (said("refuses"), said("refuses_by"), cools)
+        };
+        // One that says none is a cool one beside the other.
+        let (refuses, by, cools) = row(tainted(vec![]));
+        assert!(refuses.is_null() && by.is_null(), "{refuses} {by}");
+        assert_eq!(cools, ["tern", "osprey"]);
+        // Its first refusal is the one said, whatever it would rather
+        // not, and it is flagged as it was.
+        let (refuses, by, cools) = row(tainted(vec![
+            taint("fleets", Effect::PreferNot, "it would rather not"),
+            taint("key-held", Effect::Never, "a key is on its disk"),
+            taint("stepping", Effect::Never, "not yet keyed"),
+        ]));
+        assert_eq!(refuses, "a key is on its disk");
+        assert_eq!(by, "key-held");
+        assert_eq!(cools, ["tern", "osprey"]);
+        // The cordon's key goes before any other, as it was said.
+        let (refuses, by, _) = row(tainted(vec![
+            taint("key-held", Effect::Never, "it holds a key"),
+            taint(placement::CORDONED, Effect::Never, "being emptied"),
+        ]));
+        assert_eq!(refuses, "being emptied");
+        assert_eq!(by, placement::CORDONED);
+        // A refusal its conditions set is one too.
+        let mut full = tainted(vec![]);
+        full.disk_band = Some(crate::disk::Band::CriticallyFull);
+        let (_, by, cools) = row(full);
+        assert_eq!(by, placement::DISK_FULL);
+        assert_eq!(cools, ["tern", "osprey"]);
+        // A key is a machine's own word, so it is kept as a why is.
+        let odd = format!("a\u{1b}b{}", "k".repeat(200));
+        let (_, by, _) = row(tainted(vec![taint(&odd, Effect::Never, "")]));
+        assert_eq!(by, format!("a b{}\u{2026}", "k".repeat(117)));
+        // A row kept before the key was said parses, its key unsaid.
+        let held = tainted(vec![taint("key-held", Effect::Never, "it holds a key")]);
+        let mut older =
+            serde_json::to_value(of(&read(&[held], &[], now()), "tern")).expect("a row");
+        older
+            .as_object_mut()
+            .expect("an object")
+            .remove("refuses_by");
+        let older: Load = serde_json::from_value(older).expect("an older row parses");
+        assert_eq!(older.refuses.as_deref(), Some("it holds a key"));
     }
 
     #[test]

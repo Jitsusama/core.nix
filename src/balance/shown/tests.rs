@@ -3,7 +3,7 @@
 //! Long because each sentence under the table is said in cases of its
 //! own, and they share the readings and the widths its helpers make.
 
-use super::super::{Pack, Verdict, VerdictHeld};
+use super::super::{Flag, Pack, Verdict, VerdictHeld};
 use super::*;
 
 #[test]
@@ -29,6 +29,7 @@ fn machine(name: &str, load: f64, busy: usize, per_core: f64) -> Load {
         lively: None,
         cordoned: None,
         refuses: None,
+        refuses_by: None,
         room: false,
         busy,
         idle: 3,
@@ -781,9 +782,14 @@ fn a_hot_machine_beside_a_cordoned_cool_one_says_who_takes_the_work() {
         hot: "kestrel".to_owned(),
         cool: "osprey".to_owned(),
     }];
-    // With no machine beside them, or none with room that isn't
-    // cordoned or refusing, the work still goes to the cordoned one.
+    // With no machine beside them, or none within its limits that
+    // isn't cordoned or refusing, the work still goes to the cordoned
+    // one. Council 000123: placement puts a cordoned machine after any
+    // that isn't and is neither over nor unheard, whatever room it
+    // has, so one with no room takes the work before it too.
     let mut full = machine("tern", 0.7, 9, 0.9);
+    let mut over_too = machine("tern", 0.95, 9, 0.9);
+    over_too.over = true;
     let mut cordoned_too = machine("wren", 0.2, 1, 0.1);
     cordoned_too.room = true;
     let cordoned_too = cordoned(&cordoned_too, "its own word");
@@ -794,25 +800,333 @@ fn a_hot_machine_beside_a_cordoned_cool_one_says_who_takes_the_work() {
     unready.room = true;
     unready.ready = false;
     let still = "hot while cool: kestrel is over while osprey has room; new work should go to \
-                 osprey, cordoned as it is, since no machine that isn't has room, and each \
-                 minute of this counts against place's weights\n";
-    for beside in [vec![], vec![full.clone(), cordoned_too, refuser, unready]] {
+                 osprey, cordoned as it is, since no machine that isn't cordoned is within its \
+                 limits, and each minute of this counts against place's weights\n";
+    for beside in [vec![], vec![over_too, cordoned_too, refuser, unready]] {
         let mut machines = vec![hot.clone(), cool.clone()];
         machines.extend(beside);
         let read = reading(machines, Some(0.4), flags.clone());
         let shown = said(&read, "work", crate::swarm::WHOLE, false);
         assert!(shown.contains(still), "the work still goes to it:\n{shown}");
     }
-    // With one that has room and no cordon, the cordon is why.
-    full.room = true;
-    let read = reading(vec![hot, cool, full], Some(0.4), flags);
-    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    // With one within its limits and no cordon, the cordon is why.
     let kept = "hot while cool: kestrel is over while osprey has room, but osprey is cordoned, \
                 so new work goes there only where no other machine fits as well\n";
-    assert!(
-        shown.contains(kept) && !shown.contains("should go to osprey"),
-        "the cordon keeps the work for the one that isn't:\n{shown}"
+    for room in [false, true] {
+        full.room = room;
+        let machines = vec![hot.clone(), cool.clone(), full.clone()];
+        let read = reading(machines, Some(0.4), flags.clone());
+        let shown = said(&read, "work", crate::swarm::WHOLE, false);
+        assert!(
+            shown.contains(kept) && !shown.contains("should go to osprey"),
+            "the cordon keeps the work for the one that isn't:\n{shown}"
+        );
+    }
+}
+
+/// `load` as a line kept of it says it, refusing new work by `key`
+/// for `why`.
+fn refusing_by(load: &Load, key: &str, why: &str) -> Load {
+    let mut said = serde_json::to_value(load).expect("a load");
+    said["refuses"] = why.into();
+    said["refuses_by"] = key.into();
+    serde_json::from_value(said).expect("a load")
+}
+
+/// A machine with room that carries `load`.
+fn cool(name: &str, load: f64) -> Load {
+    let mut one = machine(name, load, 1, 0.1);
+    one.room = true;
+    one
+}
+
+/// `hot` over while each of `cools` has room, as a reading flags it.
+fn hot_while(hot: &str, cools: &[&str]) -> Vec<Flag> {
+    cools
+        .iter()
+        .map(|cool| Flag::HotWhileCool {
+            hot: hot.to_owned(),
+            cool: (*cool).to_owned(),
+        })
+        .collect()
+}
+
+/// `machines` under `flags`, drawn whole.
+fn whole(machines: Vec<Load>, flags: Vec<Flag>) -> String {
+    said(
+        &reading(machines, Some(0.3), flags),
+        "work",
+        crate::swarm::WHOLE,
+        false,
+    )
+}
+
+// WCJQSG's look at home (2026-12-07): one machine over beside 27 with
+// room was the same sentence 27 times, a wall over the three that
+// mattered.
+#[test]
+fn a_hot_machine_beside_many_with_room_is_one_sentence_naming_the_best() {
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let four = vec![
+        hot.clone(),
+        cool("osprey", 0.3),
+        cool("tern", 0.1),
+        cool("wren", 0.2),
+        cool("skiff", 0.4),
+    ];
+    let flags = hot_while("kestrel", &["osprey", "tern", "wren", "skiff"]);
+    let shown = whole(four, flags);
+    let one = "hot while cool: kestrel is over while 4 machines have room; new work should go \
+               to tern or wren, the least loaded of them, and each minute of this counts \
+               against place's weights\n";
+    assert!(shown.contains(one), "the two least loaded named:\n{shown}");
+    assert_eq!(shown.matches("hot while cool:").count(), 1, "{shown}");
+    // Two with room are both named, the less loaded first.
+    let two = vec![hot.clone(), cool("osprey", 0.3), cool("tern", 0.1)];
+    let shown = whole(two, hot_while("kestrel", &["osprey", "tern"]));
+    let both = "hot while cool: kestrel is over while 2 machines have room; new work should go \
+                to tern or osprey, and each minute of this counts against place's weights\n";
+    assert!(shown.contains(both), "{shown}");
+    // Each machine that is over has a sentence of its own.
+    let mut second = machine("skiff", 0.95, 9, 1.0);
+    second.over = true;
+    let cools = ["osprey", "tern", "wren"];
+    let realm = vec![
+        hot,
+        second,
+        cool("osprey", 0.3),
+        cool("tern", 0.1),
+        cool("wren", 0.2),
+    ];
+    let mut flags = hot_while("kestrel", &cools);
+    flags.extend(hot_while("skiff", &cools));
+    let shown = whole(realm, flags);
+    assert_eq!(shown.matches("hot while cool:").count(), 2, "{shown}");
+    let its_own = "hot while cool: skiff is over while 3 machines have room; new work should go \
+                   to tern or wren, the least loaded of them, and each minute";
+    assert!(shown.contains(its_own), "{shown}");
+}
+
+// A cordoned machine with room goes after one that isn't, so the
+// machines named are those not cordoned; with none, the work goes to
+// the cordoned still, as it does beside one alone.
+#[test]
+fn many_with_room_beside_a_hot_machine_say_which_are_cordoned() {
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let loads = [
+        ("osprey", 0.3),
+        ("tern", 0.1),
+        ("wren", 0.2),
+        ("skiff", 0.4),
+    ];
+    // The four with room, those named in `off` cordoned.
+    let shown = |off: &[&str]| {
+        let mut machines = vec![hot.clone()];
+        machines.extend(loads.iter().map(|(name, load)| {
+            let one = cool(name, *load);
+            if off.contains(name) {
+                cordoned(&one, "the cordon file names it")
+            } else {
+                one
+            }
+        }));
+        let flags = hot_while("kestrel", &["osprey", "tern", "wren", "skiff"]);
+        whole(machines, flags)
+    };
+    for (off, sentence) in [
+        (
+            &["tern"][..],
+            "hot while cool: kestrel is over while 4 machines have room, 1 of them cordoned; \
+             new work should go to wren or osprey, the least loaded of those that aren't, and \
+             each minute of this counts against place's weights\n",
+        ),
+        (
+            &["tern", "wren"][..],
+            "hot while cool: kestrel is over while 4 machines have room, 2 of them cordoned; \
+             new work should go to osprey or skiff, which aren't, and each minute of this \
+             counts against place's weights\n",
+        ),
+        (
+            &["tern", "wren", "osprey"][..],
+            "hot while cool: kestrel is over while 4 machines have room, 3 of them cordoned; \
+             new work should go to skiff, which isn't, and each minute of this counts against \
+             place's weights\n",
+        ),
+        (
+            &["tern", "wren", "osprey", "skiff"][..],
+            "hot while cool: kestrel is over while 4 machines have room, each of them \
+             cordoned; new work should go to tern or wren still, the least loaded of them, \
+             since no machine that isn't cordoned is within its limits, and each minute of \
+             this counts against place's weights\n",
+        ),
+    ] {
+        let shown = shown(off);
+        assert!(shown.contains(sentence), "with {off:?} cordoned:\n{shown}");
+        assert_eq!(shown.matches("hot while cool:").count(), 1, "{shown}");
+    }
+    // One within its limits that isn't cordoned takes the work before
+    // any of them, though it has no room.
+    let three = ["osprey", "tern", "wren"];
+    let mut machines = vec![hot.clone(), machine("skiff", 0.7, 9, 0.9)];
+    machines.extend(
+        three
+            .iter()
+            .map(|name| cordoned(&cool(name, 0.2), "the cordon file names it")),
     );
+    let kept_off = whole(machines, hot_while("kestrel", &three));
+    let kept = "hot while cool: kestrel is over while 3 machines have room, each of them \
+                cordoned, so new work goes to them only where no other machine fits as well\n";
+    assert!(
+        kept_off.contains(kept) && !kept_off.contains("should go to"),
+        "{kept_off}"
+    );
+}
+
+// A flag names each machine with room, one that refuses among them:
+// it is no place for new work, so it is neither counted nor named.
+#[test]
+fn a_machine_with_room_that_refuses_is_left_out_of_the_sentence() {
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let held = |name: &str| refusing_by(&cool(name, 0.1), "key-held", "it holds a key");
+    let machines = vec![
+        hot.clone(),
+        cool("osprey", 0.3),
+        held("tern"),
+        cool("wren", 0.2),
+    ];
+    let shown = whole(machines, hot_while("kestrel", &["osprey", "tern", "wren"]));
+    let left_out = "hot while cool: kestrel is over while 2 machines have room; new work should \
+                    go to wren or osprey, and each minute of this counts against place's \
+                    weights\n";
+    assert!(shown.contains(left_out), "{shown}");
+    // Where each one flagged refuses, none is a place for it.
+    let machines = vec![hot, held("tern"), held("wren")];
+    let shown = whole(machines, hot_while("kestrel", &["tern", "wren"]));
+    let none = "hot while cool: kestrel is over while 2 machines have room, but each takes only \
+                work that tolerates what it refuses by\n";
+    assert!(
+        shown.contains(none) && !shown.contains("should go to"),
+        "{shown}"
+    );
+}
+
+// WCJQSG's look at home (2026-12-07): machines that refuse read as
+// machines with room. One that refuses by any key stands as refusing in its row,
+// and those that refuse by one key share a sentence.
+#[test]
+fn machines_that_refuse_by_any_key_stand_as_refusing_and_share_a_sentence() {
+    let keyed = "not yet keyed and at main";
+    let step = |name: &str, why: &str| refusing_by(&cool(name, 0.1), "stepping", why);
+    let realm = |others: Vec<Load>| {
+        let mut machines = vec![machine("kestrel", 0.9, 28, 1.75), cool("osprey", 0.4)];
+        machines.extend(others);
+        whole(machines, vec![])
+    };
+    let shown = realm(vec![
+        step("skiff", keyed),
+        step("tern", keyed),
+        step("wren", keyed),
+    ]);
+    assert!(row(&shown, "tern").contains("refuses"), "{shown}");
+    assert!(row(&shown, "osprey").contains("room"), "{shown}");
+    let three = "refuses: skiff, tern and wren take only work that tolerates `stepping`, since \
+                 not yet keyed and at main\n";
+    assert!(shown.contains(three), "{shown}");
+    assert_eq!(shown.matches("refuses:").count(), 1, "{shown}");
+    // Past three, the rest are counted.
+    let mut most = step("kestrel", keyed);
+    most.room = false;
+    let four = vec![
+        most,
+        cool("osprey", 0.4),
+        step("skiff", keyed),
+        step("tern", keyed),
+        step("wren", keyed),
+    ];
+    let shown = whole(four, vec![]);
+    let more = "refuses: kestrel, skiff, tern and 1 more take only work that tolerates \
+                `stepping`, since not yet keyed and at main\n";
+    assert!(shown.contains(more), "{shown}");
+    // Whys that differ are each machine's own, so none is said, and a
+    // machine not ready is said as that and no more.
+    let mut away = step("wren", keyed);
+    away.ready = false;
+    let shown = realm(vec![
+        step("skiff", keyed),
+        step("tern", "its own word"),
+        away,
+    ]);
+    let two = "refuses: skiff and tern take only work that tolerates `stepping`\n";
+    assert!(shown.contains(two), "{shown}");
+    assert!(row(&shown, "wren").contains("not ready"), "{shown}");
+    // Each key has its sentence, and one machine alone is named so.
+    let alone = refusing_by(&cool("skiff", 0.1), "key-held", "it holds a key");
+    let shown = realm(vec![alone, step("tern", keyed), step("wren", keyed)]);
+    for sentence in [
+        "refuses: skiff takes only work that tolerates `key-held`, since it holds a key\n",
+        "refuses: tern and wren take only work that tolerates `stepping`, since not yet keyed \
+         and at main\n",
+    ] {
+        assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
+    }
+}
+
+// New work leans to the least loaded machine that takes it, so one
+// that refuses is passed over for the next, and named only where no
+// other is left.
+#[test]
+fn an_imbalanced_realm_leans_to_the_least_loaded_that_doesnt_refuse() {
+    let most = machine("kestrel", 0.9, 28, 1.75);
+    let mut next = machine("osprey", 0.4, 13, 1.08);
+    next.room = true;
+    let lightest = refusing_by(&cool("tern", 0.05), "stepping", "not yet keyed");
+    let shown = whole(
+        vec![most.clone(), next, lightest.clone()],
+        vec![Flag::Imbalanced],
+    );
+    let leans = "imbalanced: kestrel carries 90% and 1.75 busy sessions a core, osprey 40% and \
+                 1.08; place weighs headroom, so new work leans to osprey until the two even \
+                 out\n";
+    assert!(shown.contains(leans), "{shown}");
+    let shown = whole(vec![most, lightest], vec![Flag::Imbalanced]);
+    let none = "imbalanced: kestrel carries 90% and 1.75 busy sessions a core, tern 5% and \
+                0.10; place weighs headroom, which would lean new work to tern, but it takes \
+                only work that tolerates `stepping`\n";
+    assert!(shown.contains(none), "{shown}");
+}
+
+// The flags held said each pair too, 27 of them in a line.
+#[test]
+fn the_flags_held_count_the_machines_with_room_beside_a_hot_one() {
+    let mut held = hot_while("kestrel", &["osprey", "tern", "wren"]);
+    held.push(Flag::Imbalanced);
+    held.extend(hot_while("skiff", &["osprey"]));
+    let mut read = reading(vec![machine("kestrel", 0.9, 28, 1.75)], None, vec![]);
+    read.held = Some(held.clone());
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    let folded = "held: kestrel hot while 3 cool, imbalanced, skiff hot while osprey cool, in \
+                  most of the last ten minutes\n";
+    assert!(shown.contains(folded), "{shown}");
+    // One that refuses now is counted out, as the sentence leaves it
+    // out, and a machine with none left beside it says so.
+    let stepping = |name: &str| refusing_by(&cool(name, 0.1), "stepping", "not yet keyed");
+    let rows = vec![machine("kestrel", 0.9, 28, 1.75), stepping("tern")];
+    let mut read = reading(rows, None, vec![]);
+    read.held = Some(held.clone());
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    let fewer = "held: kestrel hot while 2 cool, imbalanced, skiff hot while osprey cool, in \
+                 most of the last ten minutes\n";
+    assert!(shown.contains(fewer), "{shown}");
+    let rows = vec![stepping("osprey"), stepping("tern"), stepping("wren")];
+    let mut read = reading(rows, None, vec![]);
+    read.held = Some(held);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    let none = "held: kestrel hot while each with room refuses, imbalanced, skiff hot while \
+                each with room refuses, in most of the last ten minutes\n";
+    assert!(shown.contains(none), "{shown}");
 }
 
 #[test]
