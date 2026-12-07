@@ -78,7 +78,16 @@ pub struct Outcome {
     /// kept, so its tail is empty for that rather than for showing nothing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub typed: bool,
+    /// The process its program last ran as, if it started one, by which
+    /// a reader knows the session that process was, as
+    /// [`crate::mesh::held_by`] knows one that runs. A holder too old
+    /// to say it leaves it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pid: Option<u32>,
 }
+
+/// The most outcomes [`kept`] reads of one folder.
+const KEPT_MOST: usize = 512;
 
 impl Outcome {
     /// How it ended, in words that follow "it", as "exited 127".
@@ -185,6 +194,27 @@ pub fn read(dir: &Path, id: &str) -> io::Result<Option<Outcome>> {
     let mut outcome: Outcome = serde_json::from_slice(&said).map_err(io::Error::other)?;
     cleaned(&mut outcome);
     Ok(Some(outcome))
+}
+
+/// Every outcome kept in `dir` that reads, at most [`KEPT_MOST`] of
+/// them: none where the folder can't be listed, and none of one that
+/// won't read, since a reader of them all judges what is there.
+#[must_use]
+pub fn kept(dir: &Path) -> Vec<Outcome> {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(Result::ok)
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let id = name.to_str()?.strip_suffix(".ended")?;
+            // Its name is the id it is read by, so one named for
+            // another hold is read as nobody's.
+            read(dir, id).ok()?.filter(|outcome| outcome.id == id)
+        })
+        .take(KEPT_MOST)
+        .collect()
 }
 
 /// Takes out of every word of `outcome` it prints what a terminal would
@@ -401,6 +431,7 @@ mod tests {
             tail: vec!["sh: pi: command not found".to_owned()],
             asked: false,
             typed: false,
+            pid: None,
         }
     }
 

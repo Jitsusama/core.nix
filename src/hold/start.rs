@@ -788,6 +788,7 @@ mod tests {
             tail: Vec::new(),
             asked: false,
             typed: false,
+            pid: None,
         };
         crate::hold::outcome::write(dir.path(), &ended).expect("its outcome is kept");
         let once = says_early(dir.path(), "a1", Some(well), ENDS_AT_ONCE / 2);

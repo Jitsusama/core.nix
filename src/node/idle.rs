@@ -163,7 +163,7 @@ fn why_unread(path: &Path, (most, said): (u64, &str)) -> Option<String> {
 }
 
 /// A lane's idle stretch: its session and when its last turn ended.
-type Stretch = (String, jiff::Timestamp);
+pub(super) type Stretch = (String, jiff::Timestamp);
 
 /// The most the file of what was told is read to, in bytes: far past
 /// what a day's telling writes, so one grown or put there can't fill
@@ -332,7 +332,7 @@ impl Told {
     }
 
     /// Whether `stretch` was told to `cell`.
-    fn told(&self, cell: &str, stretch: &Stretch) -> bool {
+    pub(super) fn told(&self, cell: &str, stretch: &Stretch) -> bool {
         self.stretches
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -343,7 +343,7 @@ impl Told {
     /// as far after it: one told by a clock that ran ahead for a while
     /// would else stand until the clock caught up with it, however long
     /// that was, kept past every start.
-    fn trim(&self, now: jiff::Timestamp) {
+    pub(super) fn trim(&self, now: jiff::Timestamp) {
         self.stretches
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -673,7 +673,7 @@ fn cells_of(session: &Session) -> impl Iterator<Item = &str> {
 }
 
 /// Whether `cell` runs as a session on `machine` now.
-fn runs_here(sessions: &[Session], cell: &str, machine: &str) -> bool {
+pub(super) fn runs_here(sessions: &[Session], cell: &str, machine: &str) -> bool {
     sessions.iter().any(|session| {
         session.machine == machine
             && matches!(session.state, State::Busy | State::Idle)
