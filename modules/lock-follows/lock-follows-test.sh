@@ -13,7 +13,7 @@
 # full alone. Long because every case runs on the state the cases before
 # it left, the pull requests, branches and locks one run leaves being
 # what the next is about, so split it would repeat that state in each
-# part. Fifty cases: up to date does
+# part. Fifty-four cases: up to date does
 # nothing; behind opens one, each upstream subject in a code span, so a
 # "Fixes #12" closes nothing; behind with one open does nothing; newer,
 # after main moved on, opens the newer and replaces the older draft,
@@ -48,10 +48,14 @@
 # when nix doesn't take the rev, or moves more than it, it stops before
 # pushing, naming the step, then opens once nix moves the rev alone.
 # Then, given --merge too: with no merge-net on its PATH it waits, saying
-# so; with its gate finding nowhere to run it waits and tries next run;
-# with its gate failing it waits, saying so, and runs no gate again
-# at that head; with needs naming subtests it waits for a hand; with its
-# gate passing it runs the VM test needs names, asks ready again and
+# so; with its gate finding nowhere to run, or no builder answering it,
+# it waits unmarked and tries next run; with its gate failing it waits,
+# saying so, and runs no gate again at that head, naming the mark to
+# remove; with needs naming subtests it waits for a hand, and with its
+# line naming no tests says so; with ready refusing a head whose gate
+# passed it runs the VM test needs names, merges nothing, and asks needs
+# and ready again each run with no gate run again; with ready passing
+# after each VM test needs names ran, it
 # merges its own at its head, saying both revs and a line for the
 # person, after which it's up to date; a newer green
 # opens one saying it merges it itself; green moving on, it lands the
@@ -210,6 +214,7 @@ case \$1 in
 ready)
   owed=\$(jq -r '.tests[]' $here/needs-names)
   passed=true
+  [ ! -e $here/ready-refuses ] || passed=false
   [ -e "$here/gate-passed/\$2" ] || passed=false
   for test in \$owed; do
     [ -e "$here/vm-ran/\$test-\$2" ] || passed=false
@@ -219,6 +224,11 @@ ready)
     exit 0
   fi
   echo "merge-net stand-in: asked ready at \$2"
+  # While its flag stands, what keeps the head is nothing a gate cures.
+  if [ -e $here/ready-refuses ]; then
+    echo "not ready: its pull request is a draft"
+    exit 1
+  fi
   echo "not ready: no gate passed at \$2"
   exit 1
   ;;
@@ -226,6 +236,13 @@ needs)
   mkdir -p $here/net-state
   jq -c --arg head "\$head" '{asked: "gate", head: \$head} + .' $here/needs-names \
     >>$here/net-state/needs.jsonl
+  # While its flag stands, another head's line follows its own, and
+  # after that a line a crash cut short.
+  if [ -e $here/needs-cut-short ]; then
+    echo '{"asked": "gate", "head": "another", "tests": ["vm-of-another-head"], "subtests": []}' \
+      >>$here/net-state/needs.jsonl
+    echo '{"asked": "gate", "head": "cut sho' >>$here/net-state/needs.jsonl
+  fi
   ;;
 *)
   echo "merge-net stand-in: asked \$*" >&2
@@ -233,9 +250,11 @@ needs)
   ;;
 esac
 EOF
-# nix-offload runs the gate, which fails while its flag stands and finds
-# nowhere to run, ending 75, while that flag does, and a VM test by its
-# name, each at the head the clone is on.
+# nix-offload runs the gate, which fails while its flag stands, finds
+# nowhere to run, ending 75, while that flag does, and ends 69, no
+# builder answering, while that one does; and a VM test by the name
+# merge-net's ready holds a pass of, reading its stdin through as a
+# command that reaches a builder does, each at the head the clone is on.
 cat >"$bin/nix-offload" <<EOF
 #!$BASH
 set -euo pipefail
@@ -246,6 +265,10 @@ if [ "\$*" = "there --lent-only --changed" ]; then
     echo "nix-offload stand-in: nowhere takes the run" >&2
     exit 75
   fi
+  if [ -e $here/gate-unanswered ]; then
+    echo "nix-offload stand-in: no builder answered" >&2
+    exit 69
+  fi
   if [ -e $here/gate-fails ]; then
     echo "nix-offload stand-in: a check the change touched failed" >&2
     exit 1
@@ -254,7 +277,8 @@ if [ "\$*" = "there --lent-only --changed" ]; then
   : >"$here/gate-passed/\$head"
   exit 0
 fi
-if [ "\$#" = 3 ] && [ "\$1 \$2" = "there ." ] && [[ \$3 == checks.*-linux.* ]]; then
+if [ "\$#" = 3 ] && [ "\$1 \$2" = "there ." ] && [[ \$3 == checks.x86_64-linux.* ]]; then
+  cat >/dev/null
   mkdir -p $here/vm-ran
   : >"$here/vm-ran/\${3##*.}-\$head"
   exit 0
@@ -1121,14 +1145,29 @@ if [ "$count" != "14 5" ] || [ "$gates" != 1 ] || [ -e "$here/state/gated/$landi
 fi
 rm "$here/gate-away"
 
-# Its gate fails at #14's head.
+# No builder answers its gate, ending 69, which judged nothing either:
+# marked as failed, the head was never gated again.
+touch "$here/gate-unanswered"
+
+run "merge, no builder answered" 0 open-already
+counted
+waits_on
+gated_at "$landing"
+if [ "$count" != "14 5" ] || [ "$gates" != 2 ] || [ -e "$here/state/gated/$landing" ] ||
+  [ "$said" != "$pull its gate ended 69 at ${landing:0:8}, judging nothing, so it's tried next run" ]; then
+  fail "merge, no builder answered: it didn't wait on #14 unmarked, to try next run: $count $gates $line"
+fi
+rm "$here/gate-unanswered"
+
+# Its gate fails at #14's head, which is marked with what failed.
 touch "$here/gate-fails"
 
 run "merge, its gate fails" 0 open-already
 counted
 waits_on
 gated_at "$landing"
-if [ "$count" != "14 5" ] || [ "$gates" != 2 ] ||
+mark=$(cat "$here/state/gated/$landing" || true)
+if [ "$count" != "14 5" ] || [ "$gates" != 3 ] || [ "$mark" != "failed its gate" ] ||
   [ "$said" != "$pull its gate failed at ${landing:0:8}" ]; then
   fail "merge, its gate fails: it didn't wait on #14, saying its gate failed, run once more: $count $gates $line"
 fi
@@ -1138,9 +1177,9 @@ run "merge, its gate failed before" 0 open-already
 counted
 waits_on
 gated_at "$landing"
-if [ "$count" != "14 5" ] || [ "$gates" != 2 ] ||
-  [ "$said" != "$pull merge-net ready refused ${landing:0:8}: not ready: no gate passed at $landing" ]; then
-  fail "merge, its gate failed before: it didn't wait on #14 with ready's last words, no gate run again: $count $gates $line"
+if [ "$count" != "14 5" ] || [ "$gates" != 3 ] ||
+  [ "$said" != "$pull its gate failed at ${landing:0:8} before, and runs again once $here/state/gated/$landing is removed" ]; then
+  fail "merge, its gate failed before: it didn't wait on #14, naming the mark to remove, no gate run again: $count $gates $line"
 fi
 
 # The head's mark removed, its gate runs again, and needs names subtests
@@ -1153,16 +1192,68 @@ run "merge, needs names subtests" 0 open-already
 counted
 waits_on
 gated_at "$landing"
-if [ "$count" != "14 5" ] || [ "$gates" != 3 ] ||
+mark=$(cat "$here/state/gated/$landing" || true)
+if [ "$count" != "14 5" ] || [ "$gates" != 4 ] || [ "$mark" != "passed" ] ||
   [ "$said" != "$pull merge-net needs names subtests to run first at ${landing:0:8}, which a hand runs" ]; then
   fail "merge, needs names subtests: it didn't wait on #14 for a hand: $count $gates $line"
 fi
 
-# Needs names one VM test to run whole first: it runs after the gate, on
-# #14's branch at its head, ready is asked again, and #14 is merged there.
-rm -f "$here/state/gated/$landing"
+# The line needs keeps for the head names no tests at all, as one cut
+# short might: read as naming none, the head went on to ready unrun.
+echo '{}' >"$here/needs-names"
+
+run "merge, needs names nothing" 0 open-already
+counted
+waits_on
+gated_at "$landing"
+if [ "$count" != "14 5" ] || [ "$gates" != 4 ] ||
+  [ "$said" != "$pull merge-net needs kept no line naming its tests for ${landing:0:8} in $here/net-state/needs.jsonl" ]; then
+  fail "merge, needs names nothing: it didn't wait on #14, saying no line names its tests: $count $gates $line"
+fi
+
+# Needs names one VM test to run whole first, another head's line and
+# one that isn't JSON end what needs kept from here on, and ready refuses
+# for what no gate cures:
+# its gate, passed already, isn't run again, the VM test is, and
+# nothing is merged.
 echo '{"tests": ["vm-desktop-moves-keep-their-window"], "subtests": []}' >"$here/needs-names"
+touch "$here/needs-cut-short" "$here/ready-refuses"
 : >"$here/net-said"
+
+# How many times the VM tests needs named were run at HEAD, each as the
+# check ready holds a pass of.
+vm_ran_at() {
+  ran=$(grep -c "^nix-offload there \. checks\.x86_64-linux\.vm-[a-z-]* waits= at $1\$" "$here/offload-said" || true)
+}
+
+run "merge, ready refuses a gated head" 0 open-already
+counted
+waits_on
+gated_at "$landing"
+vm_ran_at "$landing"
+if [ "$count" != "14 5" ] || [ "$gates" != 4 ] || [ "$ran" != 1 ] ||
+  [ "$said" != "$pull merge-net ready refused ${landing:0:8}: not ready: its pull request is a draft" ]; then
+  fail "merge, ready refuses a gated head: it didn't run the VM test and wait on #14 unmerged, no gate run again: $count $gates $ran $line"
+fi
+
+# The next run asks needs and ready again, as a newer merge-net would
+# need, and still gates nothing.
+run "merge, ready still refuses" 0 open-already
+counted
+gated_at "$landing"
+asked=$(grep -c "^merge-net needs " "$here/net-said" || true)
+if [ "$count" != "14 5" ] || [ "$gates" != 4 ] || [ "$asked" != 2 ]; then
+  fail "merge, ready still refuses: it didn't ask needs again with no gate run: $count $gates $asked $line"
+fi
+rm "$here/ready-refuses"
+
+# Needs names two VM tests to run whole first: each runs, though the
+# first reads its stdin through, on #14's branch at its head, ready is
+# asked again, and #14 is merged there, its gate run no more.
+echo '{"tests": ["vm-desktop-moves-keep-their-window", "vm-desktop-looks-whole"], "subtests": []}' \
+  >"$here/needs-names"
+: >"$here/net-said"
+: >"$here/offload-said"
 
 run "merge, its gate passes" 0 merged
 counted
@@ -1174,13 +1265,13 @@ asked=$(<"$here/net-said")
 wanted="merge-net ready $landing on $beyond_branch at $landing
 merge-net needs on $beyond_branch at $landing
 merge-net ready $landing on $beyond_branch at $landing"
-ran=$(grep -c "^nix-offload there \. checks\.[a-z0-9_]*-linux\.vm-desktop-moves-keep-their-window waits= at $landing\$" \
-  "$here/offload-said" || true)
+vm_ran_at "$landing"
+gated_at "$landing"
 words="Moves mycelium from $greened to $beyond, merged by lock-follows, its writer. For the person: $person."
 merges=$(grep -cxF "gh pr merge $pull --merge --match-head-commit $landing --body $words" "$here/gh-said" || true)
 if [ "$count" != "14 4" ] || [ "$said" != "$pull $landing $greened $beyond" ] || [ "$rev" != "$beyond" ] ||
-  [ "$asked" != "$wanted" ] || [ "$ran" != 1 ] || [ "$merges" != 1 ]; then
-  fail "merge, its gate passes: it didn't gate #14, run its VM test, ask ready again and merge it at its head: $count $rev $ran $merges $line $asked"
+  [ "$asked" != "$wanted" ] || [ "$ran" != 2 ] || [ "$gates" != 0 ] || [ "$merges" != 1 ]; then
+  fail "merge, its gate passes: it didn't run each VM test, ask ready again and merge #14 at its head, gated once: $count $rev $ran $gates $merges $line $asked"
 fi
 if [ "$person" != "mycelium ${greened:0:8}..${beyond:0:8} is in the lock; what it brings is listed in $pull" ] ||
   [[ $told != *"lock-follows merged $pull: mycelium $greened..$beyond"* ]]; then
