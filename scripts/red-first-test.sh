@@ -37,8 +37,12 @@ failed=0
 # `ignored` is said ignored, one in `unbuilt` goes unnamed, and one in
 # `panicking` is said as a `#[should_panic]` test, and one in `twin` has a
 # passing namesake in another module. A test that fails is said to
-# have panicked, under its name, as libtest says it, in fifteen lines. It runs under the shell
-# running this, as a build's sandbox has no /usr/bin/env.
+# have panicked as libtest says it: after every result, under
+# `failures:`, its name over the panic and thirteen lines more, or
+# the panic alone where `brief` lists it, with thirteen said before
+# the panic where `chatty` does; then the failed are named again
+# under a second `failures:`. It runs under the shell running this,
+# as a build's sandbox has no /usr/bin/env.
 printf '#!%s\n' "${BASH}" > "${work}/cargo"
 cat >> "${work}/cargo" << 'EOF'
 if [[ -n ${BUILT_INTO:-} ]]; then
@@ -53,6 +57,8 @@ fi
 [[ $1 == --no-fail-fast ]] && shift
 [[ $1 == -- ]] && shift
 code=0
+blocks=""
+again=""
 for name in "$@"; do
   echo "test tests::${name}_and_more ... ok"
   if [[ -e twin ]] && grep -qx "${name}" twin; then
@@ -73,14 +79,27 @@ for name in "$@"; do
     echo "test ${said} ... ok"
   else
     echo "test ${said} ... FAILED"
-    echo "---- ${said%% *} stdout ----"
-    echo "thread '${said%% *}' panicked: it held nothing here"
-    for step in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
-      echo "  at step ${step}"
-    done
+    blocks+="---- ${said%% *} stdout ----"$'\n'
+    if [[ -e chatty ]] && grep -qx "${name}" chatty; then
+      for step in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
+        blocks+="  said ${step}"$'\n'
+      done
+    fi
+    blocks+="thread '${said%% *}' panicked: it held nothing here"$'\n'
+    if [[ ! -e brief ]] || ! grep -qx "${name}" brief; then
+      for step in 1 2 3 4 5 6 7 8 9 10 11 12 13; do
+        blocks+="  at step ${step}"$'\n'
+      done
+    fi
+    blocks+=$'\n'
+    again+="    ${said%% *}"$'\n'
     code=101
   fi
 done
+if [[ -n ${blocks} ]]; then
+  printf '\nfailures:\n\n%s\nfailures:\n%s\n' "${blocks}" "${again}"
+  echo "test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out"
+fi
 exit "${code}"
 EOF
 chmod +x "${work}/cargo"
@@ -1357,5 +1376,110 @@ PATH="${work}/bin:${PATH}" expect 2 main red "git couldn't search main's code" \
 # What the run said of a failed pin is said in its first lines:
 expect 1 main pin-red "    at step 11" "a failed pin is told the run's first lines for it"
 silent main pin-red "    at step 12" "and no more than those"
+
+# Pins of 7 December 2026, for what a council found no case held.
+# What is said of a failed pin ends where libtest's list of the
+# failed begins, however short what the run said under its name:
+git checkout -q -b pin-red-brief pin-red
+echo holds > brief
+commit 'test(src): it says little'
+expect 1 main pin-red-brief "  thread 'tests::holds' panicked: it held nothing here" \
+  "a failed pin that said one line is told it"
+silent main pin-red-brief "  failures:" "and nothing of the list of the failed under it"
+silent main pin-red-brief "      tests::holds" "nor its own name there"
+silent main pin-red-brief "lines the run said under it" "nor that any of it was cut"
+# A `src/mod.rs` no build reads declares nothing, though it declares
+# the file at its margin and the crate's own file doesn't:
+git checkout -q -b unread-parent-bare main
+printf '%s\n' '#[cfg(test)]' 'mod bare;' > src/mod.rs
+commit 'test(src): a file no build reads'
+echo 'fn bare() { let _ = 1; }' > src/bare.rs
+commit 'test(bare): the bare one says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main unread-parent-bare "touches src/bare.rs, which isn't a test's alone" \
+  "a file only a src/mod.rs declares for tests is code"
+# Each way Rust names a file for the compiler is read: bytes, a file
+# of Rust laid in, a module's own path, two on a line, a path with a
+# `.` in it, and one that climbs past the top, which is the top's:
+named=0
+while read -r file words; do
+  named=$((named + 1))
+  git checkout -q -b "named-${named}" main
+  mkdir -p "$(dirname "${file}")"
+  echo 'words' > "${file}"
+  echo "${words}" >> src/tests.rs
+  commit 'test(src): read it'
+  add_test plain '#[test]'
+  commit 'test(src): pin that it is plain'
+  expect 1 main "named-${named}" "touches ${file}, which isn't a test's alone" \
+    "a file named as ${words} sets every pin aside"
+done << 'EOF'
+BYTES.bin const BYTES: &[u8] = include_bytes!("../BYTES.bin");
+made.inc include! { "../made.inc" }
+inner.inc #![path = "../inner.inc"]
+TWO.md const BOTH: (&str, &str) = (include_str!("../ONE.md"), include_str!("../TWO.md"));
+near/rows.txt const ROWS: &str = include_str!("./../near/./rows.txt");
+OVER.md const OVER: &str = include_str!("../../../OVER.md");
+EOF
+# A folder's README under `src` stands where Rust names it, and one
+# under `benches` that nothing names leaves a pin a pin:
+git checkout -q -b folder-note-named main
+echo 'words' > src/link/README.md
+echo 'const NOTE: &str = include_str!("link/README.md");' >> src/tests.rs
+commit 'test(link): read what the folder holds'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main folder-note-named "touches src/link/README.md, which isn't a test's alone" \
+  "a folder's README that Rust names sets every pin aside"
+git checkout -q -b bench-note main
+mkdir benches
+echo 'words' > benches/README.md
+commit 'test(benches): say what the folder holds'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main bench-note "0 red first, 1 pin that passed before." \
+  "a folder's README under benches leaves a pin a pin"
+# A file under a `tests` folder that a test's own lines name is a
+# test's still: named from a file under `tests`, from one named
+# `tests.rs`, from one built for tests alone, from a line straight
+# under a `#[cfg(test)]` at the margin, and from a file's tests
+# module:
+git checkout -q -b kit-base main
+mkdir tests
+echo 'pub fn kit() {}' > tests/kit.rs
+echo 'rows' > tests/rows.txt
+printf '%s\n' '#[path = "kit.rs"]' 'mod kit;' > tests/uses.rs
+printf '%s\n' '#[cfg(test)]' '#[path = "../tests/kit.rs"]' 'mod kit;' >> src/lib.rs
+unit '    use super::*;' '    const ROWS: &str = include_str!("../tests/rows.txt");'
+echo 'const ROWS: &str = include_str!("../tests/rows.txt");' >> src/tests.rs
+echo 'const ROWS: &str = include_str!("../../tests/rows.txt");' >> src/link/stand_in.rs
+commit 'feat(tests): a kit the tests share'
+git checkout -q -b kit-more kit-base
+echo 'pub fn kit() { let _ = 1; }' > tests/kit.rs
+echo 'more rows' > tests/rows.txt
+commit 'test(kit): the kit says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 kit-base kit-more "0 red first, 1 pin that passed before." \
+  "a file under tests that a test's own lines name is a test's still"
+# An attribute whose string wraps, a `;` at a line's end inside it or
+# a blank line, and a name whose string stands two lines under it,
+# are read whole where nothing changed them:
+git checkout -q -b pin-wrapped main
+printf '%s\n' '// tests' '#[should_panic(expected = "first;' '' 'second")]' '#[test]' \
+  'fn plain() {}' > src/tests.rs
+commit 'test(src): pin that it is plain'
+expect 0 main pin-wrapped "0 red first, 1 pin that passed before." \
+  "a pin under an attribute whose string wraps is a pin"
+git checkout -q -b named-under main
+echo 'words' > UNDER.md
+printf '%s\n' 'const UNDER: &str = include_str!(' '    // the words' '    "../UNDER.md"' ');' \
+  >> src/tests.rs
+commit 'test(src): read it'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main named-under "touches UNDER.md, which isn't a test's alone" \
+  "a file named two lines under the macro sets every pin aside"
 
 exit "${failed}"
