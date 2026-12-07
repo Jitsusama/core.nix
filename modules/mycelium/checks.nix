@@ -5055,7 +5055,8 @@ onLinux {
           # of each read the lends and say the JSON's key for them. None
           # names the choosing function or reads a `raw`. health.rs alone
           # reads the lends, in the one line of `unkept`, read whole, and
-          # says the key in seven lines, which a count can't place.
+          # says the key in seven lines, each in its tests, which
+          # `shippedScan` holds.
           lenderFolder = "${self.inputs.mycelium}/src/lend/lender";
           besideCounts = {
             "drain.rs" = [
@@ -5153,6 +5154,42 @@ onLinux {
               {
                 failed = "lender's folder holds ${said found} where this check reads ${said wanted}";
               };
+          # Whether FILE's HELD lines say the JSON's key for the lends only
+          # in its tests: its one test module runs to the file's last
+          # line, so no line under it is shipped, and no line above it
+          # says the key, so none there reads the lends from the JSON
+          # under any name.
+          shippedScan =
+            file: held:
+            let
+              until = stops: lines: lib.take (lib.lists.findFirstIndex stops (lib.length lines) lines) lines;
+              shipped = until (line: line == "#[cfg(test)]") held;
+              under = lib.drop (lib.length shipped) held;
+              inner = until (line: line != "" && !lib.hasPrefix "    " line) (lib.drop 2 under);
+              ends = lib.drop (2 + lib.length inner) under;
+            in
+            if
+              lib.take 2 under != [
+                "#[cfg(test)]"
+                "mod tests {"
+              ]
+            then
+              {
+                failed = "lender's ${file} has no '#[cfg(test)]' line with 'mod tests {' under it, where this check reads its tests begin";
+              }
+            else if
+              ends != [
+                "}"
+                ""
+              ]
+            then
+              {
+                failed = "lender's ${file} has, from line ${
+                  toString (lib.length shipped + 3 + lib.length inner)
+                }, more than the '}' that ends its tests' module, where this check reads that module end the file";
+              }
+            else
+              countScan "${file}, above its tests," shipped "\"vms\"" 0;
           besides =
             reading folderScan
             # The tests' file and folder are the lender's only under test.
@@ -5171,7 +5208,7 @@ onLinux {
               && reading (countScan file held "raw[" 0)
               && reading (countScan file held ".vms" (lib.head counts))
               && reading (countScan file held "\"vms\"" (lib.last counts))
-              && (file != "health.rs" || runsIn file held unkeeps)
+              && (file != "health.rs" || runsIn file held unkeeps && reading (shippedScan file held))
             ) (lib.attrNames besideCounts);
           # How serde reads a lend's prefix and name: a string as said and
           # a null as neither; a key left out is left out by the attribute
@@ -5341,6 +5378,8 @@ onLinux {
             && reading (countScan "mod.rs" lines "Written::of(" 1)
             && reading (countScan "named.rs" saying "names(" 1)
             && reading (countScan "named.rs" saying ".vms" 5)
+            && reading (countScan "named.rs" saying "raw[" 0)
+            && reading (countScan "named.rs" saying "\"vms\"" 0)
             && reading (countScan "named.rs" saying "Deserialize" 5)
             && reading (countScan "named.rs" saying "fn held(" 2)
             && reading (countScan "named.rs" saying "impl Written {" 1)
@@ -5407,7 +5446,44 @@ onLinux {
             && refusedFor (lines: countScan "file" lines "o" 2) {
               lines = trio ++ [ "more" ];
               why = "file has 'o' in 3 lines where this check reads 2";
-            };
+            }
+            && shippedScan "file" tested == { read = true; }
+            && lib.all (refusedFor (shippedScan "file")) [
+              {
+                lines = [ "let lends = lend[\"vms\"];" ] ++ tested;
+                why = "file, above its tests, has '\"vms\"' in 1 lines where this check reads 0";
+              }
+              {
+                lines = lib.init tested ++ [
+                  "fn after() {}"
+                  ""
+                ];
+                why = "file has, from line 5, more than the '}' that ends its tests' module";
+              }
+              {
+                lines = lib.take 1 tested ++ lib.drop 2 tested;
+                why = "file has no '#[cfg(test)]' line with 'mod tests {' under it";
+              }
+              {
+                lines = [
+                  "fn shipped() {}"
+                  "#[cfg(test)]"
+                  "mod others {"
+                  "}"
+                  ""
+                ];
+                why = "file has no '#[cfg(test)]' line with 'mod tests {' under it";
+              }
+            ];
+          # A file whose tests say the key and whose shipped line doesn't.
+          tested = [
+            "fn shipped() {}"
+            "#[cfg(test)]"
+            "mod tests {"
+            "    let lends = lend[\"vms\"];"
+            "}"
+            ""
+          ];
           # The fields of struct NAME in LINES, each by its name to its
           # type. serde reads them so only while the struct derives
           # Deserialize with nothing but deny_unknown_fields over it, and no
