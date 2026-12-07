@@ -26,11 +26,11 @@ use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
-use tokio::io::{BufReader, Lines};
+use tokio::io::{AsyncWriteExt as _, BufReader, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::sync::watch;
 
-use super::super::{BUILDER, Counts, Shared, Vouched, formed, team, woven, write};
+use super::super::{BUILDER, Counts, Shared, Vouched, as_line, formed, team, woven, write};
 use super::own;
 use crate::daemon;
 use crate::declared::Kind;
@@ -323,13 +323,21 @@ pub(super) async fn keep<S: Store>(
         sprouted_from: None,
     }));
     loop {
-        let reply = match read {
-            Wire::Sessions => node.answer(Request::Sessions),
-            Wire::Machines => node.answer(Request::Machines),
-            Wire::Builders => node.answer(Request::Builders),
-            Wire::Place(work) => node.place_asked(&work, Counts::Never).await,
+        // The sessions and the machines are made, and written as
+        // JSON, apart from the thread this runs on, which every link's
+        // hearing and sending shares, as the node's own socket answers
+        // them ([`Shared::line_apart`]): a room's sessions ask here
+        // alone, a watch of the cells every two seconds.
+        let line = match read {
+            Wire::Sessions => node.line_apart(Request::Sessions).await,
+            Wire::Machines => node.line_apart(Request::Machines).await,
+            Wire::Builders => as_line(&node.answer(Request::Builders)),
+            Wire::Place(work) => as_line(&node.place_asked(&work, Counts::Never).await),
         };
-        if write(&mut writing, &reply).await.is_err() {
+        let Ok(line) = line else {
+            return;
+        };
+        if writing.write_all(&line).await.is_err() {
             return;
         }
         let Ok(Some(line)) = lines.next_line().await else {

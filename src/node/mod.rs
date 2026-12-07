@@ -20243,7 +20243,9 @@ async fn be_present<S: Store>(
 /// Whether `request` only reads what the node keeps and is answered
 /// whole in [`Shared::answer`], so its answer is made apart from the
 /// node's thread ([`Shared::line_apart`]): the asks a person's view and
-/// every session's harness make over and over.
+/// every session's harness make over and over. The worker socket
+/// answers its sessions' and machines' asks so too
+/// ([`worker::reads::keep`]).
 fn read_apart(request: &Request) -> bool {
     matches!(
         request,
@@ -39447,6 +39449,13 @@ exec sleep 30 >/dev/null 2>&1
         let (ours, theirs) = UnixStream::pair().expect("a pair of sockets");
         let (reading, mut writing) = ours.into_split();
         let mut said = BufReader::new(reading).lines();
+        // The lines this thread writes as JSON: each ask's own, written
+        // here by the test, and any answer's written beside them.
+        let written = std::rc::Rc::new(std::cell::Cell::new(0_u32));
+        AS_A_LINE_BEGINS.set(Some(Box::new({
+            let written = written.clone();
+            move || written.set(written.get() + 1)
+        })));
         let asking = async move {
             for request in asks_that_only_read() {
                 write(&mut writing, &request).await.expect("asked");
@@ -39454,16 +39463,25 @@ exec sleep 30 >/dev/null 2>&1
                 let answer: Option<Answer> = line.and_then(|line| serde_json::from_str(&line).ok());
                 assert!(matches!(answer, Some(Answer::Ok(_))), "{answer:?}");
             }
-            let apart = ANSWERED_HERE.get();
+            let apart = (ANSWERED_HERE.get(), written.get());
             // One not named as only reading is answered where it was.
             write(&mut writing, &Request::Flows).await.expect("asked");
             let line = said.next_line().await.expect("an answer read");
             assert!(line.is_some_and(|line| line.contains("Flows")), "its flows");
-            (apart, ANSWERED_HERE.get())
+            (apart, (ANSWERED_HERE.get(), written.get()))
         };
         let ((apart, after), ()) = tokio::join!(asking, serve(theirs, shared));
-        assert_eq!(apart, 0, "none on the thread every link shares");
-        assert_eq!(after, 1, "and another ask is answered there");
+        AS_A_LINE_BEGINS.set(None);
+        assert_eq!(
+            apart,
+            (0, 4),
+            "none made on the thread every link shares, nor written there but the four asks"
+        );
+        assert_eq!(
+            after,
+            (1, 6),
+            "and another ask is made there, and its answer written beside the ask"
+        );
     }
 
     /// The four asks that only read.
