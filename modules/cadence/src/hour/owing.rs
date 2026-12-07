@@ -1353,10 +1353,13 @@ const _: () = assert!(
 /// files is owed, its line open, and asked of no one: a file that flaps
 /// by the hour would otherwise ask twelve times a day. Left unfiled, the
 /// stop past the day's asks was said nowhere, and three closes in a
-/// morning silenced the rest of the day.
+/// morning silenced the rest of the day. A question stamped more than
+/// `SENT_WITHIN` ahead of `now` is no ask of this day: counted, three
+/// sent while the clock ran ahead held the count for as long as the
+/// clock, set back, stayed behind them.
 fn asked_out(ledger: &[Entry], one: &Filed, now: i64) -> bool {
-    let since = (now - DAY + SENT_WITHIN) * 1000;
-    let today = |id: &&String| stamped_at(id).is_some_and(|ms| ms > since);
+    let (since, ahead) = ((now - DAY + SENT_WITHIN) * 1000, (now + SENT_WITHIN) * 1000);
+    let today = |id: &&String| stamped_at(id).is_some_and(|ms| ms > since && ms <= ahead);
     let asked = ledger
         .iter()
         .filter(|e| e.key == one.key)
@@ -1370,7 +1373,17 @@ fn asked_out(ledger: &[Entry], one: &Filed, now: i64) -> bool {
 /// still stopped, and its due moves on with it, so it goes late to nobody
 /// before it was ever asked.
 fn owed_unasked(under: &[&Entry], one: &Filed) -> bool {
-    of_the_sweep(one) && under.iter().any(|e| e.open && e.unasked.is_some())
+    of_the_sweep(one) && under.iter().any(|e| e.open && left_unasked(e))
+}
+
+/// Whether the hour last filed `e` and asked no one, by its mark or by
+/// its words, which end as `said_of` leaves an unasked line's. A build
+/// from before the mark reads the line without it and keeps the ledger
+/// whole, so one hour on it took the mark away: the line then read as
+/// asked, was filed no more, and its keeper was asked by neither build.
+/// That build rewrites no open line's words, so they still say it.
+pub(crate) fn left_unasked(e: &Entry) -> bool {
+    e.unasked.is_some() || e.words.ends_with(ASKED_OUT)
 }
 
 /// What a line owed and asked of no one says, after what it found.
@@ -1656,6 +1669,12 @@ fn close_the_answered(
             _ => e.open = !back(e),
         }
     }
+    // A line closed is owed no more, so it says no more that it was left
+    // unasked: kept, the mark outlived its stop for as long as its sweep
+    // then ran, and read as a stop still owed.
+    for e in ledger.iter_mut().filter(|e| !e.open) {
+        e.unasked = None;
+    }
 }
 
 /// Files the hour's drag in the loop's ledger as a must of kind `drag`,
@@ -1748,8 +1767,9 @@ pub fn file_asking(
             continue;
         }
         let (key, due) = (one.key.clone(), now + one.due_in(m.class));
-        // A stop of the sweep's past its day's asks is owed and not asked.
-        let unasked = asked_out(ledger, &one, now);
+        // A stop of the sweep's past its day's asks is owed and not asked,
+        // but for one moved to a new owner, who heard none of those asks.
+        let unasked = !owner_moved && asked_out(ledger, &one, now);
         owe::file(
             ledger,
             Owed {

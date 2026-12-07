@@ -36,6 +36,11 @@ impl Sweep {
     /// stamped when it is sent: stamped at the hour's start, the day's
     /// asks came back an hour sooner than they do on a machine.
     fn hour(&self, ledger: &mut Vec<Entry>, hours: i64) -> Vec<Message> {
+        self.hour_of(ledger, hours, "KEEPER")
+    }
+
+    /// The same on a machine whose settings name `owner` as the keeper.
+    fn hour_of(&self, ledger: &mut Vec<Entry>, hours: i64, owner: &str) -> Vec<Message> {
         let now = NOW + hours * 3600;
         let date = if hours < 16 {
             "2027-01-15"
@@ -43,7 +48,7 @@ impl Sweep {
             "2027-01-16"
         };
         let kept = uncarried::Source::File(self.path());
-        let read = uncarried::read(&kept, true, now, "KEEPER");
+        let read = uncarried::read(&kept, true, now, owner);
         asks(file(ledger, &read, date, now))
             .into_iter()
             .map(|(owner, text)| {
@@ -212,6 +217,176 @@ fn a_days_stops_are_asked_of_three_times_and_the_next_is_owed_until_an_ask_frees
     assert!(
         unkept.is_empty() && ledger.iter().all(|e| !e.open),
         "an ask of counts no file is named for stayed open: {ledger:?}"
+    );
+}
+
+/// A day's three asks, at 08:00, 13:00 and 17:00, each closed by a
+/// write but the last, which leaves the sweep stopped and its line
+/// open: the ledger a fourth stop, or a new keeper, then meets.
+fn asked_three_times(sweep: &Sweep) -> Vec<Entry> {
+    let mut ledger = Vec::new();
+    let day = [
+        (0, None),
+        (2, Some("2027-01-15T09:59:00Z")),
+        (5, None),
+        (6, Some("2027-01-15T13:59:00Z")),
+        (9, None),
+    ];
+    for (hours, written) in day {
+        if let Some(at) = written {
+            sweep.writes(at);
+        }
+        sweep.hour(&mut ledger, hours);
+    }
+    let asked = line(&ledger);
+    assert!(
+        asked.open && asked.asked.len() == 3 && asked.unasked.is_none(),
+        "a day's three stops didn't leave one line open, asked three times: {ledger:?}"
+    );
+    ledger
+}
+
+/// The day's asks were counted by the line's key, whoever each went to,
+/// so a line moved to a new keeper after three asks of the old one was
+/// filed to it unasked: it held an open stop it had heard nothing of,
+/// saying it was asked as often as a day allows, for up to 23 hours.
+/// Pointing the ask at a session that will act is what a keeper gone
+/// silent calls for, and that was the case that went quiet.
+#[test]
+fn a_stop_moved_to_a_new_keeper_is_asked_of_it_at_once_whatever_the_old_one_heard() {
+    let sweep = Sweep::new();
+    let mut ledger = asked_three_times(&sweep);
+    let moved = sweep.hour_of(&mut ledger, 10, "OTHER");
+    let theirs = line(&ledger);
+    assert!(
+        moved.len() == 1
+            && moved[0].to == ["@OTHER"]
+            && theirs.open
+            && theirs.owner.as_deref() == Some("OTHER")
+            && theirs.unasked.is_none()
+            && theirs.asked.len() == 4
+            && !theirs.words.contains("not asked again"),
+        "a stop moved to a new keeper inside the old one's three asks wasn't asked of \
+         it, or says it was left unasked: {moved:?} in {ledger:?}"
+    );
+    // An hour on, still stopped, the new keeper holds it and hears no more.
+    assert!(
+        sweep.hour_of(&mut ledger, 11, "OTHER").is_empty() && line(&ledger).open,
+        "the stop its new keeper was asked of was asked of again an hour on"
+    );
+}
+
+/// A build from before the mark reads a line without it and keeps the
+/// ledger whole, so one hour on that build took the mark away: the line
+/// then read as an open ask, was filed no more, and its keeper was asked
+/// by neither build while the sweep stayed stopped. Its words still say
+/// it was left unasked, since that build rewrites no open line's.
+#[test]
+fn a_stop_left_unasked_is_still_owed_after_an_hour_on_a_build_that_drops_its_mark() {
+    let sweep = Sweep::new();
+    let mut ledger = asked_three_times(&sweep);
+    sweep.writes("2027-01-15T17:59:00Z");
+    sweep.hour(&mut ledger, 10);
+    assert!(
+        sweep.hour(&mut ledger, 13).is_empty() && line(&ledger).unasked.is_some(),
+        "the day's fourth stop wasn't left owed and unasked: {ledger:?}"
+    );
+    // The mark is kept as a time and read back as it was kept; a line
+    // kept before the mark reads as one asked.
+    let kept = serde_json::to_value(line(&ledger)).expect("a line kept");
+    assert_eq!(kept["unasked"], NOW + 13 * 3600, "the mark isn't kept");
+    let mut before = kept.clone();
+    before
+        .as_object_mut()
+        .expect("a line is an object")
+        .remove("unasked");
+    let read = |one: serde_json::Value| serde_json::from_value::<Entry>(one).expect("a line");
+    assert!(
+        read(kept).unasked == Some(NOW + 13 * 3600) && read(before.clone()).unasked.is_none(),
+        "a kept mark didn't read back, or a line with none read as marked"
+    );
+    // As the build before leaves it: the mark gone, its words as they were.
+    ledger = vec![read(before)];
+    let asked = sweep.hour(&mut ledger, 14);
+    let owed = line(&ledger);
+    assert!(
+        asked.is_empty()
+            && owed.unasked == Some(NOW + 14 * 3600)
+            && owed.due == NOW + (14 + 24) * 3600
+            && owed.asked.len() == 3,
+        "a line whose mark an older build dropped was owed no more, or asked inside \
+         the day's three: {asked:?} in {ledger:?}"
+    );
+    let next = sweep.hour(&mut ledger, 24);
+    assert!(
+        next.len() == 1 && line(&ledger).unasked.is_none() && line(&ledger).asked.len() == 4,
+        "once the first ask's day was out, a line an older build had kept wasn't asked \
+         of: {next:?} in {ledger:?}"
+    );
+}
+
+/// Past the day's asks the sweep still flaps: a write closes the owed
+/// line with no question, and the mark went on saying a closed line was
+/// left unasked for as long as the sweep then ran. The next stop that
+/// day reopens the one line, owed again, and it is asked of once the
+/// first ask's day is out.
+#[test]
+fn a_stop_left_unasked_closes_on_a_read_unmarked_and_the_next_is_owed_again() {
+    let sweep = Sweep::new();
+    let mut ledger = asked_three_times(&sweep);
+    sweep.writes("2027-01-15T17:59:00Z");
+    sweep.hour(&mut ledger, 10);
+    sweep.hour(&mut ledger, 13);
+    assert!(
+        line(&ledger).unasked.is_some(),
+        "the fourth stop isn't owed"
+    );
+    // Written at 21:59 and read a minute on: closed, and marked no more.
+    sweep.writes("2027-01-15T21:59:00Z");
+    let read = sweep.hour(&mut ledger, 14);
+    assert!(
+        read.is_empty() && !line(&ledger).open && line(&ledger).unasked.is_none(),
+        "an owed stop didn't close on a read, asked someone, or stayed marked unasked: \
+         {read:?} in {ledger:?}"
+    );
+    // Stale again at 01:00, the fifth stop inside the first ask's day.
+    let fifth = sweep.hour(&mut ledger, 17);
+    let owed = line(&ledger);
+    assert!(
+        fifth.is_empty()
+            && owed.open
+            && owed.unasked == Some(NOW + 17 * 3600)
+            && owed.reopened == 4
+            && owed.asked.len() == 3,
+        "a fifth stop in the day wasn't owed on the one line, or was asked of: {fifth:?} \
+         in {ledger:?}"
+    );
+    let next = sweep.hour(&mut ledger, 24);
+    assert!(
+        next.len() == 1 && line(&ledger).unasked.is_none() && line(&ledger).asked.len() == 4,
+        "the stop still standing a day after the first ask wasn't asked of: {next:?}"
+    );
+}
+
+/// The day's asks were counted from every question stamped after the
+/// day began, so two sent while the clock ran ahead counted for as long
+/// as the clock, set back, stayed behind them, and a stop was left
+/// unasked on one ask of this day.
+#[test]
+fn a_question_stamped_ahead_of_the_hour_is_no_ask_of_its_day() {
+    let (sweep, mut ledger) = (Sweep::new(), Vec::new());
+    assert_eq!(sweep.hour(&mut ledger, 0).len(), 1, "the first stop");
+    for days in [3, 4] {
+        let ahead = message(NOW + days * 86_400, "CADENCE", "KEEPER", None, "ahead");
+        ledger[0].asked.push(ahead.id);
+    }
+    sweep.writes("2027-01-15T09:59:00Z");
+    sweep.hour(&mut ledger, 2);
+    let second = sweep.hour(&mut ledger, 5);
+    assert!(
+        second.len() == 1 && line(&ledger).open && line(&ledger).unasked.is_none(),
+        "a stop with one ask in its day was left unasked for two stamped ahead of it: \
+         {second:?} in {ledger:?}"
     );
 }
 
