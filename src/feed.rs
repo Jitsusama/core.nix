@@ -1566,6 +1566,49 @@ mod tests {
                 "{named:?}: {refused}"
             );
         }
+        // Nor is a file of its holding a call's event, or a change kept for
+        // another reason, where the same file with its change alone is.
+        let file = state.path().join("reviews.items.json");
+        let mut written: Value =
+            serde_json::from_slice(&fs::read(&file).expect("written")).expect("JSON");
+        let since = now.to_string();
+        let sound = json!({"repo": "jsama/tern", "number": 12, "reason": "review-asked",
+            "since": since});
+        written["items"] = json!([sound]);
+        fs::write(&file, written.to_string()).expect("planted");
+        assert_eq!(
+            read(state.path(), Source::Reviews, "work", now).map(|items| items.len()),
+            Some(1),
+            "a reviews file holding its change alone wasn't read"
+        );
+        for planted in [
+            json!({"event": "abc123defghi", "reason": "summary-written", "since": since}),
+            json!({"repo": "jsama/tern", "number": 12, "reason": "summary-written",
+                "since": since}),
+        ] {
+            written["items"] = json!([sound, planted]);
+            fs::write(&file, written.to_string()).expect("planted");
+            assert_eq!(
+                read(state.path(), Source::Reviews, "work", now),
+                None,
+                "a reviews file holding {planted} was read"
+            );
+        }
+    }
+
+    #[test]
+    fn reviews_may_say_who_wrote_a_change_as_an_address_and_no_login() {
+        let state = tempfile::tempdir().expect("a folder");
+        let now = at(NOW);
+        write(
+            state.path(),
+            Source::Reviews,
+            "work",
+            &[asked("jsama/tern", 12)],
+            now,
+        )
+        .expect("kept");
+        let kept = Some(vec![item("jsama/tern", 12)]);
         // Who wrote a change it may say as an address, the shape its
         // hosts give an account, and never as GitHub's login.
         let (named, reason) = asked("jsama/tern", 12);
@@ -1615,31 +1658,6 @@ mod tests {
             None,
             "a reviews file holding a login as an author was read"
         );
-        // Nor one holding a call's event, or a change kept for another
-        // reason, where the same file with its change alone is read.
-        let since = now.to_string();
-        let sound = json!({"repo": "jsama/tern", "number": 12, "reason": "review-asked",
-            "since": since});
-        written["items"] = json!([sound]);
-        fs::write(&file, written.to_string()).expect("planted");
-        assert_eq!(
-            read(state.path(), Source::Reviews, "work", now).map(|items| items.len()),
-            Some(1),
-            "a reviews file holding its change alone wasn't read"
-        );
-        for planted in [
-            json!({"event": "abc123defghi", "reason": "summary-written", "since": since}),
-            json!({"repo": "jsama/tern", "number": 12, "reason": "summary-written",
-                "since": since}),
-        ] {
-            written["items"] = json!([sound, planted]);
-            fs::write(&file, written.to_string()).expect("planted");
-            assert_eq!(
-                read(state.path(), Source::Reviews, "work", now),
-                None,
-                "a reviews file holding {planted} was read"
-            );
-        }
     }
 
     #[test]
