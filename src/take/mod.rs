@@ -463,7 +463,10 @@ pub async fn here(given: &Given, take: &Take) -> Result<Value, String> {
 /// answered as [`passed::ON_TRIAL`], so the room that passed it on
 /// waits for how the trial ends before it asks another. What the
 /// machine that made this one asks stays a take of that build,
-/// whatever its revision, and is refused while any is on trial.
+/// whatever its revision, and is refused while any is on trial. And
+/// while this room's mark says it stays on the build it runs
+/// ([`passed::stays`]), any build passed on but the one on trial is
+/// refused, unfetched.
 ///
 /// # Errors
 ///
@@ -484,6 +487,12 @@ async fn taking(given: &Given, take: &Take, passed: bool) -> Result<Value, Strin
             return Ok(passed::on_trial(take));
         }
         return Err(proving.holds_off(&take.path));
+    }
+    // Before anything is fetched: a room that stays looks at no build
+    // passed to it, and the room that passed it goes on to the next.
+    if let Some(stays) = passed.then(|| passed::stays(&given.links)).flatten() {
+        let path = take.path.display();
+        return Err(format!("{path} is passed on and not taken: {stays}"));
     }
     match take.kind {
         Kind::Mycelium => mycelium(given, take, passed).await,

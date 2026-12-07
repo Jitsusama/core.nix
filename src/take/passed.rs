@@ -57,7 +57,10 @@
 //! room whatever its take asked, which is the reason its log gives
 //! ([`alone`]), and a mark that can't be read for what it is holds too.
 //! It holds a build from going out of its room and nothing from coming
-//! in: a marked room still takes what a room beside it passes it.
+//! in: a marked room still takes what a room beside it passes it. What
+//! comes in is held by a mark of its own, [`STAYS`]: while it stands a
+//! room takes no build passed to it ([`stays`]), and still takes one
+//! asked of it by name.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
@@ -76,6 +79,12 @@ use crate::wire::Reply;
 /// room: laid by whoever holds a build back from the rest, before the
 /// room takes it or while it is on trial, and read as the proof ends.
 pub const ALONE: &str = "mycelium.alone";
+
+/// The mark beside a node's link that keeps its room on the build it
+/// runs, whatever the rooms beside it prove: laid by whoever must not
+/// have the room restart on a build nobody asked of it, and read as a
+/// room beside passes one on.
+pub const STAYS: &str = "mycelium.stays";
 
 /// How long after its proof a room asks the rooms that come into
 /// reach to take the build. The links a restart dropped come back
@@ -188,12 +197,28 @@ pub fn no_harness_onward(take: &Take) -> Option<String> {
 /// that is no file, or that can't be looked at, holds as one that is.
 #[must_use]
 pub fn alone(links: &Path) -> Option<String> {
-    let mark = links.join(ALONE);
+    marked(links, ALONE, "holds the build to this room")
+}
+
+/// Why the mark beside the link in `links` has this room take no
+/// build a room beside it passes on, if one stands there ([`STAYS`]).
+/// It fails closed as [`alone`] does, and holds nothing asked of the
+/// room by name: the machine that made it, and whoever asks at its
+/// own socket, chose the room.
+#[must_use]
+pub fn stays(links: &Path) -> Option<String> {
+    let keeps = "keeps this room on the build it runs until one is asked of it by name";
+    marked(links, STAYS, keeps)
+}
+
+/// What the mark `name` beside the link in `links` says where it
+/// stands, which is that it stands and `holds`, or why it holds
+/// though it can't be read for what it is.
+fn marked(links: &Path, name: &str, holds: &str) -> Option<String> {
+    let mark = links.join(name);
     let stands = mark.display();
     match std::fs::symlink_metadata(&mark) {
-        Ok(found) if found.is_file() => {
-            Some(format!("{stands} stands, and holds the build to this room"))
-        }
+        Ok(found) if found.is_file() => Some(format!("{stands} stands, and {holds}")),
         Ok(_) => Some(format!(
             "{stands} stands, as no file: a hold that can't be read for what it is holds"
         )),
