@@ -2740,7 +2740,9 @@ where
     }
     links.shutdown().await;
     // What its links held back of the ledgers they changed is written
-    // now that none of them holds one.
+    // now that their tasks have ended. An act of a link's still on a
+    // thread of its own is waited for by the ledger's lock, and what
+    // it holds back after this is lost with the node.
     if let Some(shares) = &shared.shares {
         shares.ledgers().write_unwritten();
     }

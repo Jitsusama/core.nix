@@ -6056,6 +6056,11 @@ impl Exchange {
     pub fn look(&mut self) -> io::Result<Vec<Say>> {
         self.deleted_whole.say();
         self.no_body.looked();
+        // What a worker's asks and words left unwritten is written
+        // once it is due, whichever link's look comes first: a look
+        // that finds nothing changed holds no ledger, and another
+        // process reads only the file.
+        self.places.ledgers().write_due();
         // What a worker said of a quest given it since is asked for with
         // the turns, so a look that fails loses none of it.
         let mut turns = self.hear_ungiven_holds();
