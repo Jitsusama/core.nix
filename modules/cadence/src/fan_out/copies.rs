@@ -31,6 +31,11 @@ use super::{COSTS_THE_LEAD_AT, Line, Look, State, stamped};
 /// A copy last read well longer ago than this many seconds is unread:
 /// three of the copier's rounds missed.
 const TOO_OLD: i64 = 900;
+/// A copy stamped more than this many seconds after the read is unread
+/// too: two machines' clocks drift by less, and a stamp allowed as far
+/// ahead as behind would read as fresh for near twice [`TOO_OLD`] after
+/// its copier stopped.
+const AHEAD_AT_MOST: i64 = 120;
 /// How long a head may stand handed and not begun, in seconds, before
 /// it is said.
 const HEAD_WAITED: i64 = 1200;
@@ -127,10 +132,9 @@ pub fn there(path: &Path) -> Result<Option<String>, String> {
 ///
 /// # Errors
 ///
-/// When the stamp beside it names no time or one more than
-/// [`TOO_OLD`] seconds before `now` or after it, or the copy is no
-/// table. A stamp that far ahead would else read as fresh for as long
-/// as the copier had stopped.
+/// When the stamp beside it names no time, one more than [`TOO_OLD`]
+/// seconds before `now` or one more than [`AHEAD_AT_MOST`] after it,
+/// or the copy is no table.
 pub fn copied(
     folder: &Path,
     name: &str,
@@ -151,7 +155,7 @@ pub fn copied(
             (now - read_at) / 60
         ));
     }
-    if read_at - now > TOO_OLD {
+    if read_at - now > AHEAD_AT_MOST {
         let ahead = (read_at - now) / 60;
         return Err(format!("its stamp says it was copied {ahead} min from now"));
     }
