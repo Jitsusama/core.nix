@@ -18432,6 +18432,97 @@ mod tests {
         );
     }
 
+    // A room's link to the machine that made it sends as to no
+    // worker: a launcher may run there, and it hears each step on the
+    // pace, with what the session has used.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_the_machine_that_made_it_each_step_on_the_pace() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let first = ("look", "2026-12-07T12:46:00Z", 1);
+        store.start_here("lane01", at_work("lane01", &[], first, true), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (Some("tern"), true));
+        let said = maker_opening(Some(tern_declaring(Some(declares(true)))));
+        says(&mut far, &said).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        until(&store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+
+        let stepped = heard_as_it_steps(&store, &mut lines, ("lane01", &[])).await;
+        let steps: Vec<(Option<&str>, Option<u64>)> = (stepped.iter())
+            .filter_map(|frame| match frame {
+                Frame::Presence { session, body, .. } if session == "lane01" => Some((
+                    body["step"].as_str(),
+                    body["usage"]["turns"]["today"].as_u64(),
+                )),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            steps,
+            [
+                (Some("bash"), Some(2)),
+                (Some("edit"), Some(3)),
+                (Some("read"), Some(4))
+            ],
+            "the machine that made a room hears each step on the pace: {stepped:?}"
+        );
+    }
+
+    // A room's node dates a far lane's idleness by when its last turn
+    // ended. A turn that came and went inside one pace leaves the
+    // session idle as it was last said, with nothing else moved, and
+    // still goes on the pace.
+    #[tokio::test(start_paused = true)]
+    async fn a_sibling_is_told_on_the_pace_of_a_turn_that_came_and_went_inside_one() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let idle = |at: &str| at_work("lane01", &[], ("look", at, 1), false);
+        store.start_here("lane01", idle("2026-12-07T09:00:00Z"), true);
+        let (mut lines, mut far, _ended) =
+            skiff_kept_by(&store, dir.path(), &declares(true), (None, false));
+        let mut said = opening("tern").to_vec();
+        said.push(tern_declaring(Some(declares(true))));
+        says(&mut far, &said).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "lane01")).await;
+        until(&store, |store| {
+            store.machines().iter().any(|one| one.name == "tern")
+        })
+        .await;
+
+        time_passes(paced::PACE).await;
+        let mut touched = idle("2026-12-07T09:00:00Z");
+        touched["title"] = json!("a lane");
+        store.start_here("lane01", touched, true);
+        let titled = |frame: &Frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "lane01" && body["title"] == "a lane")
+        };
+        heard_until(&mut lines, titled).await;
+        let said_at = tokio::time::Instant::now();
+        let turn = ("bash", "2026-12-07T12:00:01Z", 1);
+        let mut working = at_work("lane01", &[], turn, true);
+        working["title"] = json!("a lane");
+        store.start_here("lane01", working, true);
+        time_passes(LOOK_EVERY * 2).await;
+        let mut ended = idle("2026-12-07T12:00:03Z");
+        ended["title"] = json!("a lane");
+        store.start_here("lane01", ended, true);
+        let turned = |frame: &Frame| {
+            matches!(frame, Frame::Presence { session, body, .. }
+                if session == "lane01"
+                    && body["usage"]["turns"]["last"]["at"] == "2026-12-07T12:00:03Z")
+        };
+        heard_until(&mut lines, turned).await;
+        assert!(
+            tokio::time::Instant::now() < said_at + paced::PACE * 2,
+            "when an idle session's last turn ended waited on more than its pace"
+        );
+    }
+
     // A home tells a room whole each of its own sessions that shares a
     // quest with one of the room's, less what only a launcher reads:
     // its step and what it waits on went with it, at each step.
