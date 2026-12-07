@@ -14693,7 +14693,7 @@ else speaks as it.
 A client's message from any name with `@` in it is refused, and so is a
 crossing from another realm's node that names a receptor. A link never
 carries a receptor's message and refuses one it is handed. The node
-serves a message from a receptor's name, on a watch or to a link, only
+serves a message from a receptor's name on a watch only
 when it said it since it started, so after a restart its earlier
 signals drop out of what it serves. What the node vouches for is what
 it serves and carries: a reader of the messages folder itself, as a pi
@@ -14722,10 +14722,12 @@ parked seat. After a restart the node's earlier questions and answers
 drop out of what it serves, as its signals do, and a desk's standing
 change is asked of its cell again at the next pass. The node's log
 says each line it refuses under its own name, by the first 80
-characters of its sender and of its id: the first sixteen of a run
-whose ids say they were sent since the node started, and of those
-sent before it, which are as a rule what it said in an earlier run,
-the first alone, so a start spends none of the sixteen.
+characters of its sender and of its id: the first sixteen of a run,
+each by itself. Those it finds as it first reads its messages after
+it starts, which are as a rule what it said in an earlier run, it
+says together in one line instead, by their number and the first's
+sender and id, so a start spends none of the sixteen. A line laid
+later is said by itself whatever its id says of when it was sent.
 Another machine's node's name is not held so yet. As with a
 receptor's, a reader of the messages folder itself reads whatever was
 written there.
