@@ -4,13 +4,16 @@
 //!
 //! [`tend`]: super::tend
 
+use std::fs::File;
 use std::io;
 use std::path::Path;
 
 use serde_json::{Value, json};
 
 use super::system::unanswered;
-use super::{Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, names, place_paused, reach, units};
+use super::{
+    Plan, RETRY_MS, Runs, Tended, Unheld, couldnt, names, place_paused, reach, units, write_paused,
+};
 
 /// What holding agents' work and timers again, while a stop stands,
 /// came to.
@@ -51,8 +54,10 @@ pub(super) struct Held {
 /// way of failing as a thing of its own, so that the journal rations
 /// them apart and one whose words keep changing never spends another's
 /// lines. A record written whose folder couldn't be synced is one
-/// written, told as [`note`] words it. Nothing here fails the look, so
-/// agents' starts are still looked at after it.
+/// written, and nothing is told of it here, since nothing noted here
+/// outlasts a power loss: what was frozen runs after one, and a timer
+/// running then is noted and stopped as one started since. Nothing here
+/// fails the look, so agents' starts are still looked at after it.
 pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn Runs) -> Held {
     let froze = names(paused, "froze");
     let stopped = names(paused, "timers");
@@ -95,7 +100,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
                 .chain(timers.iter().filter(unnamed))
                 .collect::<Vec<_>>()
         );
-        match note(state, &id, &noted, &mut unheld) {
+        match write_paused(state, &id, &noted) {
             Ok(()) => *paused = noted,
             Err(error) => {
                 listed.retain(|unit| froze.contains(unit));
@@ -378,20 +383,20 @@ impl Gathered {
 
 /// What a failure to write the stop's record is told as being of.
 const RECORD: &str = "record";
-/// What a record written whose folder couldn't be synced is told as
-/// being of. Its end is said as a record's is, at a look that asks
-/// agents' starts, which writes the record, and fails neither; where
-/// no mycelium is configured none asks them, so it goes unsaid.
+/// What a record an ask of agents' starts wrote, whose folder couldn't
+/// be synced, is told as being of. It is told only at such an ask, and
+/// its end is said as a record's is, at one that fails neither.
 const SYNC: &str = "record's sync";
 
-/// Writes `paused` as the record of the stop `id`, as a look does, and
-/// where it is in place but its folder couldn't be synced adds that to
-/// `unheld`, once however many of the writes it is given it for fail
-/// so: the record is the one each look reads, so the look goes on as
-/// with one written, and only a power loss could bring back the one
-/// before it.
+/// Writes `paused` as the record of the stop `id`, as an ask of agents'
+/// starts does, and where it is in place but its folder couldn't be
+/// synced adds that to `unheld`, once however many of the ask's writes
+/// fail so. The record is in place, so the ask goes on as with one
+/// written; only a power loss could bring back the one before it,
+/// which names no realm refused since, so its resume would leave that
+/// realm's starts refused.
 fn note(state: &Path, id: &str, paused: &Value, unheld: &mut Vec<Unheld>) -> io::Result<()> {
-    let Some(error) = place_paused(state, id, paused)? else {
+    let Some(error) = place_paused(state, id, paused, File::sync_all)? else {
         return Ok(());
     };
     if !unheld.iter().any(|one| one.what == SYNC) {
@@ -399,9 +404,9 @@ fn note(state: &Path, id: &str, paused: &Value, unheld: &mut Vec<Unheld>) -> io:
             what: SYNC.to_owned(),
             why: format!(
                 "couldn't sync the folder a stop's record is kept in: {error}; the record is \
-                 in place, where each look reads it, but a power loss may leave the one \
-                 before it, whose resume wouldn't undo what the stop noted since; it is \
-                 synced again each time the record is written"
+                 in place, but a power loss may leave the one before it, and a realm whose \
+                 starts the stop refused since would then stay refused past its resume; it \
+                 is synced again each time the record is written"
             ),
         });
     }
@@ -429,7 +434,8 @@ pub(super) fn each_look(what: &str) -> bool {
 /// Each thing whose failing at a look leaves that look saying nothing
 /// of `what` that couldn't be held: work that couldn't be listed leaves
 /// none to freeze, what couldn't be written down is left running, and
-/// starts whose asking couldn't be noted aren't asked.
+/// starts whose asking couldn't be noted aren't asked, which leaves
+/// nothing said of the record's sync either, told only at an ask.
 pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
     match what {
         WORK => &[WORK_LISTED, TIMERS_LISTED],
@@ -495,5 +501,38 @@ fn unasked(error: &io::Error, again: &str) -> Unheld {
              asked: {error}; where they stand open agents may start through the stop, and \
              {again}"
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs::{self, File};
+    use std::io;
+
+    use serde_json::json;
+
+    use super::place_paused;
+
+    #[test]
+    fn a_record_whose_folders_sync_fails_is_in_place_and_why_is_answered() {
+        let name = format!("pineapple-pause-placed-{}", std::process::id());
+        let state = std::env::temp_dir().join(name);
+        let _ = fs::remove_dir_all(&state);
+        let paused = json!({"id": "stop-all-1", "starts": ["late"]});
+        let fails = |_: &File| Err(io::Error::other("the disk said no"));
+        let unsynced = place_paused(&state, "stop-all-1", &paused, fails);
+        let kept = fs::read_to_string(state.join("paused/stop-all-1.json"));
+        assert!(
+            matches!(&unsynced, Ok(Some(why)) if why.to_string() == "the disk said no")
+                && kept.as_ref().is_ok_and(|kept| kept.contains("late")),
+            "a folder that opens and whose sync then fails answers why, as one that \
+             can't be opened does, with the record in place: {unsynced:?} {kept:?}"
+        );
+        let synced = place_paused(&state, "stop-all-1", &paused, File::sync_all);
+        assert!(
+            matches!(synced, Ok(None)),
+            "and one that syncs answers none: {synced:?}"
+        );
+        let _ = fs::remove_dir_all(&state);
     }
 }

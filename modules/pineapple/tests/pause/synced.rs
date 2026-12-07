@@ -1,7 +1,7 @@
 //! A stop's record written whose folder couldn't be synced: a record
-//! written all the same, at the stop and at a look, where it is told
-//! as its own thing and said over once a look that asks agents' starts
-//! syncs it.
+//! written all the same, at the stop and at a look, where an ask of
+//! agents' starts tells it as its own thing, and it is said over once
+//! a look that asks them syncs it.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -46,6 +46,16 @@ fn open(folder: &Path, mode: u32) {
     fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("the folder's mode");
 }
 
+/// Opens a folder to reading again as it goes, so a tend that panics
+/// under a shut one leaves nothing a later run can't clear away.
+struct Reopens(PathBuf);
+
+impl Drop for Reopens {
+    fn drop(&mut self) {
+        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o700));
+    }
+}
+
 /// The pause folder made under `state`; none where one shut to reading
 /// opens all the same, as for root, so a case has nothing to show, and
 /// says so as the carrier's shut folder does (held.rs).
@@ -80,7 +90,8 @@ impl Unsynced {
     }
 
     /// Tends at `at` with the folder shut `from` an ask `until` another,
-    /// and opens it after, as the next look needs to list it.
+    /// and opens it after, as the next look needs to list it, however
+    /// the tend ends.
     fn tended(
         &mut self,
         realms: &Plan,
@@ -89,14 +100,11 @@ impl Unsynced {
         (from, until): (&'static str, &'static str),
     ) -> Tended {
         (self.from, self.until, self.over) = (from, until, false);
-        let tended = {
-            let _held = FORKS
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            pause::tend(realms, state, "here", at, self).expect("tends")
-        };
-        open(&self.folder, 0o700);
-        tended
+        let _reopens = Reopens(self.folder.clone());
+        let _held = FORKS
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        pause::tend(realms, state, "here", at, self).expect("tends")
     }
 }
 
@@ -151,9 +159,9 @@ fn a_record_whose_folder_cant_be_synced_at_a_look_is_told_once_and_is_the_record
     assert!(
         why.starts_with("couldn't sync the folder a stop's record is kept in: ")
             && why.ends_with(
-                "; the record is in place, where each look reads it, but a power loss may \
-                 leave the one before it, whose resume wouldn't undo what the stop noted \
-                 since; it is synced again each time the record is written"
+                "; the record is in place, but a power loss may leave the one before it, \
+                 and a realm whose starts the stop refused since would then stay refused \
+                 past its resume; it is synced again each time the record is written"
             ),
         "it says what a failed sync leaves, and when it is synced again: {why}"
     );
@@ -196,7 +204,7 @@ fn each_write_of_an_ask_tells_a_sync_of_its_own_that_failed() {
 }
 
 #[test]
-fn work_noted_at_a_look_whose_folder_cant_be_synced_is_frozen_and_the_sync_told() {
+fn work_noted_at_a_look_whose_folder_cant_be_synced_is_frozen_and_nothing_told() {
     let state = scratch("sync-work-noted");
     let realms = joining(&["late"]);
     let Some(mut here) = Unsynced::stopped(&realms, &state) else {
@@ -210,14 +218,15 @@ fn work_noted_at_a_look_whose_folder_cant_be_synced_is_frozen_and_the_sync_told(
     let record = json(&state.join("paused/stop-all-1.json"));
     let noted = |unit: &serde_json::Value| unit == "work-9-9.scope";
     assert!(
-        whats(&look) == ["record's sync"]
+        look.unheld.is_empty()
             && look.froze == ["work-9-9.scope"]
             && !look.asked_starts
             && record["froze"]
                 .as_array()
                 .is_some_and(|all| all.iter().any(noted)),
         "work started since is written down and frozen at a look between two asks, and \
-         the sync that failed after is told: {look:?} {record}"
+         nothing is told of the sync that failed after, as nothing noted there outlasts \
+         a power loss: {look:?} {record}"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -235,13 +244,13 @@ fn a_sync_that_failed_is_said_over_once_a_look_that_asks_starts_syncs_the_folder
         let lines = tending.lines(&look, at);
         let of_sync = |line: &String| line.contains("sync");
         (
-            whats(&look).len(),
+            whats(&look).join(", "),
             lines.into_iter().filter(of_sync).collect::<Vec<_>>(),
         )
     };
     let (failing, first) = told(&mut here, 60_001, SHUT);
     assert!(
-        failing == 1
+        failing == "record's sync"
             && first.len() == 1
             && first[0].starts_with("<4>couldn't sync the folder a stop's record is kept in: ")
             && first[0].ends_with("line 1 of at most 4 in the last hour"),
@@ -249,19 +258,19 @@ fn a_sync_that_failed_is_said_over_once_a_look_that_asks_starts_syncs_the_folder
     );
     assert_eq!(
         told(&mut here, 60_003, OPEN),
-        (0, Vec::new()),
+        (String::new(), Vec::new()),
         "a look between two asks writes nothing, so it says nothing of the folder's sync"
     );
     assert_eq!(
         told(&mut here, 120_002, SHUT),
-        (1, Vec::new()),
+        ("record's sync".to_owned(), Vec::new()),
         "an ask whose one write couldn't be synced either fails it still, the same words \
          held back and no end said"
     );
     assert_eq!(
         told(&mut here, 180_003, OPEN),
         (
-            0,
+            String::new(),
             vec!["the folder a stop's record is kept in is synced again".to_owned()]
         ),
         "and it is said over at the first look that asks agents' starts and syncs it"

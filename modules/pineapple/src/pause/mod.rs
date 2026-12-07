@@ -114,7 +114,8 @@ pub struct Took {
     pub realm: Option<String>,
 }
 
-/// What a stop standing couldn't hold again at a look, and why.
+/// What a stop standing couldn't hold again at a look, and why; or
+/// its record's folder that an ask couldn't sync, though the stop holds.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Unheld {
     /// What it is of: a realm's starts, one way agents' work or timers
@@ -143,7 +144,8 @@ pub struct Tended {
     pub refused: Vec<String>,
     /// What a stop standing couldn't hold again: agents' starts open
     /// that couldn't be refused, or work and timers that couldn't be
-    /// listed, written down, frozen or stopped.
+    /// listed, written down, frozen or stopped; and a record's folder
+    /// that couldn't be synced.
     pub unheld: Vec<Unheld>,
     /// Whether agents' starts were listed this time, as they are each
     /// minute, so none refused and none failing says they stand refused.
@@ -745,15 +747,20 @@ fn paused_file(state: &Path, id: &str) -> PathBuf {
 }
 
 fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
-    place_paused(state, id, paused).map(|_unsynced| ())
+    place_paused(state, id, paused, File::sync_all).map(|_unsynced| ())
 }
 
 /// Puts `paused` in place as the record of the stop `id`, and answers
-/// why its folder couldn't be synced after, where it couldn't. A sync
-/// that fails isn't a record unwritten: it is in place, where each look
-/// reads it, so answering that it failed would have its caller act on
-/// the old one; a stop and a resume go on, and a look tells it.
-fn place_paused(state: &Path, id: &str, paused: &Value) -> io::Result<Option<io::Error>> {
+/// why `sync` couldn't sync its folder after, where it couldn't. A sync
+/// that fails isn't a record unwritten: it is in place, so answering
+/// that it failed would have its caller act on the old one; only an
+/// ask of agents' starts tells it, and all else goes on.
+fn place_paused(
+    state: &Path,
+    id: &str,
+    paused: &Value,
+    sync: fn(&File) -> io::Result<()>,
+) -> io::Result<Option<io::Error>> {
     let path = paused_file(state, id);
     let folder = state.join(PAUSED);
     fs::create_dir_all(&folder)?;
@@ -767,7 +774,7 @@ fn place_paused(state: &Path, id: &str, paused: &Value) -> io::Result<Option<io:
     fs::rename(&written, &path)?;
     // And its folder, so a realm written down before it is asked is still
     // written down after a power loss that its node's hold outlasts.
-    let synced = File::open(&folder).and_then(|folder| folder.sync_all());
+    let synced = File::open(&folder).and_then(|folder| sync(&folder));
     Ok(synced.err())
 }
 
