@@ -14,6 +14,38 @@ use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::time::Duration;
 
+/// What the store's collection, its commands and its candidates are
+/// named for. No source's command may go by it.
+pub const GARBAGE: &str = "garbage";
+
+/// Refuses a source whose name a command of the guard's own goes by,
+/// since two commands of one name share when each last ran and what
+/// the guard says of each.
+fn named_apart(
+    name: &str,
+    source: &Source,
+    sources: &BTreeMap<String, Source>,
+) -> Result<(), String> {
+    // The collection's step is held off by when `garbage` last ran, and
+    // a producer's news is told by its name, so each would rest on the
+    // other's run.
+    if name == GARBAGE && matches!(source, Source::Producer { .. } | Source::Podman { .. }) {
+        return Err(
+            "the Nix store's collection goes by that name, so give this source another".to_owned(),
+        );
+    }
+    // Whatever its kind, the name would be read as this source and
+    // never as the prune, whose rest would be forgotten.
+    let podmans = |podman: &&str| matches!(sources.get(*podman), Some(Source::Podman { .. }));
+    if let Some(podman) = name.strip_suffix(":unused").filter(podmans) {
+        return Err(format!(
+            "the second prune of the podman source {podman} goes by that name, so give this \
+             source another"
+        ));
+    }
+    Ok(())
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Scope {
@@ -785,19 +817,8 @@ impl Config {
             source
                 .check()
                 .map_err(|error| format!("source {name}: {error}"))?;
-            // Whatever its kind, the name would be read as this source
-            // and never as the prune, whose rest would be forgotten;
-            // two commands would share when each last ran and what the
-            // guard says of each as well.
-            let podmans = |podman: &&str| {
-                matches!(rendered.sources.get(*podman), Some(Source::Podman { .. }))
-            };
-            if let Some(podman) = name.strip_suffix(":unused").filter(podmans) {
-                return Err(format!(
-                    "source {name}: the second prune of the podman source {podman} goes by \
-                     that name, so give this source another"
-                ));
-            }
+            named_apart(name, source, &rendered.sources)
+                .map_err(|error| format!("source {name}: {error}"))?;
         }
         let system = match rendered.scope {
             Scope::User => {
