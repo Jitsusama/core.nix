@@ -38,6 +38,9 @@ Item {
     readonly property var rooms: Thread.roomsOf({ whole, room, pitch, gap, nerdy,
         lines: pinned.length === 0 ? 0 : Math.max(1, onIt.lineCount) })
     readonly property real scrolledRoom: rooms.scrolled
+    // The pinned step's words as drawn, none while it's out of sight, for the launcher's
+    // showing, so a case reads what the screen says rather than what was meant for it.
+    readonly property var pinDrawn: onIt.visible ? [onIt.text] : []
     height: rooms.scrolled + rooms.pinned
 
     // `count` lines down, or up where it's less than nothing, as far as there is.

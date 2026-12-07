@@ -4381,6 +4381,61 @@ def test_super_s_line_follows_an_open_thread_by_ctrl_bracket_to_the_cell_begun_f
         shell.close_launcher()
 
 
+@pytest.mark.usefixtures("said_over")
+def test_super_s_line_says_a_threads_cell_is_parked_before_ctrl_bracket_wakes_it(
+    shell: Shell,
+) -> None:
+    """A thread whose cell is parked says so in the step pinned under it, the key offered.
+
+    A press wakes a parked session, so the step naming it says parked first. Whether one is
+    parked is the shell's own sessions' to say, so one is laid parked as pi parks it, its
+    process gone and its mark laid, and the step is read as it's drawn (council 000001 over
+    #8470: no case saw it true). It's taken away after, as the parked session's own case does.
+    """
+    # Well before the cases either side of it, so its thread holds its own events alone.
+    at = datetime.now().astimezone() - timedelta(minutes=40)
+    clock = at.strftime("%H:%M")
+    key = f"{at.strftime('%Y-%m-%d')} {clock}"
+    asked = "is the parked one still on it?"
+    PARKS.mkdir(parents=True, exist_ok=True)
+    (PARKS / "s-parked.json").write_text("{}")
+    lay("PARKED", "Parked Quest", {"state": "parked", "fence": "fence"}, closed=True)
+    talk_laid(at, asked)
+    events = [
+        {"msg": "p1", "owner": "BOSSES", "who": "Your orchestrator", "event": "routed"},
+        {"event": "spawned", "cell": "PARKED", "who": "The parked one", "by": "WCJQSG"},
+    ]  # fmt: skip
+    answers_written(key, clock, events)
+    line = shell.ipc("line")
+    shell.as_account(line)
+    try:
+        shell.launcher_until(
+            lambda shown: (
+                shown["line"]["keys"] and asked in [one["line"] for one in shown["line"]["talks"]]
+            )
+        )
+        at_line = [one["line"] for one in shell.showing()["line"]["talks"]].index(asked)
+        # A key of another keymap first, as the cases before do, so the first Tab isn't lost.
+        shell.send_key("F24")
+        pick_by_tab(shell, at_line)
+        shell.send_key("ret")
+        shell.launcher_until(
+            lambda shown: (
+                (shown["line"]["thread"] or {}).get("key") == key
+                and shown["line"]["onIt"] == ["Parked Quest is on it now, parked"]
+                and ["Esc Ctrl+]", "follows it"] in shown["line"]["footKeys"]
+                and (shown["line"]["follows"] or {}).get("parked") is True
+            )
+        )
+    finally:
+        if shell.showing()["line"]["up"]:
+            shell.as_account(line)
+        (PRESENCE / "parked.json").unlink(missing_ok=True)
+        (PARKS / "s-parked.json").unlink(missing_ok=True)
+        shell.close_launcher()
+        left_the_node("s-parked")
+
+
 def pick_by_tab(shell: Shell, at_line: int) -> None:
     """Pick Super+S's line at `at_line` by Tab, typing, till the foot says Return opens it."""
     for _ in range(at_line + 1):
