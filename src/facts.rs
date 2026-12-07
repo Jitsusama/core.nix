@@ -698,15 +698,105 @@ pub enum Readiness {
     Stopped,
 }
 
-/// How many states unknown to this build are said in one run
-/// ([`state_known_here`]), so another machine's words can't fill the log.
+/// How many states unknown to this build are said in the log within
+/// [`UNKNOWN_STATES_SAID_FOR`] ([`state_known_here`]), so another
+/// machine's words can't fill it.
 const UNKNOWN_STATES_SAID: usize = 8;
 
-/// The state a machine says, where this build knows the word. One it
-/// doesn't reads as out of reach, the nearest a reader can act on: no
-/// work goes there and nothing is read as lost. It is said once a word
-/// in a run, for at most [`UNKNOWN_STATES_SAID`] words, each cut to
-/// 32 characters.
+/// How long a state said is not said again: an hour, so a node that
+/// runs for weeks beside one a build ahead says so in each hour's log,
+/// and words another machine made up to be said spend one hour's
+/// lines, not the run's.
+const UNKNOWN_STATES_SAID_FOR: std::time::Duration = std::time::Duration::from_secs(3600);
+
+/// The states unknown to this build that it said of late.
+#[derive(Debug)]
+struct UnknownStates {
+    /// Each said since `since`, as shown.
+    said: Vec<String>,
+    /// When the first of them was said.
+    since: Option<std::time::Instant>,
+}
+
+impl UnknownStates {
+    /// None said yet.
+    const fn new() -> Self {
+        Self {
+            said: Vec::new(),
+            since: None,
+        }
+    }
+
+    /// Whether `shown` is to be said at `now`: it wasn't within
+    /// [`UNKNOWN_STATES_SAID_FOR`] of the first said, and fewer than
+    /// [`UNKNOWN_STATES_SAID`] others were.
+    fn says(&mut self, shown: &str, now: std::time::Instant) -> bool {
+        let lapsed = |since| now.duration_since(since) >= UNKNOWN_STATES_SAID_FOR;
+        if self.since.is_none_or(lapsed) {
+            self.said.clear();
+            self.since = Some(now);
+        }
+        let says =
+            self.said.len() < UNKNOWN_STATES_SAID && !self.said.iter().any(|one| one == shown);
+        if says {
+            self.said.push(shown.to_owned());
+        }
+        says
+    }
+}
+
+/// Whether the log is to be told now of a state `shown` so
+/// ([`UnknownStates::says`]). A process keeps one list; a test's
+/// thread keeps its own, as it does its lines, so no test spends
+/// what another counts on.
+#[cfg(not(test))]
+fn says_unknown(shown: &str) -> bool {
+    static SAID: std::sync::Mutex<UnknownStates> = std::sync::Mutex::new(UnknownStates::new());
+    SAID.lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .says(shown, std::time::Instant::now())
+}
+
+/// As a process's, of this thread's own list.
+#[cfg(test)]
+fn says_unknown(shown: &str) -> bool {
+    thread_local! {
+        static SAID: std::cell::RefCell<UnknownStates> =
+            const { std::cell::RefCell::new(UnknownStates::new()) };
+    }
+    SAID.with_borrow_mut(|said| said.says(shown, std::time::Instant::now()))
+}
+
+/// A state this build doesn't know, as the log shows it. A word is
+/// another machine's, set between this node's own: its first 32
+/// characters between backticks, each that is no letter, digit, dash
+/// or underscore as `?`, so it can neither close the quote nor begin
+/// a line. Anything else is named by its shape.
+fn shown(state: &serde_json::Value) -> String {
+    match state {
+        serde_json::Value::String(word) => {
+            let plain = |one: char| one.is_ascii_alphanumeric() || matches!(one, '-' | '_');
+            let word: String = (word.chars().take(32))
+                .map(|one| if plain(one) { one } else { '?' })
+                .collect();
+            format!("`{word}`")
+        }
+        serde_json::Value::Null => "nothing".to_owned(),
+        serde_json::Value::Bool(_) => "a yes or no".to_owned(),
+        serde_json::Value::Number(_) => "a number".to_owned(),
+        serde_json::Value::Array(_) => "a list".to_owned(),
+        serde_json::Value::Object(_) => "a map".to_owned(),
+    }
+}
+
+/// The state a machine says, where this build knows it. One it
+/// doesn't, a word or any other shape a later build may say, reads as
+/// out of reach: no work goes there, and what reads a machine out of
+/// reach as lost, as `health` does, reads this one so until the
+/// program is a build that knows the state. That is the nearest a
+/// reader can act on, and far nearer than no machine at all. The log
+/// is told ([`says_unknown`], [`shown`]). Only a machine that says no
+/// state is refused.
 ///
 /// A node and the program beside it differ by days on every machine,
 /// since a take moves the node and a switch moves the program. Read
@@ -714,25 +804,22 @@ const UNKNOWN_STATES_SAID: usize = 8;
 /// cost it every machine in the answer: on 7 December a program older
 /// than `stopped` read none once one read so, and run asks were placed
 /// blind for 55 minutes.
+///
+/// Over a link the state read here is set aside, since the end that
+/// hears a machine says itself that it is ready, so the line then
+/// tells only that the two builds differ.
 fn state_known_here<'de, D>(from: D) -> Result<Readiness, D::Error>
 where
     D: serde::Deserializer<'de>,
 {
-    static SAID: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
-    let word = String::deserialize(from)?;
-    let known: Result<Readiness, serde::de::value::Error> =
-        Readiness::deserialize(serde::de::value::StrDeserializer::new(&word));
-    Ok(known.unwrap_or_else(|_| {
-        let word: String = word.chars().take(32).collect();
-        let mut said = SAID
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if said.len() < UNKNOWN_STATES_SAID && !said.contains(&word) {
+    let state = serde_json::Value::deserialize(from)?;
+    Ok(Readiness::deserialize(&state).unwrap_or_else(|_| {
+        let shown = shown(&state);
+        if says_unknown(&shown) {
             said!(
-                "a machine's state reads `{word}`, which this build doesn't know, so it is \
-                 taken as out of reach"
+                "a machine's state was said as {shown}, which this build doesn't know and \
+                 reads as out of reach"
             );
-            said.push(word);
         }
         Readiness::Unreachable
     }))
@@ -2021,6 +2108,31 @@ mod tests {
             told[0].contains("as `re_st-1?ing?now?`, "),
             "a letter, digit, dash or underscore is shown, any other as `?`: {told:?}"
         );
+    }
+
+    #[test]
+    fn states_unknown_here_are_said_once_each_eight_an_hour_and_again_the_next() {
+        let mut said = UnknownStates::new();
+        let began = std::time::Instant::now();
+        let within = began + std::time::Duration::from_secs(3599);
+        let shown: Vec<String> = (0..=UNKNOWN_STATES_SAID)
+            .map(|one| format!("`state-{one}`"))
+            .collect();
+        let told: Vec<bool> = (shown.iter().map(|one| said.says(one, began))).collect();
+        assert_eq!(
+            told.iter().filter(|told| **told).count(),
+            UNKNOWN_STATES_SAID,
+            "eight are said: {told:?}"
+        );
+        assert_eq!(told.last(), Some(&false), "and the ninth isn't");
+        assert!(!said.says(&shown[0], within), "one said isn't again");
+        assert!(
+            !said.says(&shown[8], within),
+            "nor the ninth, the hour's spent"
+        );
+        let next = began + UNKNOWN_STATES_SAID_FOR;
+        assert!(said.says(&shown[8], next), "an hour on the ninth is said");
+        assert!(said.says(&shown[0], next), "and the first again");
     }
 
     #[test]
