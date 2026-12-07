@@ -72,7 +72,10 @@ pub(super) fn as_owed(kept: Value) -> Result<Owed, String> {
     }
     Ok(Owed {
         since,
-        line: Line::new(&line.to, line.text),
+        line: Line {
+            asks: line.asks,
+            ..Line::new(&line.to, line.text)
+        },
     })
 }
 
@@ -119,9 +122,11 @@ pub(super) fn sends(mesh: &Mesh, before: State, mut moved: State, due: &[Line], 
     to_keep(before, moved, due.len(), (owed, unsent), now)
 }
 
-/// Sends `line`, and says whether it went; one unsent is said on stderr.
+/// Sends `line`, as a question where it asks, and says whether it
+/// went; one unsent is said on stderr.
 fn goes(mesh: &Mesh, line: &Line) -> bool {
-    let Err(why) = mesh.send(&message(&line.to, "fyi", line.text.clone())) else {
+    let intent = if line.asks { "question" } else { "fyi" };
+    let Err(why) = mesh.send(&message(&line.to, intent, line.text.clone())) else {
         return true;
     };
     eprintln!("cadence fan-out: a line to {} went unsent: {why}", line.to);
