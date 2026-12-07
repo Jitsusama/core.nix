@@ -12,7 +12,12 @@ holds which quests an end reaches by this machine's marks.
 
 `counted.rs` notes, in tests alone, each read that walk makes of
 this machine's quests, for the test that holds a look to reading
-each once.
+each once, and each mark it asks the disk for.
+
+`marks.rs` holds how that walk asks for this machine's marks, each
+read off the disk: whether a machine was given a quest, a quest's
+share was stopped or a worker began it. An end's own ask reads each
+as it weighs it.
 
 `reads.rs` holds what that walk reads of this machine's quests, a
 quest's ledger, the quests named above it and whether it keeps its

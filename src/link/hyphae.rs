@@ -70,6 +70,7 @@ use crate::share::exchange::Places;
 use crate::share::ledger::{Ledgers, is_quest};
 use crate::wire::{AskedBy, Reply, Request, Response, View};
 use crosses::crossing;
+use marks::{Live, Marks};
 use reads::{Reads, Stood};
 
 /// How many quests a link answers at once. A turn is held from the ask
@@ -680,16 +681,18 @@ pub(super) enum Unreached {
 ///
 /// When `other` doesn't reach `quest`, or this machine can't say.
 pub(super) fn reaches(places: &Places, other: &str, quest: &str) -> Result<(), Unreached> {
-    reaches_reading(places, other, quest, &Reads::default())
+    reaches_reading(places, other, quest, &Reads::default(), &Live)
 }
 
 /// Whether the end `other` reaches the quest `quest` ([`reaches`]),
-/// reading this machine's quests through `reads`.
+/// reading this machine's quests through `reads` and asking for its
+/// marks through `marks`.
 fn reaches_reading(
     places: &Places,
     other: &str,
     quest: &str,
     reads: &Reads,
+    marks: &impl Marks,
 ) -> Result<(), Unreached> {
     if !is_quest(quest) {
         return Err(Unreached::ByMarks);
@@ -697,7 +700,7 @@ fn reaches_reading(
     let ledgers = places.ledgers();
     let unread = RefCell::new(None);
     let stands = |id: &str, right: fn(Stood) -> bool| {
-        !ledgers.unshared(id)
+        !marks.unshared(&ledgers, id)
             && match reads.ledger(&ledgers, id) {
                 Ok(stood) => right(stood),
                 Err(why) => {
@@ -707,7 +710,7 @@ fn reaches_reading(
             }
     };
     let given = |id: &str| {
-        places.given(other, id) && ledgers.shares(id) && stands(id, |stood| !stood.above)
+        marks.given(places, other, id) && ledgers.shares(id) && stands(id, |stood| !stood.above)
     };
     // A mark that can't be looked at is read as a mark: a quest a
     // worker began anchors nothing, so reading it as none would
@@ -716,7 +719,7 @@ fn reaches_reading(
     // of, which is the asker's word: a folder of marks unread is one
     // mark to the log, whichever quests are asked for.
     let begun = |id: &str| {
-        places.begun_read(id).unwrap_or_else(|error| {
+        marks.begun(places, id).unwrap_or_else(|error| {
             unread.replace(Some(format!(
                 "a worker's mark of a quest it began can't be looked at: {error}"
             )));
@@ -724,7 +727,7 @@ fn reaches_reading(
         })
     };
     let walked = |id: &str| {
-        !places.given(other, id) && !begun(id) && stands(id, |stood| !stood.wrote_readme)
+        !marks.given(places, other, id) && !begun(id) && stands(id, |stood| !stood.wrote_readme)
     };
     let reached = || {
         if given(quest) {
@@ -770,7 +773,7 @@ fn reaches_reading(
 pub(super) fn reaches_by_marks(places: &Places, asked: &[&(String, String)]) -> Vec<bool> {
     let reads = Reads::default();
     let reaches = |(machine, quest): &&(String, String)| {
-        reaches_reading(places, machine, quest, &reads).is_ok()
+        reaches_reading(places, machine, quest, &reads, &Live).is_ok()
     };
     asked.iter().map(reaches).collect()
 }
@@ -778,6 +781,7 @@ pub(super) fn reaches_by_marks(places: &Places, asked: &[&(String, String)]) -> 
 #[cfg(test)]
 mod counted;
 mod crosses;
+mod marks;
 mod reads;
 #[cfg(test)]
 mod tests;
