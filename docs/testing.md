@@ -311,7 +311,8 @@ each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
 lines on 7 December. They are built on the asking machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
-where it doesn't, each run of nix stopped at fifteen minutes; a machine that
+where it doesn't, each run of nix stopped at fifteen minutes, or at six
+seconds for each check it builds where that is longer, up to an hour; a machine that
 isn't x86_64-linux
 weighs nothing and says so, and a check the merge no longer has is
 passed over, which lets a change rename or drop one; the check

@@ -118,7 +118,8 @@ one that does, on x86_64-linux alone: it builds the few checks
 `tools/merge-net/at-the-merge.txt` names at what a head lands as, each
 reading the tree's text or no more of the flake than its checks' names,
 in seconds where the store holds code-health and minutes where it
-doesn't. Each run of that build is stopped at fifteen minutes, and a head whose
+doesn't. Each run of that build is stopped at fifteen minutes, or at six seconds
+for each check it builds where that is longer, up to an hour, and a head whose
 checks fail has main built the same way. On a Mac it builds nothing, says so,
 and the head passes unweighed. On a machine that builds its own checks it
 builds more for a head whose pass main's moves left stale: each check that
