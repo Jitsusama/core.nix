@@ -3705,8 +3705,8 @@ struct ToldHome {
     /// itself after that tells it anew where that moves
     /// ([`End::reads_moved`]).
     all: Option<bool>,
-    /// Whether the log was told that it is told as a room is while
-    /// either end has yet to say what it is: it is said once a link.
+    /// Whether the log was told that it is told as a room is, and
+    /// what each end is taken to be: it is said once a link.
     logged: bool,
 }
 
@@ -11197,20 +11197,25 @@ impl<S: Store> End<S> {
     /// wants it says itself, of its own sessions, and a stub tells it
     /// the id to say. A quest this machine holds nothing of is kept
     /// so too, since no mark of it is here to read ([`Mark::Absent`]).
-    /// One the room began is given it to write by its own word
-    /// ([`Places::begin_for`]), which is no person's, as the share
-    /// reads it too: a room names any id it likes as one it began,
-    /// the id of a quest this machine holds nothing of among them.
-    /// A machine that shares no quests keeps none home.
+    /// Of such a quest a gift counts for nothing either where the
+    /// room began it: it is given a quest to write by naming one
+    /// this machine doesn't know ([`Places::begin_for`]), a mark
+    /// that reads as a person's and is none, and a room names any
+    /// id it likes, one a stub told it among them. A quest it began
+    /// that this machine holds a copy of is its own, files and all,
+    /// and a session on it goes whole to it whatever that copy has
+    /// come to keep home. A machine that shares no quests keeps none
+    /// home.
     fn reads(&self, body: &Value, wanted: bool) -> interest::Reads {
         let kept = (self.places.as_ref())
             .zip(interest::quest_of(body))
-            .filter(|(places, quest)| mark_here(&places.quests, quest) != Mark::Open);
+            .map(|(places, quest)| (places, quest, mark_here(&places.quests, quest)))
+            .filter(|(.., mark)| *mark != Mark::Open);
         match kept {
-            Some((places, quest)) => {
+            Some((places, quest, mark)) => {
                 let given = wanted
                     && places.given_by_a_person(&self.other, quest)
-                    && !places.began(&self.other, quest);
+                    && (mark == Mark::Home || !places.began(&self.other, quest));
                 interest::Reads::of(given, true)
             }
             None => interest::Reads::of(wanted, false),
@@ -16151,8 +16156,8 @@ mod tests {
             .begin_for("tern", GONE)
             .expect("begun at tern's word");
         assert!(
-            places.given("tern", GONE) && places.began("tern", GONE),
-            "tern's word alone gave it the quest: {begun:?}"
+            places.given_by_a_person("tern", GONE) && places.began("tern", GONE),
+            "tern's word alone gave it the quest, by a mark that reads as a person's: {begun:?}"
         );
         let skiff = Memory::default();
         let mut row = row_on("gone", GONE, "A Title Kept Home");

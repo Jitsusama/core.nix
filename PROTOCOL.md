@@ -1618,8 +1618,9 @@ The lines are:
    the mark's own meaning. Such a session goes whole only to a
    worker the person gave that quest, one of whose sessions wants
    it as above; a seat a carry made opens nothing, and neither
-   does a quest the worker began by naming it, which it is given
-   to write by its own word and no person's. What a worker
+   does a quest this machine holds nothing of that the worker
+   began by naming it, which it is given to write by its own word
+   and no person's. What a worker
    wants it says itself, and a stub tells it the id to say, so its
    want alone moves nothing kept home. An end that is no worker
    by its way in may be a room all the same, as a room that links
