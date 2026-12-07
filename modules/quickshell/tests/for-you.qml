@@ -1342,6 +1342,28 @@ QtObject {
                 Gone.heldThen(Gone.visited(timed, agents, "A", [raised("07T20:00")]), agents),
                 Gone.unvisited(timed, agents)],
             [timed, [`visited ${raised("07T20:00")}`], ["A"]]);
+        // Back after its twelve hours, an ask is one he never cleared:
+        // being at its session leaves it in. And the very ask he cleared
+        // is out whatever time it says, a since being a session's to write.
+        const lapsed = Gone.visited(timed, agents, "A", [raised("08T07:01")]);
+        expect("being at a session whose ask came back after the twelve hours leaves it "
+            + "in; the ask he cleared is out though it says a time far ahead",
+            [Gone.heldThen(lapsed, agents), stays(lapsed, [raised("08T07:01")]),
+                stays(Gone.heldTaken(out, agents, [raised("09T08:00")], dAt),
+                    [raised("09T08:00")])],
+            [[`visited ${raised("07T08:00")}`], [false], [true]]);
+        // Agents' d begins the keys' stay again only where it cleared an
+        // ask of the window's own session: another kind of ask of its, or
+        // one raised after the twelve hours, is one that d cleared too.
+        const dCleared = (was, name, address) => Gone.clearedAnew(agents, was[agents],
+            Gone.heldTaken(was, agents, [name], dAt + 1)[agents], address);
+        expect("a d cleared a session's ask where it kept one of its it didn't keep before",
+            [dCleared(out, raised("07T08:00"), "a"),
+                dCleared(timed, Asks.wantNamed("A", "approval", "1"), "A"),
+                dCleared(timed, raised("08T07:01"), "A"),
+                dCleared(timed, Asks.wantNamed("B", "blocked", "1"), "A"),
+                dCleared(timed, raised("07T20:00"), "A")],
+            [true, true, true, false, false]);
         // The keys in a window say he's at a session only where the
         // window is that session's alone.
         const windowed = [{ address: "a", window: { id: 7 } }, { address: "b", window: null },
@@ -1431,6 +1453,17 @@ QtObject {
                     recleared[agents]), agents)],
             [["visited want:A:question:1", "item:Sign In"],
                 ["item:Sign In", "visited want:A:question:2"]]);
+        // Links put back what a d kept or what it kept before: u gives
+        // back nothing he asked for by its link, and leaves no record
+        // that keeps nothing.
+        const linked = Gone.heldTaken(out, toRead, ["look:a"]);
+        const relinked = Gone.heldTaken(linked, toRead, ["look:a", "look:b"]);
+        const unlinked = Gone.heldBack(relinked, toRead, "look:a");
+        expect("u after links put back what the row kept leaves it kept no more",
+            [Gone.heldUntaken(Gone.heldBack(unlinked, toRead, "look:b"), toRead,
+                linked[toRead], relinked[toRead]),
+                Gone.heldUntaken(unlinked, toRead, linked[toRead], relinked[toRead])],
+            [out, out]);
         expect("one thing asked for by its link is put back, the rest staying out",
             [Gone.heldThen(Gone.heldBack(widened, agents, "look:x"), agents),
                 Gone.heldBack(Gone.heldTaken(out, toRead, ["look:x"]), toRead, "look:x"),

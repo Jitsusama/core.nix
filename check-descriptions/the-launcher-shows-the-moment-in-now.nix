@@ -50,7 +50,8 @@
   keys, back on what that session asks after the keys stayed in its own window, parked or
   not, and left, another row taken out from over that window leaving the stay counted, on
   an ask raised after they left, or after a Go To from here, Agents' own d that cleared
-  only another session leaving the stay counted too, the counts saying the same
+  only another session leaving the stay counted too, an ask back after its twelve hours
+  and cleared from its own window out as it asks again, the counts saying the same
   with For You's rows unasked, a filter finding
   what it holds all the while, and the margin's in-tray saying that count
   and dark at none; and Desktop standing there for a critical notice unread goes on d by

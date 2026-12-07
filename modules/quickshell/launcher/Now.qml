@@ -3022,8 +3022,7 @@ Provider {
         const key = ForYouGone.agentsKey();
         const there = ForYouKeys.windowsOwner(Sessions.running.concat(Sessions.parked),
             keysAt.window);
-        const cleared = said => ForYouGone.unvisited({ [key]: said }, key).includes(there);
-        if (out && there !== "" && cleared(taken?.took) && !cleared(taken?.said))
+        if (out && there !== "" && ForYouGone.clearedAnew(key, taken?.said, taken?.took, there))
             keysAt = ForYouKeys.keysCleared(keysAt, keysClock());
     }
     Connections {

@@ -4015,6 +4015,8 @@ ShellRoot {
             JSON.stringify(tray));
         // Two d's undone, the newest first: each u gives back what its own
         // d took, and after both the row is whole and no record is left.
+        // He goes to one of the first d's sessions before the first u,
+        // which leaves it been to rather than writing back what was.
         now.givenLeaves({});
         now.lookTexts = {};
         WaitingOnYou.now = [];
@@ -4024,13 +4026,16 @@ ShellRoot {
         Sessions.wanting = three.concat([anew]);
         const second = clear(agentsRow());
         second.run();
+        now.cellVisited("OUTA");
         const undone = [now.toDoCount];
         second.undo();
-        undone.push(now.toDoCount);
+        undone.push(now.toDoCount,
+            now.givenGone["on:waitingOnYou:kind:agent"].includes("visited want:OUTA:"));
         first.undo();
         undone.push(now.toDoCount, "on:waitingOnYou:kind:agent" in now.givenGone);
-        expect("two d's on a row undone newest first each give back their own",
-            JSON.stringify(undone) === "[0,1,4,false]", JSON.stringify(undone));
+        expect("two d's on a row undone newest first each give back their own, a session "
+            + "he went to between staying been to",
+            JSON.stringify(undone) === "[0,1,true,4,false]", JSON.stringify(undone));
         now.givenLeaves({});
         now.lookTexts = {};
         WaitingOnYou.now = [];
@@ -4094,8 +4099,10 @@ ShellRoot {
         keys(null, 5);
         keys(5, 1);
         steps.push(says());
-        // It takes three turns, each ending on the same need anew.
-        for (const since of ["08:00", "09:00", "10:00"]) {
+        // It takes three turns, each ending on the same need anew, the
+        // last more than twelve hours after its first ask and within
+        // twelve of his d, which is what they run from.
+        for (const since of ["08:00", "09:00", "20:00"]) {
             Sessions.wanting = both(since, "07:01");
             steps.push(says());
         }
@@ -4188,6 +4195,30 @@ ShellRoot {
         steps.push(says());
         Sessions.wanting = [asks("STAYA", "18:00"), asks("STAYB", "16:00"), asks("STAYC", "16:30")];
         steps.push(says());
+        // The record keeps an ask of the first one's he cleared thirteen
+        // hours ago and was never seen at, so what it asks now is back.
+        // A minute in its window he takes Agents out from the launcher
+        // over it and is taken on: that d cleared the window's session
+        // anew, so the stay began again and its next ask stays out.
+        const longAgo = () => now.givenLeaves({ [agentsKey]: JSON.stringify(
+            [`cleared ${clock - 13 * 3600 * 1000} want:STAYA:question:2026-12-06T01:00:00Z`]) });
+        longAgo();
+        Sessions.wanting = [asks("STAYA", "15:00")];
+        steps.push(says());
+        keys(7, 60);
+        keys(null, 1);
+        clear();
+        keys(5, 1);
+        steps.push(says());
+        Sessions.wanting = [asks("STAYA", "15:10")];
+        steps.push(says());
+        // Kept so again, he stays in its window and leaves: the ask that
+        // came back is one he never cleared, and being there leaves it.
+        longAgo();
+        steps.push(says());
+        keys(7, 4);
+        keys(5, 1);
+        steps.push(says());
         const out = [0, 0, 0, true];
         const one = [1, 1, 1, true];
         const back = [2, 2, 2, false];
@@ -4199,9 +4230,12 @@ ShellRoot {
             + "window has the keys; and is back holding only an ask raised after he "
             + "left, after a Go To from here, after a stay that another row's d from "
             + "over its window left counted, a session that wasn't there, and after a "
-            + "stay that Agents' own d, clearing only another session, left counted",
+            + "stay that Agents' own d, clearing only another session, left counted; an "
+            + "ask back after its twelve hours and cleared from its own window stays out "
+            + "as it asks again, and one back so stays in as he's at its session",
             JSON.stringify(steps) === JSON.stringify([back, out, out, out, out, out, out,
-                one, out, out, out, one, out, one, out, one, out, one, out, one]),
+                one, out, out, out, one, out, one, out, one, out, one, out, one,
+                one, out, out, one, one]),
             JSON.stringify(steps));
         expect("with For You's rows unasked its counts say the new ask alone, the record kept",
             JSON.stringify(unasked) === "[1,1,true,true]", JSON.stringify(unasked));

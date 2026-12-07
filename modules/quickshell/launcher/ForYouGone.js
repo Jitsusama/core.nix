@@ -233,6 +233,13 @@ function unvisited(gone, key) {
     return Asks.unvisitedIn(heldThen(gone, key) ?? []);
 }
 
+// Whether one d on the row `key` cleared an ask of the session at
+// `address`, `was` what the row said before that d and `took` after.
+function clearedAnew(key, was, took, address) {
+    const [before, after] = [was, took].map(kept => heldThen({ [key]: kept }, key) ?? []);
+    return Asks.clearedOf(before, after, address);
+}
+
 // Whether a key is a row's that holds rows, a kind's or one of Lately's,
 // which alone is kept by the names it held: a given row's record, in the
 // same file, says its own words, which read as names too.
@@ -272,23 +279,22 @@ function heldTaken(gone, key, names, at) {
 // what the row said before that d and `took` what it said after: what u
 // puts back. Of a kind's row only what that d added leaves, and what it
 // took the place of returns, so a session he has been to since, or a
-// look a link put back, stays as it is now. Any other row is as it was.
+// look a link put back, stays as it is now, the row's whole record
+// where links put back all of it. Left keeping nothing, the row is kept
+// no more, as a link leaves it. Any other row is as it was.
 function heldUntaken(gone, key, was, took) {
     const [before, after, now] = [{ [key]: was }, { [key]: took }, gone]
         .map(kept => partly(key) ? heldThen(kept, key) : null);
-    if (after === null || now === null) {
+    if (after === null) {
         const next = putBack(gone, { key });
         return typeof was === "string" ? Object.assign(next, { [key]: was }) : next;
     }
     const earlier = before ?? [];
     const added = Asks.among(after.filter(name => !earlier.includes(name)));
-    const left = now.filter(name => !added(name));
+    const left = (now ?? []).filter(name => !added(name));
     const still = Asks.among(left);
     const next = left.concat(earlier.filter(name => !(after.includes(name) || still(name))));
-    if (next.length === 0 && before === null) {
-        return putBack(gone, { key });
-    }
-    return heldKept(gone, key, next);
+    return next.length === 0 ? putBack(gone, { key }) : heldKept(gone, key, next);
 }
 
 // Those taken out with `name` no longer among what the row `key` keeps,

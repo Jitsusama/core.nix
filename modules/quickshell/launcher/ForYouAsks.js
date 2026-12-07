@@ -24,8 +24,11 @@ const WANT_PARTS = 3;
 // fail-safe, not the rule: he may have answered it by a way the shell
 // can't see (a stay too short, a tab among several, another machine),
 // and nothing then marks it, so without an end what it asks would stay
-// out for good. A standing need he cleared returns once a working day
-// (Y2YBTS, 2026-12-07).
+// out for good. A need he cleared and it keeps raising returns once a
+// working day (Y2YBTS, 2026-12-07). The end is judged by when an ask
+// was raised, never by the clock, so nothing comes back to For You with
+// no turn of its session behind it: one raised inside the twelve hours
+// and left standing stays out until he goes there.
 const OUT_FOR = 43_200_000;
 
 // The name a session's ask is kept by: its address, the kind of ask and
@@ -38,12 +41,12 @@ function wantNamed(address, kind, since) {
 // ask's says when, anything else's is itself, and so is an ask's where
 // no time is said.
 function clearedAt(name, at) {
-    return name.startsWith(WANT) && typeof at === "number" ? `${CLEARED}${at} ${name}` : name;
+    return name.startsWith(WANT) && Number.isFinite(at) ? `${CLEARED}${at} ${name}` : name;
 }
 
 // A kept name without the mark before it, and what the mark said: that
 // he has been to its session since he cleared it (`visited`), or when
-// he cleared it (`at`), null where it says neither.
+// he cleared it (`at`), null where it says neither or no time.
 function unmarked(name) {
     if (name.startsWith(VISITED)) {
         return { bare: name.slice(VISITED.length), visited: true, at: null };
@@ -53,7 +56,8 @@ function unmarked(name) {
     }
     const rest = name.slice(CLEARED.length);
     const cut = rest.indexOf(" ");
-    return { bare: rest.slice(cut + 1), visited: false, at: Number(rest.slice(0, cut)) };
+    const at = Number(rest.slice(0, Math.max(cut, 0)) || Number.NaN);
+    return { bare: rest.slice(cut + 1), visited: false, at: Number.isFinite(at) ? at : null };
 }
 
 // What a name says of a session's ask, or null where it's no such name:
@@ -92,21 +96,29 @@ function among(names) {
     return name => cells[cellOf(name)] === true;
 }
 
+// When a kept ask he hasn't been to stops standing for what its session
+// raises, in milliseconds: twelve hours from his d, or from its own
+// since where the name says no d.
+function endOf(was) {
+    return (was.at ?? Date.parse(was.since)) + OUT_FOR;
+}
+
 // What says whether a name was among `then`, those a row held as he
 // took it out, read once for every name asked of it: the same name, or
 // a session's ask of the same kind raised within twelve hours of his d
 // (of its own since, where the name says no d), until he has been to
 // that session, and after that only the one that stood as he went. An
-// ask that says no time is the same whenever.
+// ask that says no time is the same whenever. The very ask he cleared
+// is there whatever time it says, or a since far ahead, a session's to
+// write, would be one he could never clear.
 function thereIn(then) {
     const plain = Object.create(null);
     const until = Object.create(null);
     for (const kept of then) {
         const was = wantOf(kept);
-        if (was === null || was.visited) {
-            plain[was === null ? kept : `${was.cell}:${was.since}`] = true;
-        } else {
-            until[was.cell] = (was.at ?? Date.parse(was.since)) + OUT_FOR;
+        plain[was === null ? kept : `${was.cell}:${was.since}`] = true;
+        if (was !== null && !was.visited) {
+            until[was.cell] = endOf(was);
         }
     }
     return name => {
@@ -122,8 +134,10 @@ function thereIn(then) {
 // nothing now. So going there never brings back the ask that stands as
 // he goes, and the next it raises does. One marked already keeps its
 // mark, or a second look would take in the ask raised since the first.
-// `then` itself where it held nothing of that session's he hadn't been
-// to.
+// One whose twelve hours the standing ask was raised after keeps its own
+// since too: that ask is back, one he never cleared, and being there
+// mustn't take it out. `then` itself where it held nothing of that
+// session's he hadn't been to.
 function marked(then, address, names) {
     const cell = String(address).toUpperCase();
     const asking = Object.create(null);
@@ -140,9 +154,23 @@ function marked(then, address, names) {
             return kept;
         }
         moved = true;
-        return `${VISITED}${was.cell}:${asking[was.cell] ?? was.since}`;
+        const stands = asking[was.cell] ?? was.since;
+        return `${VISITED}${was.cell}:${Date.parse(stands) > endOf(was) ? was.since : stands}`;
     });
     return moved ? next : then;
+}
+
+// Whether `after` holds an ask of the session at `address` he hasn't
+// been to that `before` didn't, the two what a row kept before a d and
+// after it: whether that d cleared an ask of that session's. Asked by
+// the name as kept, so an ask taking the place of an older one of the
+// same session's is one that d cleared.
+function clearedOf(before, after, address) {
+    const cell = String(address).toUpperCase();
+    return after.some(kept => {
+        const was = wantOf(kept);
+        return was?.visited === false && was.address === cell && !before.includes(kept);
+    });
 }
 
 // Those of `names` that stood by `at`, in milliseconds: a session's ask
