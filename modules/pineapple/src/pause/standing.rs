@@ -607,17 +607,18 @@ pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
 /// another, and a record written at this look is not each write that
 /// failed made again. Work listed again at a look that showed only a
 /// part, which `fails` says of each thing that look couldn't hold, is
-/// said to be but for that part, whose own line may be held back as
-/// told within the hour and would leave this the last word. None for a
+/// said to be but for that part, whose own line may be held back and
+/// would leave this the last word; the part comes first, so that
+/// words put after are read of the list. None for a
 /// thing this doesn't know, which is
 /// neither of those nor a realm's starts as [`starts_of`] names them,
 /// so its end goes unsaid rather than said in words about another.
 pub(super) fn held_again(what: &str, fails: impl Fn(&str) -> bool) -> Option<String> {
     let held = match what {
         WORK => "none of agents' work or timers started since the stop is left unnoted",
-        WORK_LISTED if fails(WORK_SHOWN) => {
-            "agents' work is listed again, but for any among the running units systemd \
-             still doesn't show"
+        WORK_LISTED if told_beside(what, fails).is_some() => {
+            "but for any among the running units systemd still doesn't show, agents' \
+             work is listed again"
         }
         WORK_LISTED => "agents' work is listed again",
         WORK_SHOWN => "systemd shows every running unit again",
@@ -633,6 +634,15 @@ pub(super) fn held_again(what: &str, fails: impl Fn(&str) -> bool) -> Option<Str
         _ => return None,
     };
     Some(held.to_owned())
+}
+
+/// The other thing the end of `what` tells of as failing still, where
+/// [`held_again`] words it so at a look `fails` says of: a part of the
+/// running units not shown, beside work listed again. That counts as
+/// the other told, so its own end is said though its line was held
+/// back.
+pub(super) fn told_beside(what: &str, fails: impl Fn(&str) -> bool) -> Option<&'static str> {
+    (what == WORK_LISTED && fails(WORK_SHOWN)).then_some(WORK_SHOWN)
 }
 
 /// What the starts of `realm`, mycelium's own as the empty name, are

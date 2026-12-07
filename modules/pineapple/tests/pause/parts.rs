@@ -486,8 +486,8 @@ fn a_look_that_shows_only_a_part_says_no_end_it_didnt_see_and_none_of_its_own_un
     assert_eq!(
         told(8, &mut here),
         [
-            "agents' work is listed again, but for any among the running units systemd \
-             still doesn't show"
+            "but for any among the running units systemd still doesn't show, agents' \
+             work is listed again"
         ],
         "a look that shows a part again says the list's failing ended but for the part \
          not shown, whose own line is held back as told within the hour"

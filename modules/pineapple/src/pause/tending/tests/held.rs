@@ -134,8 +134,8 @@ fn rests_on_none_of(what: &str, other: &str, over: &str) {
 const UNNOTED: &str = "none of agents' work or timers started since the stop is left unnoted";
 const UNFROZEN: &str = "none of agents' work systemd lists as running is left unfrozen";
 const LISTED: &str = "agents' work is listed again";
-const LISTED_IN_PART: &str = "agents' work is listed again, but for any among the running \
-                              units systemd still doesn't show";
+const LISTED_IN_PART: &str = "but for any among the running units systemd still doesn't \
+                              show, agents' work is listed again";
 const SHOWN: &str = "systemd shows every running unit again";
 const ONE_ASK: &str = "systemd shows the running units in one ask again";
 
@@ -150,6 +150,84 @@ fn a_look_that_showed_a_part_says_no_end_of_what_it_didnt_see_whole() {
     ] {
         rests(what, on, over, back);
     }
+}
+
+/// What `tending` tells of a look a minute after the last, at which
+/// each of `whats` fails.
+fn next(tending: &mut Tending, minute: &mut u64, whats: &[&str]) -> Vec<String> {
+    *minute += 1;
+    tending.lines(&failing(whats), *minute * MINUTE)
+}
+
+/// Spends the hour's four lines of `what`, each told and then ended.
+fn spends(tending: &mut Tending, minute: &mut u64, what: &str) {
+    for nth in 1..=4 {
+        assert_eq!(
+            next(tending, minute, &[what]),
+            vec![told_of(what, nth)],
+            "{what} failing is told, as line {nth} of the hour"
+        );
+        let over = next(tending, minute, &[]);
+        assert_eq!(over.len(), 1, "and its end said: {over:?}");
+    }
+}
+
+#[test]
+fn a_part_unshown_told_only_in_the_lists_end_has_its_own_end_said() {
+    let (mut tending, mut minute) = (Tending::default(), 0);
+    spends(&mut tending, &mut minute, "work's show");
+    assert_eq!(
+        next(&mut tending, &mut minute, &["timers"]),
+        vec![told_of("timers", 1)],
+        "timers that couldn't be stopped are told"
+    );
+    assert_eq!(
+        next(&mut tending, &mut minute, &["work's show"]),
+        vec!["none of agents' timers is left running".to_owned()],
+        "a look that shows a part says the timers' end, which says nothing of the \
+         part, whose own line is held back, the hour's four spent"
+    );
+    assert!(
+        next(&mut tending, &mut minute, &[]).is_empty(),
+        "so a look that shows them all says no end of a part Joel wasn't told of"
+    );
+    assert_eq!(
+        next(&mut tending, &mut minute, &["work's list"]),
+        vec![told_of("work's list", 1)],
+        "work that couldn't be listed is told"
+    );
+    assert_eq!(
+        next(&mut tending, &mut minute, &["work's show"]),
+        vec![LISTED_IN_PART.to_owned()],
+        "a look that shows a part says the list's end but for the part, whose own line \
+         is held back"
+    );
+    assert_eq!(
+        next(&mut tending, &mut minute, &[]),
+        vec![spent(SHOWN, "that failing")],
+        "so a look that shows them all says the show's end, where the journal's last \
+         word would otherwise be of a part not shown"
+    );
+    assert!(next(&mut tending, &mut minute, &[]).is_empty(), "once");
+}
+
+#[test]
+fn a_lists_end_that_goes_unsaid_tells_of_no_part_so_the_parts_end_does_too() {
+    let (mut tending, mut minute) = (Tending::default(), 0);
+    spends(&mut tending, &mut minute, "work's show");
+    spends(&mut tending, &mut minute, "work's list");
+    assert!(
+        next(&mut tending, &mut minute, &["work's list"]).is_empty(),
+        "work that couldn't be listed goes untold, the hour's four spent"
+    );
+    assert!(
+        next(&mut tending, &mut minute, &["work's show"]).is_empty(),
+        "a look that shows a part says no end of what wasn't told, nor its own line"
+    );
+    assert!(
+        next(&mut tending, &mut minute, &[]).is_empty(),
+        "so nothing told Joel of the part, and its end goes unsaid"
+    );
 }
 
 #[test]
