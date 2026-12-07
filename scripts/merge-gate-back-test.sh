@@ -727,6 +727,39 @@ pass "${rebrief_tip}"
 expect refuses "${rebrief_tip}" \
   "${rebrief:0:12} says it takes back ${briefed:0:12}, ${other} ${both:0:12}" \
   "a taking back that names its commit by git's short sha counts"
+# The commit named still answers where the one that says so left
+# the folder be: a head that takes a merge's other code back by
+# git's own commit and its part of the folder by hand in the next.
+git checkout -q -B head "${braced}"
+git revert --no-commit -m 1 "${snagged}" > /dev/null
+git checkout -q HEAD -- src/share
+git commit -q --no-edit
+git checkout -q "${unsnag}" -- src/share
+halve=$(commit "the snag out by hand")
+tests_kept "${halve}"
+halved=$(lands "${braced}" "${halve}")
+rehalve=$(taken_back "${halved}" "${halved}")
+rehalve_tip=$(laid "${halved}" "${rehalve}")
+pass "${rehalve_tip}"
+expect refuses "${rehalve_tip}" \
+  "${rehalve:0:12} says it takes back ${halved:0:12}, ${other} ${braced:0:12}" \
+  "a taking back whose words and whose part of the folder are two commits counts"
+# Every commit a taking back names is asked, not the first alone:
+# one that names a commit main never held ahead of the break.
+git checkout -q -B back "${both}"
+git revert --no-commit -m 1 "${cracked}" > /dev/null
+git commit -q -m "Take two back" \
+  -m "This reverts commit 0123456789012345678901234567890123456789." \
+  -m "This reverts commit ${cracked}."
+twain=$(git rev-parse HEAD)
+tests_kept "${twain}"
+twained=$(lands "${both}" "${twain}")
+retwain=$(taken_back "${twained}" "${twained}")
+retwain_tip=$(laid "${twained}" "${retwain}")
+pass "${retwain_tip}"
+expect refuses "${retwain_tip}" \
+  "${retwain:0:12} says it takes back ${twained:0:12}, ${other} ${both:0:12}" \
+  "a taking back that names the break after a commit main never held counts"
 # Nor is a taking back of a commit that never changed the folder,
 # brought by a head that changed it otherwise.
 git checkout -q -B head "${plinthed}"
