@@ -673,6 +673,33 @@ fn each_feed_written_or_taken_away_is_said_by_name_and_never_its_token() {
     );
 }
 
+// The log's words for a token taken away were held for a take-back
+// and for a token run out, never for a feed moved to a folder of its
+// own, so that reason could be said in either of the others' words.
+#[test]
+fn a_feed_moved_to_a_folder_of_its_own_is_said_taken_away_as_moved() {
+    let all = tempfile::tempdir().expect("a folder");
+    let own = tempfile::tempdir().expect("a folder");
+    let fed = [handed("gateway", "g", NOW + DAY)];
+    let shared = feeds::Folders::from(all.path().to_owned());
+    let wrote = shared.write(Hand::Feeds(&fed), NOW);
+    assert!(wrote.failed.is_empty(), "written: {wrote:?}");
+    let given = [
+        all.path().display().to_string(),
+        format!("gateway={}", own.path().display()),
+    ];
+    let apart = feeds::Folders::parse(&given).expect("taken");
+    let lines = apart.write(Hand::Feeds(&fed), NOW).lines();
+    let moved = format!(
+        "mycelium: the gateway feed is taken away from {}, as it goes into a folder of its own now",
+        all.path().display()
+    );
+    assert!(
+        lines.contains(&moved),
+        "the shared folder's token is said taken away as moved: {lines:?}"
+    );
+}
+
 #[test]
 fn a_cut_machine_or_one_the_lend_doesnt_name_is_fed_nothing() {
     let feeding = Feeding::printing(&lasting(NOW + DAY));

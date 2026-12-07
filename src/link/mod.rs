@@ -36555,18 +36555,11 @@ mod tests {
 
     #[tokio::test]
     async fn a_worker_is_fed_with_each_hand_and_no_other_end_is() {
-        use crate::lend::lender::feeds::Feeds;
         use crate::lend::lender::{Cut, cut};
 
         for feeding in [true, false] {
             let dir = tempfile::tempdir().expect("a temporary folder");
-            let fed = dir.path().join("feeds.json");
-            let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
-            let printed = format!("printf '%s\\n' {FED}");
-            let feeds = json!({"delta": {"command": [shell, "-c", printed]}});
-            std::fs::write(&fed, feeds.to_string()).expect("the feeds written");
-            let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
-            let lender = handing_tern(dir.path()).feeding(Some(Feeds::new(fed, declarers)));
+            let lender = feeding_tern(dir.path());
             let (saying, mut said) = mpsc::unbounded_channel();
             let paces = (Duration::from_millis(5), Duration::from_secs(3600));
             let _handing = hands::Handing::start_paced(
@@ -36607,17 +36600,10 @@ mod tests {
     // pace, though a cut stops them as it stops its calls.
     #[tokio::test]
     async fn a_cut_after_a_take_back_that_fed_is_said_at_the_next_look() {
-        use crate::lend::lender::feeds::Feeds;
         use crate::lend::lender::{Cut, cut, uncut};
 
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let fed = dir.path().join("feeds.json");
-        let shell = std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".to_owned());
-        let printed = format!("printf '%s\\n' {FED}");
-        let feeds = json!({"delta": {"command": [shell, "-c", printed]}});
-        std::fs::write(&fed, feeds.to_string()).expect("the feeds written");
-        let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
-        let lender = handing_tern(dir.path()).feeding(Some(Feeds::new(fed, declarers)));
+        let lender = feeding_tern(dir.path());
         let file = dir.path().join("lends.json");
         let lend = std::fs::read_to_string(&file).expect("the lend as written");
         rewritten(&file, &lend.replace("\"hands\":\"room\",", ""));
@@ -36718,22 +36704,24 @@ mod tests {
     // link asked: so a link that feeds nothing, as one to an end that
     // is no worker, said a take-back anew as its machine was cut and
     // as the cut was lifted, of a machine it had fed nothing either
-    // side of it.
+    // side of it. The lender here holds a token to feed, so a
+    // take-back that carries none is the link's doing; and the cut is
+    // lifted while the lend still hands nothing, so the lifting is
+    // seen by a look of its own before the budget is handed.
     #[tokio::test]
     async fn a_link_that_feeds_nothing_says_no_take_back_anew_as_its_machine_is_cut() {
-        use crate::lend::lender::feeds::Feeds;
         use crate::lend::lender::{Cut, cut, uncut};
 
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let declarers = vec![0, 65534, rustix::process::getuid().as_raw()];
-        let feeds = Feeds::new(dir.path().join("feeds.json"), declarers);
-        let lender = Arc::new(handing_tern(dir.path()).feeding(Some(feeds)));
+        let lender = Arc::new(feeding_tern(dir.path()));
         let file = dir.path().join("lends.json");
         let lend = std::fs::read_to_string(&file).expect("the lend as written");
         rewritten(&file, &lend.replace("\"hands\":\"room\",", ""));
+        let held = lender.feeds().expect("a lender that feeds");
+        let held = held.fed(jiff::Timestamp::now().as_second()).await;
         assert!(
-            lender.looks_at("tern").is_fed(),
-            "a machine a lend names is fed by a lender that feeds"
+            lender.looks_at("tern").is_fed() && held.len() == 1,
+            "a machine a lend names is fed by a lender that feeds, which holds one token"
         );
         let no_lend = || {
             let said = crate::lines::said().into_iter();
@@ -36757,12 +36745,22 @@ mod tests {
             }
         });
         assert!(seen.await.is_ok(), "a look sees the cut, and says why");
-        rewritten(&file, &lend);
         uncut(&dir.path().join("lend"), &tern).expect("the cut lifted");
+        let seen = tokio::time::timeout(PATIENCE, async {
+            while no_lend() < 3 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        });
+        assert!(
+            seen.await.is_ok(),
+            "a look sees the cut lifted, and says the lend hands nothing once more"
+        );
+        rewritten(&file, &lend);
         let handed = handed_next(&mut said).await;
         assert!(
             !handed.is_taken_back(),
-            "what it says next is the budget its lend hands it: the cut was no take-back anew"
+            "what it says next is the budget its lend hands it: neither the cut nor its lifting \
+             was a take-back anew"
         );
     }
 

@@ -83,6 +83,12 @@ async fn a_lend_in_flight_at_the_stop_runs_to_its_end_and_is_charged_whole() {
     // for it takes that second.
     let answered_after = Duration::from_secs(1);
     tokio::time::advance(answered_after).await;
+    // The answer crosses a real socket, and a stopped clock runs on
+    // to the next timer whenever the runtime idles, so the wait for
+    // it could end at its patience before the bytes were read. The
+    // clock runs for real from here: the drain then took the second
+    // advanced and what little the answer takes, far inside the bound.
+    tokio::time::resume();
     asked.answer.send(used_whole()).expect("the relay answers");
     let (lent, _) = whole(&mut answers).await;
     assert!(
@@ -236,7 +242,9 @@ async fn a_lend_still_going_at_the_bound_is_cut_by_the_stop_and_says_so() {
     );
     // The hang-up crosses a real socket, and a stopped clock runs on
     // to the next timer whenever the runtime idles, so the wait would
-    // end before a relay slow to be scheduled had read it.
+    // end before a hang-up the kernel was late to deliver was read.
+    // Which was late, the kernel or the relay's task, is read from
+    // the one failure seen, not shown.
     tokio::time::resume();
     tokio::time::timeout(PATIENCE, asked.left)
         .await

@@ -12942,10 +12942,20 @@ which where no such link is left is until one comes up, the log's
 last word of the machine is the reason since ended. Whoever reads
 the log for why a machine holds no budget can have the reason that
 stands said with `mycelium lend cut MACHINE` and, once the log says
-the machine is cut off, `mycelium lend uncut MACHINE`: the link's
+`MACHINE is handed no lend: MACHINE is cut off from this machine's
+lend`, `mycelium lend uncut MACHINE`: the link's
 look at the cut takes the old find's place, and its next look says
-what it finds anew. The cut takes back what the machine holds and
-refuses its lends until it is lifted. The lender keeps reasons
+what it finds anew. That line comes at the next look of a link the
+lender lends by to an end whose hello says `hands`: a minute after
+its last, or once a hand then being made is done. No other link
+looks, so where none such reaches the machine the line never comes.
+A `mycelium-lend:` line that refuses the machine a lend as cut off
+can come sooner and shows no look: where the cut is lifted before
+the look, nothing is said anew. The cut refuses the machine's lends
+until it is lifted and takes back what the machine holds, a
+worker's fed tokens among it, which is handed again only once a
+hand can be made: not while the key is still not had. The lender
+keeps reasons
 of 1,024 machines: past
 those the one asked of longest ago is forgotten for each new one, a
 machine being asked of as its link comes up and at each look while
@@ -13039,11 +13049,12 @@ carries it alone, and that take-back, carrying none, asked the
 machine to drop each token a link before it had fed. It is said
 again at the first look once its pace of ten minutes is out, or as
 a link that hands to the machine comes up anew, and the cut brings
-it no sooner, where the cut of a machine a link feeds is said at
-the next look. A link that takes the machine's name and hands it
-nothing says none, so under it such a token stands until its own
-time runs out. The worker's log says of each
-token so taken away that a take-back fed this machine nothing. A
+it no sooner, where the cut of a machine fed until then is said at
+the next look. A link the lender doesn't lend by, or one to an end
+whose hello says no `hands`, takes the machine's name all the same
+and says no `Hands` at all, so under it such a token stands until
+its own time runs out. The worker's log says of each token a
+take-back took away that a take-back fed this machine nothing. A
 node takes its hands and its
 looks on one thread, and a hand's turn waits on nothing, so no
 look comes between a lend

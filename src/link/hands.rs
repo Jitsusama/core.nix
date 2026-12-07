@@ -183,7 +183,8 @@ struct Said {
     /// Whether it handed a budget, rather than took one back.
     handed: bool,
     /// Whether a take-back was said of a machine fed then, one a lend
-    /// named and no cut stopped; never read of a budget.
+    /// named and no cut stopped, over a link that feeds its far end;
+    /// never read of a budget.
     fed: bool,
 }
 
