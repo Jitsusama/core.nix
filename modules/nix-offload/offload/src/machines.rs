@@ -1426,19 +1426,29 @@ mod tests {
                 pid.display()
             ),
         );
-        // Two seconds, so even a loaded machine's sh writes the pid first.
-        let began = Instant::now();
-        let reached = ssh_reaches(&ssh.display().to_string(), "mac", Duration::from_secs(2));
-        assert!(
-            began.elapsed() < Duration::from_secs(6),
-            "the ask outlasted its deadline: {:?}",
-            began.elapsed()
-        );
-        assert!(
-            matches!(&reached, Reached::Away(why) if why.contains("didn't answer")),
-            "an ssh that never answered isn't away: {reached:?}"
-        );
-        let started = fs::read_to_string(&pid).unwrap();
+        // A deadline that ends sh before it writes the pid proves nothing
+        // of what it started, so it's tried again at twice the deadline:
+        // on 7 December a Mac building its whole system didn't get sh to
+        // its second line within two seconds.
+        let mut started = None;
+        for within in [2, 4, 8, 16].map(Duration::from_secs) {
+            let began = Instant::now();
+            let reached = ssh_reaches(&ssh.display().to_string(), "mac", within);
+            assert!(
+                began.elapsed() < within + Duration::from_secs(4),
+                "the ask outlasted its deadline of {within:?}: {:?}",
+                began.elapsed()
+            );
+            assert!(
+                matches!(&reached, Reached::Away(why) if why.contains("didn't answer")),
+                "an ssh that never answered isn't away: {reached:?}"
+            );
+            started = fs::read_to_string(&pid).ok();
+            if started.is_some() {
+                break;
+            }
+        }
+        let started = started.expect("sh never wrote the pid of what it started");
         assert!(
             ended(started.trim()),
             "what ssh started outlived it: {started}"
