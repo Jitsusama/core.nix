@@ -794,9 +794,46 @@ if [[ " \$* " == *" update-index -z --index-info "* ]]; then
 fi
 exec "${real_git}" "\$@"
 EOF_GIT
+passed_over="holds a name under src/share that git keeps in no index, as .git,"
+passed_over+=" passing it over as it says above, so the gate couldn't lay out what"
+the_same="Asking once more ends the same while a commit the head holds bears such a name."
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
-  "git couldn't lay out what ${slip:0:12} changed in src/share" \
+  "${slip:0:12} ${passed_over} ${slip:0:12} changed there and judged nothing. ${the_same}" \
   "nor one that lays a folder out short and says it is done"
+# Git itself lays out short a folder that holds a name it keeps in
+# no index: a head with a commit that bears `.git` there is told
+# so, and that asking again ends the same.
+echo "a name git keeps in no index" > "${work}/unkept"
+unkept_blob=$(git hash-object -w "${work}/unkept")
+share_was=$(git rev-parse "${plinthed}:src/share")
+src_was=$(git rev-parse "${plinthed}:src")
+git ls-tree "${share_was}" > "${work}/entries"
+printf '100644 blob %s\t.git\n' "${unkept_blob}" >> "${work}/entries"
+share_now=$(git mktree < "${work}/entries")
+git ls-tree "${src_was}" | sed "s/${share_was}/${share_now}/" > "${work}/entries"
+src_now=$(git mktree < "${work}/entries")
+git ls-tree "${plinthed}" | sed "s/${src_was}/${src_now}/" > "${work}/entries"
+whole_now=$(git mktree < "${work}/entries")
+bore=$(git commit-tree "${whole_now}" -p "${plinthed}" \
+  -m "a name git keeps in no index")
+unbore=$(git commit-tree "${plinthed}^{tree}" -p "${bore}" \
+  -m "Revert it" -m "This reverts commit ${bore}.")
+git checkout -q -B head "${unbore}"
+echo "and what was meant, past such a name" >> src/share/exchange.rs
+git add src/share/exchange.rs
+borne=$(commit "what was meant, past such a name")
+borne_in=$(lands "${plinthed}" "${borne}")
+borne_un=$(taken_back "${borne_in}" "${borne_in}")
+borne_tip=$(laid "${borne_in}" "${borne_un}")
+pass "${borne_tip}"
+expect "ends 4" "${borne_tip}" \
+  "${bore:0:12} ${passed_over} ${bore:0:12} changed there and judged nothing. ${the_same}" \
+  "a head with a commit that bears .git in the folder is told what it is"
+ask "${borne_tip}"
+if [[ ${said} == *"Ask once more"* ]]; then
+  echo "FAIL a head that bears such a name is told to ask once more all the same: ${said}" >&2
+  failed=1
+fi
 git push -q -f origin "${wobbled}:main"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
