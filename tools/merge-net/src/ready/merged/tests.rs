@@ -31,7 +31,11 @@ fn add(repo: &Path, file: &str, words: &str) -> String {
 
 /// A main that gained `on_main` and a head, cut before it, that
 /// gained `on_head`: the repository, main's commit and the head's.
-fn apart(name: &str, on_main: (&str, &str), on_head: (&str, &str)) -> (PathBuf, String, String) {
+pub(in crate::ready) fn apart(
+    name: &str,
+    on_main: (&str, &str),
+    on_head: (&str, &str),
+) -> (PathBuf, String, String) {
     let (repo, _) = repo(name);
     let main = add(&repo, on_main.0, on_main.1);
     git_in(&repo, &["checkout", "-q", "head"]);
@@ -626,6 +630,24 @@ fn what_an_earlier_pass_named_is_built_at_the_merge_beside_the_rest_once_each() 
         (true, false),
         "a head refused for what its earlier pass named isn't told the way round them as \
          its last word, or one with no such pass is: {said}"
+    );
+    // A head that holds main has nothing to take in.
+    git_in(&repo, &["merge", "-q", "--no-edit", "main"]);
+    let on_main = git_in(&repo, &["rev-parse", "HEAD"]);
+    let said = weighed_by(&repo, &on_main, &main, &also, &|_, _| {
+        Err(Unbuilt {
+            said: "a-crates-own failed".to_owned(),
+            ended: Ended::Stopped,
+        })
+    })
+    .expect_err("a head on main whose named check was stopped passed");
+    assert!(
+        said.ends_with(
+            "; or run changed-checks at this head, which is then weighed without what the \
+             earlier pass named"
+        ) && !said.contains("take origin/main in"),
+        "a head on main refused for what its earlier pass named was told to take main in: \
+         {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
 }

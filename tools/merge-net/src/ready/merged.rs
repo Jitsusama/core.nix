@@ -230,12 +230,18 @@ fn weighed_by(
             )
         });
         // The way round a named check that can't be built here: a
-        // head with a pass of its own is weighed without them.
-        let or_gated = if also.is_empty() {
-            ""
-        } else {
-            "; or take origin/main in and gate that head, which is weighed without what the \
-             earlier pass named"
+        // head with a pass of its own is weighed without them. One on
+        // main has nothing to take in, and runs at the head it is.
+        let or_gated = match (also.is_empty(), lands == commit) {
+            (true, _) => "",
+            (false, false) => {
+                "; or take origin/main in and gate that head, which is weighed without what \
+                 the earlier pass named"
+            }
+            (false, true) => {
+                "; or run changed-checks at this head, which is then weighed without what \
+                 the earlier pass named"
+            }
         };
         format!(
             "{} weren't built at what {what} lands as: {}{at_main}\n{} can't merge as it \
@@ -450,4 +456,4 @@ fn failed(ran: &Output, said: &str) -> Unbuilt {
 }
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

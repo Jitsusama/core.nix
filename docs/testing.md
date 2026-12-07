@@ -262,9 +262,14 @@ taken in. A check main added since, or one its nix files renamed or first
 made read the change's files, isn't among them, and the net runs it after
 the merge, as it does for a head whose files main left alone. Such a head
 takes main in and is gated again, and is told why, where the machine
-doesn't build its own checks (`nix-offload/builds-itself`), where `needs`
-named a VM test or wasn't heard, where main has moved a `Cargo.toml` or
-`Cargo.lock` since the pass, or where the run kept no names. It
+doesn't build its own checks (`nix-offload/builds-itself`) or kept no
+pass of its own, where `needs` wasn't heard or named a VM test for a head
+behind main, where
+main has moved a `Cargo.toml` or `Cargo.lock` since the pass, where the
+change took a path away, which a file main moved may name, or where the
+run named a check nix can't be handed. A head that holds main is asked
+for a pass there of each VM test `needs` named, as any head is, and what
+the earlier pass named is built all the same. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
 whose list of areas names for its files what main's does. The list is
 built into the program, so each `needs` keeps which list answered, and
