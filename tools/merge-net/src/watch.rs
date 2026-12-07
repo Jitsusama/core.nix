@@ -1623,25 +1623,26 @@ pub fn quick_beside(
     });
     let mut unwritten = false;
     for (check, outcome) in checks.iter().zip(&outcomes) {
-        if !holds.iter().any(|hold| hold["test"] == *check) {
-            continue;
-        }
-        let wrote = match outcome {
-            Outcome::Passed => {
-                let how = format!("passes again at {}", short(&head));
-                settler.write_unless_busy(|| settler.clear(check, &head, &how))
-            }
+        match outcome {
+            // A pass clears a hold the look began with.
+            Outcome::Passed if holds.iter().any(|hold| hold["test"] == *check) => {}
             // Written to its hold or owed as it was heard
-            // (`Breaking::heard`), so the look has nothing to ask again
-            // for. Until 7 December it owed the failure a second time
-            // here, said a second line, and kept its base. Asked again
-            // here, a write that failed then ends the look.
+            // (`Breaking::heard`), so the look keeps no base to ask
+            // again from. Until 7 December it owed the failure a second
+            // time here, said a second line, and kept its base. It is
+            // asked again here all the same: a write that failed then
+            // ends the look, and the hold is read as it stands now,
+            // since a settle can make one after its check was heard.
             Outcome::Failed => {
-                failed_while_held(state, settler, check, &head)?;
+                if state.hold_of(check).is_some() {
+                    failed_while_held(state, settler, check, &head)?;
+                }
                 continue;
             }
             _ => continue,
-        };
+        }
+        let how = format!("passes again at {}", short(&head));
+        let wrote = settler.write_unless_busy(|| settler.clear(check, &head, &how));
         // A settle can hold the write through its runs, for half an hour
         // or more, and the look would wait on it with main unwatched. A
         // net that leaves takes no write either. The look goes on to the
@@ -7108,6 +7109,28 @@ mod tests {
             ),
             (Ok(Some("r".into())), 1, 0),
             "a look said twice that a held check's failure is kept, or asks again for it: {log}"
+        );
+    }
+
+    #[test]
+    fn a_look_whose_check_has_no_hold_asks_for_no_write_of_its_pass() {
+        // A pass clears a hold, so one of a check with none has nothing
+        // to write: asked for all the same, it would find the write
+        // taken while a settle runs, and keep the look at its base for
+        // every check main moved.
+        let (state, world) = check_c_held_fails_at_r("quick-pass-unheld");
+        // Main moved check-d alone, which no hold is on, and it passes.
+        let world = Stand {
+            changed: changed("check-d"),
+            ..world
+        };
+        let settler = Settler::new(&world, &state);
+        let looked = while_a_settle_writes(&settler, || quick_beside(&world, &state, &settler));
+        let log = said(&state);
+        assert_eq!(
+            (looked, log.matches("what check-d did at r").count()),
+            (Ok(Some("r".into())), 0),
+            "a look waited on the hold's write for a check that has no hold: {log}"
         );
     }
 
