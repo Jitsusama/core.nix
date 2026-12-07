@@ -18,9 +18,10 @@ use std::{fs, io};
 
 /// Why a producer's survey offered it nothing, read from its folder as it
 /// stands now: gone, unreadable, not a folder, or a folder the survey
-/// kept or whose disk it didn't know.
+/// kept or whose disk it didn't know. Read through a link, as the survey
+/// reads it, so a link to a kept folder isn't said to be no folder.
 fn offered_nothing(path: &Path) -> String {
-    match fs::symlink_metadata(path) {
+    match fs::metadata(path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => "its folder gone".to_owned(),
         Err(error) => format!("its folder unreadable: {error}"),
         Ok(meta) if !meta.is_dir() => "its path not a folder".to_owned(),
@@ -153,8 +154,8 @@ impl Guard {
             .offers(tick, Some(&producers))
             .inspect_err(|_| self.stop_telling(tick))?;
         let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
-        // One a pass stopped, gave way, failed or gave up before is heard
-        // again a minute on, as before, since it may well run then.
+        // One a pass stopped, gave way or failed before is heard again a
+        // minute on, as before, since it may well run then.
         if matches!(produced, Ok(true)) {
             self.rest_unrun(tick, &names, &offers);
         }
@@ -169,10 +170,11 @@ impl Guard {
     /// minute. Its survey offered it nothing, its folder gone, no folder
     /// or kept, or offered a run its pass can't take, as one with no
     /// schedule, run from a filling band, is on a pass planned as healthy
-    /// upkeep. What it heard is kept rather than spent, so it runs on it
-    /// an hour on at most, or sooner by a whole survey. Each survey that
-    /// still doesn't run it rests it an hour more, and only the first says
-    /// so in the log. A pass that may have left it untried rests none.
+    /// upkeep. What it heard is kept rather than spent, so it's heard
+    /// again an hour on and runs then if its pass can take it, or else on
+    /// a whole survey's pass once its disk fills. Each survey that still
+    /// doesn't run it rests it an hour more, and only the first says so in
+    /// the log. A pass that may have left it untried rests none.
     fn rest_unrun(&mut self, tick: &Tick, names: &[String], offers: &[Offer]) {
         for name in names {
             // Each command a pass tried is stamped with its step, failed or
@@ -238,8 +240,8 @@ impl Guard {
     /// A pass over `offers` on each filesystem they span, planned as
     /// upkeep would, for `why`, from the survey `surveyed`, saying whether
     /// each ran out of what it could take. One that stopped, gave way to a
-    /// disk shorter of room, failed or gave up on a group may have left an
-    /// offer it could take untried.
+    /// disk shorter of room or failed may have left an offer it could take
+    /// untried, as has a disk not yet watched, which runs no pass at all.
     fn produce_on(
         &mut self,
         tick: &Tick,
@@ -250,7 +252,10 @@ impl Guard {
         let mut whole = true;
         let devices: BTreeSet<u64> = offers.iter().map(|offer| offer.device).collect();
         for device in devices {
+            // A folder that came onto a disk of its own since the step's
+            // start is watched from the next, which runs it.
             let Some(watched) = self.watched.get(&device) else {
+                whole = false;
                 continue;
             };
             let space = crate::sys::space(&watched.path)?;
@@ -340,7 +345,8 @@ impl Guard {
         // A tree with no builds left is common, and runs no pass to end
         // the telling.
         self.end_survey(tick, "ended", surveyed);
-        cleared
+        // An ended tree's pass runs no producer, so has none to rest.
+        cleared.map(|_whole| ())
     }
 
     /// A clear's passes over `inside`, one on each filesystem it spans,

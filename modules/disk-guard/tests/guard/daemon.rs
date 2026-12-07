@@ -1099,6 +1099,57 @@ fn a_producer_its_pass_cant_take_keeps_its_news_and_is_heard_an_hour_on() {
     );
 }
 
+/// A producer a cut pass left untried isn't rested, as it may well run
+/// the next minute, where a rest would hold it off an hour. The stop is
+/// this thread's alone, raised as the producers' survey asks, and a test
+/// home reads no processes, so the pass is the first to see it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_producer_a_cut_pass_left_untried_is_heard_again_a_minute_on() {
+    std::thread::spawn(|| {
+        let home = Home::new();
+        let (mut guard, due) = producer_heard(&home, &home.root);
+        let before = home.journal().len();
+        let ran = home.root.join("ran");
+        let runs = || fs::read_to_string(&ran).map_or(0, |text| text.lines().count());
+        let mut taken = disk_guard::serve::stopping(&[libc::SIGTERM]).unwrap();
+        // SAFETY: raise sends to this thread, which blocks the signal, so
+        // it waits until it's taken back below.
+        guard.stop_when(Box::new(|| unsafe { libc::raise(libc::SIGTERM) } != 0));
+        // The stop may end the step's later passes too, so only what the
+        // producers' pass left is read.
+        let _ = guard.step(&due, &CALM);
+        guard.stop_when(Box::new(|| false));
+        assert!(
+            taken(std::time::Duration::ZERO),
+            "no stop waited for the pass to see"
+        );
+        let journal = home.journal().split_off(before);
+        let pass = journal
+            .iter()
+            .find(|line| line["event"] == "pass" && line["why"] == "producers");
+        assert!(
+            runs() == 1 && pass.is_some_and(|pass| pass["end"] != "exhausted"),
+            "the producers' pass ran it or wasn't cut: {journal:?}"
+        );
+        let next = Tick {
+            wall: due.wall + 61.0,
+            monotonic: due.monotonic + 61.0,
+            ..tick()
+        };
+        guard.step(&next, &CALM).unwrap();
+        let memory = home.memory();
+        assert_eq!(
+            (runs(), &memory["unrun"]["gc"]),
+            (2, &serde_json::Value::Null),
+            "a producer a cut pass left untried was rested rather than run a minute on: \
+             {memory}"
+        );
+    })
+    .join()
+    .unwrap();
+}
+
 /// The walks outside passes, each journaled with what it read from disk.
 pub(crate) fn walks(home: &Home, step: &str) -> Vec<serde_json::Value> {
     home.journal()

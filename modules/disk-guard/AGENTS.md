@@ -409,11 +409,12 @@ or launchd, and [`home.nix`][2] the account's.
   band is on a pass planned as healthy upkeep, keeps what it heard but
   is heard again only an hour on, as after a run, which the guard's log
   says once, naming its path and why; else each minute's look would
-  survey it again for nothing. So it runs on that news an hour on at
-  most, or sooner by a whole survey, and a run by any pass ends the
-  rest. A pass that stopped, gave way, failed or gave up on a group
-  rests none, since it may have left one untried that the next minute
-  runs. Reading what producers watch comes before any
+  survey it again for nothing. So it's heard again an hour on and runs
+  then if its pass can take it, or else on a whole survey's pass once
+  its disk fills, and a run by any pass ends the rest. A pass that
+  stopped, gave way or failed rests none, nor does an offer on a disk
+  not yet watched, since either may have left one untried that the
+  next minute runs. Reading what producers watch comes before any
   start, so a step held there journals nothing.
   Judged reads beside the line's end: a pass
   that ended `exhausted` having judged none had nothing due, and one that
