@@ -169,13 +169,10 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
     }
     let found = says.found.filter(|_| says.mode == Mode::Normal);
     if let Some(Place { nth, of }) = found {
-        // Past the most that's counted the figure says so, as his
-        // editor's line does.
-        let figure = |count: usize| match count {
-            count if count > MOST => format!("{MOST}+"),
-            count => count.to_string(),
-        };
-        let words = format!(" {} of {}", figure(nth), figure(of));
+        // Past the most that's counted the total says so, as his
+        // editor's line does: "3 of 1000+".
+        let more = if of > MOST { "+" } else { "" };
+        let words = format!(" {nth} of {of}{more}");
         spans.push((words, Style::inked(theme.ink("text"))));
     }
     if given.steps < 1 && says.back > 0 {
@@ -742,7 +739,7 @@ mod tests {
         // How far back follows it, parted as the line parts things.
         let back = Says { back: 40, ..says };
         assert_eq!(parted(&at(60, &back)).0, "NOR 2 of 17 \u{b7} 40 lines back");
-        // Past the most that's counted it says so, and no figure.
+        // Past the most that's counted the total says there are more.
         let many = Says {
             found: Some(Place {
                 nth: 3,
@@ -750,7 +747,7 @@ mod tests {
             }),
             ..says
         };
-        assert_eq!(parted(&at(60, &many)).0, "NOR 3 of 999+");
+        assert_eq!(parted(&at(60, &many)).0, "NOR 3 of 1000+");
         // Only Normal says it: the finder's line is over another list.
         let under = Says {
             mode: Mode::Finder,

@@ -3256,9 +3256,12 @@ mod tests {
         opened.type_in("N");
         let round = "search hit TOP, continuing at BOTTOM";
         assert_eq!(line(&opened), (" NOR 2 of 2 ".into(), round.into()));
-        // A count goes that many matches on.
+        // A count goes that many matches on, and says the end a step
+        // of it went round.
         opened.type_in("2n");
         assert_eq!(stands(&opened), (0, 1));
+        let round = "search hit BOTTOM, continuing at TOP";
+        assert_eq!(line(&opened), (" NOR 2 of 2 ".into(), round.into()));
         // What matches nothing leaves the cursor and says so.
         opened.type_in("?zz");
         opened.press(KeyCode::Enter, KeyModifiers::NONE);

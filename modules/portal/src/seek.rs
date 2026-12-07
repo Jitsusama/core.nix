@@ -62,14 +62,15 @@ fn ends<T>(screen: &Term<T>) -> (Point, Point) {
 /// The match `times` on from a cursor, the way the pattern was sought
 /// or, `turned`, the other way, as Vim's `n` and `N` go: the match the
 /// cursor stands in isn't one of them, and past an end of the screen
-/// it goes round to the other. None where nothing matches.
+/// it goes round to the other, which is said with the match. None
+/// where nothing matches.
 pub fn next<T>(
     screen: &Term<T>,
     sought: &mut Sought,
     from: Point,
     turned: bool,
     times: u32,
-) -> Option<Match> {
+) -> Option<(Match, bool)> {
     let way = if sought.back == turned {
         Direction::Right
     } else {
@@ -77,7 +78,10 @@ pub fn next<T>(
     };
     let mut found = None;
     let mut point = from;
-    for _ in 0..times.max(1) {
+    let mut round = false;
+    let mut first = None;
+    let (mut left, mut lap) = (times.max(1), 0);
+    while left > 0 {
         // The search takes in a match at the square it starts from,
         // so it starts a square on, round an end as the search goes.
         let origin = match way {
@@ -85,10 +89,25 @@ pub fn next<T>(
             Direction::Left => point.sub(screen, Boundary::None, 1),
         };
         let matched = screen.search_next(&mut sought.finds, origin, way, Side::Left, None)?;
-        point = *matched.start();
+        let at = *matched.start();
+        // A step that lands no further on went round an end.
+        round |= match way {
+            Direction::Right => at <= point,
+            Direction::Left => at >= point,
+        };
+        point = at;
         found = Some(matched);
+        left -= 1;
+        // Back on the first match it reached, every lap after lands
+        // as this one did, so only what's left of the last is walked:
+        // a count far past the matches costs two laps and no more.
+        if first == Some(at) {
+            left %= lap;
+        }
+        first = first.or(Some(at));
+        lap += 1;
     }
-    found
+    found.map(|matched| (matched, round))
 }
 
 /// Where a match is among all the screen holds.
@@ -166,7 +185,13 @@ impl Seeking {
     /// Puts the cursor and the view back where a search being typed
     /// began, which each key typed starts from anew.
     fn back_to<T: EventListener>(screen: &mut Term<T>, from: Point, back: usize) {
-        screen.vi_mode_cursor.point = from;
+        // A window that changed size since holds other squares, and a
+        // cursor on none of them breaks whatever reads the one under it.
+        let (top, bottom) = ends(screen);
+        screen.vi_mode_cursor.point = Point::new(
+            from.line.clamp(top.line, bottom.line),
+            from.column.min(bottom.column),
+        );
         let now = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
         let then = i32::try_from(back).unwrap_or(i32::MAX);
         screen.scroll_display(Scroll::Delta(then - now));
@@ -189,7 +214,7 @@ impl Seeking {
         let Some(sought) = &mut typing.sought else {
             return;
         };
-        if let Some(matched) = next(screen, sought, typing.from, false, 1) {
+        if let Some((matched, _)) = next(screen, sought, typing.from, false, 1) {
             screen.vi_mode_cursor.point = *matched.start();
             screen.scroll_to_point(*matched.start());
         }
@@ -241,22 +266,21 @@ impl Seeking {
         self.lit = true;
         self.place = None;
         let from = screen.vi_mode_cursor.point;
-        let Some(matched) = next(screen, kept, from, turned, times) else {
+        let Some((matched, round)) = next(screen, kept, from, turned, times) else {
             return Found::Nowhere(kept.said.clone());
         };
         let at = *matched.start();
         screen.vi_mode_cursor.point = at;
         screen.scroll_to_point(at);
         self.place = Some((at, placed(screen, kept, &matched)));
-        // One step on that lands no further on went round an end; more
-        // steps than one aren't looked into, as Vim says it of the last.
-        let on = kept.back == turned;
-        let round = match (on, times <= 1) {
-            (true, true) if at <= from => Some(End::Bottom),
-            (false, true) if at >= from => Some(End::Top),
-            _ => None,
+        // Whichever step went round, the end it went round is said, as
+        // Vim says it of a counted `n`.
+        let end = if kept.back == turned {
+            End::Bottom
+        } else {
+            End::Top
         };
-        Found::At(round)
+        Found::At(round.then_some(end))
     }
 
     /// The same search for another screen: the pattern kept and
@@ -319,7 +343,7 @@ mod tests {
         let mut point = at(from.0, from.1);
         (0..times)
             .map_while(|_| {
-                let matched = next(screen, sought, point, turned, 1)?;
+                let (matched, _) = next(screen, sought, point, turned, 1)?;
                 point = *matched.start();
                 Some((point.line.0, point.column.0))
             })
@@ -348,8 +372,9 @@ mod tests {
         );
         assert_eq!(lands(&screen, &mut back, (1, 0), true, 2), [(1, 4), (2, 0)]);
         // A count goes that many matches on.
-        let third = next(&screen, &mut sought, at(0, 0), false, 3).expect("a match");
+        let (third, round) = next(&screen, &mut sought, at(0, 0), false, 3).expect("a match");
         assert_eq!(*third.start(), at(0, 0));
+        assert!(round, "three on went round the bottom unsaid");
         let mut none = Sought::new("four", false).expect("a pattern");
         assert_eq!(next(&screen, &mut none, at(0, 0), false, 1), None);
     }
@@ -379,13 +404,13 @@ mod tests {
         let lines: Vec<String> = (0..10).map(|nth| format!("line {nth}")).collect();
         let screen = screen(&lines.join("\r\n"));
         let mut sought = Sought::new("line", false).expect("a pattern");
-        let first = next(&screen, &mut sought, at(5, 0), false, 1).expect("a match");
+        let (first, _) = next(&screen, &mut sought, at(5, 0), false, 1).expect("a match");
         assert_eq!(*first.start(), at(-4, 0), "it didn't go round to the top");
         assert_eq!(
             placed(&screen, &mut sought, &first),
             Place { nth: 1, of: 10 }
         );
-        let last = next(&screen, &mut sought, at(-4, 0), true, 1).expect("a match");
+        let (last, _) = next(&screen, &mut sought, at(-4, 0), true, 1).expect("a match");
         assert_eq!(
             placed(&screen, &mut sought, &last),
             Place { nth: 10, of: 10 }
@@ -399,7 +424,7 @@ mod tests {
         let screen = screen(&rows.join("\r\n"));
         let mut sought = Sought::new("a", false).expect("a pattern");
         let (_, bottom) = ends(&screen);
-        let last = next(&screen, &mut sought, bottom, true, 1).expect("a match");
+        let (last, _) = next(&screen, &mut sought, bottom, true, 1).expect("a match");
         let place = placed(&screen, &mut sought, &last);
         assert_eq!(place.of, MOST + 1);
         assert_eq!(place.nth, MOST + 1);
@@ -438,6 +463,21 @@ mod tests {
     }
 
     #[test]
+    fn a_search_given_up_in_a_window_since_made_smaller_leaves_the_cursor_on_the_screen() {
+        let mut screen = screen("one");
+        screen.vi_mode_cursor.point = at(5, 19);
+        let mut seeking = Seeking::default();
+        seeking.tries(&mut screen, "", false);
+        screen.resize(alacritty_terminal::term::test::TermSize::new(10, 3));
+        seeking.drops(&mut screen);
+        assert_eq!(
+            screen.vi_mode_cursor.point,
+            at(2, 9),
+            "the cursor went back to a square the screen no longer has"
+        );
+    }
+
+    #[test]
     fn a_search_kept_is_gone_through_by_n_and_says_its_place_until_the_cursor_leaves() {
         let mut screen = screen("one two\r\ntwo one\r\none");
         screen.vi_mode_cursor.point = at(0, 0);
@@ -460,6 +500,19 @@ mod tests {
         );
         assert_eq!(seeking.again(&mut screen, true, 2), Found::At(None));
         assert_eq!(screen.vi_mode_cursor.point, at(0, 0));
+        // A count that goes round says so whichever step did, and one
+        // far past the matches lands where every step walked would.
+        assert_eq!(
+            seeking.again(&mut screen, false, 4),
+            Found::At(Some(End::Bottom)),
+            "a count that went round didn't say so"
+        );
+        assert_eq!(screen.vi_mode_cursor.point, at(1, 4));
+        assert_eq!(
+            seeking.again(&mut screen, true, u32::MAX - 1),
+            Found::At(Some(End::Top))
+        );
+        assert_eq!(screen.vi_mode_cursor.point, at(2, 0));
         // The place is the match's, and goes as the cursor leaves it.
         screen.vi_mode_cursor.point = at(0, 1);
         assert_eq!(seeking.place(&screen), None);
