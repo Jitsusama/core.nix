@@ -2135,6 +2135,18 @@ printf '%s\n' '[diff]' '  renames = copies' > "${work}/copies"
 GIT_CONFIG_GLOBAL="${work}/copies" expect 1 green copied \
   "prove nothing of HEAD's change: weak" \
   "and under a git set to pair a file with its copy"
+# And a file is paired with the one it was renamed from, whatever
+# git is set to: the tests it carried over are not read as added.
+git checkout -q -b renamed green
+git mv src/tests.rs src/twin.rs
+echo '// and more' >> src/twin.rs
+commit 'refactor(src): the tests, under another name'
+expect 0 green renamed "HEAD adds no test over BASE" \
+  "a file renamed carries its tests over, and adds none"
+printf '%s\n' '[diff]' '  renames = false' > "${work}/unpaired"
+GIT_CONFIG_GLOBAL="${work}/unpaired" expect 0 green renamed \
+  "HEAD adds no test over BASE" \
+  "and under a git set to pair no file with the one it was"
 # Nor one set to colour all it says, which named no file as it is.
 printf '%s\n' '[color]' '  ui = always' > "${work}/coloured"
 GIT_CONFIG_GLOBAL="${work}/coloured" expect 0 main red "red: holds" \
