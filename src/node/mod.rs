@@ -57557,7 +57557,7 @@ esac
     /// to a place says it started, as a file `started-PLACE` there,
     /// then waits to be told: to end, by a file `end-PLACE`, or to
     /// say the hello laid for it as `hello-PLACE` and take what the
-    /// link says after.
+    /// link says after, its own output left open, so its link stands.
     fn told_provider(dir: &Path) -> PathBuf {
         let provider = dir.join("provider");
         let at = dir.display().to_string();
@@ -57567,7 +57567,7 @@ esac
                 "#!/bin/sh\n[ \"$1\" = link ] || exit 1\n: > '{at}'/started-\"$4\"\n\
                  while :; do\n\
                  [ -e '{at}'/end-\"$4\" ] && exit 1\n\
-                 [ -e '{at}'/hello-\"$4\" ] && {{ cat '{at}'/hello-\"$4\"; exec cat > /dev/null; }}\n\
+                 [ -e '{at}'/hello-\"$4\" ] && {{ cat '{at}'/hello-\"$4\"; cat > /dev/null; }}\n\
                  sleep 0.05\n\
                  done\n"
             ),
@@ -57663,6 +57663,11 @@ esac
         })
         .await;
         assert_eq!(started().len(), 5, "one turn was given on, and no more");
+        assert!(
+            store.claimed_here().contains(&room(first[0])),
+            "the link that said hello stands, so it was no end that gave the turn on: {:?}",
+            crate::lines::said()
+        );
 
         // One's program ends, and the next is started.
         fs::write(dir.path().join(format!("end-{}", room(first[1]))), "")
