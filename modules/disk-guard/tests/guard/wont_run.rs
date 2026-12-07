@@ -258,6 +258,111 @@ fn a_hold_that_cant_be_judged_is_tried_each_half_hour_at_the_longest() {
     );
 }
 
+/// A wall clock set back leaves a hold that can't be judged its span,
+/// counted from the step that finds the clock so: a time before the
+/// span began read as the span waited out, so the folder was tried at
+/// that step, a stall on a mount that fails by timing out, and a try
+/// that failed stood twice as long with nothing waited.
+#[test]
+fn a_clock_set_back_leaves_an_unjudged_hold_its_span() {
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let mut config = nearly_full(&home);
+    let source = band_run(&home.root.join("ran"), &link, false);
+    config.sources.insert("gc".to_owned(), source);
+    let state = home.root.join("state");
+    let kept = cache.join("inner");
+    let start = wall().floor();
+    keep(&state, &kept, "the only copies", start).unwrap();
+    let mut guard = home.guard(config);
+    for seconds in [0.0, 70.0] {
+        guard.step(&after(start, seconds), &CALM).unwrap();
+    }
+    // The folder and the keep gone, a try fails and stands a minute
+    // from the step after it.
+    fs::remove_file(&link).unwrap();
+    assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
+    for seconds in [80.0, 85.0] {
+        guard.step(&after(start, seconds), &CALM).unwrap();
+    }
+    // The folder back, the clock is set an hour back: a try would
+    // judge the hold.
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let told = |seconds: f64| guard.status(start + seconds).wont_run.get("gc").cloned();
+    let inside = [told(-3600.0), told(-3545.0)];
+    let held = held_by(&kept);
+    assert_eq!(
+        (inside, told(-3539.0)),
+        (
+            [Some(held.clone()), Some(held)],
+            Some(NO_KEEP_NOW.to_owned())
+        ),
+        "a clock set back tried an unjudged hold inside its minute, or the hold wasn't \
+         judged a minute on from the step that found the clock set back"
+    );
+}
+
+/// A survey that says another keep of a command whose hold couldn't be
+/// judged has the status judge it afresh: a survey leaves such a hold
+/// standing, told as the memory had it when its try failed, and told
+/// so still it named a keep the memory no longer says.
+#[test]
+fn another_keep_said_of_an_unjudged_hold_is_told_at_its_survey() {
+    let home = Home::new();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    fs::create_dir_all(home.root.join("other/x")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let other = home.root.join("other").canonicalize().unwrap();
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let mut config = nearly_full(&home);
+    let source = band_run(&home.root.join("ran"), &link, false);
+    config.sources.insert("gc".to_owned(), source);
+    let state = home.root.join("state");
+    let start = wall().floor();
+    for kept in [cache.join("inner"), other.join("x")] {
+        keep(&state, &kept, "the only copies", start).unwrap();
+    }
+    let mut guard = home.guard(config);
+    // Two surveys that take nothing rest the disk six hours.
+    for seconds in [0.0, 70.0] {
+        guard.step(&after(start, seconds), &CALM).unwrap();
+    }
+    // The folder gone and a keep made elsewhere, two tries fail, the
+    // second standing two minutes from 21660.
+    fs::remove_file(&link).unwrap();
+    keep(&state, &home.root.join("elsewhere"), "unrelated", start).unwrap();
+    for seconds in [21_590.0, 21_595.0, 21_656.0, 21_660.0] {
+        guard.step(&after(start, seconds), &CALM).unwrap();
+    }
+    let told = |home: &Home| home.status()["wont_run"]["gc"].as_str().map(str::to_owned);
+    let unjudged = told(&home);
+    // The command's folder lies in the other kept one by the survey the
+    // six hours bring, inside those two minutes.
+    std::os::unix::fs::symlink(&other, &link).unwrap();
+    guard.step(&after(start, 21_700.0), &CALM).unwrap();
+    let now = held_by(&other.join("x"));
+    assert_eq!(
+        (
+            unjudged,
+            home.memory()["unrun_why"]["gc"].as_str(),
+            told(&home)
+        ),
+        (
+            Some(held_by(&cache.join("inner"))),
+            Some(now.as_str()),
+            Some(now.clone())
+        ),
+        "a hold that couldn't be judged wasn't told as the memory had it, no survey said \
+         the other keep of it, or the status went on naming the first"
+    );
+}
+
 /// A survey of other commands leaves a hold that can't be judged as
 /// it stands: each survey that rests what it didn't offer dropped what
 /// the status had judged, so on a machine whose producers are heard
@@ -267,7 +372,7 @@ fn a_hold_that_cant_be_judged_is_tried_each_half_hour_at_the_longest() {
 /// by the survey, so a try at its step would judge the hold.
 #[test]
 fn a_survey_of_other_commands_leaves_an_unjudged_hold_standing() {
-    let (kept, told) = unjudged_through_a_survey(false);
+    let (kept, told) = unjudged_through_a_survey(Beside::Offered);
     let held = held_by(&kept);
     assert_eq!(
         told,
@@ -283,12 +388,13 @@ fn a_survey_of_other_commands_leaves_an_unjudged_hold_standing() {
 }
 
 /// The same when the survey changes what is said of the other command,
-/// here rested for its folder: the status judged every hold again when
-/// any command's reason changed, so the unjudged one was tried at that
-/// step and its tries began from a minute again.
+/// here rested for its folder: its survey dropped what the status had
+/// judged, and the status judged every hold again when any command's
+/// reason changed, either of which tried the unjudged one at that step
+/// and began its tries from a minute again.
 #[test]
 fn a_reason_said_of_another_command_leaves_an_unjudged_hold_standing() {
-    let (kept, told) = unjudged_through_a_survey(true);
+    let (kept, told) = unjudged_through_a_survey(Beside::FolderGone);
     let held = held_by(&kept);
     assert_eq!(
         told,
@@ -303,6 +409,38 @@ fn a_reason_said_of_another_command_leaves_an_unjudged_hold_standing() {
     );
 }
 
+/// The same when the other command is held by a keep too, and its
+/// survey says another keep of it: a comparison of every keep's hold
+/// together tried the unjudged one at that step. The other, judged
+/// before, is dropped by its survey and told by its new keep.
+#[test]
+fn another_keep_said_of_a_command_beside_leaves_an_unjudged_hold_standing() {
+    let (kept, told) = unjudged_through_a_survey(Beside::AnotherKeep);
+    let held = held_by(&kept);
+    let third = kept.parent().unwrap().parent().unwrap().join("third/z");
+    assert_eq!(
+        told,
+        Surveyed {
+            ran: (1, 0),
+            inside: Some(held.clone()),
+            ended: Some(NO_KEEP_NOW.to_owned()),
+            memory: (Some(held), Some(held_by(&third))),
+        },
+        "another keep said of a command beside tried an unjudged hold inside its span, the \
+         other's survey didn't say its new keep, or the hold wasn't judged at its span's end"
+    );
+}
+
+/// What the producer beside the held command meets at its survey: it
+/// is offered and runs, its folder is gone, or its folder, kept since
+/// its run, lies by then in another kept one.
+#[derive(Clone, Copy, PartialEq)]
+enum Beside {
+    Offered,
+    FolderGone,
+    AnotherKeep,
+}
+
 /// What `unjudged_through_a_survey` saw: the other command's runs
 /// before its survey and at it, what the status told of the held one
 /// five seconds inside its span and at the span's end, and what the
@@ -315,13 +453,14 @@ struct Surveyed {
     memory: (Option<String>, Option<String>),
 }
 
-/// A command whose keep's hold can't be judged, its folder gone an
-/// hour on and its second try standing two minutes to 3800 seconds,
-/// through a survey of the producer beside it at 3740, the folder back
-/// by then: the kept folder and what was seen. With `rested` the
-/// producer's own folder is gone at its survey, which offers it
-/// nothing and says why.
-fn unjudged_through_a_survey(rested: bool) -> (std::path::PathBuf, Surveyed) {
+/// A command whose keep's hold can't be judged, its folder gone near
+/// an hour on and its second try standing two minutes to 3740 seconds,
+/// through a survey of the producer beside it at 3680, the folder back
+/// by then: the kept folder and what was seen, the producer meeting
+/// `beside` at its survey. The survey comes an hour or more on from
+/// the first step, where the producer ran: one that never ran has
+/// noted nothing of what it watches, so no look hears it.
+fn unjudged_through_a_survey(beside: Beside) -> (std::path::PathBuf, Surveyed) {
     use disk_guard::config::Source;
     use disk_guard::units::Span;
     let home = Home::new();
@@ -338,11 +477,13 @@ fn unjudged_through_a_survey(rested: bool) -> (std::path::PathBuf, Surveyed) {
     let stamp = home.root.join("stamp");
     fs::write(&stamp, "").unwrap();
     let tidied = home.root.join("tidied");
+    let beside_link = home.root.join("beside");
+    std::os::unix::fs::symlink(home.root.join("other"), &beside_link).unwrap();
     config.sources.insert(
         "tidy".to_owned(),
         Source::Producer {
             command: crate::daemon::echo_ran(&tidied),
-            path: home.root.join("other"),
+            path: beside_link.clone(),
             every: Some(Span(std::time::Duration::from_hours(6))),
             from: None,
             watch: vec![stamp.clone()],
@@ -356,33 +497,45 @@ fn unjudged_through_a_survey(rested: bool) -> (std::path::PathBuf, Surveyed) {
     keep(&state, &kept, "the only copies", start).unwrap();
     let mut guard = home.guard(config);
     // Two surveys that take nothing rest the disk six hours, so no
-    // whole survey judges the command in what follows.
-    for seconds in [0.0, 70.0] {
-        guard.step(&after(start, seconds), &CALM).unwrap();
+    // whole survey judges the command in what follows. The producer
+    // runs at the first, and the second says the keep that holds it.
+    guard.step(&after(start, 0.0), &CALM).unwrap();
+    if beside == Beside::AnotherKeep {
+        let root = cache.parent().unwrap();
+        for folder in ["other/x", "third/z"] {
+            fs::create_dir_all(root.join(folder)).unwrap();
+            keep(&state, &root.join(folder), "its own", start).unwrap();
+        }
     }
+    guard.step(&after(start, 70.0), &CALM).unwrap();
     let told = |home: &Home| home.status()["wont_run"]["gc"].as_str().map(str::to_owned);
     fs::remove_file(&link).unwrap();
     assert!(unkeep(&state, &kept).unwrap(), "the keep wasn't there");
     // Two tries fail, each with the step after it: the first stands a
-    // minute from 3615, the second two from 3680.
-    for seconds in [3610.0, 3615.0, 3675.0, 3680.0] {
+    // minute from 3555, the second two from 3620.
+    for seconds in [3550.0, 3555.0, 3615.0, 3620.0] {
         guard.step(&after(start, seconds), &CALM).unwrap();
     }
     // The folder back, the producer is heard an hour on from its run
     // and surveyed, at the owners' look a minute on from the last.
     std::os::unix::fs::symlink(&cache, &link).unwrap();
     fs::write(&stamp, "a version").unwrap();
-    if rested {
-        fs::remove_dir_all(home.root.join("other")).unwrap();
+    match beside {
+        Beside::Offered => {}
+        Beside::FolderGone => fs::remove_dir_all(home.root.join("other")).unwrap(),
+        Beside::AnotherKeep => {
+            fs::remove_file(&beside_link).unwrap();
+            std::os::unix::fs::symlink(home.root.join("third"), &beside_link).unwrap();
+        }
     }
     let before = runs(&tidied);
-    for seconds in [3740.0, 3745.0] {
+    for seconds in [3680.0, 3685.0] {
         guard.step(&after(start, seconds), &CALM).unwrap();
     }
     let ran = (before, runs(&tidied) - before);
-    guard.step(&after(start, 3795.0), &CALM).unwrap();
+    guard.step(&after(start, 3735.0), &CALM).unwrap();
     let inside = told(&home);
-    guard.step(&after(start, 3800.0), &CALM).unwrap();
+    guard.step(&after(start, 3740.0), &CALM).unwrap();
     let why = |name: &str| home.memory()["unrun_why"][name].as_str().map(str::to_owned);
     let seen = Surveyed {
         ran,
