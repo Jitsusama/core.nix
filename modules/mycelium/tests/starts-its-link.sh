@@ -201,14 +201,19 @@ ran=$(start "" 2>/dev/null)
 [[ $ran == "own "* ]] || fail "pointing back to a build outside the store ran: $ran"
 [ ! -L "$links/mycelium" ] || fail "pointing back to a build outside the store left the link"
 
-# The first start on trial: counted, and the build on trial runs.
+# The first start on trial: counted, and the build on trial runs. The
+# word that it was to go onward is its own and stays, for the node it
+# starts to read.
 fresh
 ln -s "$taken" "$links/mycelium"
 ln -s "$before" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium.onward"
 ran=$(start "")
 [[ $ran == "taken "*" counted=1 "* ]] || fail "the first start on trial ran: $ran"
 [ -e "$links/mycelium.started" ] || fail "the first start on trial wasn't counted"
 [ -L "$links/mycelium.was" ] || fail "the first start on trial ended its trial"
+word=$(readlink "$links/mycelium.onward" || true)
+[ "$word" = "$taken" ] || fail "the first start on trial took away its word"
 
 # The second start on trial: pointed back before anything starts, with
 # the root of the build gone back to kept, so nothing collects it. The
@@ -216,7 +221,6 @@ ran=$(start "")
 # node gone back to may be from before the word and would leave it
 # standing for a later take of that build.
 ln -s "$before" "$links/mycelium.before"
-ln -s "$taken" "$links/mycelium.onward"
 ran=$(start "")
 [[ $ran == "before "* ]] || fail "the second start on trial ran: $ran"
 now=$(readlink "$links/mycelium" || true)
@@ -239,10 +243,13 @@ fresh
 ln -s "$taken" "$links/mycelium"
 ln -s none "$links/mycelium.was"
 ln -s "$older" "$links/mycelium.before"
+# A word that names another build than the one on trial goes too.
+ln -s "$older" "$links/mycelium.onward"
 : >"$links/mycelium.started"
 ran=$(start "")
 [[ $ran == "own "* ]] || fail "pointing back to none ran: $ran"
 [ ! -L "$links/mycelium" ] || fail "pointing back to none left the link"
+[ ! -L "$links/mycelium.onward" ] || fail "pointing back to none left a word of another build"
 back=$(readlink "$links/mycelium.pointed-back" || true)
 [ "$back" = "$taken" ] ||
 	fail "pointing back to none left no word of the build it pointed back from"
@@ -322,11 +329,15 @@ now=$(readlink "$links/mycelium" || true)
 fresh
 ln -s "$taken" "$links/mycelium"
 ln -s "$before" "$links/mycelium.was"
+ln -s "$taken" "$links/mycelium.onward"
 : >"$links/mycelium.started"
 mkdir -p "$links/.mycelium.new/full"
 ran=$(start "" 2>/dev/null)
 [[ $ran == "before "*" counted=unset "* ]] ||
 	fail "a point-back whose link wouldn't move ran: $ran"
+# Its trial stands, so the word of that trial does.
+[ -L "$links/mycelium.onward" ] ||
+	fail "a point-back whose link wouldn't move took the word of a trial that stands"
 now=$(readlink "$links/mycelium" || true)
 [ "$now" = "$taken" ] || fail "a point-back whose link wouldn't move left it at $now"
 [ ! -L "$links/mycelium.pointed-back" ] ||
@@ -364,6 +375,24 @@ ran=$(start "" 2>/dev/null)
 	fail "a point-back to none that couldn't remove the link let go of the root before"
 [ -L "$links/mycelium.was" ] ||
 	fail "a point-back to none that couldn't remove the link ended its trial"
+
+# A point-back that can't take the word away, here a folder in its
+# place: said, and the link points back and the node starts all the
+# same, since a node kept down could be mended by no take.
+fresh
+ln -s "$taken" "$links/mycelium"
+ln -s "$before" "$links/mycelium.was"
+: >"$links/mycelium.started"
+mkdir -p "$links/mycelium.onward/full"
+said=$("$starts" "$work/state" "$own" "" -- --realm here node 2>&1 >/dev/null) ||
+	fail "a point-back that couldn't take the word away started no node"
+ran=$(cat "$work/ran")
+[[ $ran == "before "*" counted=1 "* ]] ||
+	fail "a point-back that couldn't take the word away ran: $ran"
+[[ $said == *"couldn't take away the word that the build was to go onward"* ]] ||
+	fail "a point-back that couldn't take the word away went unsaid: $said"
+[ ! -L "$links/mycelium.was" ] ||
+	fail "a point-back that couldn't take the word away left its trial"
 
 # A count left with no trial: taken away, so the next take's first
 # start isn't pointed back.
