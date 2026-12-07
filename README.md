@@ -53,3 +53,10 @@ The portal's branch `jitsusama/portal-keeps-its-place` at 53ac5d6d7998
 (pull request 8637): a view scrolled back in normal stays on its lines
 while the cell clears all it has shown and draws it again, as a pi
 session does. Four screens; its own README has the key-by-key table.
+
+## keeps-2
+
+The same branch at 65f84bd08af1: `w` pressed while the cell has drawn
+only the first thirty lines again, and the view back on its lines once
+the rest are drawn. Four screens; its own README has the key-by-key
+table.
