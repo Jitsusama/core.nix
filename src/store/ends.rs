@@ -11,8 +11,8 @@
 //! judge its sessions' processes again rather than trust its last verdict.
 
 use std::io;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use tokio::sync::mpsc;
 
@@ -20,19 +20,25 @@ use super::Change;
 
 pub(super) use watch::Ends;
 
-/// Tells a store's reader its sessions should be judged again, first
+/// Each reader of a store's changes, as the store keeps them.
+pub(super) type Readers = Arc<Mutex<Vec<mpsc::UnboundedSender<Change>>>>;
+
+/// Tells a store's readers its sessions should be judged again, first
 /// moving the count of `ends` the store's verdicts are kept by.
 #[derive(Clone)]
 struct Teller {
-    told: mpsc::UnboundedSender<Change>,
+    told: Readers,
     ends: Arc<AtomicU64>,
 }
 
 impl Teller {
-    /// Tells it, or says nobody receives any more.
-    fn tell(&self) -> Result<(), mpsc::error::SendError<Change>> {
+    /// Tells each reader, letting go of one that receives no more, and
+    /// answers whether any received.
+    fn tell(&self) -> bool {
         self.ends.fetch_add(1, Ordering::AcqRel);
-        self.told.send(Change::Presence)
+        let mut told = self.told.lock().unwrap_or_else(PoisonError::into_inner);
+        told.retain(|reader| reader.send(Change::Presence).is_ok());
+        !told.is_empty()
     }
 }
 
@@ -47,7 +53,7 @@ mod watch {
     use rustix::event::{EventfdFlags, eventfd};
     use rustix::process::{Pid, PidfdFlags, pidfd_open};
 
-    use super::{AtomicU64, Change, Teller, io, mpsc};
+    use super::{AtomicU64, Readers, Teller, io};
 
     /// The key the waiting thread is woken with to stop; no process id is
     /// so large.
@@ -56,8 +62,8 @@ mod watch {
     /// How many ends the waiting thread takes at a time.
     const AT_ONCE: usize = 64;
 
-    /// The processes watched for one reader of a store's changes, each
-    /// watch ended when this is dropped.
+    /// The processes watched for the readers of a store's changes,
+    /// each watch ended when this is dropped.
     pub(in crate::store) struct Ends {
         told: Teller,
         epoll: Arc<OwnedFd>,
@@ -69,11 +75,8 @@ mod watch {
     }
 
     impl Ends {
-        /// Tells each end to `told`, first moving `ends`.
-        pub(in crate::store) fn new(
-            told: mpsc::UnboundedSender<Change>,
-            ends: Arc<AtomicU64>,
-        ) -> io::Result<Self> {
+        /// Tells each end to the readers `told`, first moving `ends`.
+        pub(in crate::store) fn new(told: Readers, ends: Arc<AtomicU64>) -> io::Result<Self> {
             let told = Teller { told, ends };
             let epoll = Arc::new(epoll::create(CreateFlags::CLOEXEC)?);
             let stop = eventfd(0, EventfdFlags::CLOEXEC)?;
@@ -124,9 +127,9 @@ mod watch {
                 Some(held) => {
                     watched.insert(pid, held);
                 }
-                // Nobody receives once the store's reader has gone.
+                // Nobody receives once the store's readers have gone.
                 None => {
-                    let _ = self.told.tell();
+                    self.told.tell();
                 }
             }
         }
@@ -156,7 +159,7 @@ mod watch {
                         .unwrap_or_else(PoisonError::into_inner)
                         .remove(&pid);
                 }
-                if told.tell().is_err() {
+                if !told.tell() {
                     return;
                 }
             }
@@ -165,8 +168,8 @@ mod watch {
 
     impl Drop for Ends {
         fn drop(&mut self) {
-            // Should the wake fail, the thread ends with the reader's
-            // channel at the next process to end.
+            // Should the wake fail, the thread ends at the next process
+            // to end, which no reader is left to be told of.
             let _ = rustix::io::write(&self.stop, &1u64.to_ne_bytes());
             if let Some(waiting) = self.waiting.take() {
                 let _ = waiting.join();
@@ -182,7 +185,7 @@ mod watch {
     use tokio::runtime::Handle;
     use tokio::task::AbortHandle;
 
-    use super::{Arc, AtomicU64, Change, Teller, io, mpsc};
+    use super::{Arc, AtomicU64, Readers, Teller, io};
 
     /// How often the sessions are judged again where no process can be
     /// watched.
@@ -195,19 +198,17 @@ mod watch {
     }
 
     impl Ends {
-        /// Tells `told` every few seconds to judge the sessions again, first
-        /// moving `ends`, from a task on the runtime this is made in.
-        pub(in crate::store) fn new(
-            told: mpsc::UnboundedSender<Change>,
-            ends: Arc<AtomicU64>,
-        ) -> io::Result<Self> {
+        /// Tells the readers `told` every few seconds to judge the
+        /// sessions again, first moving `ends`, from a task on the
+        /// runtime this is made in.
+        pub(in crate::store) fn new(told: Readers, ends: Arc<AtomicU64>) -> io::Result<Self> {
             let told = Teller { told, ends };
             let runtime = Handle::try_current().map_err(io::Error::other)?;
             let judging = runtime.spawn(async move {
                 let mut every = tokio::time::interval(JUDGED_EVERY);
                 loop {
                     every.tick().await;
-                    if told.tell().is_err() {
+                    if !told.tell() {
                         break;
                     }
                 }

@@ -28,7 +28,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, Weak};
 use std::time::{Duration, Instant, SystemTime};
 
 use notify::event::ModifyKind;
@@ -196,8 +196,12 @@ pub struct Folders {
     /// This machine's processes said to have ended as their connections
     /// closed, whose sessions are judged ended whatever their process.
     ended: Arc<Mutex<BTreeSet<i32>>>,
-    /// Each reader of this store's changes, told of an end said here.
+    /// Each reader of this store's changes, told of an end said here
+    /// and of whatever the store's one watch hears.
     told: Arc<Mutex<Vec<mpsc::UnboundedSender<Change>>>>,
+    /// The one watch of this store's folders ([`Watching`]), while a
+    /// reader of its changes keeps it.
+    watching: Arc<Mutex<Weak<Watching>>>,
     /// Each presence as last read, by its file's name, kept until its file
     /// is another: each session rewrites its own every 30 seconds, and the
     /// node reads them all as any one changes, so reading only those that
@@ -260,6 +264,16 @@ pub struct Folders {
     #[cfg(test)]
     counted: Arc<Counted>,
 }
+
+/// What keeps a store's changes coming: the watcher of its folders, the
+/// thread holding each session's process, and the count of a watch that
+/// stands. One a store and its clones, kept by every reader of the
+/// changes, gone with the last and made again for the next. Each reader
+/// made its own until 7 December, when a room of 36 links ran 36
+/// watchers' handlers, each a stat and a read of the record, for every
+/// presence written there, some eight a second, and spent over three
+/// cores on it with nobody at work on the room.
+type Watching = Mutex<Box<dyn Send>>;
 
 /// What every clone of a folders store shares of its reading of the
 /// leases folder, so the links told of one change read it once between
@@ -646,6 +660,7 @@ impl Folders {
             laid: Arc::default(),
             ended: Arc::default(),
             told: Arc::default(),
+            watching: Arc::default(),
             kept: Arc::default(),
             patience: Arc::default(),
             reading: Arc::default(),
@@ -2629,15 +2644,46 @@ impl Store for Folders {
 
     fn changes(&self) -> io::Result<Changes> {
         let (sender, changes) = mpsc::unbounded_channel();
+        // Before the watch is asked for, so one made now tells this
+        // reader from its first change.
         self.told
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .push(sender.clone());
+            .push(sender);
+        Ok(Changes {
+            changes,
+            keep: Box::new(self.watching()?),
+            beat: super::Beat::default(),
+        })
+    }
+}
+
+impl Folders {
+    /// The one watch of this store's folders, made where no reader of
+    /// its changes keeps one.
+    fn watching(&self) -> io::Result<Arc<Watching>> {
+        let mut kept = self.watching.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(standing) = kept.upgrade() {
+            return Ok(standing);
+        }
+        let made = Arc::new(Mutex::new(self.watch()?));
+        *kept = Arc::downgrade(&made);
+        Ok(made)
+    }
+
+    /// Watches this store's folders and each living session's process,
+    /// telling every reader of its changes what either shows, for as
+    /// long as what this answers is kept.
+    fn watch(&self) -> io::Result<Box<dyn Send>> {
+        let readers = Arc::clone(&self.told);
         let messages = self.messages();
         let presence = self.presence();
         let leases = self.leases();
         let claims = Arc::clone(&self.claims);
-        let ends = Arc::new(Ends::new(sender.clone(), Arc::clone(&self.judged.ends))?);
+        let ends = Arc::new(Ends::new(
+            Arc::clone(&readers),
+            Arc::clone(&self.judged.ends),
+        )?);
         let watching = {
             let store = self.clone();
             let ends = Arc::clone(&ends);
@@ -2709,10 +2755,14 @@ impl Store for Folders {
             } else if seen.contains(&Change::Presence) && !written.is_empty() {
                 watching(Some(written));
             }
+            if seen.is_empty() {
+                return;
+            }
+            // A reader that receives no more is let go; the watcher goes
+            // with the last.
+            let mut readers = readers.lock().unwrap_or_else(PoisonError::into_inner);
             for change in seen {
-                // Nobody receives once the store's reader has gone; the
-                // watcher goes with it.
-                let _ = sender.send(change);
+                readers.retain(|reader| reader.send(change.clone()).is_ok());
             }
         })
         .map_err(io::Error::other)?;
@@ -2737,13 +2787,9 @@ impl Store for Folders {
         // Only now does a reading stand to be kept: this watch tells it
         // of every change to presence the node doesn't make itself.
         let watch = (self.reading.watch(), self.leased.watch());
-        Ok(Changes {
-            changes,
-            // In this order, as a tuple drops: the watch stops standing
-            // before its watcher goes, so nothing it would see is missed.
-            keep: Box::new((watch, watcher, ends)),
-            beat: super::Beat::default(),
-        })
+        // In this order, as a tuple drops: the watch stops standing
+        // before its watcher goes, so nothing it would see is missed.
+        Ok(Box::new((watch, watcher, ends)))
     }
 }
 
@@ -5311,6 +5357,148 @@ mod tests {
             told,
             Ok(true),
             "the end of a process named once the watch began wasn't told within {PATIENCE:?}"
+        );
+    }
+
+    /// Whether `changes` tells a change of presence within `PATIENCE`.
+    async fn presence_told(changes: &mut Changes) -> bool {
+        let told = async {
+            while let Some(change) = changes.changes.recv().await {
+                if change == Change::Presence {
+                    return true;
+                }
+            }
+            false
+        };
+        tokio::time::timeout(PATIENCE, told).await.unwrap_or(false)
+    }
+
+    // A node's links each read the store's changes, and each hears a
+    // presence another account writes in the folder, however many
+    // read beside it.
+    #[tokio::test]
+    async fn each_reader_of_a_store_hears_a_presence_written_in_its_folder() {
+        let (dir, store) = store();
+        let presence = dir.path().join("mesh/presence");
+        let mut readers: Vec<Changes> = (0..3)
+            .map(|_| {
+                store
+                    .clone()
+                    .changes()
+                    .expect("the store tells its changes")
+            })
+            .collect();
+        let far = json!({"session": "s-far", "machine": "tern"});
+        write_over(&presence, "s-far", &far);
+        for (at, reader) in readers.iter_mut().enumerate() {
+            assert!(
+                presence_told(reader).await,
+                "reader {at} of three wasn't told the presence within {PATIENCE:?}"
+            );
+        }
+    }
+
+    // A reader that ends, as a link does, takes nothing from those that
+    // stand, and one that begins once every reader has ended hears as
+    // the first did.
+    #[tokio::test]
+    async fn a_reader_gone_leaves_the_rest_hearing_and_one_after_all_went_hears() {
+        let (dir, store) = store();
+        let presence = dir.path().join("mesh/presence");
+        let first = store.changes().expect("the store tells its changes");
+        let mut second = store.changes().expect("and tells a second reader");
+        drop(first);
+        let far = json!({"session": "s-one", "machine": "tern"});
+        write_over(&presence, "s-one", &far);
+        assert!(
+            presence_told(&mut second).await,
+            "the reader that stands wasn't told once the other ended"
+        );
+        drop(second);
+        let mut third = store.changes().expect("and tells one that begins after");
+        let far = json!({"session": "s-two", "machine": "tern"});
+        write_over(&presence, "s-two", &far);
+        assert!(
+            presence_told(&mut third).await,
+            "a reader begun once every reader had ended wasn't told"
+        );
+    }
+
+    /// How many watches this process holds of `folder`, as the system
+    /// lists them for each of its watchers: one for each watcher that
+    /// watches it, whatever else that watcher watches.
+    #[cfg(target_os = "linux")]
+    fn watches_of(folder: &Path) -> usize {
+        use std::os::unix::fs::MetadataExt;
+        let inode = fs::metadata(folder).expect("the folder is there").ino();
+        let named = format!(" ino:{inode:x} ");
+        let files = fs::read_dir("/proc/self/fdinfo").expect("this process's files are listed");
+        files
+            .filter_map(|file| fs::read_to_string(file.ok()?.path()).ok())
+            .map(|said| {
+                let watches = |line: &&str| line.starts_with("inotify ") && line.contains(&named);
+                said.lines().filter(watches).count()
+            })
+            .sum()
+    }
+
+    // A node's links each read the store's changes, and each made a
+    // watcher of its own: on 7 December a room of 36 links ran 36
+    // handlers, each a stat and a read, for every presence home's
+    // stubs rewrote, eight a second, and spent three cores on it with
+    // nobody at work there.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_store_read_by_three_keeps_one_watch_of_its_presence() {
+        let (dir, store) = store();
+        let readers: Vec<Changes> = (0..3)
+            .map(|_| {
+                store
+                    .clone()
+                    .changes()
+                    .expect("the store tells its changes")
+            })
+            .collect();
+        assert_eq!(
+            watches_of(&dir.path().join("mesh/presence")),
+            1,
+            "one watch hears the folder for all {} readers",
+            readers.len()
+        );
+    }
+
+    // Each reader held every session's process as well, in a thread of
+    // its own, so one session's end moved the count the verdicts are
+    // kept by once for each reader.
+    #[cfg(target_os = "linux")]
+    #[tokio::test]
+    async fn a_session_s_end_moves_the_count_once_however_many_read() {
+        let (_dir, store) = store();
+        let mut child = present_sleeping(&store, "ending");
+        let mut readers: Vec<Changes> = (0..3)
+            .map(|_| {
+                store
+                    .clone()
+                    .changes()
+                    .expect("the store tells its changes")
+            })
+            .collect();
+        let before = store.judged.ends.load(Ordering::Acquire);
+        child.kill().expect("the child is killed");
+        let mut told = Vec::new();
+        for reader in &mut readers {
+            told.push(ended(reader, &store).await);
+        }
+        let _ = child.wait();
+        assert_eq!(
+            told,
+            [Ok(true), Ok(true), Ok(true)],
+            "each reader is told the session's end within {PATIENCE:?}"
+        );
+        assert_eq!(
+            store.judged.ends.load(Ordering::Acquire) - before,
+            1,
+            "one end is one move of the count, whoever reads"
         );
     }
 
