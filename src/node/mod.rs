@@ -20104,8 +20104,8 @@ mod tests {
     mod desked;
     // And a start another machine's node answered as started.
     mod far;
-    // And a room saying how the take of the build it runs went.
     mod from_demand;
+    // And a room saying how the take of the build it runs went.
     mod stood_asked;
     // And a machine that holds this one off for a while.
     mod held_off;
