@@ -47,8 +47,6 @@ TUNNEL_TABLE = 51820
 # CAKE's diffserv4 tins, in the order its counts list them.
 TINS = ["bulk", "best effort", "video", "voice"]
 VOICE = TINS.index("voice")
-# What an IFB holding agents' class counts after them: bulk its CAKE took, past the cap.
-UNCAPPED = "bulk past the cap"
 # The class on an IFB agents' downloads are held to their cap in, beside Joel's CAKE, as
 # src/qdisc/'s AGENTS_DOWN_CLASS has it.
 AGENTS_DOWN_CLASS = "1:30"
@@ -139,9 +137,8 @@ class Connection:
         """Give what CAKE on a device sent from each tin.
 
         On a link that's Joel's CAKE, handle 2:, with agents' own CAKE's one tin as its bulk.
-        On an IFB holding agents' class, bulk is what that class held to its cap sent, through
-        its fq_codel, alone, and the CAKE's own bulk tin comes fifth, `UNCAPPED`: what reached
-        it missed the cap, so a send that lands in bulk may leave it no more than a stray.
+        On an IFB holding agents' class, bulk is what its fq_codel sent, and the CAKE's own bulk
+        tin comes fifth: what it took missed the cap, so a send landing in bulk leaves it a stray.
         """
         queues = self.qdiscs(dev)
         cakes = [q for q in queues if q["kind"] == "cake"]
@@ -150,11 +147,10 @@ class Connection:
         for other in cakes:
             if other is not main:
                 counts[0] += int(other["tins"][0][what])
-        held = what.removeprefix("sent_")
         capped = [q for q in queues if q.get("parent") == AGENTS_DOWN_CLASS]
         if capped:
             counts.append(counts[0])
-            counts[0] = sum(int(agents[held]) for agents in capped)
+            counts[0] = sum(int(agents[what.removeprefix("sent_")]) for agents in capped)
         return counts
 
     def tunnel_lane(self, dev: str) -> int:
@@ -218,7 +214,7 @@ class Connection:
         send()
         self.still(dev)
         after = self.counts(dev)
-        names = [*TINS, UNCAPPED][: len(after)]
+        names = [*TINS, "bulk past the cap"][: len(after)]
         moved = dict(zip(names, (a - b for a, b in zip(after, before, strict=True)), strict=True))
         print(f"{where} on {dev}: {moved}")
         return moved
