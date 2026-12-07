@@ -530,7 +530,8 @@ or launchd, and [`home.nix`][2] the account's.
   word, which is no answer, so it is judged again a minute on, and
   twice as long on after each try in a row that can't, up to half an
   hour, since a mount that fails only by timing out stalls the step
-  that tries it. Each
+  that tries it; a wall clock set back counts that span again from
+  the step that finds it so. Each
   survey that says why a command is unoffered drops what the status
   last told, having judged the keeps against the folders as they
   resolve now: one that found the hold the memory had already changed

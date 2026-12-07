@@ -11,6 +11,7 @@
   waits, weighed beside the rest, and what's done, keeps one of those he took out out while
   it says what it did and lets it back once it says something new, keeps a row that holds
   rows out by the names of what it held, what it holds left out of the bands, until it holds
-  one that wasn't there, and has Later's drawer say
+  one that wasn't there, one of Lately's rows by its critical notices the same way, and has
+  Later's drawer say
   what each waits for and how long, and History's how many each source keeps
 ''
