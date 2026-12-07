@@ -149,17 +149,29 @@ fi
 # opening until a council of 7 December 2026; and a string is raw
 # where `r`, after `b` or `c` or no letter, and any `#` come before
 # its quote: after a `'` it is a lifetime's name, and opens none.
+# What of the line stands outside every comment is left in `bare`, a
+# space where a block comment stood, with its strings as they are.
 reads_rust='
-  function left_open(line, state,    i, j, c, depth, mark) {
+  function left_open(line, state,    i, j, c, depth, mark, kept) {
     i = 1
+    bare = ""
+    kept = state ~ /^c/ ? 0 : 1
     while (i <= length(line)) {
       if (state == "") {
-        if (!match(substr(line, i), /["\047\/]/)) return ""
+        if (!match(substr(line, i), /["\047\/]/)) break
         i += RSTART - 1
         c = substr(line, i, 1)
         if (c == "/") {
-          if (substr(line, i, 2) == "//") return ""
-          if (substr(line, i, 2) == "/*") { state = "c1"; i++ }
+          if (substr(line, i, 2) == "//") {
+            bare = bare substr(line, kept, i - kept)
+            return ""
+          }
+          if (substr(line, i, 2) == "/*") {
+            bare = bare substr(line, kept, i - kept) " "
+            kept = 0
+            state = "c1"
+            i++
+          }
           i++
         } else if (c == "\"") {
           mark = ""
@@ -177,7 +189,7 @@ reads_rust='
           i = substr(line, j, 1) == "\047" ? j + 1 : i + 1
         }
       } else if (state == "s") {
-        if (!match(substr(line, i), /["\\]/)) return state
+        if (!match(substr(line, i), /["\\]/)) break
         i += RSTART - 1
         if (substr(line, i, 1) == "\\") i += 2
         else { state = ""; i++ }
@@ -186,13 +198,15 @@ reads_rust='
         i += RSTART + 1
         depth = substr(state, 2) + (substr(line, i - 2, 2) == "/*" ? 1 : -1)
         state = depth ? "c" depth : ""
+        if (state == "") kept = i
       } else {
         j = index(substr(line, i), state)
-        if (!j) return state
+        if (!j) break
         i += j - 1 + length(state)
         state = ""
       }
     }
+    if (kept) bare = bare substr(line, kept)
     return state
   }
 '
@@ -366,19 +380,22 @@ words_of() {
 # folder's `README.md`, which the tree's rules make each folder carry.
 # A path the commit holds and main's code here doesn't is no test's
 # alone: a commit reverted here moved the file, and what this one did
-# to it lies in main's code under a name nobody judged. Not where the
-# newest commit of the change to lay the path or take it away is a
-# `test` commit: no commit reverted here moved the file, and what
-# that one did to it is judged as any `test` commit's work is. Until
+# to it lies in main's code under a name nobody judged. Not where
+# every commit of the change that lays the path or takes it away is
+# a `test` commit: no commit reverted here moved the file, and what
+# those did to it is judged as any `test` commit's work is. Until
 # the second change after 7 December 2026 a test's file that one
 # `test` commit added and a later one renamed set every pin aside,
-# blaming a revert nobody made. And a file that code in main's code
+# blaming a revert nobody made; and until the third only the newest
+# such commit was asked, so a file a reverted commit had moved was
+# passed over, and its pins counted, where `test` commits laid and
+# dropped a file of its name after. And a file that code in main's code
 # here names for the compiler, out of any test's own lines, is read
 # as code wherever it lies: under a `tests` folder, named `tests.rs`,
 # or declared for tests alone beside.
 not_tests_alone() {
   local sha=$1 only=${2:-} file before after hunks outside
-  local touched by_code last
+  local touched by_code moved
   touched=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}")
   while read -r file; do
     [[ -n ${file} ]] || continue
@@ -386,9 +403,9 @@ not_tests_alone() {
     if [[ ${only} == rust ]]; then
       if git cat-file -e "${sha}:${file}" 2> /dev/null &&
         ! git cat-file -e "${main_code}:${file}" 2> /dev/null; then
-        last=$(git log -1 --no-renames --diff-filter=AD --format=%s "${sha}..${head}" \
-          -- ":(literal)${file}")
-        if [[ ${last} == test\(* || ${last} == test:* ]]; then
+        moved=$(git log --no-show-signature --no-renames --diff-filter=AD --format=%s \
+          "${base}..${head}" -- ":(literal)${file}")
+        if ! grep -qvE '^test[(:]' <<< "${moved}"; then
           continue
         fi
         echo "${file}"
@@ -554,8 +571,12 @@ main_code=$(git write-tree)
 # it names could be one a `test` commit here touches. So is one whose
 # file ends first, and one with another name under it before any
 # string, which took the first name's place unsaid until the second
-# change after that day; a string that stands before the second name
-# on its line is the first's.
+# change after that day, as one beside it on its own line did until
+# the third; a string that stands before the second name on its line
+# is the first's. A name in a comment names nothing, as
+# the compiler reads none: until the third change after that day a
+# mention in prose, with no string after it, set every pin aside,
+# and a file only a comment named was taken for one code reads.
 found=0
 naming=$(git -c core.quotePath=false grep -l -E 'include(_str|_bytes)?!|#!?\[path' \
   "${main_code}" -- '*.rs') || found=$?
@@ -582,7 +603,7 @@ while read -r file; do
       ;;
   esac
   its_tests=$(tests_of "${main_code}" "${file}")
-  named_here=$(awk -v from="${file}" -v whose="${whose}" -v bounds="${its_tests}" '
+  named_here=$(awk -v from="${file}" -v whose="${whose}" -v bounds="${its_tests}" "${reads_rust}"'
     function from_top(path,    part, kept, n, m, i, out) {
       if (path !~ /^\//) path = dir "/" path
       n = split(path, part, "/")
@@ -602,7 +623,8 @@ while read -r file; do
       split(bounds, bound, " ")
     }
     {
-      line = $0
+      open = left_open($0, open)
+      line = bare
       while (line != "") {
         named = match(line, /include(_str|_bytes)?![[:space:]]*[[({]|#!?\[path[[:space:]]*=/)
         from_name = RSTART
@@ -618,6 +640,7 @@ while read -r file; do
           at = NR
           by = whose
           if (under || (bounds != "" && NR >= bound[1] + 0 && NR <= bound[2] + 0)) by = "tests"
+          continue
         }
         if (!match(line, /"[^"]*"/)) break
         path = substr(line, RSTART + 1, RLENGTH - 2)
