@@ -113,9 +113,9 @@ How this repository keeps Joel's repository standard:
   counts as well, whatever it names, unless its change there
   exactly undoes one commit its head holds that was made since
   the main the folder came to stand so at: the two alike by the
-  id git gives a patch, that commit coming out of the folder to
-  leave it as the taking back does, and no older commit there
-  having taken the same lines out. So a slip a head took back at
+  id git gives a patch, that commit taken out as git takes one
+  back, leaving the folder as the taking back does, and no older
+  one there having taken the same lines out. So a slip a head took back at
   once is spared however its commits were laid again since. One
   taken back after the lines beside it changed counts, as does
   one in a head cut before that main, whatever its merge left of

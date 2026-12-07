@@ -852,47 +852,95 @@ patch=""
 patch_of() {
   local diff
   if ! diff=$(git diff-tree -p "$1" "$2" -- "${suites_for[@]}") ||
-    ! patch=$(git patch-id --stable <<< "${diff}"); then
+    ! patch=$(git patch-id --verbatim <<< "${diff}"); then
     echo "merge-gate: git couldn't say what $3 changed in ${suites_for[*]}," \
       "failing as it says above, so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
   patch=${patch%% *}
 }
+# A commit of the gate's own that holds the folders alone, as commit
+# `$1` holds them, left in `alone`: what a merge of three is made of
+# with nothing beside the folders to clash in it. It bears no seat's
+# name, clock or key, so it is the same commit on every seat. A git
+# that fails making it leaves none, and so does one that lays the
+# folders out other than as `$1` holds them and ends 0: git passes
+# over a name it won't keep in an index, as `.git`, saying so and
+# no more, and a folder short of that name would be judged as the
+# commit's own.
+alone=""
+alone_of() {
+  local index=${scratch}/alone tree made laid
+  alone=""
+  rm -f "${index}"
+  git ls-tree -r -z "$1" -- "${suites_for[@]}" > "${scratch}/listed" || return 0
+  GIT_INDEX_FILE="${index}" git update-index -z --index-info \
+    < "${scratch}/listed" || return 0
+  tree=$(GIT_INDEX_FILE="${index}" git write-tree) || return 0
+  folder_at "${tree}"
+  laid=${folder}
+  folder_at "$1"
+  [[ ${laid} == "${folder}" ]] || return 0
+  made=$(GIT_AUTHOR_NAME=merge-gate GIT_AUTHOR_EMAIL=merge-gate@localhost \
+    GIT_AUTHOR_DATE=2000-01-01T00:00:00Z GIT_COMMITTER_NAME=merge-gate \
+    GIT_COMMITTER_EMAIL=merge-gate@localhost \
+    GIT_COMMITTER_DATE=2000-01-01T00:00:00Z \
+    git commit-tree --no-gpg-sign -m "the folders alone" "${tree}") || return 0
+  alone=${made}
+}
 # Whether what commit `$2` changed in the folders from `$1`, the
 # commit it was made on, when taken out of them as commit `$3` holds
-# them, leaves them as commit `$4` holds them: left in `exact`. A
-# patch that won't come out of them there leaves nothing of the
-# kind, and a git that fails otherwise has said neither.
+# them, leaves them as commit `$4` holds them: left in `exact`. It is
+# taken out as git takes a commit back, by a merge of three: the
+# folders as `$3` holds them and as `$1` does, from how `$2` holds
+# them, each alone. So a change comes out where the commit made it
+# and nowhere else, and one whose lines, or the lines beside them,
+# changed since clashes and leaves nothing of the kind. A file is
+# never paired with one it was renamed from, no attribute of the
+# checkout's or of the seat's own file is read, and every file is
+# merged by its lines whatever driver a seat names for files with
+# no attribute, so those change no answer; a `merge` attribute in
+# the repository's own `info/attributes` is still read, and so is
+# what a seat sets of how lines are paired or their ends read,
+# which changed no answer in any case tried. A git that fails
+# otherwise has said neither.
+#
+# Until the seventh change after 7 December 2026 that reads those
+# words the change was taken out as a patch, which git lays
+# wherever its lines fit: a copy of a break whose own neighbours
+# had changed since came out of the break's place instead, and
+# spared it, and a slip whose lines a later commit laid again
+# nearer the line its patch names came out of the copy, and
+# counted.
 exact=0
 undoes() {
-  local index=${scratch}/undoes code=0 tree left
+  local code=0 base ours theirs tree left
   exact=0
-  rm -f "${index}"
-  if ! GIT_INDEX_FILE="${index}" git read-tree "$3" ||
-    ! git diff-tree -p --binary --full-index "$1" "$2" -- "${suites_for[@]}" \
-      > "${scratch}/undone"; then
+  alone_of "$2"
+  base=${alone}
+  alone_of "$3"
+  ours=${alone}
+  alone_of "$1"
+  theirs=${alone}
+  if [[ -z ${base} || -z ${ours} || -z ${theirs} ]]; then
     echo "merge-gate: git couldn't lay out what ${2:0:12} changed in ${suites_for[*]}" \
       "to take it out of them as ${3:0:12} holds them, failing as it says above," \
       "so the gate judged nothing. Ask once more." >&2
     exit 4
   fi
-  GIT_INDEX_FILE="${index}" git apply -R --cached "${scratch}/undone" \
-    2> "${scratch}/unapplied" || code=$?
+  tree=$(GIT_ATTR_SOURCE="${empty_tree}" GIT_ATTR_NOSYSTEM=1 git \
+    -c core.attributesFile=/dev/null -c merge.default=text \
+    -c merge.renames=false -c merge.directoryRenames=false \
+    merge-tree --write-tree --no-messages \
+    --merge-base="${base}" "${ours}" "${theirs}") || code=$?
   if ((code > 1)); then
-    cat "${scratch}/unapplied" >&2
     echo "merge-gate: git couldn't take what ${2:0:12} changed out of ${suites_for[*]}" \
       "as ${3:0:12} holds them, ending ${code} as it says above, so the gate" \
       "judged nothing. Ask once more." >&2
     exit 4
   fi
   ((code == 0)) || return 0
-  if ! tree=$(GIT_INDEX_FILE="${index}" git write-tree); then
-    echo "merge-gate: git couldn't keep ${suites_for[*]} with what ${2:0:12} changed" \
-      "taken out, failing as it says above, so the gate judged nothing. Ask once more." >&2
-    exit 4
-  fi
-  folder_at "${tree}"
+  folder_at "${tree%%$'\n'*}"
   left=${folder}
   folder_at "$4"
   [[ ${left} != "${folder}" ]] || exact=1
@@ -1002,9 +1050,13 @@ takes_back() {
 # made on a commit that holds `$3`, the main they came to stand so
 # at: left in `spared`. The two changes are first held against each
 # other by git's id of a patch, which is of its lines and the three
-# kept either side of them, their spaces left out, and not of where
-# they lie; so a slip taken back after the lines beside it changed
-# isn't found, and counts.
+# kept either side of them as they stand, and not of where they
+# lie; so a slip taken back after the lines beside it changed, in
+# their letters or only in their spaces, isn't found, and counts.
+# The id left spaces out while the change was taken out as a
+# patch, which held the kept lines to their letters and spaces
+# itself; a merge of three holds only the lines it changes, and
+# would spare a slip whose line two or three off was spaced anew.
 #
 # That id is blind to place, which can spare as well as count: the
 # lines of a break laid a second time elsewhere, between the same
@@ -1027,7 +1079,7 @@ takes_back() {
 # cut before `$3` that takes back a commit of its own there counts.
 spared=0
 its_own() {
-  local undone did lines at on before laid="" laid_on=""
+  local undone did lines at on before found="" found_on=""
   spared=0
   parent_of "$1"
   before=${parent}
@@ -1046,16 +1098,16 @@ its_own() {
     [[ -n ${on} && ${at} != "$1" ]] || continue
     patch_of "${on}" "${at}" "${at:0:12}, which ${1:0:12} holds,"
     if [[ ${patch} == "${undone}" ]]; then
-      laid=${at}
-      laid_on=${on}
+      found=${at}
+      found_on=${on}
     elif [[ ${patch} == "${did}" ]]; then
-      laid=""
+      found=""
     fi
   done <<< "${lines}"
-  [[ -n ${laid} ]] || return 0
-  held_by "$3" "${laid_on}" "the main ${suites_for[*]} came to stand so at"
+  [[ -n ${found} ]] || return 0
+  held_by "$3" "${found_on}" "the main ${suites_for[*]} came to stand so at"
   ((holds)) || return 0
-  undoes "${laid_on}" "${laid}" "${before}" "$1"
+  undoes "${found_on}" "${found}" "${before}" "$1"
   spared=${exact}
 }
 stood_at() {
