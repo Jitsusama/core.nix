@@ -26860,6 +26860,24 @@ mod tests {
         );
     }
 
+    // 7 December 2026: a node's look read the README of each quest
+    // it served, whole, to tell whether the quest had ended, at each
+    // look of each link, a second apart, and again as it named where
+    // the quest is kept: 60 of the look's 593 samples in a profile
+    // of that node were the first of the two reads.
+    #[test]
+    fn a_look_that_heard_nothing_of_a_record_reads_no_readme_to_tell_it_ended() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        ended_read_here();
+        near.look().expect("skiff looks");
+        assert_eq!(
+            ended_read_here(),
+            Vec::<String>::new(),
+            "nothing was heard of the record, so its README is read by no look"
+        );
+    }
+
     // 7 December 2026: a node sharing 710 quests asked its disk, at
     // each look of each link to a worker, a second apart, whether that
     // worker was given each of them, though a worker is given a few.
