@@ -13,8 +13,9 @@ stand-in fed the realm's 194 cells as `mycelium cells --all` listed
 them on the room at 02:40Z; each cell's screen is one stand-in script
 drawn as a pi session, since a room's node refuses the cell watch. So
 the list, the names, the count and every square the portal draws are
-real; what a cell shows inside is not, and the listing gave every cell
-as moving, so none is listed as needing him.
+real; what a cell shows inside is not. The listing gave 67 cells as
+moving, 91 as quiet and 36 as dormant, and none as needing him, so the
+row opened on the finder, as it does where none does.
 
 1. `1-opened`: what the row opens on where no cell needs him.
 2. `2-finder-moved`: Down twice.
