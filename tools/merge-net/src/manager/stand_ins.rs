@@ -19,7 +19,7 @@ pub const REFUSED: &str =
     "Failed to connect to user scope bus via local transport: No data available";
 
 /// What the manager shows of a unit that isn't there, as systemd 262
-/// showed the train's on 6 December.
+/// showed the merge train's on 6 December.
 pub const STOPPED: &str = "ActiveState=inactive\nWorkingDirectory=\n";
 
 /// A folder holding the two stand-ins and what they keep, gone when this
@@ -51,8 +51,6 @@ impl StandIns {
              [ ! -e '{at}/deaf' ] || {{ trap '' TERM; sleep 5; }}\n\
              [ ! -e '{at}/slow-plain' ] || case \"$*\" in *--machine=*) ;; \
              *) exec sleep 5 ;; esac\n\
-             [ ! -e '{at}/slow-after-one' ] || [ \"$(grep -c '' '{at}/asked')\" -lt 2 ] \
-             || exec sleep 5\n\
              [ ! -e '{at}/tried' ] || [ ! -e '{at}/slow-once-tried' ] || exec sleep 5\n\
              case \"{answering}:$*\" in\n\
              plain:* | machine:*--machine=*) ;;\n\
@@ -123,11 +121,6 @@ impl StandIns {
         })
     }
 
-    /// Have the manager show `shown` of any unit it is asked of.
-    pub fn shows(&self, shown: &str) {
-        fs::write(self.folder.join("shown"), shown).unwrap();
-    }
-
     /// Have the manager show `shown` once a start was tried, taken or
     /// not, as when another's start won the race.
     pub fn shows_once_tried(&self, shown: &str) {
@@ -153,12 +146,6 @@ impl StandIns {
     /// plain door, and answer the machine's as it would.
     pub fn plain_answers_slowly(&self) {
         fs::write(self.folder.join("slow-plain"), "").unwrap();
-    }
-
-    /// Have the manager answer its first ask, and take five seconds
-    /// over each after it.
-    pub fn answers_slowly_after_one(&self) {
-        fs::write(self.folder.join("slow-after-one"), "").unwrap();
     }
 
     /// Have the manager take five seconds over each ask once a start

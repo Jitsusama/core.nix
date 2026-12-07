@@ -158,7 +158,9 @@
   # a stand-in for the to-do daemon's caught records with the launcher shut:
   # a review is one row, drawn from what it names, its Return opening its page,
   # and a line that changes nothing makes no row, while one change caught or
-  # changed makes its row alone (modules/quickshell/tests/caught-rows-kept.qml).
+  # changed makes its row alone, and a review asked on another host is a row
+  # of its own beside GitHub's of its name, opening at its own place
+  # (modules/quickshell/tests/caught-rows-kept.qml).
   what-the-receptors-caught-keeps-each-row-it-can =
     # Kept in Nix because each line copies a file Nix gives it beside the
     # cases, or sets what Quickshell runs them with.

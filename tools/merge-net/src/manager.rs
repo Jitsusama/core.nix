@@ -1,6 +1,7 @@
-//! The user's manager, which starts the train's unit and a run again's
-//! (`rerun.rs`) and says how they go, asked through whichever door
-//! answers.
+//! The user's manager, which starts a run again's unit (`rerun.rs`) and
+//! says how it goes, asked through whichever door answers. Until 7
+//! December it started the merge train's unit too, and much of what is
+//! said here was first seen of that one.
 //!
 //! `systemctl --user` and `systemd-run --user` reach the manager by the
 //! asker's own session bus. A command run inside a fence that hides that
@@ -25,21 +26,21 @@
 //!
 //! A unit holds its manager's environment, not its asker's, and keeps
 //! it for as long as it goes. Its state folder is the one thing a unit
-//! must share with its asker, since a train reads its riders there and
-//! a run again writes its log there, so a unit is told it through
+//! must share with its asker, since a run again writes its log there,
+//! so a unit is told it through
 //! either door, named whole. What else is told goes through the
 //! machine's door alone, where the asker is fenced and its shell names
 //! where its work is: the store, the git configuration and the
 //! temporary folder. Through the plain door those stay the manager's
 //! own, as they always were: an unfenced asker's temporary folder may
-//! be one session's, gone with it while the train goes on, and its git
+//! be one session's, gone with it while the unit goes on, and its git
 //! configuration may sign by an agent the unit is denied. Nothing else
 //! is told, as systemd keeps what a unit is told in the unit's record.
 //!
 //! A unit started so runs under the user's manager and outside its
 //! asker's fence, as one started by the plain door outside a fence
 //! always has: what the fence kept from the asker it doesn't keep from
-//! the train. The user asked for and the folders told are as the asker
+//! the unit. The user asked for and the folders told are as the asker
 //! sees them, and the manager reads them outside the fence, so the
 //! door relies on a fence that keeps the user's number and those paths
 //! as the machine has them, as the one it was seen through did: there
@@ -58,8 +59,8 @@ use std::path::Path;
 use std::process::{Command, ExitStatus, Output, Stdio};
 
 /// What each ask and each start of the manager runs under: stopped
-/// after five seconds and killed two later, as a send's start is
-/// (`told.rs`). `ready` waits on each, and a manager that never answers
+/// after five seconds and killed two later. `ready` waits on each, and a
+/// manager that never answers
 /// would hold it and every gate behind it. One for a case and for the
 /// machine's own, so the words a case holds are the words that ship.
 const WITHIN: [&str; 4] = ["timeout", "-k", "2", "5"];
@@ -127,7 +128,7 @@ const FOUND_UNRUN: i32 = 126;
 /// a want that passes. Its asker goes on to the machine's door.
 /// Refused there too, it may be told to ask from another shell.
 /// Answered there, as an asker no fence keeps from its own bus may
-/// be, its train is started through that door and told its
+/// be, its unit is started through that door and told its
 /// temporary folder and git configuration (`CARRIED`), which
 /// `reached` keeps from such an asker's unit where the plain door
 /// was only slow. A wrapper's other endings for that want always
@@ -151,21 +152,18 @@ const SAID_AT_MOST: usize = 300;
 /// out and sockets made, which the manager's own temporary folder may
 /// have no room for. The repository asked of and where the mesh keeps
 /// its state are left to the manager's own on purpose: no fenced shell
-/// seen names either, so what the train has always read stands. An
+/// seen names either, so what a unit has always read stands. An
 /// asker that names a repository of its own beside its state folder, as
-/// a shell proving the net may, gets a train that reads its folder's
-/// riders and asks the manager's repository of them. Nothing here
-/// stops that, and none was seen: such an asker's riders would be
-/// ones the repository asked doesn't hold.
+/// a shell proving the net may, gets a unit that works in its folder
+/// and asks the manager's repository. Nothing here stops that, and
+/// none was seen.
 const CARRIED: [&str; 3] = ["NIX_REMOTE", "GIT_CONFIG_GLOBAL", "TMPDIR"];
 
 /// How an ask or a start of the manager that didn't end well ended,
 /// with what is said of it. They are kept apart because they mean
 /// different things of the unit asked of: a refusal is the manager's
 /// or the door's own answer, and silence is no answer at all, after
-/// which a start may yet be taken and a unit may well go. A unit
-/// still stopping is an answer that passes by itself: no start of it
-/// is taken until it has gone, and one is then.
+/// which a start may yet be taken and a unit may well go.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Failed {
     /// It was refused, or couldn't be made.
@@ -174,43 +172,15 @@ pub enum Failed {
     /// all, its program kept from running by a want that passes or
     /// may, whether the program is the bound or what the bound runs.
     Silent(String),
-    /// The unit was shown still stopping, so no start of it was made
-    /// or taken.
-    Stopping(String),
 }
 
 /// What a silence says of the manager: true of one stopped at its
 /// bound and of one whose program never ran, which asked nothing.
 pub const UNHEARD: &str = "the user's manager gave no answer or was asked nothing";
 
-impl Failed {
-    /// What it says of the manager, for an asker that then knows
-    /// nothing of a unit: silence is the manager's or the machine's,
-    /// and may pass, as a unit's stopping does, where a refusal by
-    /// every door is the asker's shell's, and stands for as long as
-    /// that shell is the one asking. Which silence it was is in its
-    /// own words, said beside this wherever an asker is told.
-    pub fn of_the_manager(&self) -> &'static str {
-        match self {
-            Self::Refused(_) => "no door reached the user's manager from this shell",
-            Self::Silent(_) => UNHEARD,
-            Self::Stopping(_) => "the user's manager showed the unit still stopping",
-        }
-    }
-
-    /// What its asker does about it: asking again ends a silence and
-    /// finds a unit that was stopping gone, and never ends a refusal.
-    pub fn step(&self) -> &'static str {
-        match self {
-            Self::Refused(_) => "ask merge-net ready from a shell that reaches the user's manager",
-            Self::Silent(_) | Self::Stopping(_) => "ask merge-net ready again",
-        }
-    }
-}
-
 impl fmt::Display for Failed {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let (Self::Refused(said) | Self::Silent(said) | Self::Stopping(said)) = self;
+        let (Self::Refused(said) | Self::Silent(said)) = self;
         f.write_str(said)
     }
 }
@@ -264,8 +234,8 @@ impl Manager<'_> {
         // refused: a fenced shell whose own `systemctl` goes by the
         // machine already answers the plain ask, and would be sent
         // there twice. Any refusal sends the ask on, not only the one
-        // seen, so the wording of another systemd's keeps no asker off
-        // the train.
+        // seen, so the wording of another systemd's keeps no asker
+        // from its unit.
         for door in [Some(Door::Plain), machines].into_iter().flatten() {
             match door.asked_with(self.within, self.systemctl, arguments) {
                 Ok(said) => return Ok((door, said)),

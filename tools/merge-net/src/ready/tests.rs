@@ -394,8 +394,8 @@ fn mains_commit_pushing_a_shared_file_past_a_checks_limit_is_refused() {
     // formatting check allows, so it went red on main at 11:07. The
     // stand-in check fails a file past 500 lines, and main takes the
     // merged file unchecked only when ready says the earlier pass
-    // speaks for the head; otherwise a run at the head, or the train's
-    // at the merged tree, reads it first and refuses it.
+    // speaks for the head; otherwise a run at the head reads it first
+    // and refuses it.
     const LIMIT: usize = 500;
     let file = "modules/quickshell/launcher/Presented.js";
     let holds = |lines: usize| lines <= LIMIT;
@@ -461,7 +461,7 @@ fn passes_sharing_mains_moves_are_read_no_further_than_two() {
 
 #[test]
 fn only_a_clean_pass_speaks_for_the_head() {
-    // The train lands a recut candidate on an earlier pass only so.
+    // A head merges on an earlier pass only so.
     assert_eq!(
         Before::Clean("old".to_owned()).speaker(),
         Some("old"),

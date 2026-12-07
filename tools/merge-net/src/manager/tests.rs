@@ -6,7 +6,8 @@ use super::*;
 
 mod tried;
 
-/// An ask such as `ready` makes of the train's unit.
+/// An ask such as `ready` makes of a unit, by the name the merge
+/// train's had.
 const SHOW: [&str; 3] = ["show", "merge-net-train.service", "--property=ActiveState"];
 
 // The refusal a fenced command gets: the same ask is made again through
@@ -51,9 +52,8 @@ fn a_manager_that_answers_the_plain_door_is_asked_through_no_other() {
 // No manager, no user to ask for, or no systemctl: nothing is reached,
 // and what the last door asked said is kept for the asker, as a
 // refusal and not a silence, since asking again from that shell never
-// ends it. A run again is then left to its asker, a rider stays
-// aboard and a change beside the train is held, each told to ask from
-// a shell that does reach the manager (`going.rs`, `rerun.rs`).
+// ends it. A run again is then left to its asker, told why no run
+// was started for it (`rerun.rs`).
 #[test]
 fn a_manager_no_door_reaches_gives_the_last_refusals_own_words() {
     let stand_ins = StandIns::new("unreached", "neither");
@@ -505,11 +505,6 @@ fn a_program_kept_from_running_by_a_want_that_passes_is_silent_and_not_a_refusal
             matches!(&failed, Failed::Silent(said)
                 if said.starts_with("timeout systemctl couldn't be run: ")),
             "a program a passing want kept from running was told as a refusal: {failed:?}"
-        );
-        assert_eq!(
-            (failed.of_the_manager(), failed.step()),
-            (UNHEARD, "ask merge-net ready again"),
-            "its asker wasn't told to ask again"
         );
     }
     for stands in [ErrorKind::NotFound, ErrorKind::PermissionDenied] {
