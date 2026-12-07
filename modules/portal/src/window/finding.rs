@@ -402,6 +402,9 @@ impl<Out: Write> Window<Out> {
         match joined {
             Ok(joined) => {
                 self.join = join;
+                // What was last sought is his, not the cell's: `n`
+                // goes on with it on whichever screen he stands on.
+                joined.seeks_as(&self.joined);
                 self.joined = joined;
                 self.before = Some(std::mem::replace(&mut self.cell, cell));
                 self.went = None;

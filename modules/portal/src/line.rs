@@ -31,6 +31,7 @@ use terminal_kit::layout::{one_line, width};
 
 use crate::cells::Standing;
 use crate::frame::{Frame, Style};
+use crate::seek::{MOST, Place};
 use crate::theme::Theme;
 
 /// Where the keys go, as the line says it.
@@ -46,6 +47,9 @@ pub enum Mode<'a> {
     Normal,
     /// To the portal's command line, with what's typed on it.
     Command(&'a str),
+    /// To the search line, with the pattern typed on it, sought on
+    /// from the cursor or back from it.
+    Search { typed: &'a str, back: bool },
 }
 
 /// What the line says.
@@ -60,6 +64,9 @@ pub struct Says<'a> {
     pub leaves: Option<&'a str>,
     /// How many lines back the cell's screen is scrolled.
     pub back: usize,
+    /// Where the match Normal's cursor stands on is among all a search
+    /// found, as his editor's line says it: "2 of 17".
+    pub found: Option<Place>,
     /// How many cells need Joel, and how many are stuck, anywhere; none
     /// while the node isn't answering, since a count last heard is no
     /// count now.
@@ -149,11 +156,37 @@ fn left(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
             ));
             return spans;
         }
+        Mode::Search { typed, back } => {
+            let way = if back { "?" } else { "/" };
+            spans.push(("CMD ".to_owned(), Style::inked(theme.ink("accent"))));
+            spans.push((way.to_owned(), Style::inked(theme.ink("accent"))));
+            spans.push((
+                one_line(typed).into_owned(),
+                Style::inked(theme.ink("text")),
+            ));
+            return spans;
+        }
+    }
+    let found = says.found.filter(|_| says.mode == Mode::Normal);
+    if let Some(Place { nth, of }) = found {
+        // Past the most that's counted the figure says so, as his
+        // editor's line does.
+        let figure = |count: usize| match count {
+            count if count > MOST => format!("{MOST}+"),
+            count => count.to_string(),
+        };
+        let words = format!(" {} of {}", figure(nth), figure(of));
+        spans.push((words, Style::inked(theme.ink("text"))));
     }
     if given.steps < 1 && says.back > 0 {
         let lines = if says.back == 1 { "line" } else { "lines" };
-        // A square of nothing parts it from the mode before it.
-        let parted = if spans.is_empty() { "" } else { " " };
+        // A square of nothing parts it from the mode before it, and
+        // the line's separator from a place said before it.
+        let parted = match (found, spans.is_empty()) {
+            (Some(_), _) => separator(theme),
+            (None, true) => String::new(),
+            (None, false) => " ".to_owned(),
+        };
         spans.push((format!("{parted}{} {lines} back", says.back), muted));
     }
     spans
@@ -223,7 +256,7 @@ fn right(says: &Says, theme: &Theme, given: Given) -> Vec<Span> {
         };
         return vec![(one_line(&parts.join(&separator)).into_owned(), muted)];
     }
-    if let Mode::Command(_) = says.mode {
+    if let Mode::Command(_) | Mode::Search { .. } = says.mode {
         return Vec::new();
     }
     let Some((needs, stuck)) = says.wanting else {
@@ -345,7 +378,8 @@ pub fn draw(frame: &mut Frame, row: u16, says: &Says, theme: &Theme) -> Option<u
         let rest = room.saturating_sub(column - INSET);
         column += frame.write(column, row, words, grounded(*style), rest);
     }
-    let caret = matches!(says.mode, Mode::Command(_)).then_some(column);
+    let typed = matches!(says.mode, Mode::Command(_) | Mode::Search { .. });
+    let caret = typed.then_some(column);
     let wide = u16::try_from(spans_width(&right)).unwrap_or(u16::MAX);
     // The right side keeps to the right edge, and never starts before
     // the left's end, whatever was fitted.
@@ -396,6 +430,7 @@ mod tests {
             standing,
             leaves: Some("Shift+Esc"),
             back: 0,
+            found: None,
             wanting: Some((7, 2)),
             place: None,
             onward: Some(("Alt+n", "next")),
@@ -679,6 +714,49 @@ mod tests {
         let caret = draw(&mut frame, 0, &says, &theme());
         assert_eq!(frame.row_text(0), " CMD :qu");
         assert_eq!(caret, Some(8), "the caret isn't after what's typed");
+    }
+
+    #[test]
+    fn a_search_being_typed_takes_the_line_by_the_way_it_goes() {
+        for (back, line) in [(false, " CMD /two"), (true, " CMD ?two")] {
+            let says = Says {
+                mode: Mode::Search { typed: "two", back },
+                found: Some(Place { nth: 2, of: 17 }),
+                back: 40,
+                ..shown(Standing::Quiet)
+            };
+            let mut frame = Frame::new(40, 1);
+            let caret = draw(&mut frame, 0, &says, &theme());
+            assert_eq!(frame.row_text(0), line);
+            assert_eq!(caret, Some(9), "the caret isn't after what's typed");
+        }
+    }
+
+    #[test]
+    fn normal_says_which_match_the_cursor_is_on_as_his_editor_s_line_does() {
+        let says = Says {
+            found: Some(Place { nth: 2, of: 17 }),
+            ..standing_on(Standing::Quiet)
+        };
+        assert_eq!(parted(&at(60, &says)).0, "NOR 2 of 17");
+        // How far back follows it, parted as the line parts things.
+        let back = Says { back: 40, ..says };
+        assert_eq!(parted(&at(60, &back)).0, "NOR 2 of 17 \u{b7} 40 lines back");
+        // Past the most that's counted it says so, and no figure.
+        let many = Says {
+            found: Some(Place {
+                nth: 3,
+                of: MOST + 1,
+            }),
+            ..says
+        };
+        assert_eq!(parted(&at(60, &many)).0, "NOR 3 of 999+");
+        // Only Normal says it: the finder's line is over another list.
+        let under = Says {
+            mode: Mode::Finder,
+            ..says
+        };
+        assert_eq!(at(60, &under).find(" of "), None);
     }
 
     #[test]

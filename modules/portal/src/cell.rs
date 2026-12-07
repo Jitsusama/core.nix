@@ -16,13 +16,13 @@
 
 use std::collections::HashMap;
 use std::io;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use alacritty_terminal::event::{Event, EventListener, WindowSize};
 use alacritty_terminal::event_loop::{EventLoop, EventLoopSender, Msg};
 use alacritty_terminal::grid::{Dimensions, Scroll};
-use alacritty_terminal::index::{Column, Line, Point};
+use alacritty_terminal::index::{Boundary, Column, Line, Point};
 use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::color::Colors;
@@ -33,8 +33,9 @@ use alacritty_terminal::vte::ansi::{Color as Said, CursorShape, NamedColor, Rgb}
 use crossterm::style::Color;
 
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
-use crate::modes::{Motion, Move};
+use crate::modes::{Motion, Move, Seek};
 use crate::pty::Patient;
+use crate::seek::{Found, Place, Seeking};
 use crate::words::{self, Word};
 
 /// The lines a cell's screen keeps once they've scrolled off its top.
@@ -79,6 +80,14 @@ impl Dimensions for Size {
 #[derive(Clone)]
 pub struct Listener(Arc<dyn Fn(Event) + Send + Sync>);
 
+/// How what a search found is drawn: every match, and the one the
+/// window's own cursor stands on.
+#[derive(Clone, Copy, Debug)]
+pub struct Lit {
+    pub found: Style,
+    pub current: Style,
+}
+
 impl EventListener for Listener {
     fn send_event(&self, event: Event) {
         (self.0)(event);
@@ -95,6 +104,8 @@ pub struct Joined {
     /// became the window's: until one has, it goes where the cell's
     /// own goes.
     moved: AtomicBool,
+    /// The search of this screen: its pattern, and what's lit of it.
+    seeking: Mutex<Seeking>,
 }
 
 impl Joined {
@@ -142,6 +153,7 @@ impl Joined {
             told,
             size,
             moved: AtomicBool::new(false),
+            seeking: Mutex::new(Seeking::default()),
         })
     }
 
@@ -259,6 +271,89 @@ impl Joined {
         }
     }
 
+    /// The screen's search as it stands, whatever became of the last
+    /// to hold it: a search holds nothing half done between its steps.
+    fn seeking(&self) -> MutexGuard<'_, Seeking> {
+        self.seeking.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Searches the screen and all that scrolled off it as Vim's `/`,
+    /// `?`, `n` and `N` search a buffer, the window's own cursor going
+    /// to what's found and the view with it, and says how a search
+    /// that was to go somewhere came out.
+    pub fn seek(&self, seek: &Seek) -> Option<Found> {
+        let mut screen = self.screen.lock();
+        seat(&mut screen);
+        let mut seeking = self.seeking();
+        if *seek != Seek::Unlights {
+            self.moved.store(true, Ordering::Relaxed);
+        }
+        match seek {
+            Seek::Tries { said, back } => seeking.tries(&mut screen, said, *back),
+            Seek::Drops => seeking.drops(&mut screen),
+            Seek::Unlights => seeking.unlights(),
+            Seek::Keeps { said, back } => return Some(seeking.keeps(&mut screen, said, *back)),
+            Seek::Again { turned, times } => {
+                return Some(seeking.again(&mut screen, *turned, *times));
+            }
+        }
+        None
+    }
+
+    /// Takes up the pattern another cell's screen was last searched
+    /// for, lit or not as it is there, as Vim's last search is the
+    /// editor's and no one buffer's.
+    pub fn seeks_as(&self, other: &Self) {
+        let carried = other.seeking().carried();
+        *self.seeking() = carried;
+    }
+
+    /// Where the match the window's own cursor stands on is among all
+    /// the search found, while it stands on one.
+    pub fn found(&self) -> Option<Place> {
+        let screen = self.screen.lock();
+        self.seeking().place(&screen)
+    }
+
+    /// Lights what the search found on the rows shown, over what
+    /// `draw` drew there: each square keeps its letter and its
+    /// underline, and takes the colours of a match.
+    pub fn light(&self, frame: &mut Frame, lit: &Lit) {
+        let screen = self.screen.lock();
+        let found = self.seeking().lights(&screen);
+        let back = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
+        let stands = screen.mode().contains(TermMode::VI);
+        let cursor = screen.vi_mode_cursor.point;
+        for matched in found {
+            let on_it = stands && matched.contains(&cursor);
+            let style = if on_it { lit.current } else { lit.found };
+            let mut point = *matched.start();
+            loop {
+                if let Some((column, row)) = self.shown_at(point, back) {
+                    let mut square = frame.get(column, row).clone();
+                    square.style = Style {
+                        under: square.style.under,
+                        under_ink: square.style.under_ink,
+                        ..style
+                    };
+                    frame.set(column, row, square);
+                }
+                if point >= *matched.end() {
+                    break;
+                }
+                point = point.add(&*screen, Boundary::None, 1);
+            }
+        }
+    }
+
+    /// Where a square of the screen is in the window, the view `back`
+    /// lines up what scrolled off; nowhere, for one out of view.
+    fn shown_at(&self, point: Point, back: i32) -> Option<(u16, u16)> {
+        let row = u16::try_from(point.line.0.saturating_add(back)).ok()?;
+        let column = u16::try_from(point.column.0).ok()?;
+        (row < self.size.rows && column < self.size.columns).then_some((column, row))
+    }
+
     /// How many lines back what's shown is scrolled.
     pub fn back(&self) -> usize {
         self.screen.lock().grid().display_offset()
@@ -335,13 +430,8 @@ impl Joined {
         seat(&mut screen);
         let content = screen.renderable_content();
         let back = i32::try_from(content.display_offset).unwrap_or(i32::MAX);
-        let place = |line: i32, column: usize| {
-            let row = u16::try_from(line.saturating_add(back)).ok()?;
-            let column = u16::try_from(column).ok()?;
-            (row < self.size.rows && column < self.size.columns).then_some((column, row))
-        };
         for square in content.display_iter {
-            if let Some((column, row)) = place(square.point.line.0, square.point.column.0) {
+            if let Some((column, row)) = self.shown_at(square.point, back) {
                 frame.set(column, row, drawn(square.cell, content.colors));
             }
         }
@@ -355,8 +445,7 @@ impl Joined {
             CursorShape::Underline => Shape::Line,
             CursorShape::Beam => Shape::Bar,
         };
-        let point = content.cursor.point;
-        let (column, row) = place(point.line.0, point.column.0)?;
+        let (column, row) = self.shown_at(content.cursor.point, back)?;
         Some(Caret {
             column,
             row,
@@ -575,6 +664,7 @@ mod tests {
     use test_pace::Timed;
 
     use super::*;
+    use crate::seek::End;
 
     const SIZE: Size = Size {
         columns: 40,
@@ -1114,6 +1204,107 @@ mod tests {
         }
         // The folder is scratch: one left behind costs nothing.
         let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The colours a test lights matches in: two grounds the cell's
+    /// own words aren't drawn on.
+    fn lights() -> Lit {
+        Lit {
+            found: Style::inked(Color::Black).on(Color::DarkYellow),
+            current: Style::inked(Color::Black).on(Color::DarkRed),
+        }
+    }
+
+    /// Squares of the screen, each by its column and row.
+    type Squares = Vec<(u16, u16)>;
+
+    /// The squares lit as a match, and as the one the cursor is on.
+    fn lit(joined: &Joined) -> (Squares, Squares) {
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        joined.draw(&mut frame);
+        let lights = lights();
+        joined.light(&mut frame, &lights);
+        let squares = (0..SIZE.rows).flat_map(|row| (0..SIZE.columns).map(move |col| (col, row)));
+        let grounded = |ground: Color| {
+            squares
+                .clone()
+                .filter(|(column, row)| frame.get(*column, *row).style.ground == ground)
+                .collect()
+        };
+        (
+            grounded(lights.found.ground),
+            grounded(lights.current.ground),
+        )
+    }
+
+    #[test]
+    fn a_search_takes_the_cursor_match_by_match_and_lights_each_where_it_shows() {
+        let script = "printf 'one two\\ntwo \\033[4mone\\033[0m\\none end'; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        let kept = Seek::Keeps {
+            said: "one".to_owned(),
+            back: false,
+        };
+        // From the cell's own cursor, after the last, it goes round.
+        assert_eq!(joined.seek(&kept), Some(Found::At(Some(End::Bottom))));
+        assert_eq!(stood(&joined), ((0, 0), "one two".into()));
+        assert_eq!(joined.found(), Some(Place { nth: 1, of: 3 }));
+        let (found, current) = lit(&joined);
+        assert_eq!(current, [(0, 0), (1, 0), (2, 0)]);
+        assert_eq!(found, [(4, 1), (5, 1), (6, 1), (0, 2), (1, 2), (2, 2)]);
+        // A square lit keeps the line the cell drew under it.
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        joined.draw(&mut frame);
+        joined.light(&mut frame, &lights());
+        assert_eq!(frame.get(4, 1).style.under, Under::Single);
+        let again = |turned: bool| Seek::Again { turned, times: 1 };
+        assert_eq!(joined.seek(&again(false)), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (4, 1));
+        assert_eq!(joined.found(), Some(Place { nth: 2, of: 3 }));
+        assert_eq!(lit(&joined).1, [(4, 1), (5, 1), (6, 1)]);
+        assert_eq!(joined.seek(&again(true)), Some(Found::At(None)));
+        assert_eq!(stood(&joined).0, (0, 0));
+        // Off the match no place is said, and the matches stay lit
+        // until they're put out.
+        joined.go(Motion::Down, 1);
+        assert_eq!(joined.found(), None);
+        assert_eq!(lit(&joined).0.len(), 9);
+        assert_eq!(joined.seek(&Seek::Unlights), None);
+        assert_eq!(lit(&joined), (vec![], vec![]));
+    }
+
+    #[test]
+    fn a_search_being_typed_shows_its_match_and_gives_the_cursor_back_when_dropped() {
+        let (joined, _, _) = shown("printf 'one two\\ntwo one\\none end'; sleep 30", "end");
+        joined.stand(true);
+        let from = stood(&joined).0;
+        let tries = |said: &str| Seek::Tries {
+            said: said.to_owned(),
+            back: true,
+        };
+        assert_eq!(joined.seek(&tries("t")), None);
+        assert_eq!(stood(&joined).0, (0, 1), "it isn't on the match before");
+        assert_eq!(joined.seek(&tries("tw")), None);
+        assert_eq!(lit(&joined), (vec![(4, 0), (5, 0)], vec![(0, 1), (1, 1)]));
+        assert_eq!(joined.seek(&Seek::Drops), None);
+        assert_eq!(stood(&joined).0, from, "dropped, the cursor stayed");
+        assert_eq!(lit(&joined), (vec![], vec![]));
+        // Another cell's screen takes the search up as it was left.
+        joined.seek(&Seek::Keeps {
+            said: "two".to_owned(),
+            back: true,
+        });
+        let (other, _, _) = shown("printf 'two'; sleep 30", "two");
+        other.stand(true);
+        other.seeks_as(&joined);
+        assert_eq!(lit(&other).0.len() + lit(&other).1.len(), 3);
+        let on = Seek::Again {
+            turned: false,
+            times: 1,
+        };
+        assert_eq!(other.seek(&on), Some(Found::At(None)));
+        assert_eq!(stood(&other).0, (0, 0));
     }
 
     #[test]

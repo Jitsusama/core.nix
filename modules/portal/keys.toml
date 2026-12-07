@@ -102,7 +102,7 @@ group = "cells"
 
 [[key]]
 chord = "Escape"
-does = "Cancel a waiting key, a cell being opened, the finder or the command line"
+does = "Cancel a waiting key, a cell being opened, the finder, a command or a search"
 act = "back"
 group = "cells"
 
@@ -245,6 +245,42 @@ does = "To the bottom, where the cell is now"
 act = "last"
 group = "scrolling"
 
+# The cell's screen and all that scrolled off it are searched as his
+# editor searches a buffer: each match shows as the pattern is typed,
+# case counts only once a capital is typed, and a search that passes
+# an end goes round to the other. The pattern is a regular expression
+# as Rust writes one, which a word, a path or a figure is in Vim too.
+
+[[key]]
+chord = "/"
+does = "Search on from the cursor"
+act = "search-forward"
+group = "searching"
+
+[[key]]
+chord = "?"
+does = "Search back from the cursor"
+act = "search-backward"
+group = "searching"
+
+[[key]]
+chord = "Return"
+does = "Go to the match shown and keep the pattern"
+when = "on the search line"
+group = "searching"
+
+[[key]]
+chord = "n"
+does = "To the next match, the way it was searched"
+act = "next"
+group = "searching"
+
+[[key]]
+chord = "N"
+does = "To the next match, the other way"
+act = "previous"
+group = "searching"
+
 # The finder's keys are the ones his own finder takes: Ctrl+J and Ctrl+K
 # move the choice there too, which the key language has no act for.
 
@@ -297,7 +333,7 @@ group = "finder"
 
 [[key]]
 chord = ":"
-does = "Name a command: q closes the window"
+does = "Name a command: q closes the window, noh puts out what a search lit"
 act = "command-line"
 group = "commands"
 
@@ -310,35 +346,35 @@ group = "commands"
 
 [[key]]
 chord = "Backspace"
-does = "Delete a letter, or leave an empty command line"
-when = "in the finder or on the command line"
+does = "Delete a letter, or leave an empty command or search line"
+when = "in the finder, or on the command or search line"
 act = "delete-letter"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+H"
-does = "Delete a letter, or leave an empty command line"
-when = "in the finder or on the command line"
+does = "Delete a letter, or leave an empty command or search line"
+when = "in the finder, or on the command or search line"
 act = "delete-letter"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+W"
 does = "Delete the word before"
-when = "in the finder or on the command line"
+when = "in the finder, or on the command or search line"
 act = "delete-word"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+U"
 does = "Delete everything typed"
-when = "in the finder or on the command line"
+when = "in the finder, or on the command or search line"
 act = "delete-to-start"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+C"
 does = "Cancel the line"
-when = "in the finder or on the command line"
+when = "in the finder, or on the command or search line"
 act = "leave"
 group = "commands"
