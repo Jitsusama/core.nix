@@ -714,7 +714,7 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
   "nor one that fails saying what a commit it holds changed"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
-if [[ " \$* " == *" patch-id --stable "* ]]; then
+if [[ " \$* " == *" patch-id "* ]]; then
   echo "fatal: no patch can be read" >&2
   exit 128
 fi
@@ -1492,8 +1492,8 @@ printf '%s\n' a b c d e f a b c snag d e f > src/share/rows.rs
 git add src/share/rows.rs
 git commit -q -m "Take the first snag out" -m "This reverts commit ${twin}."
 drift=$(git rev-parse HEAD)
-its=$(git diff-tree -p "${rowed}" "${gap}" -- src/share | git patch-id --stable)
-copy=$(git diff-tree -p "${gapped}" "${twin}" -- src/share | git patch-id --stable)
+its=$(git diff-tree -p "${rowed}" "${gap}" -- src/share | git patch-id --verbatim)
+copy=$(git diff-tree -p "${gapped}" "${twin}" -- src/share | git patch-id --verbatim)
 if [[ ${its%% *} != "${copy%% *}" ]]; then
   echo "FAIL the copy of the cases below has the id git gives the break's patch" >&2
   failed=1
@@ -1561,6 +1561,55 @@ GIT_CONFIG_GLOBAL="${work}/signs" expect merges "${unten_tip}" "${words}" \
   "and on a seat that signs each commit by a key it hasn't"
 GIT_AUTHOR_NAME="" GIT_COMMITTER_NAME="" expect merges "${unten_tip}" "${words}" \
   "and on a seat with no name to commit by"
+# Nor is the driver git merges by the seat's to name: one that has
+# git merge every file as bytes, where a file both sides changed
+# clashes whatever its lines, changes nothing of it.
+printf '%s\n' '[merge]' '  default = binary' > "${work}/bytes"
+GIT_CONFIG_GLOBAL="${work}/bytes" expect merges "${unten_tip}" "${words}" \
+  "and on a seat that has git merge every file as bytes"
+# A slip taken back after a line two lines off changed counts,
+# whether that line's letters changed or only its spaces: git's id
+# of a patch is asked of the lines kept beside a change as they
+# stand. The merge of three alone would spare both, since a change
+# two lines off clashes with nothing; an id that left spaces out
+# would spare the second, and one of no kept lines the first.
+near_in=""
+near_un=""
+near_tip=""
+# A head on `gapped` that lays a slip under its rows, lays the rows
+# as `$2` on hold them with the slip under, takes the slip back by
+# git's own line and lands, `$1` saying what changed: main's taking
+# back of that landing is left in `near_un`, laid as `near_tip` on
+# the landing, `near_in`.
+slip_near() {
+  local slip meant
+  git checkout -q -B head "${gapped}"
+  echo "a slip" >> src/share/rows.rs
+  git add src/share/rows.rs
+  slip=$(commit "a slip, two lines after $1")
+  printf '%s\n' "${@:2}" "a slip" > src/share/rows.rs
+  git add src/share/rows.rs
+  git commit -q -m "$1"
+  git revert --no-edit "${slip}" > /dev/null
+  echo "and what was meant, after $1" >> src/share/exchange.rs
+  git add src/share/exchange.rs
+  meant=$(commit "what was meant, after $1")
+  near_in=$(lands "${gapped}" "${meant}")
+  near_un=$(taken_back "${near_in}" "${near_in}")
+  near_tip=$(laid "${near_in}" "${near_un}")
+  pass "${near_tip}"
+}
+slip_near "a line whose letters changed" a b c snag d e f a b c d E f
+expect refuses "${near_tip}" \
+  "${near_un:0:12} says it takes back ${near_in:0:12}, ${other} ${gapped:0:12}" \
+  "a slip taken back after the letters of a line two lines off changed counts"
+GIT_DIFF_OPTS=--unified=0 expect refuses "${near_tip}" \
+  "${near_un:0:12} says it takes back ${near_in:0:12}, ${other} ${gapped:0:12}" \
+  "and does where the shell has git keep no line beside a change"
+slip_near "a line whose spaces changed" a b c snag d e f a b c d "  e" f
+expect refuses "${near_tip}" \
+  "${near_un:0:12} says it takes back ${near_in:0:12}, ${other} ${gapped:0:12}" \
+  "and so does one taken back after only the spaces of that line changed"
 # Nor does the copy come out of the break's place once the line
 # after the copy has changed: a patch lays wherever its lines fit,
 # and the copy's fit only where the break lies, but the copy is
@@ -1573,7 +1622,7 @@ printf '%s\n' a b c d e f a b c snag D e f > src/share/rows.rs
 git add src/share/rows.rs
 git commit -q -m "Take the first snag out" -m "This reverts commit ${twin}."
 nigh=$(git rev-parse HEAD)
-copy=$(git diff-tree -p "${nigh}" "${nigh}^" -- src/share | git patch-id --stable)
+copy=$(git diff-tree -p "${nigh}" "${nigh}^" -- src/share | git patch-id --verbatim)
 if [[ ${its%% *} != "${copy%% *}" ]]; then
   echo "FAIL the taking out of the case below has the id git gives the break's patch" >&2
   failed=1
@@ -1750,10 +1799,11 @@ expect refuses "${settle_tip}" \
 GIT_DIFF_OPTS=--unified=0 expect refuses "${settle_tip}" \
   "${settle:0:12} says it takes back ${shuffled:0:12}, ${other} ${plinthed:0:12}" \
   "and does where the shell has git keep no lines beside a change"
-# The id git gives a patch leaves spaces out, so a slip taken back
-# after its spaces changed reads as its undoing by that id; but it
-# doesn't come out of the folder as the taking back's parent holds
-# it, so it counts.
+# The id git gives a patch where it isn't asked for the lines as
+# they stand leaves spaces out, so a slip taken back after its
+# spaces changed reads as its undoing by that id; but it doesn't
+# come out of the folder as the taking back's parent holds it, so
+# it counts.
 git checkout -q -B head "${plinthed}"
 echo "a slip" >> src/share/ledger.rs
 git add src/share/ledger.rs
