@@ -4,8 +4,10 @@
 //! Every bound on a wall time in this file is the time the fault it
 //! rules out would take, never what a quiet machine takes with a margin:
 //! a machine busy with other tests ran two seconds past such a margin.
-//! Where the fault is waiting on a stand-in watch, the watch's own count
-//! of what it did tells it, and no clock is read at all ([`lingering`]).
+//! Where the fault is waiting on a stand-in watch, the test reads how far
+//! the watch had got, by the watch's own count, and never how long the
+//! ask took ([`lingering`]): the watch's pace is a clock, but one the
+//! same busy machine slows along with the ask it is held against.
 //! Where it is waiting on the history's holder, ten seconds as the
 //! database has it, the test's history is made to wait far longer
 //! ([`HELD_WAITS`]): a machine with every core busy took 13.4 s over a
@@ -14,7 +16,7 @@
 use super::*;
 use crate::cli::help;
 use crate::cli::tests::{config_in, ran};
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -27,7 +29,10 @@ fn telling(dir: &Path, told: &Value) -> std::thread::JoinHandle<String> {
 }
 
 /// A watch on `dir`'s socket that answers its one connection's ask with
-/// `answer` as it's given, and what it was asked.
+/// `answer` as it's given, and what it was asked. One nothing asks
+/// within [`ASKED_WITHIN`] ends in a panic, which the test waiting on
+/// it fails by: a command that stopped asking the watch would else hang
+/// that test for good.
 fn telling_as(dir: &Path, answer: String) -> std::thread::JoinHandle<String> {
     use std::io::{BufRead, Write};
     let socket = config_in(dir).socket();
@@ -35,7 +40,9 @@ fn telling_as(dir: &Path, answer: String) -> std::thread::JoinHandle<String> {
     let _ = std::fs::remove_file(&socket);
     let listener = std::os::unix::net::UnixListener::bind(socket).expect("a socket to listen on");
     std::thread::spawn(move || {
-        let (mut stream, _) = listener.accept().expect("a connection");
+        // Stopped from the start: it looks for its ask two minutes.
+        let mut stream = connection(&listener, &AtomicBool::new(true))
+            .expect("an ask of the stand-in watch within two minutes");
         let mut asked = String::new();
         std::io::BufReader::new(&stream)
             .read_line(&mut asked)
@@ -60,41 +67,91 @@ const ANSWERED: Duration = Duration::from_secs(10);
 const HELD_WAITS: Duration = Duration::from_secs(120);
 
 /// How many tenths of a second a stand-in watch that lingers keeps its
-/// connection, unless it's stopped first: ten seconds, so an ask that
-/// waits on the watch to its close is told from one that gave up by the
-/// watch's count alone, whatever a busy machine makes of either's time.
+/// connection, unless it's stopped first: ten seconds at its quickest,
+/// so an ask that waits on the watch to its close is told from one that
+/// gave up by how far the watch had got, whatever a busy machine makes
+/// of either's time. One that writes nothing counts its own turns.
 const LINGERS: usize = 100;
 
-/// A stand-in watch that keeps its one connection open, and how often
-/// it has answered on it.
+/// A stand-in watch that keeps its one connection open, and how many
+/// turns it has taken on it.
 struct Lingering {
     times: Arc<AtomicUsize>,
     stop: Arc<AtomicBool>,
-    watch: std::thread::JoinHandle<()>,
+    watch: std::thread::JoinHandle<bool>,
 }
 
 impl Lingering {
-    /// How many times the watch had answered by now, of [`LINGERS`]: all
+    /// How many turns the watch had taken by now, of [`LINGERS`]: all
     /// of them only where the ask outlasted the watch, since the last is
-    /// counted before the close. The watch is stopped and waited on.
-    fn answered(self) -> usize {
+    /// counted before the close. None where nothing ever connected to
+    /// it, which a command that stopped asking the watch would leave.
+    /// The watch is stopped and waited on.
+    fn answered(self) -> Option<usize> {
         let times = self.times.load(Ordering::SeqCst);
         self.stop.store(true, Ordering::SeqCst);
-        self.watch.join().expect("the lingering watch");
-        times
+        let connected = self.watch.join().expect("the lingering watch");
+        connected.then_some(times)
+    }
+}
+
+/// How long a stand-in watch that's been stopped goes on looking for
+/// its connection, and how long one waits on a connection for its ask:
+/// the ask is made on a thread of its own, which a busy machine can
+/// keep from its turn past the command's giving up, and no load has
+/// come near two minutes. Only a command that never asks, or connects
+/// and never ends its ask, waits it out, and then fails its test.
+const ASKED_WITHIN: Duration = Duration::from_secs(120);
+
+/// The one connection made to `listener`, or none where none came
+/// within [`ASKED_WITHIN`] of its being stopped. A watch that waited in
+/// `accept` would hang a test whose command never asked, and one that
+/// read a connection with no bound would hang on an ask never ended, so
+/// a read of it gives up after as long.
+fn connection(listener: &UnixListener, stopped: &AtomicBool) -> Option<UnixStream> {
+    listener
+        .set_nonblocking(true)
+        .expect("a listener that doesn't wait");
+    let mut stopped_at = None;
+    loop {
+        match listener.accept() {
+            Ok((stream, _)) => {
+                // macOS hands the listener's not waiting on to the stream.
+                stream
+                    .set_nonblocking(false)
+                    .expect("a connection that waits");
+                stream
+                    .set_read_timeout(Some(ASKED_WITHIN))
+                    .expect("a read that gives up");
+                return Some(stream);
+            }
+            Err(empty) if empty.kind() == std::io::ErrorKind::WouldBlock => {
+                if stopped.load(Ordering::SeqCst) {
+                    let since = *stopped_at.get_or_insert_with(std::time::Instant::now);
+                    if since.elapsed() >= ASKED_WITHIN {
+                        return None;
+                    }
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            Err(other) => panic!("the stand-in watch couldn't take a connection: {other}"),
+        }
     }
 }
 
 /// A watch on `listener` that reads its one connection's ask and then
 /// writes `each` to it every tenth of a second, until it's stopped or
-/// has done so [`LINGERS`] times, and only then closes.
+/// has done so [`LINGERS`] times, and only then closes. Its thread
+/// ends with whether anything connected to it.
 fn lingering(listener: UnixListener, each: &'static [u8]) -> Lingering {
     use std::io::{BufRead, Write};
     let times = Arc::new(AtomicUsize::new(0));
     let stop = Arc::new(AtomicBool::new(false));
     let (counted, stopped) = (Arc::clone(&times), Arc::clone(&stop));
     let watch = std::thread::spawn(move || {
-        let (mut stream, _) = listener.accept().expect("a connection");
+        let Some(mut stream) = connection(&listener, &stopped) else {
+            return false;
+        };
         let mut asked = String::new();
         std::io::BufReader::new(&stream)
             .read_line(&mut asked)
@@ -107,6 +164,7 @@ fn lingering(listener: UnixListener, each: &'static [u8]) -> Lingering {
             counted.fetch_add(1, Ordering::SeqCst);
             std::thread::sleep(Duration::from_millis(100));
         }
+        true
     });
     Lingering { times, stop, watch }
 }
@@ -162,7 +220,10 @@ fn a_cut_is_laid_out_from_what_the_watch_summed() {
     // history is held so that a read of it would be cut off. The command
     // gives the watch half a second, which a stand-in's thread can miss
     // on a machine busy with other tests, so it's tried five times: a
-    // command that never lays the tally out is cut off at each.
+    // command that never lays the tally out is cut off at each, and one
+    // that is done laid it out, since a read of the held history can't
+    // be. A command that lays it out only one time in five passes too.
+    // That is the cost of the tries.
     let holder = holding(&config.history());
     let mut said = Vec::new();
     for _ in 0..5 {
@@ -223,8 +284,9 @@ fn a_tally_told_slowly_or_at_length_is_passed_over() {
     // An ask held for each read would end only with the watch, every
     // byte of it written and counted.
     assert!(
-        answered < LINGERS,
-        "a watch answering a byte at a time held the ask to its close, {took:?} on"
+        answered.is_some_and(|times| times < LINGERS),
+        "a watch answering a byte at a time was never asked, or held the ask to its close: \
+         {answered:?} of {LINGERS} turns, {took:?} on"
     );
     // Blanks before a tally are still JSON, so only the cap passes it by.
     let padded = format!("{}{}\n", " ".repeat(TOLD_AT_MOST), tally_at(now));
@@ -276,8 +338,9 @@ fn a_cut_from_a_pass_long_gone_is_read_again() {
     let (took, answered) = (began.elapsed(), silent.answered());
     assert!(told.is_none(), "a watch that said nothing was laid out");
     assert!(
-        answered < LINGERS,
-        "a watch that said nothing was waited on to its close, {took:?} on"
+        answered.is_some_and(|times| times < LINGERS),
+        "a watch that said nothing was never asked, or was waited on to its close: \
+         {answered:?} of {LINGERS} turns, {took:?} on"
     );
     // Through the command too, with a watch that takes no connection.
     std::fs::remove_file(config.socket()).expect("the silent watch's socket was left");
@@ -392,6 +455,14 @@ fn a_cut_of_a_history_held_is_cut_off_in_time() {
     let began = std::time::Instant::now();
     let report = ran(dir.path(), &["report", "today", "by", "budget"]);
     let took = began.elapsed();
+    // The wait is given by the history's path, so a command that read
+    // another would wait ten seconds on nothing and pass with the fault.
+    let read = Config::read(&dir.path().join("config.json")).expect("the command's config");
+    assert_eq!(
+        read.history(),
+        history,
+        "the command read another history than the one made to wait"
+    );
     assert_eq!(report.exit, Exit::TryAgain, "{}", report.stderr);
     assert!(
         report.stderr.contains("longer than 4 s"),

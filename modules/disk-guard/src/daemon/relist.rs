@@ -1,8 +1,10 @@
 //! Whether Nix's garbage is to be listed again, generations having
 //! expired or a batch having found its listing stale, and how soon.
 
-use super::{Guard, Rest};
+use super::{Guard, Rest, Why, ending};
 use crate::band::Band;
+use crate::host::Scan;
+use crate::pass::{End, RELISTING};
 
 /// How soon another listing is asked for: the soonest last, so `max`
 /// keeps the sooner of two asks.
@@ -42,7 +44,7 @@ const UNRESTED_IN_A_ROW: u8 = 2;
 /// disk's rest begins the row again: a pass that reaches, is stopped
 /// or is cut by its length, a healthy reading. A restart forgets the
 /// count too, though it keeps an emptied rest.
-pub(super) const UNCOUNTED_IN_A_ROW: u8 = 5;
+const UNCOUNTED_IN_A_ROW: u8 = 5;
 
 /// How many passes stand in a disk's row after one that followed the
 /// rest `before`: whether it `ran_out`, the system daemon heard, was
@@ -145,6 +147,17 @@ impl Relist {
     }
 }
 
+/// Whether a pass made for `why` is journalled and told as meeting a
+/// listing and not as running out: only a reach the row `spared`. Any
+/// other pass that ran out says so, as nothing looks again for it: a
+/// clear Joel asked for found what it found, and the system daemon's
+/// collect, though its asker is answered `relisting`, has no row to end
+/// that word, which its own status would say for as long as no pass
+/// followed.
+fn met_listing(why: Why, spared: bool) -> bool {
+    why == Why::Reach && spared
+}
+
 impl Guard {
     /// Has the store listed again once generations expired, and says
     /// when the listing under way, the last that may go unrested, holds
@@ -176,11 +189,68 @@ impl Guard {
     pub(super) fn relisting_on(&self, device: u64) -> bool {
         self.relisting() && self.store().is_some_and(|(_, store)| store == device)
     }
+
+    /// Whether a pass on `device` was told the store's garbage is listed
+    /// again, here or by the system daemon's word in `scan`.
+    pub(super) fn told_relisting(&self, device: u64, scan: &Scan) -> bool {
+        scan.relisting() || self.relisting_on(device)
+    }
+
+    /// Whether a pass on `device` that ended `end` ran out uncounted:
+    /// the system daemon was heard, the pass was told the store's
+    /// garbage is listed again, and fewer than `UNCOUNTED_IN_A_ROW` in
+    /// a row went so before it.
+    pub(super) fn spared(&self, device: u64, end: &End, scan: &Scan) -> bool {
+        let rest = self.watched.get(&device).and_then(|watched| watched.rest);
+        matches!(end, End::Exhausted)
+            && !scan.went_unheard()
+            && self.told_relisting(device, scan)
+            && rest.map_or(0, |rest| rest.row) < UNCOUNTED_IN_A_ROW
+    }
+
+    /// How a pass on `device`, made for `why`, that ended `end` is
+    /// journalled and told. A reach that ran out uncounted says the
+    /// store is listed again rather than that nothing is left: through
+    /// five such passes the status said the disk had cleared all it
+    /// may, and a nearly full disk's notice asked its owner to delete
+    /// something after each.
+    pub(super) fn ended(&self, device: u64, why: Why, end: &End, scan: &Scan) -> String {
+        if met_listing(why, self.spared(device, end, scan)) {
+            RELISTING.to_owned()
+        } else {
+            ending(end)
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Band, Relist, Rest, row_after};
+    use super::{Band, Relist, Rest, Why, met_listing, row_after};
+
+    #[test]
+    fn only_a_reach_the_row_spared_says_the_store_is_listed_again() {
+        // Why the pass was made and whether the row spared it. A garbage
+        // pass is the guard's own and a collect an asker's: neither word
+        // is a reach's.
+        let cases = [
+            (Why::Reach, true, true),
+            (Why::Reach, false, false),
+            (Why::Collect, true, false),
+            (Why::Garbage, true, false),
+            (Why::Clear, true, false),
+            (Why::Upkeep, true, false),
+            (Why::Producers, true, false),
+            (Why::Ended, true, false),
+        ];
+        for (why, spared, says) in cases {
+            assert_eq!(
+                met_listing(why, spared),
+                says,
+                "a {} pass that ran out was journalled under the wrong word",
+                why.word()
+            );
+        }
+    }
 
     #[test]
     fn a_row_counts_what_ran_out_once_begun_and_begins_again_out_of_a_rest_that_met_no_listing() {
@@ -217,6 +287,14 @@ mod tests {
             ),
             (rest(false, 2), false, true, false, 2, "one that waited"),
             (rest(false, 5), true, true, false, 5, "one past the five"),
+            (
+                rest(false, 2),
+                true,
+                false,
+                true,
+                2,
+                "one that emptied it mid-row",
+            ),
             (
                 rest(false, 5),
                 true,

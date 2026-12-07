@@ -1761,6 +1761,27 @@ fn ends(home: &Home) -> Vec<String> {
         .collect()
 }
 
+#[test]
+fn a_pass_that_ran_out_uncounted_says_the_store_is_listed_again_and_not_that_nothing_is_left() {
+    // Through the five passes a listing spares, the journal said each
+    // had ended `exhausted` and the status that the disk had cleared all
+    // it may, with nothing to say why it was looked at again a minute on.
+    let spared = Home::new();
+    let walk = ROW.map(|at| (at, RELISTING));
+    told_at(&spared, &walk[..5]);
+    let counted = Home::new();
+    told_at(&counted, &walk[..6]);
+    let says = |home: &Home| home.status()["filesystems"][0]["exhausted"].clone();
+    let mut expected = vec![RELISTING.to_owned(); 5];
+    expected.push("exhausted".into());
+    assert_eq!(
+        (ends(&counted), says(&spared), says(&counted)),
+        (expected, false.into(), true.into()),
+        "a pass that ran out uncounted was journalled or told as leaving nothing, or the \
+         sixth, which counts, wasn't"
+    );
+}
+
 /// Steps a user daemon's guard on `home`'s filling disk, nothing on it to
 /// clear, at each time, its system daemon's collect ending then as the
 /// word beside the time says, and returns after each step how many passes
@@ -6656,7 +6677,9 @@ fn a_guard_hears_through_failed_reads_that_pass_before_five() {
     ];
     let started = wall();
     let listening = listening(&READS);
-    within(20, || listening.read.load(Ordering::SeqCst) >= READS.len());
+    // Eight failed reads pause a second each; the rest of the wait is
+    // for a loaded builder, where twenty seconds saw seven reads.
+    within(120, || listening.read.load(Ordering::SeqCst) >= READS.len());
     assert!(
         listening.read.load(Ordering::SeqCst) >= READS.len(),
         "the listener stopped reading after {} reads, though none failed five in a row",
@@ -6679,7 +6702,9 @@ fn a_guard_hears_through_failed_reads_that_pass_before_five() {
 fn ends_deaf(reads: &'static [Read]) -> usize {
     let mut listening = listening(reads);
     let tries = u64::from(disk_guard::daemon::LISTEN_TRIES);
-    within(tries + 3, || listening.guard.hears().is_empty());
+    // A failed read pauses a second; the rest of the wait is for a
+    // loaded builder, where three seconds over fell short.
+    within(tries + 60, || listening.guard.hears().is_empty());
     let hears = listening.guard.hears();
     assert!(
         hears.is_empty(),

@@ -27,13 +27,17 @@
 //!   own. A pass sent to a lent builder, or brought from another
 //!   machine, left what it built there, so each check named would be
 //!   built here from nothing, beside the person's work.
-//! - a run of changed-checks that `ready` started itself at the head
-//!   goes on, ended without passing, or can't be asked after. A full
-//!   run speaks for its head, and nothing narrower is weighed over it.
-//! - `needs` wasn't heard, or named a VM test for a head behind main.
-//!   A VM test passes only at the head merged, and none is built here.
-//!   A head that holds main is the head merged, so `ready` asks for
-//!   each one's pass there, as of any head (`own.rs`), and what the
+//! - a gate goes in the tree asked from, or a run of changed-checks
+//!   that `ready` started itself at the head, from any tree, goes on,
+//!   didn't pass or can't be asked after. A full run speaks for its
+//!   head, and nothing narrower is weighed over it.
+//! - `needs` wasn't heard, or named a VM test for a head behind main
+//!   that the merge builds otherwise than the head does, or that nix
+//!   didn't speak for. A VM test passes only as what is merged builds
+//!   it, and none is built here. One the merge builds as the very
+//!   derivation the head does carries its pass (`carried.rs`), and a
+//!   head that holds main is the head merged: `ready` asks for each
+//!   one's pass at the head, as of any head (`own.rs`), and what the
 //!   earlier pass named is built all the same.
 //! - main moved a crate's manifest or lock since the pass. That is how
 //!   a crate comes to read another, and a check of one that newly
@@ -61,7 +65,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::Value;
 
-use crate::gated::Heard;
+use crate::gated::{Heard, Named};
 use crate::state::short;
 
 /// How many of the files main moved are named in what `ready` says.
@@ -159,13 +163,35 @@ pub fn named(record: &str, on_main: &dyn Fn(&str) -> bool) -> Result<Vec<String>
 /// asks for speaks for, of a change whose `needs` was `heard` so: any
 /// at all where it wasn't heard or its line keeps no names this
 /// program can hold, and one it named where the head is `behind` main,
-/// whose pass there saw none of main's moves. A head that holds main
-/// is what lands, and `ready` asks for each one's pass at it
-/// (`own.rs`).
-pub fn owes_vm(heard: Option<&Heard>, behind: bool) -> bool {
-    heard
-        .and_then(|heard| heard.named.as_ref())
-        .is_none_or(|named| behind && (!named.whole.is_empty() || !named.subtests.is_empty()))
+/// whose pass there saw none of main's moves, unless each is `carried`:
+/// built at the merge as the head builds it (`carried.rs`), which is
+/// asked only then. A head that holds main is what lands, and `ready`
+/// asks for each one's pass at the head either way (`own.rs`).
+pub fn owes_vm(heard: Option<&Heard>, behind: bool, carried: &dyn Fn(&Named) -> bool) -> bool {
+    let named = heard.and_then(|heard| heard.named.as_ref());
+    named.is_none_or(|named| {
+        let any = !named.whole.is_empty() || !named.subtests.is_empty();
+        behind && any && !carried(named)
+    })
+}
+
+/// Whether the pass at `commit` of each VM test `named` carries to what
+/// it lands on `main` as, saying which way it went.
+fn carries(commit: &str, main: &str, named: &Named) -> bool {
+    match super::carried::at_the_merge(commit, main, named) {
+        Ok(()) => {
+            eprintln!(
+                "merge-net: each VM test merge-net needs named is built at the merge as it \
+                 is at {}, so its pass there stands",
+                short(commit)
+            );
+            true
+        }
+        Err(why) => {
+            eprintln!("merge-net: {why}");
+            false
+        }
+    }
 }
 
 /// What `weighs` is asked of.
@@ -204,16 +230,18 @@ pub fn weighs(asked: &Asked) -> Result<Vec<String>, String> {
     }
     if asked.full_run {
         return Err(
-            "a run of changed-checks that merge-net started at this head goes on, ended \
-             without passing, or can't be asked after, and a full run speaks for its head"
+            "a gate goes in this tree, or a run of changed-checks that merge-net started \
+             at this head goes on, didn't pass or can't be asked after, and a full run \
+             speaks for its head"
                 .to_owned(),
         );
     }
     if asked.owes_vm {
         return Err(
-            "merge-net needs wasn't heard, or named a VM test for a head behind main, and \
-             a VM test passes only at the head merged: ready asks for each one's pass at a \
-             head that holds main"
+            "merge-net needs wasn't heard, or named a VM test for a head behind main that \
+             the merge builds otherwise than the head does, or that nix didn't speak for, \
+             and such a VM test passes only at the head merged: ready asks for each one's \
+             pass at a head that holds main"
                 .to_owned(),
         );
     }
@@ -307,17 +335,22 @@ pub fn weighs_here(asked: &Here) -> Result<Vec<String>, String> {
     let kept = super::record_of(checked);
     // Only what this machine kept: a record that doesn't read names nothing, as none kept does.
     let record = kept.and_then(|file| fs::read_to_string(file).ok());
+    let builds = super::merged::builds_here() && builds_itself();
+    // Asked of a head behind main too: one a run was started at falls
+    // behind as soon as main moves again, and what the run ended as
+    // still stands.
+    let full_run = crate::rerun::speaks(commit);
+    // Nix evaluates the VM tests twice to say it, so it is asked only
+    // where neither of those refuses the head whatever it says.
+    let carried = |named: &Named| builds && !full_run && carries(commit, main, named);
     weighs(&Asked {
         record: &record.unwrap_or_default(),
         moved: parted(here, checked, main, false).as_deref(),
         gone: parted(here, main, checked, true).as_deref(),
-        owes_vm: owes_vm(heard, behind),
-        builds: super::merged::builds_here() && builds_itself(),
+        owes_vm: owes_vm(heard, behind, &carried),
+        builds,
         shared,
-        // Asked of a head behind main too: one a run was started at falls
-        // behind as soon as main moves again, and what the run ended as
-        // still stands.
-        full_run: crate::rerun::speaks(commit),
+        full_run,
         on_main,
     })
 }
@@ -350,7 +383,6 @@ pub fn said(stands: &str, checked: &str, shared: &[String], named: usize) -> Str
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::gated::Named;
     use crate::ready::merged::tests::apart;
     use crate::tests::git_in;
 
@@ -655,36 +687,62 @@ mod tests {
             whole: files(whole),
             subtests: files(subtests),
         };
-        // What is owed behind main, and on it, where each named
-        // test's pass at the head is asked for.
+        // What is owed behind main where the merge builds a named test
+        // otherwise, behind main where each is carried, and on main,
+        // where each named test's pass at the head is asked for.
         let owed = [
-            ("never heard", None, (true, true)),
-            ("heard with no names kept", Some(heard(None)), (true, true)),
+            ("never heard", None, (true, true, true)),
+            (
+                "heard with no names kept",
+                Some(heard(None)),
+                (true, true, true),
+            ),
             (
                 "heard to name one whole",
                 Some(heard(Some(names(&["vm-a"], &[])))),
-                (true, false),
+                (true, false, false),
             ),
             (
                 "heard to name subtests",
                 Some(heard(Some(names(&[], &["vm-b"])))),
-                (true, false),
+                (true, false, false),
             ),
             (
                 "heard to name none",
                 Some(heard(Some(names(&[], &[])))),
-                (false, false),
+                (false, false, false),
             ),
         ];
         for (name, heard, owes) in owed {
+            // Nix is asked only of a head behind main, and of names.
+            let asked = std::cell::Cell::new(0);
+            let carried = |carried: bool| {
+                let asked = &asked;
+                move |named: &Named| {
+                    asked.set(asked.get() + 1);
+                    assert!(
+                        !named.whole.is_empty() || !named.subtests.is_empty(),
+                        "{name}: nix was asked of no VM test"
+                    );
+                    carried
+                }
+            };
+            let unasked = |_: &Named| panic!("{name}: nix was asked of a head on main");
             assert_eq!(
                 (
-                    owes_vm(heard.as_ref(), true),
-                    owes_vm(heard.as_ref(), false)
+                    owes_vm(heard.as_ref(), true, &carried(false)),
+                    owes_vm(heard.as_ref(), true, &carried(true)),
+                    owes_vm(heard.as_ref(), false, &unasked)
                 ),
                 owes,
-                "whether a VM test stands before the merge of a head behind main, and of one \
-                 on it, was misread for a needs {name}"
+                "whether a VM test stands before the merge of a head behind main, of one \
+                 whose tests the merge builds the same, and of one on main, was misread \
+                 for a needs {name}"
+            );
+            assert_eq!(
+                asked.get(),
+                if owes.0 == owes.1 { 0 } else { 2 },
+                "{name}: nix was asked where no VM test was named, or not asked where one was"
             );
         }
     }

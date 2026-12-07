@@ -7,13 +7,20 @@ use super::*;
 use crate::fan_out::copies::{self, table};
 use crate::fan_out::runs::{lines, record, unjudged_of};
 
-const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\tasked\tstate\t\
+pub(super) const HEADER: &str = "set\tfrom\ttag\tasker\tcores\tmemory\talone\tbundle\truns\tasked\tstate\t\
                       room\tsince\ttold\thop\tdone\twhy";
 
 /// An ask of `asker` for 8 cores and 16 of memory, named by `tag`,
 /// with `taken` (its `asked`) and `since` as the table holds them, in
 /// `state`, with the road's `why`.
-fn row(tag: &str, asker: &str, state: &str, taken: &str, since: &str, why: &str) -> String {
+pub(super) fn row(
+    tag: &str,
+    asker: &str,
+    state: &str,
+    taken: &str,
+    since: &str,
+    why: &str,
+) -> String {
     format!(
         "ask-000001-{tag}\t000001\t{tag}\t{asker}\t8\t16\t0\t0\t1\t{taken}\t{state}\t-\t\
          {since}\t0\t0\t0\t{why}"
@@ -21,11 +28,11 @@ fn row(tag: &str, asker: &str, state: &str, taken: &str, since: &str, why: &str)
 }
 
 /// An ask taken `ago` seconds before [`NOW`] and in `state` since.
-fn ask(tag: &str, asker: &str, state: &str, ago: i64, why: &str) -> String {
+pub(super) fn ask(tag: &str, asker: &str, state: &str, ago: i64, why: &str) -> String {
     row(tag, asker, state, &at(ago), &at(ago), why)
 }
 
-fn asked(asks: &[String]) -> Vec<copies::Row> {
+pub(super) fn asked(asks: &[String]) -> Vec<copies::Row> {
     table(&format!("{HEADER}\n{}\n", asks.join("\n")), "set").expect("the road's table reads")
 }
 

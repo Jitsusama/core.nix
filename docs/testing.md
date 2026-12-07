@@ -261,9 +261,10 @@ tests apart: one main's moves don't reach builds nothing, and nothing is
 taken in. A head whose pass went stale takes main in and is gated again
 instead, and is told why, where the machine
 doesn't build its own checks (`nix-offload/builds-itself`) or kept no
-pass of its own, where a run `ready` started at the head goes on or
-failed, where `needs` wasn't heard or named a VM test for a head
-behind main, where
+pass of its own, where a gate goes in the tree asked from or a run
+`ready` started at the head goes on or didn't pass, where `needs`
+wasn't heard or named a VM test for a head
+behind main that the merge builds otherwise than the head does, where
 main has moved a `Cargo.toml` or `Cargo.lock` since the pass, or a nix
 file among those that left it stale, where the
 change took a path away, which a file main moved may name, or where the
@@ -273,7 +274,10 @@ the crates the change shares with main, isn't built, and the net runs it
 after the merge, as it does for a head whose files main left alone. A
 head that holds main is asked
 for a pass there of each VM test `needs` named, as any head is, and what
-the earlier pass named is built all the same. It
+the earlier pass named is built all the same. So is a head behind main
+where nix gives each such test, at what the head lands as, the very
+derivation it has at the head: nothing main moved reaches it, so its pass
+at the head stands. It
 refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
 whose list of areas names for its files what main's does. The list is
 built into the program, so each `needs` keeps which list answered, and
