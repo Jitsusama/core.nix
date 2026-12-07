@@ -308,7 +308,7 @@ from the lock's commit and from what it last followed, and builds with the
 input overridden to it; an ask with main where it was builds again when a
 followed main moved. `update-to-main ask --at core=COMMIT` builds with that
 input at COMMIT, by its full id, instead of its main's head, so a machine
-can step back from a merge held until its revert lands and still take
+can step back from a merge held until its mend lands and still take
 everything before it. The commit must be on that main, signed, and past
 what the machine last followed, so the ask only ever chooses how far
 forward to go, and holds judge it as they judge a head. `--at
