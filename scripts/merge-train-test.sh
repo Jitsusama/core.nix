@@ -675,13 +675,13 @@ if [[ ${said} != *"${owed}"* || ${said} == *"build the checks there"* ]]; then
     "sends it to build the checks at the tip made again: ${said}" >&2
   failed=1
 fi
-cure="once they pass there, land ${shared} again: it lands where its pass of"
+cure="once they pass there, land ${shared} again: it lands where it was made,"
 if [[ ${said} != *"${cure}"* || ${said} == *"then make the train again"* ]]; then
   echo "FAIL and the train says nothing against the gate's cure, to land the" \
     "tip that passed again: ${said}" >&2
   failed=1
 fi
-if [[ ${said} != *"what the gate says above is what would"* ]]; then
+if [[ ${said} != *"would change that. Do what the gate says above."* ]]; then
   echo "FAIL and the train points at what the gate said: ${said}" >&2
   failed=1
 fi

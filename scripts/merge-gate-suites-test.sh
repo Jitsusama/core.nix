@@ -417,9 +417,10 @@ unkept "${share}" "${share_tip}" "${main}"
 pass "${share_tip}"
 remade "ends 1" "${share_tip}" "${again}" "${owed}, ${share:0:12}" \
   "a tip made again whose head lacks the tests carries no pass"
-cure="once they pass there, land ${share_tip} again: it lands where its pass of"
-cure+=" the checks is kept and no older than fifteen minutes by then. Where it"
-cure+=" isn't, make the train again, build the checks at its tip and land that."
+cure="once they pass there, land ${share_tip} again: it lands where it was made,"
+cure+=" and its pass of the checks last written, no more than fifteen minutes"
+cure+=" before. Where either is older by then, make the train again, build the"
+cure+=" checks at its tip and land that."
 remade "ends 1" "${share_tip}" "${again}" "${cure}" \
   "and is told to land the tip that passed again, and what to do where it is too old"
 said=$(bash "${gate}" --remade "${share_tip}" "${again}" 2>&1) || true
@@ -528,16 +529,18 @@ done
 git push -q -f origin "${main}:main"
 
 # A checkout cut short of its history can't say what main and a head
-# share, so the gate judges nothing in one, and says that no asking
-# again changes it.
+# share, so the gate judges nothing in one, and says that asked
+# again as it is the answer is the same: the train, which answers a
+# gate that judged nothing by naming the tip to land again, then
+# says nothing against it.
 git push -q origin "${other_tip}:refs/heads/tip"
-git clone -q --depth 1 "file://${work}/origin.git" "${work}/short" 2> /dev/null
+git clone -q --depth 1 "file://${work}/origin.git" "${work}/short"
 cd "${work}/short"
 pass "${other_tip}"
 expect "ends 4" "${other_tip}" "this checkout holds only part of the history" \
   "a checkout cut short of its history judges nothing"
-expect "ends 4" "${other_tip}" "No asking again changes that" \
-  "and says that no asking again changes it"
+expect "ends 4" "${other_tip}" "Asked again as it is, the gate says the same" \
+  "and says that asked again as it is the answer is the same"
 cd "${work}/tree"
 
 finish
