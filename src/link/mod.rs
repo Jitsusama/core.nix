@@ -8654,7 +8654,10 @@ impl<S: Store> End<S> {
         let (room, here) = (&self.other, &self.here);
         let quest = asked.arrives.quest;
         let taken_back = places.taken_back(room, quest).map_err(|error| {
-            format!("when {here} last took {quest} back from {room} can't be read: {error}")
+            format!(
+                "when {here} last took {quest} back from {room} can't be read: {error}; \
+                 `mycelium unshare {quest} --from {room}` on {here} writes it anew"
+            )
         })?;
         let Some(at) = taken_back else {
             return Ok((None, None));

@@ -3339,8 +3339,8 @@ mod tests {
         });
         let after = makers_line("2026-12-05T11:50:01Z");
         let lines = vec![
-            makers_line("2026-12-05T11:40:00Z"),
             makers_line("2026-12-05T11:50:00Z"),
+            makers_line("2026-12-05T11:40:00Z"),
             after.clone(),
             others.clone(),
             wrens.clone(),

@@ -205,12 +205,7 @@ impl Places {
     /// still once that long has passed.
     fn holds_gifts(&self) -> io::Result<fs::File> {
         use rustix::fs::FlockOperation::NonBlockingLockExclusive;
-        fs::create_dir_all(&self.state)?;
-        let at = self.state.join("given.lock");
-        let lock = match fs::File::open(&at) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => fs::File::create(&at)?,
-            opened => opened?,
-        };
+        let lock = self.gifts_lock()?;
         let until = Instant::now() + gifts_wait();
         loop {
             match rustix::fs::flock(&lock, NonBlockingLockExclusive) {
@@ -231,6 +226,36 @@ impl Places {
                 }
                 Err(error) => return Err(error.into()),
             }
+        }
+    }
+
+    /// The file this machine's gifts are held by a lock on
+    /// ([`Self::holds_gifts`]), made where there is none.
+    fn gifts_lock(&self) -> io::Result<fs::File> {
+        fs::create_dir_all(&self.state)?;
+        let at = self.state.join("given.lock");
+        match fs::File::open(&at) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => fs::File::create(&at),
+            opened => opened,
+        }
+    }
+
+    /// Holds this machine's gifts as [`Self::holds_gifts`] does where
+    /// no other holds them now, and waits for none: for a link's end,
+    /// which answers on the thread its node serves every link and
+    /// client on, so a command of a person's stopped as it held them
+    /// stops none of those. None where another holds them.
+    ///
+    /// # Errors
+    ///
+    /// When the lock can't be made or opened.
+    fn gifts_if_free(&self) -> io::Result<Option<fs::File>> {
+        use rustix::fs::FlockOperation::NonBlockingLockExclusive;
+        let lock = self.gifts_lock()?;
+        match rustix::fs::flock(&lock, NonBlockingLockExclusive) {
+            Ok(()) => Ok(Some(lock)),
+            Err(rustix::io::Errno::WOULDBLOCK) => Ok(None),
+            Err(error) => Err(error.into()),
         }
     }
 
@@ -300,12 +325,19 @@ impl Places {
     /// When `id` isn't a quest's id or `worker` can't be a machine's name,
     /// or its mark can't be taken away, or this machine's gifts can't
     /// be held ([`Self::holds_gifts`]); or when that time can't be
-    /// kept, its marks taken away all the same.
+    /// kept, its marks taken away all the same, which the error says
+    /// with what saying it again mends.
     pub fn take_back(&self, worker: &str, id: &str) -> io::Result<()> {
         let _gifts = self.holds_gifts()?;
         // The time first, so an arrival judged between it and the
         // marks' going is weighed against it already.
-        let kept = self.keep_taken_back(worker, id);
+        let kept = self.keep_taken_back(worker, id).map_err(|error| {
+            let unkept = format!(
+                "{id} is taken back from {worker}, but when can't be kept, so a carry told \
+                 before now may still bring it back here; say it again to keep it: {error}"
+            );
+            io::Error::new(error.kind(), unkept)
+        });
         self.take_back_held(worker, id).and(kept)
     }
 
@@ -315,12 +347,19 @@ impl Places {
     /// look finds it half written and saying it again writes it anew
     /// over one that doesn't read. Nothing is kept on a machine no
     /// other made, which starts no room's arrival and would keep a
-    /// file for each machine a quest was ever taken back from; one
-    /// whose maker can't be read keeps it. Names that can't be a
-    /// quest's and a machine's keep nothing, and are refused by what
-    /// takes the marks away.
+    /// file for each machine a quest was ever taken back from: one
+    /// with no record of its maker at all. A record that can't be
+    /// read, or is there and names no machine, is no word that none
+    /// made this one, so the time is kept. One taken back before a
+    /// machine first keeps which end made it keeps none all the same.
+    /// Names that can't be a quest's and a machine's keep nothing,
+    /// and are refused by what takes the marks away.
     fn keep_taken_back(&self, from: &str, id: &str) -> io::Result<()> {
-        if !is_quest(id) || !may_be_machine(from) || matches!(self.maker(), Ok(None)) {
+        let unmade = || {
+            let record = self.state.join(MADE_BY).try_exists();
+            matches!(self.maker(), Ok(None)) && matches!(record, Ok(false))
+        };
+        if !is_quest(id) || !may_be_machine(from) || unmade() {
             return Ok(());
         }
         let pair = self.carry_from(from, id);
@@ -429,20 +468,30 @@ impl Places {
     /// taking back holds them, and the mark is made only where that
     /// time is still the one judged against: a taking back that came
     /// between either stands before the look, and refuses, or waits
-    /// until the mark is made and then takes it away.
+    /// until the mark is made and then takes it away. The gifts are
+    /// taken only where they are free ([`Self::gifts_if_free`]): a
+    /// link's end asks this, and waits on no command of a person's.
     ///
     /// # Errors
     ///
-    /// As [`Self::take_for_a_carry`]; when this machine's gifts can't
-    /// be held ([`Self::holds_gifts`]) or that time can't be read; or
-    /// when the quest was taken back since it was judged.
+    /// As [`Self::take_for_a_carry`]; when another holds this
+    /// machine's gifts just now, or that time can't be read; or when
+    /// the quest was taken back since it was judged.
     pub fn take_for_a_carry_as_judged(
         &self,
         from: &str,
         id: &str,
         judged: Option<jiff::Timestamp>,
     ) -> io::Result<()> {
-        let _gifts = self.holds_gifts()?;
+        let Some(_gifts) = self.gifts_if_free()? else {
+            return Err(io::Error::new(
+                io::ErrorKind::WouldBlock,
+                format!(
+                    "this machine's gifts are held just now, so {id} is judged anew when \
+                     next asked"
+                ),
+            ));
+        };
         if self.taken_back(from, id)? != judged {
             return Err(io::Error::other(format!(
                 "{id} was taken back from {from} here after this was judged, so it is \
@@ -23423,6 +23472,92 @@ mod tests {
         assert!(
             marked(),
             "and one judged against that taking back is marked"
+        );
+    }
+
+    // The council on the second mend (000045), 7 December 2026: the
+    // mark waited up to five seconds for the gifts on the thread a node
+    // serves every link and client on, and no test failed with the
+    // lock taken away.
+    #[test]
+    fn a_carrys_mark_waits_for_no_gifts_another_holds() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        let marked = || places.takes_carry("tern", QUEST).expect("looked for");
+        let held = places
+            .holds_gifts()
+            .expect("held, as a person's word holds them");
+        let began = Instant::now();
+        let refused = places
+            .take_for_a_carry_as_judged("tern", QUEST, None)
+            .expect_err("the gifts are another's just now");
+        let waited = began.elapsed();
+        assert!(
+            refused
+                .to_string()
+                .contains("is judged anew when next asked"),
+            "it is refused, to be asked again: {refused}"
+        );
+        assert!(
+            waited < Duration::from_secs(1) && !marked(),
+            "at once, and with no mark made: {waited:?}"
+        );
+        drop(held);
+        places
+            .take_for_a_carry_as_judged("tern", QUEST, None)
+            .expect("marked once they are free");
+        assert!(marked(), "the mark is made holding them");
+    }
+
+    // The same council: a time that couldn't be kept failed the taking
+    // back with the system's bare word, though the quest was taken
+    // back and an older carry could then bring it back unseen.
+    #[test]
+    fn a_time_that_cant_be_kept_is_said_and_the_quest_taken_back_all_the_same() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        let pair = places.state.join("siblings/tern").join(QUEST);
+        fs::create_dir_all(pair.join("taken-back")).expect("a folder where the time goes");
+        let unkept = places
+            .take_back("tern", QUEST)
+            .expect_err("the time can't be put in place");
+        assert!(
+            unkept.to_string().contains("but when can't be kept"),
+            "it says what wasn't kept: {unkept}"
+        );
+        assert!(
+            !places.given("tern", QUEST),
+            "the quest is taken back all the same"
+        );
+        assert!(
+            places.taken_back("tern", QUEST).is_err(),
+            "and what stands where the time goes reads as no time, which refuses"
+        );
+        let beside: Vec<_> = fs::read_dir(&pair)
+            .expect("the pair's folder")
+            .flatten()
+            .map(|entry| entry.file_name())
+            .filter(|name| name != "taken-back")
+            .collect();
+        assert!(beside.is_empty(), "nothing is left aside: {beside:?}");
+    }
+
+    // The same council: a record of its maker that is there and names
+    // no machine read as no maker, so no time was kept, and a carry
+    // told before it was let once the record was mended.
+    #[test]
+    fn a_record_of_its_maker_that_names_no_machine_keeps_the_time_too() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "").expect("a record that names none");
+        places.take_back("tern", QUEST).expect("taken back");
+        assert!(
+            places
+                .taken_back("tern", QUEST)
+                .expect("it reads")
+                .is_some(),
+            "a record that names no machine is no word that none made this one"
         );
     }
 
