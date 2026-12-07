@@ -686,6 +686,13 @@ fn dm(row: &Value) -> String {
     })
 }
 
+// The file every test binary names, so one hand writes each stand-in.
+// It is named out here since a path inside `mod tests` would start in
+// a folder of that module's own, which this crate has none of.
+#[cfg(test)]
+#[path = "../tests/shell_written/mod.rs"]
+mod shell_written;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -837,21 +844,6 @@ mod tests {
         fs::remove_dir_all(&state).expect("the state folder goes");
     }
 
-    /// Writes `script` as the program `path` by a shell's hand, so this
-    /// process never holds it open to write: a test beside this one
-    /// that starts a program meanwhile would carry that hold into it
-    /// until it runs, and running the stand-in then fails as a file
-    /// busy, as it did on 6 and 7 December 2026.
-    fn stand_in(path: &Path, script: &str) {
-        let written = Command::new("/bin/sh")
-            .args(["-c", r#"printf %s "$1" > "$0" && chmod 755 "$0""#])
-            .arg(path)
-            .arg(script)
-            .status()
-            .expect("a shell runs");
-        assert!(written.success(), "a stand-in is written");
-    }
-
     #[test]
     fn a_look_writes_every_new_row_down_before_it_knocks_any() {
         let state =
@@ -866,7 +858,7 @@ mod tests {
             "#!/bin/sh\ncase $(cat {}) in *slack:C5:1.0*slack:C6:1.0*) exit 0 ;; esac\nexit 1\n",
             would.display()
         );
-        stand_in(&notify, &script);
+        shell_written::program(&notify, &script);
         let knocking = Knocking {
             notify: Some(&notify),
             busctl: None,
