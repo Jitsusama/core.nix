@@ -6,7 +6,9 @@
 
 use std::fmt::Write as _;
 
-use super::{Flag, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Verdict, WINDOW};
+use super::{
+    Flag, HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Verdict, VerdictHeld, WINDOW,
+};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
 
 /// The table's columns after the machine's name and how it stands, each
@@ -237,10 +239,13 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
 }
 
 /// Whether the machines that cost money and take work pack, as a
-/// person reads it: this minute's verdict with the figures it stands
-/// on, then what a follower's watch holds of it, since a verdict is of
-/// its minute alone; or, with no verdict, each machine that doesn't
-/// say its figures and what it lacks. None where none is weighed.
+/// person reads it: this minute's verdict with the reason and the
+/// figures the pack holds for it, then what a follower's watch holds
+/// of it, since a verdict is of its minute alone; or, with no verdict,
+/// each machine that doesn't say its figures and what it lacks. None
+/// where none is weighed. No reason is made up: one more wanted for
+/// neither reason the pack shows is said plainly, and figures it
+/// doesn't hold aren't said as none.
 fn packs(pack: &Pack) -> Option<String> {
     if pack.machines == 0 {
         return None;
@@ -272,11 +277,7 @@ fn packs(pack: &Pack) -> Option<String> {
         return Some(said);
     };
     let their = if alone { "its" } else { "their" };
-    let cores = pack.cores.unwrap_or(0);
-    let taken = pack.cores_taken.unwrap_or(0.0);
-    let overhead = pack.overhead_cores.unwrap_or(0);
-    let figures =
-        format!("{taken:.0} of {their} {cores} cores are taken, with {overhead} kept free");
+    let figures = figures_of(pack, their);
     let mut said = match verdict {
         Verdict::OneFewer => {
             let goes = pack.emptiest.as_ref().map_or_else(String::new, |one| {
@@ -291,23 +292,21 @@ fn packs(pack: &Pack) -> Option<String> {
                     one.sessions
                 )
             });
-            format!("this minute {those} fit on one fewer{goes}; {figures}")
+            format!("this minute {those} fit on one fewer{goes}{figures}")
         }
         Verdict::OneMore => {
             let want = if alone { "wants" } else { "want" };
-            let free = (f64::from(cores) - taken).max(0.0);
-            if free < f64::from(overhead) {
-                format!(
-                    "this minute {those} {want} one more, since {free:.0} of {their} {cores} \
-                     cores are free, fewer than the {overhead} kept free"
-                )
-            } else {
+            if let Some(short) = short_of(pack, their) {
+                format!("this minute {those} {want} one more, since {short}")
+            } else if pack.roomy == 0 {
                 let roomless = if alone {
                     "it has no room"
                 } else {
                     "none of them has room"
                 };
-                format!("this minute {those} {want} one more, since {roomless}; {figures}")
+                format!("this minute {those} {want} one more, since {roomless}{figures}")
+            } else {
+                format!("this minute {those} {want} one more{figures}")
             }
         }
         Verdict::AsIs => {
@@ -316,29 +315,84 @@ fn packs(pack: &Pack) -> Option<String> {
             } else {
                 "stay as they are"
             };
-            format!("this minute {those} {stay}; {figures}")
+            // With two or more, none is the one to go only where each
+            // is kept, which is why an idle realm stays as it is.
+            let each_kept = !alone && pack.emptiest.is_none() && pack.kept.len() >= pack.machines;
+            let kept = if each_kept {
+                ", each of them kept by its own word"
+            } else {
+                ""
+            };
+            format!("this minute {those} {stay}{kept}{figures}")
         }
     };
     if let Some(held) = &pack.held {
-        let _ = match (held.verdict, held.taken) {
-            (Some(_), _) => write!(
-                said,
-                "; held, said so in {} of the last {WINDOW} readings",
-                held.readings
-            ),
-            (None, Some(taken)) => write!(
-                said,
-                "; not held yet, this watch having taken {taken} of the {WINDOW} readings \
-                 it holds one fewer on"
-            ),
-            (None, None) => write!(
-                said,
-                "; not held, said so in {} of the last {WINDOW} readings",
-                held.readings
-            ),
-        };
+        said.push_str(&watched(held));
     }
     Some(said)
+}
+
+/// The figures a verdict stands on, as they follow it: the cores
+/// taken and kept free, and the share of the memory in use where the
+/// pack holds it, since memory too keeps machines as they are.
+/// Nothing where the pack doesn't hold the cores, never none of none.
+fn figures_of(pack: &Pack, their: &str) -> String {
+    let Some(((cores, taken), overhead)) =
+        (pack.cores.zip(pack.cores_taken)).zip(pack.overhead_cores)
+    else {
+        return String::new();
+    };
+    let mut figures =
+        format!("; {taken:.0} of {their} {cores} cores are taken, with {overhead} kept free");
+    let mebibytes = |bytes: u64| f64::from(u32::try_from(bytes >> 20).unwrap_or(u32::MAX));
+    let memory = (pack.memory.zip(pack.memory_used)).filter(|(memory, _)| mebibytes(*memory) > 0.0);
+    if let Some((memory, used)) = memory {
+        let share = mebibytes(used) / mebibytes(memory);
+        let _ = write!(
+            figures,
+            ", and {} of {their} memory is in use",
+            percent(Some(share))
+        );
+    }
+    figures
+}
+
+/// That fewer cores are free than are kept free, where the pack shows
+/// so: the free ones counted whole, a part of a core being none, so
+/// it never reads as many free as are kept.
+fn short_of(pack: &Pack, their: &str) -> Option<String> {
+    let ((cores, taken), overhead) = (pack.cores.zip(pack.cores_taken)).zip(pack.overhead_cores)?;
+    let free = (f64::from(cores) - taken).max(0.0);
+    (free < f64::from(overhead)).then(|| {
+        format!(
+            "{:.0} of {their} {cores} cores are free, fewer than the {overhead} kept free",
+            free.floor()
+        )
+    })
+}
+
+/// What a watch holds of the verdict, as it follows it. A verdict not
+/// held says why: said too seldom, with how often holds it, never as
+/// of ten readings a watch new to its run didn't take; or, said often
+/// enough, spared, which only one fewer is, by a reading that wanted
+/// one more or kept the machine to go.
+fn watched(held: &VerdictHeld) -> String {
+    let readings = held.readings;
+    match (held.verdict, held.taken) {
+        (Some(_), _) => format!("; held, said so in {readings} of the last {WINDOW} readings"),
+        (None, Some(taken)) => format!(
+            "; not held yet, this watch having taken {taken} of the {WINDOW} readings \
+             it holds one fewer on"
+        ),
+        (None, None) if readings >= HELD_FROM => format!(
+            "; not held though said so in {readings} of the last {WINDOW} readings, \
+             one of them having wanted one more or kept the machine to go"
+        ),
+        (None, None) => format!(
+            "; not held: said so in {readings} of its readings, \
+             and {HELD_FROM} of the last {WINDOW} hold it"
+        ),
+    }
 }
 
 /// A thing a machine weighed doesn't say, as a sentence names it.
