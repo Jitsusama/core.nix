@@ -9,7 +9,7 @@ use std::fmt::Write as _;
 use super::{
     Flag, HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Verdict, VerdictHeld, WINDOW,
 };
-use crate::node::demand::names_a_machine;
+use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
 
 /// The table's columns after the machine's name and how it stands, each
@@ -331,30 +331,36 @@ fn packs(pack: &Pack) -> Option<String> {
     Some(said)
 }
 
-/// The most characters said of a name that couldn't be a machine's:
-/// as many as a machine's own may have bytes.
-const MOST_NAMED: usize = 64;
-
 /// A machine's name as the pack's sentence says it: its own word
-/// where it could be a machine's and holds a letter or a digit, so it
-/// can't pass for the sentence's own marks; and otherwise quoted,
-/// with every quote and backslash in it escaped, so it never closes
-/// its own quotes, and cut to [`MOST_NAMED`] characters, saying so.
-/// It is judged as it was said, before it is cleaned: one that only
-/// cleans to a machine's name isn't that machine's.
+/// where it could be a machine's ([`names_a_machine`]) and holds a
+/// letter or a digit, so one of dots and dashes alone isn't read as
+/// the sentence's own marks. Any other is quoted as it was said,
+/// uncleaned, so its quotes show how it is odd: in plain ASCII, with
+/// a quote, a backslash and every character that isn't a printable
+/// ASCII one drawn as its escape, so nothing in it closes its quotes
+/// or looks as if it did. What is drawn between the quotes is cut at
+/// as many characters as a machine's name may have bytes
+/// ([`MOST_NAME_BYTES`]), never through an escape, saying so.
 fn named(machine: &str) -> String {
     let worded = machine.bytes().any(|byte| byte.is_ascii_alphanumeric());
     if worded && names_a_machine(machine) {
         return machine.to_owned();
     }
-    let cleaned = unmarked(machine);
-    let said: String = cleaned.chars().take(MOST_NAMED).collect();
-    let cut = if said.len() < cleaned.len() {
-        " (cut short)"
-    } else {
-        ""
-    };
-    format!("{said:?}{cut}")
+    let mut said = String::new();
+    let mut cut = "";
+    for one in machine.chars() {
+        let drawn = match one {
+            '\'' => one.to_string(),
+            _ if one.is_ascii() => one.escape_debug().to_string(),
+            _ => one.escape_unicode().to_string(),
+        };
+        if said.len() + drawn.len() > MOST_NAME_BYTES {
+            cut = " (cut short)";
+            break;
+        }
+        said.push_str(&drawn);
+    }
+    format!("\"{said}\"{cut}")
 }
 
 /// The figures a verdict stands on, as they follow it: the cores
@@ -411,17 +417,16 @@ fn short_of(pack: &Pack, their: &str) -> Option<String> {
 /// watch that hasn't taken, since its count began, the readings it
 /// holds one fewer on. A watch counts the reading in hand, so it
 /// counts none only of one whose time it couldn't tell, where its
-/// count begins again, which is said rather than a count of none.
+/// count begins again and it holds nothing, which is said rather
+/// than a count of none.
 fn watched(held: &VerdictHeld) -> String {
     let readings = held.readings;
-    if readings == 0 {
-        return "; not held: the watch couldn't tell when this was read, \
-                so it counts none and its count begins again"
-            .to_owned();
-    }
     let counts = format!("the watch counts {readings} of its last readings saying the same");
     match (held.verdict, held.taken) {
         (Some(_), _) => format!("; held: {counts}"),
+        (None, _) if readings == 0 => "; not held: the watch couldn't tell when this was read, \
+                                       so it counts none and its count begins again"
+            .to_owned(),
         (None, Some(taken)) => format!(
             "; not held yet: {counts}, and has taken {taken} of the {WINDOW} \
              it holds one fewer on since its count began"
