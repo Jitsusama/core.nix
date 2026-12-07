@@ -316,6 +316,9 @@ fn one_file_writes_every_stand_in_and_no_test_makes_a_program_runnable_itself() 
     let mut files = Vec::new();
     rust_files(&root.join("src"), &mut files);
     rust_files(&root.join("tests"), &mut files);
+    // A folder is read in no promised order, and the files named below
+    // are compared in theirs.
+    files.sort();
     // Spelled apart, so this file holds none of them.
     let by_a_shell = ["chmod", " 755"].concat();
     let by_the_test = [
@@ -344,11 +347,12 @@ fn one_file_writes_every_stand_in_and_no_test_makes_a_program_runnable_itself() 
         ["tests/shell_written/mod.rs"],
         "a stand-in is written by the one file that has a shell write it"
     );
-    // The pause's test shuts a notes folder to see a write refused; it
-    // makes nothing runnable.
+    // The pause's tests shut a notes folder to see a write refused, and
+    // a record's folder to see it can't be opened to sync; they make
+    // nothing runnable.
     assert_eq!(
         holding(&by_the_test),
-        ["tests/pause/held.rs"],
+        ["tests/pause/held.rs", "tests/pause/standing.rs"],
         "no test sets a file's mode itself, as one writing its own stand-in must"
     );
 }
