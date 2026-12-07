@@ -6489,8 +6489,12 @@ pieces asked for further, which the node keeps in memory as its links
 send each piece, so a command's own carry sees files land whole only.
 A file asked for again from its start, short of where it had got,
 crosses again, and each piece after is seen to move, twice at one
-length and no more: an end that asks a file from its start a third
-time moves nothing until it passes where the file had got. Those 5
+length since it last crossed whole and no more: an end that asks a
+file from its start a third time moves nothing until it passes where
+the file had got. It crossed whole once each piece up to its end was
+asked from no further than the one before ended, so its last piece
+asked alone, or no bytes at its end, gives neither of the two back.
+Those 5
 minutes begin again only while a start may still come up: once each
 start not seen to run has a pi that ended there, nothing that crosses
 is waited for, and the step fails when the minutes it has left run

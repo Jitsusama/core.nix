@@ -32,8 +32,13 @@ pub struct Crossing {
     /// When `asked` last grew or began again: a piece asked for again
     /// moves nothing, but the first of a file crossing again.
     pub at: Instant,
-    /// How often it began again at this length ([`AGAIN_AT_MOST`]).
+    /// How often it began again at this length since it last crossed
+    /// whole ([`AGAIN_AT_MOST`]).
     pub again: u8,
+    /// Whether a piece was asked past where the file had got since it
+    /// last began: what lies between never crossed, so its end
+    /// reached past that says nothing of the whole.
+    pub gap: bool,
 }
 
 /// How often a file as long as it was begins again from its start: a
@@ -43,7 +48,14 @@ pub struct Crossing {
 /// moves a quest at rest only so far: each file three times its own
 /// length at most. Our round on #1444 (2026-12-07, F19): with every
 /// such ask beginning it again, two asks in turn read as movement for
-/// as long as a carry waits at all.
+/// as long as a carry waits at all. A file that crossed whole, each
+/// piece asked from where the one before ended up to its end, is as
+/// one new, and may begin again as often: its bytes did cross, as a
+/// log written over at one length does each time it is carried. Our
+/// round on #1518 (2026-12-07, F2, F14, F19): the count came back
+/// only with a change of length, for as long as the node ran, so such
+/// a file's third crossing read as still from its first piece to its
+/// last and failed the carry waiting on it.
 const AGAIN_AT_MOST: u8 = 2;
 
 /// The most files kept at once, past any quest's files in flight on a
@@ -69,7 +81,11 @@ impl Kept {
     /// it read as still until it passed where it was, and a carry
     /// waiting on it saw nothing move. A piece from anywhere else
     /// asked twice moves nothing, and nor does its first once it has
-    /// begun again [`AGAIN_AT_MOST`] times at one length.
+    /// begun again [`AGAIN_AT_MOST`] times at one length since it last
+    /// crossed whole: its end reached with no piece asked past where
+    /// it had got since it began. One asked past there, its last piece
+    /// alone or no bytes at its end, moves it once and gives no count
+    /// back, or two asks in turn would read as movement without end.
     fn asked(
         &mut self,
         (machine, quest, file): (&str, &str, &str),
@@ -80,12 +96,20 @@ impl Kept {
         let asked = asked.min(len);
         if let Some(kept) = self.0.get_mut(&key) {
             let again = from == 0 && asked < kept.asked && kept.again < AGAIN_AT_MOST;
+            let further = asked > kept.asked;
             if kept.len != len {
                 kept.again = 0;
+                kept.gap = from > 0;
             } else if again {
                 kept.again += 1;
+                kept.gap = false;
+            } else if further {
+                kept.gap |= from > kept.asked;
+                if asked == len && !kept.gap {
+                    kept.again = 0;
+                }
             }
-            if kept.len != len || asked > kept.asked || again {
+            if kept.len != len || further || again {
                 kept.asked = asked;
                 kept.at = now;
             }
@@ -105,6 +129,7 @@ impl Kept {
             len,
             at: now,
             again: 0,
+            gap: from > 0,
         };
         self.0.insert(key, kept);
     }
@@ -238,7 +263,8 @@ mod tests {
                     asked: 196_608,
                     len: 1_000_000,
                     at: later,
-                    again: 0
+                    again: 0,
+                    gap: false,
                 }
             )],
             "the furthest it was asked, and when that grew"
