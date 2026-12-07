@@ -15417,6 +15417,55 @@ mod tests {
         assert_eq!(says.expect("looks"), 0, "and says nothing anew");
     }
 
+    // 7 December 2026: a room given quests to read ran its node at
+    // five cores. Each quest's ledger names the scratch folders the
+    // quest shares, and a reader is sent none of their files, so no
+    // such folder is on its disk: every look walked each all the
+    // same, holding the ledger, copying it whole and walking the
+    // record. A folder not there costs a look no ledger, and is
+    // walked, and its files said, at the look that finds it there.
+    #[test]
+    fn a_look_of_a_quest_naming_a_folder_not_there_copies_no_ledger() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        kestrel.write("README.md", "# Shared\n");
+        share(&kestrel, QUEST);
+        let mut held = kestrel.places.ledgers().hold(QUEST).expect("held");
+        held.ledger.scratch.insert("lab".to_owned());
+        held.keep().expect("kept");
+        drop(held);
+        let (mut near, mut far) = (kestrel.exchange(&skiff), skiff.exchange(&kestrel));
+        talk(&mut near, &mut far);
+        near.look().expect("looks");
+
+        let copied = super::super::ledger::copied_here;
+        let before = copied();
+        for _ in 0..3 {
+            let says = near.look().expect("looks");
+            assert!(says.is_empty(), "nothing is said anew: {says:?}");
+        }
+        assert_eq!(
+            copied(),
+            before,
+            "a look of a quest whose named folder isn't there holds no ledger to copy"
+        );
+
+        let lab = kestrel.places.scratch.join(QUEST).join("lab");
+        fs::create_dir_all(&lab).expect("made");
+        fs::write(lab.join("found.md"), "found\n").expect("written");
+        let says = near.look().expect("looks");
+        let said = says.iter().any(|say| match say {
+            Say::Holds { quest, files } => {
+                quest == QUEST && files.contains_key("scratch/lab/found.md")
+            }
+            _ => false,
+        });
+        assert!(
+            said,
+            "the look that finds the folder there says its file: {says:?}"
+        );
+    }
+
     #[test]
     fn a_quest_stopped_between_a_look_and_its_hold_is_not_kept_again() {
         let kestrel = Machine::new("kestrel");
