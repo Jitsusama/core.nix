@@ -19236,6 +19236,98 @@ mod tests {
         assert_eq!(near.untaken.said.len(), MOST_NAMED, "the most are kept");
     }
 
+    // Council 000098: every test spoke of one quest, so forgetting
+    // each quest when any is taken would pass them all, and a room
+    // given one quest to write and many to read would say the many
+    // again at every naming.
+    #[test]
+    fn a_quest_only_read_is_said_once_beside_one_written_and_named_with_it() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let written = made_up(7);
+        shared(&skiff, &written, "# Written\n");
+        skiff
+            .places
+            .give_to_write("tern", &written)
+            .expect("given to write");
+        let before = crate::lines::said().len();
+        for _ in 0..3 {
+            named_shared(&mut near, &[&written, QUEST]);
+            named_shared(&mut near, &[QUEST, &written]);
+        }
+        let read = said_since(before, "so it isn't taken");
+        assert_eq!(read.len(), 1, "the quest read is said once: {read:?}");
+        assert!(read[0].contains(QUEST), "and the one written never");
+    }
+
+    // Council 000098: nothing asked what is kept, only what is said;
+    // nor that past the most a quest already kept is still said when
+    // it is spoken of another way.
+    #[test]
+    fn what_is_kept_is_the_most_at_most_and_one_kept_is_said_each_way() {
+        let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        pushed(&mut near, &"x".repeat(100_000));
+        assert!(
+            near.untaken.said.is_empty(),
+            "an unshaped id is kept nowhere"
+        );
+        let before = crate::lines::said().len();
+        for at in 0..MOST_NAMED + 6 {
+            pushed(&mut near, &made_up(at));
+        }
+        assert_eq!(near.untaken.said.len(), MOST_NAMED, "the most are kept");
+        assert!(
+            near.untaken.said.keys().all(|id| is_quest(id)),
+            "each an id shaped as a quest's"
+        );
+        near.hear(Say::Holds {
+            quest: made_up(0),
+            files: BTreeMap::new(),
+        })
+        .expect("it hears what the worker holds");
+        let named = said_since(before, &format!("spoke of {}", made_up(0)));
+        assert_eq!(named.len(), 1, "one kept is said a new way: {named:?}");
+        near.hear(Say::Holds {
+            quest: made_up(MOST_NAMED + 1),
+            files: BTreeMap::new(),
+        })
+        .expect("it hears what the worker holds");
+        let unkept = said_since(before, &made_up(MOST_NAMED + 1));
+        assert!(
+            unkept.is_empty(),
+            "and one past the most no way: {unkept:?}"
+        );
+    }
+
+    // Council 000098: the one line a worker's own letters still reach
+    // had no test of its escaping, nor of its cut coming first.
+    #[test]
+    fn an_unshaped_id_is_said_cut_and_then_escaped() {
+        let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        pushed(&mut near, "a\nkestrel: ok\u{202e}");
+        let said = said_since(before, "shaped as no quest's id");
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(
+            said[0].contains("opening a\\nkestrel: ok\\u{202e},") && !said[0].contains('\n'),
+            "its words start no line of their own: {said:?}"
+        );
+
+        let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        pushed(&mut near, &"\n".repeat(70));
+        let said = said_since(before, "shaped as no quest's id");
+        assert_eq!(said.len(), 1, "{said:?}");
+        assert!(
+            said[0].contains(" 70 letters "),
+            "its length whole: {said:?}"
+        );
+        assert_eq!(
+            said[0].matches("\\n").count(),
+            UNSHAPED_SAID,
+            "cut to the most letters before any is escaped: {said:?}"
+        );
+    }
+
     /// The key of the file `name` of [`QUEST`]'s handover that skiff
     /// left there.
     fn handed(name: &str) -> String {
