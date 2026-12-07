@@ -890,6 +890,80 @@ mod tests {
         assert_eq!(kept(buried), Some(String::new()));
     }
 
+    // Our council on what a room lacks (2026-12-07): a room that says
+    // a session there would lack a thing refuses sessions and takes
+    // runs, and its row said neither: the why was cut before it said
+    // no run is kept off, and nothing told a reader of the row that
+    // runs still go there.
+    #[test]
+    fn a_room_that_lacks_a_thing_keeps_its_why_whole_and_says_it_takes_runs() {
+        use crate::declared::{Effect, Taint};
+        let lacking = |names: &[&str]| {
+            let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+            own.room.as_mut().expect("a room").lacks =
+                Some(names.iter().map(|&name| name.to_owned()).collect());
+            own
+        };
+        let row = |own: Machine| {
+            serde_json::to_value(of(&read(&[own], &[], now()), "tern")).expect("a row")
+        };
+        let said = row(lacking(&["delta"]));
+        assert_eq!(
+            (&said["refuses"], &said["refuses_by"], &said["takes_runs"]),
+            (
+                &json!(
+                    "its room says a session there would lack delta (tolerate \
+                     lacks-delta; no run is kept off)"
+                ),
+                &json!("lacks-delta"),
+                &json!(true)
+            ),
+            "the why is kept whole, and the row says runs still go there"
+        );
+        let longest: Vec<String> = (0..8).map(|at| format!("{at}{}", "x".repeat(23))).collect();
+        let longest: Vec<&str> = longest.iter().map(String::as_str).collect();
+        let said = row(lacking(&longest));
+        assert!(
+            said["refuses"]
+                .as_str()
+                .is_some_and(|why| why.ends_with("no run is kept off")),
+            "eight names of twenty-four letters are kept whole too: {said}"
+        );
+        // One that refuses for another reason too takes no run.
+        let taint = |key: &str| Taint {
+            key: key.to_owned(),
+            effect: Effect::Never,
+            why: "its keeper keeps work off it".to_owned(),
+        };
+        let mut held = lacking(&["delta"]);
+        held.declared.get_or_insert_with(Default::default).taints = vec![taint("key-held")];
+        let said = row(held);
+        assert_eq!(
+            (&said["refuses_by"], said.get("takes_runs")),
+            (&json!("key-held"), None),
+            "a refusal of another source keeps runs off, so the row says none go there"
+        );
+        // Nor one that declares a room's key itself, which is no
+        // room's word: what is set aside for a run is by its source.
+        let mut declares = machine("tern", 16, 64, 40, 4.6, 20);
+        declares
+            .declared
+            .get_or_insert_with(Default::default)
+            .taints = vec![taint("lacks-delta")];
+        let said = row(declares);
+        assert_eq!(
+            (&said["refuses_by"], said.get("takes_runs")),
+            (&json!("lacks-delta"), None),
+            "a taint declared under a room's key keeps runs off as any does"
+        );
+        assert!(
+            row(machine("tern", 16, 64, 40, 4.6, 20))
+                .get("takes_runs")
+                .is_none(),
+            "and a machine that refuses nothing says none of it"
+        );
+    }
+
     // Council 000120: a machine that refuses by the cordon's key takes
     // no new work at all, whatever else it says by the key, so saying
     // it merely kept off while another fits would understate it.

@@ -2009,6 +2009,23 @@ mod tests {
         assert!(weighed.get("refusing").is_none(), "{weighed}");
     }
 
+    // Our council on what a room lacks (2026-12-07): a room that says
+    // a session there would lack a thing takes runs still. The pack
+    // weighs where the sessions of a machine to go would land, and
+    // none lands there, so it is named apart as any that refuses: its
+    // free cores are no room for them.
+    #[test]
+    fn a_room_that_lacks_a_thing_is_named_apart_though_runs_still_go_there() {
+        let [osprey, mut skiff, tern] = packing_without("skiff");
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        let held = pack(&[osprey, skiff, tern]);
+        assert_eq!(held["refusing"], json!(["skiff"]));
+        assert_eq!(
+            (&held["machines"], &held["weighed"], &held["verdict"]),
+            (&json!(2), &json!(["osprey", "tern"]), &json!("as_is")),
+        );
+    }
+
     // Council 000126: with every machine that costs money refusing no
     // pack was said, so a line read the same as a realm's that pays
     // for none, and named no machine as refusing. It is said, of no

@@ -31,6 +31,7 @@ fn machine(name: &str, load: f64, busy: usize, per_core: f64) -> Load {
         cordoned: None,
         refuses: None,
         refuses_by: None,
+        takes_runs: false,
         room: false,
         busy,
         idle: 3,
@@ -1073,6 +1074,49 @@ fn machines_that_refuse_by_any_key_stand_as_refusing_and_share_a_sentence() {
     ] {
         assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
     }
+}
+
+// Our council on what a room lacks (2026-12-07): a room that says a
+// session there would lack a thing was said to take only work that
+// tolerates its key, though every run still goes there.
+#[test]
+fn a_room_that_lacks_a_thing_is_said_to_take_runs_and_refuse_sessions() {
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let why = "its room says a session there would lack delta (tolerate lacks-delta; no run \
+               is kept off)";
+    let lacking = |name: &str| {
+        let mut one = refusing_by(&cool(name, 0.4), "lacks-delta", why);
+        one.takes_runs = true;
+        one
+    };
+    let flags = vec![
+        Flag::HotWhileCool {
+            hot: "kestrel".to_owned(),
+            cool: "osprey".to_owned(),
+        },
+        Flag::Imbalanced,
+    ];
+    let shown = whole(vec![hot.clone(), lacking("osprey")], flags);
+    for sentence in [
+        "refuses: osprey takes runs, and of sessions only those that tolerate `lacks-delta`, \
+         since its room says a session there would lack delta (tolerate lacks-delta; no run \
+         is kept off)\n",
+        "hot while cool: kestrel is over while osprey has room, but osprey takes runs, and of \
+         sessions only those that tolerate `lacks-delta`\n",
+    ] {
+        assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
+    }
+    // Two that take runs are said together; beside one that declares
+    // the key and takes none, they are said as that one is.
+    let shown = whole(vec![lacking("osprey"), lacking("tern")], vec![]);
+    let both = "refuses: osprey and tern take runs, and of sessions only those that tolerate \
+                `lacks-delta`, since";
+    assert!(shown.contains(both), "{shown}");
+    let declares = refusing_by(&cool("wren", 0.4), "lacks-delta", "its keeper's word");
+    let shown = whole(vec![lacking("osprey"), declares], vec![]);
+    let mixed = "refuses: osprey and wren take only work that tolerates `lacks-delta`\n";
+    assert!(shown.contains(mixed), "{shown}");
 }
 
 // Council 000124: a key is a machine's own word, and between

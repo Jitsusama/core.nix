@@ -49014,6 +49014,57 @@ exec sleep 30 >/dev/null 2>&1
         said
     }
 
+    // Our council on what a room lacks (2026-12-07): a run is weighed
+    // minding nothing a room says a session there would lack, and what
+    // was kept of it was each machine as its room said it, so a replay,
+    // which decides as a start is decided, found the room refusing and
+    // counted the node's own answer stale. What is kept of a run is the
+    // machines as it was judged over them.
+    #[tokio::test]
+    async fn a_run_weighed_over_a_room_that_lacks_is_replayed_as_it_was_answered() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = made_for(dir.path(), &[("wren", made::PERSON)]);
+        let mut wren = saying_two_of_eight("wren");
+        wren.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        shared.store.put_machine(&wren).expect("kept");
+        let person = Admits::Asker(made::PERSON.to_owned());
+        let two = Need::Cores(std::num::NonZeroU32::new(2).expect("more than none"));
+        let on_wren = work(vec![Need::Machine("wren".to_owned()), two]);
+        let weighed = |counts: Counts| {
+            let (record, _) = shared.weigh(&on_wren, counts, (None, Screen::Ground, &person), &[]);
+            let placed = matches!(
+                record.decision.placement,
+                Placement::Placed { ref machine, .. } if machine == "wren"
+            );
+            let replayed =
+                crate::replay::replay(std::slice::from_ref(&record), &[], &record.decision.weights);
+            let lacks = (record.machines.iter())
+                .find(|one| one.name == "wren")
+                .and_then(|one| one.room.as_ref())
+                .and_then(|room| room.lacks.clone());
+            (
+                placed,
+                (replayed.starts + replayed.asks, replayed.stale),
+                lacks,
+            )
+        };
+        assert_eq!(
+            weighed(Counts::Run),
+            (true, (1, 0), None),
+            "a run goes to a room that lacks a token, and its answer replays as it was given"
+        );
+        assert_eq!(
+            weighed(Counts::Never),
+            (true, (1, 0), None),
+            "and so does an ask of where naming a run's needs"
+        );
+        assert_eq!(
+            weighed(Counts::Always),
+            (false, (0, 0), Some(vec!["delta".to_owned()])),
+            "a start is refused there, and kept with what its room said"
+        );
+    }
+
     // KP0L6A 10ff695c: a run placed is counted against its machine while
     // its room doesn't yet show it. Our council's round on the count: an
     // ask of where, a start and a preference the machine didn't meet
@@ -60335,6 +60386,129 @@ esac
         assert!(
             !dir.path().join("asked").exists() && dials.try_recv().is_err(),
             "its provider isn't asked, and nothing is dialled"
+        );
+    }
+
+    /// Osprey as it links once started again, its room saying a session
+    /// there would lack each of `lacks`; kept, and the node told its
+    /// machines moved.
+    fn osprey_links_lacking(skiff: &Shared<Memory>, lacks: &[&str]) {
+        let known = skiff.store.machines();
+        let mut osprey = (known.into_iter())
+            .find(|one| one.name == "osprey")
+            .expect("skiff knows osprey");
+        let now = jiff::Timestamp::now().to_string();
+        let mut room = placement::tests::machine("osprey", "linux", 32, &[])
+            .room
+            .expect("a room");
+        room.said_at.clone_from(&now);
+        room.lacks = Some(lacks.iter().map(|&name| name.to_owned()).collect());
+        osprey.room = Some(room);
+        osprey.state = Readiness::Ready;
+        osprey.stopped = None;
+        osprey.measured_at = now;
+        skiff.store.put_machine(&osprey).expect("osprey is kept");
+        skiff.said.machines.send_modify(|moved| *moved += 1);
+    }
+
+    // Our council on what a room lacks (2026-12-07): a room made or
+    // started again is handed its tokens from elsewhere, minutes after
+    // its node links, so the first word of its room is that a session
+    // there would lack them. The start it was started for was judged on
+    // that word the moment it linked and refused, with the room it had
+    // just paid to wake standing empty. It waits for the room to be
+    // fed, [`FED_WITHIN`] at most, and says so where it wasn't.
+    #[tokio::test]
+    async fn a_start_a_room_was_started_again_for_waits_for_it_to_be_fed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        let dialled = tokio::select! {
+            reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
+            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
+        };
+        assert!(
+            dialled.is_ok_and(|dialled| dialled.is_some()),
+            "once its provider started it, the node's loop is told to dial it"
+        );
+        osprey_links_lacking(&skiff, &["delta"]);
+        let waited = tokio::time::timeout(Duration::from_millis(500), &mut placed).await;
+        assert!(
+            waited.is_err(),
+            "the start waits for the room to be fed what a session there would lack: {waited:?}"
+        );
+        let refused = tokio::time::timeout(PATIENCE, &mut placed)
+            .await
+            .expect("it waits no longer than a room has to be fed")
+            .expect_err("a room never fed takes no start");
+        assert!(
+            refused.contains("osprey was started again, but doesn't take the work now")
+                && refused.contains("would lack delta")
+                && refused.contains(&format!(
+                    "its room was given {}s to be handed what it lacks",
+                    FED_WITHIN.as_secs()
+                )),
+            "the refusal says what the room lacks still, and how long it was given: {refused}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_start_a_room_was_started_again_for_goes_on_once_it_is_fed() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        let dialled = tokio::select! {
+            reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
+            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
+        };
+        assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
+        osprey_links_lacking(&skiff, &["delta", "github"]);
+        let waited = tokio::time::timeout(Duration::from_millis(300), &mut placed).await;
+        assert!(waited.is_err(), "it waits while the room lacks: {waited:?}");
+        // Fed one of the two, it lacks the other still.
+        osprey_links_lacking(&skiff, &["github"]);
+        let waited = tokio::time::timeout(Duration::from_millis(300), &mut placed).await;
+        assert!(waited.is_err(), "and while it lacks one: {waited:?}");
+        osprey_links_lacking(&skiff, &[]);
+        // No link reaches osprey here, so the start it is then asked
+        // fails; what matters is that it was placed there and asked.
+        let asked = tokio::time::timeout(Duration::from_millis(1500), &mut placed)
+            .await
+            .expect("fed, the start goes on at once, well inside what a room is given");
+        let said = asked.expect_err("no link reaches osprey in this test");
+        assert!(
+            !said.contains("lack") && !said.contains("doesn't take the work now"),
+            "it was placed on osprey and asked there, refused for nothing it lacks: {said}"
+        );
+    }
+
+    // A start that tolerates what the room lacks needs none of it, so
+    // it waits for nothing.
+    #[tokio::test]
+    async fn a_start_tolerating_what_a_room_lacks_waits_for_no_feeding() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut start = start_of_osprey(true);
+        start.work.tolerates.push("lacks-delta".to_owned());
+        let mut placed = std::pin::pin!(skiff.placed((start, at), None, Screen::Ground, false));
+        let dialled = tokio::select! {
+            reply = &mut placed => panic!("the start waits for osprey to link: {reply:?}"),
+            dialled = tokio::time::timeout(PATIENCE, dials.recv()) => dialled,
+        };
+        assert!(dialled.is_ok_and(|dialled| dialled.is_some()));
+        osprey_links_lacking(&skiff, &["delta"]);
+        let asked = tokio::time::timeout(Duration::from_millis(1500), &mut placed)
+            .await
+            .expect("a start that tolerates the lack is asked at once");
+        let said = asked.expect_err("no link reaches osprey in this test");
+        assert!(
+            !said.contains("lack") && !said.contains("doesn't take the work now"),
+            "it was placed on osprey and asked there: {said}"
         );
     }
 

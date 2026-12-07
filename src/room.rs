@@ -2372,55 +2372,128 @@ mod tests {
         );
     }
 
+    /// The lines this thread's log holds of what a room lacks.
+    fn lines_of_what_a_room_lacks() -> Vec<String> {
+        (crate::lines::said().into_iter())
+            .filter(|line| line.contains("what a room lacks"))
+            .collect()
+    }
+
+    /// How the log says what a room lacks was `said` and not read.
+    fn unread_as(said: &str) -> String {
+        format!(
+            "what a room lacks was {said}, which this build doesn't read, so none is said \
+             and the room takes work as one that says none of it"
+        )
+    }
+
     // Unread, a `lacks` lays no taint, so the room takes sessions as
     // one whose harness says none of it: a harness that wrote a list,
-    // or `tool_gateway`, would believe it had said so.
+    // or `tool_gateway`, would believe it had said so. Each way it is
+    // unread is told once and by its way alone, and the way says what
+    // was wrong: too many, one twice, one too long and one the node
+    // keeps are told apart from letters that aren't plain, so a
+    // harness's author isn't sent looking for punctuation.
     #[test]
     fn a_lacks_said_and_not_read_is_told_to_the_log_by_its_shape_alone() {
-        let lines = || -> Vec<String> {
-            (crate::lines::said().into_iter())
-                .filter(|line| line.contains("what a room lacks"))
-                .collect()
-        };
-        for written in [
-            r#""lacks":"tool_gateway""#,
-            r#""lacks":["delta"]"#,
-            r#""lacks":7"#,
-        ] {
-            assert_eq!(
-                room_with("lacks", written).and_then(|room| room.lacks),
-                None
-            );
-        }
-        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
-        let mut told = serde_json::to_value(&room).expect("a room says itself");
-        told["lacks"] = serde_json::json!(["delta", "Git Hub"]);
-        let heard: Room = serde_json::from_value(told).expect("a room still");
-        assert_eq!(heard.lacks, None);
-        let reads = "which this build doesn't read, so none is said and the room takes \
-                     work as one that says none of it";
-        assert_eq!(
-            lines(),
-            [
-                format!("what a room lacks was said as names that aren't plain, {reads}"),
-                format!("what a room lacks was said as a list, {reads}"),
-                format!("what a room lacks was said as a number, {reads}"),
-                format!(
-                    "what a room lacks was heard from another node as names that aren't \
-                     plain, {reads}"
-                ),
-            ],
-            "each way it is unread is said once, and never the words, which are a \
-             session's to write"
-        );
+        // What reads tells nothing, and neither does a record that
+        // says none: asked first, so a line they said wrongly could
+        // hide behind none already said.
         for fine in [r#""lacks":"""#, r#""lacks":"delta""#, r#""lacks":null"#] {
             let _ = room_with("lacks", fine);
         }
         let _ = said(&counting(KEPT_AT).to_string().into_bytes(), KEPT_AT + 30);
         assert_eq!(
-            lines().len(),
-            4,
+            lines_of_what_a_room_lacks(),
+            Vec::<String>::new(),
             "what reads, and a record that says none, tell nothing"
+        );
+        let long = format!(r#""lacks":"{}""#, "d".repeat(25));
+        let mut told = Vec::new();
+        for (written, how) in [
+            (r#""lacks":"tool_gateway""#, "names that aren't plain"),
+            (r#""lacks":["delta"]"#, "a list"),
+            (r#""lacks":7"#, "a number"),
+            (r#""lacks":"delta delta""#, "a name twice"),
+            (r#""lacks":"a b c d e f g h i""#, "more than eight names"),
+            (long.as_str(), "a name of more than twenty-four letters"),
+            (
+                r#""lacks":"github folder""#,
+                "a name kept for a key of the node's own",
+            ),
+            (
+                r#""lacks":"delta","lacks":"delta""#,
+                "a part that doesn't read",
+            ),
+        ] {
+            assert_eq!(
+                room_with("lacks", written).and_then(|room| room.lacks),
+                None
+            );
+            told.push(unread_as(&format!("said as {how}")));
+            assert_eq!(
+                lines_of_what_a_room_lacks(),
+                told,
+                "{written} is told as {how}, and never the words, which are a session's \
+                 to write"
+            );
+        }
+        // Each way is said once, whatever the words: the same again,
+        // and other words unread the same way, add no line.
+        for again in [
+            r#""lacks":"tool_gateway""#,
+            r#""lacks":"Git Hub""#,
+            r#""lacks":["github", "delta"]"#,
+        ] {
+            let _ = room_with("lacks", again);
+        }
+        assert_eq!(
+            lines_of_what_a_room_lacks(),
+            told,
+            "a way already told is told no more"
+        );
+    }
+
+    #[test]
+    fn a_lacks_heard_and_not_read_is_told_to_the_log_by_its_shape_alone() {
+        let room = said(&lacking("delta"), KEPT_AT + 30).expect("a room");
+        let hears = |lacks: serde_json::Value| {
+            let mut told = serde_json::to_value(&room).expect("a room says itself");
+            told["lacks"] = lacks;
+            let heard: Room = serde_json::from_value(told).expect("a room still");
+            heard.lacks
+        };
+        assert_eq!(hears(serde_json::Value::Null), None);
+        assert_eq!(hears(serde_json::json!(["delta"])), Some(names(&["delta"])));
+        assert_eq!(hears(serde_json::json!([])), Some(names(&[])));
+        assert_eq!(
+            lines_of_what_a_room_lacks(),
+            Vec::<String>::new(),
+            "a room heard to say none, and names that read, tell nothing"
+        );
+        let mut told = Vec::new();
+        for (heard, how) in [
+            (
+                serde_json::json!(["delta", "Git Hub"]),
+                "names that aren't plain",
+            ),
+            (serde_json::json!(7), "what is no list of names"),
+            (serde_json::json!(["delta", "delta"]), "a name twice"),
+        ] {
+            assert_eq!(hears(heard.clone()), None);
+            told.push(unread_as(&format!("heard from another node as {how}")));
+            assert_eq!(
+                lines_of_what_a_room_lacks(),
+                told,
+                "{heard} is told as {how}"
+            );
+        }
+        assert_eq!(hears(serde_json::json!(["delta", 7])), None);
+        assert_eq!(hears(serde_json::json!("delta")), None);
+        assert_eq!(
+            lines_of_what_a_room_lacks(),
+            told,
+            "what is no list of names is told once, whatever it is"
         );
     }
 

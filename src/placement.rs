@@ -3382,9 +3382,8 @@ pub(crate) mod tests {
             key: format!("lacks-{name}"),
             effect: Effect::Never,
             why: format!(
-                "its room says a session started there would lack {name}, one of 2 things \
-                 it lacks, each refusing by a key of its own (a start that needs none of \
-                 them may tolerate each; no run is kept off by them)"
+                "its room says a session there would lack {name} and 1 more, each by \
+                 its own key; no run is kept off"
             ),
         };
         let skiff = lacking(&["tool-gateway", "delta"]);
@@ -3399,11 +3398,34 @@ pub(crate) mod tests {
             vec![Taint {
                 key: "lacks-github".to_owned(),
                 effect: Effect::Never,
-                why: "its room says a session started there would lack github (a start \
-                      that needs none may tolerate lacks-github; no run is kept off by it)"
+                why: "its room says a session there would lack github (tolerate \
+                      lacks-github; no run is kept off)"
                     .to_owned(),
             }],
             "one thing lacked is said alone"
+        );
+        // What shows a refusal keeps a hundred and twenty characters of
+        // its why (`balance::MOST_WHY_CHARS`): cut sooner, a row said a
+        // room refuses and never that a run still goes there.
+        let longest = |many: usize| {
+            let named: Vec<String> = (0..many)
+                .map(|at| format!("{at}{}", "x".repeat(23)))
+                .collect();
+            let named: Vec<&str> = named.iter().map(String::as_str).collect();
+            (lacks(&lacking(&named)).into_iter())
+                .map(|taint| taint.why.chars().count())
+                .max()
+        };
+        assert!(
+            longest(8) <= Some(crate::balance::MOST_WHY_CHARS),
+            "eight names of twenty-four letters each say a why kept whole: {:?}",
+            longest(8)
+        );
+        let twenty = "x".repeat(20);
+        assert!(
+            (lacks(&lacking(&[&twenty])).iter())
+                .all(|taint| taint.why.chars().count() <= crate::balance::MOST_WHY_CHARS),
+            "and one name of twenty letters does alone"
         );
         let lone = [skiff.clone()];
         assert_eq!(
@@ -3489,6 +3511,47 @@ pub(crate) mod tests {
         );
     }
 
+    // What is set aside for a run is what a room said, at its source,
+    // and never a key: lifted by the key, one room's word that it lacks
+    // `delta` let every run past a `lacks-delta` another machine
+    // declares, or is given by the taints file, for a reason of its own.
+    #[test]
+    fn a_run_is_kept_off_by_a_taint_a_machine_declares_under_a_rooms_key() {
+        let mut skiff = machine("skiff", "linux", 30, &[]);
+        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        let declares = |mut one: Machine| {
+            one.declared.as_mut().expect("declared").taints = vec![Taint {
+                key: "lacks-delta".to_owned(),
+                effect: Effect::Never,
+                why: "its keeper keeps Delta's work off it".to_owned(),
+            }];
+            one
+        };
+        let tern = declares(machine("tern", "linux", 12, &[]));
+        let run = |needs: Vec<Need>, realm: &[Machine]| {
+            let (loads, kits) = (Loads::new(), Kits::default());
+            let decision = decide_run_as_of(&needing(needs), realm, &loads, &[], &kits, now());
+            placed(&decision.placement).map(str::to_owned)
+        };
+        let both = [skiff.clone(), tern];
+        assert_eq!(
+            run(vec![Need::Machine("tern".to_owned())], &both),
+            None,
+            "a run is kept off the machine that declares the taint, whatever skiff's room says"
+        );
+        assert_eq!(
+            run(Vec::new(), &both).as_deref(),
+            Some("skiff"),
+            "and goes to the room whose own word was all that refused"
+        );
+        assert_eq!(
+            run(Vec::new(), &[declares(skiff)]),
+            None,
+            "a room that says it lacks a thing and declares the same key refuses a run by \
+             what it declares"
+        );
+    }
+
     // A room that lost its token, idled and was stopped was otherwise
     // never started again, and a restart is what gives the token back.
     #[test]
@@ -3528,8 +3591,11 @@ pub(crate) mod tests {
             panic!("work isn't placed on a stopped machine")
         };
         assert_eq!(
-            misses.first().map(|miss| miss.because.len()),
-            Some(1),
+            misses,
+            [Miss {
+                machine: "tern".to_owned(),
+                because: vec![Because::Stopped(None)],
+            }],
             "a stopped room is missed for being stopped alone, so it may be started again"
         );
     }

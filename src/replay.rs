@@ -289,6 +289,7 @@ mod tests {
                     cordoned: None,
                     refuses: None,
                     refuses_by: None,
+                    takes_runs: false,
                     room: true,
                     busy: 0,
                     idle: 0,

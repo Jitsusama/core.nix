@@ -2283,6 +2283,38 @@ mod tests {
         assert!(said.says(&shown[0], next), "and the first again");
     }
 
+    // Our council on what a room lacks (2026-12-07): what a session
+    // writes in its queue's record can go unread in more ways than
+    // the hour's eight lines, and it spent them from the list a
+    // machine's unknown state is told by, so a record cycling its
+    // shapes left none for the line that list is for.
+    #[test]
+    fn what_is_said_unread_spends_none_of_the_lines_an_unknown_state_has() {
+        for way in 0..UNKNOWN_STATES_SAID + 2 {
+            unread(
+                "what a room lacks",
+                &format!("was said as way {way}"),
+                "so none is said",
+            );
+        }
+        passed_over(
+            "a machine's state",
+            &serde_json::json!("resting"),
+            "reads as out of reach",
+        );
+        let said = crate::lines::said();
+        let of = |what: &str| said.iter().filter(|line| line.starts_with(what)).count();
+        assert_eq!(
+            (
+                of("what a room lacks"),
+                of("a machine's state was said as `resting`")
+            ),
+            (UNKNOWN_STATES_SAID, 1),
+            "what is unread has eight lines an hour of its own, and a state unknown \
+             here is still told: {said:?}"
+        );
+    }
+
     // A map that names a state this build knows over nothing reads as
     // that state, as it did before a state of any shape was read.
     #[test]
@@ -4303,10 +4335,42 @@ mod tests {
             measure("osprey-linux", &sources).room,
             Some(Room {
                 lacks: Some(vec!["tool-gateway".to_owned()]),
-                ..hosts
+                ..hosts.clone()
             }),
             "and what a session within would lack is its own record's to say, beside \
              its host's room"
+        );
+        // Told of a record another account keeps, a machine within
+        // another reads neither that one nor its own login's: it says
+        // no room of its own once told, so nothing of what it lacks.
+        let told = home.path().join("told.json");
+        std::fs::copy(home.path().join("queue.json"), &told).expect("kept");
+        let within_told = |told: Option<PathBuf>| Sources {
+            declared: Some(home.path().join("declared.json")),
+            queue: Some(home.path().join("queue.json")),
+            told_queue: told,
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        assert_eq!(
+            measure("osprey-linux", &within_told(Some(told))).room,
+            Some(Room {
+                lacks: None,
+                ..hosts.clone()
+            }),
+            "told of a record, it says none of what a session within would lack"
+        );
+        // And where its host's word says no room, it says none, and
+        // with it nothing of what it lacks.
+        let roomless = within::Said {
+            at: jiff::Timestamp::now(),
+            power: None,
+            room: None,
+        };
+        within::tell(&host_says, &roomless).expect("told");
+        assert_eq!(
+            measure("osprey-linux", &within_told(None)).room,
+            None,
+            "its host saying no room, it says no room, whatever its own record lacks"
         );
     }
 
