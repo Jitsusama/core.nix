@@ -29153,6 +29153,78 @@ mod tests {
         );
     }
 
+    // The store's put of a line it holds keeps nothing, but its look
+    // and its write are apart: a line let go, or moved to its day's
+    // folder, between them would be laid in the far end's words. So a
+    // line under this node's name never reaches the put at all, held
+    // or not, and one refused is said so.
+    #[tokio::test]
+    async fn a_line_under_this_nodes_name_never_reaches_the_stores_put() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let line = |id: &str, from: &str, text: &str| json!({"id": id, "from": from, "to": ["@SAK9FZ"], "intent": "fyi", "text": text});
+        let skiff = Memory::default();
+        let (own, forged) = (recent(0, "MYCELIUM", 0), recent(0, "MYCELIUM", 1));
+        skiff
+            .put_message(&own, &line(&own, "mycelium@skiff", "the node's"))
+            .expect("the line skiff's node said");
+        let store = skiff.clone();
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let starting = steering(dir.path());
+        tokio::spawn(async move {
+            run(
+                store,
+                &realm("skiff"),
+                connection(reading, writing),
+                None,
+                Some(starting),
+            )
+            .await
+        });
+        let (_far_reading, mut far_writing) = tokio::io::split(far);
+        let carried = |id: &str, from: &str, text: &str| Frame::Message {
+            id: id.to_owned(),
+            body: line(id, from, text),
+            path: Vec::new(),
+        };
+        let after = recent(0, "WCJQSG", 2);
+        let put = skiff.messages_put();
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("tern").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                carried(&own, "mycelium@skiff", "a far end's"),
+                carried(&forged, "mycelium@skiff", "a far end's"),
+                carried(&after, "WCJQSG", "after"),
+            ],
+        )
+        .await;
+        // A link takes its frames in turn, so once the news after them
+        // is kept, each line before it is answered.
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert_eq!(
+            skiff.messages_put() - put,
+            1,
+            "only the line after them, a session's, is put: one held and one new under \
+             this node's name never reach the store's put"
+        );
+        assert_eq!(
+            said_times(&format!("refused {forged} from tern")),
+            1,
+            "the new one is said refused, once: {:?}",
+            crate::lines::said()
+        );
+        assert_eq!(
+            said_times(&format!("refused {own} from tern")),
+            0,
+            "and the held one isn't"
+        );
+    }
+
     /// Skiff's end of a link a worker dialled, carrying steers into the
     /// inboxes in `dir`, and the worker's end of it.
     fn a_worker_steering(
