@@ -2810,14 +2810,14 @@ struct Owner {
 fn process_exists(pid: i32) -> bool {
     pid > 0
         && rustix::process::Pid::from_raw(pid)
-            .is_some_and(|pid| holds(rustix::process::test_kill_process(pid)))
+            .is_some_and(|pid| number_held(rustix::process::test_kill_process(pid)))
 }
 
 /// Whether `signal`, a null signal's answer, says some process has the
 /// number: any answer but that none has it, a refusal among them,
 /// which a process of another account gives while it holds the number
 /// all the same.
-fn holds(signal: rustix::io::Result<()>) -> bool {
+fn number_held(signal: rustix::io::Result<()>) -> bool {
     signal != Err(rustix::io::Errno::SRCH)
 }
 
@@ -2853,7 +2853,11 @@ impl Owner {
         };
         let signal = rustix::process::test_kill_process(pid);
         // Nothing is asked of a number the machine just said none has.
-        let now = if holds(signal) { stat(self.pid) } else { None };
+        let now = if number_held(signal) {
+            stat(self.pid)
+        } else {
+            None
+        };
         runs(signal, self.start_ticks, now.as_ref())
     }
 
@@ -2877,10 +2881,11 @@ impl Owner {
         let Some(pid) = rustix::process::Pid::from_raw(self.pid) else {
             return false;
         };
-        let anothers = stat(self.pid)
-            .zip(self.start_ticks)
-            .is_some_and(|(now, written)| now.start_ticks != written);
-        anothers || rustix::process::test_kill_process(pid) == Err(rustix::io::Errno::SRCH)
+        // Nothing is asked of a number the machine just said none has.
+        !number_held(rustix::process::test_kill_process(pid))
+            || stat(self.pid)
+                .zip(self.start_ticks)
+                .is_some_and(|(now, written)| now.start_ticks != written)
     }
 }
 
@@ -3411,7 +3416,7 @@ pub fn woken(body: &Value, boot: Option<&str>, began: Option<i64>) -> bool {
 /// zombie until its parent reaps it, which a signal still reaches; it
 /// has ended all the same.
 fn runs(signal: rustix::io::Result<()>, written: Option<u64>, now: Option<&Stat>) -> bool {
-    if !holds(signal) || now.is_some_and(|now| now.exited) {
+    if !number_held(signal) || now.is_some_and(|now| now.exited) {
         return false;
     }
     match (written, now) {
@@ -5051,18 +5056,24 @@ mod tests {
         row(none, wrote, None, false, "none has it, a start written");
         row(none, None, None, false, "none has it, nothing told");
         // The signal reached one.
-        row(Ok(()), wrote, at(7), true, "its start stands");
-        row(Ok(()), wrote, at(8), false, "begun another time");
-        row(Ok(()), wrote, dead(), false, "exited");
-        row(Ok(()), wrote, None, true, "no start told: a Mac");
-        row(Ok(()), None, None, true, "no start at all");
-        row(Ok(()), None, at(7), true, "no start written");
-        row(Ok(()), None, dead(), false, "none written, exited");
-        // The number is held under every answer but that none has it, so
-        // an end said of a seat is kept while the seat refuses.
-        assert!(holds(Ok(())), "a signal that reached one");
-        assert!(holds(Err(Errno::PERM)), "a refusal");
-        assert!(!holds(Err(Errno::SRCH)), "no such process");
+        row(Ok(()), wrote, at(7), true, "reached, its start stands");
+        row(Ok(()), wrote, at(8), false, "reached, begun another time");
+        row(Ok(()), wrote, dead(), false, "reached, exited");
+        row(Ok(()), wrote, None, true, "reached, no start told: a Mac");
+        row(Ok(()), None, None, true, "reached, no start at all");
+        row(Ok(()), None, at(7), true, "reached, no start written");
+        row(Ok(()), None, dead(), false, "reached, none written, exited");
+    }
+
+    // The number is held under every answer but that none has it, so an
+    // end said of a seat is kept while the seat refuses, and a writer
+    // is known ended by its number only where none has it.
+    #[test]
+    fn a_number_is_held_under_every_answer_but_that_none_has_it() {
+        use rustix::io::Errno;
+        assert!(number_held(Ok(())), "a signal that reached one");
+        assert!(number_held(Err(Errno::PERM)), "a refusal");
+        assert!(!number_held(Err(Errno::SRCH)), "no such process");
     }
 
     /// A child that sleeps until it is killed, present in `store` as
