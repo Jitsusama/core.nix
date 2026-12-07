@@ -31,13 +31,19 @@ let
     "--machine"
     "%t/daemons/machine.sock"
   ];
-  # The theme's mark for the portal, which opens the title of a terminal
-  # the portal runs in (modules/portal/src/window.rs): a window so titled
-  # counts for Portal, so its row goes to it rather than opening another.
-  marks = import ../theme/glyphs.nix { inherit lib; };
-  portal = [
+  # The account's theme's mark for the portal, which opens the title of a
+  # terminal the portal runs in (modules/portal/src/window.rs): a window
+  # so titled counts for Portal, so its row goes to it rather than opening
+  # another. It's the mark the portal, the launcher and dictation read,
+  # one a theme's file may change; none where no theme is imported, and
+  # then no window is Portal's.
+  mark = config.jitsusama.theme.marks.portal.glyph or "";
+  # One word of ExecStart as systemd hands it on whole: quoted, with what
+  # systemd would unescape or expand there said twice.
+  whole = word: ''"${lib.replaceStrings [ "\\" "\"" "%" "$" ] [ "\\\\" "\\\"" "%%" "$$" ] word}"'';
+  portal = lib.optionals (mark != "") [
     "--portal"
-    marks.portal.glyph
+    (whole mark)
   ];
 in
 {

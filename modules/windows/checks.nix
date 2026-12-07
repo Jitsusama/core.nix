@@ -14,7 +14,6 @@
 }:
 let
   daemon = pkgs.callPackage ./package.nix { };
-  marks = import ../theme/glyphs.nix { inherit lib; };
 in
 # It reads niri and Linux's inotify, and builds only there.
 onLinux {
@@ -137,12 +136,25 @@ onLinux {
   windows-passes-clippy = passesClippy "windows-passes-clippy" daemon;
   # The shell brings the daemon, on the socket the shell's daemons share,
   # held by systemd whether or not the daemon runs, handed the launcher's
-  # words, which its Screens are said in, and the theme's mark for the
-  # portal, which says a terminal's window is Portal's.
+  # words, which its Screens are said in, and the mark the account's
+  # theme has for the portal, which says a terminal's window is Portal's:
+  # the one the portal titles with, so a theme that changes it is
+  # followed, and one word to systemd though it holds what systemd would
+  # expand or unescape.
   windows-runs-beside-the-shell =
     let
+      marks = import ../theme/glyphs.nix { inherit lib; };
       shell = {
-        home-manager.sharedModules = [ self.homeModules.quickshell ];
+        home-manager.sharedModules = [
+          self.homeModules.quickshell
+          {
+            jitsusama.theme.marks = marks // {
+              portal = marks.portal // {
+                glyph = ''%$ "\'';
+              };
+            };
+          }
+        ];
       };
       home = account (bareNixos [ shell ]);
       service = home.systemd.user.services.windows;
@@ -153,7 +165,7 @@ onLinux {
       (
         lib.hasInfix "%t/daemons/windows.sock" started
         && lib.hasInfix "--words /nix/store/" started
-        && lib.hasInfix "--portal ${marks.portal.glyph}" started
+        && lib.hasSuffix ''--portal "%%$$ \"\\"'' started
         && service.Unit.X-SwitchMethod == "restart"
         && builtins.elem "windows.socket" service.Unit.Requires
         && home.systemd.user.sockets.windows.Socket.ListenStream == "%t/daemons/windows.sock"

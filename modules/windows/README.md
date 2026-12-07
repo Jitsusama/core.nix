@@ -64,12 +64,18 @@ only a watch that draws tiles, follows niri's focus or shows Screens is
 woken by them. A watch of rows may name its `place`, `displays`.
 
 A terminal's window counts for Portal while its title opens with the
-theme's mark for the portal (`--portal`, the mark), read at every
-event, so it's the terminal's again once the portal leaves it. Whatever
-runs in the terminal sets its title, a shell on another machine
-included, so a title a stranger opens with the mark puts that window
-under Portal's row: Return on Portal then goes to it rather than
-starting one, and nothing else moves.
+account's theme's mark for the portal (`--portal`, the mark), read at
+every event, so it's the terminal's again once the portal leaves it.
+What moves with its owner is all the launcher keeps by program: the
+window is counted and listed under Portal and no longer under kitty,
+Return on Portal goes to it, and Portal's Quit closes it, the
+terminal's other tabs with it. A portal the shell opens on a far
+session is classed as that session's window (Sessions.qml's
+`portalOn`), and stays a session's, not Portal's. Whatever runs in the
+terminal sets its title, a shell on another machine included, so a
+title a stranger opens with the mark puts that window under Portal's
+row for all of that. The daemon says in the journal, as it starts,
+which mark it was handed and whether Portal is listed.
 
 The rows are made only where the shell hands the daemon the launcher's
 words (`--words`, its words.json). A word the file lacks, or every word

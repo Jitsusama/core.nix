@@ -1,4 +1,4 @@
-//! windows SOCKET [--words FILE] [--numbers FILE] [--machine SOCKET]
+//! windows SOCKET [--words FILE] [--numbers FILE] [--machine SOCKET] [--portal MARK]
 //!
 //! niri's windows, held ready for the shell and anything else that asks,
 //! over SOCKET in the shell's daemon interface, which daemon-serve answers
@@ -218,6 +218,7 @@ fn hold(asked: Asked) -> Result<(), Failure> {
     })?;
     let folders = xdg::folders_here();
     let (entries, looked) = Entries::read(&folders);
+    eprintln!("<6>{}", entries.portal_noted(portal.as_deref()));
     // Screens' drawers say what desk-facts reads of each EDID, so only a
     // daemon making rows reads or hears it.
     let desk = std::env::var_os("XDG_RUNTIME_DIR")

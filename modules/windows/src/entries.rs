@@ -118,11 +118,26 @@ impl Entries {
             .or_else(|| chrome_owner(app_id, self.by_id.values().filter(|entry| entry.listed)))
     }
 
-    /// The portal's own entry, where the account has one: the program
+    /// The portal's own entry, where the account lists one: the program
     /// a terminal's window counts for while the portal runs in it, so
     /// Portal's row goes to that window rather than opening another.
+    /// One saying `NoDisplay` has no row, and a window counted for it
+    /// would be under no program at all.
     pub fn portal(&self) -> Option<&Entry> {
-        self.by_id.get(PORTAL)
+        self.by_id.get(PORTAL).filter(|entry| entry.listed)
+    }
+
+    /// What the journal is told as the daemon starts, so a Return on
+    /// Portal's row that opens another terminal can be read there: the
+    /// mark it was handed, and whether Portal has a row to count for.
+    pub fn portal_noted(&self, mark: Option<&str>) -> String {
+        match (mark.filter(|mark| !mark.is_empty()), self.portal()) {
+            (None, _) => "no mark for the portal was handed, so no window is Portal's".to_owned(),
+            (Some(mark), None) => {
+                format!("a terminal titled {mark} would be Portal's, which isn't listed here")
+            }
+            (Some(mark), Some(_)) => format!("a terminal titled {mark} counts for Portal"),
+        }
     }
 }
 
@@ -523,5 +538,31 @@ mod tests {
             with.portal().map(|entry| entry.name.as_str()),
             Some("Portal")
         );
+        // One a machine hides has no row for a window to count for.
+        let hidden = Entries::from_texts([(
+            "portal",
+            "[Desktop Entry]\nType=Application\nName=Portal\nNoDisplay=true\n",
+        )]);
+        assert!(hidden.portal().is_none(), "a hidden entry was found");
+    }
+
+    #[test]
+    fn the_journal_is_told_the_mark_handed_and_whether_portal_has_a_row() {
+        let with =
+            Entries::from_texts([("portal", "[Desktop Entry]\nType=Application\nName=Portal\n")]);
+        assert_eq!(
+            with.portal_noted(Some("\u{2302}")),
+            "a terminal titled \u{2302} counts for Portal"
+        );
+        assert_eq!(
+            joels().portal_noted(Some("\u{2302}")),
+            "a terminal titled \u{2302} would be Portal's, which isn't listed here"
+        );
+        for none in [None, Some("")] {
+            assert_eq!(
+                with.portal_noted(none),
+                "no mark for the portal was handed, so no window is Portal's"
+            );
+        }
     }
 }
