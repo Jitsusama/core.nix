@@ -455,7 +455,7 @@ async fn a_take_that_names_its_machine_is_handed_only_to_a_link_that_says_it_hol
     // it was asked.
     let newer = json!({"Carry": {
         "machine": "wren", "reopens": true, "hyphae": true, "senses": true, "runs": true,
-        "takes": true, "stood": true, "stays": true, "beside": true,
+        "takes": true, "stood": true, "stays": true, "beside": true, "braked": true,
     }});
     let (mut lines, _writing) = carried(&shared, &newer).await;
     let mut asking = std::pin::pin!(shared.asks.take("wren", naming(["tern", "wren"])));

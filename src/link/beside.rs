@@ -34,7 +34,8 @@
 //! machine is only as of when it last said it, and its node reads
 //! it at each ask (council 000167). And the node hands such a take
 //! only to a link that says it holds one
-//! ([`super::carried::Newer::Beside`]).
+//! ([`super::carried::Newer::Beside`]), and that says its end asks
+//! one only of an end that holds it ([`super::carried::Newer::Braked`]).
 //!
 //! The end asked holds it too, since the asker's hold is by what
 //! each end last said and a take is heard ahead of the facts said
@@ -144,7 +145,14 @@ impl<S: Store> End<S> {
     /// that says it hands on a brake (`stays`): the mark that brake
     /// lays is what holds a build a room beside asks, and a room
     /// from before it would take one with no hold but a hand at the
-    /// room.
+    /// room. And only for one that says it holds every take that
+    /// names it (`brakes`): an end from before that hands one it
+    /// heard ahead of this end's facts to its node as a plain take,
+    /// and a link's process outlives its node's restart, so which
+    /// ends hold is each end's to say (council 000177, F21). The
+    /// word is the end's alone: what holds the take is its node,
+    /// and a node from before the mark, behind a newer end, holds
+    /// nothing (council 000188, F3).
     fn asks_no_room_beside_because(&self) -> Option<String> {
         let (here, other) = (&self.here, &self.other);
         if let Some(why) = no_room_beside(here, other, &self.homed) {
@@ -157,10 +165,18 @@ impl<S: Store> End<S> {
                  line of its SSH file"
             ));
         }
-        (!self.said.stays).then(|| {
-            format!(
+        if !self.said.stays {
+            return Some(format!(
                 "{other}'s mycelium is too old to be asked a build by a room beside it: it \
                  hands on no brake, so nothing but a hand at {other} could hold it there"
+            ));
+        }
+        (!self.said.brakes).then(|| {
+            format!(
+                "{other}'s end of its link with {here} is too old to be asked a build by a \
+                 room beside it: it doesn't say it holds every take that names it as one \
+                 passed on, so one it heard before it heard what {here} is would pass its \
+                 mark. Ask at {other} itself, or again once that end runs a newer build"
             )
         })
     }

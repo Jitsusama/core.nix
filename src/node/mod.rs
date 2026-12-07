@@ -10386,7 +10386,9 @@ impl<S: Store> Shared<S> {
     /// node's word that it was asked by name, since the end knows
     /// what this machine is only as of when it last said it. A link
     /// that runs apart from this node is handed one only where it
-    /// says its end holds it so ([`link::carried::Newer::Beside`]).
+    /// says its end holds it so ([`link::carried::Newer::Beside`]),
+    /// and asks it only of an end that says it holds one
+    /// ([`link::carried::Newer::Braked`]).
     /// A declaration that can't be read holds such a take as it
     /// holds any: the end reads the same file as declaring nothing,
     /// and would let it by (council 000167).
@@ -18944,6 +18946,7 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             stays,
             held,
             beside,
+            braked,
         }) = request
         {
             let said = link::carried::Carries::of([
@@ -18956,9 +18959,9 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
                 (link::carried::Newer::Stays, stays),
                 (link::carried::Newer::Held, held),
                 (link::carried::Newer::Beside, beside),
+                (link::carried::Newer::Braked, braked),
             ]);
-            carry_to_link(&shared, (&machine, said), lines, writing).await;
-            return;
+            return carry_to_link(&shared, (&machine, said), lines, writing).await;
         }
         if let Ok(Request::Health) = request {
             own_health::tell(shared.health.subscribe(), lines, &mut writing).await;

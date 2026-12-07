@@ -25000,6 +25000,7 @@ mod tests {
             ways: true,
             many: true,
             seats: true,
+            brakes: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),

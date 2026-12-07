@@ -997,7 +997,8 @@ The lines are:
    "steers", "releases", "updates", "runs", "carries", "shows",
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
-   "senses", "ways", "many", "seats", "stood"}}`,
+   "senses", "views", "ways", "many", "seats", "stood", "stays",
+   "brakes"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1065,7 +1066,17 @@ The lines are:
    worker is asked, below), and opens its refusal of an arrival with
    `nothing started:` to an end that says `seats` too; an end older
    than it lets only a carry its maker told of and refuses in other
-   words, so no room parks a seat toward it.
+   words, so no room parks a seat toward it. `brakes` says it tells
+   its node of every take that names its machine, or says it is passed
+   on, as one passed on, whoever asks it but the machine that made it
+   (`Take`, below); an end older than it hands one heard ahead of its
+   asker's facts on as a plain take, which no mark holds, so it is
+   asked no build by name. A build a node proved is passed on to an
+   end that doesn't say it, as before the word, so the mark of a room
+   whose end is older than it may not hold one heard that early. The
+   word is the
+   end's: its node is what reads the mark, and a node from before the
+   mark behind a newer end holds nothing.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -7724,7 +7735,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Watch": {"groups", "recent"}}` | `"Watching"`, then events; no `groups`, no messages |
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -7872,7 +7883,18 @@ rooms it goes onward to) to a room beside this one (Taking a Build),
 which an end from before that hold sends on whatever the machine is.
 To a link that doesn't say it the node answers such a take itself
 as `<machine>'s link here is too old to carry a build asked of it by
-name`, and hands it every other take as before.
+name`, and hands it every other take as before. A link says `braked`
+as it connects too: its end asks such a take only of an end that says
+`brakes` (A Link), which an end from before that asks of any room
+beside. To a link that says `beside` and not `braked` the node answers
+such a take itself as `<machine>'s link here is too old to be handed a
+build asked of it by name: its end would ask one of a room that doesn't
+say it holds it. It runs the build this machine's way in starts, and is
+renewed once that is a newer build and <machine> dials again`, and
+hands it every other take as before. So between two rooms a build is
+asked by name, either way, only where the room that was dialled starts
+its ends as a build that says both words (see below, of a room whose
+link here is older than a carried take).
 The link that is
 too old runs on the machine that says so, where the named machine's
 dial started it, so this machine is the one to renew, not the one
@@ -11712,12 +11734,24 @@ by a line's dial, and only to an end that says `stays`, so one the brake
 of the machine that made it can hold: of an older end the asker hears
 `MACHINE's mycelium is too old to be asked a build by a room beside it:
 it hands on no brake, so nothing but a hand at MACHINE could hold it
-there`, of an end nothing proved `HERE asks MACHINE, a room beside it,
+there`. And only to an end that says `brakes`, so one that holds such a
+take whatever it has heard of its asker: of one older than that the
+asker hears `MACHINE's end of its link with HERE is too old to be asked
+a build by a room beside it: it doesn't say it holds every take that
+names it as one passed on, so one it heard before it heard what HERE is
+would pass its mark. Ask at MACHINE itself, or again once that end runs
+a newer build`. Where MACHINE dialled this link its end is its node's
+own, and is newer as its node takes a newer build. Where HERE dialled
+it, the end is a process of the build MACHINE's way in starts (above),
+which may be from before the build MACHINE's node took, and gives way
+to a newer one as that way in starts one.
+Of an end nothing proved it hears `HERE asks MACHINE, a room beside it,
 to take no build: nothing proved it is MACHINE, neither the key this
 link came in by nor this node's dial of a line of its SSH file`. In each
-case nothing crosses. A room asks so only from a build that holds all of
-this: an older node refuses the take at its socket as a worker's, and an
-older room that is asked refuses it as one no node passed on.
+case nothing crosses. An older node refuses the take at its socket as a
+worker's, and an older room that is asked refuses it as one no node
+passed on; a room on a build between those and `brakes` asks it of any
+end that says `stays`.
 The room asked takes it as a build passed on: held to the one key and
 its floor, left where it is of the revision the room runs, answered as
 on trial where it is, and refused while the room's mark stands. No room

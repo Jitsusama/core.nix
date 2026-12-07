@@ -324,6 +324,9 @@ pub enum Newer {
     /// rooms it goes onward to, which the link's end holds to a room
     /// beside this one ([`super::beside`]).
     Beside,
+    /// That such a take is asked only of an end that says it holds
+    /// one under its machine's mark.
+    Braked,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -385,6 +388,20 @@ impl Carries {
         if matches!(carried.0, Carried::Stood) && !self.0.contains(&Newer::Held) {
             return Err(format!(
                 "{machine}'s link here is too old to be asked how a take went"
+            ));
+        }
+        // And a link held a take by name to a room beside before its
+        // end asked one only of an end that says it holds it, so one
+        // from before that is handed none (council 000186, F1). One
+        // the node says is by name is held to that whether or not it
+        // is passed on too, which a node says of no build today.
+        let by_name = matches!(&carried.0, Carried::Take { take, .. } if take.named);
+        if by_name && !self.0.contains(&Newer::Braked) {
+            return Err(format!(
+                "{machine}'s link here is too old to be handed a build asked of it by name: \
+                 its end would ask one of a room that doesn't say it holds it. It runs \
+                 the build this machine's way in starts, and is renewed once that is a \
+                 newer build and {machine} dials again"
             ));
         }
         Ok(carried)
@@ -828,6 +845,25 @@ pub(super) fn from_node(
     (asked, Carrying(task), first_taken)
 }
 
+/// What a link of this build says to its node as it connects: that
+/// it carries its asks of `machine`, each kind added since the first
+/// links among them.
+fn carries(machine: &str) -> Request {
+    Request::Carry {
+        machine: machine.to_owned(),
+        reopens: true,
+        hyphae: true,
+        senses: true,
+        runs: true,
+        takes: true,
+        stood: true,
+        stays: true,
+        held: true,
+        beside: true,
+        braked: true,
+    }
+}
+
 /// Asks the node at `node` for what it asks of `machine`, sending each to
 /// the link through `asks` and each answer back, until the node hangs up,
 /// telling `taken`, if it is still there, once the node takes them. What
@@ -843,19 +879,7 @@ async fn carry(
 ) -> io::Result<()> {
     let (reading, mut writing) = UnixStream::connect(node).await?.into_split();
     let mut lines = BufReader::new(reading).lines();
-    let carry = Request::Carry {
-        machine: machine.to_owned(),
-        reopens: true,
-        hyphae: true,
-        senses: true,
-        runs: true,
-        takes: true,
-        stood: true,
-        stays: true,
-        held: true,
-        beside: true,
-    };
-    write(&mut writing, &carry).await?;
+    write(&mut writing, &carries(machine)).await?;
     let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
         .await
         .map_err(|_| io::Error::new(io::ErrorKind::TimedOut, "the node didn't answer"))??
@@ -1700,6 +1724,7 @@ mod tests {
             stays: true,
             held: true,
             beside: true,
+            braked: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -2260,6 +2285,7 @@ mod tests {
             stays: true,
             held: true,
             beside: true,
+            braked: true,
         })
         .expect("a carry is said");
         assert!(
@@ -2740,6 +2766,7 @@ mod tests {
             stays: true,
             held: true,
             beside: true,
+            braked: true,
         })
         .expect("a carry is said");
         assert!(
