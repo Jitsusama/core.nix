@@ -725,6 +725,17 @@ PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
   "nor one that fails making its id of a patch"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
+if [[ " \$* " == *" patch-id --stable "* ]]; then
+  echo "fatal: no patch can be read" >&2
+  exit 128
+fi
+exec "${real_git}" "\$@"
+EOF_GIT
+PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
+  "git couldn't say what the taking back ${unslip:0:12} undid changed in src/share" \
+  "nor one that fails making the id of its letters alone"
+cat > "${work}/failing-git/git" << EOF_GIT
+#!${BASH}
 if [[ " \$* " == *" rev-list --topo-order --parents ${unslip} ^${plinthed} "* ]]; then
   echo "fatal: the objects can't be read" >&2
   exit 128
@@ -786,6 +797,7 @@ EOF_GIT
 PATH="${work}/failing-git:${PATH}" expect "ends 4" "${steady_tip}" \
   "git couldn't lay out what ${slip:0:12} changed in src/share" \
   "nor one that lays a folder out short and says it is done"
+git push -q -f origin "${wobbled}:main"
 cat > "${work}/failing-git/git" << EOF_GIT
 #!${BASH}
 if [[ " \$* " == *" write-tree "* ]]; then
@@ -1750,6 +1762,51 @@ words="${unhew:0:12} says it takes back ${chipped:0:12}, ${other} ${plinthed:0:1
 words+=" by ${shear:0:12}, a taking back ${sheared:0:12} brought,"
 expect refuses "${unhew_tip}" "${words}" \
   "a line out by hand, laid again, and the laying taken back is main going back from it"
+# The laying may be by hand, with a line two off spaced anew before
+# it: the laying is found by its lines as they stand, spaces and
+# all, but the taking out before it is known by its letters alone,
+# so the laying taken back counts all the same, whatever a seat
+# has git make its ids of.
+seam=$(head_on "${gapped}" src/share/ledger.rs)
+seamed=$(lands "${gapped}" "${seam}")
+git checkout -q -B head "${seamed}"
+printf '%s\n' a b c d e f a b c d e f > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "a row out by hand"
+printf '%s\n' a b c d "  e" f a b c d e f > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "a row two off spaced anew"
+printf '%s\n' a b c snag d "  e" f a b c d e f > src/share/rows.rs
+git add src/share/rows.rs
+git commit -q -m "the row laid again by hand"
+restitch=$(git rev-parse HEAD)
+echo "and other code" >> src/other.rs
+git add src/other.rs
+strew=$(commit "other code, beside a row out by hand and laid again")
+strewn=$(lands "${seamed}" "${strew}")
+git checkout -q -B head "${strewn}"
+git revert --no-edit "${restitch}" > /dev/null
+reap=$(git rev-parse HEAD)
+reaped=$(lands "${strewn}" "${reap}")
+git checkout -q -B head "${reaped}"
+printf '%s\n' a b c snag d e f a b c d e f > src/share/rows.rs
+git add src/share/rows.rs
+resow=$(commit "the rows as they stood")
+resown=$(lands "${reaped}" "${resow}")
+if ! git diff --quiet "${seamed}" "${resown}" -- src/share; then
+  echo "FAIL the merge of the case below leaves src/share as main held it" >&2
+  failed=1
+fi
+unseam=$(taken_back "${resown}" "${seamed}")
+unseam_tip=$(laid "${resown}" "${unseam}")
+pass "${unseam_tip}"
+words="${unseam:0:12} says it takes back ${seamed:0:12}, ${other} ${gapped:0:12},"
+words+=" by ${reap:0:12}, a taking back ${reaped:0:12} brought,"
+expect refuses "${unseam_tip}" "${words}" \
+  "a line out by hand, laid again by hand past one spaced anew, and that taken back counts"
+GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=patchid.verbatim GIT_CONFIG_VALUE_0=true \
+  expect refuses "${unseam_tip}" "${words}" \
+  "and does where a seat has git make every id of a patch as it stands"
 # It is the commits' own order that says which is the older, not
 # their clocks: a line taken out by hand by a clock years ahead of
 # the commit that laid it again, on another line of the head's, is
