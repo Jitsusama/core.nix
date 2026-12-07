@@ -2602,6 +2602,11 @@ pub struct Exchange {
     /// ([`Self::begin_theirs`]), so one it names for the first time,
     /// which it says whole, is told from one it named before.
     named: BTreeSet<String>,
+    /// The quests the other end, a worker, spoke of on this link that
+    /// aren't taken from it, each with why, which the log said
+    /// ([`Self::takes`]): [`MOST_NAMED`] at most, so its words grow
+    /// nothing here without bound.
+    untaken: BTreeSet<(String, &'static str)>,
     /// Whether the other end is a worker, which is served only the quests
     /// it was given, and of what it says of a quest has only what it was
     /// given to write taken.
@@ -3459,6 +3464,7 @@ impl Exchange {
             living_there: BTreeSet::new(),
             above_again: true,
             named: BTreeSet::new(),
+            untaken: BTreeSet::new(),
             worker: false,
             undeclared: false,
             beside: None,
@@ -4565,8 +4571,12 @@ impl Exchange {
     /// ([`Self::begin_theirs`]). A worker runs on a machine others may
     /// administer, so what it writes would land in quest files this
     /// machine's sessions read and act on as their own; a quest given to
-    /// it to read is only read there.
-    fn takes(&self, id: &str) -> bool {
+    /// it to read is only read there. The log says a quest that isn't
+    /// taken once a link for each reason, and of [`MOST_NAMED`] at
+    /// most: a worker names every quest it shares whenever what it
+    /// shares of any one changes, and a room given some 180 to read had
+    /// this say 1,200 lines a minute on 7 December.
+    fn takes(&mut self, id: &str) -> bool {
         // A worker beside this one says so only of a carry's handover,
         // which is taken on the mark alone.
         if self.sibling() {
@@ -4582,7 +4592,10 @@ impl Exchange {
         } else {
             "a quest of this machine's it wasn't given"
         };
-        said!("{}", untaken_quest(&self.other, id, given));
+        let said = &mut self.untaken;
+        if said.len() < MOST_NAMED && said.insert((id.to_owned(), given)) {
+            said!("{}", untaken_quest(&self.other, id, given));
+        }
         false
     }
 
@@ -7010,7 +7023,7 @@ impl Exchange {
 
     /// What the other end shares, kept to the quests this end takes.
     fn taken_of(
-        &self,
+        &mut self,
         mut quests: Vec<String>,
         mut scratch: BTreeMap<String, BTreeSet<String>>,
         mut clones: BTreeMap<String, BTreeMap<String, Clone>>,
