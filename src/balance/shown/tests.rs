@@ -824,8 +824,14 @@ fn what_a_watch_holds_of_the_pack_is_said_after_its_verdict() {
         ),
         (
             watched(None, 8, Some(9)),
-            "with 96 kept free; not held yet: the watch has taken 9 of the 10 readings \
-             it holds one fewer on",
+            "with 96 kept free; not held yet: the watch counts 8 of its last readings \
+             saying the same, and has taken 9 of the 10 it holds one fewer on \
+             since its count began",
+        ),
+        (
+            watched(None, 0, None),
+            "with 96 kept free; not held: the watch couldn't tell when this was read, \
+             so it counts none and its count begins again",
         ),
     ] {
         assert!(
@@ -980,6 +986,82 @@ fn one_more_short_of_cores_says_the_memory_and_no_figure_is_guessed() {
     assert!(
         shown.contains("fit on one fewer, \"tern; held\" going first with its 2 sessions; 41 of"),
         "{shown}"
+    );
+}
+
+/// The pack's sentence of three machines fitting on one fewer, the
+/// one to go named `machine`, from its verdict to that name's end.
+fn going_first(machine: &str) -> String {
+    let mut odd = three_packing();
+    if let Some(one) = odd.emptiest.as_mut() {
+        machine.clone_into(&mut one.machine);
+    }
+    let shown = packing(odd);
+    let from = shown.find("fit on one fewer, ").expect("its verdict");
+    let to = shown.find(" going first with its ").expect("the one to go");
+    shown[from + "fit on one fewer, ".len()..to].to_owned()
+}
+
+// The same reading: a quoted name stays inside its quotes. Until 7
+// December 2026 no case named a machine holding a quote or a
+// backslash, so the escaping that keeps one from closing its own
+// quotes could go with every test green; one of only dots or dashes
+// was said bare, as the sentence's own marks; one that cleans to a
+// machine's name wasn't held to be judged before it is cleaned; and
+// a long one ran on with no end.
+#[test]
+fn a_quoted_name_stays_inside_its_quotes_and_ends() {
+    for (machine, said) in [
+        ("tern", "tern"),
+        ("te\"rn\\", r#""te\"rn\\""#),
+        ("...", r#""...""#),
+        ("-", r#""-""#),
+        ("tern\u{7}", r#""tern""#),
+        (" tern", r#""tern""#),
+        ("térn", r#""térn""#),
+        ("", r#""""#),
+    ] {
+        assert_eq!(going_first(machine), said, "{machine:?}");
+    }
+    let long = "a".repeat(64);
+    assert_eq!(going_first(&long), long, "the longest a machine's may be");
+    assert_eq!(
+        going_first(&format!("{long}b; held")),
+        format!("\"{long}\" (cut short)"),
+        "one longer is cut to as many"
+    );
+    assert_eq!(
+        going_first(&format!("{}; held", "é".repeat(70))),
+        format!("\"{}\" (cut short)", "é".repeat(64)),
+        "by its characters, never through one"
+    );
+}
+
+// The same reading: one more for no room is drawn with the memory in
+// use, as a reading makes it; the memory alone is no figure to say
+// where the cores aren't held; and a part of a core taken is said to
+// the nearest whole.
+#[test]
+fn the_memory_follows_the_cores_or_isnt_said() {
+    use super::super::Verdict;
+    let mut roomless = three_packing();
+    roomless.verdict = Some(Verdict::OneMore);
+    roomless.roomy = 0;
+    roomless.cores_taken = Some(41.6);
+    roomless.memory = Some(300 << 30);
+    roomless.memory_used = Some(183 << 30);
+    let shown = packing(roomless.clone());
+    let said = format!(
+        "pack: this minute {THOSE} want one more, since none of them has room; \
+         42 of their 288 cores are taken, with 96 kept free, and 61% of their memory is in use"
+    );
+    assert!(shown.trim_end().ends_with(&said), "{shown}");
+    roomless.cores = None;
+    let shown = packing(roomless);
+    let bare = format!("pack: this minute {THOSE} want one more, since none of them has room");
+    assert!(
+        shown.trim_end().ends_with(&bare),
+        "no memory is said where the cores aren't:\n{shown}"
     );
 }
 

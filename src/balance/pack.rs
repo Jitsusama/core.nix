@@ -2245,9 +2245,61 @@ mod tests {
         assert_eq!(
             drawn(&new.reading(&fewer)),
             format!(
-                "{said}; not held yet: the watch has taken 8 of the 10 readings \
-                 it holds one fewer on"
+                "{said}; not held yet: {}, and has taken 8 of the 10 \
+                 it holds one fewer on since its count began",
+                counts(HELD_FROM)
             )
+        );
+    }
+
+    // The same reading: "the watch has taken 8 of the 10 readings" was
+    // true of a watch new to its run alone. One whose count began
+    // again, as after minutes it missed, has taken many more, so the
+    // line says since when; and the README says each followed reading
+    // says what its watch counts, which this one didn't. A reading the
+    // watch can't tell the time of it counts for none, this one
+    // neither, and until 7 December 2026 that read "the watch counts
+    // 0 of its last readings saying the same" under the verdict the
+    // reading said itself.
+    #[test]
+    fn a_watch_whose_count_began_again_says_what_it_has_taken_since() {
+        let fewer = packing_without("skiff");
+        let said = "pack: this minute the 3 machines that cost money and take work \
+                    fit on one fewer, skiff going first with its 1 session; \
+                    60 of their 288 cores are taken, with 96 kept free, \
+                    and 23% of their memory is in use";
+        let mut followed = Followed::seasoned();
+        followed.minute += 30;
+        for seen in 1..HELD_FROM {
+            assert_eq!(
+                drawn(&followed.reading(&fewer)),
+                format!("{said}{}", seldom(seen))
+            );
+        }
+        assert_eq!(
+            drawn(&followed.reading(&fewer)),
+            format!(
+                "{said}; not held yet: {}, and has taken 8 of the 10 \
+                 it holds one fewer on since its count began",
+                counts(HELD_FROM)
+            ),
+            "a watch well into its run that missed half an hour"
+        );
+        let no_sessions: [Session; 0] = [];
+        let mut timeless = read(&fewer, &no_sessions, now());
+        timeless.at = String::new();
+        followed.watch.hold(&mut timeless);
+        assert_eq!(
+            drawn(&timeless),
+            format!(
+                "{said}; not held: the watch couldn't tell when this was read, \
+                 so it counts none and its count begins again"
+            )
+        );
+        assert_eq!(
+            drawn(&followed.reading(&fewer)),
+            format!("{said}{}", seldom(1)),
+            "and it has begun again"
         );
     }
 
