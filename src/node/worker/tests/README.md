@@ -56,7 +56,8 @@ area, each a module of `tests.rs` that shares its helpers:
   that doesn't read the realm reads none, a store that can't be read
   is never answered as one that holds none, and what an asker costs
   the node is held: two looks at once, and so many lines of the log a
-  minute.
+  minute. A quest's open view read so is in `hyphae/viewed.rs`
+  ([its README](hyphae/README.md)).
 - `leases.rs`: the leases a worker's session says it holds. The node
   writes its holding as this machine's own, within bounds and a pace,
   and lets it go wherever it lets the session's presence go, while it
