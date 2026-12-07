@@ -209,6 +209,9 @@ reader.
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
+- `stays.rs`: `mycelium stays ROOM` asking this machine's node to lay
+  the mark that keeps a room on the build it runs, `--lift` to lift
+  it, and printing what the node answers stands
 - `stopped.rs`: a node told to stop while a client watches it, letting
   go, taking its socket away and ending well
 - `taken.rs`: a node started on a build of mycelium a take pointed its

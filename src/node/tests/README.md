@@ -8,6 +8,10 @@ module of its `tests` that shares its helpers:
   day's count, said in the log once and not each lend. A link back
   ends it at its time, and a take-back then says what was lent
   meanwhile.
+- `braked.rs`: a room's mark that keeps it on the build it runs. Its
+  node lays and lifts it only at the word of the machine that made it,
+  handed on by the end of its link with that machine, reads it back
+  and logs who asked.
 - `built.rs`: the build a node says it runs. Its machine's facts say
   the revision that build says of itself.
 - `carried.rs`: what a node hands the link another machine dialled,

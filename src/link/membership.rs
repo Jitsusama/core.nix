@@ -146,6 +146,14 @@ pub struct Hello {
     /// answer that never comes, and none is asked of it.
     #[serde(default)]
     pub stood: bool,
+    /// Whether it hands its node an ask to lay or lift the mark that
+    /// keeps its machine on the build it runs
+    /// ([`Frame::Stays`](super::Frame::Stays)), or refuses it saying
+    /// why; an end older than this skips the frame, as one it can't
+    /// read, so the asker would wait on an answer that never comes,
+    /// and none is asked of it.
+    #[serde(default)]
+    pub stays: bool,
     /// Whether it answers a quest asked of its node
     /// ([`Frame::Hypha`](super::Frame::Hypha)), or refuses it saying
     /// why; an end older than this skips the frame, as one it can't
@@ -441,6 +449,7 @@ impl Membership for Realm {
             patches: true,
             takes: true,
             stood: true,
+            stays: true,
             hyphae: true,
             senses: true,
             views: true,

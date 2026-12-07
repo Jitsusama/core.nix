@@ -26,7 +26,7 @@ use crate::placement::Need;
 use crate::share::exchange::Places;
 use crate::steer::Steer;
 use crate::take::{Kind, RESTARTING, Take, Taken};
-use crate::wire::{Ran, Reply, Request, Response, Run, Start, Started, View};
+use crate::wire::{Ran, Reply, Request, Response, Run, Start, Started, Stay, View};
 
 /// How long a run, a lend or a steer asked of another machine has to be
 /// answered.
@@ -170,6 +170,12 @@ pub(super) enum Asked {
     Update,
     /// Say how the take of the build that machine runs went.
     Stood,
+    /// Lay the mark that keeps that machine on the build it runs, or
+    /// lift it.
+    Stays {
+        /// Whether the mark is lifted.
+        lift: bool,
+    },
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -224,6 +230,8 @@ impl Asked {
             Self::Start(start) if start.once.is_some() => Some(Self::Start(start.clone())),
             // A read, which changes nothing however often it is asked.
             Self::Stood => Some(Self::Stood),
+            // A mark laid or lifted twice stands as it did after once.
+            Self::Stays { lift } => Some(Self::Stays { lift: *lift }),
             _ => None,
         }
     }
@@ -477,6 +485,16 @@ impl Asks {
     /// the link reaching it, answering as its node does.
     pub async fn stood(&self, machine: &str) -> Reply {
         self.send(machine, Asked::Stood, Some(ANSWERED_WITHIN))
+            .await?
+    }
+
+    /// Asks `machine` to lay the mark that keeps it on the build it
+    /// runs, or to `lift` it, through the link reaching it, answering
+    /// what stands there after. This machine's node judges nothing of
+    /// it: `machine` hears only the machine that made it, over a link
+    /// its key proved.
+    pub async fn stays(&self, machine: &str, lift: bool) -> Reply {
+        self.send(machine, Asked::Stays { lift }, Some(ANSWERED_WITHIN))
             .await?
     }
 
@@ -1120,6 +1138,40 @@ pub(super) async fn stood(node: PathBuf, here: String) -> Reply {
         Ok(Ok(reply)) => reply,
         Ok(Err(error)) => Err(format!("its node couldn't be asked: {error}")),
         Err(error) => Err(format!("the ask of its node stopped: {error}")),
+    }
+}
+
+/// Hands the word of the machine that made `here`, `from`, that its
+/// mark be laid or lifted, to this machine's node at `node`, which
+/// judges for itself who hands it, and answers what stands after. A
+/// node that couldn't be reached did nothing. One that was asked and
+/// went before it answered may have laid or lifted the mark, as a
+/// node restarting on a build it took does, so that is said as
+/// unknown and never as a mark left as it was.
+pub(super) async fn stays(node: PathBuf, here: String, from: String, lift: bool) -> Reply {
+    let asked = tokio::task::spawn_blocking(move || {
+        let mut client = Client::connect(&node).map_err(|error| (false, error))?;
+        let stay = Request::Stays(Stay {
+            machine: here,
+            lift,
+            from: Some(from),
+        });
+        client.ask(&stay).map_err(|error| (true, error))
+    })
+    .await;
+    match asked {
+        Ok(Ok(reply)) => reply,
+        Ok(Err((false, error))) => Err(format!(
+            "its node couldn't be asked, so its mark is as it was: {error}"
+        )),
+        Ok(Err((true, error))) => Err(format!(
+            "its node was asked and went before it answered, so its mark may be laid or \
+             lifted or as it was: ask again to read how it stands: {error}"
+        )),
+        Err(error) => Err(format!(
+            "the ask of its node stopped, so its mark may be laid or lifted or as it was: \
+             ask again to read how it stands: {error}"
+        )),
     }
 }
 

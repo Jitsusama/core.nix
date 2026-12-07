@@ -144,6 +144,10 @@ enum Carried {
     },
     Update,
     Stood,
+    Stays {
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        lift: bool,
+    },
     Carry {
         quest: String,
         to: String,
@@ -191,6 +195,7 @@ impl Carried {
             },
             Asked::Update => Self::Update,
             Asked::Stood => Self::Stood,
+            Asked::Stays { lift } => Self::Stays { lift },
             Asked::Carry { quest, to, checked } => Self::Carry { quest, to, checked },
             Asked::End { held, by } => Self::End { held, by },
             Asked::Hypha {
@@ -241,6 +246,7 @@ impl Carried {
             }),
             Self::Update => Asked::Update,
             Self::Stood => Asked::Stood,
+            Self::Stays { lift } => Asked::Stays { lift },
             Self::Carry { quest, to, checked } => Asked::Carry { quest, to, checked },
             Self::End { held, by } => Asked::End { held, by },
             Self::Hypha {
@@ -309,6 +315,8 @@ pub enum Newer {
     Take,
     /// An ask of how a machine's take went.
     Stood,
+    /// A mark to lay or lift that keeps a machine on its build.
+    Stays,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -339,6 +347,7 @@ impl Carries {
             Carried::Run(_) => (Newer::Run, "a run"),
             Carried::Take { .. } => (Newer::Take, "a take"),
             Carried::Stood => (Newer::Stood, "how a take went"),
+            Carried::Stays { .. } => (Newer::Stays, "a brake's word"),
             // Each named, so a kind added later says here whether a
             // link older than it is handed one.
             Carried::Start(_)
@@ -817,6 +826,7 @@ async fn carry(
         runs: true,
         takes: true,
         stood: true,
+        stays: true,
     };
     write(&mut writing, &carry).await?;
     let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
@@ -1453,6 +1463,7 @@ mod tests {
             runs: true,
             takes: true,
             stood: true,
+            stays: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -2010,6 +2021,7 @@ mod tests {
             runs: true,
             takes: true,
             stood: true,
+            stays: true,
         })
         .expect("a carry is said");
         assert!(
@@ -2487,6 +2499,7 @@ mod tests {
             runs: true,
             takes: true,
             stood: true,
+            stays: true,
         })
         .expect("a carry is said");
         assert!(
@@ -2997,6 +3010,51 @@ mod tests {
             "an end whose hello lacks `stood` would skip the frame unread, so it is asked \
              none, in these words"
         );
+        assert_eq!(
+            super::super::cannot_carry(&Asked::Update, &older),
+            None,
+            "it is still asked to update"
+        );
+    }
+
+    // KP0L6A a64e853f, 7 December 2026: a brake is a frame an end
+    // from before it skips unread, so its asker would wait on nothing.
+    #[test]
+    fn a_brake_is_asked_only_of_an_end_that_says_it_hands_one_on() {
+        use crate::link::membership::{Membership as _, Realm, VERSION};
+        let brake = |said: Value| {
+            let carried: Carried = serde_json::from_value(said).expect("a brake reads");
+            carried.asked().0
+        };
+        let newer = Realm {
+            name: "work".to_owned(),
+            machine: "kestrel".to_owned(),
+        }
+        .hello();
+        // Every word this build says but the brake's, so no other
+        // word of a hello stands in for it.
+        let mut older = serde_json::to_value(&newer).expect("a hello writes");
+        assert_eq!(older["version"], json!(VERSION));
+        let said = older.as_object_mut().expect("a hello's words");
+        assert_eq!(
+            said.remove("stays"),
+            Some(json!(true)),
+            "this build says it"
+        );
+        let older = serde_json::from_value(older).expect("an older hello reads");
+        for said in [json!({"Stays": {}}), json!({"Stays": {"lift": true}})] {
+            assert_eq!(
+                super::super::cannot_carry(&brake(said.clone()), &newer),
+                None,
+                "this build's end says it hands one on"
+            );
+            assert_eq!(
+                super::super::cannot_carry(&brake(said), &older),
+                Some("be asked to stay on the build it runs"),
+                "an end whose hello lacks `stays` would skip the frame unread, so it is \
+                 asked none, in these words"
+            );
+        }
         assert_eq!(
             super::super::cannot_carry(&Asked::Update, &older),
             None,

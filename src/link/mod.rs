@@ -48,6 +48,7 @@
 //! How an end is reached is [`dial`]'s, and which ends to reach is
 //! [`discovery`]'s.
 
+mod brake;
 mod build_said;
 #[cfg(test)]
 mod built;
@@ -449,6 +450,19 @@ pub enum Frame {
     Stood {
         /// Which ask, so its answer finds it.
         ask: u64,
+    },
+    /// Have the other end's machine lay the mark that keeps it on the
+    /// build it runs, or lift it ([`crate::take::passed::STAYS`]),
+    /// answered by [`Frame::Started`] with what stands there after.
+    /// An end hands it to its node only where its key proved the
+    /// other end and its record names that machine as the one that
+    /// made this one.
+    Stays {
+        /// Which ask, so its answer finds it.
+        ask: u64,
+        /// Whether the mark is lifted, where it is laid otherwise.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        lift: bool,
     },
     /// Have the other end's machine take a signed build
     /// ([`crate::take`]).
@@ -2153,6 +2167,7 @@ fn awaited(frame: &Frame) -> bool {
         | Frame::Steer { .. }
         | Frame::Update { .. }
         | Frame::Stood { .. }
+        | Frame::Stays { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2368,6 +2383,7 @@ const fn heard_ahead(frame: &Frame) -> bool {
         | Frame::Steer { .. }
         | Frame::Update { .. }
         | Frame::Stood { .. }
+        | Frame::Stays { .. }
         | Frame::Take { .. }
         | Frame::End { .. }
         | Frame::Unrun { .. }
@@ -2472,6 +2488,7 @@ const fn asks(frame: &Frame) -> bool {
             | Frame::Steer { .. }
             | Frame::Update { .. }
             | Frame::Stood { .. }
+            | Frame::Stays { .. }
             | Frame::Take { .. }
             | Frame::Carry { .. }
             | Frame::End { .. }
@@ -3782,6 +3799,7 @@ fn cannot_carry(asked: &Asked, said: &Hello) -> Option<&'static str> {
         Asked::Steer(_) => (said.steers, "carry steers"),
         Asked::Update => (said.updates, "be asked to update"),
         Asked::Stood => (said.stood, "say how its take went"),
+        Asked::Stays { .. } => (said.stays, "be asked to stay on the build it runs"),
         Asked::Take(_) | Asked::Passed(_) => (said.takes, "be asked to take a build"),
         Asked::Run(run, _) if run.asked_by.is_some() => (
             said.runs && said.plain_runs,
@@ -5483,7 +5501,7 @@ impl<S: Store> End<S> {
                 send(writing, &Frame::Started { ask, reply }).await?;
             }
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
-            Frame::Stood { ask } => self.stood(ask),
+            of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
             }
@@ -5685,6 +5703,7 @@ impl<S: Store> End<S> {
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
             Frame::Steer { ask, .. } => Some(self.refused(*ask, "takes no steers from")),
             Frame::Update { ask } => Some(self.refused(*ask, "updates nothing for")),
+            Frame::Stays { ask, lift } => Some(self.brake_refused(*ask, *lift)),
             Frame::Take { ask, kind, .. } => self.build_refused(*ask, *kind, frame),
             Frame::Carry { ask, .. } => Some(self.refused(*ask, "carries nothing for")),
             Frame::End { ask, by, .. } => self.end_refused(*ask, by),
@@ -5906,8 +5925,14 @@ impl<S: Store> End<S> {
     fn refused(&self, ask: u64, does: &str) -> Refused {
         Refused::Answered(Box::new(Frame::Started {
             ask,
-            reply: Err(format!("{} {does} {}", self.here, self.refused_as())),
+            reply: Err(self.does_nothing(does)),
         }))
+    }
+
+    /// What this machine `does` nothing of for the other end, said as
+    /// that end is refused ([`Self::refused_as`]).
+    fn does_nothing(&self, does: &str) -> String {
+        format!("{} {does} {}", self.here, self.refused_as())
     }
 
     /// Why a worker's message `id` isn't taken, if it isn't: one this
@@ -6614,6 +6639,7 @@ impl<S: Store> End<S> {
             },
             Asked::Update => Frame::Update { ask: id },
             Asked::Stood => Frame::Stood { ask: id },
+            Asked::Stays { lift } => Frame::Stays { ask: id, lift },
             Asked::Take(take) => self.take_of(id, take, false),
             Asked::Passed(take) => self.take_of(id, take, true),
             Asked::Carry { quest, to, checked } => Frame::Carry {
@@ -21768,6 +21794,7 @@ mod tests {
             patches: false,
             takes: true,
             stood: true,
+            stays: true,
             hyphae: true,
             senses: true,
             views: true,
@@ -49421,5 +49448,269 @@ mod tests {
             heard.is_ok_and(|heard| heard.is_some()),
             "an ask after is handed on"
         );
+    }
+
+    /// A node at `socket` that tells of each line it is asked, as
+    /// JSON, and answers each that its mark stands as it read it.
+    fn braking_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<Value> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (heard, asks) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                    continue;
+                };
+                let _ = heard.send(serde_json::from_str(&line).expect("a request is JSON"));
+                let _ = writing.write_all(BRAKED.as_bytes()).await;
+            }
+        });
+        asks
+    }
+
+    /// What [`braking_node`] answers each ask, a line of its own.
+    const BRAKED: &str =
+        "{\"Ok\":{\"Stays\":{\"machine\":\"skiff\",\"stands\":\"as skiff read it\"}}}\n";
+
+    /// What skiff, a room kestrel made, answers `carrier`'s asks that
+    /// its mark be laid and then lifted, each as JSON, and what its
+    /// node was asked for them.
+    async fn brake_asked_of_skiff(carrier: Carrier) -> (Vec<Value>, Vec<Value>) {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let starting = steering(&kept);
+        let mut asks = braking_node(&starting.node);
+        let (mut lines, mut far) = skiff_opened_by(carrier, &kept, starting).await;
+        let asked = "{\"Stays\":{\"ask\":1}}\n{\"Stays\":{\"ask\":2,\"lift\":true}}\n";
+        far.write_all(asked.as_bytes()).await.expect("it asks");
+        let mut answers = started_for(&mut lines, &[1, 2]).await;
+        let answers = [1, 2].map(|ask| answers.remove(&ask).expect("answered"));
+        let answers = answers.map(|reply| serde_json::to_value(reply).expect("a reply is JSON"));
+        // Each ask is answered only once its node answered or its end
+        // refused it, so all the node was asked is heard by now.
+        let asked = std::iter::from_fn(|| asks.try_recv().ok()).collect();
+        (answers.to_vec(), asked)
+    }
+
+    // KP0L6A a64e853f, 7 December 2026: a build said to go onward
+    // reached every room in reach, and a room's one hold was a file
+    // its own account lays by hand. The machine that made a room lays
+    // it over the link its key proved.
+    #[tokio::test]
+    async fn a_brake_the_machine_that_made_this_one_asks_is_handed_to_its_node_as_that_machines() {
+        let before = crate::lines::said().len();
+        let (answers, mut asked) = brake_asked_of_skiff(Carrier::Maker).await;
+        let stands = json!({"Ok": {"Stays": {"machine": "skiff", "stands": "as skiff read it"}}});
+        assert_eq!(answers, [stands.clone(), stands], "what its node read back");
+        // The two are handed on apart, so in either order.
+        asked.sort_by_key(|asked| asked["Stays"]["lift"].as_bool());
+        assert_eq!(
+            asked,
+            [
+                json!({"Stays": {"machine": "skiff", "from": "kestrel"}}),
+                json!({"Stays": {"machine": "skiff", "lift": true, "from": "kestrel"}}),
+            ],
+            "its node is asked for skiff alone, and told which machine asked"
+        );
+        let said = crate::lines::said().into_iter().skip(before);
+        let said: Vec<_> = said.filter(|line| line.contains(" its mark")).collect();
+        assert_eq!(
+            said,
+            [
+                "kestrel asked skiff to lay its mark",
+                "kestrel asked skiff to lift its mark"
+            ],
+            "and skiff's log says who asked which"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_brake_is_handed_on_for_no_end_but_the_maker_a_key_proved() {
+        let unproved = "skiff lays and lifts its mark only when asked over a link its key \
+                        proved, which this one isn't";
+        let unmade = |far: &str| {
+            format!(
+                "skiff lays and lifts its mark only at the word of the machine that made it, \
+                 which its record doesn't name {far} as"
+            )
+        };
+        let a_workers = "skiff lays and lifts no mark for a worker".to_owned();
+        for (carrier, why) in [
+            (Carrier::Unkeyed, unproved.to_owned()),
+            (Carrier::Line, unproved.to_owned()),
+            (Carrier::Sibling, a_workers.clone()),
+            (Carrier::Claimant, a_workers),
+            (Carrier::Peer, unmade("osprey")),
+            (Carrier::Another, unmade("kestrel")),
+            (Carrier::Unread, unmade("kestrel")),
+            (Carrier::Unkept, unmade("kestrel")),
+        ] {
+            let before = crate::lines::said().len();
+            let (answers, asked) = brake_asked_of_skiff(carrier).await;
+            let refused = json!({"Err": why});
+            assert_eq!(
+                answers,
+                [refused.clone(), refused],
+                "{carrier:?}: refused, to lay and to lift"
+            );
+            assert_eq!(
+                asked,
+                [Value::Null; 0],
+                "{carrier:?}: its node is asked nothing"
+            );
+            let said: Vec<_> = crate::lines::said().into_iter().skip(before).collect();
+            let handed = said.iter().filter(|line| line.ends_with(" its mark"));
+            assert_eq!(
+                handed.count(),
+                0,
+                "{carrier:?}: and its log says none handed on"
+            );
+            // Council 000156: a room beside this one, refused as a
+            // worker is, was answered and left no line anywhere.
+            for word in ["lay", "lift"] {
+                let refused = format!(" asked skiff to {word} its mark, refused: {why}");
+                let lines = said.iter().filter(|line| line.ends_with(&refused));
+                assert_eq!(
+                    lines.count(),
+                    1,
+                    "{carrier:?}: its log says who was refused to {word} it, and why: {said:?}"
+                );
+            }
+        }
+    }
+
+    // Council 000156, 7 December 2026: a room's node that was asked
+    // and went before it answered was said to have left the mark as
+    // it was, which its end can't know: a node restarting on a build
+    // it took reads the ask, lays or lifts the mark and stops. Only a
+    // node that couldn't be reached is said to have done nothing.
+    #[tokio::test]
+    async fn a_brake_whose_node_went_once_asked_is_said_as_unknown_and_never_as_it_was() {
+        let unknown = "its node was asked and went before it answered, so its mark may be \
+                       laid or lifted or as it was: ask again to read how it stands: ";
+        let untouched = "its node couldn't be asked, so its mark is as it was: ";
+        for (goes_once_asked, opens) in [(true, unknown), (false, untouched)] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let kept = dir.path().join("room");
+            std::fs::create_dir_all(&kept).expect("its folder");
+            let starting = steering(&kept);
+            if goes_once_asked {
+                let node = tokio::net::UnixListener::bind(&starting.node).expect("it listens");
+                tokio::spawn(async move {
+                    while let Ok((stream, _)) = node.accept().await {
+                        // It reads the ask whole, and goes.
+                        let _ = BufReader::new(stream).lines().next_line().await;
+                    }
+                });
+            }
+            let (mut lines, mut far) = skiff_opened_by(Carrier::Maker, &kept, starting).await;
+            let asked = "{\"Stays\":{\"ask\":1,\"lift\":true}}\n";
+            far.write_all(asked.as_bytes()).await.expect("it asks");
+            let answer = started_for(&mut lines, &[1]).await.remove(&1);
+            let why = answer
+                .expect("answered")
+                .expect_err("no mark was read back");
+            assert!(
+                why.starts_with(opens),
+                "a node that read the ask ({goes_once_asked}) and went: {why}"
+            );
+        }
+    }
+
+    /// A node at `socket` that takes a link's asking of it, hands it
+    /// the one line `handed`, and tells of each line the link writes
+    /// back, as JSON. Whatever else asks it is held and never
+    /// answered.
+    fn handing_node(
+        socket: &std::path::Path,
+        handed: &'static str,
+    ) -> mpsc::UnboundedReceiver<Value> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (heard, answers) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let mut lines = BufReader::new(reading).lines();
+                let Ok(Some(line)) = lines.next_line().await else {
+                    continue;
+                };
+                let asked: Value = serde_json::from_str(&line).expect("a request is JSON");
+                if asked.get("Carry").is_none() {
+                    held.push((lines, writing));
+                    continue;
+                }
+                let taken = format!("{{\"Ok\":\"Carrying\"}}\n{handed}\n");
+                let _ = writing.write_all(taken.as_bytes()).await;
+                let heard = heard.clone();
+                tokio::spawn(async move {
+                    let _writing = writing;
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let _ = heard.send(serde_json::from_str(&line).expect("a line is JSON"));
+                    }
+                });
+            }
+        });
+        answers
+    }
+
+    // Councils 000156 and 000160: the tests held each end of a
+    // brake's path and none of its middle. An end that runs apart
+    // from its node is handed the ask by that node as a line, and
+    // frames it for the other machine: read wrongly there, a lift
+    // would cross as a lay and the room would lay the mark it was
+    // asked to lift. So what crosses says to lift only where the
+    // node's line did, and what the room read back is its node's.
+    #[tokio::test]
+    async fn a_brake_crosses_with_the_lift_its_node_handed_it_and_no_other() {
+        let handed = [
+            ("{\"ask\":7,\"asked\":{\"Stays\":{}}}", false),
+            ("{\"ask\":7,\"asked\":{\"Stays\":{\"lift\":true}}}", true),
+        ];
+        for (handed, lift) in handed {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let kept = dir.path().join("room");
+            std::fs::create_dir_all(&kept).expect("its folder");
+            // As the end of a link the other machine dialled, which
+            // asks its node what it has to ask of that machine.
+            let starting = Starting {
+                asking: Some(Asking::Dialled),
+                ..steering(&kept)
+            };
+            let mut answers = handing_node(&starting.node, handed);
+            let (mut lines, mut far) = skiff_opened_by(Carrier::Maker, &kept, starting).await;
+            let crossed = tokio::time::timeout(PATIENCE, async {
+                loop {
+                    let line = lines.next_line().await.expect("the pipe reads");
+                    let frame: Value =
+                        serde_json::from_str(&line.expect("skiff says on")).expect("a frame");
+                    if let Some(stays) = frame.get("Stays") {
+                        return stays.clone();
+                    }
+                }
+            })
+            .await
+            .expect("the other machine is asked");
+            assert_eq!(
+                crossed
+                    .get("lift")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+                lift,
+                "the frame says to lift only where the node's line did: {crossed}"
+            );
+            let stands: Value = serde_json::from_str(BRAKED).expect("what a room answers");
+            let reply = json!({"Started": {"ask": crossed["ask"], "reply": stands}});
+            far.write_all(format!("{reply}\n").as_bytes())
+                .await
+                .expect("it answers");
+            let heard = tokio::time::timeout(PATIENCE, answers.recv()).await;
+            assert_eq!(
+                heard.expect("its node is answered"),
+                Some(json!({"ask": 7, "reply": stands})),
+                "lift {lift}: what the room read back is handed to its node"
+            );
+        }
     }
 }

@@ -539,6 +539,22 @@ enum Action {
         /// The machine, such as `tern`.
         machine: String,
     },
+    /// Has a room this machine made stay on the build it runs.
+    ///
+    /// It lays the mark beside the room's link that has it take no
+    /// build a room beside it passes on, or lifts it with `--lift`,
+    /// and prints what stands there after; refused or unanswered it
+    /// prints nothing and fails, saying why. A room hears this only
+    /// from the machine that made it, over a link its key proved; a
+    /// build asked of the room by name is taken all the same.
+    #[command(after_help = "Example:\n  mycelium stays tern --lift")]
+    Stays {
+        /// The room, such as `tern`.
+        machine: String,
+        /// Lifts the mark, where this lays it otherwise.
+        #[arg(long)]
+        lift: bool,
+    },
     /// Asks a machine to take a signed build.
     ///
     /// The build is mycelium itself or the harness, named by its store
@@ -3800,6 +3816,17 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Place(asked) => print_read(reads, &Request::Place(asked.into())),
         Action::Update { machine } => print_reply(&socket, &Request::Update { machine }),
         Action::Stood { machine } => print_stood(&socket, machine),
+        Action::Stays { machine, lift } => {
+            let from = None;
+            print_stays(
+                &socket,
+                mycelium::wire::Stay {
+                    machine,
+                    lift,
+                    from,
+                },
+            )
+        }
         Action::Take {
             machine,
             kind,
@@ -9037,6 +9064,21 @@ fn print_stood(socket: &Path, machine: String) -> io::Result<()> {
         Ok(Response::Stood(stood)) => print_line(&stood),
         Ok(_) => Err(io::Error::other(
             "the node answered something other than how a take went",
+        )),
+        Err(why) => Err(io::Error::other(why)),
+    }
+}
+
+/// Prints how a room's mark stands after `stay` was asked of the node
+/// at `socket`: its answer, a line of JSON, or nothing where the ask
+/// was refused, unreached or unanswered, which fails saying why. So
+/// whatever goes on only once a room is held never goes on past a
+/// room that isn't said to be.
+fn print_stays(socket: &Path, stay: mycelium::wire::Stay) -> io::Result<()> {
+    match Client::connect(socket)?.ask(&Request::Stays(stay))? {
+        answer @ Ok(Response::Stays { .. }) => print_line(&answer),
+        Ok(_) => Err(io::Error::other(
+            "the node answered something other than how a mark stands",
         )),
         Err(why) => Err(io::Error::other(why)),
     }

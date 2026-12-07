@@ -509,6 +509,7 @@ pub const fn kind(frame: &Frame) -> &'static str {
         Frame::Steer { .. } => "Steer",
         Frame::Update { .. } => "Update",
         Frame::Stood { .. } => "Stood",
+        Frame::Stays { .. } => "Stays",
         Frame::Take { .. } => "Take",
         Frame::Carry { .. } => "Carry",
         Frame::End { .. } => "End",
