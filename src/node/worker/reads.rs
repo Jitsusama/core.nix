@@ -249,9 +249,10 @@ const TOLD_MOST: usize = 64;
 const TOLD_AGAIN: Duration = Duration::from_secs(60);
 
 /// Says `line` on the node's log unless it said the same within the
-/// last minute and still remembers it, so a read asked every two
-/// seconds, as a watch of the cells asks it, says which hold reads once
-/// a minute and not at each ask.
+/// last minute and still remembers it, so a read asked over and over,
+/// as each run of a program that reads the sessions or the machines
+/// asks it on a connection of its own, says which hold reads once a
+/// minute and not at each ask.
 pub(super) fn told(line: String) {
     static SAID: Mutex<VecDeque<(String, Instant)>> = Mutex::new(VecDeque::new());
     let mut recent = SAID.lock().unwrap_or_else(PoisonError::into_inner);
