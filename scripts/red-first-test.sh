@@ -1618,9 +1618,10 @@ expect 1 named-twice-base named-twice \
 # first name's own, and each is read:
 git checkout -q -b named-beside-base main
 printf '%s\n' 'const ONE: &str = include_str!(' \
-  '    "one.txt"); const TWO: &str = include_str!("two.txt");' >> src/bare.rs
+  '    "one.txt"); const TWO: &str = include_str!("../tests/two.txt");' >> src/bare.rs
+mkdir -p tests
 echo 'words' > src/one.txt
-echo 'words' > src/two.txt
+echo 'words' > tests/two.txt
 commit 'feat(bare): read two on a line'
 git checkout -q -b named-beside named-beside-base
 add_test plain '#[test]'
@@ -1628,13 +1629,37 @@ commit 'test(src): pin that it is plain'
 expect 0 named-beside-base named-beside "0 red first, 1 pin that passed before." \
   "a string before a second name on its line is the first name's"
 git checkout -q -b named-beside-touched named-beside-base
-echo 'more words' > src/two.txt
+echo 'more words' > tests/two.txt
 commit 'test(two): more words'
 add_test plain '#[test]'
 commit 'test(src): pin that it is plain'
 expect 1 named-beside-base named-beside-touched \
-  "touches src/two.txt, which isn't a test's alone" \
+  "touches tests/two.txt, which isn't a test's alone" \
   "and the second name on the line is read too"
+# What only looks like a comment hides no name: a `//` in a string,
+# one in a string that wraps onto the name's line, and a block
+# comment that closes before the name. Each file lies under tests,
+# where only code's reading it makes it more than a test's.
+git checkout -q -b named-past-base main
+printf '%s\n' \
+  'const WEB: &str = "https://example.test"; const A: &str = include_str!("../tests/a.txt");' \
+  'const WRAPS: &str = "one' '// two"; const B: &str = include_str!("../tests/b.txt");' \
+  '/* three */ const C: &str = include_str!("../tests/c.txt");' >> src/bare.rs
+mkdir -p tests
+echo 'words' > tests/a.txt
+echo 'words' > tests/b.txt
+echo 'words' > tests/c.txt
+commit 'feat(bare): read three past what looks like a comment'
+for past in a b c; do
+  git checkout -q -b "named-past-${past}" named-past-base
+  echo 'more words' > "tests/${past}.txt"
+  commit "test(${past}): more words"
+  add_test plain '#[test]'
+  commit 'test(src): pin that it is plain'
+  expect 1 named-past-base "named-past-${past}" \
+    "touches tests/${past}.txt, which isn't a test's alone" \
+    "a name past what only looks like a comment is read (${past})"
+done
 # A git that can't show a file that names others stops the run,
 # whichever of them it is:
 git checkout -q -b unshown example-base
