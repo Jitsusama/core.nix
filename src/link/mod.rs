@@ -54672,6 +54672,115 @@ mod tests {
         );
     }
 
+    /// A node as [`handing_node`] has it, which hands its one line
+    /// again each time the link answers that it is to be asked
+    /// again, as a link does while either end has yet to say what
+    /// it is, and tells of every other answer.
+    fn handing_again_node(
+        socket: &std::path::Path,
+        handed: &'static str,
+    ) -> mpsc::UnboundedReceiver<Value> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (heard, answers) = mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let mut lines = BufReader::new(reading).lines();
+                let Ok(Some(line)) = lines.next_line().await else {
+                    continue;
+                };
+                if line.starts_with("{\"Stood\"") {
+                    let _ = writing.write_all(STOOD.as_bytes()).await;
+                    continue;
+                }
+                if !line.starts_with("{\"Carry\"") {
+                    held.push((lines, writing));
+                    continue;
+                }
+                let taken = format!("{{\"Ok\":\"Carrying\"}}\n{handed}\n");
+                let _ = writing.write_all(taken.as_bytes()).await;
+                let heard = heard.clone();
+                tokio::spawn(async move {
+                    while let Ok(Some(line)) = lines.next_line().await {
+                        let answer: Value = serde_json::from_str(&line).expect("a line is JSON");
+                        let why = answer.pointer("/reply/Err").and_then(Value::as_str);
+                        if why.is_some_and(|why| why.ends_with("; ask again")) {
+                            let _ = writing.write_all(format!("{handed}\n").as_bytes()).await;
+                        } else {
+                            let _ = heard.send(answer);
+                        }
+                    }
+                });
+            }
+        });
+        answers
+    }
+
+    // Council 000191 (F15, and F2, F17): the refusal of an end that
+    // doesn't say `brakes` sent its asker to wait on "that end"
+    // running a newer build, whoever dialled. An end the asking
+    // room dialled is a process the other room's way in started,
+    // which only a dial replaces; one that dialled the asking room
+    // is its node's own, newer as that node is. The asking end
+    // knows which it is, by whether it runs apart from its node,
+    // and says who acts. And it said such an end would pass its
+    // mark, where one from after the hold and before the word
+    // holds and can't say so. Here tern dialled skiff.
+    #[tokio::test]
+    async fn an_end_another_room_dialled_says_that_rooms_node_is_what_renews_its_end() {
+        let handed = "{\"ask\":7,\"asked\":{\"Take\":{\"kind\":\"mycelium\",\
+            \"path\":\"/nix/store/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-mycelium\",\
+            \"to\":[\"tern\"],\"named\":true}}}";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("room");
+        std::fs::create_dir_all(&kept).expect("its folder");
+        let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+        std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
+        let shares = places_in(&kept);
+        std::fs::create_dir_all(&shares.state).expect("its state");
+        std::fs::write(shares.state.join("made-by"), "kestrel").expect("its maker kept");
+        let starting = Starting {
+            asking: Some(Asking::Dialled),
+            ..steering(&kept)
+        };
+        let mut answers = handing_again_node(&starting.node, handed);
+        let (near, far_end) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        tokio::spawn(async move {
+            let keyed = Proven {
+                by: member("skiff"),
+                far: "tern".to_owned(),
+            };
+            let end = connection(reading, writing);
+            run(Memory::default(), &keyed, end, Some(shares), Some(starting)).await
+        });
+        let (far_reading, mut far) = tokio::io::split(far_end);
+        let mut lines = BufReader::new(far_reading).lines();
+        let mut older = serde_json::to_value(realm("tern").hello()).expect("a hello writes");
+        (older.as_object_mut().expect("a hello's words")).remove("brakes");
+        let mut opening = tern_opens_taking(true);
+        opening[0] = serde_json::from_value(json!({"Hello": older})).expect("a hello reads");
+        opening.push(tern_a_worker());
+        says(&mut far, &opening).await;
+        let heard = tokio::time::timeout(PATIENCE, answers.recv())
+            .await
+            .expect("its node is answered");
+        assert_eq!(
+            heard,
+            Some(json!({"ask": 7, "reply": {"Err":
+                "tern's end of its link with skiff is too old to be asked a build by a room \
+                 beside it: it doesn't say it holds every take that names it as one passed \
+                 on, so one it heard before it heard what skiff is could pass its mark. Ask \
+                 at tern itself, or again once tern's node runs a newer build"}})),
+            "the end that dialled is its node's own, and its node is what renews it"
+        );
+        assert!(
+            !asked_a_take_before_it_answered(&mut lines, &mut far).await,
+            "and nothing crossed for it"
+        );
+    }
+
     /// Whether skiff sent a `Take` before it answered the `Stood` the
     /// far end asks now as 1: `lines` are what skiff says and `far`
     /// is the far end's writing.
