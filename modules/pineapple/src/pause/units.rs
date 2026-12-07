@@ -2,8 +2,6 @@
 //! which units of agents' work there are, and freezing or thawing them so
 //! that a unit gone meanwhile counts as done.
 
-use std::path::Path;
-
 use super::Plan;
 use super::system::{Runs, unanswered};
 use super::words::says;
@@ -35,21 +33,35 @@ pub struct Shown {
     pub load: String,
 }
 
-/// The most units one show is asked of. Where more run they are shown
-/// in lots, each a run of its own given its own time, so a systemd too
-/// slow to show them all in one still shows some, and agents' work
-/// among those is held.
-const LOT: usize = 32;
+/// The most units a show is asked of once one show of them all has
+/// failed. They are then shown in parts of this many, one part after
+/// another, each an ask given the runner's whole limit, so a systemd
+/// that needs longer than one limit to show them all still shows what
+/// it can part by part, and a unit it refuses to show costs only its
+/// part. The first part that gets no answer ends the asking, so a
+/// systemd that answers nothing costs one limit more than the one show
+/// did; one that answers every part costs what it takes to, at most a
+/// limit a part, and all of it is spent under the stop's lock.
+const PART: usize = 32;
 
-/// Agents' work as systemd listed it.
+/// Agents' work among the running units systemd showed.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Listed {
-    /// Each unit of agents' work among the running units systemd showed.
-    pub work: Vec<Shown>,
-    /// Why systemd wouldn't show the rest of the running units, where
-    /// it showed some of them and not all: what one lot it wouldn't
-    /// show came to.
-    pub unshown: Option<String>,
+pub struct Work {
+    /// Each unit of agents' work among those shown.
+    pub shown: Vec<Shown>,
+    /// The running units it wouldn't show, where it showed some of them
+    /// and not all.
+    pub unshown: Option<Unshown>,
+}
+
+/// The running units systemd named and wouldn't show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unshown {
+    /// Why: what one part it wouldn't show came to.
+    pub why: String,
+    /// Each of them, agents' work or not: those of each part it
+    /// wouldn't show, and of each never asked once one got no answer.
+    pub units: Vec<String>,
 }
 
 /// Why agents' work couldn't be listed, in the words systemd or the run
@@ -116,16 +128,19 @@ pub fn active_timers(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<String>, St
 ///
 /// Why systemd couldn't list them, and which ask failed. They are
 /// listed in two asks: the names of every running service and scope,
-/// agents' or not, and then a show of them for their slices, in lots
-/// of [`LOT`] where more than that run. A show that got no answer
-/// after names that did is told as the show's, since a systemd too
-/// slow to show them isn't one that would answer nothing, and a caller
-/// holding a few names again is asking far less of it. Its words don't
-/// count the units named, which change from look to look and would
-/// each spend a line of the hour's. Where some lots are shown and not
-/// others, that is no failure to list: the work among those shown is
-/// answered, with why the rest weren't.
-pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Listed, Unlisted> {
+/// agents' or not, and then one show of them all for their slices. A
+/// show that got no answer after names that did is told as the show's,
+/// since a systemd too slow to show them all isn't one that would
+/// answer nothing, and a caller holding a few names again is asking
+/// far less of it. Its words don't count the units named, which change
+/// from look to look and would each spend a line of the hour's.
+///
+/// Where that one show fails and more than [`PART`] run, they are
+/// shown again in parts. Where some part is shown, that is no failure
+/// to list: the work among the parts shown is answered, with the units
+/// that weren't and why; and where every part is shown, all of it is,
+/// and nothing is told of the show that failed.
+pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
     let listed = user(
         &[
             "list-units",
@@ -142,76 +157,66 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Listed, Unlisted>
         .map(|text| first_words(&text))
         .map_err(Unlisted::Names)?;
     if units.is_empty() {
-        return Ok(Listed::default());
+        return Ok(Work::default());
     }
-    let (shown, unshown) = in_lots(plan, runs, &units).map_err(|why| {
-        Unlisted::Shown(if unanswered(&why) {
-            format!("systemd named the running units, and showing them all got {why}")
-        } else {
-            why
-        })
-    })?;
-    let work = shown
+    let (all, unshown) = match show(plan, runs, &units) {
+        Ok(all) => (all, None),
+        Err(why) => in_parts(plan, runs, &units).ok_or_else(|| {
+            Unlisted::Shown(if unanswered(&why) {
+                format!("systemd named the running units, and showing them all got {why}")
+            } else {
+                why
+            })
+        })?,
+    };
+    let shown = all
         .into_iter()
         .filter(|unit| {
             [JOBS, TIMED, SHARED].contains(&unit.slice.as_str()) || unit.slice.starts_with(WORK)
         })
         .filter(|unit| !plan.keep.iter().any(|kept| matches(kept, &unit.id)))
         .collect();
-    Ok(Listed { work, unshown })
+    Ok(Work { shown, unshown })
 }
 
-/// Each of `units` systemd shows, asked in lots of [`LOT`], which a
-/// runner that can runs at once, and why it wouldn't show one lot,
-/// where it showed another.
-///
-/// # Errors
-///
-/// Why systemd couldn't show the first lot, where it showed none.
-fn in_lots(
+/// Each of `units` systemd shows when asked them in parts of [`PART`],
+/// one part after another, and those it wouldn't with why. A part it
+/// gives no answer ends the asking, as it would answer the next no
+/// sooner, and the units of every part after it go unshown with its
+/// own. None where a part would be the show of them all over again, or
+/// where no part is shown.
+fn in_parts(
     plan: &Plan,
     runs: &mut dyn Runs,
     units: &[String],
-) -> Result<(Vec<Shown>, Option<String>), String> {
-    let lots: Vec<Vec<String>> = units.chunks(LOT).map(showing).collect();
-    let answers = match lots.as_slice() {
-        [only] => vec![runs.run(&plan.systemctl, only)],
-        lots => {
-            let each: Vec<(&Path, &[String])> = lots
-                .iter()
-                .map(|lot| (plan.systemctl.as_path(), lot.as_slice()))
-                .collect();
-            runs.run_all(&each)
-        }
-    };
+) -> Option<(Vec<Shown>, Option<Unshown>)> {
+    if units.len() <= PART {
+        return None;
+    }
     let mut all = Vec::new();
-    let (mut answered, mut unshown) = (false, None);
-    for answer in answers {
-        match answer {
-            Ok(text) => {
+    let (mut answered, mut unshown) = (false, None::<Unshown>);
+    let mut parts = units.chunks(PART);
+    for part in parts.by_ref() {
+        match show(plan, runs, part) {
+            Ok(shown) => {
                 answered = true;
-                all.extend(shown(&text));
+                all.extend(shown);
             }
             Err(why) => {
-                unshown.get_or_insert(why);
+                let ends = unanswered(&why);
+                let units = Vec::new();
+                let left = unshown.get_or_insert(Unshown { why, units });
+                left.units.extend_from_slice(part);
+                if ends {
+                    break;
+                }
             }
         }
     }
-    match unshown {
-        Some(why) if !answered => Err(why),
-        unshown => Ok((all, unshown)),
+    if let Some(left) = unshown.as_mut() {
+        left.units.extend(parts.flatten().cloned());
     }
-}
-
-/// systemctl's words for a show of `units`.
-fn showing(units: &[String]) -> Vec<String> {
-    user(
-        &[
-            "show",
-            "--property=Id,Slice,FreezerState,ActiveState,LoadState",
-        ],
-        units,
-    )
+    answered.then_some((all, unshown))
 }
 
 /// Each of `units` as systemd shows it.
@@ -220,8 +225,14 @@ fn showing(units: &[String]) -> Vec<String> {
 ///
 /// Why systemd couldn't show them.
 pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Shown>, String> {
-    runs.run(&plan.systemctl, &showing(units))
-        .map(|text| shown(&text))
+    let args = user(
+        &[
+            "show",
+            "--property=Id,Slice,FreezerState,ActiveState,LoadState",
+        ],
+        units,
+    );
+    runs.run(&plan.systemctl, &args).map(|text| shown(&text))
 }
 
 /// Freezes or thaws `units`, `verb` as systemd says it, and answers

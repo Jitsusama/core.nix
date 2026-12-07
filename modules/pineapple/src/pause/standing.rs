@@ -52,9 +52,9 @@ pub(super) struct Held {
 /// up the look and a resume waiting on the stop's folder. A systemd
 /// that named what runs and gave the show of it all no answer did
 /// answer, so the work the record names is frozen again; and where it
-/// showed some lots of what runs and not others, the work among those
-/// shown is held with the record's, and only what started since among
-/// the rest runs on. Each of
+/// then showed some parts of what runs and not others, the work among
+/// those shown is held with what the record names among the rest, and
+/// only what started since among the rest runs on. Each of
 /// those, and each timer systemd couldn't stop or unit it couldn't
 /// freeze, is answered as what couldn't be held and not as paused, each
 /// way of failing as a thing of its own, so that the journal rations
@@ -71,22 +71,22 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
     let froze = names(paused, "froze");
     let stopped = names(paused, "timers");
     let mut unheld = Vec::new();
-    let (mut listed, work) = match units::agents_work(plan, runs) {
+    let (mut again, work) = match units::agents_work(plan, runs) {
         Ok(found) => {
-            let mut listed: Vec<String> = found.work.into_iter().map(|unit| unit.id).collect();
-            let new = listed.iter().filter(|unit| !froze.contains(unit));
+            let mut again: Vec<String> = found.shown.into_iter().map(|unit| unit.id).collect();
+            let new = again.iter().filter(|unit| !froze.contains(unit));
             let new: Vec<String> = new.cloned().collect();
-            if let Some(why) = found.unshown {
-                // What the record names may be among the units not shown.
-                let unshown = froze.iter().filter(|unit| !listed.contains(unit));
-                let unshown: Vec<String> = unshown.cloned().collect();
-                listed.extend(unshown);
+            if let Some(unshown) = found.unshown {
+                // The record's work among the units not shown still runs,
+                // as systemd named it, so it is frozen again unseen.
+                let unseen = froze.iter().filter(|unit| unshown.units.contains(unit));
+                again.extend(unseen.cloned());
                 unheld.push(Unheld {
-                    what: WORK_LISTED.to_owned(),
-                    why: part_shown(&why, true),
+                    what: WORK_SHOWN.to_owned(),
+                    why: part_shown(&unshown.why, true),
                 });
             }
-            (listed, new)
+            (again, new)
         }
         Err(why) => {
             let unasked = (!why.answered()).then_some("what the stop froze isn't frozen again");
@@ -122,7 +122,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         match write_paused(state, &id, &noted) {
             Ok(()) => *paused = noted,
             Err(error) => {
-                listed.retain(|unit| froze.contains(unit));
+                again.retain(|unit| froze.contains(unit));
                 timers.retain(|timer| stopped.contains(timer));
                 held.clear();
                 unheld.push(Unheld {
@@ -149,7 +149,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         held.retain(|one| !running.contains(one));
         found.retain(|one| !running.contains(one));
     }
-    if let Some((unfrozen, why)) = units::settle(plan, runs, "freeze", &listed) {
+    if let Some((unfrozen, why)) = units::settle(plan, runs, "freeze", &again) {
         let told = couldnt(&format!("freeze {}", named(&unfrozen)), &why);
         unheld.push(Unheld {
             what: FROZEN.to_owned(),
@@ -519,6 +519,10 @@ pub(super) const WORK: &str = "work";
 /// systemd couldn't list them.
 const WORK_LISTED: &str = "work's list";
 const TIMERS_LISTED: &str = "timers' list";
+/// What agents' work is told as being of where systemd showed some of
+/// the running units and not the rest: a thing of its own, so its words
+/// never spend the lines of work that couldn't be listed at all.
+const WORK_SHOWN: &str = "work's show";
 /// What agents' timers are told as being of where systemd couldn't stop
 /// them, and their work where it couldn't freeze it.
 pub(super) const TIMERS: &str = "timers";
@@ -527,20 +531,25 @@ const FROZEN: &str = "work's freeze";
 /// Whether `what` couldn't be held is of agents' work or timers, which
 /// unlike the rest are looked at in every look.
 pub(super) fn each_look(what: &str) -> bool {
-    [WORK, WORK_LISTED, TIMERS_LISTED, TIMERS, FROZEN].contains(&what)
+    [WORK, WORK_LISTED, WORK_SHOWN, TIMERS_LISTED, TIMERS, FROZEN].contains(&what)
 }
 
 /// Each thing whose failing at a look leaves that look saying nothing
 /// of `what` that couldn't be held: work that couldn't be listed leaves
 /// none to freeze, what couldn't be written down is left running, and
 /// starts whose asking couldn't be noted aren't asked, which leaves
-/// nothing said of the record's sync either, told only at an ask.
+/// nothing said of the record's sync either, told only at an ask. Work
+/// shown only in part leaves it unknown whether all of it is noted and
+/// frozen, and isn't work listed again; and work that couldn't be
+/// listed says nothing of whether systemd would show it all.
 pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
     match what {
-        WORK => &[WORK_LISTED, TIMERS_LISTED],
+        WORK => &[WORK_LISTED, WORK_SHOWN, TIMERS_LISTED],
         TIMERS => &[TIMERS_LISTED, WORK],
-        FROZEN => &[WORK_LISTED, WORK],
-        RECORD | WORK_LISTED | TIMERS_LISTED => &[],
+        FROZEN => &[WORK_LISTED, WORK_SHOWN, WORK],
+        WORK_LISTED => &[WORK_SHOWN],
+        WORK_SHOWN => &[WORK_LISTED],
+        RECORD | TIMERS_LISTED => &[],
         _ => &[RECORD],
     }
 }
@@ -557,6 +566,7 @@ pub(super) fn held_again(what: &str) -> Option<String> {
     let held = match what {
         WORK => "none of agents' work or timers started since the stop is left unnoted",
         WORK_LISTED => "agents' work is listed again",
+        WORK_SHOWN => "systemd shows every running unit again",
         TIMERS_LISTED => "agents' timers are listed again",
         TIMERS => "none of agents' timers is left running",
         FROZEN => "none of agents' work systemd lists as running is left unfrozen",

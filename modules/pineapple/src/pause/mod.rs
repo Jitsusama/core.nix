@@ -223,9 +223,12 @@ pub fn stop(
         Vec::new()
     });
     let work: Vec<String> = match units::agents_work(plan, runs) {
-        Ok(listed) => {
-            failed.extend(listed.unshown.map(|why| standing::part_shown(&why, false)));
-            listed.work.into_iter().map(|unit| unit.id).collect()
+        Ok(work) => {
+            let unshown = work
+                .unshown
+                .map(|left| standing::part_shown(&left.why, false));
+            failed.extend(unshown);
+            work.shown.into_iter().map(|unit| unit.id).collect()
         }
         Err(why) => {
             failed.push(standing::unlisted_at_stop("work", why.why()));
