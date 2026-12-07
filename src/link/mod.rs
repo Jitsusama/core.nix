@@ -30982,6 +30982,9 @@ mod tests {
     ) {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
+        // Boxed, as `run` boxes it: an end's future is large, and the
+        // timer its wait on the store's changes holds took it past what
+        // clippy lets a spawn hold unboxed.
         let _skiff_end = tokio::spawn(async move {
             Box::pin(run_paced(
                 store,

@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod beat;
 mod laid;
 mod reached;
 mod stopped;
@@ -19,6 +20,7 @@ async fn waiting_changes_are_told_once_each() {
     let mut changes = Changes {
         changes: told,
         keep: Box::new(()),
+        beat: Beat::default(),
     };
     for change in [
         Change::Presence,
@@ -38,8 +40,11 @@ async fn waiting_changes_are_told_once_each() {
             Change::Carries("wren".to_owned()),
         ])
     );
-    telling.send(Change::Presence).expect("the change is told");
-    assert_eq!(changes.gathered().await, Some(vec![Change::Presence]));
+    // The message again, so one handed on before is handed on again;
+    // it waits on no beat, as presence told again would.
+    let next = Change::Message("m1".to_owned());
+    telling.send(next.clone()).expect("the change is told");
+    assert_eq!(changes.gathered().await, Some(vec![next]));
     drop(telling);
     assert_eq!(changes.gathered().await, None);
 }
@@ -52,6 +57,7 @@ async fn a_flood_of_changes_is_taken_in_parts() {
     let mut changes = Changes {
         changes: told,
         keep: Box::new(()),
+        beat: Beat::default(),
     };
     for id in 0..=GATHERED_AT_MOST {
         telling

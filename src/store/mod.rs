@@ -40,6 +40,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde_json::Value;
 use tokio::sync::mpsc;
+use tokio::time::Instant;
 
 use crate::facts::{ArrivalFence, Attended, Machine, Readiness, Stopped};
 use crate::link::tally::Tally;
@@ -351,6 +352,83 @@ pub struct Changes {
     pub changes: mpsc::UnboundedReceiver<Change>,
     /// Whatever keeps the changes coming, let go when this is.
     pub keep: Box<dyn Send>,
+    /// Where this reader stands in the beat its changes of presence are
+    /// handed on by.
+    pub beat: Beat,
+}
+
+/// How long after a change of presence is handed on the next is held:
+/// a working session writes its presence every few seconds, and on 6
+/// December those of some forty woke home's node and each of its links
+/// five times a second, each wake judging every session or reading the
+/// living ones whole, for most of a core. Half a second leaves a
+/// reader two wakes a second for presence alone, and one more with
+/// each message that finds a change of presence held. Everything told as a change of
+/// presence waits it alike, a session's end, a lease moved and a fence
+/// narrowed among them: the store's own reading moves before any is
+/// told, so whoever asks reads each at once, and only the node's
+/// judgement and a link's word of it follow by up to the beat.
+pub const PRESENCE_BEAT: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// Where one reader of a store's changes stands in the beat its changes
+/// of presence are handed on by ([`Changes::gathered`]).
+#[derive(Debug, Default)]
+pub struct Beat {
+    /// When a change of presence was last handed on, or a rescan, which
+    /// has presence read whole.
+    handed: Option<Instant>,
+    /// Whether one has come since that is still to be handed on.
+    held: bool,
+}
+
+impl Beat {
+    /// When the change held is handed on, where one is.
+    fn due(&self) -> Option<Instant> {
+        self.handed
+            .filter(|_| self.held)
+            .map(|handed| handed + PRESENCE_BEAT)
+    }
+
+    /// Puts a change of presence among `gathered` as handed on now, with
+    /// whatever was held, and starts the beat again from here.
+    fn hand_on(&mut self, gathered: &mut Vec<Change>) {
+        (self.handed, self.held) = (Some(Instant::now()), false);
+        gathered.push(Change::Presence);
+    }
+
+    /// Takes `change`, just told, behind what is `gathered` to hand on
+    /// now: once each, in the order told.
+    ///
+    /// A change of presence is held where one was handed on within the
+    /// beat before it, and is read with a rescan gathered ahead of it,
+    /// since the reader acts on that after both were told. A rescan
+    /// stands for one held and starts the beat as presence does. A
+    /// message takes one held ahead of it, as it was told: a far end
+    /// takes a worker's word only of a session it holds a presence
+    /// for, so no session's word is handed on before its presence.
+    /// What a machine says and carries wait on nothing.
+    fn gather(&mut self, change: Change, gathered: &mut Vec<Change>) {
+        let within = |handed: Instant| handed.elapsed() < PRESENCE_BEAT;
+        if gathered.contains(&change) {
+            return;
+        }
+        match change {
+            Change::Presence if gathered.contains(&Change::Rescan) => {}
+            Change::Presence if self.handed.is_some_and(within) => self.held = true,
+            Change::Presence => self.hand_on(gathered),
+            Change::Rescan => {
+                (self.handed, self.held) = (Some(Instant::now()), false);
+                gathered.push(change);
+            }
+            Change::Message(_) => {
+                if self.held {
+                    self.hand_on(gathered);
+                }
+                gathered.push(change);
+            }
+            Change::Machine(_) | Change::Carries(_) => gathered.push(change),
+        }
+    }
 }
 
 /// How many changes already waiting are taken with the next at most, so a
@@ -380,22 +458,53 @@ pub(crate) fn said_last(mut kept: Vec<String>, machine: &str) -> Vec<String> {
 
 impl Changes {
     /// The next change and every other already waiting behind it, each
-    /// once, in the order each was first seen; `None` once the store stops
-    /// telling them. Whoever acts on a change reads the store as it stands
-    /// then, so one telling of a change covers the same change told again
-    /// behind it: a node whose thread a slow disk held finds hundreds of
-    /// presence changes waiting, and reads its sessions once rather than
-    /// once for each. It is cancel safe, as `select!` needs: nothing is
-    /// taken but in the wait for the first.
+    /// once, in the order each was first seen, but for a change of
+    /// presence held; `None` once the store stops telling them. Whoever
+    /// acts on a change reads the store as it stands then, so one
+    /// telling of a change covers the same change told again behind it:
+    /// a node whose thread a slow disk held finds hundreds of presence
+    /// changes waiting, and reads its sessions once rather than once
+    /// for each.
+    ///
+    /// A change of presence is handed on at once only where none was in
+    /// the [`PRESENCE_BEAT`] before it; one told within that is held and
+    /// handed on once as it ends, however many came, so a reader wakes
+    /// for presence no oftener than the beat whatever the sessions
+    /// write. A message goes as it is told, a change of presence held
+    /// ahead of it, and every other change waits on no beat
+    /// ([`Beat::gather`]). One held as the store stops telling is the
+    /// last told.
+    ///
+    /// It is cancel safe, as `select!` needs: a change taken while
+    /// nothing is yet handed on is a change of presence held, which is
+    /// kept in the beat, not in the wait. It waits on a timer where
+    /// one is held, so its runtime needs time enabled, and one without
+    /// would fail only then.
     pub async fn gathered(&mut self) -> Option<Vec<Change>> {
-        let mut gathered = vec![self.changes.recv().await?];
+        let mut gathered = Vec::new();
+        while gathered.is_empty() {
+            let due = self.beat.due();
+            let ends = async {
+                match due {
+                    Some(due) => tokio::time::sleep_until(due).await,
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                biased;
+                () = ends => self.beat.hand_on(&mut gathered),
+                told = self.changes.recv() => match told {
+                    Some(change) => self.beat.gather(change, &mut gathered),
+                    None if self.beat.held => self.beat.hand_on(&mut gathered),
+                    None => return None,
+                },
+            }
+        }
         for _ in 1..GATHERED_AT_MOST {
             let Ok(change) = self.changes.try_recv() else {
                 break;
             };
-            if !gathered.contains(&change) {
-                gathered.push(change);
-            }
+            self.beat.gather(change, &mut gathered);
         }
         Some(gathered)
     }
