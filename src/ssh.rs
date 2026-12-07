@@ -346,6 +346,7 @@ mod tests {
             "Start",
             "Steer",
             "Update",
+            "Stood",
             "Take",
             "Carry",
             "End",

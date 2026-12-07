@@ -1,0 +1,97 @@
+//! How a machine's take went, as `mycelium stood` asks it of this
+//! machine's node: the answer is printed alone, a line of JSON, and
+//! a refusal prints nothing and fails saying why.
+
+use std::fs;
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::fs::DirBuilderExt;
+use std::os::unix::net::UnixListener;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use process::{made, mycelium};
+
+mod process;
+
+/// How long the command has to ask and to end.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// How tern's take went, as the node here answers it for tern.
+const STOOD: &str = "{\"machine\":\"tern\",\"at\":\"2026-12-07T06:20:00Z\",\
+    \"path\":\"/nix/store/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb-mycelium\",\
+    \"commit\":\"2222222222222222222222222222222222222222\",\"revision\":1796609999,\
+    \"since\":\"2026-12-07T06:00:00Z\",\"took\":\"2026-12-07T05:59:58Z\",\"passed_on\":false,\
+    \"proved\":\"2026-12-07T06:00:09Z\",\"restarts\":0,\"went_back\":null,\"before\":2,\
+    \"now\":2,\"lender\":null,\"kept\":true}";
+
+/// Why the node here refuses to say it for wren.
+const UNREACHED: &str = "no link reaches wren now";
+
+// Z3U3FS 53ade50b, 7 December 2026: what moves `proved` reads each
+// room's own word of its take from a program, so the word is one
+// line of JSON with nothing around it, and a refusal is no line at
+// all and an end that isn't zero, never a line that reads as a room.
+#[test]
+fn stood_prints_what_a_room_says_of_its_take_alone_and_fails_where_none_is_said() {
+    let home = tempfile::tempdir().expect("a home");
+    let runtime = home.path().join("r").join("mycelium");
+    fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&runtime)
+        .expect("its runtime folder is made");
+    let socket = runtime.join("work.sock");
+    let (heard, asked) = mpsc::channel();
+    let listens = socket.clone();
+    std::thread::spawn(move || {
+        let node = UnixListener::bind(listens).expect("a node's socket");
+        for stream in node.incoming() {
+            let Ok(mut stream) = stream else { return };
+            let mut line = String::new();
+            let read = BufReader::new(&stream).read_line(&mut line);
+            let answer = if line.contains("\"tern\"") {
+                format!("{{\"Ok\":{{\"Stood\":{STOOD}}}}}\n")
+            } else {
+                format!("{{\"Err\":\"{UNREACHED}\"}}\n")
+            };
+            if read.is_err() || heard.send(line).is_err() {
+                return;
+            }
+            let _ = stream.write_all(answer.as_bytes());
+        }
+    });
+    made(&home.path().join("r"), &socket, PATIENCE);
+    let ended = mycelium(home.path(), &["stood", "tern"])
+        .output()
+        .expect("the command runs");
+    let failed = String::from_utf8_lossy(&ended.stderr);
+    assert!(
+        ended.status.success(),
+        "it ends {}, saying: {failed}",
+        ended.status
+    );
+    assert_eq!(
+        asked.recv_timeout(PATIENCE).as_deref(),
+        Ok("{\"Stood\":{\"machine\":\"tern\"}}\n"),
+        "the node is asked for the room named"
+    );
+    assert_eq!(
+        String::from_utf8_lossy(&ended.stdout),
+        format!("{STOOD}\n"),
+        "the room's word is printed as it was answered, on one line, with nothing around it"
+    );
+    let ended = mycelium(home.path(), &["stood", "wren"])
+        .output()
+        .expect("the command runs");
+    assert_eq!(
+        asked.recv_timeout(PATIENCE).as_deref(),
+        Ok("{\"Stood\":{\"machine\":\"wren\"}}\n"),
+        "the node is asked for the other room"
+    );
+    assert!(
+        !ended.status.success() && ended.stdout.is_empty(),
+        "a room that isn't reached fails the command, and prints no line: {ended:?}"
+    );
+    let failed = String::from_utf8_lossy(&ended.stderr);
+    assert!(failed.contains(UNREACHED), "and says why: {failed}");
+}

@@ -8,7 +8,7 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use super::*;
 
 /// A node of the realm `work` on skiff, sharing and serving nothing.
-fn node(dir: &Path) -> Shared<Memory> {
+pub(super) fn node(dir: &Path) -> Shared<Memory> {
     let membership = Realm {
         name: "work".to_owned(),
         machine: "skiff".to_owned(),
@@ -120,7 +120,7 @@ pub(in crate::node) fn ends_link(shared: &Shared<Memory>, machine: &str) -> Shar
 
 /// What the node answers a process that asks to carry as `carry`
 /// says, read as `shared` reads who asks.
-async fn asks_to_carry(shared: &Shared<Memory>, carry: &Value) -> Value {
+pub(super) async fn asks_to_carry(shared: &Shared<Memory>, carry: &Value) -> Value {
     let (ours, nodes) = UnixStream::pair().expect("a pair of sockets");
     tokio::spawn(serve(nodes, shared.clone()));
     let (reading, mut writing) = ours.into_split();
@@ -132,7 +132,7 @@ async fn asks_to_carry(shared: &Shared<Memory>, carry: &Value) -> Value {
 /// A link's end of a `Carry` connection to `shared`'s node, opened
 /// saying `carry` by the end of the link with the machine it names,
 /// once the node has said it carries.
-async fn carried(
+pub(super) async fn carried(
     shared: &Shared<Memory>,
     carry: &Value,
 ) -> (Lines<BufReader<OwnedReadHalf>>, OwnedWriteHalf) {
@@ -148,7 +148,7 @@ async fn carried(
 }
 
 /// Writes `line` to the node, as the link does.
-async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
+pub(super) async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
     let line = format!("{line}\n");
     writing
         .write_all(line.as_bytes())
@@ -157,7 +157,7 @@ async fn said(writing: &mut OwnedWriteHalf, line: &Value) {
 }
 
 /// The next line the node hands the link.
-async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
+pub(super) async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
     let line = tokio::time::timeout(PATIENCE, lines.next_line())
         .await
         .expect("the node says it in time")
@@ -168,7 +168,7 @@ async fn heard(lines: &mut Lines<BufReader<OwnedReadHalf>>) -> Value {
 
 /// The line the link hears while `asking` waits on it, failing where
 /// `asking` is answered with the link handed nothing.
-async fn handed<T: std::fmt::Debug>(
+pub(super) async fn handed<T: std::fmt::Debug>(
     lines: &mut Lines<BufReader<OwnedReadHalf>>,
     asking: &mut (impl Future<Output = T> + Unpin),
 ) -> Value {

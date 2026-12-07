@@ -63,7 +63,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::{
-    Given, Kind, LET_GO, Onward, POINTED_BACK, TOOK, Take, Taken, UNPROVED, keep, pointed,
+    Given, Kind, LET_GO, Onward, POINTED_BACK, TOOK, Take, Taken, UNPROVED, keep, pointed, stood,
 };
 use crate::client::Client;
 use crate::store::{self, Changes, Store};
@@ -124,11 +124,13 @@ const STARTED_TWICE: &str = "it was started a second time before its health pass
 pub fn started(given: &Given) -> Started {
     // No take checks a build as its node starts.
     pointed::unfetched(&given.links);
+    stood::started(given);
     if let Some(trial) = pointed::pointed_back(&given.links) {
         said!(
             "mycelium: pointed back from {} by what starts this node: {STARTED_TWICE}",
             trial.display()
         );
+        stood::went_back(given, &trial, STARTED_TWICE);
         let take = Take {
             kind: Kind::Mycelium,
             path: trial,
@@ -204,6 +206,7 @@ fn let_go(given: &Given) -> Option<Taken> {
             return None;
         }
     };
+    stood::forgotten(&given.links);
     // The link is gone, so it is said as let go whatever stays.
     for (file, error) in left {
         said!(
@@ -284,6 +287,7 @@ pub async fn prove(
         }
         let taken = Taken::now(&take_of(was), TOOK, None);
         keep(&given.kept, &taken);
+        stood::proved(given, &was.path);
         return taken;
     };
     back(given, was, why)
@@ -366,7 +370,7 @@ pub async fn linked_again(mut told: Changes, stands: impl Fn() -> bool) -> Resul
 /// Whether the program `runs` is the `build`'s: its `bin/mycelium`,
 /// through whatever links name it, or a program within the build that
 /// one starts.
-fn is_build(runs: &Path, build: &Path) -> bool {
+pub(super) fn is_build(runs: &Path, build: &Path) -> bool {
     let Ok(runs) = std::fs::canonicalize(runs) else {
         return false;
     };
@@ -396,6 +400,7 @@ fn away(given: &Given, was: &pointed::Was) -> Taken {
         );
     }
     let why = "its link was pointed away from it before its health passed".to_owned();
+    stood::went_back(given, &was.path, &why);
     let taken = Taken::now(&take_of(was), POINTED_BACK, Some(why));
     keep(&given.kept, &taken);
     taken
@@ -448,6 +453,9 @@ fn back(given: &Given, was: &pointed::Was, why: String) -> Taken {
     } else {
         Taken::now(&take_of(was), POINTED_BACK, Some(why))
     };
+    if taken.ended == POINTED_BACK {
+        stood::went_back(given, &was.path, taken.why.as_deref().unwrap_or_default());
+    }
     keep(&given.kept, &taken);
     taken
 }

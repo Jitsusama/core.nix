@@ -78,12 +78,14 @@ pub mod passed;
 pub mod pointed;
 mod rooted;
 pub mod started;
+pub mod stood;
 #[cfg(test)]
 mod tests;
 pub mod told;
 pub mod word;
 
 pub use floored::{AHEAD, revision_run_by};
+use floored::{build_of, revision_of};
 pub use kept::{keep, last};
 pub use word::Onward;
 
@@ -291,6 +293,9 @@ pub struct Given {
     /// end tells it only of a build whose take asked for it to go
     /// onward ([`passed::proved`]), so no other is passed.
     pub proved: passed::Proved,
+    /// The folder the node's sessions are held in, which a take
+    /// counts them by ([`stood`]), or none where it wasn't told.
+    pub sessions: Option<PathBuf>,
 }
 
 impl Given {
@@ -318,6 +323,7 @@ impl Given {
             busy: Arc::default(),
             taking: Arc::default(),
             proved: passed::Proved::default(),
+            sessions: None,
         }
     }
 }
@@ -579,6 +585,7 @@ async fn mycelium(given: &Given, take: &Take, passed: bool) -> Result<Value, Str
             given.links.join(pointed::LINK).display()
         )
     })?;
+    stood::pointed(given, take, passed);
     let stays = passed.then(|| passed::stays(&given.links)).flatten();
     said!("{}", told::restarts(take, stays));
     take.onward.said_as_taken(&take.path);
@@ -604,16 +611,6 @@ async fn passes(
     // Before its own program is asked anything: the floor only reads.
     floored::MYCELIUM.passes(path, ran, floored::now())?;
     takes_builds(path, given.realm.as_deref()).await
-}
-
-/// The build in `store` that holds the program `runs`, if one does.
-fn build_of(store: &Path, runs: &Path) -> Option<PathBuf> {
-    let (within, runs) = (
-        std::fs::canonicalize(store).ok()?,
-        std::fs::canonicalize(runs).ok()?,
-    );
-    let name = runs.strip_prefix(&within).ok()?.components().next()?;
-    Some(store.join(name))
 }
 
 /// Whether `program` is a file its owner may run.
@@ -659,11 +656,6 @@ async fn takes_builds(path: &Path, realm: Option<&str>) -> Result<(), String> {
          mycelium",
         path.display()
     ))
-}
-
-/// The revision the build of mycelium at `path` says, if it says one.
-fn revision_of(path: &Path) -> Option<u64> {
-    floored::MYCELIUM.said_by(path)
 }
 
 /// Whether the acts a build `said` it knows name a take.

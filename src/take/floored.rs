@@ -93,7 +93,22 @@ pub fn named_by(profile: &Path, path: &Path) -> Result<Option<PathBuf>, String> 
 /// as one a person built by hand, or its build says none.
 #[must_use]
 pub fn revision_run_by(given: &super::Given) -> Option<u64> {
-    super::build_of(&given.store, &given.runs).and_then(|build| MYCELIUM.said_by(&build))
+    build_of(&given.store, &given.runs).and_then(|build| MYCELIUM.said_by(&build))
+}
+
+/// The build in `store` that holds the program `runs`, if one does.
+pub(super) fn build_of(store: &Path, runs: &Path) -> Option<PathBuf> {
+    let (within, runs) = (
+        std::fs::canonicalize(store).ok()?,
+        std::fs::canonicalize(runs).ok()?,
+    );
+    let name = runs.strip_prefix(&within).ok()?.components().next()?;
+    Some(store.join(name))
+}
+
+/// The revision the build of mycelium at `path` says, if it says one.
+pub(super) fn revision_of(path: &Path) -> Option<u64> {
+    MYCELIUM.said_by(path)
 }
 
 /// This machine's clock, in the whole seconds a revision counts.

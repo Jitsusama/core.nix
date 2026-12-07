@@ -168,6 +168,8 @@ pub(super) enum Asked {
     Steer(Steer),
     /// Update that machine to its configuration's main.
     Update,
+    /// Say how the take of the build that machine runs went.
+    Stood,
     /// Have that machine take a signed build.
     Take(Take),
     /// Have that machine take a signed build this machine's node
@@ -220,6 +222,8 @@ impl Asked {
                 by: by.clone(),
             }),
             Self::Start(start) if start.once.is_some() => Some(Self::Start(start.clone())),
+            // A read, which changes nothing however often it is asked.
+            Self::Stood => Some(Self::Stood),
             _ => None,
         }
     }
@@ -467,6 +471,13 @@ impl Asks {
     /// machine's `updated` fact says how it ended.
     pub async fn update(&self, machine: &str) -> Reply {
         self.send(machine, Asked::Update, None).await?
+    }
+
+    /// Asks `machine` how the take of the build it runs went, through
+    /// the link reaching it, answering as its node does.
+    pub async fn stood(&self, machine: &str) -> Reply {
+        self.send(machine, Asked::Stood, Some(ANSWERED_WITHIN))
+            .await?
     }
 
     /// Asks `machine` to take the signed build `take` names, through the
@@ -1094,6 +1105,21 @@ pub(super) async fn update(node: PathBuf, here: String) -> Reply {
              and its `updated` fact says how it ended: {error}"
         )),
         Err(error) => Err(format!("its update stopped: {error}")),
+    }
+}
+
+/// Asks this machine's node at `node` how the take of the build
+/// `here` runs went, for the other end of a link, and answers as it
+/// does.
+pub(super) async fn stood(node: PathBuf, here: String) -> Reply {
+    let asked = tokio::task::spawn_blocking(move || {
+        Client::connect(&node)?.ask(&Request::Stood { machine: here })
+    })
+    .await;
+    match asked {
+        Ok(Ok(reply)) => reply,
+        Ok(Err(error)) => Err(format!("its node couldn't be asked: {error}")),
+        Err(error) => Err(format!("the ask of its node stopped: {error}")),
     }
 }
 
