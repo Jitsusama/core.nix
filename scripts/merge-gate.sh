@@ -48,7 +48,9 @@ trap '
 # them again. The eleven left took 2 minutes 40 to 49 seconds that
 # night on four rooms, clippy the long one. The tests a change can
 # break are its writer's to run
-# before it merges; the debug build's run of them all is left for main
+# before it merges, and a change under src/share is held to it, as
+# said where the gate reads what a tip changes, below; the debug
+# build's run of them all is left for main
 # with the release builds, named as a head merges, and --after
 # says whether main at SHA may be taken, by a lock in core.nix or by a
 # node: SHA is on main, and every Linux check passed there, those left
@@ -575,6 +577,98 @@ laid() {
   done <<< "${merges}"
   printf '%s' "${heads}"
 }
+# The tests a change waits for before it merges. Every merge waits
+# for the checks named above, and a tip that changes anything under a
+# folder named here waits for the tests in a debug build as well, the
+# one check that runs every suite asking a second process: on 7
+# December 2026 a change under src/share passed the library's own
+# tests and the checks every merge waits for, landed, and failed seven
+# of tests/paced.rs at main, each waiting on marks a second process
+# never read, and five mains stood red before its mend was green. A
+# folder is named here once a red at main is traced to it, and none
+# by guess.
+#
+# They must be kept as passed at the head that brings the change, the
+# second parent of its merge on the tip's line, or at the tip itself,
+# or at the tip it was where it is one made again. Not at the tip
+# alone: the tests took 16 minutes that night on a shared room, a
+# pass carries for a tip made within fifteen, and main moved every
+# two to five, so a tip would be older than its pass may be as its
+# build ended and be built again without end. A head never changes,
+# so a pass at it is never stale; what that leaves unproved is the
+# join, which the checks at main prove of every change. A tip that is
+# no line of merges onto main owes them at itself.
+#
+# What changes is read as git's trees differ, main against the tip
+# that holds it and each merge against the one before, by no driver a
+# head could bring. Whether the second commit named changes such a
+# folder against the first is left in `changed`, and a git that can't
+# say has said neither, so the gate judges nothing.
+suites_for=(src/share)
+suite=mycelium-tests-pass-in-dev
+changed=0
+changes_suites() {
+  local differs=0
+  git diff-tree --quiet -r "$1" "$2" -- "${suites_for[@]}" || differs=$?
+  if ((differs > 1)); then
+    echo "merge-gate: git couldn't say whether ${2:0:12} changes ${suites_for[*]}," \
+      "ending ${differs} as it says above, so the gate judged nothing. Ask once more." >&2
+    exit 4
+  fi
+  changed=${differs}
+}
+# Whether the tests are kept as passed at a commit, left in `tested`.
+tested=0
+tested_at() {
+  tested=0
+  if [[ -r "${passed}/$1" ]] &&
+    grep -qF "\"check\":\"checks.${system}.${suite}\"" "${passed}/$1"; then
+    tested=1
+  fi
+}
+# Each commit the tests are owed at and not kept at, left in
+# `untested`: none where the tip changes no such folder, or holds
+# them itself, or the tip it was does.
+untested=()
+owes_tests() {
+  local heads line merge before head
+  untested=()
+  changes_suites "${main}" "${sha}"
+  ((changed)) || return 0
+  tested_at "${sha}"
+  if ((!tested)) && [[ -n ${passed_at} ]]; then
+    tested_at "${passed_at}"
+  fi
+  ((!tested)) || return 0
+  heads=$(laid "${main}" "${sha}")
+  if [[ ${heads} == no ]]; then
+    untested=("${sha}")
+    return 0
+  fi
+  line=$(git rev-list --first-parent --reverse --parents "${main}..${sha}")
+  while read -r merge before head; do
+    changes_suites "${before}" "${merge}"
+    ((changed)) || continue
+    tested_at "${head}"
+    ((tested)) || untested+=("${head}")
+  done <<< "${line}"
+}
+# The refusal of a tip that lacks them, ending as `$1` says: each
+# commit to build them at, and the command that does.
+refuse_untested() {
+  local at each="" builds=""
+  for at in "${untested[@]}"; do
+    each+="${each:+, nor at }${at:0:12}"
+    builds+="${builds:+; and }nix-offload there github:Jitsusama/mycelium/${at}"
+    builds+=" checks.${system}.${suite}"
+  done
+  echo "merge-gate: ${sha:0:12} changes ${suites_for[*]}, and nothing kept in ${passed}" \
+    "says checks.${system}.${suite} passed at the head that brings it, ${each}:" \
+    "a change there waits for the tests in a debug build, which ask a second" \
+    "process what the library's own tests don't. Build them at a head, whose" \
+    "pass no move of main makes stale, as ${builds}" >&2
+  end_as "$1"
+}
 # What the gate reads of the tip's own record once it merges, kept
 # apart while the checks a merge waits for are read of the tip it was.
 own=${kept}
@@ -683,6 +777,16 @@ if ((${#missing[@]} > 0)); then
     "${missing[*]}. Build them at that commit, as nix-offload there" \
     "github:Jitsusama/mycelium/${sha} ${missing[*]}" >&2
   end_as 1
+fi
+# And the tests a change under a folder named above waits for, at the
+# head that brings it. A tip made again that lacks them ends 3, as
+# where its pass doesn't carry: a build answers it.
+owes_tests
+if ((${#untested[@]} > 0)); then
+  if [[ -n ${passed_at} ]]; then
+    refuse_untested 3
+  fi
+  refuse_untested 1
 fi
 # What each rise was let through by, said once every other check passes.
 let_rise=""
