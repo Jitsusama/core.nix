@@ -2373,6 +2373,39 @@ mod tests {
         assert_eq!(names, ["kestrel", "osprey"], "each machine reads");
     }
 
+    // The same read, with each word a later node may say in what a
+    // machine declares.
+    #[test]
+    fn a_programs_read_of_its_nodes_machines_passes_each_word_one_declares() {
+        let mut later = in_state("osprey", "ready".into());
+        later["declared"] = serde_json::json!({
+            "reach": ["internet"],
+            "probes": {"home": {"ping": "192.0.2.1"}},
+            "outlives": ["sleep", "moving"],
+            "costs_money": false,
+            "taints": [{"key": "person-works", "effect": "mostly", "why": "a person works here"}],
+        });
+        let line = serde_json::json!({"Ok": {"Machines": [
+            in_state("kestrel", "ready".into()),
+            later,
+        ]}})
+        .to_string();
+        let machines = match serde_json::from_str(&line) {
+            Ok(crate::wire::Answer::Ok(crate::wire::Response::Machines(machines))) => machines,
+            other => panic!("the answer reads as no machines: {other:?}"),
+        };
+        let names: Vec<&str> = machines.iter().map(|one| one.name.as_str()).collect();
+        assert_eq!(names, ["kestrel", "osprey"], "each machine reads");
+        let its = machines[1].declared.as_ref().expect("what osprey declares");
+        assert_eq!(
+            its.taints[0].effect,
+            declared::Effect::Never,
+            "osprey refusing as hard as any taint does"
+        );
+        assert_eq!(its.outlives, [declared::Outlives::Sleep]);
+        assert!(its.probes.is_empty(), "and its network unreached");
+    }
+
     #[test]
     fn a_machine_keeps_the_revision_its_node_said_and_one_that_said_none_says_none() {
         let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");

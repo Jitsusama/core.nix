@@ -2075,6 +2075,88 @@ mod tests {
         }
     }
 
+    // The council on #1474: these three were the words of a machine's
+    // `declared` still read strictly, each costing a reader a build
+    // behind every machine in the answer.
+    #[test]
+    fn something_a_machine_outlives_in_a_word_unknown_here_is_left_out() {
+        let said = serde_json::json!({"outlives": ["sleep", "moving", "reboot", 3]});
+        assert_eq!(
+            heard(&said).map(|declared| declared.outlives),
+            Ok(vec![Outlives::Sleep, Outlives::Reboot]),
+            "those known here are kept, in their order"
+        );
+        assert_eq!(
+            lines_with("outlives"),
+            [
+                "what a machine outlives was said as `moving`, which this build doesn't know \
+                 and is left out, so it reads as not outliving it",
+                "what a machine outlives was said as a number, which this build doesn't know \
+                 and is left out, so it reads as not outliving it",
+            ],
+            "and each left out is said"
+        );
+    }
+
+    #[test]
+    fn a_taint_that_refuses_in_a_word_unknown_here_reads_as_never() {
+        let taint = |key: &str, effect: serde_json::Value| serde_json::json!({"key": key, "effect": effect, "why": "as its machine says"});
+        let said = serde_json::json!({"taints": [
+            taint("person-works", "mostly".into()),
+            taint("costs", "prefer_not".into()),
+            taint("quiet", serde_json::Value::Null),
+        ]});
+        let read = heard(&said).expect("it reads");
+        let effects: Vec<Effect> = read.taints.iter().map(|taint| taint.effect).collect();
+        assert_eq!(
+            effects,
+            [Effect::Never, Effect::PreferNot, Effect::Never],
+            "an unknown effect refuses as hard as any does, never softer"
+        );
+        assert_eq!(
+            serde_json::to_value(&read.taints[0]).expect("it writes")["effect"],
+            "never",
+            "and is said on as it was read"
+        );
+        assert_eq!(
+            lines_with("a taint refuses"),
+            [
+                "how hard a taint refuses was said as `mostly`, which this build doesn't know \
+                 and reads as never",
+                "how hard a taint refuses was said as nothing, which this build doesn't know \
+                 and reads as never",
+            ],
+            "and each is said"
+        );
+    }
+
+    #[test]
+    fn a_probe_of_a_kind_unknown_here_is_left_out_with_its_network() {
+        let said = serde_json::json!({"probes": {
+            "home": {"ping": "192.0.2.1"},
+            "lab": {"connect": "192.0.2.2:22"},
+            "yard": "always",
+        }});
+        assert_eq!(
+            heard(&said).map(|declared| declared.probes),
+            Ok(BTreeMap::from([(
+                "lab".to_owned(),
+                Probe::Connect("192.0.2.2:22".to_owned())
+            )])),
+            "the one known here is kept"
+        );
+        assert_eq!(
+            lines_with("probe"),
+            [
+                "a network's probe was said as `ping`, which this build doesn't know and is \
+                 left out, so its network reads as unreached",
+                "a network's probe was said as `always`, which this build doesn't know and is \
+                 left out, so its network reads as unreached",
+            ],
+            "and each left out is said by its kind"
+        );
+    }
+
     #[test]
     fn a_probe_connects_or_runs_a_command() {
         let folder = tempfile::tempdir().expect("a temporary folder");
