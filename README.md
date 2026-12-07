@@ -46,3 +46,10 @@ The portal's branch `jitsusama/portal-completes` at 90920fba8266 (pull
 request 8624): Tab, Shift+Tab, Ctrl+N, Ctrl+P and Ctrl+E on the
 command line, and `]b` and `[b` in normal. Eighteen screens; its own
 README has the key-by-key table.
+
+## keeps-1
+
+The portal's branch `jitsusama/portal-keeps-its-place` at 53ac5d6d7998
+(pull request 8637): a view scrolled back in normal stays on its lines
+while the cell clears all it has shown and draws it again, as a pi
+session does. Four screens; its own README has the key-by-key table.
