@@ -56067,6 +56067,48 @@ mod tests {
         );
     }
 
+    // Council 000197 (F4, F22, F18, F3, F1), 7 December 2026: the
+    // sentence a refusal ends on sent its reader to the log of the
+    // machine that refused, where the line isn't: an end not read
+    // as the maker always dialled, and what the end it reached says
+    // is said on in the dialler's own log, behind the link's name.
+    // It gave the two acts of a mend in no order, where an end reads
+    // the mark at each take, so the name goes in first. And it said
+    // nothing of a record that named another as the link opened,
+    // which is read anew only once the link opens again.
+    #[tokio::test]
+    async fn a_refusal_says_whose_log_says_why_and_the_order_a_record_is_mended_in() {
+        let [(plain, refused), ..] = told_where_unsaid(true, true);
+        let refused = refused.expect_err("a room beside's plain take is refused");
+        let told = told_of_a_take_keeping((true, true, true), Kept::Unreadable, &plain).await;
+        let said = told.expect_err("refused as a room beside's");
+        assert_eq!(
+            said.strip_prefix(refused.as_str()),
+            Some(
+                ". tern says its way in releases skiff, which skiff doesn't read for itself, \
+                 as tern's own log says why behind this link's name: where skiff's record of \
+                 which machine made it is wrong, a hand that knows its maker writes that \
+                 machine's name to `made-by` in skiff's state where it isn't the name there, \
+                 and then removes the mark `said-made-by` beside it, with its node stopped; a \
+                 record that named another as this link opened is read anew once the link \
+                 opens again"
+            ),
+            "after why it was refused: {said}"
+        );
+        // And the log's own word of the mend, of a record kept on
+        // tern's first word, gives the order too.
+        let in_order = "where it isn't the name there, and then removes the mark \
+                        `said-made-by` beside it, with the node stopped; its take is weighed";
+        let before = said_times(in_order);
+        let passed = json!({"passed": true});
+        let first = told_of_a_take_keeping((true, false, true), Kept::Nothing, &passed).await;
+        assert_eq!(first, Ok(true), "a record kept on tern's first word");
+        assert!(
+            said_times(in_order) > before,
+            "skiff's log says the name is written, then the mark removed"
+        );
+    }
+
     /// Whether skiff sent a `Take` before it answered the `Stood` the
     /// far end asks now as 1: `lines` are what skiff says and `far`
     /// is the far end's writing.
