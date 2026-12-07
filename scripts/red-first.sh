@@ -366,13 +366,19 @@ words_of() {
 # folder's `README.md`, which the tree's rules make each folder carry.
 # A path the commit holds and main's code here doesn't is no test's
 # alone: a commit reverted here moved the file, and what this one did
-# to it lies in main's code under a name nobody judged. And a file
-# that code in main's code here names for the compiler, out of any
-# test's own lines, is read as code wherever it lies: under a `tests`
-# folder, named `tests.rs`, or declared for tests alone beside.
+# to it lies in main's code under a name nobody judged. Not where the
+# newest commit of the change to lay the path or take it away is a
+# `test` commit: no commit reverted here moved the file, and what
+# that one did to it is judged as any `test` commit's work is. Until
+# the second change after 7 December 2026 a test's file that one
+# `test` commit added and a later one renamed set every pin aside,
+# blaming a revert nobody made. And a file that code in main's code
+# here names for the compiler, out of any test's own lines, is read
+# as code wherever it lies: under a `tests` folder, named `tests.rs`,
+# or declared for tests alone beside.
 not_tests_alone() {
   local sha=$1 only=${2:-} file before after hunks outside
-  local touched by_code
+  local touched by_code last
   touched=$(git -c core.quotePath=false diff --no-renames --name-only "${sha}^" "${sha}")
   while read -r file; do
     [[ -n ${file} ]] || continue
@@ -380,6 +386,11 @@ not_tests_alone() {
     if [[ ${only} == rust ]]; then
       if git cat-file -e "${sha}:${file}" 2> /dev/null &&
         ! git cat-file -e "${main_code}:${file}" 2> /dev/null; then
+        last=$(git log -1 --no-renames --diff-filter=AD --format=%s "${sha}..${head}" \
+          -- ":(literal)${file}")
+        if [[ ${last} == test\(* || ${last} == test:* ]]; then
+          continue
+        fi
         echo "${file}"
         return
       fi
@@ -540,7 +551,11 @@ main_code=$(git write-tree)
 # the run, where all but the last were passed in silence until a
 # council of that day; and a name with no string on its line or
 # the two under it is said, and sets every pin aside, since the file
-# it names could be one a `test` commit here touches.
+# it names could be one a `test` commit here touches. So is one whose
+# file ends first, and one with another name under it before any
+# string, which took the first name's place unsaid until the second
+# change after that day; a string that stands before the second name
+# on its line is the first's.
 found=0
 naming=$(git -c core.quotePath=false grep -l -E 'include(_str|_bytes)?!|#!?\[path' \
   "${main_code}" -- '*.rs') || found=$?
@@ -589,9 +604,16 @@ while read -r file; do
     {
       line = $0
       while (line != "") {
+        named = match(line, /include(_str|_bytes)?![[:space:]]*[[({]|#!?\[path[[:space:]]*=/)
+        from_name = RSTART
+        to_name = RSTART + RLENGTH
+        if (waits && named && !(match(line, /"[^"]*"/) && RSTART < from_name)) {
+          print "?\t" at
+          waits = 0
+        }
         if (!waits) {
-          if (!match(line, /include(_str|_bytes)?![[:space:]]*[[({]|#!?\[path[[:space:]]*=/)) break
-          line = substr(line, RSTART + RLENGTH)
+          if (!named) break
+          line = substr(line, to_name)
           waits = 3
           at = NR
           by = whose
@@ -607,6 +629,7 @@ while read -r file; do
       if (waits && !--waits) print "?\t" at
       under = /^#\[cfg\(test\)\]$/
     }
+    END { if (waits) print "?\t" at }
   ' "${red}/naming")
   while IFS=$'\t' read -r by path; do
     case ${by} in
