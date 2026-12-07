@@ -69,10 +69,18 @@ impl Places {
     /// hold gigabytes of clones and data no other machine needs.
     #[must_use]
     pub fn quest(&self, id: &str, ledger: &Ledger) -> Quest {
+        self.quest_as(id, ledger, self.ended(id))
+    }
+
+    /// Where `id` is kept on this machine ([`Self::quest`]), for one
+    /// that has asked already whether it has `ended` here
+    /// ([`Self::ended`]), so its README isn't read for that again.
+    #[must_use]
+    pub fn quest_as(&self, id: &str, ledger: &Ledger, ended: bool) -> Quest {
         let quest = Quest::new(self.record(id), self.home.clone());
         // An ended quest's record still crosses, so the other end learns it
         // ended, but its scratch is let be: concluding takes it away here.
-        if self.ended(id) {
+        if ended {
             return quest;
         }
         quest.sharing(self.scratch.join(id), ledger.scratch.clone())
@@ -84,8 +92,38 @@ impl Places {
     /// nothing of whether the quest ended.
     #[must_use]
     pub fn ended(&self, id: &str) -> bool {
-        fs::read_to_string(self.record(id).join("README.md")).is_ok_and(|readme| has_ended(&readme))
-            && !self.ledgers().read(id).is_ok_and(|ledger| ledger.aside)
+        self.says_ended(id) && !self.waits_aside(id)
+    }
+
+    /// Whether quest `id`'s README says it has ended, read whole each
+    /// time this is asked; one that isn't there, or can't be read,
+    /// says nothing.
+    fn says_ended(&self, id: &str) -> bool {
+        self.ended_by_readme(id).0
+    }
+
+    /// Whether quest `id`'s README says it has ended
+    /// ([`Self::says_ended`]), and whether that word lasts while
+    /// nothing is heard of the quest's record: only that of a README
+    /// that was read, a plain file of one name. One that couldn't be
+    /// read may be read at the next ask with nothing heard between,
+    /// as one shut and opened is; and a link, or a file of another
+    /// name too, is written where no watch of the record hears.
+    fn ended_by_readme(&self, id: &str) -> (bool, bool) {
+        use std::os::unix::fs::MetadataExt;
+        #[cfg(test)]
+        ENDED_READ.with_borrow_mut(|read| read.push(id.to_owned()));
+        let readme = self.record(id).join("README.md");
+        let says = fs::read_to_string(&readme).map(|readme| has_ended(&readme));
+        let plain = |at: fs::Metadata| at.is_file() && at.nlink() == 1;
+        let lasts = says.is_ok() && fs::symlink_metadata(&readme).is_ok_and(plain);
+        (says.unwrap_or(false), lasts)
+    }
+
+    /// Whether quest `id`'s record waits to move aside for the other
+    /// end's copy, so its README says nothing of the shared quest.
+    fn waits_aside(&self, id: &str) -> bool {
+        self.ledgers().read(id).is_ok_and(|ledger| ledger.aside)
     }
 
     /// Whether file `shared` of quest `id` is within a git clone: a
@@ -3010,6 +3048,13 @@ pub struct Exchange {
     /// the other end holds is behind what this machine last held of a
     /// file it holds no longer, so it is told once a quest.
     unseen_said: BTreeSet<String>,
+    /// What the README of each quest this link's looks asked of said
+    /// of the quest having ended, and when its record had last been
+    /// heard of as the README was read ([`Watch::record_heard_at`]):
+    /// kept only of a README read while its record was watched, and
+    /// good only while the record reads as heard then
+    /// ([`Self::ended_as_looked`]).
+    readme_ended: BTreeMap<String, (u64, bool)>,
     /// The hash of each copy of a worker's that added nothing to this
     /// end's, or of a node's that only began it, and of this end's copy
     /// that stands over it, by quest and
@@ -3974,7 +4019,6 @@ impl Exchange {
     #[must_use]
     pub fn new(places: Places, machine: String, other: String) -> Self {
         let pieces = Pieces::from(&places.state, &other);
-        let deleted_whole = SentDeleted::at_the_word_of(&other);
         // Boxed, so the talk a link holds is no larger for it.
         let no_body = Box::new(SentNoBody::by(&other));
         // Unread, none is known to be staged, so each is asked from its
@@ -3987,6 +4031,7 @@ impl Exchange {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
             places,
             machine,
+            deleted_whole: SentDeleted::at_the_word_of(&other),
             other,
             told: BTreeMap::new(),
             findings: Vec::new(),
@@ -4019,6 +4064,7 @@ impl Exchange {
             told_untrue: BTreeSet::new(),
             beside_as: BTreeMap::new(),
             unseen_said: BTreeSet::new(),
+            readme_ended: BTreeMap::new(),
             stands_over: BTreeMap::new(),
             full: BTreeMap::new(),
             long: BTreeMap::new(),
@@ -4039,7 +4085,6 @@ impl Exchange {
             ended_said: BTreeSet::new(),
             unnamed: Unnamed::default(),
             refused_holds: BTreeMap::new(),
-            deleted_whole,
             no_body,
             living_there: BTreeSet::new(),
             above_again: true,
@@ -4172,12 +4217,52 @@ impl Exchange {
     /// Where this machine keeps quest `id`, carrying what this link carries
     /// of it ([`Self::whole`]).
     fn quest(&self, id: &str, ledger: &Ledger) -> Quest {
-        let quest = self.places.quest(id, ledger);
+        self.quest_as(id, ledger, self.places.ended(id))
+    }
+
+    /// Where this machine keeps quest `id` ([`Self::quest`]), for a
+    /// look that has asked already whether it has `ended` here.
+    fn quest_as(&self, id: &str, ledger: &Ledger, ended: bool) -> Quest {
+        let quest = self.places.quest_as(id, ledger, ended);
         if self.whole(id, ledger) {
             quest
         } else {
             quest.readme_alone()
         }
+    }
+
+    /// Whether quest `id` has ended here ([`Places::ended`]), for the
+    /// ask a look makes of every quest it serves at every look. For
+    /// that ask its README is read only where something was heard of
+    /// the quest's record since a look last read it, or its word
+    /// can't be kept: the record isn't watched, as before a look
+    /// first names it, once it is heard gone or made anew, and while
+    /// the watch hears nothing; or the README couldn't be read, or is
+    /// a link or a file of more names than one, written where no
+    /// watch of the record hears ([`Places::ended_by_readme`]). What
+    /// it said is kept with when the record had last been heard of,
+    /// asked before the README was read, so a change the read may
+    /// have missed is heard after and read again. What a look then
+    /// does by the answer, stopping a quest ended at both ends or
+    /// scanning its files with its ledger held, reads the README
+    /// afresh as it did. On 7 December 2026 a node read the README of
+    /// every quest it served, whole, at each look of each link, a
+    /// second apart, and again to name where the quest is kept.
+    fn ended_as_looked(&mut self, id: &str) -> bool {
+        let heard = self.watch.record_heard_at(id);
+        let kept = self.readme_ended.get(id).copied();
+        let says = match (heard, kept) {
+            (Some(heard), Some((at, says))) if heard == at => says,
+            (heard, _) => {
+                let (says, lasts) = self.places.ended_by_readme(id);
+                match heard.filter(|_| lasts) {
+                    Some(heard) => self.readme_ended.insert(id.to_owned(), (heard, says)),
+                    None => self.readme_ended.remove(id),
+                };
+                says
+            }
+        };
+        says && !self.places.waits_aside(id)
     }
 
     /// Where this machine keeps the quests it shares.
@@ -6984,7 +7069,7 @@ impl Exchange {
             || quests.iter().any(|id| !looked.contains(id));
         let mut passed_over = BTreeSet::new();
         for id in quests {
-            let ended = self.places.ended(&id);
+            let ended = self.ended_as_looked(&id);
             if ended && self.has_ended_there(&id) && self.stops_ended(&ledgers, &id)? {
                 continue;
             }
@@ -7014,7 +7099,7 @@ impl Exchange {
             // walked and said whole. So is one said ended and live again:
             // the other end may have stopped sharing it meanwhile, and
             // takes it up again only from what this Holds names.
-            let carried = self.quest(&id, &looked);
+            let carried = self.quest_as(&id, &looked, ended);
             let reopened = self.told.get(&id).is_some_and(|told| told.ended && !ended);
             let anew = !self.told.contains_key(&id)
                 || reopened
@@ -7928,6 +8013,7 @@ impl Exchange {
         self.told_untrue.retain(|(quest, _)| quest != id);
         self.beside_as.retain(|(quest, _), _| quest != id);
         self.unseen_said.remove(id);
+        self.readme_ended.remove(id);
         self.stands_over.retain(|(quest, _), _| quest != id);
         self.settled.remove(id);
         self.held_journeys.remove(id);
@@ -12743,6 +12829,23 @@ pub(crate) fn given_asked_here() -> Vec<String> {
 
 #[cfg(test)]
 thread_local! {
+    /// The quest of each README this thread read to tell whether its
+    /// quest has ended, since last asked ([`ended_read_here`]).
+    static ENDED_READ: std::cell::RefCell<Vec<String>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The quest of each README the thread that calls it read to tell
+/// whether its quest has ended ([`Places::ended`]), since this was
+/// last asked: so a test can hold a look to reading none of a record
+/// nothing was heard to change in.
+#[cfg(test)]
+pub(crate) fn ended_read_here() -> Vec<String> {
+    ENDED_READ.with_borrow_mut(std::mem::take)
+}
+
+#[cfg(test)]
+thread_local! {
     /// How long a test has its own thread wait for this machine's
     /// gifts ([`gifts_wait_here`]).
     static GIFTS_WAIT_HERE: std::cell::Cell<Option<Duration>> =
@@ -13391,15 +13494,21 @@ mod tests {
         // The first quest changes, and so does a folder of the second,
         // whose other folder is no folder now: the look takes in the
         // first, hears of the second, and fails walking it. The watcher
-        // tells of each in order, so all three are heard by then.
+        // tells of each in order, so all are heard once the last is:
+        // a mark made after them, at a path nothing was heard of
+        // before. The folder's own path won't do, since macOS tells
+        // late of its making, just before the watch, and that is no
+        // word of what was written after.
         let readme = format!("{KEPT_FIRST}/README.md");
         put(&tern.places.quests, &readme, "# The first, on\n");
         put(&scratch, "logs/more.txt", "more\n");
         fs::remove_dir(&notes).expect("removed");
         fs::write(&notes, "no folder\n").expect("written");
+        put(&scratch, "logs/mark.txt", "heard\n");
         assert!(
-            near.watch.wait_for(&notes, HEARD_WITHIN),
-            "the watcher hears the folder go"
+            near.watch
+                .wait_for(&scratch.join("logs/mark.txt"), HEARD_WITHIN),
+            "the watcher hears the folder go, and the mark made after it"
         );
         let _ = near.look();
         assert!(
@@ -26681,6 +26790,161 @@ mod tests {
         assert!(
             said.contains("record/README.md"),
             "the quest given is said: {said:?}"
+        );
+    }
+
+    /// Skiff's end of a link to kestrel, sharing the quest, after
+    /// looks enough that its record is watched and nothing more is
+    /// heard of it. The first look takes the record to watch; a mark
+    /// written in it then is waited for, so whatever the watcher was
+    /// to tell of before, as macOS tells late of what was made just
+    /// before a watch, has come; and the looks after take it all in.
+    fn looked_at_idle(skiff: &Machine, kestrel: &Machine) -> Exchange {
+        skiff.write("README.md", "# Shared\n");
+        share(skiff, QUEST);
+        let mut near = skiff.exchange(kestrel);
+        near.look().expect("skiff looks");
+        skiff.write("mark.md", "heard\n");
+        let mark = skiff.places.quests.join(QUEST).join("mark.md");
+        assert!(
+            near.watch.wait_for(&mark, HEARD_WITHIN),
+            "the watcher hears the mark"
+        );
+        for _ in 0..3 {
+            near.look().expect("skiff looks");
+        }
+        near
+    }
+
+    /// Whether the Shares among `says` names the quest as ended.
+    fn said_ended_in(says: &[Say]) -> Option<bool> {
+        says.iter().find_map(|say| match say {
+            Say::Shares { ended, .. } => Some(ended.contains(QUEST)),
+            _ => None,
+        })
+    }
+
+    // A quest that ends, or is opened again, after looks that heard
+    // nothing of its record is said so at the look that hears it.
+    #[test]
+    fn a_quest_ended_after_looks_that_heard_nothing_is_said_ended_once_heard() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let readme = skiff.places.quests.join(QUEST).join("README.md");
+        skiff.write("README.md", &concluded());
+        assert!(
+            near.watch.wait_for(&readme, HEARD_WITHIN),
+            "the watcher hears the README written"
+        );
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "said ended at the look that heard its record change: {says:?}"
+        );
+        skiff.write("README.md", "# Shared\n");
+        assert!(
+            near.watch.wait_for(&readme, HEARD_WITHIN),
+            "the watcher hears it written again"
+        );
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(false),
+            "and said live at the look that heard it opened again: {says:?}"
+        );
+    }
+
+    // A README that is a link is written where no watch of the record
+    // hears, so what it says is read at each look.
+    #[test]
+    fn a_readme_that_is_a_link_is_read_at_each_look() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let kept = skiff.places.home.join("kept-elsewhere.md");
+        fs::create_dir_all(&skiff.places.home).expect("made");
+        fs::write(&kept, "# Shared\n").expect("written");
+        let record = skiff.places.quests.join(QUEST);
+        fs::create_dir_all(&record).expect("made");
+        std::os::unix::fs::symlink(&kept, record.join("README.md")).expect("linked");
+        share(&skiff, QUEST);
+        let mut near = skiff.exchange(&kestrel);
+        for _ in 0..3 {
+            near.look().expect("skiff looks");
+        }
+        fs::write(&kept, concluded()).expect("written");
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "what the link leads to says it ended, of which no watch here hears: {says:?}"
+        );
+    }
+
+    // A README that couldn't be read says nothing of its quest, and
+    // nothing is heard when it can be read again: new bits are no
+    // change a watch tells of.
+    #[test]
+    fn a_readme_that_couldnt_be_read_is_read_again_at_the_next_look() {
+        use std::os::unix::fs::PermissionsExt;
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let readme = skiff.places.quests.join(QUEST).join("README.md");
+        skiff.write("README.md", &concluded());
+        let moded = |bits: u32| fs::set_permissions(&readme, fs::Permissions::from_mode(bits));
+        moded(0o000).expect("shut");
+        assert!(
+            near.watch.wait_for(&readme, HEARD_WITHIN),
+            "the watcher hears the README written"
+        );
+        let looked = near.look();
+        moded(0o644).expect("opened");
+        looked.expect("skiff looks");
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "read again once it can be, though nothing was heard of it: {says:?}"
+        );
+    }
+
+    // A record moved away and made anew at its path is another folder
+    // than the one watched.
+    #[test]
+    fn a_record_made_anew_has_its_readme_read_anew() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        let record = skiff.places.quests.join(QUEST);
+        fs::create_dir_all(&skiff.places.home).expect("made");
+        fs::rename(&record, skiff.places.home.join("moved-away")).expect("moved away");
+        skiff.write("README.md", &concluded());
+        // Whatever the watcher tells of it, if anything.
+        near.watch.wait(HEARD_WITHIN);
+        let says = near.look().expect("skiff looks");
+        assert_eq!(
+            said_ended_in(&says),
+            Some(true),
+            "the README of the record made anew is the one read: {says:?}"
+        );
+    }
+
+    // 7 December 2026: a node's look read the README of each quest
+    // it served, whole, to tell whether the quest had ended, at each
+    // look of each link, a second apart, and again as it named where
+    // the quest is kept: 60 of the look's 593 samples in a profile
+    // of that node were the first of the two reads.
+    #[test]
+    fn a_look_that_heard_nothing_of_a_record_reads_no_readme_to_tell_it_ended() {
+        let (skiff, kestrel) = (Machine::new("skiff"), Machine::new("kestrel"));
+        let mut near = looked_at_idle(&skiff, &kestrel);
+        ended_read_here();
+        near.look().expect("skiff looks");
+        assert_eq!(
+            ended_read_here(),
+            Vec::<String>::new(),
+            "nothing was heard of the record, so its README is read by no look"
         );
     }
 
