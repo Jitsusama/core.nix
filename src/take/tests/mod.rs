@@ -381,6 +381,7 @@ async fn a_signed_build_of_mycelium_is_pointed_at_and_restarted_on() {
             started: false,
             linked: false,
             onward: false,
+            stray: None,
         }),
         "what it named before is recorded beside it"
     );

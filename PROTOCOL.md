@@ -10184,9 +10184,12 @@ anything, so even a build that dies at once is pointed back; it sets
 `MYCELIUM_START_COUNTED` for the node it starts, which then counts
 nothing, and leaves `links/mycelium.pointed-back`, a link to the
 build it pointed back from, for the node it starts next to say as
-`pointed back` and remove, with any `links/mycelium.onward` the take
-left, which is the word of no trial from then. A node started without
-that variable
+`pointed back` and remove. Any `links/mycelium.onward` the take left
+is the word of no trial from then: the script takes it away as it
+points back, and a node that starts with no build on trial takes away
+whatever stands there, as one from before the word leaves it and a
+hand going back may, saying in its log where it can't. A node started
+without that variable
 counts its own start, and one that finds a start counted points the
 link back and ends badly, to be started on the build before. There
 a build that dies before it counts is started again on itself. A
@@ -10299,11 +10302,13 @@ room asked a take that says `onward` too, so each passes it on in its
 turn. Of a build whose take said nothing the node is told nothing, asks
 no room, and says once in its log `take passed on no further: mycelium
 at PATH, which this node proved: its take asked for no passing, and a
-build goes onward only where its take asks`. Where something stands at
-`links/mycelium.onward` that doesn't name the build, the reason said is
-that instead: `FILE stands and doesn't name it, so its take is read as
-asking for no passing; one that did ask was heard by a node from before
-the word named its build, and each room is then asked by name`. That is
+build goes onward only where its take asks`. Where something stood at
+`links/mycelium.onward` as the build started that didn't name it, the
+reason said is that instead, and what it was, `a link to OTHER, which
+isn't it` or `no link, naming no build`: `FILE stood as WHAT, so its
+take is read as asking for no passing; one that did ask was heard by a
+node from before the word named its build, and each room is then asked
+by name`. That is
 how a take `--onward` ends where the node asked ran a build that wrote
 the word as an empty file, the builds from the word's first to the one
 before it named its build: the build is taken and proved, goes to no
