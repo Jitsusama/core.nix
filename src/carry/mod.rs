@@ -1906,6 +1906,36 @@ pub(crate) fn told_by_its_maker<'a>(
     })
 }
 
+/// Takes out of `told`, the carries each machine told this one, those
+/// of `quest` from the machine `from` that were ordered no later than
+/// `taken_back`, when this machine last took that quest back from
+/// that one, and answers how many: the word that took the quest back
+/// is the newer, so a carry ordered before it lets nothing more
+/// ([`told_by_its_maker`]), while one ordered after it stands. One of
+/// no time stays, being no word either way.
+pub(crate) fn told_after(
+    told: &mut std::collections::BTreeMap<String, Vec<Value>>,
+    quest: &str,
+    from: &str,
+    taken_back: jiff::Timestamp,
+) -> usize {
+    let before = |line: &Value| {
+        let of = |name: &str| line.get(name).and_then(Value::as_str);
+        of("quest") == Some(quest)
+            && of("from") == Some(from)
+            && of("at")
+                .and_then(|at| at.parse::<jiff::Timestamp>().ok())
+                .is_some_and(|at| at <= taken_back)
+    };
+    let mut spent = 0;
+    for lines in told.values_mut() {
+        let all = lines.len();
+        lines.retain(|line| !before(line));
+        spent += all - lines.len();
+    }
+    spent
+}
+
 /// Whether a session's process runs.
 fn runs(session: &Session) -> bool {
     matches!(session.state, State::Busy | State::Idle)
@@ -3286,6 +3316,44 @@ mod tests {
             two("2026-12-05T09:00:00Z", "2026-12-05T12:06:00Z"),
             Err(ospreys),
             "the newest told says why, whichever machine told it"
+        );
+    }
+
+    // KP0L6A's e736e820, 5 December 2026: the person's later word
+    // that takes a quest back outranks a carry ordered before it.
+    #[test]
+    fn a_carry_ordered_no_later_than_its_quest_was_taken_back_is_told_no_more() {
+        let taken_back: jiff::Timestamp = "2026-12-05T11:50:00Z".parse().expect("a time");
+        let altered = |alter: fn(&mut Value)| {
+            let mut line = makers_line("2026-12-05T11:40:00Z");
+            alter(&mut line);
+            line
+        };
+        let others = altered(|line| line["quest"] = json!("QEST-20261107-OTHER1"));
+        let wrens = altered(|line| line["from"] = json!("wren"));
+        let undated = altered(|line| {
+            line.as_object_mut().expect("a line").remove("at");
+        });
+        let after = makers_line("2026-12-05T11:50:01Z");
+        let lines = vec![
+            makers_line("2026-12-05T11:40:00Z"),
+            makers_line("2026-12-05T11:50:00Z"),
+            after.clone(),
+            others.clone(),
+            wrens.clone(),
+            undated.clone(),
+        ];
+        let mut told = BTreeMap::from([("kestrel".to_owned(), lines)]);
+        assert_eq!(
+            super::told_after(&mut told, QUEST, "tern", taken_back),
+            2,
+            "the one ordered before the quest was taken back and the one ordered as it was"
+        );
+        assert_eq!(
+            told["kestrel"],
+            [after, others, wrens, undated],
+            "one ordered after it stays, as does one of another quest or room, and one of \
+             no time, which is no word either way"
         );
     }
 

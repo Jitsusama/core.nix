@@ -322,7 +322,11 @@ impl Places {
     }
 
     /// Takes quest `id` back from worker `worker` as [`Self::take_back`]
-    /// does, for one that holds this machine's gifts already.
+    /// does, for one that holds this machine's gifts already. Where
+    /// its handover was marked as taken from that machine for a carry,
+    /// when it was taken back is kept where the mark stood
+    /// ([`Self::taken_back`]), so a carry ordered before then makes
+    /// the mark no more: the word that took it back is the newer.
     fn take_back_held(&self, worker: &str, id: &str) -> io::Result<()> {
         if !is_quest(id) || !may_be_machine(worker) {
             return Err(io::Error::new(
@@ -336,10 +340,14 @@ impl Places {
         // of the two stood.
         let carry = self.carry_from(worker, id);
         let marked = fs::remove_file(carry.join(CARRY));
+        let timed = match &marked {
+            Ok(()) => fs::write(carry.join(TAKEN_BACK), jiff::Timestamp::now().to_string()),
+            Err(_) => Ok(()),
+        };
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
-        [given, marked]
+        [given, marked, timed]
             .into_iter()
             .find(|taken| {
                 taken
@@ -394,6 +402,37 @@ impl Places {
             return Ok(false);
         }
         self.carry_from(from, id).join(CARRY).try_exists()
+    }
+
+    /// When quest `id` was last taken back from `from` on this
+    /// machine while its handover was taken from it for a carry
+    /// ([`Self::take_for_a_carry`]), as the taking back kept it
+    /// ([`Self::take_back`]): none where it never was, or the names
+    /// can't be a quest's and a machine's. The time stays as the
+    /// mark is made again or the quest given again, since a carry
+    /// ordered before it is still the older word, and until the
+    /// quest is next taken back so.
+    ///
+    /// # Errors
+    ///
+    /// When the time can't be read or isn't one, which is no word
+    /// that the quest was never taken back.
+    pub fn taken_back(&self, from: &str, id: &str) -> io::Result<Option<jiff::Timestamp>> {
+        if !is_quest(id) || !may_be_machine(from) {
+            return Ok(None);
+        }
+        let kept = match fs::read_to_string(self.carry_from(from, id).join(TAKEN_BACK)) {
+            Ok(kept) => kept,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(error) => return Err(error),
+        };
+        let at = kept.trim().parse().map_err(|error| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("{TAKEN_BACK} holds no time: {error}"),
+            )
+        })?;
+        Ok(Some(at))
     }
 
     /// How much quest `id`'s handover holds on this machine, as files
@@ -1835,6 +1874,11 @@ pub const HANDOVER: &str = "handover";
 /// The name of the mark saying a quest's handover is taken from a
 /// worker for a carry ([`Places::take_for_a_carry`]).
 const CARRY: &str = "carry";
+
+/// The file that says, under `siblings/<machine>/<quest>/`, when the
+/// quest was last taken back from that machine while its handover
+/// was taken from it for a carry ([`Places::taken_back`]).
+const TAKEN_BACK: &str = "taken-back";
 
 /// The most files a scratch folder named for sharing may hold, so a
 /// folder of bulk data isn't named by mistake.
@@ -22946,6 +22990,50 @@ mod tests {
         talk(&mut near, &mut far);
         assert_eq!(readme(&tern, QUEST).as_deref(), Some("# Given\n"));
         (skiff, tern)
+    }
+
+    // KP0L6A's e736e820, 5 December 2026: within a told carry's hour a
+    // room's ask put back the mark a person had taken away, since
+    // nothing kept when the quest was taken back to weigh against when
+    // the carry was ordered.
+    #[test]
+    fn a_quest_taken_back_while_taken_for_a_carry_keeps_when_it_was() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        let taken_back = || places.taken_back("tern", QUEST).expect("it reads");
+        places.take_back("tern", QUEST).expect("taken back");
+        assert_eq!(
+            taken_back(),
+            None,
+            "a quest only given keeps no time as it is taken back"
+        );
+        let before = jiff::Timestamp::now();
+        places.take_for_a_carry("tern", QUEST).expect("marked");
+        places.take_back("tern", QUEST).expect("taken back");
+        let kept = taken_back().expect("one taken for a carry keeps when it was taken back");
+        assert!(
+            before <= kept && kept <= jiff::Timestamp::now(),
+            "the time it was taken back: {kept}"
+        );
+        assert!(
+            !places.takes_carry("tern", QUEST).expect("looked for"),
+            "and its mark is gone"
+        );
+        places
+            .take_for_a_carry("tern", QUEST)
+            .expect("marked again");
+        places.give("tern", QUEST).expect("given again");
+        assert_eq!(
+            taken_back(),
+            Some(kept),
+            "marked or given again, the time stays for a carry ordered before it"
+        );
+        let pair = places.state.join("siblings/tern").join(QUEST);
+        fs::write(pair.join("taken-back"), "soon").expect("written");
+        assert!(
+            places.taken_back("tern", QUEST).is_err(),
+            "a time that doesn't read is no word that it never was"
+        );
     }
 
     // WCJQSG 657c58e9 (2): a share once begun had no stop short of a node

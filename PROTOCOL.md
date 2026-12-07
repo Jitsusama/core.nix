@@ -3210,9 +3210,16 @@ Three seams shape a link:
   marks that quest as taken from that
   room for a carry (see A Shared Quest), so that room's handover
   of it crosses their own link. The mark is made
-  again at each such start let, so within the told carry's hour
-  the room's ask puts back one taken away, and it stands though
-  the start then fails. One that
+  again at each such start let, and it stands though the start
+  then fails. A quest taken back from that room on this machine
+  while so marked (`mycelium unshare --from`) keeps when that
+  was, in `siblings/<machine>/<quest>/taken-back`, and a carry
+  ordered no later than that time is read as told no more: its
+  arrival is refused, saying so and when, and the mark isn't
+  made again, since the word that took the quest back is the
+  newer. A carry ordered after it lets its arrival and makes
+  the mark as before; a time kept there that can't be read
+  refuses each. One that
   misses any of these, or whose mark can't be made, is refused
   saying which, and none is started narrower.
   Where the asking room's end said `seats` in its hello, an arrival
