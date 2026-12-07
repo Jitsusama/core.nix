@@ -147,8 +147,26 @@ pub fn copied(
     table(&text, first).map(Some)
 }
 
+/// The hub the heads' copy in `folder` names for each change, by the
+/// change's number; nothing where that copy is unread, which the read
+/// of the heads themselves says.
+pub fn hubs(folder: &Path, now: i64) -> BTreeMap<String, String> {
+    let heads = &ALL[1];
+    let rows = copied(folder, heads.file, heads.first, now);
+    rows.ok()
+        .flatten()
+        .unwrap_or_default()
+        .iter()
+        .filter(|row| !cell(row, "hub").is_empty())
+        .map(|row| {
+            let change = super::merges::numbered(cell(row, "change"));
+            (change, cell(row, "hub").to_owned())
+        })
+        .collect()
+}
+
 /// A row's cell by name, empty where the row has none.
-fn cell<'a>(row: &'a Row, name: &str) -> &'a str {
+pub fn cell<'a>(row: &'a Row, name: &str) -> &'a str {
     row.get(name).map_or("", String::as_str)
 }
 

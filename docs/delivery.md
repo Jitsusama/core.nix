@@ -64,8 +64,11 @@ every ten minutes, what slows them from outside their own work: a
 machine over its room while they work on it, a seat asked for and not
 seated ten minutes on, an answer waited on from outside the lead's
 orchestration, and the records `fanOut.copies` holds of shared machines
-booked, heads waiting on a reader and changes that share files. It reads
-records and asks no session anything. Each thing is said once for its
+booked, heads waiting on a reader and changes that share files. Given
+`fanOut.merges`, a table of their merge requests, it also says a request
+that stands in the queue forty minutes with nothing left to approve, and
+one refused and left thirty minutes with no new head. It reads records
+and asks no session anything. Each thing is said once for its
 spell, to the session leading the one slowed, and to the lead only where
 it costs three or more; it says nothing while nothing slows them.
 
