@@ -148,6 +148,7 @@ impl Tending {
         match tended {
             Ok(tended) => self.lines(tended, at),
             Err(why) => {
+                self.stepped(at);
                 let why = one_line(&why.to_string(), "; ");
                 let over = self.looked(at);
                 let line = format!("<4>couldn't tend what a stop paused: {why}");
@@ -170,6 +171,21 @@ impl Tending {
     fn looked(&mut self, at: u64) -> Option<String> {
         self.passed = None;
         self.unlooked.ends(LOOKED, "looks passed over", at)
+    }
+
+    /// Reads when a realm's starts were last refused again, or a timer
+    /// last found running, as `at` where it is held as later, as
+    /// [`Hourly::forgets`] reads a line. It is done at every look,
+    /// one passed over or failing whole among them, so a clock stepped
+    /// back keeps either within [`LET_GO_MS`] for that long from the
+    /// first look after the step at most, where it would otherwise
+    /// read as let go or started minutes before until the clock passed
+    /// when it was.
+    fn stepped(&mut self, at: u64) {
+        let timers = self.found_running.values_mut();
+        for last in self.refused.values_mut().chain(timers) {
+            *last = (*last).min(at);
+        }
     }
 
     /// The journal lines for what a tend at `at`, in milliseconds, did:
@@ -211,6 +227,7 @@ impl Tending {
     /// that looked, and looks passed over that were told at the first
     /// that wasn't, each as [`Lasting::ends`] words it.
     pub fn lines(&mut self, tended: &Tended, at: u64) -> Vec<String> {
+        self.stepped(at);
         let mut lines = Vec::new();
         if tended.skipped {
             let since = match self.passed {
@@ -258,7 +275,8 @@ impl Tending {
             over.extend(ended.map(|line| (what.clone(), line)));
             told.counts()
         });
-        let_go(&mut self.refused, at);
+        self.refused
+            .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
         self.undone
             .retain(|realm, _| self.refused.contains_key(realm));
         let (again, first): (Vec<String>, Vec<String>) = tended
@@ -329,7 +347,8 @@ impl Tending {
     /// looks early at each ask it answers, so its pace alone doesn't
     /// set how far apart they come.
     fn tells_found(&mut self, tended: &Tended, at: u64) -> Vec<String> {
-        let_go(&mut self.found_running, at);
+        self.found_running
+            .retain(|_, last| at.saturating_sub(*last) <= LET_GO_MS);
         let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
         let held = !fails(TIMERS) && !rests_on(TIMERS).iter().any(|on| fails(on));
         let on_end = |calm: &Calm| at >= calm.last && at - calm.last <= PASSED_GAP_MS;
@@ -363,19 +382,6 @@ impl Tending {
         }
         lines
     }
-}
-
-/// Forgets each of `last`, a realm's starts refused again or a timer
-/// found running with when, that was so more than [`LET_GO_MS`] before
-/// `at`. One later than `at` is read as at `at`, as [`Hourly::forgets`]
-/// reads a line, so a clock stepped back keeps one that long from the
-/// step at most, where it would otherwise read as let go or started
-/// minutes before until the clock passed when it was.
-fn let_go(last: &mut BTreeMap<String, u64>, at: u64) {
-    last.retain(|_, last| {
-        *last = (*last).min(at);
-        at - *last <= LET_GO_MS
-    });
 }
 
 /// One thing told while it lasts, as [`Hourly`] rations it, and whether
