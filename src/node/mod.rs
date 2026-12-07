@@ -4840,6 +4840,9 @@ struct Shared<S> {
     /// Each of the latest messages' record as first made, kept while
     /// the message is among them.
     messages_made: Arc<daemon::Made<Arc<Message>>>,
+    /// The networks' and the cells' records as last made, both of one
+    /// making, kept until anything it was made of moves.
+    made_once: Arc<MadeKept>,
     /// The cells sessions carried here arrived with.
     arrivals: Arc<arrival::Arrivals>,
     /// This node's own socket, which a carry the person asks of it runs
@@ -5340,8 +5343,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             .standing(|| jiff::Timestamp::now().as_millisecond())
             .unwrap_or_else(|| self.woven());
         Some(match kind {
-            network::KIND => self.made_records(network::records, &weave.networks),
-            cell::KIND => self.made_records(cell::records, &weave.networks),
+            network::KIND | cell::KIND => self.kept_records(kind == cell::KIND, &weave),
             _ => self.woven_records_of(&weave),
         })
     }
@@ -5580,6 +5582,70 @@ struct Shown {
     standing: Option<&'static str>,
     /// The strictest fence the node has seen it in, for one fenced here.
     fence: Option<crate::declared::Kind>,
+}
+
+/// All one making of the networks and the cells is made of, by which
+/// the next ask knows whether that making stands: one made of the same
+/// says the same.
+struct MadeOf {
+    /// The teams', the machines', the receptors' and the builders'
+    /// records.
+    records: [BTreeMap<String, serde_json::Value>; 4],
+    /// The sessions, each as it goes by here.
+    sessions: Vec<Session>,
+    /// When each was heard: now, where its time reads as none, so such
+    /// a session's cell is made again at each ask, as it always was.
+    heard: Vec<i64>,
+    /// How each stands ([`standing::standing`]), where it's shown at
+    /// all.
+    standing: Vec<Option<&'static str>>,
+    /// The weaving whose networks of ties it was made with.
+    weave: Arc<woven::Weave>,
+    /// The tree and files networks formed, as they stood when it was
+    /// asked for.
+    formed: std::collections::BTreeSet<String>,
+}
+
+impl PartialEq for MadeOf {
+    fn eq(&self, other: &Self) -> bool {
+        // The very weaving is the same networks, with none of them read.
+        let woven =
+            Arc::ptr_eq(&self.weave, &other.weave) || self.weave.networks == other.weave.networks;
+        woven
+            && self.formed == other.formed
+            && self.standing == other.standing
+            && self.heard == other.heard
+            && self.sessions == other.sessions
+            && self.records == other.records
+    }
+}
+
+/// What one making gave, with all it was made of.
+struct MadeOnce {
+    /// What it was made of.
+    of: MadeOf,
+    /// The networks' records, where they had been asked for by then.
+    networks: Option<BTreeMap<String, daemon::Record>>,
+    /// The cells' records, where they had been asked for by then.
+    cells: Option<BTreeMap<String, daemon::Record>>,
+    /// How many cells hold each tree's and each folder's network,
+    /// which the networks formed are told at each ask.
+    holding: BTreeMap<String, usize>,
+}
+
+/// The last making of the networks and the cells, kept while all it
+/// was made of stands, and which of the two kinds anyone here has
+/// asked for: a making gives a kind's records only once that kind was
+/// asked for, so a node nobody asks for its networks makes none.
+#[derive(Default)]
+struct MadeKept {
+    /// The making, held by whoever makes the next, so two that ask at
+    /// once are served by one.
+    last: Mutex<Option<MadeOnce>>,
+    /// Whether the networks were ever asked for here.
+    networks: std::sync::atomic::AtomicBool,
+    /// Whether the cells were ever asked for here.
+    cells: std::sync::atomic::AtomicBool,
 }
 
 /// A message as the daemon interface holds it: its fields, heard when
@@ -7038,6 +7104,7 @@ impl<S: Store> Shared<S> {
             folded: Arc::default(),
             sessions_made: Arc::default(),
             messages_made: Arc::default(),
+            made_once: Arc::default(),
             arrivals: Arc::default(),
             carries,
             settles: settles.map(|settles| Arc::new(Settler::new(settles))),
@@ -8579,13 +8646,13 @@ impl<S: Store> Shared<S> {
     /// networks view makes them of the node's teams, sessions, machines,
     /// receptors and builders.
     fn network_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.made_records(network::records, &self.woven().networks)
+        self.kept_records(false, &self.woven())
     }
 
     /// The realm's cells as the daemon interface holds them, as the
     /// networks view makes them of the same records as its networks.
     fn cell_records(&self) -> BTreeMap<String, daemon::Record> {
-        self.made_records(cell::records, &self.woven().networks)
+        self.kept_records(true, &self.woven())
     }
 
     /// The ties between the realm's cells, and each cell's talk, as the
@@ -8694,9 +8761,98 @@ impl<S: Store> Shared<S> {
         weave
     }
 
+    /// The cells' records (`cells`) or the networks', as the networks
+    /// view makes them of what the node holds and the networks of ties
+    /// `weave` wove: the ones last made, while all they were made of
+    /// stands ([`MadeOf`]), and else made anew, both kinds of the one
+    /// making, so a session's move that tells the watchers of both
+    /// makes the model once. What it is made of is read first, so
+    /// nothing is asked of the node while it is made. The networks
+    /// formed are told what holds each at every ask, as each making
+    /// told them, so one fades on time though nothing is made.
+    fn kept_records(
+        &self,
+        cells: bool,
+        weave: &Arc<woven::Weave>,
+    ) -> BTreeMap<String, daemon::Record> {
+        let kept = &*self.made_once;
+        let asked = if cells { &kept.cells } else { &kept.networks };
+        asked.store(true, std::sync::atomic::Ordering::Relaxed);
+        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        let standing = |session: &Session| {
+            let here = session.machine == self.machine;
+            standing::standing(session, here, &parked, &self.boot)
+        };
+        let of = self.made_of(weave, &standing);
+        let mut last = kept
+            .last
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let stands = last.as_ref().filter(|last| last.of == of);
+        let records = |made: &MadeOnce| {
+            let records = if cells { &made.cells } else { &made.networks };
+            records.clone()
+        };
+        if let Some((last, records)) = stands.and_then(|last| Some((last, records(last)?))) {
+            let now = jiff::Timestamp::now().as_millisecond();
+            self.formed.saw(&last.holding, now);
+            return records;
+        }
+        let [teams, machines, receptors, builders] = &of.records;
+        let holding = Holding {
+            machine: &self.machine,
+            teams,
+            sessions: &of.sessions,
+            machines,
+            receptors,
+            builders,
+            formed: &self.formed,
+            woven: &of.weave.networks,
+        };
+        #[cfg(test)]
+        MODELS_MADE.set(MODELS_MADE.get() + 1);
+        let mut made = network::made(&holding, &standing);
+        // The cells first, each let go as its record is made, so none
+        // is held beside the networks' records.
+        let asked =
+            |kind: &std::sync::atomic::AtomicBool| kind.load(std::sync::atomic::Ordering::Relaxed);
+        let made = MadeOnce {
+            cells: asked(&kept.cells).then(|| cell::records_of(&mut made)),
+            networks: asked(&kept.networks).then(|| network::records_of(&mut made)),
+            holding: made.holding,
+            of,
+        };
+        let records = records(&made).unwrap_or_default();
+        *last = Some(made);
+        records
+    }
+
+    /// All a making of the networks and the cells is made of now, with
+    /// the networks of ties `weave` wove, each session standing as
+    /// `standing` says.
+    fn made_of(&self, weave: &Arc<woven::Weave>, standing: &Standing<'_>) -> MadeOf {
+        let records = [
+            self.team_records(),
+            self.machine_records(),
+            self.receptor_records(),
+            self.builder_records(),
+        ];
+        let mut sessions = self.lock().state.sessions();
+        self.arrivals.named(&mut sessions);
+        MadeOf {
+            records,
+            heard: (sessions.iter().map(|session| millis_at(&session.at))).collect(),
+            standing: sessions.iter().map(standing).collect(),
+            sessions,
+            weave: weave.clone(),
+            formed: (self.formed).names(jiff::Timestamp::now().as_millisecond()),
+        }
+    }
+
     /// The records `making` makes of what the node holds, as the networks
     /// view reads it, with the networks of ties `woven`, each session
-    /// standing as it does here.
+    /// standing as it does here, made anew: for the making the networks
+    /// formed are kept up by, which weaves none and keeps nothing.
     fn made_records(
         &self,
         making: fn(&Holding<'_>, &Standing<'_>) -> BTreeMap<String, daemon::Record>,

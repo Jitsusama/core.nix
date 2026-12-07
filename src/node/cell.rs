@@ -12,11 +12,11 @@
 //! build within 32 MB with every session woven in a network of ties, in
 //! time that grows with them, as `tests/cells.rs` shows.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::network::{self, Holding, Made, Standing};
 use crate::daemon;
-use crate::networks::Is;
+use crate::networks::{self, Is};
 
 /// The kind of a cell's records.
 pub const KIND: &str = "cell";
@@ -58,11 +58,29 @@ pub fn records(held: &Holding<'_>, standing: &Standing<'_>) -> BTreeMap<String, 
     let Made {
         mut mycelium,
         heard,
+        ..
     } = network::made(held, standing);
     // The networks are let go before the records are made, and each cell
     // as its record is, so no cell is held beside its record.
     let cells = std::mem::take(&mut mycelium.cells);
     drop(mycelium);
+    of_cells(cells, &heard)
+}
+
+/// The records of the cells `made` holds, which it is left without,
+/// each cell let go as its record is made: for one making that gives
+/// the networks' records too ([`network::records_of`]), which are made
+/// after, of the networks it still holds.
+pub(super) fn records_of(made: &mut Made) -> BTreeMap<String, daemon::Record> {
+    of_cells(std::mem::take(&mut made.mycelium.cells), &made.heard)
+}
+
+/// Each of `cells` but a builder's as its record, by key, heard when
+/// `heard` says its own record was.
+fn of_cells(
+    cells: Vec<networks::Cell>,
+    heard: &HashMap<String, i64>,
+) -> BTreeMap<String, daemon::Record> {
     cells
         .into_iter()
         .filter(|cell| cell.is != Is::Builder)
