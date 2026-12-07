@@ -18845,6 +18845,132 @@ mod tests {
         assert_eq!(said.len(), 1, "named again, it is said no more: {said:?}");
     }
 
+    /// Has `near` hear the other end name `quests` as those it shares.
+    fn named_shared(near: &mut Exchange, quests: &[&str]) {
+        near.hear(Say::Shares {
+            quests: quests.iter().map(|id| (*id).to_owned()).collect(),
+            scratch: BTreeMap::new(),
+            clones: BTreeMap::new(),
+            ended: BTreeSet::new(),
+            above: BTreeSet::new(),
+            given: BTreeMap::new(),
+            reaches: BTreeMap::new(),
+        })
+        .expect("it hears the quests named");
+    }
+
+    /// Has `near` hear the other end send the README of `quest`'s
+    /// record, whole.
+    fn pushed(near: &mut Exchange, quest: &str) {
+        near.hear(Say::File {
+            quest: quest.to_owned(),
+            file: "record/README.md".to_owned(),
+            state: State::default(),
+            body: Some(String::new()),
+            mode: None,
+        })
+        .expect("it hears the file sent");
+    }
+
+    /// The lines the log was said since its first `before` that hold
+    /// `words`.
+    fn said_since(before: usize, words: &str) -> Vec<String> {
+        let said = crate::lines::said();
+        let holds = |line: &&String| line.contains(words);
+        said[before..].iter().filter(holds).cloned().collect()
+    }
+
+    // Council 000097 on the line said once a link: a reader's naming of
+    // its quests, which every reader does, spent the one line, so a
+    // file it then pushed at a quest it only reads was dropped unsaid.
+    #[test]
+    fn a_file_pushed_at_a_quest_only_read_is_said_once_of_its_own() {
+        let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        named_shared(&mut near, &[QUEST]);
+        pushed(&mut near, QUEST);
+        pushed(&mut near, QUEST);
+        let sent = said_since(before, "sent a file of");
+        assert_eq!(sent.len(), 1, "the push is said, once: {sent:?}");
+        assert!(
+            sent[0].contains("tern") && sent[0].contains(QUEST) && sent[0].contains("to read"),
+            "naming who pushed at which, and why it isn't taken: {sent:?}"
+        );
+        let all = said_since(before, "so it isn't taken");
+        assert_eq!(all.len(), 2, "beside the naming's own line: {all:?}");
+    }
+
+    // Council 000097: nothing forgot a quest once said, so one given to
+    // write and then taken back to read on the same link was dropped
+    // unsaid the second time, as its writing stopped being taken.
+    #[test]
+    fn a_quest_read_then_written_then_read_again_is_said_untaken_again() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        named_shared(&mut near, &[QUEST]);
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("given to write");
+        named_shared(&mut near, &[QUEST]);
+        let read = said_since(before, "a quest it was given to read");
+        assert_eq!(read.len(), 1, "written, it is taken and unsaid: {read:?}");
+        skiff
+            .places
+            .give("tern", QUEST)
+            .expect("taken back to read");
+        named_shared(&mut near, &[QUEST]);
+        named_shared(&mut near, &[QUEST]);
+        let read = said_since(before, "a quest it was given to read");
+        assert_eq!(read.len(), 2, "read again, it is said once more: {read:?}");
+    }
+
+    // Council 000097: a worker could spend the most on ids of its own
+    // making, after which nothing it spoke of was said, and no line
+    // said the log had stopped; and each id was kept whole, however
+    // long the worker made it.
+    #[test]
+    fn past_the_most_a_line_says_no_more_are_said_and_no_unshaped_id_is_kept() {
+        let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        let ids: Vec<String> = (0..MOST_NAMED + 6)
+            .map(|at| format!("QEST-20261013-{at:06}"))
+            .collect();
+        for _ in 0..2 {
+            for id in &ids {
+                pushed(&mut near, id);
+            }
+        }
+        let untaken = said_since(before, "so it isn't taken");
+        assert_eq!(untaken.len(), MOST_NAMED, "the most are said, each once");
+        let full = said_since(before, "so no more are said");
+        assert_eq!(
+            full.len(),
+            1,
+            "and one line says the rest go unsaid: {full:?}"
+        );
+        assert!(
+            full[0].contains("tern") && full[0].contains(&MOST_NAMED.to_string()),
+            "naming the worker and the most: {full:?}"
+        );
+
+        // An id shaped as no quest's is kept nowhere, and said once.
+        let before = crate::lines::said().len();
+        let long = "x".repeat(100_000);
+        for id in [long.as_str(), "another", long.as_str()] {
+            pushed(&mut near, id);
+        }
+        let unshaped = said_since(before, "shaped as no quest's id");
+        assert_eq!(unshaped.len(), 1, "said once a link, whatever the ids");
+        assert!(
+            unshaped[0].contains("tern") && unshaped[0].len() < 400,
+            "and cut, never the id whole: {} letters",
+            unshaped[0].len()
+        );
+        let all = crate::lines::said();
+        assert_eq!(all[before..].len(), 1, "and nothing else is said of them");
+    }
+
     /// The key of the file `name` of [`QUEST`]'s handover that skiff
     /// left there.
     fn handed(name: &str) -> String {
