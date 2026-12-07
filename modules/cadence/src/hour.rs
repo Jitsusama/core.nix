@@ -96,7 +96,7 @@ pub struct Asked {
     pub checkouts: Vec<String>,
     pub realms: Vec<String>,
     pub owning: Vec<(String, String)>,
-    pub open_work: Option<String>,
+    pub open_work: measures::uncarried::Source,
 }
 
 /// Reads what `cadence hour` was asked, apart from running it, so the
@@ -113,7 +113,14 @@ pub fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, Failure> 
             ("--owner", Some(line)) if line.contains('=') => {
                 asked.owning.extend(measures::owner_line(&line));
             }
-            ("--open-work", Some(path)) => asked.open_work = Some(path),
+            ("--open-work", Some(word)) => {
+                asked.open_work = measures::uncarried::Source::told(&word).ok_or_else(|| {
+                    wrongly(
+                        "hour",
+                        format!("--open-work takes a path from the root, or `none`, not {word:?}"),
+                    )
+                })?;
+            }
             _ => {
                 return Err(wrongly(
                     "hour",
@@ -126,7 +133,7 @@ pub fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, Failure> 
 }
 
 /// `cadence hour [--to ADDRESS] [--checkout NAME=PATH]... [--realm NAME]...
-/// [--owner PREFIX=ADDRESS]... [--open-work PATH]`:
+/// [--owner PREFIX=ADDRESS]... [--open-work PATH|none]`:
 /// prints the hour's card and, given the orchestrator's address, keeps it
 /// in [`CARD`] and asks each owner its lines; one without `--to` is a look,
 /// keeping nothing. Each
@@ -143,8 +150,11 @@ pub fn asking(mut args: impl Iterator<Item = String>) -> Result<Asked, Failure> 
 /// file `--open-work` names holds its keeper's counts of open work and
 /// of Joel's asks that no live session carries, shown and never judged,
 /// with a third line, judged, saying whether the hour read them, whose
-/// owner is asked when it didn't; an hour handed none shows none of the
-/// three.
+/// owner is asked when it didn't; an hour handed `none`, as the timer's
+/// is where the machine's settings name no file, shows none of the
+/// three, and nor does a look handed nothing. An hour that sends and is
+/// handed nothing says so in the third line, unjudged, so the ask a
+/// stopped sweep left open isn't closed as a file no longer named.
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
     let asked = asking(args)?;
     hour(
@@ -152,7 +162,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         &asked.checkouts,
         &asked.realms,
         &asked.owning,
-        asked.open_work.as_deref(),
+        // Whether it sends goes with where the counts are kept: one
+        // that sends keeps the ledger an ask of them is closed in.
+        (&asked.open_work, asked.to.is_some()),
     )
     .map_err(failed)
 }
@@ -270,7 +282,7 @@ fn hour(
     checkouts: &[String],
     realms: &[String],
     owning: &[(String, String)],
-    open_work: Option<&str>,
+    open_work: (&measures::uncarried::Source, bool),
 ) -> io::Result<()> {
     let (home, state_home, folder) = folders()?;
     let owning = &owning_here(owning, &home, to.is_none());
@@ -561,8 +573,10 @@ impl Outcomes {
 /// Counts into `measures` what no realm's node says, so each is counted
 /// though no realm is named: the landings that gave Joel nothing to see,
 /// and the counts of what was left open with nobody on it, another
-/// session's read kept in the file `open_work` names, shown and judged
-/// by its keeper, with whether they were read, which is judged here.
+/// session's read kept in the file `counts` names, shown and judged by
+/// its keeper, with whether they were read, which is judged here. With
+/// the file comes whether the hour sends, and so keeps the ledger an
+/// ask of the counts is closed in.
 /// The landings are counted to `now`, the hour's start,
 /// and the counts' date is held to `read_at`, the clock at this read:
 /// an hour slowed past a minute read a sweep written since it began as
@@ -570,13 +584,14 @@ impl Outcomes {
 fn read_apart(
     measures: &mut Vec<Measure>,
     state_home: &Path,
-    open_work: Option<&str>,
+    (open_work, sends): (&measures::uncarried::Source, bool),
     now: i64,
     read_at: i64,
 ) {
     landings_to_see(measures, state_home, now);
     measures.extend(measures::uncarried::read(
         open_work,
+        sends,
         read_at,
         measures::ORCHESTRATOR,
     ));
@@ -2712,10 +2727,11 @@ mod tests {
         .expect("the counts");
         let unread = |read_at: i64| {
             let mut measures = Vec::new();
+            let kept = measures::uncarried::Source::File(counts.display().to_string());
             read_apart(
                 &mut measures,
                 scratch.path(),
-                counts.to_str(),
+                (&kept, false),
                 began,
                 read_at,
             );
