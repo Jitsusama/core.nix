@@ -1020,8 +1020,12 @@ fn asked_by<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<AskedBy>
 }
 
 /// A document asked of the node that holds it, or a view asked for by
-/// its word where a document's name would stand ([`View`]).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// its word where a document's name would stand ([`View`]). A later
+/// build may answer a kind this one doesn't know, a view of its own
+/// say, which this one reads as [`Document::Otherwise`] rather than
+/// failing to read the answer: a link's end that can't read a frame
+/// ends its link there.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub enum Document {
     /// What it says, whole and never cut.
     Said(String),
@@ -1029,6 +1033,41 @@ pub enum Document {
     Kept(Kept),
     /// The quest's open view ([`OPEN`]).
     Open(Box<Open>),
+    /// Of a kind this reader doesn't know, and nothing of what it said.
+    Otherwise,
+}
+
+impl<'de> Deserialize<'de> for Document {
+    fn deserialize<D: serde::Deserializer<'de>>(said: D) -> Result<Self, D::Error> {
+        /// The kinds this build reads, as they are written.
+        #[derive(Deserialize)]
+        enum Known {
+            Said(String),
+            Kept(Kept),
+            Open(Box<Open>),
+        }
+        let said = serde_json::Value::deserialize(said)?;
+        // A kind is written as its name alone, or as its name over
+        // what it holds.
+        let kind = match &said {
+            serde_json::Value::String(kind) => Some(kind.as_str()),
+            serde_json::Value::Object(held) if held.len() == 1 => {
+                held.keys().next().map(String::as_str)
+            }
+            _ => None,
+        };
+        if kind.is_some_and(|kind| !matches!(kind, "Said" | "Kept" | "Open")) {
+            return Ok(Self::Otherwise);
+        }
+        // One it knows whose body it can't read fails, as it did.
+        Ok(
+            match serde_json::from_value(said).map_err(serde::de::Error::custom)? {
+                Known::Said(text) => Self::Said(text),
+                Known::Kept(why) => Self::Kept(why),
+                Known::Open(view) => Self::Open(view),
+            },
+        )
+    }
 }
 
 /// The word that asks for a quest's open view ([`Open`]), standing
