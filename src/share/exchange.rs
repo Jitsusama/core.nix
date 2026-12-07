@@ -2648,9 +2648,10 @@ pub struct Exchange {
     named: BTreeSet<String>,
     /// The quests the other end, a worker, spoke of on this link that
     /// aren't taken from it, each with how it spoke of it and why it
-    /// isn't taken, which the log said ([`Self::takes`]): [`MOST_NAMED`]
-    /// quests at most, each an id shaped as a quest's, so its words grow
-    /// nothing here without bound. One is forgotten once it is taken.
+    /// isn't taken, which the log said ([`Self::takes`]): those this
+    /// machine gave it, and [`MOST_NAMED`] others at most, each an id
+    /// shaped as a quest's, so its words grow nothing here without
+    /// bound. One is forgotten once it is taken.
     untaken: Untaken,
     /// Whether the other end is a worker, which is served only the quests
     /// it was given, and of what it says of a quest has only what it was
@@ -4621,11 +4622,13 @@ impl Exchange {
     /// (`spoke`), so a file pushed at a quest only read is said though
     /// its naming was: a worker names every quest it shares whenever
     /// what it shares of any one changes, and a room given some 180 to
-    /// read had this say 1,200 lines a minute on 7 December. It says so
-    /// of [`MOST_NAMED`] quests at most and then, once, that no more are
-    /// said; an id shaped as no quest's is kept nowhere and said once a
-    /// link, cut short; and a quest is said again once it was taken
-    /// between.
+    /// read had this say 1,200 lines a minute on 7 December. A quest
+    /// this machine gave the worker is always said, its own marks being
+    /// what bounds those. Of the rest, whose ids are the worker's to
+    /// make, it says [`MOST_NAMED`] at most and then that no more are
+    /// said, again each time a place freed is filled; an id shaped as
+    /// no quest's is kept nowhere and said once a link for each way,
+    /// cut short; and a quest is said again once it was taken between.
     fn takes(&mut self, id: &str, spoke: Spoke) -> bool {
         // A worker beside this one says so only of a carry's handover,
         // which is taken on the mark alone.
@@ -4633,30 +4636,37 @@ impl Exchange {
             return self.takes_carry(id);
         }
         if !self.worker || self.writes(id) {
-            self.untaken.said.remove(id);
+            self.untaken.forget(id);
             return true;
         }
         if !is_quest(id) {
-            if !std::mem::replace(&mut self.untaken.unshaped, true) {
-                said!("{}", unshaped_id(&self.other, id));
+            if self.untaken.unshaped.insert(spoke) {
+                said!("{}", unshaped_id(&self.other, spoke, id));
             }
             return false;
         }
-        let given = if self.serves(id) {
+        let served = self.serves(id);
+        // Judged before the reason is looked up, so an id past the most
+        // costs this machine no more than the one mark read above.
+        if !self.untaken.has_room(id, served) {
+            if !std::mem::replace(&mut self.untaken.full, true) {
+                said!("{}", untaken_full(&self.other));
+            }
+            return false;
+        }
+        let given = if served {
             "a quest it was given to read"
         } else if self.began_there(id) {
             "a quest it began that isn't taken up here"
         } else {
             "a quest of this machine's it wasn't given"
         };
-        let said = &mut self.untaken.said;
-        if !said.contains_key(id) && said.len() >= MOST_NAMED {
-            if !std::mem::replace(&mut self.untaken.full, true) {
-                said!("{}", untaken_full(&self.other));
-            }
-            return false;
-        }
-        if said
+        let kept = if served {
+            &mut self.untaken.given
+        } else {
+            &mut self.untaken.said
+        };
+        if kept
             .entry(id.to_owned())
             .or_default()
             .insert((spoke, given))
@@ -10899,15 +10909,50 @@ fn waits(quest: &str, ledger: &Ledger) -> io::Result<()> {
 /// worker, spoke of that aren't taken from it ([`Exchange::takes`]).
 #[derive(Default)]
 struct Untaken {
-    /// Each quest it said, with each way the worker spoke of it and
-    /// why it isn't taken.
+    /// Each quest it said that this machine didn't give the worker,
+    /// with each way the worker spoke of it and why it isn't taken:
+    /// [`MOST_NAMED`] at most, since such an id is the worker's to make.
     said: BTreeMap<String, BTreeSet<(Spoke, &'static str)>>,
-    /// Whether it said that more than [`MOST_NAMED`] quests weren't
-    /// taken on this link, so that no more are said.
+    /// Each quest it said that this machine gave the worker to read,
+    /// likewise. These stand past the most: each has a mark of this
+    /// machine's own under what it gave the worker, so their number is
+    /// this machine's and never the worker's word, and no id of the
+    /// worker's making keeps a push at one of them from being said.
+    given: BTreeMap<String, BTreeSet<(Spoke, &'static str)>>,
+    /// Whether it said that more than [`MOST_NAMED`] quests the worker
+    /// wasn't given aren't taken on this link, so that no more are
+    /// said. It is put back once a place is freed, so the most reached
+    /// again is said again.
     full: bool,
-    /// Whether it said the worker spoke of an id shaped as no quest's,
-    /// which is said once a link, whatever the ids.
-    unshaped: bool,
+    /// Each way the worker spoke of an id shaped as no quest's that it
+    /// said: once a link for each, whatever the ids.
+    unshaped: BTreeSet<Spoke>,
+}
+
+impl Untaken {
+    /// Forgets quest `id`, which is taken: said again if it stops being.
+    fn forget(&mut self, id: &str) {
+        self.given.remove(id);
+        if self.said.remove(id).is_some() {
+            self.full = false;
+        }
+    }
+
+    /// Whether quest `id`, which the worker was given to read where
+    /// `served`, may be kept and said: always one it was given, and
+    /// any other while fewer than [`MOST_NAMED`] are kept or it is one
+    /// of them. One whose gift changed since it was kept is moved, so
+    /// each quest is kept once.
+    fn has_room(&mut self, id: &str, served: bool) -> bool {
+        if served {
+            if self.said.remove(id).is_some() {
+                self.full = false;
+            }
+            return true;
+        }
+        self.given.remove(id);
+        self.said.contains_key(id) || self.said.len() < MOST_NAMED
+    }
 }
 
 /// How a worker spoke of a quest that isn't taken from it
@@ -10920,6 +10965,16 @@ enum Spoke {
     Sent,
 }
 
+impl Spoke {
+    /// The log's words for it.
+    const fn said(self) -> &'static str {
+        match self {
+            Self::Of => "spoke of",
+            Self::Sent => "sent a file of",
+        }
+    }
+}
+
 /// The line saying `other`, a worker, spoke of quest `id` as `spoke`
 /// says, which this end doesn't take as `given` says. Each line a
 /// worker's words reach is said with each control and format character
@@ -10927,36 +10982,35 @@ enum Spoke {
 /// can't start a line of their own or turn the rest.
 fn untaken_quest(other: &str, spoke: Spoke, id: &str, given: &str) -> String {
     let id = crate::declared::controls_escaped(id);
-    let spoke = match spoke {
-        Spoke::Of => "spoke of",
-        Spoke::Sent => "sent a file of",
-    };
+    let spoke = spoke.said();
     format!("{other}, a worker, {spoke} {id}, {given}, so it isn't taken")
 }
 
 /// The most letters the log says of an id shaped as no quest's.
 const UNSHAPED_SAID: usize = 64;
 
-/// The line saying `other`, a worker, spoke of `id`, which is shaped as
-/// no quest's id: its first [`UNSHAPED_SAID`] letters, escaped as in
-/// [`untaken_quest`], since a worker makes such an id as long as it
-/// likes.
-fn unshaped_id(other: &str, id: &str) -> String {
+/// The line saying `other`, a worker, spoke as `spoke` says of `id`,
+/// which is shaped as no quest's id: its first [`UNSHAPED_SAID`]
+/// letters, cut and then escaped as in [`untaken_quest`], since a
+/// worker makes such an id as long as it likes.
+fn unshaped_id(other: &str, spoke: Spoke, id: &str) -> String {
     let opens: String = id.chars().take(UNSHAPED_SAID).collect();
     let opens = crate::declared::controls_escaped(&opens);
     let long = id.chars().count();
+    let spoke = spoke.said();
     format!(
-        "{other}, a worker, spoke of {long} letters shaped as no quest's id, opening \
-         {opens}, so they aren't taken; said once a link, whatever it speaks of so"
+        "{other}, a worker, {spoke} {long} letters shaped as no quest's id, opening \
+         {opens}, so they aren't taken; said once a link for each way it speaks of such"
     )
 }
 
-/// The line saying `other`, a worker, spoke of more quests that aren't
-/// taken than the log says on one link.
+/// The line saying `other`, a worker, spoke of more quests it wasn't
+/// given, none of them taken, than the log says on one link.
 fn untaken_full(other: &str) -> String {
     format!(
-        "{other}, a worker, spoke of more than {MOST_NAMED} quests that aren't taken on \
-         this link, so no more are said until it links again"
+        "{other}, a worker, spoke of more than {MOST_NAMED} quests this machine didn't \
+         give it, none of them taken, so no more are said of a quest it wasn't given \
+         until one of those is taken or it links again"
     )
 }
 
