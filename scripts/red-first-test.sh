@@ -929,7 +929,7 @@ expect 0 main script-pin-alone "says it pins and adds no test this can name, so 
 expect 1 main pin-red "set TMPDIR to a folder of your own and run this again" \
   "a pin that fails on main's code is told where it ran"
 
-# Two more that main's check already had, each found by changing a
+# More that main's check already had, each found by changing a
 # line of the check after this one and seeing no case fail. Code
 # between two blank lines above a file's first tests module is no
 # part of the module:
@@ -966,7 +966,7 @@ commit 'test(unit): pin that the unit is plain'
 expect 0 main escaped-alone "0 red first, 1 pin that passed before." \
   "as is one after an escaped quote as a character alone"
 
-# Four more of the fix, each written after it for a change to a line
+# More of the fix, each written after it for a change to a line
 # of the check that no case failed on, and each failing on the check
 # as main had it. A quote escaped as a character opens no string, and
 # one escaped in a string closes none:
@@ -1219,5 +1219,77 @@ expect 1 main lifetime-r-and-after "says it pins, but touches src/unit.rs" \
 # A pin that fails on main's code is told what the run said of it:
 expect 1 main pin-red "  thread 'tests::holds' panicked: it held nothing here" \
   "a pin that fails on main's code is told the run's own words for it"
+
+# More pins of 7 December 2026, each found by changing a line of the
+# change after and seeing no case fail. A stand-in the crate's own
+# file declares is a test's whole, and so is one a comment above
+# declares bare:
+git checkout -q -b lib-base main
+printf '%s\n' '#[cfg(test)]' 'mod helper;' >> src/lib.rs
+echo 'pub fn fake() {}' > src/helper.rs
+commit 'feat(src): a stand-in the crate declares'
+git checkout -q -b lib-stand-in lib-base
+echo 'pub fn fake() { let _ = 1; }' > src/helper.rs
+commit 'test(src): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 lib-base lib-stand-in "0 red first, 1 pin that passed before." \
+  "a stand-in the crate's own file declares is a test's whole"
+git checkout -q -b noted-base main
+printf '%s\n' '/* once:' 'mod stand_in;' '*/' '#[cfg(test)]' 'mod stand_in;' 'mod real;' \
+  > src/link/mod.rs
+commit 'docs(link): say how it was'
+git checkout -q -b noted-stand-in noted-base
+echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
+commit 'test(link): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 noted-base noted-stand-in "0 red first, 1 pin that passed before." \
+  "a stand-in a comment declares bare is a test's whole still"
+# A fix that changes a file's code beside the test its change adds
+# to the file's tests module leaves a pin a pin:
+git checkout -q -b fix-beside main
+unit '    use super::*;' '    #[test]' '    fn holds() {}'
+commit 'test(unit): hold it'
+printf '%s\n' 'fn code() { let _ = 1; }' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    #[test]' '    fn holds() {}' '}' > src/unit.rs
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(unit): make it hold'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main fix-beside "1 red first, 1 pin that passed before." \
+  "a fix to a file's code beside a test in its tests module leaves a pin a pin"
+# As does a first tests module laid between two lines of code, under
+# a blank line:
+git checkout -q -b two-base main
+printf '%s\n' 'fn one() {}' 'fn two() {}' > src/two.rs
+commit 'feat(two): two of them'
+git checkout -q -b module-between two-base
+printf '%s\n' 'fn one() {}' '' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' '}' \
+  'fn two() {}' > src/two.rs
+commit 'test(two): pin that the two are plain'
+expect 0 two-base module-between "0 red first, 1 pin that passed before." \
+  "a pin commit that lays a first tests module between lines of code pins"
+# A test commit that changes a file's code stands in every pin's
+# way, and a pin's commit that then touches the file's tests module
+# alone is laid nothing of its own:
+git checkout -q -b code-then-pin main
+printf '%s\n' 'fn code() { let _ = 1; }' '#[cfg(test)]' 'mod tests {' '    use super::*;' '}' \
+  > src/unit.rs
+commit 'test(unit): the code says more'
+printf '%s\n' 'fn code() { let _ = 1; }' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    #[test]' '    fn plain() {}' '}' > src/unit.rs
+commit 'test(unit): pin that the unit is plain'
+expect 1 main code-then-pin \
+  "touches src/unit.rs, which isn't a test's alone, so every pin is judged" \
+  "a test commit that changes a file's code sets a later pin in that file aside"
+silent main code-then-pin "says it pins, but touches src/unit.rs" \
+  "and the pin's own commit is laid nothing"
+# A test red beside a pin that failed is said as red, and no more:
+git checkout -q -b pin-red-beside pin-red
+add_test waits '#[test]'
+commit 'test(src): it waits'
+silent main pin-red-beside "thread 'tests::waits' panicked" \
+  "a test red beside a failed pin isn't said as the pin's"
 
 exit "${failed}"
