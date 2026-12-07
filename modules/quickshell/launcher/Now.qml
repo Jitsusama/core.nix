@@ -3035,10 +3035,18 @@ Provider {
     // A thing he took out may end with For You's rows as they were, out
     // as it is, so the let-go is asked as each of those sources changes
     // too, or the same id listed again would find its name still kept.
+    // And as a source's read turns whole: a whole answer the same as
+    // what was held, or holding none, changes nothing else, and a thing
+    // that ended while its source wasn't heard would wait on some other
+    // change for its half minute to begin.
     onLooksChanged: Qt.callLater(provider.heldLetGo)
+    onLooksWholeChanged: Qt.callLater(provider.heldLetGo)
     Connections {
         target: WaitingOnYou
         function onAskedChanged() {
+            Qt.callLater(provider.heldLetGo);
+        }
+        function onHeardNowChanged() {
             Qt.callLater(provider.heldLetGo);
         }
     }
