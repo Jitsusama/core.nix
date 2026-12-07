@@ -1172,16 +1172,13 @@ mod tests {
         Arc::make_mut(&mut moved[0].body)["title"] = json!("another lane");
         Arc::make_mut(&mut moved[1].body)["at"] = json!(2);
         let again = told_tern(&Reading::new(moved.clone()));
-        let (stubs, names) = (
-            super::super::built::taken("stub"),
-            super::super::built::taken("names"),
-        );
-        assert!(
-            stubs <= 2,
+        let [stubs, names] = super::super::built::taken_each(["stub", "names"]);
+        assert_eq!(
+            stubs, 2,
             "a reading in which two of {LANES} sessions moved made {stubs} stubs"
         );
-        assert!(
-            names <= 2,
+        assert_eq!(
+            names, 2,
             "and read the addresses of {names} sessions, where two had moved"
         );
         assert_eq!(

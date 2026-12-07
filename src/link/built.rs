@@ -25,3 +25,10 @@ pub fn taken(what: &str) -> usize {
         .copied()
         .unwrap_or_default()
 }
+
+/// How many of each of `what` this thread has done since this, or
+/// [`taken`], was last asked of anything.
+pub fn taken_each<const N: usize>(what: [&str; N]) -> [usize; N] {
+    let done = DONE.with_borrow_mut(std::mem::take);
+    what.map(|what| done.get(what).copied().unwrap_or_default())
+}
