@@ -759,7 +759,9 @@ impl<'a> Settler<'a> {
         (self.state.at_once / lock(&self.queue).searching.max(1)).max(SPLITS)
     }
 
-    /// Settle `job` beside the rounds, unless one for its test is held.
+    /// Settle `job` beside the rounds, unless one for its test is held:
+    /// then it is dropped, but for a held test's run handed while the
+    /// run before it still waits its turn (`hand_in_place`).
     ///
     /// A failed test that finds no room to search asks whether main's
     /// newest head fixed it first, rather than waiting to. On 8 November six
@@ -771,6 +773,7 @@ impl<'a> Settler<'a> {
     /// at main's newest head one by one, and ended past 09:30.
     pub fn hand(&self, job: Job) {
         if self.holds(job.test()) {
+            self.hand_in_place(job);
             return;
         }
         if let Err(why) = self.state.keep_settling(job.test(), &job.to_json()) {
@@ -784,6 +787,39 @@ impl<'a> Settler<'a> {
         queue.waiting.push_back(job);
         drop(queue);
         self.moved.notify_all();
+    }
+
+    /// Put `job`, a held test's run, in the place of the run of its
+    /// test that still waits its turn, so the turn runs at the head
+    /// handed last, which is main's newest then. One held test's run
+    /// goes at a time, and a pass waits on its hold's write, half an
+    /// hour or more behind a settle: until 7 December the run handed
+    /// for another held test meanwhile, at the head that fixed it, was
+    /// dropped behind the one that waited, which then ran at the older
+    /// head, and a round hands a head once. A run under way is left
+    /// be, as is any other job.
+    fn hand_in_place(&self, job: Job) {
+        let Job::Forward { newest, test, .. } = &job else {
+            return;
+        };
+        let mut queue = lock(&self.queue);
+        let waits = queue.waiting.iter_mut().find_map(|waits| match waits {
+            Job::Forward { test: waiting, .. } if waiting == test => Some(waits),
+            _ => None,
+        });
+        let Some(waits) = waits.filter(|waits| **waits != job) else {
+            return;
+        };
+        // Kept while the queue is held, so no worker takes the run up,
+        // and lets its job go, between this and its place in the queue.
+        if let Err(why) = self.state.keep_settling(test, &job.to_json()) {
+            self.failed(why);
+        }
+        self.state.say(&format!(
+            "{test}'s run, which waits its turn, goes at {}, handed since",
+            short(newest)
+        ));
+        *waits = job;
     }
 
     /// Take up the jobs kept on disk that aren't held: those a restart cut
