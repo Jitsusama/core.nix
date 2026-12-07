@@ -3,7 +3,10 @@
 
 use std::cell::RefCell;
 use std::env;
+use std::io::{BufRead, BufReader};
+use std::process::{Command, Stdio};
 use std::sync::{Arc, OnceLock};
+use std::thread;
 use std::time::Instant;
 
 use crate::beside::Slots;
@@ -34,6 +37,67 @@ pub const PURE: [&str; 6] = [
 /// Nix's words `asked`, then those that keep its evaluation [`PURE`].
 pub fn pure<'a>(asked: &[&'a str]) -> Vec<&'a str> {
     asked.iter().copied().chain(PURE).collect()
+}
+
+/// A tree's checks are evaluated with each read of a built path refused.
+/// A check that reads one, as `builtins.pathExists` of a package's file
+/// does, has Nix build it inside every evaluation, before anything is
+/// compared: on 7 December one round of the after-merge net waited 22
+/// minutes on such a build. A base is never asked so, since it may be
+/// from before main's own such reads were mended.
+const UNBUILT: [&str; 3] = ["--option", "allow-import-from-derivation", "false"];
+
+/// What Nix 2.35 says of a read it refused so, after the path's name.
+const REFUSED: &str = "because the option 'allow-import-from-derivation' is disabled";
+
+/// Why an evaluation failed where Nix refused a check's read of a built
+/// path; `main.rs` says whose read it is likely to be.
+pub const READS_BUILT: &str = "a check reads a built path while it is evaluated";
+
+/// Have Nix evaluate as `asked`, pure, with each read of a built path
+/// refused, and give what it printed, trimmed. What it says of itself
+/// goes to standard error as it comes. Where that holds a read refused,
+/// the evaluation is asked once more for its trace, which names the file
+/// and line that read the path, and fails as [`READS_BUILT`].
+fn unbuilt(asked: &[&str]) -> Result<String, String> {
+    let unrun = |error: std::io::Error| format!("running nix: {error}");
+    let words: Vec<&str> = pure(asked).into_iter().chain(UNBUILT).collect();
+    let mut nix = Command::new("nix")
+        .args(&words)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(unrun)?;
+    let said = nix.stderr.take();
+    // Read beside its answer, so neither pipe fills while the other waits.
+    let heard = thread::spawn(move || {
+        let mut refused = false;
+        for line in said.into_iter().flat_map(|said| BufReader::new(said).split(b'\n')) {
+            let Ok(line) = line else { break };
+            let line = String::from_utf8_lossy(&line);
+            refused |= line.contains(REFUSED);
+            eprintln!("{line}");
+        }
+        refused
+    });
+    let ran = nix.wait_with_output().map_err(unrun)?;
+    let refused = heard.join().unwrap_or(false);
+    if ran.status.success() {
+        return String::from_utf8(ran.stdout)
+            .map(|said| said.trim().to_owned())
+            .map_err(|_| format!("nix {} printed what isn't text", words.join(" ")));
+    }
+    if !refused {
+        return Err(format!("nix {} failed: {}", words.join(" "), ran.status));
+    }
+    // Only its trace is wanted, so its answer is dropped and how it ends
+    // is left unread: it fails as the first did.
+    let _ = Command::new("nix")
+        .args(&words)
+        .arg("--show-trace")
+        .stdout(Stdio::null())
+        .status();
+    Err(READS_BUILT.to_owned())
 }
 
 /// Evaluate each of a flake's checks for a system to its derivation's path,
@@ -104,7 +168,21 @@ pub fn evaluated(
     let at_once = checks::at_once_here(env::var_os(HERE).is_some());
     let shared = SHARED.with_borrow(Clone::clone);
     let shared = shared.as_ref().map(|(slots, first)| (&**slots, *first));
-    evaluated_sharing(flake, system, names, evaluation, (at_once, shared))
+    evaluated_sharing(flake, system, names, evaluation, (at_once, shared, false))
+}
+
+/// Evaluate as `evaluated` does, with each read of a built path refused
+/// ([`UNBUILT`]), as a tree's checks are.
+pub fn evaluated_unbuilt(
+    flake: &str,
+    system: &str,
+    names: &[String],
+    evaluation: &mut Evaluation,
+) -> Result<Derivations, String> {
+    let at_once = checks::at_once_here(env::var_os(HERE).is_some());
+    let shared = SHARED.with_borrow(Clone::clone);
+    let shared = shared.as_ref().map(|(slots, first)| (&**slots, *first));
+    evaluated_sharing(flake, system, names, evaluation, (at_once, shared, true))
 }
 
 /// Evaluate as `evaluated` does, `at_once` chunks at a time.
@@ -115,17 +193,18 @@ pub fn evaluated_by(
     evaluation: &mut Evaluation,
     at_once: usize,
 ) -> Result<Derivations, String> {
-    evaluated_sharing(flake, system, names, evaluation, (at_once, None))
+    evaluated_sharing(flake, system, names, evaluation, (at_once, None, false))
 }
 
 /// Evaluate as `evaluated_by` does, each chunk in one of the places
-/// `shared` holds where another side evaluates beside this one.
+/// `shared` holds where another side evaluates beside this one, and with
+/// each read of a built path refused where `refusing`.
 fn evaluated_sharing(
     flake: &str,
     system: &str,
     names: &[String],
     evaluation: &mut Evaluation,
-    (at_once, shared): (usize, Option<(&Slots, bool)>),
+    (at_once, shared, refusing): (usize, Option<(&Slots, bool)>, bool),
 ) -> Result<Derivations, String> {
     let checks = format!("{flake}#checks.{system}");
     let chunks = checks::chunks(names);
@@ -165,7 +244,12 @@ fn evaluated_sharing(
                 .transpose()?;
             let began = Instant::now();
             let asked: [&str; 6] = ["eval", "--json", &checks, "--apply", &selecting, UNCACHED];
-            let evaluated = run("nix", &pure(&asked)).map_err(said)?;
+            let evaluated = if refusing {
+                unbuilt(&asked)
+            } else {
+                run("nix", &pure(&asked))
+            }
+            .map_err(said)?;
             let took = began.elapsed();
             let derivations: Derivations = serde_json::from_str(&evaluated)
                 .map_err(|error| format!("nix gave the checks' derivations oddly: {error}"))

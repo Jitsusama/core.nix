@@ -111,7 +111,7 @@ use std::thread;
 
 use building::{built, clean_commit, passed_at, unpassed};
 use checks::Derivations;
-use evaluating::{derivations, evaluated, names, pure};
+use evaluating::{derivations, evaluated_unbuilt, names, pure};
 use quarantine::Held;
 use runs::Run;
 use sent::Went;
@@ -131,6 +131,11 @@ const UNANSWERED: u8 = 69;
 
 /// Set on the far side's run, which runs there and never sends itself on.
 const HERE: &str = "CHANGED_CHECKS_HERE";
+
+/// The first of main's commits none of whose checks reads a built path as
+/// it is evaluated: core's #8689, which mended the second of two such
+/// reads, #8685 (117f15b8) having mended the first.
+const UNBUILT_SINCE: &str = "473d44188c0e4e4b9a1c2fc1813e82a75c0da8f5";
 
 /// What a run was asked for.
 #[expect(
@@ -265,6 +270,48 @@ fn broke(why: String) -> Failure {
     Failure::new(Exit::Failed, why)
 }
 
+/// A comparison that couldn't go on, as it said why. One Nix refused for
+/// a check's read of a built path says whose read it is likely to be: a
+/// base from before main's own were mended still holds them, and one
+/// since holds none, so the change brought it.
+fn stopped(root: &str, base: &str, why: String) -> Failure {
+    if !why.contains(evaluating::READS_BUILT) {
+        return broke(why);
+    }
+    // Asked quietly: a clone that lacks the commit is from before it too.
+    let mended = Command::new("git")
+        .args(["-C", root, "merge-base", "--is-ancestor", UNBUILT_SINCE, base])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|ended| ended.success());
+    reads_built(mended)
+}
+
+/// What is said of a check's read of a built path, by whether the base
+/// has main's own such reads `mended`.
+fn reads_built(mended: bool) -> Failure {
+    let seen = "Nix's trace, above, names the file and line that read it";
+    if mended {
+        Failure::new(
+            Exit::Failed,
+            "this change has a check read a built path while it is evaluated, which builds \
+             the path inside every evaluation",
+        )
+        .because(format!(
+            "look at the built file in the check's build instead; {seen}"
+        ))
+    } else {
+        Failure::new(
+            Exit::Failed,
+            "a check reads a built path while it is evaluated, as two of main's did before \
+             this branch's base",
+        )
+        .because(format!(
+            "take main in, where 117f15b8 and 473d4418 mended them; {seen}"
+        ))
+    }
+}
+
 /// Name the checks the working tree's change touches, and build them if asked.
 fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     let root = run("git", &["rev-parse", "--show-toplevel"]).map_err(broke)?;
@@ -347,7 +394,7 @@ fn changed(options: &Options, out: &Pen) -> Result<(), Failure> {
     if let Err(why) = noted.record(&log) {
         eprintln!("changed-checks: couldn't log the run: {why}");
     }
-    match compared.map_err(broke)? {
+    match compared.map_err(|why| stopped(&root, &base, why))? {
         Compared::Passed => Ok(()),
         Compared::Broken => Err(Failure::new(
             Exit::Failed,
@@ -629,7 +676,7 @@ fn ordinarily(
     let mut after = if ordinary.is_empty() {
         Derivations::new()
     } else {
-        evaluated(flake, system, &ordinary, evaluation)?
+        evaluated_unbuilt(flake, system, &ordinary, evaluation)?
     };
     let asked: std::collections::BTreeSet<&String> = ordinary.iter().collect();
     after.retain(|name, _| asked.contains(name));
@@ -653,7 +700,7 @@ fn vm_tests(
     }
     let (mut after, left) = alone::unreached(root, judged.1, tree.commit, system, (vm, "VM tests"));
     if !left.is_empty() {
-        let mut tree = evaluated(flake, system, &left, evaluation)?;
+        let mut tree = evaluated_unbuilt(flake, system, &left, evaluation)?;
         let asked: std::collections::BTreeSet<&String> = left.iter().collect();
         tree.retain(|name, _| asked.contains(name));
         after.extend(tree);

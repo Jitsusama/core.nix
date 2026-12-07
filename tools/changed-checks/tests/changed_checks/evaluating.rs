@@ -446,6 +446,57 @@ fn a_check_that_stops_evaluating_fails_the_run_and_nothing_is_built() {
     assert_eq!(stand_in.built(), "");
 }
 
+// On 7 December one round of the after-merge net waited 22 minutes while
+// Nix built a package inside the evaluation, for a check that asked
+// whether the package held a file. Two of main's checks read so, and a
+// branch cut before both were mended still holds them.
+#[test]
+fn a_check_reading_a_built_path_on_an_older_base_fails_saying_to_take_main_in() {
+    let stand_in = StandIn::new("reads-built");
+    stand_in.checks("base", BASE);
+    stand_in.checks("working", WORKING);
+    fs::write(stand_in.path("reads-built"), "").expect("written");
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build"]);
+
+    assert_eq!(ran.status.code(), Some(1), "{}", text(&ran.stderr));
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("as two of main's did before this branch's base")
+            && said.contains("take main in, where 117f15b8 and 473d4418 mended them"),
+        "a base from before the mends wasn't told to take main in: {said}"
+    );
+    assert!(
+        said.contains("while calling the 'pathExists' builtin"),
+        "the trace that names the read wasn't asked for: {said}"
+    );
+    assert_eq!(stand_in.built(), "", "a tree that couldn't be read was built");
+}
+
+#[test]
+fn a_check_reading_a_built_path_on_a_base_since_the_mends_is_the_changes_own() {
+    let stand_in = StandIn::new("reads-built-since");
+    stand_in.checks("base", BASE);
+    stand_in.checks("working", WORKING);
+    fs::write(stand_in.path("reads-built"), "").expect("written");
+    fs::write(stand_in.path("mended"), "").expect("written");
+
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--build"]);
+
+    assert_eq!(ran.status.code(), Some(1), "{}", text(&ran.stderr));
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("this change has a check read a built path while it is evaluated")
+            && said.contains("look at the built file in the check's build instead"),
+        "a change that brought the read wasn't told it is its own: {said}"
+    );
+    assert!(
+        !said.contains("take main in"),
+        "a base that holds the mends was told to take main in: {said}"
+    );
+    assert_eq!(stand_in.built(), "", "a tree that couldn't be read was built");
+}
+
 #[test]
 fn a_run_building_no_vm_test_builds_while_it_evaluates_the_vm_tests() {
     // On 11 November the 90 VM tests were 11% of the checks but half of
