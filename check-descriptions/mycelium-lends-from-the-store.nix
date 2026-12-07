@@ -38,10 +38,11 @@
   made of a file holding that file as given, and each line of those three files that says a
   lender's source held by what it says, sixteen in all, so that none sets it but that place and
   the one where a lender is made of what it is handed, in a function that takes no lender, read
-  from its first line to that one, the function that
+  from its first line to that one and named only there and in the two functions that call it,
+  each read whole and neither taking a lender, the function that
   reads a lend's file named, in any spelling, only where it stands, in those lines, and in the
   look's lines and the line that takes it from the main file, and the one
-  that reads its text only where it stands, in a comment held by what it says and in that function; the function's own file names it once and says the
+  that reads its text only where it stands, in a comment read as it stands over the function it tells of, and in that function; the function's own file names it once and says the
   lends' word, in any spelling, in nine lines, five of them reading the lends it holds, each
   in a run or a struct read, and the first says that word in one line, the field that holds
   them, and the second in one, writing what it hands, and takes a part of the file's JSON
@@ -50,13 +51,15 @@
   its tests' file and folder, which its main file takes only under test, and none of the ten says
   path before an equals sign, as an attribute that takes a file by one does alone or within
   another, or says include; the seven name the
-  function in no line, nor either function that reads a lend's file or its text, and say the
+  function in no line, nor either function that reads a lend's file or its text, nor the one
+  that makes a lender of what it is handed, and say the
   lends' word and a lend's prefix or name in none, but one,
   above its own tests, which run to its last line and are not counted, in the one line that
   reads the lends and the lines that read each one's prefix or name, in a function read
   whole, to say a file unhealthy; what those seven do otherwise, what the main file and the
   look do otherwise with the one lend chosen, where their callers have the name they ask by, which
-  file its callers make the lender of, how
+  file its callers make the lender of, who calls the two functions that have a handed lender
+  made, how
   a cut is read, what a lender with no file is handed and how it is checked, what any function
   these lines call does past the lines read here, what lies
   in the tests' folder, and a reading of the file's JSON that neither says that word nor goes

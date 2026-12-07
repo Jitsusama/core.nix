@@ -5032,6 +5032,38 @@ onLinux {
             "        Self {"
             "            source: Source::Handed(Mutex::new(held)),"
           ];
+          # The two that call it, each read whole: neither takes a
+          # lender, so none made of a file reaches it by them. Who calls
+          # those two is not read.
+          handedIn = [
+            "    pub fn handed_in(folder: PathBuf, cut_beside: PathBuf, runtime: Option<PathBuf>) -> Self {"
+            "        Self::handed_keeping(folder, cut_beside, runtime, true)"
+            "    }"
+          ];
+          handedHere = [
+            "    pub fn handed(unattended: bool, apart: bool) -> Self {"
+            "        let runtime = crate::place::login_runtime();"
+            "        let unkept = match (unattended, apart) {"
+            "            (true, true) => None,"
+            "            (false, _) => Some(\"a person works on this machine\"),"
+            "            (true, false) => Some(\"its sessions run as its own account\"),"
+            "        };"
+            "        if !cfg!(test)"
+            "            && let (Some(why), Some(runtime)) = (unkept, runtime.as_deref())"
+            "        {"
+            "            let before = kept::Keeps::within(runtime);"
+            "            if fs::symlink_metadata(before.file()).is_ok() {"
+            "                before.removed(why);"
+            "            }"
+            "        }"
+            "        Self::handed_keeping("
+            "            folder().join(\"handed\"),"
+            "            folder(),"
+            "            runtime,"
+            "            unkept.is_none() && !cfg!(test),"
+            "        )"
+            "    }"
+          ];
           # The look takes the function that reads a lend's file from
           # the main file, by name.
           borrows = [
@@ -5044,6 +5076,13 @@ onLinux {
             runsIn "mod.rs" lines (sourced ++ [ "" ] ++ cuts)
             && runsIn "mod.rs" lines made
             && runsIn "mod.rs" lines handedMade
+            && runsIn "mod.rs" lines handedIn
+            && runsIn "mod.rs" lines handedHere
+            # The handed maker is named where it stands and in those two,
+            # and in no line of the look's file or the function's own.
+            && reading (countScan "mod.rs" lines "handed_keeping" 3)
+            && reading (countScan "looked.rs" looking "handed_keeping" 0)
+            && reading (countScan "named.rs" saying "handed_keeping" 0)
             && runsIn "looked.rs" looking borrows
             && runsIn "mod.rs" lines [
               "fn lend_of(file: &Path, declarers: &[u32]) -> Result<(serde_json::Value, Written), String> {"
@@ -5058,19 +5097,14 @@ onLinux {
             # spelling, where it stands, in `read`, and in the look's run
             # and the line that takes it; the one that reads its text
             # where it stands, in a comment under it and in that
-            # function; each line but the comment in a run read here,
-            # and the comment held by what it says.
+            # function; each line in a run read here, the comment in the
+            # one over the function it tells of.
             && reading (countScan "mod.rs" lines "lend_of" 2)
             && reading (countScan "looked.rs" looking "lend_of" 2)
             && reading (countScan "named.rs" saying "lend_of" 0)
             && reading (countScan "mod.rs" lines "of_text" 1)
             && reading (countScan "looked.rs" looking "of_text" 0)
             && reading (countScan "named.rs" saying "of_text" 2)
-            && reading (
-              countScan "named.rs" saying
-                "    /// a prefix or a name; why otherwise, as [`Self::of_text`] says it"
-                1
-            )
             # Each function read whole is so spelled once in the main
             # file and nowhere in the look's or the function's own, and
             # no line of conditional compiling is added to the three:
@@ -5146,8 +5180,13 @@ onLinux {
                 failed = "lender's ${file} has '${infix}' in ${toString found} lines where this check reads ${toString wanted}";
               };
           # A lend handed to the lender, with no file, is held as one read
-          # from a file is.
+          # from a file is. The comment over it is the one other line
+          # that names the function reading a lend's text, read as it
+          # stands.
           handedOf = [
+            "    /// What `raw` lends, where it is a lend and each of its lends says"
+            "    /// a prefix or a name; why otherwise, as [`Self::of_text`] says it"
+            "    /// with no place, JSON read already having none."
             "    pub(super) fn of(raw: &serde_json::Value) -> Result<Self, String> {"
             "        Said::deserialize(raw)"
             "            .map_err(|error| unparsed(&error))"
@@ -5357,6 +5396,8 @@ onLinux {
               # None reads a lend's file or its text.
               && reading (countScan label counted "lend_of" 0)
               && reading (countScan label counted "of_text" 0)
+              # None names the function that makes a handed lender.
+              && reading (countScan label counted "handed_keeping" 0)
               && unmounted file held
               && (!above || runsIn file held unkeeps)
             ) (lib.attrNames besideCounts);
