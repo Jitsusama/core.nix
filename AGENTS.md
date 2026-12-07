@@ -128,4 +128,9 @@ How this repository keeps Joel's repository standard:
   `tests/`. A change lands its tests in `test` commits before its fix,
   and `scripts/red-first.sh origin/main HEAD`, run in the dev shell on a
   lent builder, shows each added test fails on main's code alone, or
-  says why it can't judge (exit 2).
+  says why it can't judge (exit 2). A test that pins what already
+  held is wanted, and goes in a `test` commit of its own whose subject
+  says it pins (`test(scope): pin that ...`) and which touches tests
+  alone: the script leaves those out and counts them, and a landing
+  line says both counts. Nobody drops a pin to make the script end 0,
+  and nobody words a pin as red first.
