@@ -2052,12 +2052,13 @@ mod tests {
     // its node gives when asked for the realm's machines.
     #[test]
     fn a_programs_read_of_its_nodes_machines_passes_a_state_unknown_here() {
-        let answer = serde_json::json!({"Machines": [
+        let line = serde_json::json!({"Ok": {"Machines": [
             in_state("kestrel", "ready".into()),
             in_state("osprey", "dozing".into()),
-        ]});
-        let states: Vec<Readiness> = match serde_json::from_value(answer) {
-            Ok(crate::wire::Response::Machines(machines)) => {
+        ]}})
+        .to_string();
+        let states: Vec<Readiness> = match serde_json::from_str(&line) {
+            Ok(crate::wire::Answer::Ok(crate::wire::Response::Machines(machines))) => {
                 machines.iter().map(|one| one.state).collect()
             }
             other => panic!("the answer reads as no machines: {other:?}"),
@@ -2106,8 +2107,10 @@ mod tests {
     // line that reads as the node's.
     #[test]
     fn a_state_unknown_here_is_shown_with_only_plain_characters() {
-        let read =
-            serde_json::from_value::<Machine>(in_state("kestrel", "re_st-1`ing now\n".into()));
+        let read = serde_json::from_value::<Machine>(in_state(
+            "kestrel",
+            "re_st-1`ing now\n\u{e9}".into(),
+        ));
         assert_eq!(
             read.map(|machine| machine.state).ok(),
             Some(Readiness::Unreachable)
@@ -2115,8 +2118,8 @@ mod tests {
         let told = lines_with("re_st-1");
         assert_eq!(told.len(), 1, "said once: {told:?}");
         assert!(
-            told[0].contains("as `re_st-1?ing?now?`, "),
-            "a letter, digit, dash or underscore is shown, any other as `?`: {told:?}"
+            told[0].contains("as `re_st-1?ing?now??`, "),
+            "a plain letter, digit, dash or underscore is shown, any other as `?`: {told:?}"
         );
     }
 
@@ -2128,11 +2131,16 @@ mod tests {
         let shown: Vec<String> = (0..=UNKNOWN_STATES_SAID)
             .map(|one| format!("`state-{one}`"))
             .collect();
+        assert!(said.says(&shown[0], began), "the first is said");
+        assert!(
+            !said.says(&shown[0], began),
+            "and not again, with seven yet to say"
+        );
         let told: Vec<bool> = (shown.iter().map(|one| said.says(one, began))).collect();
         assert_eq!(
             told.iter().filter(|told| **told).count(),
-            UNKNOWN_STATES_SAID,
-            "eight are said: {told:?}"
+            UNKNOWN_STATES_SAID - 1,
+            "seven more are said, the one said again spending none: {told:?}"
         );
         assert_eq!(told.last(), Some(&false), "and the ninth isn't");
         assert!(!said.says(&shown[0], within), "one said isn't again");
@@ -2143,6 +2151,77 @@ mod tests {
         let next = began + UNKNOWN_STATES_SAID_FOR;
         assert!(said.says(&shown[8], next), "an hour on the ninth is said");
         assert!(said.says(&shown[0], next), "and the first again");
+    }
+
+    // A map that names a state this build knows over nothing reads as
+    // that state, as it did before a state of any shape was read.
+    #[test]
+    fn a_map_naming_a_state_known_here_over_nothing_reads_as_that_state() {
+        let read = serde_json::from_value::<Machine>(in_state(
+            "kestrel",
+            serde_json::json!({"stopped": null}),
+        ));
+        assert_eq!(
+            read.map(|machine| machine.state).ok(),
+            Some(Readiness::Stopped)
+        );
+        assert!(
+            lines_with("state was said as").is_empty(),
+            "and nothing is said of it"
+        );
+    }
+
+    #[test]
+    fn a_machine_that_says_no_accelerators_reads_them_as_unknown() {
+        let mut machine = in_state("kestrel", "ready".into());
+        machine["accelerators"] = serde_json::Value::Null;
+        let read = serde_json::from_value::<Machine>(machine.clone());
+        assert_eq!(
+            read.map(|machine| machine.accelerators).ok(),
+            Some(None),
+            "said as nothing"
+        );
+        (machine.as_object_mut().expect("a map")).remove("accelerators");
+        let read = serde_json::from_value::<Machine>(machine);
+        assert_eq!(
+            read.map(|machine| machine.accelerators).ok(),
+            Some(None),
+            "and left unsaid"
+        );
+    }
+
+    #[test]
+    fn an_accelerator_that_says_no_driver_is_refused_whatever_its_kind() {
+        for kind in ["gpu", "tpu"] {
+            let mut machine = in_state("kestrel", "ready".into());
+            machine["accelerators"] = serde_json::json!([{"kind": kind}]);
+            assert!(
+                serde_json::from_value::<Machine>(machine).is_err(),
+                "a {kind} that names no driver"
+            );
+        }
+    }
+
+    #[test]
+    fn whom_a_machine_is_held_for_reads_back_as_it_was_said() {
+        let mut machine = in_state("kestrel", "ready".into());
+        let read = |machine: &serde_json::Value| {
+            serde_json::from_value::<Machine>(machine.clone())
+                .map(|machine| machine.held_for)
+                .ok()
+        };
+        assert_eq!(
+            read(&machine),
+            Some(HeldFor::AsBooked),
+            "none said is as booked"
+        );
+        for (word, held) in [
+            ("as_booked", HeldFor::AsBooked),
+            ("agents", HeldFor::Agents),
+        ] {
+            machine["held_for"] = word.into();
+            assert_eq!(read(&machine), Some(held), "as `{word}` reads");
+        }
     }
 
     #[test]

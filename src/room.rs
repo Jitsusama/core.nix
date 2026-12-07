@@ -888,6 +888,21 @@ mod tests {
         );
     }
 
+    // A node too old to say which limits its machine is past says no
+    // `over`, and its room still reads.
+    #[test]
+    fn a_room_that_says_no_limits_it_is_past_reads_them_as_untold() {
+        let room = said(&record(1, KEPT_AT), KEPT_AT + 30).expect("a room");
+        assert_eq!(room.over, Some(vec![Limit::Memory]), "its queue's own");
+        let mut unsaid = serde_json::to_value(&room).expect("a room is json");
+        (unsaid.as_object_mut().expect("a map")).remove("over");
+        let older: Room = serde_json::from_value(unsaid.clone()).expect("an older room reads");
+        assert_eq!(older.over, None, "none said reads as untold");
+        unsaid["over"] = serde_json::Value::Null;
+        let older: Room = serde_json::from_value(unsaid).expect("a room saying nothing reads");
+        assert_eq!(older.over, None, "as does nothing said in its place");
+    }
+
     #[test]
     fn a_rooms_verdict_on_saturation_crosses_the_wire_only_when_said() {
         let mut room = said(&record(1, KEPT_AT), KEPT_AT + 30).expect("a room");
