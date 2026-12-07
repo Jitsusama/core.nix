@@ -60,3 +60,12 @@ The same branch at 65f84bd08af1: `w` pressed while the cell has drawn
 only the first thirty lines again, and the view back on its lines once
 the rest are drawn. Four screens; its own README has the key-by-key
 table.
+
+## holds-1
+
+Core's branch `jitsusama/portal-holds-still` at 9eb6a7968c82 (pull
+request 8649): in Normal, the lines he's reading on a working cell's
+newest screen stay where they are while the cell adds twelve lines and
+then eight, the line saying how far back that leaves them; `G` goes to
+the newest, which is followed from its last line. Five screens; its
+own README has the key-by-key table.
