@@ -149,9 +149,12 @@ mod tests {
     }
 
     // The steps said tell the writer to run things at the head, and the
-    // run's line that follows to start no other run in its tree.
+    // run's line that follows to start no other run in its tree. Where
+    // to do them is said between the two: lock-follows keeps `ready`'s
+    // last line as why its pull request waits, and said last, where to
+    // do steps it never does stood in place of the run's line.
     #[test]
-    fn a_head_owing_a_step_of_its_own_is_told_last_where_to_do_it() {
+    fn a_head_owing_a_step_of_its_own_is_told_where_to_do_it_before_its_runs_line() {
         let head = Head {
             owes: true,
             ..Head::new(Ok(()), true)
@@ -161,12 +164,13 @@ mod tests {
             [
                 "round",
                 "own steps",
+                &format!("tell: {WHERE}"),
                 "run again",
                 "keep",
-                "tell: it runs",
-                &format!("tell: {WHERE}")
+                "tell: it runs"
             ],
-            "a head owing a step beside its run wasn't told where the step is done, last"
+            "a head owing a step beside its run wasn't told where the step is done, or its \
+             run's line wasn't the last"
         );
     }
 
