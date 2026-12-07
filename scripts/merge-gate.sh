@@ -42,7 +42,7 @@
 # so the lists are main's, and so that a copy git can't show asks
 # nothing, where a pipe into bash would end well having said nothing:
 #
-#   git fetch -q origin refs/heads/main &&
+#   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
 #     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     bash -c "${gate}" merge-gate.sh --after SHA
 #
@@ -75,7 +75,7 @@
 # a Mac's zsh passes on as bash does where an unquoted word would stay
 # whole there:
 #
-#   git fetch -q origin refs/heads/main &&
+#   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
 #     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     asks=$(bash -c "${gate}" merge-gate.sh --asks) &&
 #     printf '%s\n' "${asks}" |
@@ -97,9 +97,12 @@
 # Run from a checkout of the repository, as a merge tool runs its gate,
 # main's own copy judging, so a branch can't loosen the gate it's judged
 # by, and read whole before any of it runs, so a copy git can't show
-# judges nothing rather than end well having said nothing:
+# judges nothing rather than end well having said nothing. Main is
+# fetched into the name its copy is read from: a checkout set to fetch
+# another branch alone writes it nowhere otherwise, and runs the copy
+# it last had:
 #
-#   git fetch -q origin refs/heads/main &&
+#   git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main &&
 #     gate=$(git show refs/remotes/origin/main:scripts/merge-gate.sh) &&
 #     bash -c "${gate}" merge-gate.sh SHA
 #
@@ -214,7 +217,11 @@ cd "${top}"
 # Fetched into the name it is read by, since a checkout set to fetch
 # another branch alone writes main nowhere otherwise, and until that
 # day the gate there judged by main as last had.
-git fetch -q origin +refs/heads/main:refs/remotes/origin/main
+# With no tag following it: fetched into a name, main brings every tag
+# on its line, and until the change after that day a tag the remote
+# names origin/main came into the checkout so, to stand in for the
+# branch wherever it is asked for by that name.
+git fetch -q --no-tags origin +refs/heads/main:refs/remotes/origin/main
 main=$(git rev-parse refs/remotes/origin/main)
 if ! git cat-file -e "${sha}^{commit}" 2> /dev/null; then
   git fetch -q origin "${sha}"
@@ -286,6 +293,126 @@ if ! git merge-base --is-ancestor "${main}" "${sha}"; then
   exit 1
 fi
 
+# Read before anything is asked of a pass: a count raised is refused
+# whatever passed, and until the change after 7 December 2026 a tip
+# made again whose pass didn't carry was sent to build checks first
+# that ended refused for its count.
+# The counts that only fall (nix/counts.sh), judged by main's copy of the
+# rule over the head's own tree, each of the head's lists only shrinking
+# against main's but by the lines a sharper reader it brings sees on main,
+# as said below, so a head can neither loosen the rule it's judged by nor
+# list its own new entry; a looser rule it brings judges only the heads
+# after it, as a change to the rule, read before it merges. The train lands
+# only as this lets its tip, so a train's merged tree is judged too. Main
+# must have the rule, since a head's own copy would judge the head by
+# whatever it brought, and a list main lacks is an empty one. The head
+# must keep the rule as a file too, or once it merged main would have none
+# and every head after it would be refused. The tree is read from an index
+# of the gate's own, its attributes from the empty tree so none of the
+# head's changes a file from its blob, and each link written as a file
+# holding its target, so none reaches outside the copy. A git before 2.42
+# ignores GIT_ATTR_SOURCE and would apply the head's attributes, so it's
+# refused.
+version=$(git version | sed -n 's/^git version \([0-9]*\.[0-9]*\).*/\1/p')
+if ! printf '%s\n' 2.42 "${version}" | sort -C -t . -k 1,1n -k 2,2n; then
+  echo "merge-gate: git ${version:-of no version} can't read a tree without its" \
+    "own attributes; run the gate with git 2.42 or later." >&2
+  exit 1
+fi
+scratch=$(mktemp -d)
+trap 'rm -rf "${scratch}"' EXIT
+empty_tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904
+GIT_INDEX_FILE="${scratch}/index" git read-tree "${sha}"
+GIT_INDEX_FILE="${scratch}/index" GIT_ATTR_SOURCE="${empty_tree}" \
+  git -c core.symlinks=false checkout-index -a --prefix="${scratch}/tree/"
+rule=nix/counts.sh
+# Each commit's entry for the rule, read outside any condition so a commit
+# git can't read stops the gate with git's own words. Only a file's mode
+# holds it as a file, rather than as a link or not at all.
+main_rule=$(git ls-tree "${main}" -- "${rule}")
+head_rule=$(git ls-tree "${sha}" -- "${rule}")
+as_file='^100(644|755) blob '
+if [[ ! ${main_rule} =~ ${as_file} ]]; then
+  echo "merge-gate: main has no ${rule}, so nothing of main's can judge" \
+    "${sha:0:12}'s counts: put the rule back on main first." >&2
+  exit 1
+fi
+if [[ ! ${head_rule} =~ ${as_file} ]]; then
+  echo "merge-gate: ${sha:0:12} doesn't keep ${rule} as a file, so main would" \
+    "have nothing to judge the next head by: keep the rule." >&2
+  exit 1
+fi
+git show "${main}:${rule}" > "${scratch}/counts.sh"
+raised=""
+for list in nix/long-files-waiting.txt nix/suppressions-waiting.txt; do
+  # Main's entry read outside any condition, as the rule's is; one that
+  # isn't a file is no list, the strictest reading.
+  main_entry=$(git ls-tree "${main}" -- "${list}")
+  main_list=""
+  if [[ ${main_entry} =~ ${as_file} ]]; then
+    main_list=$(git show "${main}:${list}")
+  fi
+  head_list=""
+  if [[ -f "${scratch}/tree/${list}" ]]; then
+    head_list=$(< "${scratch}/tree/${list}")
+  fi
+  # Each line against main's, read as counts.sh reads it: the long list's
+  # whole, as one path, and the suppressions' as "path count". One main
+  # lacks, or a count above main's, raises the list, and a suppression line
+  # that isn't a path and a count above 0 is refused as it stands, as is a
+  # line with a space at either end, which counts.sh would read as another
+  # path than the one it's keyed by here.
+  whole=0
+  if [[ ${list} == nix/long-files-waiting.txt ]]; then whole=1; fi
+  # Under LC_ALL=C, as counts.sh reads the lists, so a space outside ASCII
+  # is no space to either.
+  raised+=$(LC_ALL=C awk -v list="${list}" -v whole="${whole}" '
+    { line = $0; sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
+    /^#/ || $0 == "" { next }
+    whole { key = $0; n = 1 }
+    !whole { key = $1; n = NF > 1 ? $2 : 1 }
+    FNR == NR { main[key] = n; next }
+    $0 != line { print list ": \"" line "\" begins or ends with a space"; next }
+    !whole && (NF != 2 || $2 !~ /^[1-9][0-9]*$/) {
+      print list ": \"" $0 "\" is not a path and a count above 0"
+      next
+    }
+    n + 0 > main[key] + 0 && whole { print list ": " key " " n ", main has " main[key] + 0 }
+    n + 0 > main[key] + 0 && !whole { print "rise " key " " main[key] + 0 " " n }
+  ' <(printf '%s\n' "${main_list}") <(printf '%s\n' "${head_list}"))$'\n'
+done
+rises=$(sed -n 's/^rise //p' <<< "${raised}")
+raised=$(sed '/^$/d; /^rise /d' <<< "${raised}")
+if [[ -n ${raised} ]]; then
+  echo "${raised}" >&2
+  echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's:" \
+    "fix the code the line names rather than listing it." >&2
+  exit 1
+fi
+# The one list a count in may rise, as said below.
+suppression_list=nix/suppressions-waiting.txt
+# A rise is judged, below, by building from the head's own flake, which
+# is trusted only as far as the checks built from it at that commit: at
+# a tip made again none was.
+if [[ -n ${passed_at} && -n ${rises} ]]; then
+  # Under main's own reader no build would let it through, so it is
+  # refused as it would be once built: until 7 December 2026 the writer
+  # was sent to build checks first.
+  if [[ ${main_rule} == "${head_rule}" ]]; then
+    awk -v list="${suppression_list}" '{ print list ": " $1 " " $3 ", main has " $2 }' \
+      <<< "${rises}" >&2
+    echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's" \
+      "as it is now, with main's own reader: fix the code the line names rather" \
+      "than listing it." >&2
+    exit 1
+  fi
+  echo "merge-gate: ${sha:0:12} raises a count above main's as it is now." \
+    "Whether a reader it brings sees those lines on main is judged by" \
+    "building from its flake, and no check was built at it: build the checks" \
+    "at ${sha:0:12} and ask of it as of any head." >&2
+  exit 3
+fi
+
 # A tip main moved under after its checks passed, made again on the
 # newest main: until 7 December 2026 it was sent back to build them
 # again, about three minutes a time, and with a main every three minutes
@@ -312,8 +439,8 @@ fi
 # holds no kept check at its own commit, every check is named to build
 # there, and --after refuses it until each passed there. A break is
 # then main's to mend forward (AGENTS.md). What the gate itself reads
-# of a head, the counts that only fall, it reads below of the tip made
-# again against the newest main, as of any head.
+# of a head, the counts that only fall, it has read above of the tip
+# made again against the newest main, as of any head.
 #
 # The heads the line of merges from `base` to `tip` lays, a line each
 # in order, or `no` alone where it isn't such a line or git can't read
@@ -429,122 +556,6 @@ if [[ -n ${passed_at} ]]; then
   fi
   heads=$(wc -l <<< "${carried}")
   heads=${heads//[[:space:]]/}
-fi
-
-# The counts that only fall (nix/counts.sh), judged by main's copy of the
-# rule over the head's own tree, each of the head's lists only shrinking
-# against main's but by the lines a sharper reader it brings sees on main,
-# as said below, so a head can neither loosen the rule it's judged by nor
-# list its own new entry; a looser rule it brings judges only the heads
-# after it, as a change to the rule, read before it merges. The train lands
-# only as this lets its tip, so a train's merged tree is judged too. Main
-# must have the rule, since a head's own copy would judge the head by
-# whatever it brought, and a list main lacks is an empty one. The head
-# must keep the rule as a file too, or once it merged main would have none
-# and every head after it would be refused. The tree is read from an index
-# of the gate's own, its attributes from the empty tree so none of the
-# head's changes a file from its blob, and each link written as a file
-# holding its target, so none reaches outside the copy. A git before 2.42
-# ignores GIT_ATTR_SOURCE and would apply the head's attributes, so it's
-# refused.
-version=$(git version | sed -n 's/^git version \([0-9]*\.[0-9]*\).*/\1/p')
-if ! printf '%s\n' 2.42 "${version}" | sort -C -t . -k 1,1n -k 2,2n; then
-  echo "merge-gate: git ${version:-of no version} can't read a tree without its" \
-    "own attributes; run the gate with git 2.42 or later." >&2
-  exit 1
-fi
-scratch=$(mktemp -d)
-trap 'rm -rf "${scratch}"' EXIT
-empty_tree=4b825dc642cb6eb9a060e54bf8d69288fbee4904
-GIT_INDEX_FILE="${scratch}/index" git read-tree "${sha}"
-GIT_INDEX_FILE="${scratch}/index" GIT_ATTR_SOURCE="${empty_tree}" \
-  git -c core.symlinks=false checkout-index -a --prefix="${scratch}/tree/"
-rule=nix/counts.sh
-# Each commit's entry for the rule, read outside any condition so a commit
-# git can't read stops the gate with git's own words. Only a file's mode
-# holds it as a file, rather than as a link or not at all.
-main_rule=$(git ls-tree "${main}" -- "${rule}")
-head_rule=$(git ls-tree "${sha}" -- "${rule}")
-as_file='^100(644|755) blob '
-if [[ ! ${main_rule} =~ ${as_file} ]]; then
-  echo "merge-gate: main has no ${rule}, so nothing of main's can judge" \
-    "${sha:0:12}'s counts: put the rule back on main first." >&2
-  exit 1
-fi
-if [[ ! ${head_rule} =~ ${as_file} ]]; then
-  echo "merge-gate: ${sha:0:12} doesn't keep ${rule} as a file, so main would" \
-    "have nothing to judge the next head by: keep the rule." >&2
-  exit 1
-fi
-git show "${main}:${rule}" > "${scratch}/counts.sh"
-raised=""
-for list in nix/long-files-waiting.txt nix/suppressions-waiting.txt; do
-  # Main's entry read outside any condition, as the rule's is; one that
-  # isn't a file is no list, the strictest reading.
-  main_entry=$(git ls-tree "${main}" -- "${list}")
-  main_list=""
-  if [[ ${main_entry} =~ ${as_file} ]]; then
-    main_list=$(git show "${main}:${list}")
-  fi
-  head_list=""
-  if [[ -f "${scratch}/tree/${list}" ]]; then
-    head_list=$(< "${scratch}/tree/${list}")
-  fi
-  # Each line against main's, read as counts.sh reads it: the long list's
-  # whole, as one path, and the suppressions' as "path count". One main
-  # lacks, or a count above main's, raises the list, and a suppression line
-  # that isn't a path and a count above 0 is refused as it stands, as is a
-  # line with a space at either end, which counts.sh would read as another
-  # path than the one it's keyed by here.
-  whole=0
-  if [[ ${list} == nix/long-files-waiting.txt ]]; then whole=1; fi
-  # Under LC_ALL=C, as counts.sh reads the lists, so a space outside ASCII
-  # is no space to either.
-  raised+=$(LC_ALL=C awk -v list="${list}" -v whole="${whole}" '
-    { line = $0; sub(/^[[:space:]]+/, ""); sub(/[[:space:]]+$/, "") }
-    /^#/ || $0 == "" { next }
-    whole { key = $0; n = 1 }
-    !whole { key = $1; n = NF > 1 ? $2 : 1 }
-    FNR == NR { main[key] = n; next }
-    $0 != line { print list ": \"" line "\" begins or ends with a space"; next }
-    !whole && (NF != 2 || $2 !~ /^[1-9][0-9]*$/) {
-      print list ": \"" $0 "\" is not a path and a count above 0"
-      next
-    }
-    n + 0 > main[key] + 0 && whole { print list ": " key " " n ", main has " main[key] + 0 }
-    n + 0 > main[key] + 0 && !whole { print "rise " key " " main[key] + 0 " " n }
-  ' <(printf '%s\n' "${main_list}") <(printf '%s\n' "${head_list}"))$'\n'
-done
-rises=$(sed -n 's/^rise //p' <<< "${raised}")
-raised=$(sed '/^$/d; /^rise /d' <<< "${raised}")
-if [[ -n ${raised} ]]; then
-  echo "${raised}" >&2
-  echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's:" \
-    "fix the code the line names rather than listing it." >&2
-  exit 1
-fi
-# The one list a count in may rise, as said below.
-suppression_list=nix/suppressions-waiting.txt
-# A rise is judged, below, by building from the head's own flake, which
-# is trusted only as far as the checks built from it at that commit: at
-# a tip made again none was.
-if [[ -n ${passed_at} && -n ${rises} ]]; then
-  # Under main's own reader no build would let it through, so it is
-  # refused as it would be once built: until 7 December 2026 the writer
-  # was sent to build checks first.
-  if [[ ${main_rule} == "${head_rule}" ]]; then
-    awk -v list="${suppression_list}" '{ print list ": " $1 " " $3 ", main has " $2 }' \
-      <<< "${rises}" >&2
-    echo "merge-gate: ${sha:0:12} raises a list that only shrinks, above main's" \
-      "as it is now, with main's own reader: fix the code the line names rather" \
-      "than listing it." >&2
-    exit 1
-  fi
-  echo "merge-gate: ${sha:0:12} raises a count above main's as it is now." \
-    "Whether a reader it brings sees those lines on main is judged by" \
-    "building from its flake, and no check was built at it: build the checks" \
-    "at ${sha:0:12} and ask of it as of any head." >&2
-  exit 3
 fi
 
 # A suppression line may rise only where a head brings a reader that sees

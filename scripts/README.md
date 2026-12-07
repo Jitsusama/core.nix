@@ -41,7 +41,9 @@ Programs run beside the repository rather than built into the command:
   so it names every check to build at main, and `--after` refuses
   that main until each passed there. Asked so, the gate ends 3 where
   all it refuses is that the pass carries, which checks built at `SHA`
-  answer, and 1 where no build would change its answer.
+  answer, and 1 where no build would change its answer: the counts
+  are read before the pass, so a count raised ends 1 however old the
+  pass.
 - `merge-train.sh`: how a writer merges its own change, the head named
   by its full sha. `make` lays it onto main as a merge commit and pushes
   the tip as `train/<sha>`; `land` moves main to that tip once main's own
@@ -51,7 +53,10 @@ Programs run beside the repository rather than built into the command:
   run of the checks, or says which tip to build them at where a head
   no longer merges cleanly or the pass grew old; where the gate refuses
   the tip made again for more than its pass, as one raising a list
-  that only shrinks, it says no build would change that. Where main
+  that only shrinks, it says no build would change that. A gate that
+  ends neither well nor as a refusal of its own, 1 or 3, judged
+  nothing, since git failed under it or it was stopped: `land` says
+  so, and to land the tip again. Where main
   moves once more while that tip is judged or pushed, or under a tip
   that held main as `land` read it, it lays the heads again, three
   times more at most; landed again, it says main holds them. A push
