@@ -204,9 +204,11 @@ ShellRoot {
 
         function made(session) {
             void remade;
+            // It says operands of its own, as Agents' row does (its copy),
+            // so a row made of it must say its ending among them for d.
             if (!(session.address in rows))
                 rows[session.address] = { key: `agent:${session.address}`,
-                    name: session.title, side: "" };
+                    name: session.title, side: "", operands: () => [] };
             return rows[session.address];
         }
 
@@ -3901,7 +3903,8 @@ ShellRoot {
             side: side, forYou: { kind: "do", source: "passwords" } },
             thing: { kind: "todo", ready: true } }];
         agents.forYou = breached("3 breached");
-        const dReads = row => typeof row.operands === "function" ? row.operands() : row.verbs();
+        const said = row => typeof row.verbs === "function" ? row.verbs() : [];
+        const dReads = row => typeof row.operands === "function" ? row.operands() : said(row);
         const ending = row => dReads(row).find(act => act.act === "ending"
             && typeof act.run === "function") ?? null;
         const endings = forYou().filter(row => ["do", "agent"].includes(row.forYou?.kind))
