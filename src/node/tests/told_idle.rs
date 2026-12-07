@@ -191,3 +191,61 @@ async fn what_an_earlier_node_kept_for_every_realm_is_told_to_no_cell_again() {
         "and the earlier file is never written"
     );
 }
+
+// What held of the earlier file before it was read at all, and holds
+// still: it stands for a realm's node only until that node keeps a
+// file of its own.
+#[tokio::test]
+async fn once_a_realms_node_keeps_its_own_file_the_earlier_one_is_read_no_more() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    let own = dir.path().join("idle-told-work.jsonl");
+    drop(started(dir.path(), &store));
+    assert_eq!(told_idle(&store), 1, "its starter is told of it");
+    fs::rename(&own, dir.path().join("idle-told.jsonl")).expect("moved");
+    // Work's node has kept a file since, which holds no stretch.
+    fs::write(&own, "").expect("written");
+
+    let _again = started(dir.path(), &store);
+    assert_eq!(
+        told_idle(&store),
+        2,
+        "its own file says none was told, whatever the earlier one holds"
+    );
+}
+
+// The round on that change, of its case of a file that can't be
+// read: its link named a file holding no stretch, so it passed whether
+// the link was read through or not. This one's names the very stretch
+// told.
+#[tokio::test]
+async fn a_link_where_what_was_told_is_kept_is_never_read_through() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = a_lane_to_tell_of(dir.path());
+    let file = dir.path().join("idle-told-work.jsonl");
+    let another = dir.path().join("anothers");
+    drop(started(dir.path(), &store));
+    assert_eq!(told_idle(&store), 1, "its starter is told of it");
+    fs::rename(&file, &another).expect("moved");
+    let anothers = fs::read(&another).expect("read");
+    std::os::unix::fs::symlink(&another, &file).expect("linked");
+
+    drop(started(dir.path(), &store));
+    assert_eq!(
+        told_idle(&store),
+        2,
+        "what the link names is not read, so none is taken as told"
+    );
+    assert!(
+        fs::symlink_metadata(&file).expect("kept").is_file(),
+        "what it tells is kept in a file of its own, in the link's place"
+    );
+    assert_eq!(
+        fs::read(&another).expect("read"),
+        anothers,
+        "and what the link named is as it was"
+    );
+
+    let _third = started(dir.path(), &store);
+    assert_eq!(told_idle(&store), 2, "which a node started again reads");
+}
