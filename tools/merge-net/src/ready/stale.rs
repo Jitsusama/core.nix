@@ -155,6 +155,17 @@ mod tests {
         );
     }
 
+    /// What a head on main whose run this ask sent does, in turn, told
+    /// where its own steps are done.
+    fn told_where() -> Vec<String> {
+        let told = format!("tell: {WHERE}");
+        ["round", "own steps", &told, "run again", "keep"]
+            .into_iter()
+            .chain(["tell: it runs"])
+            .map(str::to_owned)
+            .collect()
+    }
+
     // The steps said tell the writer to run things at the head, and the
     // run's line that follows to start no other run in its tree. Where
     // to do them is said between the two: lock-follows keeps `ready`'s
@@ -172,14 +183,7 @@ mod tests {
         };
         assert_eq!(
             head.settled(false),
-            [
-                "round",
-                "own steps",
-                &format!("tell: {WHERE}"),
-                "run again",
-                "keep",
-                "tell: it runs"
-            ],
+            told_where(),
             "a head owing a step beside its run wasn't told where the step is done, or its \
              run's line wasn't the last"
         );
@@ -216,14 +220,7 @@ mod tests {
         };
         assert_eq!(
             head.settled(false),
-            [
-                "round",
-                "own steps",
-                &format!("tell: {WHERE}"),
-                "run again",
-                "keep",
-                "tell: it runs"
-            ],
+            told_where(),
             "a head told to run a test main excuses wasn't told where beside its run"
         );
     }

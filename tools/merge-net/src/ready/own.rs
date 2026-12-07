@@ -241,6 +241,11 @@ mod tests {
             (true, did(&["each passed", "mark macs"])),
             "a head with each step of its own done wasn't passed, or wasn't marked for a Mac"
         );
+        assert_eq!(
+            Head::whole().stands().0,
+            Stands::default(),
+            "a head with each step done was said to have something to run"
+        );
     }
 
     #[test]
@@ -349,6 +354,19 @@ mod tests {
             head.judged(),
             (false, did(&["each passed"])),
             "a head whose VM tests hadn't passed was passed, or marked for a Mac"
+        );
+        let owing = Head {
+            tests: Tests::Owed,
+            ..Head::whole()
+        };
+        assert_eq!(
+            owing.stands().0,
+            Stands {
+                draft: false,
+                owed: true,
+                asked: true
+            },
+            "a head whose VM tests hadn't passed wasn't said to owe one, or to run it"
         );
     }
 }
