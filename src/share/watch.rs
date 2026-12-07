@@ -760,6 +760,25 @@ mod tests {
         }
     }
 
+    // A watch with no watcher walks a folder not there once, so its
+    // line says no longer that every folder is walked at every look.
+    #[test]
+    fn a_watch_with_no_watcher_says_the_folders_there_are_walked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (scratch, records) = (dir.path().join("scratch"), dir.path().join("records"));
+        let before = crate::lines::said().len();
+        let _watch = Watch::watched_by(scratch, records, |_| {
+            Err(notify::Error::generic("no watcher to be had"))
+        });
+        let said = crate::lines::said();
+        let line = "shared scratch folders that are there are walked at every look";
+        assert!(
+            said[before..].iter().any(|said| said.contains(line)),
+            "said: {:?}",
+            &said[before..]
+        );
+    }
+
     #[test]
     fn a_folder_is_walked_when_named_and_then_only_once_it_changes() {
         let dir = tempfile::tempdir().expect("a temporary folder");

@@ -24496,6 +24496,118 @@ mod tests {
         );
     }
 
+    // 7 December 2026: a named folder that is itself a git clone is
+    // never watched, so each look walks it, and the walk had the look
+    // hold the quest's ledger, copy it whole and walk the record, once
+    // a second for as long as the link stood. Such a folder holds no
+    // file that crosses, only the clone, which the look reads without
+    // the ledger: it is held only once the clone is other than kept.
+    #[test]
+    fn a_look_of_a_quest_sharing_a_folder_that_is_a_clone_copies_no_ledger() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let crash = kestrel.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = git@nowhere.invalid:crash.git\n";
+        kestrel.write("README.md", "# Shared\n");
+        put(&crash, "crash/.git/config", origin);
+        put(&crash, "crash/.git/HEAD", "ref: refs/heads/main\n");
+        share(&kestrel, QUEST);
+        kestrel.places.name_scratch(QUEST, "crash").expect("named");
+        let mut near = kestrel.exchange(&skiff);
+        near.look().expect("looks");
+        near.look().expect("looks");
+
+        let copied = super::super::ledger::copied_here;
+        let before = copied();
+        for _ in 0..3 {
+            let says = near.look().expect("looks");
+            assert!(says.is_empty(), "nothing is said anew: {says:?}");
+        }
+        assert_eq!(
+            copied(),
+            before,
+            "a look of a quest whose named folder is a clone holds no ledger to copy"
+        );
+
+        put(&crash, "crash/.git/HEAD", "ref: refs/heads/other\n");
+        let says = near.look().expect("looks");
+        let branch = |ledger: &Ledger| {
+            let clone = ledger.clones.get("crash");
+            clone.and_then(|clone| clone.branch.clone())
+        };
+        let kept = kestrel.places.ledgers().look(QUEST).expect("looked at");
+        assert_eq!(
+            (branch(&kept).as_deref(), says.is_empty()),
+            (Some("other"), false),
+            "the look that finds the clone changed keeps it and says so: {says:?}"
+        );
+    }
+
+    // A link owes a folder not there one walk, kept by the link, and
+    // the ledger is the machine's: a clone another link entered while
+    // the folder was there, gone before this link saw it there, was
+    // kept and said for good. Whatever a link's watch holds, a clone
+    // kept under a folder not on the disk has that folder walked.
+    #[test]
+    fn a_clone_another_link_entered_under_a_folder_since_gone_is_forgotten() {
+        let (kestrel, skiff, tern) = (
+            Machine::new("kestrel"),
+            Machine::new("skiff"),
+            Machine::new("tern"),
+        );
+        let scratch = kestrel.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = git@nowhere.invalid:crash.git\n";
+        kestrel.write("README.md", "# Shared\n");
+        share(&kestrel, QUEST);
+        let mut held = kestrel.places.ledgers().hold(QUEST).expect("held");
+        held.ledger.scratch.insert("crash".to_owned());
+        held.ledger.scratch.insert("lab".to_owned());
+        held.keep().expect("kept");
+        drop(held);
+        let clones = || {
+            let ledger = kestrel.places.ledgers().look(QUEST).expect("looked at");
+            ledger.clones.keys().cloned().collect::<Vec<_>>()
+        };
+        // This link looks while neither folder is there.
+        let mut near = kestrel.exchange(&skiff);
+        near.look().expect("looks");
+        near.look().expect("looks");
+        // Another link's look finds them there, one a clone and one
+        // holding a clone, and they are gone.
+        for clone in ["crash", "lab/ttc"] {
+            put(&scratch, &format!("{clone}/.git/config"), origin);
+            put(
+                &scratch,
+                &format!("{clone}/.git/HEAD"),
+                "ref: refs/heads/main\n",
+            );
+        }
+        kestrel.exchange(&tern).look().expect("looks");
+        assert_eq!(
+            clones(),
+            ["crash", "lab/ttc"],
+            "the other link entered the clones"
+        );
+        for folder in ["crash", "lab"] {
+            fs::remove_dir_all(scratch.join(folder)).expect("removed");
+        }
+
+        near.look().expect("looks");
+        assert!(
+            clones().is_empty(),
+            "a clone under a folder gone is kept no longer: {:?}",
+            clones()
+        );
+        let copied = super::super::ledger::copied_here;
+        let before = copied();
+        near.look().expect("looks");
+        assert_eq!(
+            copied(),
+            before,
+            "and the look after holds no ledger for it"
+        );
+    }
+
     #[test]
     fn a_file_crosses_with_who_may_read_it() {
         use std::os::unix::fs::PermissionsExt;
