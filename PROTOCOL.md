@@ -3294,14 +3294,33 @@ Three seams shape a link:
   hour gone by or another cell's order, and the log says what it
   missed beside the word that let the arrival. The handover's
   mark is made for a seat's own as for a told carry, before this
-  machine's node is asked, and no hour bounds it: while its
-  maker's word stands the room's next such ask puts back a mark
-  taken away, and the mark outlives the word, until the quest is
-  taken back from that room by hand. So a maker that gives a room
-  a quest lets that room, whenever it asks, start sessions of the
-  quest as agents' on each room given it, in that room's agent
-  fence or stricter, and have its own handover folder of the
-  quest taken there.
+  machine's node is asked, and no hour bounds it: the mark
+  outlives the word, until the quest is taken back from that room
+  by hand. A quest so taken back, whose time is kept as above,
+  starts no seat's own arrival from that room, and that room's
+  next ask puts no mark back, until a person gives that room the
+  quest on this machine again (`mycelium share <quest> --to
+  <machine>`), to read, to write or as a seat. That command
+  keeps that it did, as `given-since` beside the time, once its
+  gift is made, and the next taking back takes it away; the gift
+  is one in its own right, so that room is served the quest from
+  then as any machine given it is. The maker's word stands
+  through a taking back here and lifts nothing, being the older
+  of the two. Nor does a seat a carry gave that room, nor the
+  quest as a carry out of this machine gives it to that room to
+  write, by the mark a person's `--write` makes: neither is a
+  person's gift, whoever ordered the carry. Where all else would
+  have let the arrival, its room is told that the quest was taken
+  back from it, when, and the command that gives it again, as a
+  carry told before then is told the first two. The gift is
+  looked for again as the mark is made, holding this machine's
+  gifts, so a taking back half made as the arrival was judged
+  starts nothing. So a maker that
+  gives a room a quest lets that room, whenever it asks, start
+  sessions of the quest as agents' on each room given it that no
+  person has taken the quest back from it on, in that room's
+  agent fence or stricter, and have its own handover folder of
+  the quest taken there.
   An end that said no `seats` is answered as before, word for
   word. To one that said it, each refusal this end makes of an
   arrival it weighed as a sibling room's, as above, opens with

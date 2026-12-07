@@ -8536,8 +8536,10 @@ impl<S: Store> End<S> {
     /// lets it is let on that maker's other word
     /// ([`Self::let_as_a_seats_own`]), the log saying what the told
     /// carries missed beside it, and the mark is made on that word
-    /// as on a told carry's: bounded by no hour, put back at the
-    /// room's next such ask while the word stands, and outliving it.
+    /// as on a told carry's: bounded by no hour and outliving it,
+    /// until a person takes the quest back from that room here,
+    /// which holds against every such ask after
+    /// ([`Places::given_by_hand_since`]).
     /// Each refusal here opens with
     /// [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED): this end
     /// refuses before its node is handed anything, so this ask
@@ -8578,14 +8580,17 @@ impl<S: Store> End<S> {
                     Some(over) => format!("{over}; past it, {untold}"),
                     None => untold,
                 };
-                let word = match told_of.map_err(passed) {
-                    Ok(maker) => format!(
-                        "on the word of {maker}, which told of its carry as the end that \
-                         made this machine"
-                    ),
+                let (word, own) = match told_of.map_err(passed) {
+                    Ok(maker) => {
+                        let word = format!(
+                            "on the word of {maker}, which told of its carry as the end \
+                             that made this machine"
+                        );
+                        (word, false)
+                    }
                     Err(untold) if self.said.seats => {
-                        match self.let_as_a_seats_own(places, &start, &asked) {
-                            Ok(word) => format!("{word}; {untold}"),
+                        match self.let_as_a_seats_own(places, &start, &asked, taken_back) {
+                            Ok(word) => (format!("{word}; {untold}"), true),
                             Err(Unseated::Said(why)) => {
                                 return Err(format!("{untold}, and {why}").into());
                             }
@@ -8598,7 +8603,13 @@ impl<S: Store> End<S> {
                     Err(untold) => return Err(untold.into()),
                 };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
-                let marked = places.take_for_a_carry_as_judged(room, quest, taken_back);
+                // A seat's own is held to a person's gift since a
+                // taking back, looked for again as the mark is made.
+                let marked = if own {
+                    places.take_for_a_seats_own_as_judged(room, quest, taken_back)
+                } else {
+                    places.take_for_a_carry_as_judged(room, quest, taken_back)
+                };
                 marked.map_err(|error| {
                     format!(
                         "its quest's handover can't be marked here as taken from {room} \
@@ -8693,9 +8704,21 @@ impl<S: Store> End<S> {
     /// this machine only reaches too, holding none of it, and one a
     /// person stopped here, one kept only as the quest above another
     /// or one whose ledger can't be read starts no seat either.
+    /// And where a person took the quest back from that room on this
+    /// machine (`taken_back`, as [`Self::spent_by_a_take_back`] read
+    /// when), a person has given that room the quest here by hand
+    /// since ([`Places::given_by_hand_since`]): the maker's word
+    /// stands through a taking back here, which is the newer word of
+    /// the two, so without this the room's next ask started a seat
+    /// and put back the mark the person took away. A carry's own
+    /// seat is no person's gift, nor is what a carry out of this
+    /// machine gives that room to write, and a gift that can't be
+    /// read is none.
     ///
     /// What the arrival says too little of is told its asker
-    /// ([`Unseated::Said`]). What this machine keeps, or couldn't
+    /// ([`Unseated::Said`]), and so is a taking back, read only once
+    /// all else would have let it: a carry told before then is told
+    /// the same. What this machine keeps, or couldn't
     /// read, goes to its log alone ([`Unseated::Kept`]): told, it
     /// would say to a room beside which quests this machine holds
     /// and which its maker gave that room.
@@ -8704,6 +8727,7 @@ impl<S: Store> End<S> {
         places: &Places,
         start: &Start,
         asked: &crate::carry::SiblingArrival<'_>,
+        taken_back: Option<jiff::Timestamp>,
     ) -> Result<String, Unseated> {
         let (room, here) = (&self.other, &self.here);
         let cell = crate::carry::seats_own_arrival(start, asked).map_err(Unseated::Said)?;
@@ -8723,6 +8747,15 @@ impl<S: Store> End<S> {
         if !shared {
             return Err(Unseated::Kept(format!(
                 "{here} shares none of {quest} itself, so it starts no seat of it"
+            )));
+        }
+        if let Some(at) = taken_back
+            && !places.given_by_hand_since(room, quest)
+        {
+            return Err(Unseated::Said(format!(
+                "{here} took {quest} back from {room} at {at} (mycelium unshare --from), and \
+                 no person has given {room} that quest on {here} since (mycelium share \
+                 {quest} --to {room})"
             )));
         }
         Ok(format!(

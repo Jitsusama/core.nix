@@ -6710,6 +6710,10 @@ fn shared_within(
         let (quest, to, done) = run;
         let given = given_as(&shares, (&to, &quest), &scratch, (gift, &done.1));
         done.0.store(given.is_ok(), Ordering::Relaxed);
+        // A person's word, as a carry's gift of the quest is not: it
+        // lets a room's seats arrive of themselves again where the
+        // quest was taken back from that room here.
+        let given = given.and_then(|()| shares.keep_given_by_hand(&to, &quest));
         let left = within.saturating_sub(began.elapsed());
         let reached = given.and_then(|()| {
             let mut node = reached::Node::new(socket);
