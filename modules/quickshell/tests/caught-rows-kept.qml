@@ -7,8 +7,11 @@ pragma ComponentBehavior: Bound
 // and opens the change's page through xdg-open. A change only linked in
 // Slack is named as linked, not as asked. Shut, as the bar's For You count reads them, a line
 // that changes no record makes no row, a change caught anew makes its own
-// row alone, and a change's cell named makes that row alone again. It exits
-// 0 once every case holds, and otherwise 1, saying which didn't.
+// row alone, and a change's cell named makes that row alone again. A review
+// asked on another host, of the same name as GitHub's and alike in every
+// word, is a row of its own that opens at its own place, and GitHub's row
+// is kept. It exits 0 once every case holds, and otherwise 1, saying which
+// didn't.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -123,7 +126,8 @@ ShellRoot {
         "the first row": () => root.first(),
         "nothing changed": () => root.unchanged(),
         "another change caught": () => root.another(),
-        "a cell named": () => root.celled()
+        "a cell named": () => root.celled(),
+        "a review asked elsewhere": () => root.elsewhere()
     })
     Timer {
         interval: 20
@@ -202,11 +206,37 @@ ShellRoot {
     function celled() {
         if (rows()[1]?.side !== "asked of you \u00b7 ABC123 has this")
             return;
-        root.waiting = "the end";
+        root.waiting = "a review asked elsewhere";
         Expect.expect("the other change's row kept", rows()[0] === root.before[0],
             "made anew");
         Expect.expect("the named one's made again", rows()[1] !== root.before[1], "kept");
         Expect.same("one row made for one cell named", made(), 1);
+        // The same name, time and cell as GitHub's, so only where it
+        // opens tells the two apart.
+        root.tell({ changed: [root.caught("jsama/tern", 12, { source: "reviews",
+            item: "review-elsewhere", at: "https://changes.example", cell: "ABC123" })] });
+    }
+
+    // A review asked on another host is a row of its own beside GitHub's
+    // of the same name, opening at its own place, and GitHub's is kept.
+    function elsewhere() {
+        if (rows().length < 3)
+            return;
+        root.waiting = "the end";
+        Expect.same("alike in every word, and each a row",
+            rows().map(one => [one.name, one.side]),
+            [["Look at jsama/kiln#3", "linked in Slack \u00b7 no cell has this"],
+                ["Review jsama/tern#12", "asked of you \u00b7 ABC123 has this"],
+                ["Review jsama/tern#12", "asked of you \u00b7 ABC123 has this"]]);
+        Expect.expect("two rows, not one twice", rows()[1] !== rows()[2], "one row");
+        Expect.expect("each keyed by itself", rows()[1].key !== rows()[2].key, "one key");
+        Expect.expect("GitHub's row kept", rows()[2] === root.before[1], "made anew");
+        Expect.same("one row made for one change caught elsewhere", made(), 1);
+        rows()[1].run();
+        rows()[2].run();
+        Expect.same("each opens its own page", Niri.spawned.slice(-2),
+            [["xdg-open", "https://changes.example/jsama/tern/pull/12"],
+                ["xdg-open", "https://github.com/jsama/tern/pull/12"]]);
         Qt.callLater(() => Qt.exit(0));
     }
 }
