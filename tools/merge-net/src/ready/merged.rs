@@ -76,11 +76,11 @@ const WITHIN: &str = "900";
 
 /// How `timeout` ends when it stopped what it ran, and when it had to
 /// kill it ten seconds on.
-const STOPPED: [i32; 2] = [124, 137];
+pub(super) const STOPPED: [i32; 2] = [124, 137];
 
 /// How `timeout` ends when nix never ran: it failed itself, or found
 /// nix and couldn't run it, or found none.
-const UNRUN: [i32; 3] = [125, 126, 127];
+pub(super) const UNRUN: [i32; 3] = [125, 126, 127];
 
 /// The checks built at the merge.
 fn checks() -> Vec<&'static str> {
@@ -140,9 +140,14 @@ pub fn weighed(commit: &str, main: &str, also: &[String]) -> Result<(), String> 
 /// where it doesn't stop. In the foreground: left to itself `timeout`
 /// takes what it runs into a group of its own, so a Ctrl-C at ready's
 /// terminal never reached nix, and the build ran on unseen.
-pub(super) fn bounded() -> Command {
+fn bounded() -> Command {
+    stopped_within(WITHIN)
+}
+
+/// Nix, stopped where it isn't done within `seconds`, as `bounded` is.
+pub(super) fn stopped_within(seconds: &str) -> Command {
     let mut nix = Command::new("timeout");
-    nix.args(["--foreground", "-k", "10", WITHIN, "nix"]);
+    nix.args(["--foreground", "-k", "10", seconds, "nix"]);
     nix
 }
 
