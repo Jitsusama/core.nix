@@ -287,14 +287,13 @@ QtObject {
         // A source catching up with an opening makes its place, said in
         // its own order, only as Steady.making has it. The launcher's
         // opening, three keys taken before it, its frame at 1,000.
-        const whole = Steady.drawnAt(Steady.opened(3), 1000);
+        const whole = Steady.drawnAt(Steady.opened(3, 990), 1000);
+        const undrawn = Steady.opened(3, 8800);
         const soon = { catches: true, now: 1200, keys: 3 };
-        const stepped = Steady.opened(4, "agents", 2000);
+        const stepped = Steady.opened(4, 2000, "agents", 2000);
         // [what, the opening, the source, what was heard, whether it makes]
         const makings = [
             ["a change soon after the frame makes the place", whole, "agents", soon, true],
-            ["and so does each after it, while it's soon", whole, "agents",
-                { catches: true, now: 1400, keys: 3 }, true],
             ["a source that holds nothing back holds still", whole, "agents",
                 { catches: false, now: 1200, keys: 3 }, false],
             ["another source's makes its own", whole, "people", soon, true],
@@ -308,10 +307,15 @@ QtObject {
                 { catches: true, now: 9000, keys: 3, within: 60000 }, true],
             ["and none switches it off", whole, "agents",
                 { catches: true, now: 1000, keys: 3, within: 0 }, false],
-            ["before its frame, a change makes", Steady.opened(3), "agents",
+            ["before its frame, a change makes", undrawn, "agents",
                 { catches: true, now: 9000, keys: 3 }, true],
-            ["unless it's switched off", Steady.opened(3), "agents",
+            ["unless it's switched off", undrawn, "agents",
                 { catches: true, now: 9000, keys: 3, within: 0 }, false],
+            ["a frame that never comes holds it still from when it opened", undrawn, "agents",
+                { catches: true, now: 9301, keys: 3 }, false],
+            ["and the frame's time is the one gone by once it's drawn",
+                Steady.drawnAt(undrawn, 9200), "agents",
+                { catches: true, now: 9301, keys: 3 }, true],
             ["with nothing opened, none makes", null, "agents", soon, false],
             ["a step into a place makes that place", stepped, "agents",
                 { catches: true, now: 2100, keys: 4 }, true],

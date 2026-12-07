@@ -66,13 +66,13 @@ function kept(shown, now, id) {
 // answering seconds late while he reads.
 const MAKING_WITHIN = 500;
 
-// A place just opened, for making: `keys` how many keys the prompt had
-// taken as it was asked for, the launcher's opening or a step into it,
-// and `place` the one source a step opened, or null for the launcher's
-// opening, which opens them all. `drawn` is when its frame was, null
-// until it is.
-function opened(keys, place, drawn) {
-    return { keys, place: place ?? null, drawn: drawn ?? null };
+// A place just opened at `at`, for making: `keys` how many keys the
+// prompt had taken as it was asked for, the launcher's opening or a step
+// into it, and `place` the one source a step opened, or null for the
+// launcher's opening, which opens them all. `drawn` is when its frame
+// was, null until it is.
+function opened(keys, at, place, drawn) {
+    return { keys, at, place: place ?? null, drawn: drawn ?? null };
 }
 
 // The opening once its frame is drawn at `at`; one drawn already keeps
@@ -103,6 +103,10 @@ function drawnAt(opening, at) {
 // source's own, or another watch of its answering, can come before
 // either. Taken once, whichever came first spent it, and the ended
 // stood dimmed among the live as before.
+// Until its frame is drawn the bound runs from when the place opened.
+// An opening nobody asked for awaits no frame (one a walk from outside
+// leaves open at home), and with each change now taken, one with no
+// time to go by would be made afresh under him until he pressed a key.
 function making(opening, name, heard) {
     const within = makingBound(heard.within);
     if (opening === null || heard.catches !== true || heard.keys !== opening.keys) {
@@ -111,7 +115,7 @@ function making(opening, name, heard) {
     if (opening.place !== null && opening.place !== name) {
         return false;
     }
-    return within > 0 && (opening.drawn === null || heard.now - opening.drawn <= within);
+    return within > 0 && heard.now - (opening.drawn ?? opening.at) <= within;
 }
 
 // The bound making goes by: `within` where a check set one, else its own.

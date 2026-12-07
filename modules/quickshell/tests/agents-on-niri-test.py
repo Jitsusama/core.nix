@@ -5652,8 +5652,11 @@ def test_agents_opened_lists_sessions_as_they_stand_not_as_they_were_shut(shell:
         left_the_node(f"s-{last.lower()}")
         at = agents_stand(shell, {*theirs, f"agent:{last}"}, "agent:CAMENEW")
         # It ends now, open, no key pressed and past the bound, which this builder's far one
-        # stands in for by going off: a change under his eyes, dimmed where it stood.
-        shell.as_account(shell.ipc("makingWithin", "0"))
+        # stands in for by coming down to a millisecond: a change under his eyes, dimmed
+        # where it stood. Not off, which holds still whatever the launcher goes by: at a
+        # millisecond it holds still only where the launcher read when the place opened
+        # and reads now by the same clock.
+        shell.as_account(shell.ipc("makingWithin", "1"))
         (PRESENCE / "camenew.json").unlink()
         shell.launcher_until(
             lambda shown: (

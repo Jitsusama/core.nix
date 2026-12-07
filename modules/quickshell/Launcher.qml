@@ -6186,8 +6186,8 @@ Scope {
         // then too: its frame is the opening's while one is awaited, and
         // otherwise taken as now, a step drawing in the frame after.
         if (row.from)
-            placeOpened = Steady.opened(prompt.keysTaken, row.from.settings.name,
-                openAsked >= 0 ? null : KeyTimes.now());
+            placeOpened = Steady.opened(prompt.keysTaken, KeyTimes.now(),
+                row.from.settings.name, openAsked >= 0 ? null : KeyTimes.now());
         // A row that marks what it holds once Joel's looked inside, as
         // For You's notices count as seen, says so only on a step in,
         // never when `:` lists its acts (Now.qml's noticesRow).
@@ -12467,7 +12467,8 @@ Scope {
         // Every place is opened with the launcher, for a source catching
         // up with what went on while it was shut (Steady.making); one a
         // step opened as it was asked for keeps its own.
-        placeOpened = open ? placeOpened ?? Steady.opened(prompt.keysTaken) : null;
+        placeOpened = open ? placeOpened ?? Steady.opened(prompt.keysTaken, KeyTimes.now())
+            : null;
         tallyMarked();
         // An opening's selection rests anew, never on the last opening's.
         restsOn = null;
@@ -14659,7 +14660,7 @@ Scope {
         const sized = swappedAt ?? KeyTimes.now();
         // A source catching up with this opening is making its place only
         // soon after this frame (Steady.making).
-        placeOpened = Steady.drawnAt(placeOpened ?? Steady.opened(prompt.keysTaken), sized);
+        placeOpened = Steady.drawnAt(placeOpened ?? Steady.opened(prompt.keysTaken, sized), sized);
         const drawn = openFirstDrawn < 0 ? sized : openFirstDrawn;
         const took = Math.round(sized - asked);
         // Joel's wait runs from his chord to the frame niri shows at the
