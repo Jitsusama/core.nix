@@ -14,7 +14,9 @@
 #   record  the stop as it was said
 #   told    how many bytes of an answer are told
 #
-# It needs sh, mkdir, mv, tr and rm, and mycelium for what it asks.
+# It needs sh, mkdir, mv, tr and rm, and mycelium for what it asks. It
+# asks id for the login's name, to look in that login's profile, and
+# goes on without where id fails or isn't there.
 set -e
 echo "${begun:?}" >&2
 d="${XDG_STATE_HOME:-$HOME/.local/state}/pineapple/stops"
@@ -40,7 +42,7 @@ mv "$d/$file.new" "$d/$file.json"
 
 m=
 for c in "$(command -v mycelium || true)" \
-	"/etc/profiles/per-user/$(id -un || true)/bin/mycelium" \
+	"/etc/profiles/per-user/$(id -un 2>/dev/null || true)/bin/mycelium" \
 	"$HOME/.nix-profile/bin/mycelium"; do
 	if [ -n "$c" ] && [ -x "$c" ]; then
 		m=$c

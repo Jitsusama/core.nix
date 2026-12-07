@@ -167,6 +167,14 @@ fn a_stop_with_no_mycelium_there_leaves_its_resume_nothing_to_fail_on() {
         "the stop refused nothing there, so its resume ends well: {:?}",
         resume.said
     );
+    let nameless = "#!/bin/sh\necho 'id: cannot find name for user ID 7' >&2\nexit 1\n";
+    let stop = script_bare_with(&home, &said, "stop", None, &[("id", nameless)]);
+    assert_eq!(
+        (stop.ended, stop.said.as_str()),
+        (Some(127), "pineapple: begun there\nno mycelium here\n"),
+        "where id can't name the login the script looks on without it, and what id \
+         said of that isn't the line Joel is told"
+    );
     let _ = fs::remove_dir_all(&home);
 }
 
