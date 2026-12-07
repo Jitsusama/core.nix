@@ -293,6 +293,11 @@ const _: () = assert!(
 /// How long a link's way in may take to finish saying why it ended, once
 /// the link is over.
 const SAID_WITHIN: Duration = Duration::from_secs(5);
+const _: () = assert!(
+    link::dial::ENDS_WITHIN.as_millis() < SAID_WITHIN.as_millis()
+        && link::dial::ENDS_WITHIN.as_millis() < REDIAL_FIRST.as_millis(),
+    "a way in's process is stopped before its words are given up on, and before its redial"
+);
 
 /// How often the node looks whether its machine leaves soon enough for its
 /// sessions to be told to hand over (`handover`).
@@ -4178,9 +4183,10 @@ fn nothing_offered(
 async fn said_why(
     said: Option<tokio::task::JoinHandle<Option<refused::Said>>>,
 ) -> Option<refused::Said> {
-    // The link is over and its process gone, so what it said is all but
-    // read; a way in that hangs on to its output is taken as saying
-    // nothing.
+    // The link is over and its process gone, or stopped within the
+    // second it is given once its output closed
+    // (`link::dial::ENDS_WITHIN`), so what it said is all but read; a
+    // way in that hangs on to its output is taken as saying nothing.
     tokio::time::timeout(SAID_WITHIN, said?).await.ok()?.ok()?
 }
 

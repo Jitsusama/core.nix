@@ -550,10 +550,14 @@ impl Dial for Way {
 /// How long a way in's process is waited on to end once its output
 /// closed, before it is stopped as any is when its link is over. A
 /// process that closed its output is ending, so this is waited out
-/// only by one that closes it and runs on; and it is under the two
-/// seconds a node waits before it dials again after a link ended so,
-/// by which time the process of that link runs no longer.
-const ENDS_WITHIN: Duration = Duration::from_secs(1);
+/// only by one that closes it and runs on. The node that dialled it
+/// holds it under the time it gives a way in to finish saying why
+/// its link ended, which such a process holds open, and under the
+/// least it waits before it dials again. A release, and a dial
+/// after a refusal or a name read afresh, wait on neither: one that
+/// closed its error output too and runs on may still run, this long
+/// at most, beside the next.
+pub(crate) const ENDS_WITHIN: Duration = Duration::from_secs(1);
 
 /// What a way in's process sends, noting when it closes: that is all
 /// a link reads of a far end that leaves, and of one ended from
@@ -582,22 +586,35 @@ impl<R: AsyncRead + Unpin> AsyncRead for Closing<R> {
 /// The process carrying a link, kept until the link is over, when it
 /// is stopped.
 ///
-/// One whose output closed first says how it ended, behind `from`: a
-/// link whose far end's words stop is one that ended and no more, so
-/// on 7 December 2026 a home's links to its rooms ended about twelve
-/// times an hour, by nobody's hand, and its log told none that left
-/// from one ended from outside or an SSH that failed. SSH ends with
-/// the status of the command it ran there, or 255 where SSH itself
-/// failed; a provider's program with whatever it passes on. It is
-/// waited on for [`ENDS_WITHIN`], on the runtime, and stopped then.
+/// One whose output closed first says how it ended: a link whose far
+/// end's words stop is one that ended and no more, so on 7 December
+/// 2026 a home's links to its rooms ended about twelve times an hour,
+/// by nobody's hand, and its log told none that left from one ended
+/// from outside or an SSH that failed. It is waited on for
+/// [`ENDS_WITHIN`], on the runtime, and stopped then.
 ///
 /// One whose output still stood is a link this end ended, which the
-/// node says why of: it is stopped at once and says nothing, as one
-/// dropped off any runtime is unless it has ended already.
+/// node says why of: it is stopped at once, with nothing waited on,
+/// as one dropped off any runtime is. Either says how it ended where
+/// it has by then, since a link learns that its way in died by a
+/// write that fails as often as by a read; one still running says
+/// nothing, nor does one still ending, whose write failed before
+/// it could be waited on: with nothing waited on, the line is said
+/// where it can be and promised nowhere (council 000105). A way in
+/// that ends as fast as its input closes may say it of a link this
+/// end ended.
+///
+/// The line is the node's own word, so it names the link (`from`)
+/// within it and never starts with it: what the process itself says
+/// on its error output is relayed behind `from`
+/// ([`refused::turned_away`]), the far machine's words among it, and
+/// a line that began so could be written from there. Over SSH the
+/// status is the far command's, passed on, and 255 is SSH's own for
+/// a failure of its own too, so 255 alone doesn't say which failed.
 struct Carrier {
     /// The process, until it is dropped.
     child: Option<tokio::process::Child>,
-    /// What its lines are said behind.
+    /// The link it carries, as its lines name it.
     from: String,
     /// Whether its output closed ([`Closing`]).
     closed: Arc<AtomicBool>,
@@ -608,34 +625,46 @@ impl Drop for Carrier {
         let Some(mut child) = self.child.take() else {
             return;
         };
-        if !self.closed.load(Ordering::Relaxed) {
-            return;
-        }
         let from = std::mem::take(&mut self.from);
-        let Ok(runtime) = tokio::runtime::Handle::try_current() else {
-            if let Ok(Some(status)) = child.try_wait() {
-                said!("{from}: {}", closed_and(&how_ended(status)));
+        let closed = self.closed.load(Ordering::Relaxed);
+        let runtime = tokio::runtime::Handle::try_current().ok();
+        let Some(runtime) = runtime.filter(|_| closed) else {
+            if let Some(read) = child.try_wait().transpose() {
+                said!("{}", its_end(&from, closed, &how_read(read)));
             }
             return;
         };
         runtime.spawn(async move {
             let how = match tokio::time::timeout(ENDS_WITHIN, child.wait()).await {
-                Ok(Ok(status)) => how_ended(status),
-                Ok(Err(error)) => format!("how it ended can't be read: {error}"),
+                Ok(read) => how_read(read),
                 Err(_) => format!(
                     "still ran {} s later, so it is stopped",
                     ENDS_WITHIN.as_secs()
                 ),
             };
-            said!("{from}: {}", closed_and(&how));
+            said!("{}", its_end(&from, true, &how));
         });
     }
 }
 
-/// What a way in whose output closed says of its process, which `how`
-/// says the end of.
-fn closed_and(how: &str) -> String {
-    format!("the process carrying it closed its output and {how}")
+/// What the log says of the process that carried the link `from`,
+/// which `how` says the end of: after its output `closed`, or before
+/// any read found it so.
+fn its_end(from: &str, closed: bool, how: &str) -> String {
+    if closed {
+        format!("the process carrying the {from} closed its output and {how}")
+    } else {
+        format!("the process carrying the {from} {how} before its output was read to its end")
+    }
+}
+
+/// How a process ended as `read`, for the log, or that it can't be
+/// read.
+fn how_read(read: io::Result<std::process::ExitStatus>) -> String {
+    match read {
+        Ok(status) => how_ended(status),
+        Err(error) => format!("how it ended can't be read: {error}"),
+    }
 }
 
 /// How a process ended, for the log: with its status, or by which
@@ -651,8 +680,8 @@ fn how_ended(status: std::process::ExitStatus) -> String {
 
 /// Runs `command` with the link over its input and output, passing on
 /// what it says on its error output behind `from` and reading that for a
-/// refusal. Its process says how it ended where its output closed
-/// ([`Carrier`]).
+/// refusal. Its process says how it ended where its output closed,
+/// or where it had ended as its link was dropped ([`Carrier`]).
 fn carried(mut command: tokio::process::Command, from: String) -> io::Result<Connection> {
     command
         .stdin(Stdio::piped())
