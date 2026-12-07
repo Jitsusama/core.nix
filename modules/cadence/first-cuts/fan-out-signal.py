@@ -9,8 +9,17 @@ working sessions under one lead reads over, or with no room, for two
 reads running. Each such spell is said once: to the session that leads
 each working session there, to the lead of them all only where the
 machine costs three of its working sessions or more, and once to the
-rooms' owner, in fields its own program can read. It reads records and
-asks no session anything. A read that fails three runs running is said
+rooms' owner, in fields its own program can read.
+
+Two more records are read the same way, each said once. A seat asked
+for and not seated ten minutes on, from the record the rooms' owner's
+queue keeps, is said to the lead that asked, and to the lead of them
+all where three wait at once. A question a session under the lead put
+to a session outside it, unanswered ten minutes on (`mycelium
+unanswered -o json`), is said to that session's lead, and to the lead of
+them all where three wait on the same one.
+
+It reads records and asks no session anything. A read that fails three runs running is said
 to the signal's keeper, once, so its silence isn't read as all being
 well.
 
@@ -38,6 +47,10 @@ COSTS_THE_LEAD_AT = 3
 FAILED_RUNNING = 3
 # Facts older than this many seconds place nothing: neither over nor not.
 TOO_OLD = 600
+# A seat asked for, or an answer waited on, this many seconds costs its
+# asker: one look of this signal.
+WAITED = 600
+SEATS = Path.home() / ".cache/pi/agentic-harness.pi/quest-workspace/QEST-20261201-PUR3W9/queues/seats-status.json"
 
 
 def read(mycelium: str, *words: str) -> str:
@@ -203,6 +216,131 @@ def lines(balance: dict, cells: list, state: dict, now: float, show: bool) -> li
     return due
 
 
+def seats(record: dict, cells: list, state: dict, now: float) -> list:
+    """The seats asked for and not seated `WAITED` on, each said once to
+    the lead that asked, the lot once to the rooms' owner, and to the
+    lead of them all while three or more wait at once."""
+    live = {c["name"] for c in cells}
+    said = state.setdefault("asks", {})
+    waiting = [
+        a
+        for a in record.get("asks", [])
+        if a.get("state") not in ("seated",) and not a.get("seated_at") and now - a.get("asked_at", now) >= WAITED
+    ]
+    for key in [k for k in said if k not in {f"{a['id']}:{a.get('state')}" for a in waiting}]:
+        del said[key]
+    fresh = [a for a in waiting if f"{a['id']}:{a.get('state')}" not in said]
+    for a in fresh:
+        said[f"{a['id']}:{a.get('state')}"] = now
+
+    def one(a: dict) -> str:
+        where = f" for {a['room'][-6:]}" if a.get("room") else ""
+        return f"{a['id']} {a.get('state', 'in no state said')}{where} {round((now - a['asked_at']) / 60)} min"
+
+    due = []
+    by_hub = {}
+    for a in fresh:
+        by_hub.setdefault(a.get("by") or LEAD, []).append(a)
+    for hub, asks in sorted(by_hub.items()):
+        due.append(
+            (
+                hub if hub in live else LEAD,
+                f"Cadence signal: {len(asks)} of the seats you asked for aren't seated ten minutes on:"
+                f" {'; '.join(one(a) for a in asks)}. Cheapest cure: one that waits on a room is the rooms'"
+                f" owner's, told by this same signal; one that failed is asked again once {ROOMS_KEEPER}'s"
+                " record says why. Said once for each.",
+            )
+        )
+    if fresh:
+        states = {}
+        for a in waiting:
+            states[a.get("state", "unsaid")] = states.get(a.get("state", "unsaid"), 0) + 1
+        oldest = max(round((now - a["asked_at"]) / 60) for a in waiting)
+        due.append(
+            (
+                ROOMS_KEEPER,
+                f"Cadence signal for the rooms' owner: seat-asks-waiting={len(waiting)} oldest-minutes={oldest}"
+                f" by-state={'+'.join(f'{s}:{n}' for s, n in sorted(states.items()))}"
+                f" new-this-read={'+'.join(a['id'] for a in fresh)}. Each asker is told its own, once.",
+            )
+        )
+    many = len(waiting) >= COSTS_THE_LEAD_AT
+    if many and not state.get("many_asks"):
+        due.append(
+            (
+                LEAD,
+                f"Cadence signal: {len(waiting)} seats asked for under you aren't seated ten minutes on:"
+                f" {'; '.join(one(a) for a in waiting)}. Cheapest cure: the rooms' owner raises rooms ahead of"
+                " them, and is told by this same signal. Said once while three or more wait.",
+            )
+        )
+    state["many_asks"] = many
+    return due
+
+
+def waits(unanswered: list, cells: list, state: dict, now: float) -> list:
+    """The questions a session under the lead put to a session outside
+    it, unanswered `WAITED` on, each said once to the asker's lead, and
+    to the lead of them all while three or more wait on the same one. A
+    question put to more than two is a call to many, which its asker
+    doesn't stand waiting on, and the record doesn't say which of them
+    it still waits for."""
+    leads = led(cells, LEAD)
+    inside = set(leads) | {LEAD}
+    said = state.setdefault("questions", {})
+    open_now = {}
+    for q in unanswered:
+        if q.get("kind") != "unanswered" or q.get("intent") != "question" or q.get("from") not in leads:
+            continue
+        asked = [g[1:] for g in q.get("groups", []) if g.startswith("@")]
+        outside = sorted(who for who in asked if who not in inside)
+        age = now - q.get("heard", now * 1000) / 1000
+        if outside and len(asked) <= 2 and age >= WAITED:
+            open_now[q["id"]] = (q, outside, round(age / 60))
+    for key in [k for k in said if k not in open_now]:
+        del said[key]
+    due = []
+    by_hub = {}
+    for key, (q, outside, minutes) in sorted(open_now.items()):
+        if key in said:
+            continue
+        said[key] = now
+        opens = " ".join(q.get("text", "").split())[:90]
+        by_hub.setdefault(leads[q["from"]], []).append(
+            f"{q['from']} has waited {minutes} min on {' or '.join(outside)} (\"{opens}…\")"
+        )
+    for hub, each in sorted(by_hub.items()):
+        due.append(
+            (
+                hub,
+                f"Cadence signal: {len(each)} of the sessions you lead wait on an answer from outside your"
+                f" orchestration: {'; '.join(each)}. Cheapest cure: say whether each can go on without it, or ask"
+                " the one waited on's own lead. Said once for each question.",
+            )
+        )
+    on = {}
+    for q, outside, minutes in open_now.values():
+        for who in outside:
+            on.setdefault(who, []).append((q["from"], minutes))
+    crowd = state.setdefault("waited_on", {})
+    for who in [w for w in crowd if len({f for f, _ in on.get(w, [])}) < COSTS_THE_LEAD_AT]:
+        del crowd[who]
+    for who, asked in sorted(on.items()):
+        askers = sorted({f for f, _ in asked})
+        if len(askers) >= COSTS_THE_LEAD_AT and who not in crowd:
+            crowd[who] = now
+            due.append(
+                (
+                    LEAD,
+                    f"Cadence signal: {len(askers)} sessions under you wait on an answer from {who}, which is"
+                    f" outside your orchestration ({', '.join(askers)}; the longest {max(m for _, m in asked)} min)."
+                    " Cheapest cure: one ask from you to it or its lead for them all. Said once while three or"
+                    " more wait on it.",
+                )
+            )
+    return due
+
+
 def send(mycelium: str, to: str, text: str, intent: str) -> None:
     done = subprocess.run(
         [mycelium, "--realm", REALM, "send", "--from", KEEPER, "--intent", intent, "--text", "-", f"peer.{to.lower()}"],
@@ -223,6 +361,8 @@ def main() -> int:
     args.add_argument("--state", type=Path, default=None)
     args.add_argument("--balance-file", type=Path, help="read the balance from a file, for a test")
     args.add_argument("--cells-file", type=Path, help="read the cells from a file, for a test")
+    args.add_argument("--unanswered-file", type=Path, help="read the unanswered from a file, for a test")
+    args.add_argument("--seats-file", type=Path, default=SEATS, help="the record of the seats asked for")
     args.add_argument("--now", type=float, default=None)
     a = args.parse_args()
     home = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
@@ -254,16 +394,40 @@ def main() -> int:
     state["failed"] = 0
     due = lines(balance, cells, state, now, a.show)
     rooms = [n for n in balance if n not in NOT_ROOMS]
+    # Each of the two further records is read apart: one unread says so
+    # and leaves the rest of the read standing.
+    more = []
+    try:
+        record = json.loads(a.seats_file.read_text())
+        if now - record.get("at", 0) > TOO_OLD:
+            more.append(f"the seats' record is {round((now - record.get('at', 0)) / 60)} min old, so unread")
+        else:
+            due += seats(record, cells, state, now)
+            more.append(f"{len(record.get('asks', []))} seat asks read")
+    except FileNotFoundError:
+        more.append("no seats' record yet")
+    except Exception as why:  # noqa: BLE001 - said, and the read goes on
+        more.append(f"the seats' record went unread: {why}")
+    try:
+        text = a.unanswered_file.read_text() if a.unanswered_file else read(a.mycelium, "unanswered", "-o", "json")
+        questions = [json.loads(line) for line in text.splitlines() if line.strip()]
+        due += waits(questions, cells, state, now)
+        more.append(f"{len(questions)} unanswered read")
+    except Exception as why:  # noqa: BLE001 - said, and the read goes on
+        more.append(f"the unanswered went unread: {why}")
     print(
         f"fan-out signal: {len(rooms)} rooms read, {len(led(cells, LEAD))} sessions under {LEAD},"
-        f" {len(state['machines'])} rooms over or with no room, {len(due)} lines due",
+        f" {len(state['machines'])} rooms over or with no room, {'; '.join(more)}; {len(due)} lines due",
         file=sys.stderr,
     )
     for to, text in due:
         if a.show:
             print(f"to {to}: {text}")
-        else:
+            continue
+        try:
             send(a.mycelium, to, text, "fyi")
+        except Exception as why:  # noqa: BLE001 - one line unsent stops no other
+            print(f"fan-out signal: a line to {to} went unsent: {why}", file=sys.stderr)
     if not a.show:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(state))
