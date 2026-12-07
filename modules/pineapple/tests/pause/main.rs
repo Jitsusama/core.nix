@@ -177,9 +177,12 @@ impl Runs for Machine {
                 r#"{"Err":"who asks couldn't be told: gone"}"#.to_owned()
             }
             ["sessions", "--realm", "bare"] => r#"{"Ok":"Done"}"#.to_owned(),
-            ["starts", "stop" | "resume", "--realm", "refuses"] => {
+            ["starts", "stop" | "resume", "--realm", "refuses"]
+            | ["starts", "resume", "--realm", "stuck"] => {
                 r#"{"Err":"the starts' stop couldn't be changed: read-only"}"#.to_owned()
             }
+            ["starts", "stop", "--realm", "odd"] => r#"{"Err":{"why":"odd"}}"#.to_owned(),
+            ["starts", "stop", "--realm", "mute"] => String::new(),
             ["sessions", "--realm", "personal"] => r#"{"Ok":{"Sessions":[
                 {"id":"p1","machine":"builder","state":"idle"},
                 {"id":"p2","machine":"here","state":"ended"}]}}"#
@@ -190,9 +193,14 @@ impl Runs for Machine {
                 {"id":"c","machine":"here","state":"ended"},
                 {"id":"d","machine":"mac","state":"idle"}]}}"#
                 .to_owned(),
-            ["starts", "list", ..] => format!(
+            // The node answers each act with how the starts now stand.
+            ["starts", act @ ("list" | "stop" | "resume"), ..] => format!(
                 r#"{{"Ok":{{"Starts":{{"stopped":{},"newest":[]}}}}}}"#,
-                self.starts_stopped
+                if *act == "list" {
+                    self.starts_stopped
+                } else {
+                    *act == "stop"
+                }
             ),
             _ => String::new(),
         })
