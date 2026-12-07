@@ -803,4 +803,127 @@ commit 'test(bare): pin that the bare one is plain'
 expect 1 main bare-blank-and-code "says it pins, but touches src/bare.rs" \
   "a pin commit that adds code over the blank line above a first tests module is judged"
 
+# The file is read as Rust reads it. On 7 December 2026 a council
+# showed the reader of raw strings taking `r#"` in a comment for one
+# opening: the module's close went unseen, and a pin's commit could
+# carry code after it up to a later `"#` and `}`.
+git checkout -q -b comment-raw main
+unit '    use super::*;' '    // a script goes in r#" and its close' '    #[test]' \
+  '    fn plain() {}'
+commit 'test(unit): pin that the unit is plain'
+expect 0 main comment-raw "0 red first, 1 pin that passed before." \
+  "a pin after a comment that holds a raw string's opening is a pin"
+git checkout -q -b comment-raw-and-after main
+unit '    use super::*;' '    // a script goes in r#" and its close' '    #[test]' \
+  '    fn plain() {}'
+printf '%s\n' "fn sneaked() -> &'static str { \"#\" }" 'struct After;' 'impl After {' '}' \
+  >> src/unit.rs
+commit 'test(unit): pin that the unit is plain'
+expect 1 main comment-raw-and-after "says it pins, but touches src/unit.rs" \
+  "a pin commit that adds code after a module whose comment opens a raw string is judged"
+# A `}` at the margin closes nothing in a plain string, in a raw one
+# of no `#`, or in a comment, one inside another or not:
+git checkout -q -b plain-string main
+unit '    use super::*;' '    const SCRIPT: &str = "say() {' '  echo \"held\"' '}' 'say";' \
+  '    #[test]' '    fn plain() {}'
+commit 'test(unit): pin that the unit is plain'
+expect 0 main plain-string "0 red first, 1 pin that passed before." \
+  "a pin after a plain string that holds a brace at the margin is a pin"
+git checkout -q -b raw-bare-brace main
+unit '    use super::*;' '    const SCRIPT: &str = r"say() {' "  echo \\" '}' 'say";' \
+  '    #[test]' '    fn plain() {}'
+commit 'test(unit): pin that the unit is plain'
+expect 0 main raw-bare-brace "0 red first, 1 pin that passed before." \
+  "a pin after a raw string of no mark that holds a brace at the margin is a pin"
+git checkout -q -b commented main
+unit '    use super::*;' '    /* as a script has it: /* say() { */' '}' '    say */' \
+  '    #[test]' '    fn plain() {}'
+commit 'test(unit): pin that the unit is plain'
+expect 0 main commented "0 red first, 1 pin that passed before." \
+  "a pin after a comment in a comment that holds a brace at the margin is a pin"
+# A file's first tests module comes under a blank line, which is the
+# module's too: src/link/fared.rs got its own so on 6 December 2026,
+# and every pin beside it was set aside.
+git checkout -q -b bare-blank main
+printf '%s\n' 'fn bare() {}' '' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' \
+  '}' > src/bare.rs
+commit 'test(bare): pin that the bare one is plain'
+expect 0 main bare-blank "0 red first, 1 pin that passed before." \
+  "a pin commit that gives a file its first tests module under a blank line pins"
+# A pin's words are all that stands above its `#[test]` from the
+# first attribute there: one laid over several lines, or with a
+# comment under it, changes what passing means as any does.
+git checkout -q -b pin-panics-long main
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[cfg_attr(' '    all(),' '    should_panic' ')]' '#[test]' \
+  'fn plain() {}' > src/tests.rs
+commit 'test(src): it should panic'
+expect 1 main pin-panics-long "isn't as that commit left it" \
+  "a pin a later commit put an attribute of several lines above is seen rewritten"
+git checkout -q -b pin-panics-noted main
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+printf '%s\n' '// tests' '#[should_panic]' '// as it must' '#[test]' 'fn plain() {}' \
+  > src/tests.rs
+commit 'test(src): it should panic'
+expect 1 main pin-panics-noted "isn't as that commit left it" \
+  "as is one a later commit put an attribute and a comment above"
+# A file built for tests alone is a test's whole: src/link/stand_in.rs
+# is declared under `#[cfg(test)]`, and a test commit that grew it set
+# every pin beside it aside.
+git checkout -q -b stand-in main
+echo 'pub fn fake() { let _ = 1; }' > src/link/stand_in.rs
+commit 'test(link): the stand-in says more'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main stand-in "0 red first, 1 pin that passed before." \
+  "a test commit that touches a file built for tests alone leaves a pin a pin"
+git checkout -q -b stand-in-deep main
+printf '%s\n' 'mod deep;' 'pub fn fake() {}' > src/link/stand_in.rs
+mkdir src/link/stand_in
+echo 'pub fn deeper() {}' > src/link/stand_in/deep.rs
+commit 'test(link): the stand-in in two files'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 0 main stand-in-deep "0 red first, 1 pin that passed before." \
+  "as does one that gives such a file a module of its own"
+# A file that is no Rust but that a build could read, in a test
+# commit, could carry what a pin passes by: cargo's own, anything
+# under `src`, and one Rust names by a path that climbs out of its
+# folder, as the wire's words are read into a test.
+git checkout -q -b list-beside main
+echo 'listed' > Cargo.toml
+commit 'test(src): what the tests need'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main list-beside "touches Cargo.toml, which isn't a test's alone, so every pin is judged" \
+  "a test commit that touches cargo's own file sets every pin aside"
+git checkout -q -b table-beside main
+echo 'rows' > src/table.txt
+commit 'test(src): a table the tests read'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main table-beside "touches src/table.txt, which isn't a test's alone" \
+  "as does one that touches a file under src that is no Rust"
+git checkout -q -b climbed-beside main
+echo 'words' > PROTOCOL.md
+echo 'const WORDS: &str = include_str!("../PROTOCOL.md");' >> src/tests.rs
+commit 'test(src): read the wire words'
+add_test plain '#[test]'
+commit 'test(src): pin that it is plain'
+expect 1 main climbed-beside "touches PROTOCOL.md, which isn't a test's alone" \
+  "and one that touches a file Rust names by a path out of its folder"
+# A commit that says it pins is said where the range adds no Rust
+# test at all, too:
+git checkout -q -b script-pin-alone main
+echo ': more cases' >> scripts/cases-test.sh
+commit 'test(scripts): pin that the cases say so'
+expect 0 main script-pin-alone "says it pins and adds no test this can name, so nothing of it" \
+  "a pin of a script's cases alone in a range is said"
+# On 7 December 2026 a pin failed for the folder it ran in, under a
+# TMPDIR others may write: the check says where it ran.
+expect 1 main pin-red "set TMPDIR to a folder of your own and run this again" \
+  "a pin that fails on main's code is told where it ran"
+
 exit "${failed}"
