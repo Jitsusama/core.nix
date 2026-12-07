@@ -26361,6 +26361,86 @@ mod tests {
         written_otherwise_settles("kestrel", "skiff", true);
     }
 
+    // 7 December 2026: two machines that each wrote the same text to
+    // a file, apart, kept it at versions apart, since neither took
+    // anything of the other's. What the end that settles wrote next
+    // was then never taken by the other, which left the two to it;
+    // and what the other wrote next was put beside on the end that
+    // settles and written over, on the machine that wrote it, by the
+    // text both had held.
+    #[test]
+    fn the_same_text_written_apart_is_one_file_that_either_end_then_changes() {
+        const SAME: &str = "the same\n";
+        const MORE: &str = "the same, and more\n";
+        for writes in ["kestrel", "skiff"] {
+            let (skiff, kestrel, mut near, mut far) = notes_held_on_both();
+            put_in_scratch(&skiff, "notes/new.md", SAME);
+            put_in_scratch(&kestrel, "notes/new.md", SAME);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            let writer = if writes == "skiff" { &skiff } else { &kestrel };
+            put_in_scratch(writer, "notes/new.md", MORE);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            for machine in [&skiff, &kestrel] {
+                assert_eq!(
+                    note_of(machine, "new.md").as_deref(),
+                    Some(MORE),
+                    "what {writes} wrote next is the file on {}",
+                    machine.name
+                );
+                let names: Vec<String> = notes_of(machine)
+                    .into_iter()
+                    .map(|(name, _)| name)
+                    .collect();
+                assert_eq!(
+                    names,
+                    ["kept.md", "new.md", "plan.md"],
+                    "and nothing is put beside on {}",
+                    machine.name
+                );
+            }
+        }
+    }
+
+    // Council 000087: a copy beside put in place as it is held the
+    // other machine's bytes at a version apart from that machine's,
+    // so it was the file on both only until either wrote again.
+    #[test]
+    fn a_copy_beside_put_in_place_is_one_file_that_either_end_then_changes() {
+        for (lost, other) in [("skiff", "kestrel"), ("kestrel", "skiff")] {
+            let ((lost, other), (mut near, mut far), _) = with_a_copy_beside(lost, other);
+            put_in_scratch(&lost, "notes/kept.md", WRITTEN_APART);
+            for _ in 0..3 {
+                talk(&mut near, &mut far);
+            }
+            let before = (notes_of(&lost).len(), notes_of(&other).len());
+            for (writer, text) in [(&other, "written on\n"), (&lost, "and on again\n")] {
+                put_in_scratch(writer, "notes/kept.md", text);
+                for _ in 0..3 {
+                    talk(&mut near, &mut far);
+                }
+                for machine in [&lost, &other] {
+                    assert_eq!(
+                        note_of(machine, "kept.md").as_deref(),
+                        Some(text),
+                        "what {} wrote next is the file on {}, {} having held it no longer",
+                        writer.name,
+                        machine.name,
+                        lost.name
+                    );
+                }
+            }
+            assert_eq!(
+                (notes_of(&lost).len(), notes_of(&other).len()),
+                before,
+                "and nothing more is put beside on either"
+            );
+        }
+    }
+
     #[test]
     fn a_copy_written_apart_is_put_beside_by_the_end_that_settles_too() {
         a_copy_written_apart_goes_beside("kestrel", "skiff");
