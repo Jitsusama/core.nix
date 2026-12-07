@@ -922,6 +922,10 @@ in
           message = "jitsusama.mycelium.packs is set on a machine that runs no pack loop: it runs on Linux, in a realm.";
         }
         {
+          assertion = !packs.shared;
+          message = "jitsusama.mycelium.alsoJoins names a realm pack beside the pack loop, whose node would keep its state in the folder the loop keeps its file in.";
+        }
+        {
           assertion = !(cfg.alsoJoins ? balance);
           message = "jitsusama.mycelium.alsoJoins names a realm balance, whose node's unit would be the one that reads the home realm's balance.";
         }

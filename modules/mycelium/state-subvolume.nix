@@ -24,6 +24,9 @@ in
       "mycelium.service"
       "mycelium-balance.service"
     ]
-    ++ map (realm: "mycelium-${realm}.service") (lib.attrNames cfg.alsoJoins);
+    ++ map (realm: "mycelium-${realm}.service") (lib.attrNames cfg.alsoJoins)
+    # The pack loop keeps its file in a folder of the node's state
+    # (packs.nix), and runs wherever it is set here.
+    ++ lib.optional cfg.packs "packs-paid-machines.service";
   };
 }
