@@ -1784,6 +1784,58 @@ pub(crate) fn sibling_arrival<'a>(
     Ok(asked)
 }
 
+/// The most bytes of the reason a seat's own arrival says it was
+/// carried for: why it goes, not a file sent as one.
+const SEATS_WHY_MOST: usize = 1024;
+
+/// Whether `why` may be the reason a seat's own arrival says it was
+/// carried for: no more than [`SEATS_WHY_MOST`] bytes, and no
+/// character a log or a prompt would show as none or as a line's end
+/// ([`crate::declared::escaped`]), since it is the asking room's word
+/// alone and goes to what runs. One rule, so the room a seat leaves
+/// can judge its reason by the same before the seat ends.
+pub(crate) fn seats_why_holds(why: &str) -> bool {
+    why.len() <= SEATS_WHY_MOST && !why.chars().any(crate::declared::escaped)
+}
+
+/// The cell that ordered `asked`, where `start` asks it as the
+/// arrival of a seat that carried itself from the room beside, which
+/// no maker told of ([`told_by_its_maker`]): it names the cell that
+/// ordered it by a cell's address ([`crate::forage::is_address`]),
+/// never as the person, whose carry only its maker tells of, with a
+/// reason that holds ([`seats_why_holds`]), since both are the asking
+/// room's words alone and go to what runs; and it is
+/// not marked the person's carry, which only an arrival the maker
+/// told of may be, so it starts as an agent's and stands as a new
+/// cell. Or which of these it misses. What lets it start is not
+/// judged here: the maker's word that the asking room was given its
+/// quest, which the end that hears it reads.
+pub(crate) fn seats_own_arrival<'a>(
+    start: &Start,
+    asked: &SiblingArrival<'a>,
+) -> Result<&'a str, String> {
+    let Some((by, why)) = asked.ordered else {
+        return Err("it names no cell that ordered it, as a seat's own arrival does".to_owned());
+    };
+    if start.carries {
+        return Err("it is marked the person's carry, which no seat's own arrival is".to_owned());
+    }
+    if !crate::forage::is_address(by) || by.eq_ignore_ascii_case("person") {
+        let most = crate::forage::ADDRESS_MOST;
+        return Err(format!(
+            "the cell it says ordered it isn't a cell's address, letters and digits, {most} \
+             at most"
+        ));
+    }
+    if !seats_why_holds(why) {
+        return Err(format!(
+            "its reason is more than {SEATS_WHY_MOST} bytes or holds a control or format \
+             character"
+        ));
+    }
+    Ok(by)
+}
+
 /// The machine whose word lets `asked` start on `here`: one among
 /// `told`, the carries each machine told this one, that this machine's
 /// end kept as its maker's ([`MAKERS`]) and that told of a carry of
@@ -3060,6 +3112,79 @@ mod tests {
             },
             ordered,
         }
+    }
+
+    // A council on this change, 6 December 2026: what a seat's own
+    // arrival may say was proved only through a link, with one bad
+    // cell and reasons of one-byte letters, so a cell named as the
+    // person or a reason that turns a line's direction went untried.
+    #[test]
+    fn a_seats_own_arrival_names_a_cells_address_and_a_reason_that_shows_whole() {
+        let one = Done {
+            session: "s1".to_owned(),
+            started_before: None,
+        };
+        let judged = |ordered: Option<(&str, &str)>, carries: bool| {
+            let said = ordered.map(|(by, why)| Ordered {
+                by: by.to_owned(),
+                why: why.to_owned(),
+            });
+            let mut start = super::arriving(QUEST, "tern", "skiff", &one, said.as_ref());
+            start.carries = carries;
+            super::seats_own_arrival(&start, &arrival_as(ordered)).map(str::to_owned)
+        };
+        let most = 1024;
+        let (widest, wider) = ("A".repeat(32), "A".repeat(33));
+        // Two bytes a letter, so its bytes are counted and not its letters.
+        let (full, over) = ("\u{e9}".repeat(most / 2), "\u{e9}".repeat(most / 2 + 1));
+        for (by, why) in [
+            ("ORCH01", "its room is full"),
+            ("orch01", ""),
+            (widest.as_str(), "y"),
+            ("ORCH01", full.as_str()),
+        ] {
+            assert_eq!(
+                judged(Some((by, why)), false),
+                Ok(by.to_owned()),
+                "{by:?} ordered it for a reason of {} bytes",
+                why.len()
+            );
+        }
+        let no_cell = "the cell it says ordered it isn't a cell's address, letters and digits, 32 \
+                       at most";
+        for by in [
+            "", "a cell", "-ORCH", "ORCH-01", "ORCH_01", "person", "Person", &wider,
+        ] {
+            assert_eq!(
+                judged(Some((by, "its room is full")), false),
+                Err(no_cell.to_owned()),
+                "{by:?} is no cell's address"
+            );
+        }
+        let no_reason = "its reason is more than 1024 bytes or holds a control or format character";
+        for why in [
+            over.as_str(),
+            "its room\nis full",
+            "its room\tis full",
+            "its room\u{7f}is full",
+            "its room\u{2028}is full",
+            "its room \u{202e}is full",
+        ] {
+            assert_eq!(
+                judged(Some(("ORCH01", why)), false),
+                Err(no_reason.to_owned()),
+                "a reason of {} bytes: {why:?}",
+                why.len()
+            );
+        }
+        assert_eq!(
+            judged(None, false),
+            Err("it names no cell that ordered it, as a seat's own arrival does".to_owned())
+        );
+        assert_eq!(
+            judged(Some(("ORCH01", "its room is full")), true),
+            Err("it is marked the person's carry, which no seat's own arrival is".to_owned())
+        );
     }
 
     #[test]

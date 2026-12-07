@@ -8399,8 +8399,9 @@ impl<S: Store> End<S> {
 
     /// Hands `start` to this machine's node as it stands, its mark as
     /// the person's carry with it ([`Self::answer`]). Beyond a link
-    /// its key proved, only a sibling room's arrival of a carry its
-    /// maker told of goes so ([`Self::answer_arrival`]): the word
+    /// its key proved, only a sibling room's arrival goes so, of a
+    /// carry its maker told of or of a seat's own for a quest its
+    /// maker gave that room ([`Self::answer_arrival`]): the word
     /// that lets it is the machine's that made this one, not the
     /// room's, whichever pinned key proved the room. It is said
     /// `made` where the other end is the machine kept as having made
@@ -8419,6 +8420,19 @@ impl<S: Store> End<S> {
         let said = (self.proven || sibling, self.vouches_for_its_maker());
         tokio::spawn(async move {
             let reply = starts::answer(node, named, start, said).await;
+            // Only this end's own refusal says that nothing started
+            // ([`Self::answer_arrival`]): whatever its node answers
+            // of a start handed on, the start may have begun. So
+            // for every end and every start, whatever its hello
+            // said: the one word a node could change is one that
+            // opens so, and none in this tree does.
+            let reply = reply.map_err(|why| {
+                if crate::wire::nothing_started(&why) {
+                    format!("its node answered: {why}")
+                } else {
+                    why
+                }
+            });
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
@@ -8478,9 +8492,30 @@ impl<S: Store> End<S> {
     /// which, never started narrower,
     /// and the log says either way, naming the room that asked and,
     /// where it is let, the end whose word let it. The log's words are
-    /// this end's own but for a quest and a session, each held to an
-    /// id's letters; what this machine's node then answers of one let
-    /// goes to the room that asked.
+    /// this end's own but for a quest, a session and a cell, each held
+    /// to an id's letters; what this machine's node then answers of
+    /// one let goes to the room that asked.
+    ///
+    /// Where the room's end said it carries a seat's own arrival
+    /// (`seats` in its hello), one its maker told of no carry that
+    /// lets it is let on that maker's other word
+    /// ([`Self::let_as_a_seats_own`]), the log saying what the told
+    /// carries missed beside it, and the mark is made on that word
+    /// as on a told carry's: bounded by no hour, put back at the
+    /// room's next such ask while the word stands, and outliving it.
+    /// Each refusal here opens with
+    /// [`NOTHING_STARTED`](crate::wire::NOTHING_STARTED): this end
+    /// refuses before its node is handed anything, so this ask
+    /// started nothing and never will, which is said of no earlier
+    /// ask of the same start. An end that
+    /// said no such thing is answered word for word as before, but
+    /// for what its node answers in those very words
+    /// ([`Self::hand_on`]). The refusals of an arrival made elsewhere
+    /// hand nothing on and are worded as they were: of one asked
+    /// before both ends said what they declare, or over a link that
+    /// hands its node nothing and so declares nothing
+    /// ([`Self::asks_an_arrival`]), and of a node that can't be
+    /// reached.
     fn answer_arrival(&self, ask: u64, start: Start) {
         let (room, here) = (&self.other, &self.here);
         let let_by = if self.hears_a_proven_sibling() {
@@ -8499,7 +8534,18 @@ impl<S: Store> End<S> {
                 let mut told = self.store.told_carries();
                 told.retain(|teller, _| *teller == made);
                 let now = jiff::Timestamp::now();
-                let maker = crate::carry::told_by_its_maker(&told, &asked, here, now)?;
+                let word = match crate::carry::told_by_its_maker(&told, &asked, here, now) {
+                    Ok(maker) => format!(
+                        "on the word of {maker}, which told of its carry as the end that \
+                         made this machine"
+                    ),
+                    Err(untold) if self.said.seats => {
+                        let seats = self.let_as_a_seats_own(places, &start, &asked);
+                        let word = seats.map_err(|why| format!("{untold}, and {why}"))?;
+                        format!("{word}; {untold}")
+                    }
+                    Err(untold) => return Err(untold),
+                };
                 let (quest, session) = (asked.arrives.quest, asked.arrives.session);
                 let marked = places.take_for_a_carry(room, quest);
                 marked.map_err(|error| {
@@ -8508,10 +8554,7 @@ impl<S: Store> End<S> {
                          for a carry: {error}"
                     )
                 })?;
-                Ok(format!(
-                    "the arrival of {session} in {quest}, on the word of {maker}, which told \
-                     of its carry as the end that made this machine"
-                ))
+                Ok(format!("the arrival of {session} in {quest}, {word}"))
             })
         } else {
             Err(format!(
@@ -8526,9 +8569,67 @@ impl<S: Store> End<S> {
             }
             Err(why) => {
                 said!("carry: refused an arrival {room}, a sibling room, asked: {why}");
-                let refused = Err(format!("{here} starts no arrival for {room}: {why}"));
+                // Only to an end that reads the words: nothing was
+                // handed to this machine's node, so nothing started.
+                let opens = if self.said.seats {
+                    crate::wire::NOTHING_STARTED
+                } else {
+                    ""
+                };
+                let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
                 // The link outlives this call, so its loop is there to send it.
                 let _ = self.answering.send((ask, refused));
+            }
+        }
+    }
+
+    /// The word that lets `asked` start as the arrival of a seat that
+    /// carried itself from the room at the other end, which the end
+    /// that made this machine told of no carry for, or why none does.
+    /// It is such an arrival by what it says
+    /// ([`crate::carry::seats_own_arrival`]): ordered by a cell and
+    /// never marked the person's carry, so this machine's node starts
+    /// it as an agent's, in its agent fence or stricter. And the
+    /// machine kept as having made this one said that room was given
+    /// its quest ([`Places::sibling_given`]), the word a run for a
+    /// room beside goes by ([`Self::lets_a_run`]): its maker's, kept
+    /// on this machine's disk, and never the asking room's. That word
+    /// names so many rooms a quest and no more, so a room past that
+    /// count is refused as one given nothing. And this machine shares
+    /// the quest itself, as a sibling's read of one holds it to
+    /// ([`hyphae::reaches_beside`]): that word is kept for a quest
+    /// this machine only reaches too, holding none of it, and one a
+    /// person stopped here starts no seat either. Why the record
+    /// couldn't be read goes to the log alone.
+    fn let_as_a_seats_own(
+        &self,
+        places: &Places,
+        start: &Start,
+        asked: &crate::carry::SiblingArrival<'_>,
+    ) -> Result<String, String> {
+        let (room, here) = (&self.other, &self.here);
+        let cell = crate::carry::seats_own_arrival(start, asked)?;
+        let quest = asked.arrives.quest;
+        let ledgers = places.ledgers();
+        match places.sibling_given(room, quest) {
+            Ok(true) if ledgers.unshared(quest) || !ledgers.shares(quest) => Err(format!(
+                "{here} shares none of {quest} itself, so it starts no seat of it"
+            )),
+            Ok(true) => Ok(format!(
+                "its seat's own, which it says {cell} ordered, on the word of the machine \
+                 that made this one that {room} was given that quest"
+            )),
+            Ok(false) => Err(format!(
+                "{here} keeps no word of the machine that made it that {room} was given {quest}"
+            )),
+            Err(error) => {
+                said!(
+                    "carry: what the machine that made {here} said {room} was given can't \
+                     be read: {error}"
+                );
+                Err(format!(
+                    "{here} can't read what the machine that made it said {room} was given"
+                ))
             }
         }
     }
@@ -19931,6 +20032,7 @@ mod tests {
             senses: true,
             ways: true,
             many: true,
+            seats: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
@@ -40882,19 +40984,156 @@ mod tests {
     }
 
     /// As [`arrivals_asked_made`], tern proven to skiff as `by` says.
+    /// Tern's end says it carries no seat's own arrival, as an end
+    /// older than that word says nothing of it, so each of these is
+    /// answered as it was before the word.
     async fn arrivals_asked_proven(
         made_by: MadeBy<'_>,
         rooms: bool,
         told: &[(&str, Value)],
-        (by, worker): (Proof, bool),
+        ends: (Proof, bool),
         starts: Vec<Start>,
+    ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
+        arrivals_asked_seated(made_by, rooms, told, ends, (starts, Seats::UNSAID)).await
+    }
+
+    /// What skiff's own ledger holds of [`CARRIED`].
+    #[derive(Debug, Clone, Copy)]
+    enum Own {
+        /// Nothing: skiff only reaches the quest.
+        Reaches,
+        /// It shares the quest, as a room given it does.
+        Shares,
+        /// It shared the quest, and a person stopped that here.
+        Stopped,
+    }
+
+    /// What stands between tern and skiff of a seat's own arrival.
+    #[derive(Debug, Clone, Copy)]
+    struct Seats<'a> {
+        /// Whether tern's end says in its hello that it carries one.
+        said: bool,
+        /// The quests skiff keeps its maker's word that tern was given.
+        given: &'a [&'a str],
+        /// Whether a link stands where skiff keeps that word of tern,
+        /// so it can't be read.
+        unread: bool,
+        /// What skiff's node answers a start handed to it, where it
+        /// starts none.
+        node_fails: Option<&'a str>,
+        /// Whether a folder stands where skiff would mark
+        /// [`CARRIED`]'s handover as taken from tern, so the mark
+        /// can't be made.
+        unmarkable: bool,
+        /// What skiff holds of [`CARRIED`] itself.
+        own: Own,
+    }
+
+    impl Seats<'_> {
+        /// Tern's end says nothing of seats, and no word is kept.
+        const UNSAID: Self = Seats {
+            said: false,
+            given: &[],
+            unread: false,
+            node_fails: None,
+            unmarkable: false,
+            own: Own::Reaches,
+        };
+        /// Tern's end says it carries a seat's own arrival, and skiff
+        /// keeps its maker's word that tern was given [`CARRIED`],
+        /// which skiff shares too.
+        const GIVEN: Self = Seats {
+            said: true,
+            given: &[CARRIED],
+            own: Own::Shares,
+            ..Self::UNSAID
+        };
+    }
+
+    /// Lays in `shares` what skiff keeps of the machine that made it,
+    /// and that machine's word of what tern was given, as its own
+    /// keeping lays each.
+    fn keeps_of_its_maker(shares: &Places, made_by: MadeBy<'_>, seats: Seats<'_>) {
+        match made_by {
+            MadeBy::Kept(maker) => {
+                std::fs::create_dir_all(&shares.state).expect("its state");
+                std::fs::write(shares.state.join("made-by"), maker).expect("its maker kept");
+            }
+            MadeBy::Unread => {
+                std::fs::create_dir_all(shares.state.join("made-by")).expect("a folder");
+            }
+            MadeBy::Unkept | MadeBy::Unshared => {}
+        }
+        let terns = shares.state.join("siblings").join("tern");
+        if seats.unread {
+            std::fs::create_dir_all(shares.state.join("siblings")).expect("its record");
+            std::os::unix::fs::symlink(&shares.state, &terns).expect("a link laid");
+        }
+        for quest in seats.given {
+            std::fs::create_dir_all(terns.join(quest)).expect("the pair's folder");
+            std::fs::write(terns.join(quest).join("given"), "").expect("its mark");
+        }
+        if seats.unmarkable {
+            std::fs::create_dir_all(terns.join(CARRIED).join("carry")).expect("a folder");
+        }
+        if !matches!(seats.own, Own::Reaches) {
+            std::fs::create_dir_all(&shares.state).expect("its state");
+            (shares.ledgers().hold(CARRIED).expect("its ledger held"))
+                .keep()
+                .expect("the quest shared");
+        }
+        if matches!(seats.own, Own::Stopped) {
+            (shares.ledgers().stop(CARRIED)).expect("stopped by a person");
+        }
+    }
+
+    /// A node at `socket` that answers each start relayed to it that
+    /// it failed, in the words `why`, and refuses all else.
+    fn failing_node(
+        socket: &std::path::Path,
+        why: &str,
+    ) -> mpsc::UnboundedReceiver<crate::wire::Request> {
+        let listener = tokio::net::UnixListener::bind(socket).expect("the node listens");
+        let (heard, asks) = mpsc::unbounded_channel();
+        let why = why.to_owned();
+        tokio::spawn(async move {
+            while let Ok((stream, _)) = listener.accept().await {
+                let (reading, mut writing) = stream.into_split();
+                let Ok(Some(line)) = BufReader::new(reading).lines().next_line().await else {
+                    continue;
+                };
+                if let Ok(relayed @ crate::wire::Request::Relayed { .. }) =
+                    serde_json::from_str(&line)
+                {
+                    let _ = heard.send(relayed);
+                }
+                let reply: Reply = Err(why.clone());
+                let mut said = serde_json::to_vec(&reply).expect("a reply");
+                said.push(b'\n');
+                let _ = writing.write_all(&said).await;
+            }
+        });
+        asks
+    }
+
+    /// As [`arrivals_asked_proven`], with what stands between tern
+    /// and skiff of a seat's own arrival as `seats` says.
+    async fn arrivals_asked_seated(
+        made_by: MadeBy<'_>,
+        rooms: bool,
+        told: &[(&str, Value)],
+        (by, worker): (Proof, bool),
+        (starts, seats): (Vec<Start>, Seats<'_>),
     ) -> (Vec<Reply>, Vec<crate::wire::Request>, bool) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         std::fs::create_dir_all(&kept).expect("its folder");
         let declared = serde_json::to_vec(&declares(rooms)).expect("a declaration");
         std::fs::write(kept.join("declared.json"), declared).expect("what it declares");
-        let mut handed = relays_node(&kept.join("node.sock"));
+        let mut handed = match seats.node_fails {
+            None => relays_node(&kept.join("node.sock")),
+            Some(why) => failing_node(&kept.join("node.sock"), why),
+        };
         let skiff = Memory::default();
         for (teller, carry) in told {
             let mut carries = skiff.told_carries().remove(*teller).unwrap_or_default();
@@ -40913,16 +41152,7 @@ mod tests {
             ..steering(&kept)
         };
         let shares = places_in(&kept);
-        match made_by {
-            MadeBy::Kept(maker) => {
-                std::fs::create_dir_all(&shares.state).expect("its state");
-                std::fs::write(shares.state.join("made-by"), maker).expect("its maker kept");
-            }
-            MadeBy::Unread => {
-                std::fs::create_dir_all(shares.state.join("made-by")).expect("a folder");
-            }
-            MadeBy::Unkept | MadeBy::Unshared => {}
-        }
+        keeps_of_its_maker(&shares, made_by, seats);
         let unshared = matches!(made_by, MadeBy::Unshared);
         let marks = shares.clone();
         let (near, far) = tokio::io::duplex(1 << 16);
@@ -40950,7 +41180,11 @@ mod tests {
         });
         let (far_reading, mut far_writing) = tokio::io::split(far);
         let mut lines = BufReader::new(far_reading).lines();
-        says(&mut far_writing, &tern_opening(Some(declares(rooms)))).await;
+        let mut opening = tern_opening(Some(declares(rooms)));
+        if let Some(Frame::Hello(hello)) = opening.first_mut() {
+            hello.seats = seats.said;
+        }
+        says(&mut far_writing, &opening).await;
         heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
         let frames: Vec<Frame> = (1..)
             .zip(starts)
@@ -41270,6 +41504,486 @@ mod tests {
             vec![Err("skiff starts nothing for a worker".to_owned())]
         );
         assert!(handed.is_empty(), "and nothing is started: {handed:?}");
+    }
+
+    /// The arrival of `session`, a seat that carried itself from tern
+    /// to skiff with [`CARRIED`] by the order of the cell `by`, for
+    /// `why`: no carry of the person's, so it bears no mark of one.
+    fn seats_own(session: &str, by: &str, why: &str) -> Start {
+        let one = crate::carry::Done {
+            session: session.to_owned(),
+            started_before: None,
+        };
+        let ordered = crate::carry::Ordered {
+            by: by.to_owned(),
+            why: why.to_owned(),
+        };
+        let mut start = crate::carry::arriving(CARRIED, "tern", "skiff", &one, Some(&ordered));
+        start.once = Some("tern-0123456789abcdef".to_owned());
+        start
+    }
+
+    /// What skiff says where nothing its maker told lets an arrival
+    /// of [`CARRIED`] from tern.
+    const UNTOLD: &str = "nothing read here says the end that made skiff told of a carry of \
+                          QEST-20261124-SKIFF1 from tern to it";
+
+    /// Skiff's refusal of an arrival tern asked, for `why`, as it
+    /// words one to an end that says it carries a seat's own.
+    fn nothing_started(why: &str) -> Reply {
+        let opens = crate::wire::NOTHING_STARTED;
+        Err(format!("{opens}skiff starts no arrival for tern: {why}"))
+    }
+
+    // KP0L6A's 2028d23e, 6 December 2026: a seat that carries itself
+    // to the room beside had no end there that would start it. A room
+    // let an arrival only on a carry its maker told of, and a maker
+    // tells only of the person's.
+    #[tokio::test]
+    async fn a_seats_own_arrival_starts_where_its_maker_gave_the_asking_room_its_quest() {
+        let made = || MadeBy::Kept("kestrel");
+        // It says it may cost, which no agent's start a room asks may.
+        let asked = || {
+            let mut start = seats_own("s1", "ORCH01", "its room is full");
+            start.may_cost = true;
+            vec![start]
+        };
+        let keyed = (Proof::Key, false);
+        let started = |reply: &Reply| matches!(reply, Ok(Response::Started(started)) if started.held == "arrived");
+        // Of two rooms only one dials, so the word lets it whichever
+        // proved tern: the key its link came in by, or skiff's own
+        // dial of its line, with gates to answer or none.
+        for by in [Proof::Key, Proof::Line, Proof::GatedLine] {
+            let (answers, handed, marked) =
+                arrivals_asked_seated(made(), true, &[], (by, false), (asked(), Seats::GIVEN))
+                    .await;
+            assert!(
+                answers.len() == 1 && answers.iter().all(started),
+                "skiff's node starts it, though its maker told of no carry: {by:?} {answers:?}"
+            );
+            assert!(
+                marked,
+                "its quest's handover is marked as taken from tern, so its files cross: {by:?}"
+            );
+            // The end pins it to skiff once more as it hands it on,
+            // and takes back that it may cost.
+            let mut whole = asked().remove(0);
+            let skiff = crate::placement::Need::Machine("skiff".to_owned());
+            whole.work.needs.push(skiff);
+            whole.may_cost = false;
+            let as_handed = crate::wire::Request::Relayed {
+                from: "tern".to_owned(),
+                start: whole,
+                proven: true,
+                made: false,
+            };
+            assert_eq!(
+                handed,
+                vec![as_handed],
+                "handed on once and whole, as relayed from tern, proven, as no maker's and \
+                 as no carry of the person's: {by:?}"
+            );
+        }
+        let said = crate::lines::said();
+        let let_in = format!(
+            "carry: let tern, a sibling room, ask the arrival of s1 in QEST-20261124-SKIFF1, \
+             its seat's own, which it says ORCH01 ordered, on the word of the machine that \
+             made this one that tern was given that quest; {UNTOLD}"
+        );
+        assert!(
+            said.contains(&let_in),
+            "the log says whose word let it, and that no carry was told: {said:?}"
+        );
+        // An end that says nothing of seats is one from before this
+        // word: it parks no seat toward skiff, and is answered as
+        // it was, word for word.
+        let older = Seats {
+            said: false,
+            ..Seats::GIVEN
+        };
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &[], keyed, (asked(), older)).await;
+        assert_eq!(
+            answers,
+            vec![Err(format!("skiff starts no arrival for tern: {UNTOLD}"))],
+            "an end that never said it carries a seat's own is refused as before"
+        );
+        assert!(
+            handed.is_empty() && !marked,
+            "and nothing is started or marked for it: {handed:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_seats_own_arrival_that_says_too_little_is_refused_as_nothing_started() {
+        let made = || MadeBy::Kept("kestrel");
+        let keyed = (Proof::Key, false);
+        let most = 1024;
+        let mut marked_persons = seats_own("s1", "ORCH01", "its room is full");
+        marked_persons.carries = true;
+        let long = "y".repeat(most + 1);
+        let cases = [
+            (
+                arrival("tern", "skiff", "s1"),
+                "it names no cell that ordered it, as a seat's own arrival does",
+            ),
+            (
+                marked_persons,
+                "it is marked the person's carry, which no seat's own arrival is",
+            ),
+            (
+                seats_own("s1", "a cell", "its room is full"),
+                "the cell it says ordered it isn't a cell's address, letters and digits, 32 at \
+                 most",
+            ),
+            (
+                seats_own("s1", "person", "its room is full"),
+                "the cell it says ordered it isn't a cell's address, letters and digits, 32 at \
+                 most",
+            ),
+            (
+                seats_own("s1", "ORCH01", &long),
+                "its reason is more than 1024 bytes or holds a control or format character",
+            ),
+            (
+                seats_own("s1", "ORCH01", "its room\nis full"),
+                "its reason is more than 1024 bytes or holds a control or format character",
+            ),
+            (
+                seats_own("s1", "ORCH01", "its room \u{202e}is full"),
+                "its reason is more than 1024 bytes or holds a control or format character",
+            ),
+        ];
+        let (starts, whys): (Vec<_>, Vec<_>) = cases.into_iter().unzip();
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &[], keyed, (starts, Seats::GIVEN)).await;
+        let refused: Vec<Reply> = whys
+            .iter()
+            .map(|why| nothing_started(&format!("{UNTOLD}, and {why}")))
+            .collect();
+        assert_eq!(
+            answers, refused,
+            "each is refused naming what it misses, in the words that say nothing started"
+        );
+        assert!(
+            handed.is_empty() && !marked,
+            "none is handed to skiff's node or marked: {handed:?}"
+        );
+        // A reason of the most bytes one may have is let.
+        let full = vec![seats_own("s1", "ORCH01", &"y".repeat(most))];
+        let (answers, handed, _) =
+            arrivals_asked_seated(made(), true, &[], keyed, (full, Seats::GIVEN)).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
+            "a reason of {most} bytes is no more than that: {answers:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_seats_own_arrival_skiff_keeps_no_word_for_is_refused_as_nothing_started() {
+        let keyed = (Proof::Key, false);
+        let said = Seats {
+            given: &[],
+            ..Seats::GIVEN
+        };
+        let ungiven = format!(
+            "{UNTOLD}, and skiff keeps no word of the machine that made it that tern was \
+             given QEST-20261124-SKIFF1"
+        );
+        let unread = format!(
+            "{UNTOLD}, and skiff can't read what the machine that made it said tern was given"
+        );
+        let another = Seats {
+            given: &["QEST-20261124-OTHER1"],
+            ..said
+        };
+        // The last keeps the word where a link stands in its record's
+        // way, which a reader that followed the link would find.
+        let linked = Seats {
+            unread: true,
+            ..Seats::GIVEN
+        };
+        for (made, by, seats, why) in [
+            (MadeBy::Kept("kestrel"), keyed, said, ungiven.as_str()),
+            (MadeBy::Kept("kestrel"), keyed, another, ungiven.as_str()),
+            (
+                MadeBy::Unkept,
+                keyed,
+                Seats::GIVEN,
+                "skiff keeps no end as the one that made it",
+            ),
+            (
+                MadeBy::Kept("kestrel"),
+                (Proof::None, false),
+                Seats::GIVEN,
+                "nothing proved it is tern, neither the key this link came in by nor this \
+                 node's dial of a line of its SSH file",
+            ),
+            (MadeBy::Kept("kestrel"), keyed, linked, unread.as_str()),
+        ] {
+            let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+            let (answers, handed, marked) =
+                arrivals_asked_seated(made, true, &[], by, (asked, seats)).await;
+            assert_eq!(
+                answers,
+                vec![nothing_started(why)],
+                "refused by what skiff keeps: {seats:?}"
+            );
+            assert!(
+                handed.is_empty() && !marked,
+                "and nothing is started or marked: {handed:?}"
+            );
+        }
+        let said = crate::lines::said();
+        let cause = "carry: what the machine that made skiff said tern was given can't be \
+                     read: siblings/tern: is a link, where the record keeps a folder";
+        assert!(
+            said.iter().any(|line| line == cause),
+            "why it couldn't be read goes to the log alone: {said:?}"
+        );
+    }
+
+    // The council after this change, 7 December 2026 (000075): the
+    // word that tern was given a quest is kept on a room that only
+    // reaches the quest too, so a seat's own arrival started on a
+    // room its maker never gave the quest.
+    #[tokio::test]
+    async fn a_seats_own_arrival_of_a_quest_skiff_shares_none_of_is_refused_as_nothing_started() {
+        let keyed = (Proof::Key, false);
+        let reaches = Seats {
+            own: Own::Reaches,
+            ..Seats::GIVEN
+        };
+        let stopped = Seats {
+            own: Own::Stopped,
+            ..Seats::GIVEN
+        };
+        let why = format!(
+            "{UNTOLD}, and skiff shares none of QEST-20261124-SKIFF1 itself, so it starts \
+             no seat of it"
+        );
+        for seats in [reaches, stopped] {
+            let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+            let made = MadeBy::Kept("kestrel");
+            let (answers, handed, marked) =
+                arrivals_asked_seated(made, true, &[], keyed, (asked, seats)).await;
+            assert_eq!(
+                answers,
+                vec![nothing_started(&why)],
+                "its maker's word that tern was given the quest starts none where skiff \
+                 shares none of it: {seats:?}"
+            );
+            assert!(
+                handed.is_empty() && !marked,
+                "and nothing is started or marked: {handed:?}"
+            );
+        }
+    }
+
+    // A council on this change, 6 December 2026: a carry its maker
+    // told of that a cell's arrival missed, by its hour or by who
+    // ordered it, fell through to the word that tern was given the
+    // quest, and no test said whether it then starts or what the log
+    // keeps of what it missed.
+    #[tokio::test]
+    async fn a_seats_own_arrival_goes_by_the_given_word_whatever_a_told_carry_missed() {
+        let made = || MadeBy::Kept("kestrel");
+        let keyed = (Proof::Key, false);
+        let mut stale = told_to_skiff(jiff::SignedDuration::from_mins(61));
+        stale["by"] = json!("ORCH01");
+        stale["why"] = json!("its room is full");
+        let told = [("kestrel", stale)];
+        let asked = || vec![seats_own("s1", "ORCH01", "its room is full")];
+        let missed = "the carry of QEST-20261124-SKIFF1 from tern that kestrel told of was \
+                      ordered more than an hour before now";
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &told, keyed, (asked(), Seats::GIVEN)).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]) && handed.len() == 1,
+            "the word that tern was given the quest has no hour: {answers:?}"
+        );
+        assert!(marked, "and its handover is marked on that word");
+        let said = crate::lines::said();
+        let let_in = format!(
+            "carry: let tern, a sibling room, ask the arrival of s1 in QEST-20261124-SKIFF1, \
+             its seat's own, which it says ORCH01 ordered, on the word of the machine that \
+             made this one that tern was given that quest; {missed}"
+        );
+        assert!(
+            said.contains(&let_in),
+            "the log keeps what the told carry missed: {said:?}"
+        );
+        // Given nothing, it is refused for both.
+        let ungiven = Seats {
+            given: &[],
+            ..Seats::GIVEN
+        };
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &told, keyed, (asked(), ungiven)).await;
+        let neither = format!(
+            "{missed}, and skiff keeps no word of the machine that made it that tern was \
+             given QEST-20261124-SKIFF1"
+        );
+        assert_eq!(answers, vec![nothing_started(&neither)]);
+        assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
+        // An end from before the word is held to the hour, as it was.
+        let (answers, handed, marked) =
+            arrivals_asked_proven(made(), true, &told, keyed, asked()).await;
+        assert_eq!(
+            answers,
+            vec![Err(format!("skiff starts no arrival for tern: {missed}"))]
+        );
+        assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
+    }
+
+    // A council on this change, 6 December 2026: every older test of
+    // an arrival asks as an end that says nothing of seats, so what
+    // two rooms of this build do with the person's carry, which is
+    // what runs, was held by a count alone.
+    #[tokio::test]
+    async fn the_persons_carry_arrives_as_it_did_between_two_rooms_that_say_seats() {
+        let made = || MadeBy::Kept("kestrel");
+        let keyed = (Proof::Key, false);
+        // Tern says the word and was given nothing, as a room is that
+        // only the person's carry goes to.
+        let said = Seats {
+            given: &[],
+            ..Seats::GIVEN
+        };
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let asked = vec![arrival("tern", "skiff", "s1")];
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &told, keyed, (asked.clone(), said)).await;
+        assert!(
+            matches!(answers.as_slice(), [Ok(Response::Started(_))]),
+            "started on its maker's told word: {answers:?}"
+        );
+        assert!(marked, "its quest's handover is marked as taken from tern");
+        let mut whole = asked[0].clone();
+        let skiff = crate::placement::Need::Machine("skiff".to_owned());
+        whole.work.needs.push(skiff);
+        whole.may_cost = false;
+        assert!(whole.carries, "it bears the mark of the person's carry");
+        let as_handed = crate::wire::Request::Relayed {
+            from: "tern".to_owned(),
+            start: whole,
+            proven: true,
+            made: false,
+        };
+        assert_eq!(handed, vec![as_handed], "handed on whole, its mark with it");
+        let logged = crate::lines::said();
+        let let_in = "carry: let tern, a sibling room, ask the arrival of s1 in \
+                      QEST-20261124-SKIFF1, on the word of kestrel, which told of its carry as \
+                      the end that made this machine";
+        assert!(
+            logged.iter().any(|line| line == let_in),
+            "the log names the end whose word let it: {logged:?}"
+        );
+        // One told more than an hour before is refused for that, in
+        // the words that say nothing started, the mark unmade.
+        let told = [(
+            "kestrel",
+            told_to_skiff(jiff::SignedDuration::from_mins(61)),
+        )];
+        let (answers, handed, marked) =
+            arrivals_asked_seated(made(), true, &told, keyed, (asked, said)).await;
+        let stale = "the carry of QEST-20261124-SKIFF1 from tern that kestrel told of was \
+                     ordered more than an hour before now, and it names no cell that ordered \
+                     it, as a seat's own arrival does";
+        assert_eq!(answers, vec![nothing_started(stale)]);
+        assert!(handed.is_empty() && !marked, "nothing started: {handed:?}");
+    }
+
+    // A council on this change, 6 December 2026: the mark's own
+    // failure was never reached on the word that lets a seat's own.
+    #[tokio::test]
+    async fn a_seats_own_arrival_whose_handover_cant_be_marked_is_refused_as_nothing_started() {
+        let unmarkable = Seats {
+            unmarkable: true,
+            ..Seats::GIVEN
+        };
+        let asked = vec![seats_own("s1", "ORCH01", "its room is full")];
+        let keyed = (Proof::Key, false);
+        let (answers, handed, _) = arrivals_asked_seated(
+            MadeBy::Kept("kestrel"),
+            true,
+            &[],
+            keyed,
+            (asked, unmarkable),
+        )
+        .await;
+        let unmarked = "nothing started: skiff starts no arrival for tern: its quest's handover \
+                        can't be marked here as taken from tern for a carry: ";
+        assert!(
+            matches!(answers.as_slice(), [Err(why)] if why.starts_with(unmarked)),
+            "refused before its node is asked, saying the mark can't be made: {answers:?}"
+        );
+        assert!(handed.is_empty(), "and nothing is handed on: {handed:?}");
+    }
+
+    #[tokio::test]
+    async fn only_a_refusal_before_anything_is_handed_on_reads_as_nothing_started() {
+        let reads = crate::wire::nothing_started;
+        assert_eq!(crate::wire::NOTHING_STARTED, "nothing started: ");
+        assert!(
+            matches!(nothing_started(UNTOLD), Err(why) if reads(&why)),
+            "this end's own refusal reads as it"
+        );
+        for other in [
+            format!("skiff starts no arrival for tern: {UNTOLD}"),
+            "it started already under that name, before this node last started".to_owned(),
+            "skiff starts nothing for a worker".to_owned(),
+            "its node answered: nothing started: the name is taken".to_owned(),
+            "Nothing started: the name is taken".to_owned(),
+            "nothing started".to_owned(),
+            String::new(),
+        ] {
+            assert!(!reads(&other), "no other failure reads as it: {other:?}");
+        }
+        // Skiff's node fails a start handed to it, in those very
+        // words: the start may have begun, so they go back as its
+        // node's and read as any other failure.
+        let told = [("kestrel", told_to_skiff(jiff::SignedDuration::from_mins(5)))];
+        let made = || MadeBy::Kept("kestrel");
+        let keyed = (Proof::Key, false);
+        for (node_fails, answered) in [
+            (
+                "nothing started: the name is taken",
+                "its node answered: nothing started: the name is taken",
+            ),
+            (
+                "it started already under that name",
+                "it started already under that name",
+            ),
+        ] {
+            let seats = Seats {
+                node_fails: Some(node_fails),
+                ..Seats::GIVEN
+            };
+            let asked = vec![
+                arrival("tern", "skiff", "s1"),
+                seats_own("s2", "ORCH01", "its room is full"),
+            ];
+            let (answers, handed, _) =
+                arrivals_asked_seated(made(), true, &told, keyed, (asked, seats)).await;
+            assert_eq!(
+                answers,
+                vec![Err(answered.to_owned()), Err(answered.to_owned())],
+                "what skiff's node answers of a start handed on never reads as nothing started"
+            );
+            assert_eq!(handed.len(), 2, "each was handed to its node: {handed:?}");
+        }
+    }
+
+    #[test]
+    fn an_end_says_in_its_hello_that_it_carries_a_seats_own_arrival() {
+        let hello = realm("tern").hello();
+        assert!(hello.seats, "this build's end says it");
+        let mut said = serde_json::to_value(&hello).expect("a hello");
+        assert_eq!(said["seats"], json!(true), "under the one word");
+        said.as_object_mut().expect("a hello").remove("seats");
+        let older: Hello = serde_json::from_value(said).expect("an older end's hello");
+        assert!(!older.seats, "an end that says nothing of it carries none");
     }
 
     // A council on this change, 6 December 2026: a maker with nothing
