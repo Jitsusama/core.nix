@@ -545,6 +545,7 @@ ShellRoot {
 
     function opening() {
         expect("it opens in its collection", theLauncher.into_ === "fileChooser", theLauncher.into_);
+        unslashing();
         const way = theChooser.onTheWay(notes).map(path => `folder:${path}`).join(" ");
         expect("every folder on the way is held above the one asked for", heldPaths() === way,
             `${heldPaths()}, not ${way}`);
@@ -608,6 +609,27 @@ ShellRoot {
     // it, it keeps the hash, or every row there would read alike (VKCF3Z
     // and X0G8U9, 2026-11-08). Its plate isn't asked for here, since asking
     // one asks file-preview, whose asks the check's script counts.
+    // The slashes a path ends in name no folder, and are walked from its
+    // end, the root kept for a path of slashes alone: a run of two million
+    // inside a path, or ending it, is read at once, where a pattern tried
+    // from each slash of the run inside would outlast this check.
+    function unslashing() {
+        const starts = ["/srv/notes///", "/srv//notes", "///", "/"]
+            .map(folder => theChooser.startOf({ folder })).join(" ");
+        expect("a folder asked for starts without the slashes it ends in, the root kept",
+            starts === "/srv/notes /srv//notes / /", starts);
+        const typed = ["sub//", "/srv/notes/", "//", "/", "~/"]
+            .map(path => theChooser.resolved("/srv", path)).join(" ");
+        expect("a path typed is read without the slashes it ends in, the root kept",
+            typed === `/srv/sub /srv/notes / / ${home}`, typed);
+        const run = "/".repeat(2000000);
+        const long = [theChooser.startOf({ folder: `/srv${run}notes${run}` }),
+            theChooser.resolved("/srv", `sub${run}deep${run}`)]
+            .map(path => path.length - run.length).join(" ");
+        expect("a long run of slashes inside a path or ending it is walked once",
+            long === "9 12", long);
+    }
+
     function storeNames() {
         const whole = "bdmylmvw562fyhfd39fkn89zcw7qn66w-track.mp3";
         const path = `/nix/store/${whole}`;

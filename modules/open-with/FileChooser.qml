@@ -211,7 +211,7 @@ Provider {
     function startOf(asked) {
         const folder = String(asked.folder ?? "");
         if (folder.startsWith("/"))
-            return folder.replace(/(.)\/+$/, "$1");
+            return unslashed(folder);
         const current = String(asked.current ?? "");
         if (current.startsWith("/"))
             return parentOf(current);
@@ -221,6 +221,19 @@ Provider {
     function parentOf(path) {
         const cut = path.lastIndexOf("/");
         return cut <= 0 ? "/" : path.slice(0, cut);
+    }
+
+    // A path from the root without the slashes it may end in, which name
+    // no folder, walked from its end; the root for one of slashes alone.
+    // A pattern for them is tried from every slash of a run that doesn't
+    // end the path, so it took a time that grew with the square of the
+    // run, on the shell's thread, and the path is one a program asks with
+    // or one typed.
+    function unslashed(path) {
+        let to = path.length;
+        while (to > 1 && path.charAt(to - 1) === "/")
+            to -= 1;
+        return path.slice(0, to);
     }
 
     // Each folder from / down to this one, / left out: /home, /home/joel.
@@ -1422,7 +1435,7 @@ Provider {
     function resolved(path, typed) {
         const text = typed.startsWith("~") ? `${Files.home}${typed.slice(1)}` : typed;
         const whole = text.startsWith("/") ? text : `${path === "/" ? "" : path}/${text}`;
-        return whole.length > 1 ? whole.replace(/\/+$/, "") : whole;
+        return unslashed(whole);
     }
 
     // What a path typed so far could go on to, from the folders already
