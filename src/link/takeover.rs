@@ -62,17 +62,6 @@ pub(super) async fn claimed(store: &impl Store, machine: &str) -> io::Result<(Cl
     })
 }
 
-/// Whether a newer link with `machine` has asked for the claim a link
-/// took when `asked` was the newest ask, as far as one read says: the
-/// look [`superseded`] makes each [`LOOK_EVERY`], made the once. A
-/// read that fails, or an ask that stood unknown, says none.
-pub(super) fn asked_since(store: &impl Store, machine: &str, asked: Asked) -> bool {
-    matches!(
-        (asked, store.superseded(machine)),
-        (Asked::Stood(before), Ok(Some(now))) if before != Some(now)
-    )
-}
-
 /// `machine`'s claim, where no link holds it, with the newest ask for it
 /// read just before, so only an ask made since counts against it; this
 /// link's own ask, made before, never does.

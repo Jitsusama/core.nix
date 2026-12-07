@@ -63,12 +63,6 @@ impl Drop for Held {
     }
 }
 
-/// How many times in a row what proved a claim is asked for before
-/// it is refused as another's ([`Store::prove_claim`]): a look at it
-/// holds it for the moment it takes, and nothing else does while
-/// this link holds the claim.
-const PROOF_TRIES: usize = 64;
-
 /// A claim a store gave out, named among those it and its copies hold
 /// ([`Store::claimed_here`]) from once it is taken until just before
 /// it is let go, so no machine is named whose claim another may hold.
@@ -82,33 +76,6 @@ impl Drop for Claimed {
     fn drop(&mut self) {
         (self.among.lock().unwrap_or_else(PoisonError::into_inner)).remove(&self.machine);
     }
-}
-
-/// The file beside `machine`'s claim in `claims` that a link holds a
-/// lock on while it says a key proved its far end
-/// ([`Store::prove_claim`]), opened, and made first where `made`
-/// says so. Opened without waiting, as a claim's is, and never
-/// anything but a plain file.
-fn proof_at(claims: &Path, machine: &str, made: bool) -> io::Result<fs::File> {
-    use rustix::fs::{Mode, OFlags};
-    let name = format!("{}.proved", safe(machine)?);
-    let made = if made {
-        OFlags::CREATE
-    } else {
-        OFlags::empty()
-    };
-    let proof = fs::File::from(rustix::fs::open(
-        claims.join(&name),
-        OFlags::WRONLY | made | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
-        Mode::from_raw_mode(0o600),
-    )?);
-    if !proof.metadata()?.is_file() {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidData,
-            format!("{name} is no plain file"),
-        ));
-    }
-    Ok(proof)
 }
 
 /// How what another machine says it is ends, beside its claim.
@@ -1807,43 +1774,6 @@ impl Store for Folders {
 
     fn claimed_here(&self) -> BTreeSet<String> {
         (self.claimed.lock().unwrap_or_else(PoisonError::into_inner)).clone()
-    }
-
-    fn prove_claim(&self, machine: &str) -> io::Result<Claim> {
-        // A lock of its own beside the claim's, held for as long as
-        // the claim is: it goes with whatever holds it, a process that
-        // was killed among them, an end of a build from before it
-        // never holds it, and nothing is left to empty for the next.
-        let proof = proof_at(&self.claims, machine, true)?;
-        for _ in 0..PROOF_TRIES {
-            match rustix::fs::flock(&proof, FlockOperation::NonBlockingLockExclusive) {
-                Ok(()) => return Ok(Box::new(Held(proof))),
-                Err(rustix::io::Errno::WOULDBLOCK) => std::thread::yield_now(),
-                Err(error) => return Err(error.into()),
-            }
-        }
-        Err(io::Error::new(
-            io::ErrorKind::WouldBlock,
-            format!("another holds what says a key proved {machine}"),
-        ))
-    }
-
-    fn claim_proved(&self, machine: &str) -> io::Result<bool> {
-        let proof = match proof_at(&self.claims, machine, false) {
-            Ok(proof) => proof,
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(false),
-            Err(error) => return Err(error),
-        };
-        // Looked at by asking to share it, which only a link that
-        // holds it alone refuses; let go at once where it was given.
-        match rustix::fs::flock(&proof, FlockOperation::NonBlockingLockShared) {
-            Ok(()) => {
-                drop(Held(proof));
-                Ok(false)
-            }
-            Err(rustix::io::Errno::WOULDBLOCK) => Ok(true),
-            Err(error) => Err(error.into()),
-        }
     }
 
     fn supersede(&self, machine: &str) -> io::Result<()> {
@@ -7149,65 +7079,6 @@ mod tests {
             std::thread::yield_now();
         };
         assert!(again.is_some(), "a dropped claim is free again");
-    }
-
-    /// What proved a claim's far end is its holder's to say, just
-    /// after taking it, and is said for as long as that holder keeps
-    /// what saying it gave: beside the claim and never in it, so it
-    /// goes with whatever held it and the next link starts with
-    /// nothing said. A room rests its dial only on a link that says a
-    /// pinned key proved it, so none may be read by another's word.
-    #[test]
-    fn what_proved_a_claim_is_said_only_while_the_link_that_said_it_keeps_it() {
-        let (_dir, store) = store();
-        let proved = |machine: &str| store.claim_proved(machine).expect("read");
-        assert!(!proved("kestrel"), "a claim never taken says nothing");
-        let first = store.claim("kestrel").expect("asked");
-        assert!(first.is_some(), "the claim is granted");
-        assert!(!proved("kestrel"), "taking a claim says nothing proved it");
-        let said = store.prove_claim("kestrel").expect("kept");
-        assert!(proved("kestrel"));
-        assert!(proved("kestrel"), "and a look takes nothing from it");
-        assert_eq!(
-            (store.prove_claim("kestrel").map(|_| ())).map_err(|error| error.kind()),
-            Err(io::ErrorKind::WouldBlock),
-            "one link says so at a time"
-        );
-        let _tern = store.claim("tern").expect("asked");
-        assert!(
-            !proved("tern"),
-            "another machine's claim says nothing of it"
-        );
-        assert!(
-            store.claim("kestrel").expect("asked").is_none(),
-            "the claim is held still"
-        );
-        assert!(
-            proved("kestrel"),
-            "and a take that was refused unsaid nothing"
-        );
-        // Unsaid as its holder lets it go, though the claim is held
-        // still. The lock can outlast the drop for an instant, as above.
-        drop(said);
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while proved("kestrel") && Instant::now() < deadline {
-            std::thread::yield_now();
-        }
-        assert!(!proved("kestrel"), "what its holder let go says nothing");
-        assert!(first.is_some(), "kestrel's claim was held throughout");
-        let again = store.prove_claim("kestrel");
-        assert!(again.is_ok(), "and the next link can say what proved it");
-        assert!(proved("kestrel"));
-        // Something else in the file's place proves nothing, and says so.
-        fs::create_dir_all(store.claims.join("gull.proved")).expect("in its way");
-        assert!(
-            store.claim_proved("gull").is_err(),
-            "what can't be looked at is said"
-        );
-        assert!(
-            store.prove_claim("gull").is_err(),
-            "and nothing is said beside it"
-        );
     }
 
     #[test]
