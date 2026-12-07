@@ -5893,7 +5893,7 @@ impl Exchange {
         else {
             return false;
         };
-        if ledger.forgotten_over(key, theirs).is_some() {
+        if ledger.forgotten_over(key, theirs).is_some() || ledger.kept_unseen(key, theirs) {
             return false;
         }
         match settle(&shared, &ledger.state_of(key), theirs) {
@@ -6391,6 +6391,8 @@ impl Exchange {
         if scan.is_new || clones_changed || dropped {
             held.keep()?;
         }
+        // Said once the ledger is kept without them.
+        says_held_no_longer(id, &scan.away);
         Ok(Some(Scanned {
             ledger: Arc::new(held.ledger),
             changed: scan.changed,
@@ -6399,7 +6401,7 @@ impl Exchange {
     }
 
     /// What of quest `id` to walk at this look, of the scratch folders
-    /// `scratch` it shares: what the watch heard change
+    /// `ledger` names: what the watch heard change
     /// ([`Watch::to_look_at`]), or all of it, and that it is, where the
     /// quest holds a path passed over whose look again is due
     /// ([`Self::passes_over`]): the folders, whether its record is
@@ -6432,8 +6434,9 @@ impl Exchange {
     /// folder found gone is each link's own, while the ledger is the
     /// machine's: a clone entered by another link's look, or by a
     /// look whose walk met the folder its watch had found gone, would
-    /// be kept and said for good. Once walked the ledger keeps no
-    /// clone there, so the folder is walked for this once.
+    /// be kept and said until a walk of everything. Once walked the
+    /// ledger keeps no clone there, so the folder is walked for this
+    /// once.
     fn gone_holding_clones(&self, id: &str, ledger: &Ledger) -> BTreeSet<String> {
         let root = self.places.scratch.join(id);
         let gone = |folder: &&str| matches!(root.join(folder).try_exists(), Ok(false));
@@ -7046,6 +7049,41 @@ impl Exchange {
         self.owed.extend(wants);
     }
 
+    /// Holds no longer each file of the named scratch folder a file
+    /// of quest `id` is in, where that folder is not on the disk at
+    /// all, as a look that finds it so does ([`Ledger::scan_past`]),
+    /// keeping the ledger so and saying it. What is asked, said or
+    /// sent of a file of such a folder before that look comes then
+    /// meets a ledger that holds none of them: a file written there,
+    /// whole or beside another, makes the folder again, and each file
+    /// still held of it would be found gone at the next look and said
+    /// deleted to every machine.
+    fn holds_none_taken_away(
+        id: &str,
+        held: &mut Held,
+        (quest, shared): (&Quest, &Shared),
+    ) -> io::Result<()> {
+        let away = held.ledger.taken_away_with(quest, shared);
+        if !away.is_empty() {
+            held.keep()?;
+            says_held_no_longer(id, &away);
+        }
+        Ok(())
+    }
+
+    /// Looks at one file of quest `id` as [`Ledger::scan_one`] does,
+    /// once no file is held of a folder taken away whole that it is
+    /// in ([`Self::holds_none_taken_away`]).
+    fn looks_at(
+        &self,
+        id: &str,
+        held: &mut Held,
+        (quest, shared): (&Quest, &Shared),
+    ) -> io::Result<Sight> {
+        Self::holds_none_taken_away(id, held, (quest, shared))?;
+        held.ledger.scan_one(quest, shared, &self.machine)
+    }
+
     /// Looks at file `key` of quest `id`, which the other end holds as
     /// `theirs`, as [`Ledger::scan_one`] does, or answers none where
     /// this machine may not read it or reach it, as one under a folder
@@ -7064,6 +7102,9 @@ impl Exchange {
         if held.ledger.aside && shared.place == Place::Record {
             return Ok(Some(Sight::Same));
         }
+        // Apart from the look at the file: a ledger that can't be
+        // kept is no word that the file may not be read.
+        Self::holds_none_taken_away(id, held, (quest, shared))?;
         match held.ledger.scan_one(quest, shared, &self.machine) {
             Ok(sight) => Ok(Some(sight)),
             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => {
@@ -9261,8 +9302,23 @@ impl Exchange {
         if !is_quest(id) || !self.places.ledgers().shares(id) {
             return Ok(());
         }
-        let held = self.places.ledgers().hold(id)?;
+        let mut held = self.places.ledgers().hold(id)?;
         let quest = self.quest(id, &held.ledger);
+        // A clone made in a named folder taken away whole makes the
+        // folder again, so what the ledger held of that folder is let
+        // go first ([`Self::holds_none_taken_away`]).
+        let mut away = Vec::new();
+        for path in clones.keys().filter(|path| quest.holds_clone(path)) {
+            let shared = Shared {
+                place: Place::Scratch,
+                path: path.clone(),
+            };
+            away.extend(held.ledger.taken_away_with(&quest, &shared));
+        }
+        if !away.is_empty() {
+            held.keep()?;
+            says_held_no_longer(id, &away);
+        }
         drop(held);
         for (path, clone) in clones {
             let shared = Shared {
@@ -9443,6 +9499,11 @@ impl Exchange {
                 }
                 continue;
             }
+            // Nor is one that hasn't seen what this machine held of a
+            // file before its folder was taken away, live or deleted.
+            if held.ledger.kept_unseen(&key, &theirs) {
+                continue;
+            }
             let ours = held.ledger.state_of(&key);
             match settle(&shared, &ours, &theirs) {
                 Settled::Keep if ours.hash.is_none() && theirs.hash.is_none() => {
@@ -9468,10 +9529,9 @@ impl Exchange {
                     // from a record waiting to move aside, which isn't the
                     // shared one, nothing is deleted.
                     if !(held.ledger.aside && shared.place == Place::Record) {
-                        // Counted by the disk, as the removal answers:
-                        // the ledger still holds each file of a scratch
-                        // folder taken away whole, and no word takes
-                        // those away.
+                        // Counted by the disk, as the removal answers,
+                        // and never by what the ledger held: no word
+                        // takes away a file the disk doesn't hold.
                         let root = self.places.state.join("before-share");
                         let keeps = (self.keeps(id, &key), root.as_path(), self.mover.as_ref());
                         let of = ((id, key.as_str()), (quest, &shared));
@@ -9891,7 +9951,7 @@ impl Exchange {
             self.refuse_whole(id, key, ("holds", len));
             return Ok(Vec::new());
         }
-        let first = held.ledger.scan_one(&quest, &shared, &self.machine)?;
+        let first = self.looks_at(id, &mut held, (&quest, &shared))?;
         let mut body = body_at(&quest, &shared, at)?;
         // Hashed again as it starts to cross, where a whole body read off
         // its hash or one crossing in pieces begins, so what is sent holds
@@ -9970,7 +10030,10 @@ impl Exchange {
             self.unsay(id, key);
         }
         let Some(entry) = held.ledger.files.get(key) else {
-            return Ok(Vec::new());
+            // One held no longer since its folder was taken away whole
+            // is answered as it was while it was held, with no body, so
+            // its ask gives its turn up at once and waits out no time.
+            return Ok(no_body_of(id, key, held.ledger.away.get(key)));
         };
         // One past the most only as it was read is no more sent whole
         // than one found so on disk: one that grew between the look at
@@ -10347,9 +10410,10 @@ impl Exchange {
 
     /// Takes the other end's answer that it has no body of file `key`
     /// of quest `id` under `hash`, the hash it says of it, as an end
-    /// answers whose ledger holds the file and whose disk doesn't: one
-    /// of a scratch folder taken away whole is held so for good, since
-    /// that is no word on another machine's copy. Asking at once can't
+    /// answers whose ledger holds the file, or last held it, and whose
+    /// disk doesn't: one of a scratch folder taken away whole is
+    /// answered so for good, since that is no word on another
+    /// machine's copy. Asking at once can't
     /// mend it, so it is asked no more under that hash on this link,
     /// even from a `Holds` naming it, for [`NO_BODY_UNASKED`]: then it
     /// is asked once more, since that end may hold it again under the
@@ -10634,7 +10698,7 @@ impl Exchange {
                 return Ok(Vec::new());
             }
         }
-        let sight = held.ledger.scan_one(&quest, &shared, &self.machine)?;
+        let sight = self.looks_at(id, &mut held, (&quest, &shared))?;
         if sight == Sight::Changed {
             self.unsay(id, key);
         }
@@ -10977,8 +11041,10 @@ impl Exchange {
         theirs: &State,
         (ledger, key): (&Ledger, &str),
     ) -> Settled {
-        // A copy as old as a deletion forgotten here is never taken.
-        if ledger.forgotten_over(key, theirs).is_some() {
+        // A copy as old as a deletion forgotten here is never taken,
+        // nor one that hasn't seen what was held of a file before its
+        // folder was taken away.
+        if ledger.forgotten_over(key, theirs).is_some() || ledger.kept_unseen(key, theirs) {
             return Settled::Keep;
         }
         // A worker beside this one is the one writer of its folder of
@@ -11811,6 +11877,54 @@ fn scans_for(ledger: &Ledger, found: &BTreeMap<String, Option<Clone>>, folder: &
             .any(|(_, entry)| entry.hash.is_some())
     };
     !found.contains_key(folder) || held()
+}
+
+/// The named scratch folders the files `keys` are in, each as its key
+/// and once, for a line in the log.
+fn folders_of(keys: &[String]) -> String {
+    let named = |key: &String| {
+        let path = key.strip_prefix("scratch/")?;
+        let folder = path.split('/').next()?;
+        Some(format!(
+            "scratch/{}",
+            crate::declared::controls_escaped(folder)
+        ))
+    };
+    let folders: BTreeSet<String> = keys.iter().filter_map(named).collect();
+    folders.into_iter().collect::<Vec<_>>().join(", ")
+}
+
+/// Says in the log that the files keyed `away` of quest `id` are held
+/// here no longer, the named scratch folder each was in having been
+/// taken away whole: how many they are and their folders, which is
+/// what a person counts a removal by. Nothing is said of none.
+fn says_held_no_longer(id: &str, away: &[String]) {
+    let (files, are) = match away.len() {
+        0 => return,
+        1 => ("file", "is"),
+        _ => ("files", "are"),
+    };
+    said!(
+        "{} {files} of {id} under {} {are} held here no longer: each shared scratch folder \
+         was taken away whole from this machine, so none is said deleted, and each comes \
+         back as a machine that holds it as it was held here, or newer, next says so",
+        away.len(),
+        folders_of(away),
+    );
+}
+
+/// The answer to an ask for file `key` of quest `id` that this end
+/// holds no longer and last held at `state`: the file under that hash
+/// with no body, or nothing where it held none.
+fn no_body_of(id: &str, key: &str, state: Option<&State>) -> Vec<Say> {
+    let said = |state: &State| Say::File {
+        quest: id.to_owned(),
+        file: key.to_owned(),
+        state: state.clone(),
+        body: None,
+        mode: None,
+    };
+    state.map(said).into_iter().collect()
 }
 
 /// The clones `ledger` holds once those `found` in the scratch folders
@@ -17470,7 +17584,13 @@ mod tests {
             "a scratch file deleted at skiff's word is said, with its folder"
         );
 
-        // By hand: counted by what the ledger holds, this leg fails.
+        // What skiff would send of one it deleted, made of what kestrel
+        // holds of the file while its folder stands.
+        let gone = sent_deleted(&kestrel, "scratch/notes/oldest.md");
+        // Its folder taken away whole, kestrel holds no file of it
+        // once it looks or hears of one: neither deletion below is
+        // of a file it holds, none goes from its disk at skiff's
+        // word, and none is said.
         fs::remove_dir_all(scratch_of(&kestrel, "notes")).expect("taken away");
         let before = crate::lines::said().len();
         fs::remove_file(scratch_of(&skiff, "notes/older.md")).expect("removed");
@@ -17488,9 +17608,6 @@ mod tests {
              word and none is said: {:?}",
             deletions_said(before)
         );
-        // By hand: with a file sent as deleted counted by what the
-        // ledger holds, this leg fails.
-        let gone = sent_deleted(&kestrel, "scratch/notes/oldest.md");
         far.hear(gone).expect("kestrel hears");
         far.look().expect("kestrel looks");
         let ledger = kestrel.places.ledgers().read(QUEST).expect("its ledger");
@@ -17526,11 +17643,16 @@ mod tests {
         // Skiff says each under its hash, is asked for each in its
         // turn, more than are asked at once, and sends each with no
         // body: none is taken, and they are said together, once none
-        // came between two looks.
+        // came between two looks. A look of skiff's that finds the
+        // folder gone says them no longer, so its saying is stood in
+        // for by hand, as an end's whose look has yet to; what it
+        // answers each ask with is its own.
         let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
         far.living_there(the_quest());
         let before = crate::lines::said().len();
         talk(&mut near, &mut far);
+        let asks = far.hear(holds_of_it(held.clone())).expect("heard");
+        asked_and_answered(&mut near, &mut far, asks);
         far.look().expect("kestrel looks");
         let said = said_since(before);
         assert_eq!(
@@ -17623,7 +17745,10 @@ mod tests {
         assert_eq!(taken_away_asked(&one), 1, "and asked all the same: {one:?}");
         asked_and_answered(&mut near, &mut far, one);
         let before = crate::lines::said().len();
-        talk(&mut near, &mut far);
+        // Skiff's look says them no longer, so its saying is stood in
+        // for by hand here too, and its answers are its own.
+        let rest = far.hear(holds_of_it(held.clone()));
+        asked_and_answered(&mut near, &mut far, rest.expect("kestrel hears the rest"));
         let said = said_since(before);
         assert_eq!(
             times(&said, "with no body"),
@@ -25133,6 +25258,265 @@ mod tests {
         );
     }
 
+    // A named folder taken away whole and made again, as one built
+    // afresh is: a file written in it again is a change made here, and
+    // newer than the copy another machine kept of what it was.
+    #[test]
+    fn a_file_written_again_in_a_folder_made_again_is_newer_than_the_copies_kept() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        put_in_scratch(&skiff, "notes/plan.md", "a plan\n");
+        put_in_scratch(&skiff, "notes/kept.md", "kept\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        // Written once more, so kestrel's copy has seen two changes.
+        put_in_scratch(&skiff, "notes/kept.md", "kept on\n");
+        talk(&mut near, &mut far);
+        let theirs = || fs::read_to_string(scratch_of(&kestrel, "notes/kept.md")).ok();
+        assert_eq!(theirs().as_deref(), Some("kept on\n"), "the notes cross");
+
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        talk(&mut near, &mut far);
+        put_in_scratch(&skiff, "notes/kept.md", "kept, and written again\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            theirs().as_deref(),
+            Some("kept, and written again\n"),
+            "what skiff wrote again reaches kestrel, over the copy it kept"
+        );
+        let ours = fs::read_to_string(scratch_of(&skiff, "notes/kept.md")).ok();
+        assert_eq!(
+            ours.as_deref(),
+            Some("kept, and written again\n"),
+            "and stands on skiff"
+        );
+    }
+
+    // A copy older than the one a machine holds of a file is never
+    // taken, and so of a file whose named folder was taken away
+    // whole: the machine that lost the folder had seen more of the
+    // file than the copy offered it.
+    #[test]
+    fn a_copy_older_than_one_held_before_its_folder_went_is_not_taken() {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        put_in_scratch(&skiff, "notes/kept.md", "kept\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        // What kestrel sends of the file as it first held it.
+        let stale = sent(&mut far, "scratch/notes/kept.md");
+        assert!(
+            matches!(stale.as_slice(), [Say::File { body: Some(_), .. }]),
+            "kestrel sends the copy it holds: {stale:?}"
+        );
+        // Skiff writes it again, which kestrel isn't told, and then
+        // its folder goes whole.
+        put_in_scratch(&skiff, "notes/kept.md", "kept on\n");
+        near.watch.hear_anything();
+        near.look().expect("skiff looks");
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        near.watch.hear_anything();
+        near.look().expect("skiff looks again");
+        for say in stale {
+            near.hear(say).expect("skiff hears");
+        }
+        assert!(
+            !scratch_of(&skiff, "notes/kept.md").exists(),
+            "the older copy is not taken"
+        );
+    }
+
+    /// Skiff and kestrel sharing the quest, its notes named, written
+    /// on skiff and held on both, each end having said the quest once,
+    /// and their two ends of a link.
+    fn notes_held_on_both() -> (Machine, Machine, Exchange, Exchange) {
+        let skiff = Machine::new("skiff");
+        let kestrel = Machine::new("kestrel");
+        skiff.write("README.md", "# Shared\n");
+        put_in_scratch(&skiff, "notes/plan.md", "a plan\n");
+        put_in_scratch(&skiff, "notes/kept.md", "kept\n");
+        share(&skiff, QUEST);
+        skiff.places.name_scratch(QUEST, "notes").expect("named");
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&kestrel, "kept.md").as_deref(),
+            Some("kept\n"),
+            "the notes cross"
+        );
+        (skiff, kestrel, near, far)
+    }
+
+    /// What `machine` holds on its disk of the quest's note `name`.
+    fn note_of(machine: &Machine, name: &str) -> Option<String> {
+        fs::read_to_string(scratch_of(machine, &format!("notes/{name}"))).ok()
+    }
+
+    // 7 December 2026: a named folder taken away whole is no word on
+    // another machine's copy, and must stay none once the folder is
+    // there again. The ledger kept each file of it as held, so the
+    // first file to come back made the folder one whose files may be
+    // found gone, and every other file of it was said deleted and went
+    // from the machines that still held it.
+    #[test]
+    fn a_folder_taken_away_whole_and_come_back_says_no_file_of_it_gone() {
+        let (skiff, kestrel, mut near, mut far) = notes_held_on_both();
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&kestrel, "kept.md").as_deref(),
+            Some("kept\n"),
+            "a folder taken away whole is no word on kestrel's copy"
+        );
+        let said = said_holding("taken away whole");
+        assert_eq!(
+            said.len(),
+            1,
+            "what is held here no longer is said once: {said:?}"
+        );
+        assert!(
+            said[0].contains("2 files of") && said[0].contains("under scratch/notes are held"),
+            "by how many they are and their folder: {said:?}"
+        );
+        assert_eq!(
+            note_of(&skiff, "kept.md"),
+            None,
+            "and nothing brings one back on a link that stands"
+        );
+
+        // Kestrel writes one of its files again, which crosses, so the
+        // folder is there on skiff again.
+        put_in_scratch(&kestrel, "notes/plan.md", "a plan, gone on with\n");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&skiff, "plan.md").as_deref(),
+            Some("a plan, gone on with\n"),
+            "the file written since comes to skiff"
+        );
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&kestrel, "kept.md").as_deref(),
+            Some("kept\n"),
+            "and no file of the folder is said gone for its coming back"
+        );
+
+        // A link made again says the quest anew, and what kestrel
+        // holds of it comes back to skiff.
+        drop((near, far));
+        let (mut near, mut far) = (skiff.exchange(&kestrel), kestrel.exchange(&skiff));
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&skiff, "kept.md").as_deref(),
+            Some("kept\n"),
+            "held no longer, it comes back as kestrel next says it holds it"
+        );
+    }
+
+    // The look that would find the folder gone may come second: a
+    // file of it said meanwhile is asked for, sent and written, and
+    // makes the folder again holding that file alone.
+    #[test]
+    fn a_file_landing_in_a_folder_taken_away_says_no_other_file_of_it_gone() {
+        let (skiff, kestrel, mut near, mut far) = notes_held_on_both();
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        put_in_scratch(&kestrel, "notes/plan.md", "a plan, gone on with\n");
+        // Kestrel's look says it, and skiff asks for it and takes it,
+        // before any look of skiff's.
+        far.watch.hear_anything();
+        let mut to_near = far.look().expect("kestrel looks");
+        for _ in 0..10 {
+            let mut to_far = Vec::new();
+            for say in to_near.drain(..) {
+                to_far.extend(near.hear(say).expect("skiff hears"));
+            }
+            for say in to_far {
+                to_near.extend(far.hear(say).expect("kestrel hears"));
+            }
+        }
+        assert_eq!(
+            note_of(&skiff, "plan.md").as_deref(),
+            Some("a plan, gone on with\n"),
+            "the file lands, and the folder is there again"
+        );
+        let said = said_holding("taken away whole");
+        assert_eq!(
+            said.len(),
+            1,
+            "what is held no longer is said once: {said:?}"
+        );
+        assert!(
+            said[0].contains("2 files of") && said[0].contains("under scratch/notes are held"),
+            "as skiff hears of the one, by both and their folder: {said:?}"
+        );
+
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&kestrel, "kept.md").as_deref(),
+            Some("kept\n"),
+            "and skiff's look, come after, says no file of the folder gone"
+        );
+    }
+
+    // An ask may come before the look that would find the folder
+    // gone: it is answered with no body, and by then the ledger, as
+    // kept, holds no file of the folder.
+    #[test]
+    fn a_file_asked_of_a_folder_taken_away_is_held_no_longer_as_it_is_answered() {
+        let (skiff, _kestrel, mut near, _far) = notes_held_on_both();
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        let answer = sent(&mut near, "scratch/notes/plan.md");
+        assert!(
+            matches!(
+                answer.as_slice(),
+                [Say::File { body: None, state, .. }] if state.hash.is_some()
+            ),
+            "it is answered under its hash with no body: {answer:?}"
+        );
+        let ledger = skiff.places.ledgers().read(QUEST).expect("its ledger");
+        let held = |key: &str| {
+            let entry = ledger.files.get(key);
+            entry.is_some_and(|entry| entry.hash.is_some())
+        };
+        assert!(
+            !held("scratch/notes/plan.md") && !held("scratch/notes/kept.md"),
+            "and the ledger kept holds no file of the folder"
+        );
+        let said = said_holding("taken away whole");
+        assert_eq!(said.len(), 1, "which is said once: {said:?}");
+    }
+
+    // A file sent may come before that look too, unasked: it is
+    // written, and makes the folder again holding that file alone.
+    #[test]
+    fn a_file_sent_into_a_folder_taken_away_says_no_other_file_of_it_gone() {
+        let (skiff, kestrel, mut near, mut far) = notes_held_on_both();
+        fs::remove_dir_all(scratch_of(&skiff, "notes")).expect("taken away");
+        put_in_scratch(&kestrel, "notes/plan.md", "a plan, gone on with\n");
+        for say in sent(&mut far, "scratch/notes/plan.md") {
+            near.hear(say).expect("skiff hears");
+        }
+        assert_eq!(
+            note_of(&skiff, "plan.md").as_deref(),
+            Some("a plan, gone on with\n"),
+            "the file lands, and the folder is there again"
+        );
+        talk(&mut near, &mut far);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            note_of(&kestrel, "kept.md").as_deref(),
+            Some("kept\n"),
+            "and skiff's look, come after, says no file of the folder gone"
+        );
+    }
+
     #[test]
     fn a_clone_crosses_as_its_remote_and_is_made_where_it_is_lacking() {
         let skiff = Machine::new("skiff");
@@ -25271,9 +25655,10 @@ mod tests {
         );
     }
 
-    // A folder that is a clone is in every look's walk. A plain folder
-    // named beside it, one holding a clone below its top too, is
-    // scanned all the same once it is heard to change.
+    // A folder that was a clone as a look came to watch it is
+    // unwatched, and so in each look's walk. A plain folder named
+    // beside it, one holding a clone below its top too, is scanned
+    // all the same once it is heard to change.
     #[test]
     fn a_folder_named_beside_a_clone_folder_has_what_changes_in_it_said() {
         let kestrel = Machine::new("kestrel");
@@ -25316,12 +25701,52 @@ mod tests {
         );
     }
 
-    // 7 December 2026: a named folder that is itself a git clone is
-    // never watched, so each look walks it, and the walk had the look
-    // hold the quest's ledger, copy it whole and walk the record, once
-    // a second for as long as the link stood. Such a folder holds no
-    // file that crosses, only the clone, which the look reads without
-    // the ledger: it is held only once the clone is other than kept.
+    // A folder found a clone is scanned for while the ledger holds a
+    // file under it that is not yet entered gone, and no longer once
+    // each is: an entry kept as gone costs no scan.
+    #[test]
+    fn a_clone_folder_whose_old_files_are_entered_gone_costs_no_scan() {
+        let kestrel = Machine::new("kestrel");
+        let skiff = Machine::new("skiff");
+        let crash = kestrel.places.scratch.join(QUEST);
+        let origin = "[remote \"origin\"]\n\turl = git@nowhere.invalid:crash.git\n";
+        kestrel.write("README.md", "# Shared\n");
+        put(&crash, "crash/.git/config", origin);
+        put(&crash, "crash/.git/HEAD", "ref: refs/heads/main\n");
+        share(&kestrel, QUEST);
+        kestrel.places.name_scratch(QUEST, "crash").expect("named");
+        let mut held = kestrel.places.ledgers().hold(QUEST).expect("held");
+        let gone = Entry {
+            hash: None,
+            version: Version::default().changed_on("kestrel"),
+            seen: None,
+        };
+        held.ledger.enter("scratch/crash/old.md".to_owned(), gone);
+        held.keep().expect("kept");
+        drop(held);
+        let mut near = kestrel.exchange(&skiff);
+        near.look().expect("looks");
+        near.look().expect("looks");
+
+        let copied = super::super::ledger::copied_here;
+        let before = copied();
+        for _ in 0..3 {
+            near.look().expect("looks");
+        }
+        assert_eq!(
+            copied(),
+            before,
+            "a file entered gone under a clone folder has no look hold the ledger"
+        );
+    }
+
+    // 7 December 2026: a named folder that is a git clone as a look
+    // comes to watch it is left unwatched, so each look walks it, and
+    // the walk had the look hold the quest's ledger, copy it whole and
+    // walk the record, once a second for as long as the link stood.
+    // The look reads the clone without the ledger, which is held only
+    // once the clone is other than kept, or while the ledger holds a
+    // file under the folder that is not yet entered gone.
     #[test]
     fn a_look_of_a_quest_sharing_a_folder_that_is_a_clone_copies_no_ledger() {
         let kestrel = Machine::new("kestrel");
@@ -25366,8 +25791,9 @@ mod tests {
     // A link owes a folder not there one walk, kept by the link, and
     // the ledger is the machine's: a clone another link entered while
     // the folder was there, gone before this link saw it there, was
-    // kept and said for good. Whatever a link's watch holds, a clone
-    // kept under a folder not on the disk has that folder walked.
+    // kept and said until a walk of everything. Whatever a link's
+    // watch holds, a clone kept under a folder not on the disk has
+    // that folder walked.
     #[test]
     fn a_clone_another_link_entered_under_a_folder_since_gone_is_forgotten() {
         let (kestrel, skiff, tern) = (
