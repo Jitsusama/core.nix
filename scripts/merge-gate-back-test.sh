@@ -441,6 +441,8 @@ expect refuses "${relapse_tip}" "${owed}, ${relapse:0:12}" \
 expect refuses "${relapse_tip}" \
   "${relapse:0:12} says it takes back ${healed:0:12}, ${other} ${hurt:0:12}" \
   "and is told where main last came to what it went back from"
+expect refuses "${relapse_tip}" "${other} ${hurt:0:12}, and what main went back from" \
+  "and of no commit that took it back, main having come again to what it held"
 # A taking back is asked no tests, so the folder it leaves counts by
 # what it went back to: a second in a row rests on the tests kept
 # before the first, main not having gone back from that between.
@@ -758,6 +760,46 @@ expect refuses "${still_tip}" \
   "${still:0:12} says it takes back ${swayed:0:12}, ${other} ${plinthed:0:12}" \
   "a taking back that names a tag, though it undid the tag's commit alone, counts"
 git tag -d fade > /dev/null
+# A taking back spared for a commit of the head's own still counts
+# where its words name a commit main held as well.
+git checkout -q -B head "${plinthed}"
+echo "a skip" >> src/share/ledger.rs
+git add src/share/ledger.rs
+skip=$(commit "a skip")
+git revert --no-commit "${skip}" > /dev/null
+git commit -q -m "Take a skip back" -m "This reverts commit ${skip}." \
+  -m "This reverts commit ${plinth}."
+echo "and what was meant" >> src/share/exchange.rs
+git add src/share/exchange.rs
+hop=$(commit "what was meant, after a skip")
+tests_kept "${hop}"
+hopped=$(lands "${plinthed}" "${hop}")
+halt=$(taken_back "${hopped}" "${hopped}")
+halt_tip=$(laid "${hopped}" "${halt}")
+pass "${halt_tip}"
+expect refuses "${halt_tip}" \
+  "${halt:0:12} says it takes back ${hopped:0:12}, ${other} ${plinthed:0:12}" \
+  "a taking back that names its head's own commit and one main held counts"
+# What a taking back undid is held against what its commit did, not
+# against what the folder held: a slip taken back after the head
+# changed the folder elsewhere is spared as one taken back at once.
+git checkout -q -B head "${plinthed}"
+echo "a skid" >> src/share/ledger.rs
+git add src/share/ledger.rs
+git commit -q -m "a skid"
+skid=$(git rev-parse HEAD)
+echo "and what was meant" >> src/share/exchange.rs
+git add src/share/exchange.rs
+git commit -q -m "what was meant, before a skid is taken back"
+git revert --no-edit "${skid}" > /dev/null
+grip=$(git rev-parse HEAD)
+gripped=$(lands "${plinthed}" "${grip}")
+firm=$(taken_back "${gripped}" "${gripped}")
+firm_tip=$(laid "${gripped}" "${firm}")
+pass "${firm_tip}"
+expect merges "${firm_tip}" \
+  "${came} ${plinthed:0:12}, ${kept_at} ${plinth:0:12}, ${unleft} ${first:0:12}" \
+  "a slip taken back after the head changed the folder elsewhere is spared"
 # The taking back may lie under a later commit of the head that
 # brought it, and name a commit main holds only under a merge.
 git checkout -q -B head "${both}"
