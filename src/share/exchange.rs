@@ -19097,6 +19097,91 @@ mod tests {
         assert_eq!(all[before..].len(), 1, "and nothing else is said of them");
     }
 
+    /// An id shaped as a quest's that skiff knows nothing of, the
+    /// `at`th a worker made up.
+    fn made_up(at: usize) -> String {
+        format!("QEST-20261013-{at:06}")
+    }
+
+    // Council 000098 on the mend: the most counted every quest alike,
+    // so a worker could spend it on ids of its own making first, after
+    // which a file it pushed at a quest it was really given to read,
+    // the one refusal worth reading, went unsaid.
+    #[test]
+    fn a_push_at_a_quest_given_to_read_is_said_past_the_most() {
+        let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        for at in 0..=MOST_NAMED {
+            pushed(&mut near, &made_up(at));
+        }
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 1, "the most is spent on made-up ids: {full:?}");
+        named_shared(&mut near, &[QUEST]);
+        for _ in 0..2 {
+            pushed(&mut near, QUEST);
+        }
+        let sent = said_since(before, &format!("sent a file of {QUEST}"));
+        assert_eq!(sent.len(), 1, "the push at a quest given is said: {sent:?}");
+        let named = said_since(before, &format!("spoke of {QUEST}"));
+        assert_eq!(named.len(), 1, "as its naming is, each once: {named:?}");
+    }
+
+    // Council 000098: one flag stood for every id shaped as no quest's,
+    // so a harmless naming spent the line and a file pushed at another
+    // such id later went unsaid: the fault the mend closed for a quest.
+    #[test]
+    fn an_unshaped_id_is_said_once_for_each_way_it_is_spoken_of() {
+        let (_skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        named_shared(&mut near, &["a"]);
+        pushed(&mut near, "../given/tern");
+        pushed(&mut near, "b");
+        named_shared(&mut near, &["c"]);
+        let unshaped = said_since(before, "shaped as no quest's id");
+        assert_eq!(unshaped.len(), 2, "once for each way: {unshaped:?}");
+        assert!(
+            unshaped[0].contains("spoke of 1 letters") && unshaped[0].contains("opening a,"),
+            "the naming first: {unshaped:?}"
+        );
+        assert!(
+            unshaped[1].contains("sent a file of 13 letters")
+                && unshaped[1].contains("opening ../given/tern,"),
+            "then the file pushed, said as pushed: {unshaped:?}"
+        );
+        assert!(near.untaken.said.is_empty(), "and none of them is kept");
+    }
+
+    // Council 000098: the line that no more are said stood for the
+    // link, though a quest taken frees its place: the next was said
+    // against the line's own words, and the most reached again went
+    // unsaid.
+    #[test]
+    fn the_most_reached_again_after_a_place_was_freed_is_said_again() {
+        let (skiff, mut near) = read_by_tern(&[("note.md", 6)]);
+        let before = crate::lines::said().len();
+        for at in 0..=MOST_NAMED {
+            pushed(&mut near, &made_up(at));
+        }
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 1, "the most is reached: {full:?}");
+        // One of them is given to the worker to write, so it is taken.
+        shared(&skiff, &made_up(0), "# Taken\n");
+        skiff
+            .places
+            .give_to_write("tern", &made_up(0))
+            .expect("given to write");
+        pushed(&mut near, &made_up(0));
+        let (next, last) = (made_up(MOST_NAMED + 1), made_up(MOST_NAMED + 2));
+        pushed(&mut near, &next);
+        pushed(&mut near, &last);
+        let filled = said_since(before, &next);
+        assert_eq!(filled.len(), 1, "the place freed is filled: {filled:?}");
+        assert!(said_since(before, &last).is_empty(), "and no more");
+        let full = said_since(before, "so no more are said");
+        assert_eq!(full.len(), 2, "which is said again: {full:?}");
+        assert_eq!(near.untaken.said.len(), MOST_NAMED, "the most are kept");
+    }
+
     /// The key of the file `name` of [`QUEST`]'s handover that skiff
     /// left there.
     fn handed(name: &str) -> String {
