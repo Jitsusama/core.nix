@@ -1,5 +1,5 @@
-//! A build of mycelium is taken only where the one key the node was
-//! given signed it: a key nix trusts for what a build needs, a public
+//! A build of mycelium is taken only where a key the node was given
+//! signed it: a key nix trusts for what a build needs, a public
 //! cache's among them, signs no build the node would run as itself.
 
 use super::*;
@@ -50,7 +50,7 @@ async fn a_build_signed_by_another_key_nix_trusts_isnt_taken_as_mycelium() {
 #[tokio::test]
 async fn a_node_given_no_key_takes_no_mycelium() {
     let mut tern = stood();
-    tern.given.key = None;
+    tern.given.keys = Vec::new();
     let path = tern.build("kkk-mycelium", true);
     assert_eq!(
         here(&tern.given, &mycelium_at(&path)).await,

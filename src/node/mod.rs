@@ -21139,7 +21139,7 @@ mod tests {
             links: beside("links"),
             kept: beside("taken.json"),
             runs: beside("mycelium"),
-            key: Some("house-1:a2V5".to_owned()),
+            keys: vec!["house-1:a2V5".to_owned()],
             realm: Some("work".to_owned()),
             linked: Arc::new(|_| false),
             own: None,
