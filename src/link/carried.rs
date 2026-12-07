@@ -317,6 +317,9 @@ pub enum Newer {
     Stood,
     /// A mark to lay or lift that keeps a machine on its build.
     Stays,
+    /// That an ask of how a machine's take went is sent on only to
+    /// an end something held to its name before it said one.
+    Held,
 }
 
 /// What a link said it carries as it connected. A link runs apart from
@@ -357,12 +360,22 @@ impl Carries {
             | Carried::End { .. }
             | Carried::Lend(_) => return Ok(carried),
         };
-        if self.0.contains(&kind) {
-            return Ok(carried);
+        if !self.0.contains(&kind) {
+            return Err(format!(
+                "{machine}'s link here is too old to carry {unread}"
+            ));
         }
-        Err(format!(
-            "{machine}'s link here is too old to carry {unread}"
-        ))
+        // A link reads this ask from the day it carried one, and sent
+        // it on to any end until it held it to one something held to
+        // its name. It runs apart from its node, so one from before
+        // that hold stays up as its node takes a newer build, and is
+        // asked nothing (council 000164, F23).
+        if matches!(carried.0, Carried::Stood) && !self.0.contains(&Newer::Held) {
+            return Err(format!(
+                "{machine}'s link here is too old to be asked how a take went"
+            ));
+        }
+        Ok(carried)
     }
 }
 
@@ -827,6 +840,7 @@ async fn carry(
         takes: true,
         stood: true,
         stays: true,
+        held: true,
     };
     write(&mut writing, &carry).await?;
     let first = tokio::time::timeout(ANSWERED_WITHIN, lines.next_line())
@@ -1225,6 +1239,14 @@ mod tests {
             (&json!("tern"), &json!(true)),
             "the link says it carries a take for tern: {first}"
         );
+        // Council 000164 (F23): and that its end asks how a take went
+        // only of an end something held to its name, which a link
+        // must say to be handed that ask at all.
+        assert_eq!(
+            said["Carry"]["held"],
+            json!(true),
+            "the link says its end holds that ask: {first}"
+        );
         write(&mut writing, &Reply::Ok(Response::Carrying))
             .await
             .expect("the node answers");
@@ -1464,6 +1486,7 @@ mod tests {
             takes: true,
             stood: true,
             stays: true,
+            held: true,
         })
         .expect("a carry is said")
         .replace(",\"reopens\":true", "");
@@ -2022,6 +2045,7 @@ mod tests {
             takes: true,
             stood: true,
             stays: true,
+            held: true,
         })
         .expect("a carry is said");
         assert!(
@@ -2500,6 +2524,7 @@ mod tests {
             takes: true,
             stood: true,
             stays: true,
+            held: true,
         })
         .expect("a carry is said");
         assert!(

@@ -438,6 +438,12 @@ pub enum Request {
         /// that can't read; a link that doesn't say is handed none.
         #[serde(default)]
         stays: bool,
+        /// Whether the link sends an ask of how a machine's take went
+        /// on only to an end something held to its name before it
+        /// said one, which a link from before that hold sent to any;
+        /// a link that doesn't say is handed none.
+        #[serde(default)]
+        held: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:

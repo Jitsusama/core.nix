@@ -1651,11 +1651,18 @@ async fn run_paced(
         }
     });
     let (exchange, other, against) = weighed(exchange, other, &membership.hello().machine);
+    if membership.pinned() == membership::Pinned::FromAWay {
+        // Said as the link opens, so which links are asked nothing
+        // is read from the log and not found at the first ask.
+        let here = membership.hello().machine;
+        said!("{}", stood::pinned_from_a_way(&here, &other.machine));
+    }
     let mut end = End {
         store,
         here: membership.hello().machine,
         realm: membership.hello().realm,
         proven: membership.proves(),
+        pinned: membership.pinned(),
         dialled,
         worker,
         shows: membership.hello().shows && other.shows && !releases && !other.releases && !worker,
@@ -4169,6 +4176,11 @@ struct End<S: Store> {
     /// Whether the other end is proven to be its machine, so may ask this
     /// one to update.
     proven: bool,
+    /// What pinned the key that proved it to its name. Where a way
+    /// passed on to this machine did, the key is another machine's
+    /// word ([`membership::FromAWay`]), and the end is asked nothing
+    /// of how its take went ([`Self::takes_no_word_because`]).
+    pinned: membership::Pinned,
     /// What this node's own dial says of the other end, where it
     /// dialled it ([`Self::hears_a_proven_sibling`]).
     dialled: Dialled,
@@ -51841,11 +51853,12 @@ mod tests {
     // name of, holds its far end to that end's own hello and no more.
     // So an end asks how a take went only where something held the
     // far end to its name before it said one: the key its link came
-    // in by, or the place its node's own dial by a program went to,
-    // where that place is the name, or a way its node keeps under
-    // the name at the address its line dialled (tests/dialled.rs
-    // tries that one, with a folder of ways). Over any other the ask
-    // never crosses, and its asker is told which it lacks.
+    // in by, where a hand pinned it to that name, or the place its
+    // node's own dial by a program went to, where that place is the
+    // name. A line of the SSH file is none, whatever way its node
+    // keeps (tests/dialled.rs), nor a key pinned from a way passed
+    // on (tests/siblings.rs). Over any other the ask never crosses,
+    // and its asker is told which it lacks.
     #[tokio::test]
     async fn how_a_take_went_is_asked_of_no_end_whose_name_nothing_held_before_it_said_it() {
         let stood: Value = serde_json::from_str(STOOD).expect("what a room answers");

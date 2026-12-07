@@ -213,6 +213,13 @@ pub trait Membership: Send + Sync + 'static {
         false
     }
 
+    /// What pinned the key that proves the other end to its name,
+    /// where one does: a hand, unless the membership says a way
+    /// passed on to this machine did ([`FromAWay`]).
+    fn pinned(&self) -> Pinned {
+        Pinned::ByAHand
+    }
+
     /// Why the end this membership admitted is admitted no longer, if
     /// it isn't, for a link that stands to end saying it. None is
     /// turned away once admitted, unless the membership says so.
@@ -407,6 +414,10 @@ impl<M: Membership> Membership for Holding<M> {
         self.by.proves()
     }
 
+    fn pinned(&self) -> Pinned {
+        self.by.pinned()
+    }
+
     fn withdrawn(&self) -> Option<String> {
         (self.other.get())
             .and_then(|other| self.held_off(other))
@@ -524,6 +535,49 @@ impl<M: Membership> Membership for Proven<M> {
 
     fn withdrawn(&self) -> Option<String> {
         self.by.withdrawn()
+    }
+}
+
+/// What pinned a key to the name of the machine it proves.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pinned {
+    /// A hand, as the machine that made this one writes its own key.
+    ByAHand,
+    /// A way another machine passed on, so that machine's word.
+    FromAWay,
+}
+
+/// A membership whose far end a key proves ([`Proven`]), where that
+/// key was pinned to its machine's name from a way passed on to this
+/// one. Whatever lets keys in by the ways a machine keeps lets in the
+/// key each way says under the name it says, and a way is the word of
+/// whichever machine passed it on: a sibling may be the first to say
+/// one under a name no machine holds. Such a key holds its far end to
+/// that machine's word and no more, so what is rested on as one
+/// machine's own word is asked over none ([`Membership::pinned`]);
+/// all else it admits and proves as `by` does.
+#[derive(Debug, Clone)]
+pub struct FromAWay<M>(pub M);
+
+impl<M: Membership> Membership for FromAWay<M> {
+    fn hello(&self) -> Hello {
+        self.0.hello()
+    }
+
+    fn admit(&self, other: &Hello) -> Result<(), String> {
+        self.0.admit(other)
+    }
+
+    fn proves(&self) -> bool {
+        self.0.proves()
+    }
+
+    fn pinned(&self) -> Pinned {
+        Pinned::FromAWay
+    }
+
+    fn withdrawn(&self) -> Option<String> {
+        self.0.withdrawn()
     }
 }
 

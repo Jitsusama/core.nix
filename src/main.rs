@@ -30,7 +30,7 @@ use mycelium::hold::start::{Scope, Starter, login_shell};
 use mycelium::lend::lender::{LENDS_DRAIN_WITHIN, Lender};
 use mycelium::link::dial::{Connection, Dial as _, Program, Ssh, Way};
 use mycelium::link::discovery::{Filed, READ_EVERY, SshFile};
-use mycelium::link::membership::{HeldOff, Holding, Membership, Proven, Realm};
+use mycelium::link::membership::{FromAWay, HeldOff, Holding, Membership, Proven, Realm};
 use mycelium::link::refused::Refusals;
 use mycelium::link::share_pace;
 use mycelium::placement::{Need, Work};
@@ -155,6 +155,12 @@ enum Action {
     /// Its pinned `authorized_keys` line runs this: a link, whose far
     /// end must be that machine, or an attach; anything else is refused
     /// and kept in `refused-keys.jsonl` in mycelium's folder.
+    ///
+    /// A line written from a way another machine passed on, rather
+    /// than by a hand, says so by setting `MYCELIUM_FROM_A_WAY` to any
+    /// word in what it runs: its link is asked nothing of how that
+    /// machine's take went, since the key is pinned by the word of
+    /// whichever machine passed the way on.
     #[command(after_help = "Example:\n  mycelium ssh --acts")]
     Ssh {
         #[command(flatten)]
@@ -3747,7 +3753,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     }
     let ran = match action {
         Action::Node(node) => run_node(*node, realm, named.as_deref()),
-        Action::Link { here } => run_link(here, realm, socket, None, REALM_AWAITED),
+        Action::Link { here } => run_link(here, realm, socket, &Keyed::ByNone, REALM_AWAITED),
         Action::Ssh {
             here,
             from: Some(from),
@@ -4976,14 +4982,14 @@ fn unserved(error: &io::Error) -> bool {
 /// session, and writing the steers it carries into this machine's inboxes.
 /// It carries what that node asks of the other machine too, asked of the
 /// node over its socket. A link let in by a machine's key admits only that
-/// machine, `far`. It waits as `awaited` says for this machine's node:
+/// machine, as `keyed` names it. It waits as `awaited` says for this machine's node:
 /// to say where it keeps its folders ([`kept_by_node`]), then, for what
 /// is left of that, to settle its realm.
 fn run_link(
     mut here: Here,
     realm: String,
     socket: PathBuf,
-    far: Option<String>,
+    keyed: &Keyed,
     awaited: (std::time::Duration, std::time::Duration),
 ) -> io::Result<()> {
     // Before anything is watched: what it shares is watched a path a
@@ -5042,15 +5048,49 @@ fn run_link(
         // own links know whether to.
         relays: false,
     };
-    match far {
-        Some(far) => {
-            let proven = Proven {
-                by: membership,
-                far,
-            };
-            serve_link(store, &Holding::new(proven, holds), shares, starting)
+    let proven = |far: &String| Proven {
+        by: membership.clone(),
+        far: far.clone(),
+    };
+    match keyed {
+        Keyed::ByAHand(far) => {
+            serve_link(store, &Holding::new(proven(far), holds), shares, starting)
         }
-        None => serve_link(store, &Holding::new(membership, holds), shares, starting),
+        Keyed::FromAWay(far) => {
+            let pinned = FromAWay(proven(far));
+            serve_link(store, &Holding::new(pinned, holds), shares, starting)
+        }
+        Keyed::ByNone => serve_link(store, &Holding::new(membership, holds), shares, starting),
+    }
+}
+
+/// What a line of the file of keys that lets a link in sets, to any
+/// word, where it was written from a way passed on to this machine
+/// rather than by a hand ([`Keyed::FromAWay`]). A variable rather
+/// than a flag, so a build from before it reads past it and links as
+/// it did, whichever of the two is newer.
+const FROM_A_WAY: &str = "MYCELIUM_FROM_A_WAY";
+
+/// What pinned the key a link was let in by to the machine it names.
+#[derive(Debug, PartialEq, Eq)]
+enum Keyed {
+    /// No key: the link was started by this machine's own hand.
+    ByNone,
+    /// A hand, as the machine that made this one writes its own key.
+    ByAHand(String),
+    /// A way another machine passed on, so that machine's word.
+    FromAWay(String),
+}
+
+impl Keyed {
+    /// A key pinned to `far`, by a way where its line `says` so in
+    /// any word at all, so one that says it otherwise than it should
+    /// is no hand's.
+    fn pinned(far: String, says: Option<&std::ffi::OsStr>) -> Self {
+        match says {
+            Some(word) if !word.is_empty() => Self::FromAWay(far),
+            _ => Self::ByAHand(far),
+        }
     }
 }
 
@@ -5231,7 +5271,8 @@ fn run_asked(here: Here, realm: String, socket: PathBuf, from: String) -> io::Re
     let original = std::env::var("SSH_ORIGINAL_COMMAND").ok();
     match mycelium::ssh::asked(original.as_deref(), &realm) {
         Ok(KeyAsked::Link) => {
-            run_link(here, realm, socket, Some(from), REALM_AWAITED).map(|()| ExitCode::SUCCESS)
+            let keyed = Keyed::pinned(from, std::env::var_os(FROM_A_WAY).as_deref());
+            run_link(here, realm, socket, &keyed, REALM_AWAITED).map(|()| ExitCode::SUCCESS)
         }
         Ok(KeyAsked::Attach(id)) => {
             attach(&place::held(&realm), &id, Joining::OverALink).map(|()| ExitCode::SUCCESS)
@@ -9303,7 +9344,7 @@ mod tests {
                 here,
                 "work".to_owned(),
                 socket,
-                None,
+                &super::Keyed::ByNone,
                 (Duration::from_millis(2), Duration::from_millis(1)),
             )
             .expect_err("no realm is settled, so the link is refused once it has waited")
