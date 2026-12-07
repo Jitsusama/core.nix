@@ -195,14 +195,36 @@ impl Presence {
         if let Some(by) = self.orchestrated_by.as_ref().filter(|by| !by.is_empty()) {
             return Some(by.clone());
         }
+        led_by(self.groups.iter().map(String::as_str), &self.own()).map(str::to_ascii_uppercase)
+    }
+
+    /// Whether it is an orchestrator: it hears an orchestration of its
+    /// own, one named as `orchestrator` leaves out. A live orchestrator
+    /// names no orchestrator and hears no other's group, so read by
+    /// `orchestrator` alone it is no one's, as a session nobody leads is.
+    #[must_use]
+    pub fn orchestrates(&self) -> bool {
+        let own = self.own();
+        self.groups.iter().any(|group| {
+            group
+                .split_at_checked(ORCHESTRATION.len())
+                .is_some_and(|(kind, name)| {
+                    kind.eq_ignore_ascii_case(ORCHESTRATION)
+                        && !name.is_empty()
+                        && own.iter().any(|o| o.eq_ignore_ascii_case(name))
+                })
+        })
+    }
+
+    /// Every name it goes by: each address it keeps and its quest's
+    /// short id.
+    fn own(&self) -> Vec<&str> {
         let quest = self.quest.as_deref().and_then(|q| q.rsplit('-').next());
-        let own: Vec<&str> = self
-            .addresses
+        self.addresses
             .iter()
             .map(String::as_str)
             .chain(quest)
-            .collect();
-        led_by(self.groups.iter().map(String::as_str), &own).map(str::to_ascii_uppercase)
+            .collect()
     }
 
     /// The next step it says it has, when it names one.
