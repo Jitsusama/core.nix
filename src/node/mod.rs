@@ -23301,6 +23301,8 @@ mod tests {
                 memory_full_minute: None,
                 io_full_minute: None,
                 in_hand: None,
+                lent: None,
+                store_main_age: None,
             }),
             ..kestrel_at("2026-10-29T06:00:00Z")
         };
@@ -28467,6 +28469,8 @@ esac
             memory_full_minute: None,
             io_full_minute: None,
             in_hand: None,
+            lent: None,
+            store_main_age: None,
         });
         tern
     }
@@ -40222,6 +40226,8 @@ exec sleep 30 >/dev/null 2>&1
                 memory_full_minute: None,
                 io_full_minute: None,
                 in_hand: None,
+                lent: None,
+                store_main_age: None,
             }),
             ..fenced("osprey", &["remote"])
         };
@@ -59698,6 +59704,8 @@ esac
                 memory_full_minute: None,
                 io_full_minute: None,
                 in_hand: None,
+                lent: None,
+                store_main_age: None,
             };
             let said = within::Said {
                 at: now,

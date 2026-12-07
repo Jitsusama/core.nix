@@ -1004,12 +1004,19 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
         return None;
     }
     let said = told.and_then(|told| room::told(told, now.as_second()).ok().flatten());
-    let takes = said.map(|said| said.takes);
-    room::felt(&sources.procs, &now.to_string()).map(|felt| Room {
-        io_full_minute: io_full_minute(declared, sources),
-        takes: takes.unwrap_or(felt.takes),
-        in_hand: said.and_then(|said| said.in_hand),
-        ..felt
+    room::felt(&sources.procs, &now.to_string()).map(|felt| match said {
+        Some(said) => Room {
+            io_full_minute: io_full_minute(declared, sources),
+            takes: said.takes,
+            in_hand: said.in_hand,
+            lent: said.lent,
+            store_main_age: said.store_main_age,
+            ..felt
+        },
+        None => Room {
+            io_full_minute: io_full_minute(declared, sources),
+            ..felt
+        },
     })
 }
 
@@ -1102,12 +1109,15 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         .and_then(|declared| declared.within.as_ref())
         .and_then(|within| within::told(&within.file, now));
     // The runs in hand stay its host's to say, whose queue has them:
-    // said by both, whatever sums them would count them twice.
+    // said by both, whatever sums them would count them twice. Who
+    // borrowed the host and how old its store is stay the host's too.
     let (power, room) = match host {
         Some(host) => (
             host.power,
             host.room.map(|room| Room {
                 in_hand: None,
+                lent: None,
+                store_main_age: None,
                 ..room
             }),
         ),
@@ -3211,6 +3221,59 @@ mod tests {
     }
 
     #[test]
+    fn a_told_record_s_borrower_and_store_age_are_said_beside_its_kernel_s_room() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let told = home.path().join("told.json");
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let now = jiff::Timestamp::now();
+        let until = jiff::Timestamp::from_second(now.as_second() + 1800)
+            .expect("a time")
+            .to_string();
+        let record = |heartbeat: i64| {
+            serde_json::json!({
+                "v": 1,
+                "at": "2026-11-26T07:30:00.000Z",
+                "heartbeat": heartbeat,
+                "room": {"vms": 0, "builds": 0,
+                    "running": {"run": 1}, "waiting": 0,
+                    "runningCores": {"said": 96, "unsaid": 0},
+                    "lent": {"to": "osprey", "until": until},
+                    "storeMainAge": 5640}
+            })
+            .to_string()
+        };
+        std::fs::write(&told, record(now.as_second())).expect("kept");
+        let room = measure("tern", &sources).room.expect("its kernel's room");
+        assert_eq!(
+            (room.lent, room.store_main_age),
+            (
+                Some(room::Lent {
+                    to: "osprey".to_owned(),
+                    until: until.clone(),
+                }),
+                Some(5640)
+            ),
+            "who holds the room whole and how old its store's main is, as its queue's record says"
+        );
+        assert_eq!(
+            room.memory_available,
+            1024 * 1024,
+            "beside the memory its kernel says is free"
+        );
+        std::fs::write(&told, record(now.as_second() - 3600)).expect("kept");
+        assert_eq!(
+            measure("tern", &sources)
+                .room
+                .map(|room| (room.lent, room.store_main_age)),
+            Some((None, None)),
+            "and neither from a record nobody keeps, which says what was"
+        );
+    }
+
+    #[test]
     fn a_told_record_s_runs_in_hand_are_said_beside_its_kernel_s_room() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let told = home.path().join("told.json");
@@ -3693,6 +3756,8 @@ mod tests {
                 memory: None,
                 waiting_memory: None,
             }),
+            lent: None,
+            store_main_age: None,
             ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
         };
         let said = within::Said {
@@ -3705,10 +3770,56 @@ mod tests {
             measure("osprey-linux", &sources).room,
             Some(Room {
                 in_hand: None,
+                lent: None,
+                store_main_age: None,
                 ..hosts
             }),
             "its room is its host's, and the runs in hand stay the host's to say, \
              whose queue has them: said by both, they would be counted twice"
+        );
+    }
+
+    #[test]
+    fn a_machine_within_another_says_neither_its_host_s_borrower_nor_its_store_s_age() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let host_says = home.path().join("osprey.json");
+        let declared = home.path().join("declared.json");
+        std::fs::write(
+            &declared,
+            serde_json::json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": host_says}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let sources = Sources {
+            declared: Some(declared),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let hosts = Room {
+            lent: Some(room::Lent {
+                to: "kestrel".to_owned(),
+                until: "2026-11-26T08:00:00Z".to_owned(),
+            }),
+            store_main_age: Some(5640),
+            ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
+        };
+        let said = within::Said {
+            at: jiff::Timestamp::now(),
+            power: None,
+            room: Some(hosts.clone()),
+        };
+        within::tell(&host_says, &said).expect("told");
+        assert_eq!(
+            measure("osprey-linux", &sources).room,
+            Some(Room {
+                lent: None,
+                store_main_age: None,
+                ..hosts
+            }),
+            "its room is its host's, and who borrowed the host and how old the host's \
+             store is stay the host's to say, as its runs in hand do"
         );
     }
 

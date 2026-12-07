@@ -117,6 +117,82 @@ pub struct Room {
     /// pass them on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub in_hand: Option<InHand>,
+    /// Who holds the room whole and until when, where its queue lent it
+    /// to one run that must be alone, as its harness's record says it:
+    /// left out of a room nobody borrowed, and unknown as
+    /// [`Room::in_hand`] is. Such a queue turns every other run away
+    /// until then and says every core as held, so a run that names
+    /// cores is placed elsewhere by those; this says whom to ask.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lent_heard"
+    )]
+    pub lent: Option<Lent>,
+    /// How old, in seconds, the newest commit of the main line is that
+    /// the room's store of sources holds, as its harness's record says
+    /// it: a tree cut from a store long behind waits on all that came
+    /// since. Left out where the harness read none, and unknown as
+    /// [`Room::in_hand`] is. Said as written and judged by nothing here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub store_main_age: Option<u64>,
+}
+
+/// Who holds a room whole, and until when: a run that must be alone
+/// borrows the room through its queue, which lets no other run in
+/// meanwhile. The queue's word, said for whoever would ask the room of
+/// its borrower: nothing binds a run to it but the queue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lent {
+    /// Who borrowed it, as they named themselves to the queue: letters,
+    /// digits, `.`, `_` and `-`, forty at most.
+    pub to: String,
+    /// When the borrowing ends, as an RFC 3339 time.
+    pub until: String,
+}
+
+impl Lent {
+    /// The borrowing that `to` and `until` say and the second it ends
+    /// at, where the name is plain letters, digits, `.`, `_` and `-`
+    /// from a letter or digit on, [`BORROWER_AT_MOST`] at most, and
+    /// the end is a time: none otherwise. The one place a borrowing is
+    /// made, whether read from a queue's record or heard from another
+    /// node, since its name is a session's word shown to people. The
+    /// end is said as this node writes a time, whatever offset it was
+    /// written by.
+    fn formed(to: String, until: &str) -> Option<(Self, i64)> {
+        let plain =
+            |letter: char| letter.is_ascii_alphanumeric() || matches!(letter, '.' | '_' | '-');
+        let named = to.len() <= BORROWER_AT_MOST
+            && to.starts_with(|first: char| first.is_ascii_alphanumeric())
+            && to.chars().all(plain);
+        let ends = until.parse::<jiff::Timestamp>().ok()?;
+        named.then(|| {
+            let until = ends.to_string();
+            (Self { to, until }, ends.as_second())
+        })
+    }
+}
+
+/// A room's `lent` as another node said it: none where what it names
+/// isn't a borrowing's form, as [`Lent::formed`] holds it, so no node
+/// passes on a name or an end that no queue's record could have said.
+/// The end isn't held to this node's clock: the fact is as old as its
+/// room's word, and only the node that reads the record judges it
+/// standing.
+fn lent_heard<'de, D>(heard: D) -> Result<Option<Lent>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    #[derive(Deserialize)]
+    struct Heard {
+        to: String,
+        until: String,
+    }
+    let heard = Option::<Heard>::deserialize(heard)?;
+    Ok(heard
+        .and_then(|Heard { to, until }| Lent::formed(to, &until))
+        .map(|(lent, _)| lent))
 }
 
 /// The heavy runs a queue has in hand, as its harness's record says
@@ -182,12 +258,16 @@ pub struct TurnedAway {
 }
 
 /// What is read of a queue's record another account keeps ([`told`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Told {
     /// What its queue would start now.
     pub takes: Takes,
     /// The heavy runs it has in hand, where it says them.
     pub in_hand: Option<InHand>,
+    /// Who holds the room whole and until when, where it says one does.
+    pub lent: Option<Lent>,
+    /// How old its store's newest main is, in seconds, where it says.
+    pub store_main_age: Option<u64>,
 }
 
 /// A limit of the queue's that a machine can be past.
@@ -248,9 +328,10 @@ const TOLD_AT_MOST: u64 = 64 * 1024;
 /// start now, as of `now` in epoch seconds; none where nobody has kept
 /// it within two minutes either way, so one
 /// dated ahead lapses as one behind does and no single write outlives
-/// its keeper. Only its shape, its heartbeat, what it would start and
-/// the runs it has in hand are parsed: the record is a session's word,
-/// so what it says of the machine is never read.
+/// its keeper. Only its shape, its heartbeat, what it would start, the
+/// runs it has in hand, who holds its room whole and how old its
+/// store's main is are parsed: the record is a session's word, so what
+/// it says of the machine is never read.
 ///
 /// # Errors
 ///
@@ -310,6 +391,8 @@ pub fn told(queue: &Path, now: i64) -> Result<Option<Told>, String> {
     Ok(Some(Told {
         takes: room.takes(),
         in_hand: in_hand(&record),
+        lent: lent(&record, now),
+        store_main_age: store_main_age(&record),
     }))
 }
 
@@ -330,6 +413,70 @@ impl Left {
     }
 }
 
+/// One part of the `room` of a queue's record, read by itself from the
+/// record's bytes with the rest passed over unjudged: none where the
+/// part is missing, named twice, a list or not of the shape asked.
+macro_rules! room_part {
+    ($record:expr, $name:literal) => {{
+        #[derive(Deserialize)]
+        struct Queue {
+            room: Part,
+        }
+        #[derive(Deserialize)]
+        struct Part {
+            #[serde(rename = $name)]
+            written: Box<serde_json::value::RawValue>,
+        }
+        serde_json::from_slice::<Queue>($record)
+            .ok()
+            .and_then(|queue| unlisted(&queue.room.written))
+    }};
+}
+
+/// What `written`, one part of a record, says, where it is no list: a
+/// list of a part's counts in order would otherwise read as the part.
+fn unlisted<T: serde::de::DeserializeOwned>(written: &serde_json::value::RawValue) -> Option<T> {
+    let written = written.get();
+    if written.starts_with('[') {
+        return None;
+    }
+    serde_json::from_str(written).ok()
+}
+
+/// The longest a borrowing is believed to stand ahead, a day: the most
+/// a room's queue lends itself for, so a record that says longer is one
+/// its queue didn't write.
+const LENT_AT_MOST: i64 = 24 * 60 * 60;
+
+/// The most letters a borrower's name is read with.
+const BORROWER_AT_MOST: usize = 40;
+
+/// Who holds the room whole and until when, as `record`, a queue's,
+/// says in its `room` as `lent`, a `to` and an `until`: none where it
+/// says none, where the name isn't plain letters, digits, `.`, `_` and
+/// `-` from a letter or digit on, forty at most, since it is a
+/// session's word shown to people, and where the end is no time, isn't
+/// ahead of `now` in epoch seconds or is over a day ahead. The end is
+/// said as this node writes a time, whatever offset it was written by.
+fn lent(record: &[u8], now: i64) -> Option<Lent> {
+    #[derive(Deserialize)]
+    struct Written {
+        to: String,
+        until: String,
+    }
+    let Written { to, until } = room_part!(record, "lent")?;
+    let (lent, ends) = Lent::formed(to, &until)?;
+    let ahead = ends.saturating_sub(now);
+    (ahead > 0 && ahead <= LENT_AT_MOST).then_some(lent)
+}
+
+/// How old the newest main is that the room's store holds, in seconds,
+/// as `record`, a queue's, says in its `room` as `storeMainAge`: none
+/// where it says none or what it says is no whole count.
+fn store_main_age(record: &[u8]) -> Option<u64> {
+    room_part!(record, "storeMainAge")
+}
+
 /// The heavy runs in hand that `record`, a queue's, says in its `room`,
 /// where it says how many run, by kind, how many wait and the cores
 /// those running said: a count of runs with no cores beside it is none
@@ -342,30 +489,10 @@ impl Left {
 /// says and never the room nor another part. A list is never a part,
 /// though a list of its counts in order would otherwise read as one.
 fn in_hand(record: &[u8]) -> Option<InHand> {
-    use serde_json::value::RawValue;
-
-    fn read<T: serde::de::DeserializeOwned>(written: &RawValue) -> Option<T> {
-        let written = written.get();
-        if written.starts_with('[') {
-            return None;
-        }
-        serde_json::from_str(written).ok()
-    }
     macro_rules! part {
-        ($name:literal) => {{
-            #[derive(Deserialize)]
-            struct Queue {
-                room: Part,
-            }
-            #[derive(Deserialize)]
-            struct Part {
-                #[serde(rename = $name)]
-                written: Box<RawValue>,
-            }
-            serde_json::from_slice::<Queue>(record)
-                .ok()
-                .and_then(|queue| read(&queue.room.written))
-        }};
+        ($name:literal) => {
+            room_part!(record, $name)
+        };
     }
     let Summed(running) = part!("running")?;
     Some(InHand {
@@ -543,6 +670,8 @@ fn said(record: &[u8], now: i64) -> Option<Room> {
         memory_full_minute: None,
         io_full_minute: None,
         in_hand: in_hand(record),
+        lent: lent(record, now),
+        store_main_age: store_main_age(record),
     })
 }
 
@@ -673,6 +802,8 @@ fn felt_from(cpu: &str, memory: &str, io: &str, meminfo: &str, at: &str) -> Opti
         memory_full_minute: stalled_all_over(memory, "avg60="),
         io_full_minute: stalled_all_over(io, "avg60="),
         in_hand: None,
+        lent: None,
+        store_main_age: None,
     })
 }
 
@@ -835,6 +966,8 @@ mod tests {
                 memory_full_minute: None,
                 io_full_minute: None,
                 in_hand: None,
+                lent: None,
+                store_main_age: None,
             }),
             "its free memory in bytes, its pressure, what it would start, and \
              the limits it is past that this build knows"
@@ -1217,6 +1350,8 @@ mod tests {
                     vm_tests: 1,
                 },
                 in_hand: Some(COUNTED),
+                lent: None,
+                store_main_age: None,
             })),
             "what its queue would start now, and the runs it has in hand"
         );
@@ -1231,6 +1366,8 @@ mod tests {
                     vm_tests: 1,
                 },
                 in_hand: None,
+                lent: None,
+                store_main_age: None,
             })),
             "and one whose runs are no counts still says what it would start"
         );
@@ -1552,6 +1689,272 @@ mod tests {
             ]),
             [None, None, None, None],
             "a path climbing out, rooted elsewhere, empty or the root's own says none"
+        );
+    }
+
+    /// The time `seconds` after [`KEPT_AT`], as a queue writes one.
+    fn after(seconds: i64) -> String {
+        jiff::Timestamp::from_second(KEPT_AT + seconds)
+            .expect("a time")
+            .to_string()
+    }
+
+    /// [`counting`]'s record of a room lent whole to `to` until `until`,
+    /// whose store's newest main is 94 minutes old.
+    fn lent_to(to: &str, until: &str) -> Vec<u8> {
+        let mut record = counting(KEPT_AT);
+        record["room"]["lent"] = serde_json::json!({"to": to, "until": until});
+        record["room"]["storeMainAge"] = serde_json::json!(5640);
+        record.to_string().into_bytes()
+    }
+
+    #[test]
+    fn a_kept_queue_says_who_holds_its_room_whole_and_until_when() {
+        let until = after(1800);
+        let room = said(&lent_to("osprey", &until), KEPT_AT + 30).expect("a room");
+        assert_eq!(
+            room.lent,
+            Some(Lent {
+                to: "osprey".to_owned(),
+                until: until.clone(),
+            }),
+            "who borrowed it, and when the borrowing ends"
+        );
+        assert_eq!(
+            room.in_hand,
+            Some(COUNTED),
+            "beside the runs it has in hand"
+        );
+        let on_the_wire = serde_json::to_value(&room).expect("a room is json");
+        assert_eq!(
+            on_the_wire["lent"],
+            serde_json::json!({"to": "osprey", "until": until}),
+            "said to another node by these names"
+        );
+        let unlent = counting(KEPT_AT).to_string().into_bytes();
+        let unlent = said(&unlent, KEPT_AT + 30).expect("a room");
+        assert_eq!(unlent.lent, None, "a room nobody borrowed says none");
+        let on_the_wire = serde_json::to_value(&unlent).expect("a room is json");
+        assert_eq!(on_the_wire.get("lent"), None, "and leaves it unwritten");
+        // KEPT_AT is 04:38:18Z, so half an hour on is 06:08:18 an hour east.
+        let east = lent_to("osprey", "2026-10-29T06:08:18+01:00");
+        assert_eq!(
+            said(&east, KEPT_AT + 30)
+                .and_then(|room| room.lent)
+                .map(|lent| lent.until),
+            Some(until),
+            "an end written by another offset is said as this node writes a time"
+        );
+    }
+
+    #[test]
+    fn a_borrowing_is_read_only_while_it_stands_and_plainly_named() {
+        const DAY: i64 = 24 * 60 * 60;
+        let now = KEPT_AT + 30;
+        let lent = |to: &str, until: &str| {
+            let room = said(&lent_to(to, until), now).expect("a room still");
+            assert_eq!(room.in_hand, Some(COUNTED), "its runs in hand stand");
+            room.lent.map(|lent| lent.to)
+        };
+        let osprey = Some("osprey".to_owned());
+        assert_eq!(
+            lent("osprey", &after(31)),
+            osprey,
+            "one that ends ahead stands"
+        );
+        assert_eq!(lent("osprey", &after(30)), None, "one ending now is past");
+        assert_eq!(
+            lent("osprey", &after(-600)),
+            None,
+            "and so is one that ended"
+        );
+        assert_eq!(
+            lent("osprey", &after(30 + DAY)),
+            osprey,
+            "a day ahead is the most a queue lends its room for"
+        );
+        assert_eq!(
+            lent("osprey", &after(31 + DAY)),
+            None,
+            "so one that ends later isn't a queue's own"
+        );
+        assert_eq!(
+            lent("osprey", "soon"),
+            None,
+            "an end that is no time is none"
+        );
+        let long = "o".repeat(41);
+        for name in ["", "-osprey", "os prey", "osprey\n", "ospr\u{e9}y", &long] {
+            assert_eq!(
+                lent(name, &after(1800)),
+                None,
+                "{name:?} is no borrower's name, which is shown to people"
+            );
+        }
+        assert_eq!(
+            lent(&long[1..], &after(1800)),
+            Some("o".repeat(40)),
+            "forty letters are one"
+        );
+        assert_eq!(
+            lent("9R6.a_b-c", &after(1800)),
+            Some("9R6.a_b-c".to_owned()),
+            "and so are letters, digits, `.`, `_` and `-` from a digit on"
+        );
+        let whole = format!(r#""lent":{{"to":"osprey","until":"{}"}}"#, after(1800));
+        assert_eq!(
+            room_with("lent", &whole).and_then(|room| room.lent),
+            Some(Lent {
+                to: "osprey".to_owned(),
+                until: after(1800),
+            }),
+            "written whole, it reads"
+        );
+        for written in [
+            r#""lent":"osprey""#.to_owned(),
+            r#""lent":["osprey","2026-10-29T05:08:18Z"]"#.to_owned(),
+            r#""lent":{"to":"osprey"}"#.to_owned(),
+            r#""lent":{"to":7,"until":"2026-10-29T05:08:18Z"}"#.to_owned(),
+            format!("{whole},{whole}"),
+        ] {
+            let room = room_with("lent", &written).expect("a room still");
+            assert_eq!(
+                (room.lent, room.in_hand),
+                (None, Some(COUNTED)),
+                "{written} names no borrower and an end, so none is said and the rest stands"
+            );
+        }
+    }
+
+    #[test]
+    fn a_borrowing_heard_from_another_node_is_held_to_a_plain_name_and_a_time() {
+        let room = said(&lent_to("osprey", &after(1800)), KEPT_AT + 30).expect("a room");
+        let heard = |to: &str, until: &str| {
+            let mut told = serde_json::to_value(&room).expect("a room says itself");
+            told["lent"] = serde_json::json!({"to": to, "until": until});
+            let heard: Room = serde_json::from_value(told).expect("a room still");
+            assert_eq!(heard.in_hand, Some(COUNTED), "its runs in hand stand");
+            heard.lent
+        };
+        let stands = |until: &str| {
+            Some(Lent {
+                to: "osprey".to_owned(),
+                until: until.to_owned(),
+            })
+        };
+        assert_eq!(
+            heard("osprey", &after(1800)),
+            stands(&after(1800)),
+            "a plain name and a time are heard as said"
+        );
+        let long = "o".repeat(41);
+        for name in [
+            "",
+            "-osprey",
+            "os prey",
+            "osprey\n",
+            "osprey\u{1b}[31m",
+            "ospr\u{e9}y",
+            &long,
+        ] {
+            assert_eq!(
+                heard(name, &after(1800)),
+                None,
+                "{name:?} is no borrower's name, whichever node said it"
+            );
+        }
+        assert_eq!(
+            heard("osprey", "soon"),
+            None,
+            "an end that is no time is none, whichever node said it"
+        );
+        assert_eq!(
+            heard("osprey", "2026-10-29T07:08:18+02:00"),
+            stands("2026-10-29T05:08:18Z"),
+            "the end is said as this node writes a time"
+        );
+        assert_eq!(
+            heard("osprey", &after(-600)),
+            stands(&after(-600)),
+            "an end behind is heard as said: the fact is as old as its room's word, \
+             and only the node that reads the record holds it to its clock"
+        );
+    }
+
+    #[test]
+    fn a_kept_queue_says_how_old_its_store_s_newest_main_is() {
+        let room = said(&lent_to("osprey", &after(1800)), KEPT_AT + 30).expect("a room");
+        assert_eq!(room.store_main_age, Some(5640), "in seconds, as written");
+        let on_the_wire = serde_json::to_value(&room).expect("a room is json");
+        assert_eq!(
+            on_the_wire["store_main_age"],
+            serde_json::json!(5640),
+            "said to another node by this name"
+        );
+        let unread = counting(KEPT_AT).to_string().into_bytes();
+        let unread = said(&unread, KEPT_AT + 30).expect("a room");
+        assert_eq!(
+            unread.store_main_age, None,
+            "a harness that read none says none"
+        );
+        let on_the_wire = serde_json::to_value(&unread).expect("a room is json");
+        assert_eq!(
+            on_the_wire.get("store_main_age"),
+            None,
+            "and leaves it unwritten"
+        );
+        assert_eq!(
+            room_with("storeMainAge", r#""storeMainAge":0"#).map(|room| room.store_main_age),
+            Some(Some(0)),
+            "a store that holds main's newest is none behind"
+        );
+        for written in [
+            r#""storeMainAge":"5640""#,
+            r#""storeMainAge":-1"#,
+            r#""storeMainAge":56.4"#,
+            r#""storeMainAge":[5640]"#,
+            r#""storeMainAge":5640,"storeMainAge":5640"#,
+        ] {
+            let room = room_with("storeMainAge", written).expect("a room still");
+            assert_eq!(
+                (room.store_main_age, room.in_hand),
+                (None, Some(COUNTED)),
+                "{written} is no whole count of seconds, so none is said and the rest stands"
+            );
+        }
+    }
+
+    #[test]
+    fn a_record_another_account_keeps_says_its_borrower_and_its_store_s_age_too() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let file = home.path().join("queue.json");
+        fs::write(&file, lent_to("osprey", &after(60))).expect("kept");
+        let takes = Takes {
+            builds: 8,
+            vm_tests: 1,
+        };
+        assert_eq!(
+            told(&file, KEPT_AT + 30),
+            Ok(Some(Told {
+                takes,
+                in_hand: Some(COUNTED),
+                lent: Some(Lent {
+                    to: "osprey".to_owned(),
+                    until: after(60),
+                }),
+                store_main_age: Some(5640),
+            })),
+            "who holds its room whole and how old its store's main is, beside the rest"
+        );
+        assert_eq!(
+            told(&file, KEPT_AT + 60),
+            Ok(Some(Told {
+                takes,
+                in_hand: Some(COUNTED),
+                lent: None,
+                store_main_age: Some(5640),
+            })),
+            "and a borrowing past by the node's clock is said no longer, the record still kept"
         );
     }
 }

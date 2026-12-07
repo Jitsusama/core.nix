@@ -1059,6 +1059,8 @@ mod tests {
             memory_full_minute: None,
             io_full_minute: None,
             in_hand: None,
+            lent: None,
+            store_main_age: None,
         }
     }
 
