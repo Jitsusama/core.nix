@@ -91,6 +91,8 @@ unit '    use super::*;'
 printf '%s\n' 'fn open() {}' '#[cfg(test)]' 'pub(crate) mod tests {' '    use super::*;' '}' \
   > src/open.rs
 echo 'fn bare() {}' > src/bare.rs
+printf '%s\n' 'fn before() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' '}' \
+  'fn after() {}' > src/after.rs
 mkdir scripts
 echo ': cases' > scripts/cases-test.sh
 git add src scripts
@@ -474,5 +476,40 @@ unit '    use super::*;' '    #[test]' '    fn plain() {}'
 commit 'test(unit): the unit is plain'
 expect 1 main shared-name "prove nothing of HEAD's change: plain" \
   "a pin's namesake added by another commit keeps the name judged"
+
+# More of what a pin's commit may not carry, each found by changing a
+# line of the check and seeing no case fail. A line of code changed
+# after the module closes:
+git checkout -q -b pin-and-after main
+printf '%s\n' 'fn before() {}' '#[cfg(test)]' 'mod tests {' '    use super::*;' \
+  '    #[test]' '    fn plain() {}' '}' 'fn after() { let _ = 1; }' > src/after.rs
+commit 'test(after): pin that it is plain'
+expect 1 main pin-and-after "says it pins, but touches src/after.rs" \
+  "a pin in a commit that changes a line after the tests module closes is judged"
+# A file's first tests module put where its code was:
+git checkout -q -b bare-replaced main
+printf '%s\n' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' '}' > src/bare.rs
+commit 'test(bare): pin that the bare one is plain'
+expect 1 main bare-replaced "says it pins, but touches src/bare.rs" \
+  "a pin commit that puts a file's first tests module where its code was is judged"
+# And one with a line of code straight after it, in the same lines added:
+git checkout -q -b bare-and-after main
+printf '%s\n' 'fn bare() {}' '#[cfg(test)]' 'mod tests {' '    #[test]' '    fn plain() {}' '}' \
+  'fn sneaked() {}' > src/bare.rs
+commit 'test(bare): pin that the bare one is plain'
+expect 1 main bare-and-after "says it pins, but touches src/bare.rs" \
+  "a pin commit that adds code straight after a file's first tests module is judged"
+# Asked from a folder below the top, tests in a folder beside it are
+# still read: git reads `*.rs` as from the folder it is run in.
+git checkout -q -b beside main
+mkdir tests
+printf '%s\n' '#[test]' 'fn holds() {}' > tests/it.rs
+commit 'test(tests): hold it'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+cd src
+expect 0 main beside "red: holds" \
+  "a test in a folder beside the one asked from is still read"
+cd ..
 
 exit "${failed}"
