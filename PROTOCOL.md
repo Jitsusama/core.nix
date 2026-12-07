@@ -8328,11 +8328,18 @@ such as a laptop's `home`, each by a probe: `{"connect": "host:port"}`,
 an address a connection opens to only while that network is reached, or
 `{"run": [program, words]}`, a command run with no shell that exits 0
 only then, for a network no address tells apart, such as one known by
-its Wi-Fi or a tunnel's link; `outlives`, what a session held there outlives
-(`window_close`, `node_restart`, `sleep`, `reboot`); `costs_money`;
+its Wi-Fi or a tunnel's link (a probe of a kind a reader doesn't know is
+left out of what it reads, so its network reads as unreached);
+`outlives`, what a session held there outlives (`window_close`,
+`node_restart`, `sleep`, `reboot`; a word a reader doesn't know is left
+out of what it reads); `costs_money`;
 `taints`, what it refuses, each a `key` work tolerates it by, an
-`effect` (`never`, or `prefer_not` while anywhere else will do) and
-`why`; and, where given, `cores`, how many processors work there may use
+`effect` (`never`, or `prefer_not` while anywhere else will do; a word
+a reader doesn't know reads as `never`, and is said on so) and
+`why`, each of the three passed over so only by a reader of another
+machine's word, a machine's own configuration that holds such a word
+being read as declaring nothing; and, where given, `cores`, how many
+processors work there may use
 when the machine lists more than it is given, as a virtual machine held
 to a share of its host does, which its `cpu`'s `cores` then says;
 `sessions_at_most`, how many sessions it holds at most, live (busy or
