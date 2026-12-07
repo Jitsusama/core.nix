@@ -92,6 +92,41 @@ pub fn reads(path: &str) -> bool {
     }
 }
 
+/// Where the net keeps, under its state, that main moved files a Mac's
+/// checks read and no Mac compared them: `since`, the base of the first
+/// round that found it so; `head` and `files`, the newest such round's
+/// head and how many of those files it moved; and `at`. Cadence's card
+/// reads it.
+pub const UNWEIGHED: &str = "mac-unweighed.json";
+
+/// Keep under `root` that the round from `base` to `head` moved `files`
+/// files a Mac's checks read and no Mac compared them, and give where
+/// they have stood unweighed since: the first such round's base. None
+/// where `head` is kept already, as by a round cut short and taken up
+/// again, which says no more of it.
+pub fn keep_unweighed(
+    root: &Path,
+    base: &str,
+    head: &str,
+    files: usize,
+) -> Result<Option<String>, String> {
+    let kept = root.join(UNWEIGHED);
+    // One never written, or that doesn't read, starts from this round.
+    let before = fs::read_to_string(&kept).ok();
+    let before: serde_json::Value = before
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default();
+    if before["head"] == head {
+        return Ok(None);
+    }
+    let since = before["since"].as_str().unwrap_or(base).to_owned();
+    let now = serde_json::json!({
+        "since": since, "head": head, "files": files, "at": crate::state::now(),
+    });
+    crate::whole::write(&kept, &format!("{now}\n"))?;
+    Ok(Some(since))
+}
+
 /// A Mac's comparison a gate skipped: its arguments, and why.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Skipped {
