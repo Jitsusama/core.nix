@@ -886,10 +886,19 @@ build only where the take says the sibling's node proved it and passes
 it on (The Socket). A room beside is a machine this node was given and
 didn't make,
 no worker of it by its way in, that said it declares itself a worker
-as this machine does, where the record of which machine made this
-one names another than it and wasn't kept on the first word of an end
-that said it made this machine: a maker always dials its room, and
-nothing rests a room's dial of its maker. That is read once before
+as this machine does, and that the record of which machine made this
+one (`made-by`, A Shared Quest) doesn't name, where that record can
+be read: a maker always dials its room, and nothing rests a room's
+dial of the maker it keeps. The record needn't be one laid as the
+machine was made, nor name any machine: a pool of rooms whose making
+lays none each keep it on their maker's first word or keep none, and
+such rooms rest on each other all the same. So where a room beside
+said that word before the maker did, or no word was kept, a maker
+that declares itself a worker and whose name sorts first is rested
+on as a room beside is, for as long as its own dial stands here.
+The rest asks nothing of what proved the end whose link it rests
+on: one no pinned key proved is rested on as one a key proved is.
+That is read once before
 each dial, not at each look. A way whose machine no link has yet said
 rests on nothing, as none has when its node starts, so its first
 dial after each start may take the other room's link over once, as
