@@ -6104,7 +6104,12 @@ onLinux {
           # booking alone fills the word, is held by no
           # line: it was read at a305ba31 and is to be read again
           # at a lock that changes src/link/dial.rs or what fills a
-          # way's pin. What else is held is which calls hand the
+          # way's pin. The lock core took next, 05ee3dd0, changes
+          # neither, so it was not read again there:
+          # src/link/dial.rs is unchanged, and `pinned` of
+          # src/link/mod.rs, the one run outside that file and the
+          # tests that fills a way's pin, is the same line for
+          # line. What else is held is which calls hand the
           # word as true unasked: the test's answer below and the
           # two read after it, each from the last line of the
           # comment over it.
@@ -8539,7 +8544,21 @@ onLinux {
         # as it was at each. Where an asker sends the frame past the
         # hello's word, and what it passes on, came in between the
         # second and the third; that none is sent over a key a way
-        # pinned came in between the last two.
+        # pinned came in between the last two. Read again at
+        # 05ee3dd0, the lock core took after a305ba31: who is
+        # answered is as it was, `stood` of src/link/mod.rs the
+        # same line for line; what the answer holds was not read
+        # again there. One asker more came in between, in
+        # src/link/moved.rs: each time the address its own machine
+        # would send from moves, a node asks each machine a link it
+        # keeps reaches, one ask at a time and at most two a move,
+        # by the ask and the guards every other asker goes by, and
+        # takes from the answer only that one came: a link that
+        # says nothing within ten seconds of its ask being written
+        # is ended, to be dialled again, and an ask refused counts
+        # as said. To count those seconds a link tells the asker in
+        # its own node when the ask is written, which says nothing
+        # to the other machine.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
@@ -8574,7 +8593,12 @@ onLinux {
         # change it is named with that main never held, and again
         # at a305ba31, the lock that change landed, where the
         # refusal of a key a way pinned and the hold on a take a
-        # room beside asks by name came in.
+        # room beside asks by name came in. Read again at 05ee3dd0,
+        # the lock core took after a305ba31, for two things alone:
+        # which end's ask reaches the node, in src/link/brake.rs,
+        # and what the node judges before it lays or lifts a mark,
+        # in src/node/braked.rs, both files unchanged. What the
+        # mark holds off while it stands was not read again there.
         "frame Stays"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
@@ -8629,7 +8653,10 @@ onLinux {
         # as far as that was read. Which other act
         # named here weighs that mark was not read: an act that
         # rests on a proven name alone rests, over such a link, on
-        # the passer's word.
+        # the passer's word. At 05ee3dd0, the lock core took after
+        # a305ba31, src/link/membership.rs is unchanged. Nothing
+        # else said here was read again there; the lender's lines
+        # are held at every lock by the check of them in this file.
         "frame Ways"
         # Another machine, a worker of this one or a machine this node
         # made, whose name the key its link came in by or the way it was
