@@ -151,6 +151,12 @@ ShellRoot {
         until("the request is done", () => ask.stage === "answered", () => {
             const said = ask.answer("open kitty");
             expect("it says only what was done", said.copy === "It's open.", said);
+            // Carried on, it's told to a session under no program of its
+            // own, so Sessions starts the machine's pi for it.
+            ask.onward("open kitty", "It's open.").run();
+            expect("carried on, the session is told it under no program of its own",
+                Sessions.told.length === 1 && Sessions.told[0][1] === Sessions.home
+                && Sessions.told[0][2] === undefined, Sessions.told);
             Qt.callLater(() => Qt.exit(0));
         });
     }
