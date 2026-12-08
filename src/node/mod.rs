@@ -8557,15 +8557,8 @@ impl<S: Store> Shared<S> {
         let now = jiff::Timestamp::now();
         let inner = self.lock();
         let sessions = inner.state.sessions();
-        let still = |session: &str, at: &str| {
-            !inner.turns.holds(session)
-                && (sessions.iter().filter(|one| one.id == session)).all(|one| {
-                    one.machine == self.machine && one.state == SessionState::Ended && one.at == at
-                })
-        };
-        let ended = self.ends.ended(now, ENDS_SETTLE, &still);
-        drop(inner);
-        ended::every::records(ended)
+        let still = ended::asked::still(&inner.turns, &sessions, &self.machine);
+        ended::every::records(self.ends.ended(now, ENDS_SETTLE, &still))
     }
 
     /// Tells the cell that started each lane lost, and the owner its
@@ -11102,6 +11095,7 @@ impl<S: Store> Shared<S> {
             )),
             Request::Builders => Ok(Response::Builders(self.builders.builders())),
             Request::Fared(_) => Err("how lines fared is answered by `fared`".to_owned()),
+            Request::Stands(asked) => self.stands(&asked).map(Response::Stands),
             Request::StartedBy(held) => {
                 let sessions = self.lock().state.sessions();
                 let starters = self.starts.starters().but_shared(claims(&sessions));
@@ -22747,6 +22741,8 @@ mod tests {
     mod every_end;
     // And what that record can't know, held where a fault lived.
     mod every_end_known;
+    // And how one session stands, answered by its id.
+    mod stands_asked;
     // And a machine that holds this one off for a while.
     mod held_off;
     // Kept apart for the same reason: a machine that keeps which one

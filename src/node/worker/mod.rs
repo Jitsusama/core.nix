@@ -132,6 +132,9 @@ enum Asked {
     /// own: a page of their index, one's record, or one document of one
     /// ([`hyphae`]).
     Hyphae(hyphae::Asking),
+    /// How each session named stands here, as the node's own socket
+    /// answers it ([`crate::wire::Request::Stands`]), to any asker.
+    Stands(Vec<String>),
     /// The messages its session hears ([`Holding::hears`]), on a
     /// connection of its own.
     Watch {
@@ -221,6 +224,8 @@ enum Said {
     /// The cover, each unit as it is written, and nothing of which
     /// cell wants one.
     Wanted { units: Vec<String> },
+    /// How each session asked of stands here, by its id.
+    Stands(BTreeMap<String, crate::wire::Stands>),
 }
 
 /// The node's answer to one ask.
@@ -465,10 +470,10 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
         Ok(Asked::Cells(named)) => {
-            let reply = cells::here(&shared, client, &named);
-            let _ = write(&mut writing, &reply).await;
+            let _ = write(&mut writing, &cells::here(&shared, client, &named)).await;
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
+        Ok(Asked::Stands(asked)) => stands::tell(&shared, &asked, writing).await,
         Ok(Asked::Wanted(named)) => {
             let _ = write(&mut writing, &wanted::here(&shared, answers.senses, &named)).await;
         }
@@ -543,6 +548,7 @@ impl<S: Store> Present<'_, S> {
                     Ok(Asked::ParkOwn {}) => own::park(self.shared, (self.pid, self.started)),
                     Ok(Asked::StartedOwn {}) => own::started(self.shared, (self.pid, self.started)),
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
+                    Ok(Asked::Stands(asked)) => stands::asked(self.shared, &asked),
                     Ok(
                         Asked::Watch { .. } | Asked::Cells(_) | Asked::Hyphae(_) | Asked::Wanted(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
