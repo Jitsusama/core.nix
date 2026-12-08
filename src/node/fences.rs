@@ -228,7 +228,8 @@ impl Holds {
                 starts.as_ref().is_none_or(|starts| {
                     match (&hold.started, starts.get(&hold.holder)) {
                         (Some(kept), Some(started)) => kept == started,
-                        (None, _) | (_, None) => false,
+                        (None, Some(_)) => true,
+                        (_, None) => false,
                     }
                 })
             }

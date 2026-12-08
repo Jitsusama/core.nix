@@ -20509,7 +20509,7 @@ impl<S: Store> Shared<S> {
             return;
         }
         let kept = match (i32::try_from(holder), started) {
-            (Ok(holder), started) if started.is_some() && fence >= crate::declared::Kind::None => {
+            (Ok(holder), started) if started.is_some() || fence > crate::declared::Kind::None => {
                 if started.is_none() {
                     said!(
                         "the holder of {held} is remembered by its id alone, since this \

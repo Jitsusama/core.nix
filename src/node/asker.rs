@@ -214,8 +214,11 @@ impl Tools {
             if let Some(counted) = self.one_more() {
                 return Some(counted);
             }
-            let _ = (&mut rests, asked, self.waits);
-            return None;
+            let left = self.kept.left.load(Ordering::SeqCst);
+            if left >= self.at_most || asked.elapsed() >= self.waits {
+                return None;
+            }
+            rests();
         }
     }
 
@@ -228,7 +231,7 @@ impl Tools {
             .full_said
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        if last.is_none_or(|at| at.elapsed() < FULL_SAID_EVERY) {
+        if last.is_some_and(|at| at.elapsed() < FULL_SAID_EVERY) {
             return;
         }
         *last = Some(Instant::now());
@@ -1076,6 +1079,7 @@ fn held_as_listed(
         let Some(kept) = &hold.started else {
             // By its holder's id alone, which may be a later
             // process's: so only where that tightens.
+            strictest = strictest.max(Some(hold.fence).filter(|fence| *fence > Kind::None));
             continue;
         };
         let listed = match &listed {
@@ -3562,7 +3566,9 @@ fn judged_as(
     let unasked = claimed.is_none();
     let above = claimed.unwrap_or_default();
     let mut kinds: Vec<_> = above.iter().map(|session| says(session)).collect();
-    let _ = unasked;
+    if unasked {
+        kinds.push(None);
+    }
     // On a Mac, never looser than the hold the asker runs in.
     let kinds = above_held(asker, processes, kinds, holds);
     (judge(asker, processes, &kinds), above)
