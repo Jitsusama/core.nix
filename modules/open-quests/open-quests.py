@@ -1,31 +1,42 @@
-"""Write what every open quest leaves open, and none of its documents, for a ledger elsewhere.
+"""Write what every open quest leaves open, and none of its documents, for a reader elsewhere.
 
-The ledger of open work runs on another machine, which is given only some quests to read. This
+A record of open work is kept on another machine, which is given only some quests to read. This
 runs where the quests are kept and writes, for each quest that hasn't ended, its id, title,
-status, priority, parent, when it last moved, the seats its record names, and each unticked line
-of its README and its documents that haven't ended: the line's number, the heading it sits under
-and its words, cut at 600 characters. It writes no other word of any document.
+status, priority, parent, when it last moved, the sessions its record calls active, and each
+unticked line of its README and its documents that haven't ended: the line's number, the heading
+it sits under and its words, cut at 600 characters. It writes no other word of any document.
 
     open-quests write --quests FOLDER --into FOLDER [--seen FILE]
 
-It reads files alone and asks no node anything. With `--seen`, a file it has read at its size and
-time isn't read again, so a pass after the first reads only what moved.
+It reads files alone and asks no node anything. With `--seen`, a file it has read as it stands
+isn't read again, so a pass after the first reads only what moved; what it kept is read by the
+program that wrote it alone, so a change to what is withheld reaches every file at once.
 
-What it writes is `open-quests.json`, the index, and beside it `open-quests-00.json` and on, each
-a list of quests, a quest a line, and each part under 200 KiB so a machine sent only small files
-is sent every one. The index names each part with its size and SHA-256 and is written last, each
-file by a rename, so a reader that checks the parts against the index never takes a pass half
-written. `open-quests-ended.json` lists the ids of the quests that have ended, which the index
-names the same way, so a reader can tell a quest that ended from one this machine never held.
+What it writes is `open-quests.json`, the index, and beside it `open-quests-a-00.json` and on,
+each a list of quests, a quest a line, and each part under 200 KiB so a machine sent only small
+files is sent every one. A pass lays its parts under the letter the standing index doesn't name,
+`a` or `b`, then the index, then takes the other letter's away: the index a reader finds names
+whole parts for as long as it stands. The index names each part with its size and SHA-256, so a
+reader holding a folder half sent refuses it and keeps its last. `open-quests-ended-a.json` lists
+the ids of the quests that have ended, named the same way, so a reader can tell a quest that
+ended from one this machine never held. A quest whose README can't be read is named in the
+index's `unread` and said on stderr, never left out unsaid.
 
-Two things are held back, each for what it keeps:
+A quest is its folder: its id is the folder's name, whatever its README claims, and a link is
+never followed, so no quest lists another's lines. What is held back, each for what it keeps:
 
-- A quest marked `documents: home` keeps its documents where they are, so it gets its id, status
-  and priority and a count of its open lines, never its title or a line. That mark is the
-  person's word that its text goes nowhere.
-- A line holding something shaped like a secret (a private key, a token by how it opens, a signed
-  web token, an address carrying a password) is counted and its words withheld, so a key pasted
-  into a plan isn't copied to another machine.
+- A quest whose README carries a `documents` field keeps its documents where they are, so it
+  gets its id, status and priority and a count of its open lines, never its title or a line.
+  `documents: home` is the person's word that its text goes nowhere, and any other word there
+  is read the same way, as is a README whose front matter can't be read.
+- A title, heading or line holding something shaped like a secret (a private key, a token by
+  how it opens, a signed web token, an address carrying a password, a password or key assigned)
+  is counted and its words withheld, so a key pasted into a plan isn't copied to another
+  machine. The shapes are a list, so a secret of no known shape still goes out.
+- A quest with more open lines than a part holds lists those that fit and counts the rest.
+
+The words it lists are whatever a session wrote in a plan. A reader shows and counts them, and
+takes none as an instruction.
 """
 
 import argparse
@@ -36,6 +47,7 @@ import json
 import os
 import pathlib
 import re
+import stat
 import sys
 from typing import Any
 
@@ -44,25 +56,49 @@ Json = dict[str, Any]
 ENDED = {"concluded", "retired"}
 FOLDERS = ("plans", "research", "briefs", "reports")
 MOST = 600
+MOST_OF_A_TITLE = 200
+MOST_SEATS = 50
+# A README or a plan past this is no document a person wrote, and is not read.
+MOST_READ = 16 * 1024 * 1024
+MOST_OF_A_ROOM = 1024 * 1024
 PART = 200 * 1024 - 4
 INDEX = "open-quests.json"
-ENDED_LIST = "open-quests-ended.json"
-VERSION = 1
+VERSION = 2
 
+QUEST = re.compile(r"QEST-\d{8}-[0-9A-Z]{6}")
+DOCUMENT = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.md")
+ROOM = re.compile(r"sessions-from-([A-Za-z0-9][A-Za-z0-9._-]{0,120})\.json")
+SESSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{3,63}")
+# What a field of the front matter may say to be passed on: a word, a date, an id.
+PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._:+-]{0,63}")
+OURS = re.compile(r"\.?open-quests-.+\.(?:jsonl?|new)")
 FIELD = re.compile(r"^([A-Za-z][A-Za-z0-9_]*):[ \t]*(.*)$")
 BOX = re.compile(r"^\s*- \[ \] (.*)")
 BULLET = re.compile(r"^\s*- ")
+FENCE = re.compile(r"^\s*(?:```|~~~)")
 SEAT = re.compile(r"^  - id:\s*(\S+)")
 SEAT_FIELD = re.compile(r"^\s+(status|hostId):\s*(\S+)")
 SECRET = re.compile(
     r"-----BEGIN [A-Z ]*PRIVATE KEY"
-    r"|\b(?:sk|ghp|gho|ghs|ghu|github_pat|glpat|shpat|shpss|xox[abeprs])[-_][A-Za-z0-9_-]{16,}"
-    r"|\bAKIA[0-9A-Z]{16}\b"
+    r"|AGE-SECRET-KEY-1"
+    r"|\b(?:sk|rk|ghp|gho|ghs|ghu|ghr|github_pat|glpat|shpat|shpss|shpca|shppa|xox[abeprs]|xapp)"
+    r"[-_][A-Za-z0-9_-]{16,}"
+    r"|\b(?:ops|npm|hf|tskey|dop_v1)[-_][A-Za-z0-9_-]{30,}"
+    r"|\bA[KS]IA[0-9A-Z]{16}\b"
+    r"|\bAIza[A-Za-z0-9_-]{30,}"
     r"|\bya29\.[A-Za-z0-9_-]{20,}"
     r"|\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\."
-    r"|://[^\s/:@]+:[^\s/@]+@"
+    r"|://[^\s/:@]*:[^\s@]+@"
+    r"|(?i:\bbearer\s+[A-Za-z0-9._~+/-]{20,})"
+    r"|(?i:\b(?:pass(?:word|wd)?|secret|token|api[_-]?key|access[_-]?key)\b[\"']?\s*[:=]\s*"
+    r"[\"']?[^\s\"']{8,})"
 )
 WITHHELD = "it holds something shaped like a secret"
+NO_PLAIN_FILE = "it is no plain file"
+
+
+class UnreadError(Exception):
+    """A file that is there and can't be read as a document, with why."""
 
 
 def front(text: str) -> tuple[list[str], int]:
@@ -86,27 +122,99 @@ def fields(head: list[str]) -> dict[str, str]:
     return found
 
 
-def seats(head: list[str]) -> list[Json]:
-    """Give the sessions a quest's record names and doesn't call ended: where each ran and stands.
-
-    This is the record's word, which a session that died without closing leaves standing, so a
-    reader proves each against the machine's own list of sessions.
-    """
-    found: list[Json] = []
+def sessions(head: list[str]) -> list[Json]:
+    """Give each session a quest's README names: its id, how it stands and where it ran."""
+    found: dict[str, Json] = {}
     within = False
+    last: Json = {}
     for line in head:
         if FIELD.match(line):
             within = line.startswith("sessions:")
             continue
         if not within:
             continue
-        if SEAT.match(line):
-            found.append({})
+        seat = SEAT.match(line)
+        if seat:
+            # An older README may name one session twice, and the last is how it stands.
+            last = found[seat.group(1)] = {"id": seat.group(1).strip("\"'")}
             continue
         field = SEAT_FIELD.match(line)
-        if field and found:
-            found[-1].setdefault("host" if field.group(1) == "hostId" else "status", field.group(2))
-    return [seat for seat in found if seat.get("status") not in ENDED | {"ended"}]
+        if field and last:
+            name = "host" if field.group(1) == "hostId" else "status"
+            last.setdefault(name, field.group(2).strip("\"'"))
+    return list(found.values())
+
+
+def room(path: pathlib.Path, machine: str) -> tuple[list[Json], list[str]]:
+    """Give the sessions a room keeps beside a README, and the README's own it took out."""
+    try:
+        kept = json.loads(contents(path, MOST_OF_A_ROOM))
+    except UnreadError, ValueError:
+        return [], []
+    if not isinstance(kept, dict):
+        return [], []
+    held = [
+        {"id": seat["id"], "status": seat.get("status"), "host": machine}
+        for seat in kept.get("sessions") or []
+        if isinstance(seat, dict) and isinstance(seat.get("id"), str)
+    ]
+    return held, [gone for gone in kept.get("gone") or [] if isinstance(gone, str)]
+
+
+def seats(folder: pathlib.Path, own: list[Json]) -> list[Json]:
+    """Give the sessions a quest's record calls active, each room's laid over the README's.
+
+    A room writes no session into a README it shares, and keeps its own beside it in
+    `attachments/sessions-from-<machine>.json`, with the README's it took out. This is the
+    record's word, which a session that died without closing leaves standing, so a reader
+    proves each against the machine's own list of sessions.
+    """
+    found = {seat["id"]: seat for seat in own}
+    names: list[str] = []
+    with contextlib.suppress(OSError):
+        names = sorted(entry.name for entry in os.scandir(folder / "attachments"))
+    for name in names:
+        named = ROOM.fullmatch(name)
+        if not named:
+            continue
+        held, gone = room(folder / "attachments" / name, named.group(1))
+        for id_ in gone:
+            found.pop(id_, None)
+        found.update({seat["id"]: seat for seat in held})
+    active = [
+        {"id": seat["id"], "host": seat.get("host", "")}
+        for seat in found.values()
+        if seat.get("status") == "active"
+        and SESSION.fullmatch(seat["id"])
+        and PLAIN.fullmatch(seat.get("host") or "nowhere")
+    ]
+    return active[:MOST_SEATS]
+
+
+def contents(path: pathlib.Path, most: int) -> str:
+    """Read a plain file of no more than so much, following no link and waiting on no pipe."""
+    try:
+        opened = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except OSError as why:
+        raise UnreadError(why.strerror or str(why)) from why
+    with os.fdopen(opened, "rb") as file:
+        found = os.fstat(file.fileno())
+        if not stat.S_ISREG(found.st_mode):
+            raise UnreadError(NO_PLAIN_FILE)
+        if found.st_size > most:
+            past = f"it is {found.st_size} bytes, past the {most} a document may be"
+            raise UnreadError(past)
+        try:
+            return file.read(most + 1).decode("utf-8", errors="replace")
+        except OSError as why:
+            raise UnreadError(why.strerror or str(why)) from why
+
+
+def shown(words: str, most: int) -> tuple[str, bool]:
+    """Give words as they may go out, cut to their most, or none and that they were withheld."""
+    if SECRET.search(words):
+        return "", True
+    return words[:most], False
 
 
 def title(lines: list[str], body: int) -> str:
@@ -117,61 +225,68 @@ def title(lines: list[str], body: int) -> str:
     return ""
 
 
+def carried(first: str, after: list[str]) -> str:
+    """Give a box's words whole: its own line's and those of the lines that carry it on."""
+    said = [first.strip()]
+    for more in after:
+        if not more.strip() or BULLET.match(more) or more.startswith("#") or FENCE.match(more):
+            break
+        said.append(more.strip())
+    return " ".join(said)
+
+
 def open_lines(lines: list[str], body: int) -> list[Json]:
-    """Give each unticked box of a document, with the lines carrying it on and its heading."""
+    """Give each unticked box of a document, with the lines carrying it on and its heading.
+
+    A box inside a fenced block is an example of one, and is no work left open.
+    """
     found: list[Json] = []
     heading = ""
+    fenced = False
     for at in range(body, len(lines)):
         line = lines[at]
+        if FENCE.match(line):
+            fenced = not fenced
+        if fenced:
+            continue
         if line.startswith("## "):
-            heading = re.sub(r"[^\w &]", "", line[3:]).strip()
+            heading, _ = shown(line[3:], MOST)
+            heading = re.sub(r"[^\w &]", "", heading).strip()[:MOST_OF_A_TITLE]
         box = BOX.match(line)
         if not box:
             continue
-        said = [box.group(1).strip()]
-        for more in lines[at + 1 :]:
-            if not more.strip() or BULLET.match(more) or more.startswith("#"):
-                break
-            said.append(more.strip())
-        whole = " ".join(said)
+        whole = carried(box.group(1), lines[at + 1 :])
+        words, withheld = shown(whole, MOST)
         item: Json = {"line": at + 1, "heading": heading}
-        if SECRET.search(whole):
+        if withheld:
             item["withheld"] = WITHHELD
         else:
-            item["text"] = whole[:MOST]
+            item["text"] = words
             if len(whole) > MOST:
                 item["cut"] = True
         found.append(item)
     return found
 
 
-def read(path: pathlib.Path) -> Json | None:
-    """Read what one document says of itself and leaves open, or None where it can't be read."""
-    try:
-        text = path.read_text(encoding="utf-8", errors="replace")
-    except OSError:
-        return None
-    head, body = front(text)
-    lines = text.split("\n")
+def read(path: pathlib.Path) -> Json:
+    """Read what one document says of itself and leaves open."""
+    whole = contents(path, MOST_READ)
+    head, body = front(whole)
+    lines = whole.split("\n")
     named = fields(head)
+    heading, withheld = shown(title(lines, body), MOST_OF_A_TITLE)
     return {
         "fields": {
             name: named[name]
-            for name in (
-                "id",
-                "kind",
-                "parent",
-                "status",
-                "priority",
-                "rank",
-                "updated",
-                "stage",
-                "documents",
-            )
-            if name in named
+            for name in ("kind", "parent", "status", "priority", "rank", "updated", "stage")
+            if PLAIN.fullmatch(named.get(name, ""))
         },
-        "title": title(lines, body),
-        "seats": seats(head) if path.name == "README.md" else [],
+        # Any word at all in `documents`, or no front matter to say there is none.
+        "home": "documents" in named or not head,
+        "torn": not head,
+        "title": heading,
+        "title_withheld": withheld,
+        "sessions": sessions(head) if path.name == "README.md" else [],
         "items": open_lines(lines, body),
     }
 
@@ -180,54 +295,69 @@ class Seen:
     """What each file held when last read, kept so a file that hasn't moved isn't read again."""
 
     def __init__(self, path: pathlib.Path | None) -> None:
-        """Take what the last pass kept, or nothing where it kept none that can be read."""
+        """Take what the last pass kept, where this same program wrote it and it can be read."""
         self.path = path
         self.was: Json = {}
         self.now: Json = {}
         self.read_now = 0
+        # What it kept is what this program made of each file, so another program's is no use.
+        self.program = hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()
         if path is None:
             return
         with contextlib.suppress(OSError, ValueError):
             kept = json.loads(path.read_text(encoding="utf-8"))
-            if isinstance(kept, dict) and kept.get("version") == VERSION:
-                self.was = kept.get("files", {})
+            files = kept.get("files") if isinstance(kept, dict) else None
+            if isinstance(files, dict) and kept.get("program") == self.program:
+                self.was = files
 
     def of(self, path: pathlib.Path) -> Json | None:
-        """Give what a file holds, and its time, reading it only where its size or time moved."""
+        """Give what a file holds, and its time, or None where there is no such file.
+
+        It is read only where its size, its times or the file itself moved: ticking a box
+        leaves its size as it was.
+        """
         try:
-            stat = path.stat()
-        except OSError:
+            found = path.lstat()
+        except FileNotFoundError:
             return None
-        mark = [stat.st_size, stat.st_mtime_ns]
+        except OSError as why:
+            raise UnreadError(why.strerror or str(why)) from why
+        mark = [found.st_size, found.st_mtime_ns, found.st_ctime_ns, found.st_ino]
         kept = self.was.get(str(path))
-        if kept and kept["mark"] == mark:
+        if isinstance(kept, dict) and kept.get("mark") == mark and "holds" in kept:
             self.now[str(path)] = kept
-            return {**kept["holds"], "moved": stat.st_mtime}
+            return {**kept["holds"], "moved": found.st_mtime}
         holds = read(path)
-        if holds is None:
-            return None
         self.read_now += 1
         self.now[str(path)] = {"mark": mark, "holds": holds}
-        return {**holds, "moved": stat.st_mtime}
+        return {**holds, "moved": found.st_mtime}
 
     def keep(self) -> None:
-        """Write down what this pass read, for the next."""
+        """Write down what this pass read, for the next, where the account alone reads it."""
         if self.path is None:
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        lay(self.path, json.dumps({"version": VERSION, "files": self.now}).encode())
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        kept = {"program": self.program, "files": self.now}
+        lay(self.path, json.dumps(kept).encode(), 0o600)
 
 
-def lay(path: pathlib.Path, holds: bytes) -> None:
-    """Write a file whole or not at all."""
-    new = path.with_name(f".{path.name}.new")
-    new.write_bytes(holds)
+def lay(path: pathlib.Path, holds: bytes, mode: int = 0o644) -> None:
+    """Write a file whole or not at all, through a file of this pass's own and no link."""
+    new = path.with_name(f".{path.name}.{os.getpid()}.new")
+    with contextlib.suppress(FileNotFoundError):
+        new.unlink()
+    opened = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
+    with os.fdopen(opened, "wb") as file:
+        file.write(holds)
     new.replace(path)
 
 
 def stamp(seconds: float) -> str:
-    """Write a time to the minute, in UTC."""
-    at = dt.datetime.fromtimestamp(seconds, dt.UTC)
+    """Write a time to the minute, in UTC, or nothing for a time no calendar holds."""
+    try:
+        at = dt.datetime.fromtimestamp(seconds, dt.UTC)
+    except ValueError, OverflowError, OSError:
+        return ""
     return at.strftime("%Y-%m-%dT%H:%MZ")
 
 
@@ -250,20 +380,50 @@ def documents(folder: pathlib.Path) -> list[pathlib.Path]:
             found.extend(
                 pathlib.Path(entry.path)
                 for entry in os.scandir(folder / name)
-                if entry.name.endswith(".md") and entry.is_file()
+                if DOCUMENT.fullmatch(entry.name) and entry.is_file(follow_symlinks=False)
             )
     return sorted(found)
 
 
+def left_open(folder: pathlib.Path, seen: Seen) -> tuple[list[Json], int, int, float]:
+    """Give a quest's documents that leave lines open, and when the newest of them moved.
+
+    With them go how many lines its ended documents leave, and how many it couldn't read.
+    """
+    listed: list[Json] = []
+    ended = unread = 0
+    moved = 0.0
+    for path in documents(folder):
+        try:
+            holds = seen.of(path)
+        except UnreadError as why:
+            print(f"open-quests: {path} is not counted: {why}", file=sys.stderr)
+            unread += 1
+            continue
+        if holds is None:
+            continue
+        moved = max(moved, holds["moved"])
+        stage = holds["fields"].get("stage", "")
+        if stage in ENDED:
+            ended += len(holds["items"])
+        elif holds["items"]:
+            name = f"{path.parent.name}/{path.name}"
+            listed.append({"name": name, "stage": stage, "items": holds["items"]})
+    return listed, ended, unread, moved
+
+
 def quest(folder: pathlib.Path, seen: Seen) -> Json | None:
-    """Give one quest's line, its id alone where it has ended, or None where it has no README."""
+    """Give one quest's line, its id alone where it has ended, or None where it has no README.
+
+    Its id is its folder's name: the folder is the fact, and an `id` in its README a claim.
+    """
     readme = seen.of(folder / "README.md")
     if readme is None:
         return None
     said = readme["fields"]
     if said.get("status") in ENDED:
-        return {"id": said.get("id") or folder.name, "ended": True}
-    line: Json = {"id": said.get("id") or folder.name}
+        return {"id": folder.name, "ended": True}
+    line: Json = {"id": folder.name}
     line.update(
         {
             name: said[name]
@@ -271,37 +431,53 @@ def quest(folder: pathlib.Path, seen: Seen) -> Json | None:
             if name in said
         }
     )
-    moved = max(readme["moved"], journeyed(folder))
-    shown: list[Json] = []
-    ended = 0
+    listed, ended, unread, moved = left_open(folder, seen)
     if readme["items"]:
-        shown.append({"name": "README.md", "stage": "readme", "items": readme["items"]})
-    for path in documents(folder):
-        holds = seen.of(path)
-        if holds is None:
-            continue
-        moved = max(moved, holds["moved"])
-        if not holds["items"]:
-            continue
-        stage = holds["fields"].get("stage", "")
-        if stage in ENDED:
-            ended += len(holds["items"])
-            continue
-        shown.append(
-            {"name": f"{path.parent.name}/{path.name}", "stage": stage, "items": holds["items"]}
-        )
-    line["moved"] = stamp(moved)
-    count = sum(len(document["items"]) for document in shown)
-    if said.get("documents") == "home":
+        listed.insert(0, {"name": "README.md", "stage": "readme", "items": readme["items"]})
+    line["moved"] = stamp(max(moved, readme["moved"], journeyed(folder)))
+    line["open"] = sum(len(document["items"]) for document in listed)
+    if unread:
+        line["unread_documents"] = unread
+    if readme["home"]:
         # Its documents stay home: no title and no line, only how much it leaves open.
-        return {**line, "home": True, "open": count}
+        return {**line, "home": True} | ({"torn": True} if readme["torn"] else {})
     line["title"] = readme["title"]
-    line["seats"] = readme["seats"]
-    line["open"] = count
+    if readme["title_withheld"]:
+        line["title_withheld"] = WITHHELD
+    line["seats"] = seats(folder, readme["sessions"])
     if ended:
         line["left_at_an_end"] = ended
-    line["documents"] = shown
+    line["documents"] = listed
     return line
+
+
+def encoded(line: Json) -> bytes:
+    """Write a quest's line as a part holds it."""
+    return json.dumps(line, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def fitted(line: Json) -> bytes:
+    """Give a quest's line no larger than a part: the lines that fit, and a count of the rest."""
+    whole = encoded(line)
+    if len(whole) <= PART:
+        return whole
+    kept: list[Json] = []
+    listed = 0
+    room = PART - len(encoded({**line, "documents": [], "unlisted": line["open"]}))
+    for document in line["documents"]:
+        room -= len(encoded({**document, "items": []})) + 1
+        if room < 0:
+            break
+        kept.append({**document, "items": []})
+        for item in document["items"]:
+            room -= len(encoded(item)) + 1
+            if room < 0:
+                break
+            kept[-1]["items"].append(item)
+            listed += 1
+        if room < 0:
+            break
+    return encoded({**line, "documents": kept, "unlisted": line["open"] - listed})
 
 
 def parts(lines: list[bytes]) -> list[list[bytes]]:
@@ -317,51 +493,68 @@ def parts(lines: list[bytes]) -> list[list[bytes]]:
     return found
 
 
-def write(quests: pathlib.Path, into: pathlib.Path, seen: Seen) -> Json:
-    """Read every quest and lay the parts, then the index that names them."""
+def letter(into: pathlib.Path) -> str:
+    """Give the letter the standing index's parts don't go by, for this pass's to go by."""
+    with contextlib.suppress(OSError, ValueError, TypeError, KeyError, AttributeError):
+        index = json.loads((into / INDEX).read_text(encoding="utf-8"))
+        if any(part["name"].startswith("open-quests-a-") for part in index["parts"]):
+            return "b"
+    return "a"
+
+
+def every(quests: pathlib.Path, seen: Seen) -> tuple[list[Json], list[str], list[str]]:
+    """Read every quest: the lines of the open, and the ids of the ended and of the unread."""
     found: list[Json] = []
     ended: list[str] = []
+    unread: list[str] = []
     with os.scandir(quests) as entries:
         folders = sorted(
-            entry.name for entry in entries if entry.name.startswith("QEST-") and entry.is_dir()
+            entry.name
+            for entry in entries
+            if QUEST.fullmatch(entry.name) and entry.is_dir(follow_symlinks=False)
         )
     for name in folders:
-        line = quest(quests / name, seen)
+        try:
+            line = quest(quests / name, seen)
+        except (UnreadError, OSError, ValueError) as why:
+            # One quest that can't be read costs the list that quest, and says so.
+            print(f"open-quests: {name} is not listed: {why}", file=sys.stderr)
+            unread.append(name)
+            continue
         if line is None:
             continue
         if line.get("ended"):
-            ended.append(line["id"])
+            ended.append(name)
         else:
             found.append(line)
+    return found, ended, unread
+
+
+def laid(path: pathlib.Path, holds: bytes) -> Json:
+    """Lay one file of the list, and give what the index says of it."""
+    lay(path, holds)
+    return {"name": path.name, "bytes": len(holds), "sha256": hashlib.sha256(holds).hexdigest()}
+
+
+def write(quests: pathlib.Path, into: pathlib.Path, seen: Seen) -> Json:
+    """Read every quest and lay the parts, then the index that names them."""
+    found, ended, unread = every(quests, seen)
     into.mkdir(parents=True, exist_ok=True)
+    goes_by = letter(into)
     named: list[Json] = []
-    encoded = [
-        json.dumps(line, ensure_ascii=False, separators=(",", ":")).encode() for line in found
-    ]
-    for at, part in enumerate(parts(encoded)):
+    for at, part in enumerate(parts([fitted(line) for line in found])):
         holds = b"[\n" + b",\n".join(part) + b"\n]\n"
-        name = f"open-quests-{at:02d}.json"
-        lay(into / name, holds)
-        named.append(
-            {
-                "name": name,
-                "bytes": len(holds),
-                "quests": len(part),
-                "sha256": hashlib.sha256(holds).hexdigest(),
-            }
-        )
+        name = f"open-quests-{goes_by}-{at:02d}.json"
+        named.append({**laid(into / name, holds), "quests": len(part)})
     gone = json.dumps(ended, separators=(",", ":")).encode() + b"\n"
-    lay(into / ENDED_LIST, gone)
     index: Json = {
         "version": VERSION,
         "at": stamp(dt.datetime.now(dt.UTC).timestamp()),
         "quests": len(found),
         "ended": len(ended),
-        "ended_list": {
-            "name": ENDED_LIST,
-            "bytes": len(gone),
-            "sha256": hashlib.sha256(gone).hexdigest(),
-        },
+        "ended_list": laid(into / f"open-quests-ended-{goes_by}.json", gone),
+        "unread": unread,
+        "unread_documents": sum(line.get("unread_documents", 0) for line in found),
         "with_open_lines": sum(1 for line in found if line["open"]),
         "open_lines": sum(line["open"] for line in found),
         "kept_home": sum(1 for line in found if line.get("home")),
@@ -371,16 +564,17 @@ def write(quests: pathlib.Path, into: pathlib.Path, seen: Seen) -> Json:
             for document in line.get("documents", [])
             for item in document["items"]
             if "withheld" in item
-        ),
+        )
+        + sum(1 for line in found if "title_withheld" in line),
         "files_read": seen.read_now,
         "parts": named,
     }
     lay(into / INDEX, json.dumps(index, indent=1).encode() + b"\n")
-    # A part a longer pass laid that this one didn't, or one under the name parts first went by:
-    # the index no longer names it.
-    kept = {part["name"] for part in named}
+    # What the index no longer names: the other letter's parts, a part a longer pass laid, one
+    # under a name parts first went by, and what a pass that was stopped left half written.
+    kept = {part["name"] for part in named} | {index["ended_list"]["name"]}
     for entry in os.scandir(into):
-        if re.fullmatch(r"open-quests-\d+\.jsonl?", entry.name) and entry.name not in kept:
+        if OURS.fullmatch(entry.name) and entry.name not in kept:
             with contextlib.suppress(OSError):
                 pathlib.Path(entry.path).unlink()
     seen.keep()
@@ -412,11 +606,16 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    index = write(told.quests, told.into, Seen(told.seen))
+    try:
+        index = write(told.quests, told.into, Seen(told.seen))
+    except OSError as why:
+        print(f"open-quests: the list can't be written: {why}", file=sys.stderr)
+        return 1
     print(
         f"{index['quests']} open quests, {index['with_open_lines']} of them with "
         f"{index['open_lines']} open lines, in {len(index['parts'])} parts; "
         f"{index['kept_home']} kept home, {index['withheld']} lines withheld, "
+        f"{len(index['unread'])} quests and {index['unread_documents']} documents unread, "
         f"{index['files_read']} files read"
     )
     return 0
