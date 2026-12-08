@@ -11588,7 +11588,9 @@ the machine and hold asked by whatever name that machine answered
 as, after a first line whose `first` says when a node here first
 kept the file. An answer that names another hold is noted of
 neither hold, since it says nothing of the one asked, and the log
-says both, so either is told if it ends with no end asked.
+says both, so either is told if it ends with no end asked. An end
+that went to the link and was answered by nothing is noted as one
+answered is, since it may still end the hold there.
 A going seen to be a move on is kept there too, for eight days, a
 line of `machine`, `session`, `said` (the `at` of the presence that
 went) and `at`, so a later going from that machine is judged afresh;
@@ -15994,13 +15996,25 @@ answered, and `ending` as it said, `gently` or `killed`; or
 hold it is refused so, in this node's words, naming the hold asked
 alone, since that one may still run; the node's log names the
 hold answered, and a name the machine gave that isn't the one it
-was asked as. Where the end comes back refused, the asker is told
-`<held> wasn't ended on <machine>, as it or the link to it said:`
+was asked as. Where that machine refuses, the asker is told
+`<held> wasn't ended on <machine>, which refused in its own words:`
 and then why, each character a log line would escape said as a
 space and what is past 600 characters left off, saying
-`(cut short)`: those words are that machine's choosing, or this
-node's link's where the end never reached it, and are said as no
-word of this node's.
+`(cut short)`: those words are that machine's choosing, and are
+said as no word of this node's. Where no answer came, the word is
+this node's link's and so this node's own, told apart from a
+refusal where the link answers and never by what is said, since a
+machine could write the link's sentence itself:
+`<held> wasn't asked to end on <machine>:` and why, where the end
+never left this node, and
+`<held> may still end on <machine>, since the end went to the link to it:`
+and why, where it went and no answer came. An end that went so is
+noted as one this node relayed, as an end answered is, so its
+starter is told of no loss if the hold ends there after all; one
+lost within two days by another cause is then told to nobody.
+Where that machine answers an end with what is no end, the asker
+is told `<machine> answered the end of <held> with no end`, and
+nothing of what it answered.
 
 A hold that is no such start is refused in one set of words,
 whichever it is, naming the hold as asked, the asker's address and its hold,
@@ -19885,11 +19899,15 @@ only for a start its own book says that cell started as an agent, so
 no cell ends one its node booked as the person's. What that machine
 answers is its own word, so a session is answered of the machine and
 the hold this node asked, and refused, naming the hold asked alone,
-where the answer is of another hold; why an end came back refused
-is said to it after this node's words, plain and bounded, as the
-worker socket says it (`EndStarted`, The Worker Socket). So is an
-orphan's end sent to another machine. The person is answered as
-that machine answered. A machine where the
+where the answer is of another hold; why that machine refused is
+said to it after this node's words, plain and bounded, why no
+answer came is said as this node's own, and an answer that is no
+end is named by none of what it said, each as the worker socket
+says it (`EndStarted`, The Worker Socket). So is an orphan's end
+sent to another machine. The person is answered as that machine
+answered, a refusal as it came and the link's word as it is; an
+answer that is no end reaches the person as
+`<machine> answered the end of <held> with no end`. A machine where the
 person works takes such an end only from its node's own process or an
 asker it judges the person's, so it refuses those an agent asks there.
 The end goes only over a link whose far key proved it, as one this

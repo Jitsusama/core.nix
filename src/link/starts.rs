@@ -365,6 +365,22 @@ impl From<Unsent> for String {
     }
 }
 
+impl Unsent {
+    /// What an end that got no answer is said as: why, and where it
+    /// went to the link first, that it may still be under way there.
+    #[must_use]
+    pub fn of_an_end(self) -> String {
+        if self.sent {
+            format!(
+                "{}; it went to the link, so it may still end there",
+                self.why
+            )
+        } else {
+            self.why
+        }
+    }
+}
+
 /// What `machine` answered an ask put to its link, waited on no longer
 /// than `within` if that says how long: nothing where the link dropped
 /// it unanswered.
@@ -660,19 +676,22 @@ impl Asks {
     /// a run or a steer has, and no longer: a machine that says nothing by then
     /// may still end it, but the person isn't kept waiting on it.
     pub async fn end(&self, machine: &str, held: &str, by: Asker) -> Reply {
+        // Once sent, the end may still be under way there.
+        (self.end_told(machine, held, by).await).unwrap_or_else(|unsent| Err(unsent.of_an_end()))
+    }
+
+    /// As [`Self::end`], telling an end no answer came to apart from
+    /// one its machine refused: a refusal is that machine's word, and
+    /// why no answer came is this node's link's, with whether the end
+    /// went to the link first. The two read alike as words, which a
+    /// machine could write itself, so who said which is told here.
+    pub async fn end_told(&self, machine: &str, held: &str, by: Asker) -> Result<Reply, Unsent> {
         let asked = Asked::End {
             held: held.to_owned(),
             by,
         };
         let within = crate::hold::end::GRACE + ANSWERED_WITHIN;
-        match self.send(machine, asked, Some(within)).await {
-            Ok(reply) => reply,
-            // Once sent, the end may still be under way there.
-            Err(Unsent { why, sent: true }) => Err(format!(
-                "{why}; it went to the link, so it may still end there"
-            )),
-            Err(unsent) => Err(unsent.into()),
-        }
+        self.send(machine, asked, Some(within)).await
     }
 
     /// Asks `machine` for the quest `quest` its node holds, its record
