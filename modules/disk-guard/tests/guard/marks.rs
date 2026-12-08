@@ -329,21 +329,35 @@ fn a_call_stops_the_hourly_marks_until_it_ends_but_never_a_guard_s_first() {
         "a guard's first marks waited on a call: {walked:?}"
     );
     let other = home.replaced_crate("other");
+    let later = |seconds: f64| Tick {
+        monotonic: 3600.0 + seconds,
+        ..after(seconds)
+    };
     calls_heard(&runtimes, "on", 0);
-    guard.step(&after(3601.0), &CALM).unwrap();
+    guard.step(&later(3601.0), &CALM).unwrap();
     let walked = walks(&home, "marks");
     assert_eq!(
         walked.len(),
         1,
         "the hourly marks walked while a call was on: {walked:?}"
     );
+    // Over once its account has said so for fifteen seconds.
     calls_heard(&runtimes, "off", 0);
-    guard.step(&after(3606.0), &CALM).unwrap();
+    for seconds in [3606.0, 3611.0, 3616.0] {
+        guard.step(&later(seconds), &CALM).unwrap();
+    }
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        walked.len(),
+        1,
+        "the marks walked before the call was over: {walked:?}"
+    );
+    guard.step(&later(3621.0), &CALM).unwrap();
     let walked = walks(&home, "marks");
     assert_eq!(
         walked.len(),
         2,
-        "the marks a call held didn't come at the step after it ended: {walked:?}"
+        "the marks a call held didn't come at the step it ended: {walked:?}"
     );
     assert!(
         hears_build(&guard, &other),

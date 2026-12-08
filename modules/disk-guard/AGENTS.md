@@ -1150,13 +1150,27 @@ or launchd, and [`home.nix`][2] the account's.
   whatever, as it hears no build's use without them. A call holds as a
   mark does: `calls_heard` names the folder of the accounts' runtime
   folders, `/run/user` on Linux by default, in each of which calls-heard
-  (`modules/calls`) keeps `on` or `off` in a file it writes every two
-  seconds, where a machine runs it. A plain file written in the last ten
-  seconds counts, a link is never followed, and a folder the guard can't
-  read says nothing, as another account's is to an account's guard. A
-  call heard on goes on through a minute of nothing said, since
-  calls-heard starts again with PipeWire, and no longer, or a follower
-  that stopped mid-call would hold the disks for good. On 8 December a
+  (`modules/calls`, started by `modules/shaper`) keeps `on` or `off` in
+  a file it writes every two seconds, where a machine runs it. A plain
+  file dated within ten seconds of now, before or after, counts; a link
+  is never followed, nothing that isn't a file is waited on, and a
+  folder the guard can't read says nothing, as another account's is to
+  an account's guard, which reads every one it can. A
+  call heard on goes on through a minute of its file saying nothing,
+  since calls-heard starts again with PipeWire, and no longer, or a
+  follower that stopped mid-call would hold the disks for good; what
+  another account's file says ends none. It ends once its file has
+  said `off` for fifteen seconds: calls-heard started again says so for
+  its first two, mid-call too, and the guard looks every five. One on
+  past four hours holds nothing more until it has ended once, so a
+  file that says `on` for good, which on a machine's guard any account
+  can keep, slows the tidying and never stops it. Two things are known
+  and left: a guard started while its call's file says nothing knows of
+  no call until the file says `on` again, seconds later, as the call is
+  kept in memory alone; and an account that mounts a filesystem of its
+  own over its runtime folder could stall a machine guard's look there,
+  which takes that account being allowed mounts other accounts may
+  read. On 8 December a
   reach that surveyed ten minutes and a measure that read 23 GB in
   seventeen both ran inside one call. A
   user daemon's ask to collect is answered as waiting, as the deletes'

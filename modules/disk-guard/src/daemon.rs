@@ -237,9 +237,10 @@ pub struct Guard {
     /// disks or hourly marks starts short of nearly full while one does.
     /// Not `held_ended`, a process that held store paths having ended.
     writers_held: bool,
-    /// When an account's calls-heard last said a call is on, on the
-    /// monotonic clock, so one that says nothing for a moment ends none.
-    call_heard: Option<f64>,
+    /// The call an account's calls-heard says is on, kept from look to
+    /// look, so one that says nothing for a moment, or `off` as it starts
+    /// again, ends none.
+    call: crate::calls::Call,
     /// Since when a listing that's due has waited for the machine to have
     /// room.
     room_awaited: Option<f64>,

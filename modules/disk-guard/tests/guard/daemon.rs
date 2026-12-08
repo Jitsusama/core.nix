@@ -388,8 +388,22 @@ fn a_call_stops_a_pass_until_it_ends_or_the_disk_is_nearly_full() {
         true,
         "a disk held for a call didn't say its clearing waits"
     );
+    // calls-heard started again mid-call, as it is whenever PipeWire is,
+    // says `off` until it has listened two seconds.
     calls_heard(&runtimes, "off", 0);
-    guard.step(&tick_at(60.0), &CALM).unwrap();
+    guard.step(&tick_at(5.0), &CALM).unwrap();
+    calls_heard(&runtimes, "on", 0);
+    guard.step(&tick_at(10.0), &CALM).unwrap();
+    assert!(cold.exists(), "one `off` in the middle of a call ended it");
+    calls_heard(&runtimes, "off", 0);
+    for at in [15.0, 20.0, 25.0] {
+        guard.step(&tick_at(at), &CALM).unwrap();
+    }
+    assert!(
+        cold.exists(),
+        "a call ended before its account had said so for fifteen seconds"
+    );
+    guard.step(&tick_at(30.0), &CALM).unwrap();
     assert!(!cold.exists(), "no pass came once the call ended");
 
     calls_heard(&runtimes, "on", 0);
@@ -407,6 +421,14 @@ fn a_call_s_word_holds_nothing_once_stale_or_where_it_is_not_the_account_s_own()
     // runtime folder is the account's to point anywhere.
     let home = Home::new();
     let runtimes = home.root.join("run-user");
+    // The same file fresh, which does hold one, so what follows shows
+    // what its age and its kind change.
+    calls_heard(&runtimes, "on", 0);
+    let cold = home.cold_scratch("run-0");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    assert!(cold.exists(), "a call's fresh word in a file held no pass");
+
     calls_heard(&runtimes, "on", 60);
     let cold = home.cold_scratch("run-1");
     let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
@@ -466,6 +488,16 @@ fn a_call_stops_a_measure_of_what_holds_the_disks_until_it_ends() {
     assert!(
         walked.is_empty(),
         "what holds the disks was measured while a call was on: {walked:?}"
+    );
+    // A walk's line is written only as its measure ends; one begun is
+    // kept in memory at once.
+    let kept = fs::read_to_string(home.root.join("state/memory.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+    assert!(
+        kept.as_ref()
+            .is_none_or(|memory| memory["holders_measured"].is_null()),
+        "a measure of what holds the disks began while a call was on: {kept:?}"
     );
     calls_heard(&runtimes, "off", 0);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
