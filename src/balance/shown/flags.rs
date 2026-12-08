@@ -70,7 +70,7 @@ fn hot_while(hot: &str, cools: &[&str], reading: &Reading) -> (&'static str, Str
     if count == 0 {
         let known = cools.iter().all(|name| load(name).is_some());
         let runs = (cools.iter())
-            .filter(|name| load(name).is_some_and(|one| one.takes_runs))
+            .filter(|name| load(name).is_some_and(|one| one.takes_runs.is_still()))
             .count();
         let only = "each takes only work that tolerates what it refuses by";
         let but = if !known {
@@ -163,13 +163,13 @@ pub(super) fn refusing(reading: &Reading) -> Vec<(&'static str, String)> {
         .collect();
     let mut keys: Vec<(&str, bool)> = Vec::new();
     for (one, key, _) in &refusers {
-        if !keys.contains(&(key.as_str(), one.takes_runs)) {
-            keys.push((key, one.takes_runs));
+        if !keys.contains(&(key.as_str(), one.takes_runs.is_still())) {
+            keys.push((key, one.takes_runs.is_still()));
         }
     }
     let said_of = |(key, runs): (&str, bool)| {
         let of_key: Vec<&(&Load, String, String)> = (refusers.iter())
-            .filter(|one| one.1 == key && one.0.takes_runs == runs)
+            .filter(|one| one.1 == key && one.0.takes_runs.is_still() == runs)
             .collect();
         let machines: Vec<&str> = (of_key.iter()).map(|one| one.0.machine.as_str()).collect();
         let who = listed(&machines);
@@ -226,7 +226,7 @@ pub(super) fn shorts(held: &[Flag], reading: &Reading) -> Vec<String> {
     let only_sessions = |hot: &str| {
         (held.iter()).all(|other| match other {
             Flag::HotWhileCool { hot: theirs, cool } if theirs == hot => {
-                load(cool).is_some_and(|one| one.takes_runs)
+                load(cool).is_some_and(|one| one.takes_runs.is_still())
             }
             _ => true,
         })
@@ -366,7 +366,7 @@ const ONLY_WHERE: &str = "new work goes there only where no other machine fits a
 /// What a machine that refuses does, after its name: the key it
 /// refuses by is said as a start names it (`--tolerate`).
 fn tolerating(one: &Load) -> String {
-    takes(one.takes_runs, false, &key_of(one))
+    takes(one.takes_runs.is_still(), false, &key_of(one))
 }
 
 /// What one machine that refuses by `key` does, or `many` of them:

@@ -289,7 +289,7 @@ mod tests {
                     cordoned: None,
                     refuses: None,
                     refuses_by: None,
-                    takes_runs: false,
+                    takes_runs: crate::balance::Runs::Unsaid,
                     room: true,
                     busy: 0,
                     idle: 0,

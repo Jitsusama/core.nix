@@ -177,13 +177,47 @@ pub struct Reading {
     pub held: Option<Vec<Flag>>,
 }
 
+/// Whether runs go still to a machine that refuses, as its row says
+/// it. It is said as `true`, and nothing is said of one they don't go
+/// to or that refuses nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum Runs {
+    /// None is said of it, as a row kept before any was says none.
+    #[default]
+    Unsaid,
+    /// They go there still.
+    Still,
+}
+
+impl Runs {
+    /// Whether runs go there still.
+    #[must_use]
+    pub fn is_still(&self) -> bool {
+        *self == Self::Still
+    }
+
+    /// Whether nothing is said of it, so its row leaves it out.
+    #[must_use]
+    pub fn is_unsaid(&self) -> bool {
+        *self == Self::Unsaid
+    }
+}
+
+impl From<bool> for Runs {
+    fn from(still: bool) -> Self {
+        if still { Self::Still } else { Self::Unsaid }
+    }
+}
+
+impl From<Runs> for bool {
+    fn from(runs: Runs) -> Self {
+        runs.is_still()
+    }
+}
+
 /// One machine's load.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[expect(
-    clippy::struct_excessive_bools,
-    reason = "each is a field of a row apart, said by name to whoever reads `-o json`, so a \
-              row kept before one was said still reads"
-)]
 pub struct Load {
     /// The machine.
     pub machine: String,
@@ -271,8 +305,8 @@ pub struct Load {
     /// or an eased session meets and a run never does. Left out where
     /// it refuses nothing or for any other reason too, and in a row
     /// kept before it was said.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub takes_runs: bool,
+    #[serde(default, skip_serializing_if = "Runs::is_unsaid")]
+    pub takes_runs: Runs,
     /// Whether it has room for more: not over, stalling under
     /// [`ROOM_STALL`] and using under [`ROOM_MEMORY`] of its memory.
     pub room: bool,
@@ -414,7 +448,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
     // One that refuses is said as that, whatever it would rather not:
     // only work that tolerates the key goes there, and the runs kept
     // off by nothing a room lacks.
-    let takes_runs = placement::refuses_by_its_lacks_alone(machine);
+    let takes_runs = Runs::from(placement::refuses_by_its_lacks_alone(machine));
     let cordoned = first(crate::declared::Effect::PreferNot, true)
         .filter(|_| refusal.is_none())
         .map(|taint| why_kept(&taint.why));
