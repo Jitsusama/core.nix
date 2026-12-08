@@ -2192,8 +2192,6 @@ mod tests {
         );
     }
 
-    /// Has a receptor say at `now` that the change `unit` holds
-    /// `draft`; how many changes that moved.
     /// What AAAAAA's cell reads of all it senses, asking on past the
     /// node's count as a reader that has what it was shown does.
     fn read_on(sensing: &Sensing) -> Vec<Value> {
@@ -2204,6 +2202,8 @@ mod tests {
         shown
     }
 
+    /// Has a receptor say at `now` that the change `unit` holds
+    /// `draft`; how many changes that moved.
     fn said_draft(sensing: &Sensing, unit: &str, draft: &str, now: i64) -> usize {
         let line = json!({"unit": unit, "fields": {"draft": draft}});
         let found = sensing.tray.found("changes", &[line], now);
@@ -4056,6 +4056,47 @@ mod tests {
             };
             assert_eq!(moved[0]["told"][0]["unit"], json!(mine));
         }
+    }
+
+    // In a running node the ask that says a reader has what it was
+    // shown is a wait that finds nothing past its count and sits: its
+    // look as it arrives is what marks the record read.
+    #[tokio::test(start_paused = true)]
+    async fn a_wait_that_finds_nothing_says_its_cell_has_what_it_was_shown() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let receptors = Some(dir.path().join("receptors"));
+        let mut shared = sensing_node_keeping(dir.path(), receptors);
+        let (open, why) = Open::read(shared.sensing.file.as_deref(), &shared.runs.declarers);
+        assert_eq!(why, None, "the node's table is taken");
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let mine = format!("{TERN}/12");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&mine]), true);
+        shared.gather_senses_once(&open).await;
+        (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+        let read = shared.sensed("AAAAAA".to_owned(), 0).await;
+        let Ok(Response::Sensed(records)) = read else {
+            panic!("the cell reads its senses: {read:?}");
+        };
+        let after = records[0]["seq"].as_u64().expect("a count");
+        shared.sensing.tray.rest().expect("it rests");
+        assert!(
+            !shared.sensing.tray.unrested(),
+            "what rests holds the record as one shown and not yet read"
+        );
+        let waiting = {
+            let shared = shared.clone();
+            tokio::spawn(async move { shared.sensed_within("AAAAAA".to_owned(), after, 30).await })
+        };
+        settled().await;
+        assert!(!waiting.is_finished(), "nothing moved past its count");
+        assert!(
+            shared.sensing.tray.unrested(),
+            "the wait's look as it came marked the record read, which is yet to rest"
+        );
+        waiting.abort();
     }
 
     #[tokio::test(start_paused = true)]

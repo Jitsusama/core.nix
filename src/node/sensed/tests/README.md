@@ -157,4 +157,10 @@ a module of `tests.rs` that shares its helpers:
   at the node's next, told what moved as it was. So does one that
   moved since its cell read it, and a refusal unread. And a read from
   nought, shown a count over a record set aside that its cell had
-  read, leaves that record to stand again at its count.
+  read, leaves that record to stand again at its count. A record is
+  read only once its reader asks on by a count at or past its own:
+  one shown and never asked past, shown twice from nought, or shown
+  and set aside with no ask between or with one beneath it, stands
+  again as one unread, and so does one whose rested `read` is no yes
+  or no. The person's read, and an ask that may be shown nothing of
+  a record, mark nothing; what a read marks is yet to rest.
