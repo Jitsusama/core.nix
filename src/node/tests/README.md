@@ -220,8 +220,11 @@ areas sharing one would hide one from a reader:
   started by nobody; one no hold names is started by pi's bare
   resume, as who asked its carry and in the fence it ran in here,
   whoever asked; one a hold still names, one seen elsewhere, one
-  whose done file was started from and one no judgement tells of are
-  left, the orderer told why; each back here is asked once to go on.
+  whose done file was started from, one whose word a gathering carry
+  took and one no judgement tells of are left, the orderer told why,
+  and the word taken back from one that may run elsewhere; each back
+  here is asked once to go on. A failure is kept against the carry
+  that failed, never one ordered since.
   A wait judges the sessions as it starts and ends, at no look
   between. At its
   start it starts nothing and says so.

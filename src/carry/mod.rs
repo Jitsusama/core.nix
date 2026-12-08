@@ -336,6 +336,16 @@ pub trait Hands {
     fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
         let _ = of;
     }
+    /// Whether the word that a carry of `session` failed with nothing
+    /// started stands in the handover. A carry takes away the words
+    /// of what it starts as it gathers ([`Hands::forget_failed`]), so
+    /// one standing as it comes to start was left since: by another
+    /// carry over the same done file that failed meanwhile, whose
+    /// node may be bringing the session back here by that word.
+    fn failed_stands(&mut self, session: &str) -> bool {
+        let _ = session;
+        false
+    }
     /// The sessions whose refusals [`Hands::refused`] last found in
     /// the handover and couldn't open or read, each with why: nothing
     /// is known of what such a session meant, so it refuses nothing
@@ -1650,6 +1660,17 @@ fn start_each(
             .iter()
             .find(|session| session_id(session) == Some(one.session.as_str()))
             .map_or_else(|| one.session.clone(), |session| session.address.clone());
+        // Nothing keeps two carries from one done file. Where the
+        // other failed since this one gathered, its node said nothing
+        // started and may run the session here again by that word,
+        // so this one starts none (council 000005 of 8 December 2026).
+        if hands.failed_stands(&one.session) {
+            failed.push(format!(
+                "{address} isn't started on {to}: a carry of it that failed since this one \
+                 gathered left word that nothing of it started, so it may run here again"
+            ));
+            continue;
+        }
         let started = match hands.start(arriving(quest, here, to, one, ordered)) {
             Ok(started) => started,
             Err(why) => {
@@ -2868,6 +2889,9 @@ mod tests {
         /// Each time words were taken away, the sessions whose
         /// alone were, or none where every word was.
         forgot_of: Vec<Option<Vec<String>>>,
+        /// The sessions, by id, for which a failed carry's word stands
+        /// in the handover as this carry comes to start each.
+        worded: Vec<String>,
         /// The done files in the handover, each with whether it was
         /// marked started.
         handover: Vec<(Done, bool)>,
@@ -3218,6 +3242,9 @@ mod tests {
             self.forgot_before_rest = Some(self.rest.is_none());
             self.forgot_of
                 .push(of.map(|of| of.iter().map(|one| (*one).to_owned()).collect()));
+        }
+        fn failed_stands(&mut self, session: &str) -> bool {
+            self.worded.iter().any(|one| one == session)
         }
         fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
             if self.unmarkable.as_deref() == Some(one.session.as_str()) {
@@ -7271,5 +7298,37 @@ mod tests {
             [None],
             "one that starts all that rests takes every word away"
         );
+    }
+
+    // Two carries held one done file: this one gathered it, the other
+    // failed since and left its word, and its node brings the session
+    // back here by it, as this one started it where it went (council
+    // 000005 of 8 December 2026).
+    #[test]
+    fn a_carry_starts_none_whose_word_was_left_since_it_gathered() {
+        let mut realm = Realm {
+            worded: vec!["s-gone".to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Start }),
+            "it fails at the start"
+        );
+        assert_eq!(
+            arrivals(&realm.started),
+            ["s-busy01", "s-naps02", QUEST],
+            "every other is started, and that one by nobody"
+        );
+        assert_eq!(
+            realm.marks.get("s-gone"),
+            None,
+            "nor is its done file marked started"
+        );
+        let said = last_said(&lines);
+        let words = "s-gone isn't started on tern: a carry of it that failed since this one \
+                     gathered left word that nothing of it started, so it may run here again";
+        assert!(said.contains(words), "{words}: {said}");
     }
 }

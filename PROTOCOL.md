@@ -7682,7 +7682,8 @@ Where such a carry fails, the node keeps beside its line in
 `carries.jsonl` a line of its own, `{"failed": "<session>:<at>",
 "step", "said"}`, naming the carry by its session and when it was
 ordered, the step and when the node said so. It holds no `session`,
-so a reader of any age takes it for no carry.
+so a reader of any age takes it for no carry. It names the carry
+the node carried on, never one of the same session ordered since.
 
 At its `push` or `share` step no start was asked on the machine the
 carry went to, so nothing of it runs there, and the node brings its
@@ -7707,7 +7708,11 @@ person types does, takes every such word away before it pushes,
 since it starts a done file at rest as it stands, and the word would
 answer that file still once its session ran where it went. A carry
 that starts only the sessions it was told, as one a node carries on
-does, takes away theirs alone. Then, for each session it was told
+does, takes away theirs alone. So a word that stands for a session
+as a carry comes to start it was left since that carry gathered, by
+another carry over the same done file that failed meanwhile: the
+carry starts nothing of that session, and its `start` step fails
+saying so. Then, for each session it was told
 that left and has ended here, and for which it left the word, it
 waits up to a minute, judging the sessions here anew as the wait
 starts and once more before it believes what it sees. Where the
@@ -7718,7 +7723,12 @@ is counted and placed as that start is; unless by then the session
 is seen on another machine or a start was made from its done file,
 as a carry the person made meanwhile does, or the sessions here
 couldn't be judged anew, so whether it runs is unknown: then nothing
-is started. That start declares at least the fence the session ran
+is started. Seen on another machine or started from, the session
+has its word taken back, which would answer its done file still.
+And where the word itself is gone by then, a carry that starts all
+that rests took it as it gathered and holds the done file yet, so
+nothing is started either. That start declares at least the fence
+the session ran
 in here, which the carry's line keeps as `ran` beside the `fence`
 the start of its arrival would declare, a room's floor and the agent
 fence where no person works among what raises that one. It is raised
@@ -8302,8 +8312,8 @@ stands `carrying`, and `stuck` in time, saying which;
 `back` once it runs here again after its done file was written since,
 or, running nowhere, once a session of its quest runs here and none
 runs on `to`; `failed`, with `failed` naming the step, where this
-node carried it on, kept that it failed and sees its session neither
-on `to` nor back here after leaving; `carrying`
+node carried it on, kept that it failed and sees its session on no
+other machine, nor back here after leaving; `carrying`
 once it is gone from here, by its presence ending or running somewhere
 else; and `ordered` until then. A session of its quest counts only
 when it was begun since the carry was kept, as its pi session's id, a

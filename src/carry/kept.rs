@@ -307,6 +307,10 @@ pub fn standing(kept: &Kept, seen: &Seen) -> State {
     match seen.runs_on.as_deref() {
         Some(machine) if machine == to => State::Arrived,
         Some(machine) if machine == from && seen.left => State::Back,
+        // Running on a machine that is neither, it is away, whatever
+        // its node kept of the carry that took it: failed, it would be
+        // held as away no longer and could be opened here beside it.
+        Some(machine) if machine != from => State::Carrying,
         _ if failed_at(kept).is_some() => {
             State::Failed(failed_at(kept).unwrap_or_default().to_owned())
         }
@@ -1700,5 +1704,26 @@ mod tests {
             (json!("carrying"), Value::Null),
             "its saying so says nothing"
         );
+    }
+
+    // A carry kept as failed stood `failed`, so away no longer, though
+    // its session was seen running on a third machine, where a carry
+    // the person made since had started it (council 000005 of 8
+    // December 2026).
+    #[test]
+    fn a_carry_kept_as_failed_whose_session_runs_on_a_third_machine_is_away_yet() {
+        let failure = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "push",
+                             "said": "2026-11-15T20:01:00Z"});
+        let kept = kept_with(&json!({}), std::slice::from_ref(&failure));
+        let [kept] = kept.as_slice() else {
+            panic!("the node's own line is no carry: {kept:?}");
+        };
+        for left in [true, false] {
+            assert_eq!(
+                stands(kept, &on("wren", left), after(5)),
+                (json!("carrying"), Value::Null),
+                "it runs on wren, neither where it left nor where it was bound"
+            );
+        }
     }
 }

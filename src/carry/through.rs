@@ -1086,6 +1086,10 @@ impl Hands for Through {
         }
     }
 
+    fn failed_stands(&mut self, session: &str) -> bool {
+        failed_stands(&self.handover, session)
+    }
+
     fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
         let from = self.read.get(&one.session).map(String::as_str);
         mark_started(&self.handover, &one.session, to, from)
@@ -2454,6 +2458,17 @@ pub fn forget_failed(handover: &Path, of: Option<&BTreeSet<&str>>) -> Result<Vec
     }
     gone.sort();
     Ok(gone)
+}
+
+/// Whether a failed carry's word stands in `handover` for `session`
+/// ([`mark_failed`]), whatever it says. A folder at its name is
+/// none, since nothing reads one, nor is there one for a name no
+/// file beside a done file could have.
+#[must_use]
+pub fn failed_stands(handover: &Path, session: &str) -> bool {
+    names_a_mark(session)
+        && fs::symlink_metadata(handover.join(format!("{session}{CARRY_FAILED}")))
+            .is_ok_and(|found| !found.is_dir())
 }
 
 /// Says in `handover`, beside `session`'s done file, that the carry
@@ -8106,6 +8121,35 @@ mod tests {
             left,
             ["s-sibling.carry-failed.json", "s-sibling.done.json"],
             "the word of the one it told is gone, a sibling's stays"
+        );
+    }
+
+    /// Whether `hands` find a failed carry's word standing for
+    /// `session`, as a carry looks before it starts each.
+    fn word_stands(hands: &mut super::Through, session: &str) -> bool {
+        super::Hands::failed_stands(hands, session)
+    }
+
+    #[test]
+    fn a_failed_carrys_word_standing_for_a_session_is_seen_before_its_start() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let mut hands = hands_over(&places, quest);
+        let handover = hands.handover.clone();
+        fs::create_dir_all(handover.join("s-folder.carry-failed.json")).expect("a folder");
+        fs::write(handover.join("s-told.carry-failed.json"), "{}").expect("a word");
+        fs::write(handover.join("s-other.done.json"), "{}").expect("a done file");
+        assert!(
+            word_stands(&mut hands, "s-told"),
+            "a word left since it gathered"
+        );
+        assert!(
+            !word_stands(&mut hands, "s-other"),
+            "none for one that has only its done file"
+        );
+        assert!(
+            !word_stands(&mut hands, "s-folder"),
+            "and a folder at a word's name is none"
         );
     }
 }
