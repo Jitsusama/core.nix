@@ -8,15 +8,15 @@
 //! call-transcripts follows it, and a call counts as modules/calls counts
 //! one. While a call is on, every microphone a call records from, itself
 //! or through a filter, is told to pipe.rs, which wakes its capture so the
-//! worker hears it (worker.rs), and it's told no longer once no call does,
-//! since that capture alone would keep it running to the call's end, and
-//! a filter before it. Nothing is cleaned while it's heard, and nothing
+//! worker hears it (worker.rs), and it's told no longer a few seconds
+//! after no call does, since that capture alone would keep it running to
+//! the call's end, and a filter before it. Nothing is cleaned while it's heard, and nothing
 //! it hears leaves memory but the scorer's numbers. A microphone whose
 //! twin is recorded from is the twin's call, and judged as that. Which
 //! app the call is in, and what it records from, is said in the journal,
 //! so each app's calls show whether it hears a twin.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufReader;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError};
@@ -30,12 +30,20 @@ use serde_json::Value;
 /// How long to wait before following the graph again once pw-dump ends.
 const AGAIN: Duration = Duration::from_mins(1);
 
-/// The graph and the call, the microphones told to be heard, and what the
-/// call was last said to record from.
+/// How long a microphone stays heard once no call records from it, as
+/// long as a call that stops recording counts as on: a call between
+/// microphones, or one whose app reconnects, is heard as one call, and
+/// two pieces would each need a minute of their own to be judged.
+const HELD: Duration = calls::ENDS_AFTER;
+
+/// The graph and the call, the microphones told to be heard, when each
+/// of them no call records from any longer was first seen so, and what
+/// the call was last said to record from.
 pub struct Follower {
     graph: Graph,
     call: Call,
     heard: BTreeSet<String>,
+    left: BTreeMap<String, Instant>,
     said: Option<(String, BTreeSet<String>)>,
 }
 
@@ -45,6 +53,7 @@ impl Default for Follower {
             graph: Graph::default(),
             call: Call::Off,
             heard: BTreeSet::new(),
+            left: BTreeMap::new(),
             said: None,
         }
     }
@@ -57,23 +66,31 @@ impl Follower {
     }
 
     /// Steps the call on at `now`, answering the microphones to hear when
-    /// they've changed: those a call records from while one is on, until
-    /// it's over.
+    /// they've changed: those a call records from while one is on, each
+    /// for `HELD` longer, and until a call that is ending is over.
     pub fn stepped(&mut self, now: Instant) -> Option<BTreeSet<String>> {
         self.call.step(self.graph.call().is_some(), now);
-        let heard = match self.call {
-            // A call linked from nothing is between microphones, or its
-            // app is back before its link is: what was heard stays heard.
-            Call::On => self
-                .graph
-                .calls_microphones()
-                .unwrap_or_else(|| self.heard.clone()),
-            // Still heard while a call is ending, so an app reconnecting is
-            // the one call, as modules/calls counts it: its recorder is
-            // gone for the moment, so what it recorded from stays heard.
-            Call::Ending(_) => self.heard.clone(),
-            Call::Off | Call::Starting(_) => BTreeSet::new(),
+        let (on, ending) = match self.call {
+            Call::On => (true, false),
+            Call::Ending(_) => (true, true),
+            Call::Off | Call::Starting(_) => (false, false),
         };
+        let mut heard = BTreeSet::new();
+        if on {
+            heard = self.graph.calls_microphones();
+            for microphone in self.heard.difference(&heard) {
+                self.left.entry(microphone.clone()).or_insert(now);
+            }
+            // A call that is ending keeps what it heard until it's over,
+            // so an app reconnecting is the one call, as modules/calls
+            // counts it.
+            self.left.retain(|microphone, since| {
+                !heard.contains(microphone) && (ending || now.duration_since(*since) < HELD)
+            });
+            heard.extend(self.left.keys().cloned());
+        } else {
+            self.left.clear();
+        }
         (heard != self.heard).then(|| {
             self.heard.clone_from(&heard);
             heard
@@ -101,9 +118,14 @@ impl Follower {
         ))
     }
 
-    /// How long until the call starts or ends if nothing changes.
+    /// How long until the call starts or ends, or a microphone no call
+    /// records from is heard no longer, if nothing changes.
     pub fn due(&self, now: Instant) -> Option<Duration> {
-        self.call.due(now)
+        let held = matches!(self.call, Call::On)
+            .then(|| self.left.values().min())
+            .flatten()
+            .map(|since| (*since + HELD).saturating_duration_since(now));
+        self.call.due(now).or(held)
     }
 }
 

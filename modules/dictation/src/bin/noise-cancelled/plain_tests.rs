@@ -190,6 +190,52 @@ fn a_call_whose_link_goes_first_and_comes_back_last_is_heard_throughout() {
     );
 }
 
+/// A second recording of Chrome's, from the twin's port.
+fn another_on_the_twin() -> Value {
+    json!([
+        {"id": 42, "type": "PipeWire:Interface:Node", "info": {"state": "running", "props": {
+            "media.class": "Stream/Input/Audio", "application.process.binary": "chrome",
+        }}},
+        {"id": 43, "type": "PipeWire:Interface:Port",
+         "info": {"direction": "input", "props": {"node.id": 42}}},
+        {"id": 46, "type": "PipeWire:Interface:Link",
+         "info": {"output-port-id": 36, "input-port-id": 43}},
+    ])
+}
+
+// A recording linked from nothing may stay running, as one in a node
+// group with what its app plays does: its microphone is held `HELD`
+// and no longer, and held though another recording stays linked.
+#[test]
+fn a_call_linked_from_nothing_holds_its_microphone_a_moment_and_no_longer() {
+    let mut follower = Follower::default();
+    let start = Instant::now();
+    follower.take(&json!([mv7("running"), chrome()]));
+    follower.take(&wired_from(31));
+    follower.take(&another_on_the_twin());
+    follower.stepped(start);
+    let on = start + Duration::from_secs(3);
+    assert_eq!(follower.stepped(on), Some(the_mv7()));
+    follower.take(&json!([{"id": 45, "info": null}]));
+    let left = on + Duration::from_secs(1);
+    assert_eq!(
+        follower.stepped(left),
+        None,
+        "a call between links was cut short by another's recording"
+    );
+    assert_eq!(
+        follower.due(left + Duration::from_secs(1)),
+        Some(HELD - Duration::from_secs(1)),
+        "nothing wakes the follower as the hold ends"
+    );
+    assert_eq!(
+        follower.stepped(left + HELD),
+        Some(BTreeSet::new()),
+        "a microphone no call records from was held past its moment"
+    );
+    assert_eq!(follower.due(left + HELD), None);
+}
+
 /// Noise-cancelled's own capture recording from the MV7's port, which
 /// keeps the MV7 running for as long as it's heard.
 fn our_capture() -> Value {
@@ -225,8 +271,14 @@ fn a_microphone_the_call_leaves_is_heard_no_longer_though_our_capture_runs_it() 
         "our capture beside the call changed what's heard"
     );
     follower.take(&wired_from(36));
+    let left = on + Duration::from_secs(2);
     assert_eq!(
-        follower.stepped(on + Duration::from_secs(2)),
+        follower.stepped(left),
+        None,
+        "a microphone the call left wasn't held a moment"
+    );
+    assert_eq!(
+        follower.stepped(left + HELD),
         Some(BTreeSet::new()),
         "a microphone the call left was heard on, kept running by our capture alone"
     );
