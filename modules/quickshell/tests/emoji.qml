@@ -156,6 +156,26 @@ ShellRoot {
             Expect.expect("and isn't taken as its key's own",
                 root.fresh.length === 1 && root.fresh[0] === false, JSON.stringify(root.fresh));
 
+            // An ask is timed once, as it's made. The launcher searches again once an answer
+            // lands, the one to the letters before among them, and Emoji timed the words still
+            // asked afresh at each such search: their answer, however late, then read as its
+            // key's own, and the cursor left a row moved to for the first.
+            root.fresh = [];
+            theEmoji.search("turt");
+            link.said(JSON.stringify({ id: `find-${before + 2}`, keys: [], rows: {} }));
+            Expect.expect("words searched again while asked still take their answer as come late",
+                served.asking === "" && root.fresh.length === 1 && root.fresh[0] === false,
+                JSON.stringify(root.fresh));
+            // Weighed for a hold first, as the launcher asks a key's words, then searched.
+            root.fresh = [];
+            const weighed = link.asked;
+            const waits = theEmoji.awaits("turtl");
+            theEmoji.search("turtl");
+            link.said(JSON.stringify({ id: `find-${weighed + 1}`, keys: [], rows: {} }));
+            Expect.expect("and words answered at once are timed from their ask, their key's own",
+                waits === true && link.asked === weighed + 1 && root.fresh.length === 1
+                    && root.fresh[0] === true, JSON.stringify(root.fresh));
+
             // An emoji's row is keyed by its thing where it has one, kept under `row:` where
             // that claims the launcher's own kind, and by its key where it has none.
             const claiming = theEmoji.made({ thing: "place:Harbour", kind: "emoji", acts: [] },
