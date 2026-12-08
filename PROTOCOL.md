@@ -8746,9 +8746,9 @@ fence as the carry does, so one claiming none, or looser than its
 process has shown, is never chosen. Carries from here are judged
 and kept one at a time. A session carried by anyone within the day
 stays, whether this node kept the carry or another machine's node
-told of it, and one whose carry was refused isn't chosen again within
-the day, across the node's restarts too, and may be once the day
-is past. Its record
+told of it, and one whose carry was refused once it was kept
+isn't chosen again within the day, across the node's restarts too,
+and may be once the day is past. Its record
 of carries keeps it first, with `by` and `asker` that name, the
 session, its address and quest, `from`, `to`, `why`, a `source`
 saying the node chose it by its own machine's reading, and that
@@ -8757,8 +8757,22 @@ saying the node chose it by its own machine's reading, and that
 `would: false`, and where the carry was refused, `refused` says
 why: one refused for ground no firmer, a machine not the realm's,
 or a session no longer here is neither kept nor told, and one whose
-inbox refused it stays kept. A refused carry still counts as one
-made, toward the five minutes and the day's count. It still puts no
+inbox refused it stays kept. Its line says which, in `kept`: true
+where its record was kept before it was refused, false where the
+node refused it before trying to keep it, so nothing was written
+and no session told; where the keep itself failed the line says
+neither, since a write that failed may have left its line. One
+kept still counts as one made, toward the five minutes, the day's
+count and the day its session is passed over, since its order may
+stand and be taken up later. One not kept was no carry: it counts
+for none of the day, and its session is asked again once half an
+hour is out, not a day on, though what refused it still stand
+then. Its ask is still paced: none follows within five minutes, a
+session not refused so within the day is asked before any that
+was, and of those the one refused longest ago, so a session that
+refuses each time holds back none of the rest and is asked twice
+an hour at most. A refused line that says no `kept`, as a build
+before the word wrote it too, counts as one made. It still puts no
 session to sleep, so the sleep it would have made only delays a
 carry by the minutes it waits to see whether sleeping eased it.
 An orchestrator's order after the node's carry still stands, as
@@ -8873,14 +8887,17 @@ served therefore never eases.
 The day's carries are counted twice, and the larger counts. One count is
 what the node remembers: what it did since it began, and from when it
 began, each carry its own lines in `eases` say it made, or would have,
-within the day, and each carry the record of carries keeps `by`
+within the day, but one a line says it refused with `kept` false,
+and each carry the record of carries keeps `by`
 `node@<machine>` and `from` here, a session in both counted once.
 Only a node run with `--eases-carry` writes such a carry. Its own
 lines are read from each day's file from yesterday's on, a name
 that isn't a day's passed over, and a line it can't read, torn
 by a stop part way, counting for none; a line kept after a torn one
 starts a line of its own, and a carry is kept however full its day's
-file is. A torn line in the record of carries counts for none too,
+file is, but one refused with `kept` false, which is let go as any
+other line is once the day's file is full. A
+torn line in the record of carries counts for none too,
 though it end part way into a letter, and the carry kept after it
 starts a line of its own. In either file, a line holding a byte no
 letter has counts for none, never as some other session's. While a
@@ -8893,7 +8910,10 @@ record is the person's file to edit, so one cut short lifts no limit,
 even across a restart while the node's own lines stand; one that can't
 be read stops every carry, saying why. A carry kept by
 `node@<machine>`, or said in its own lines, also starts the five minutes
-after a carry and pins its session, across a restart. A line dated
+after a carry and pins its session, across a restart; a line that
+says its carry was refused with `kept` false holds every ask for
+five minutes from its time and its own session's for half an
+hour, and no longer. A line dated
 ahead counts until a day past its time, which can only hold carries
 back.
 

@@ -244,7 +244,10 @@ pub fn records(
 /// The carries `here`'s node said in its own lines in `folder`, its
 /// [`keep`]ing, that it made or would have made within the day before
 /// `now`, so a restart forgets none of them though the record of
-/// carries be cut short. Each day's file from yesterday's on is read, a
+/// carries be cut short; but one its line says the node refused before
+/// it kept it (`kept` false), which was no carry ([`unkept_of`]).
+/// One refused whose line doesn't say, as a build before the word
+/// wrote it, counts as made. Each day's file from yesterday's on is read, a
 /// day ahead's too, since a clock set back leaves one; a day with no
 /// file holds none, and a line it can't read, torn part way into a
 /// letter or not, counts for none.
@@ -255,6 +258,51 @@ pub fn records(
 /// since a restart that took it for none could carry past its day's
 /// count.
 pub fn eased_lately(folder: &Path, here: &str, now: Timestamp) -> Result<Vec<Moved>, String> {
+    Ok(eased_of(&carries_said(folder, here, now)?, here))
+}
+
+/// The carries `said`, lines of `here`'s node's own each choosing one,
+/// say it made or would have made, as [`eased_lately`] answers them.
+fn eased_of(said: &[Value], here: &str) -> Vec<Moved> {
+    said.iter()
+        .filter(|line| !unkept(line))
+        .filter_map(|line| {
+            Some(Moved {
+                session: line["session"].as_str()?.to_owned(),
+                from: here.to_owned(),
+                to: line["to"].as_str()?.to_owned(),
+                at: said_at(line)?,
+                eases: true,
+            })
+        })
+        .collect()
+}
+
+/// Each session whose carry `said`, lines of a node's own each choosing
+/// one, say it refused before keeping it, with when the look chose it,
+/// so a restart asks it again no sooner and before none never refused
+/// ([`History::unkept`]).
+fn unkept_of(said: &[Value]) -> Vec<(String, Timestamp)> {
+    said.iter()
+        .filter(|line| unkept(line))
+        .filter_map(|line| Some((line["session"].as_str()?.to_owned(), said_at(line)?)))
+        .collect()
+}
+
+/// Whether `line`, one choosing a carry, says its node refused the
+/// carry before keeping it.
+fn unkept(line: &Value) -> bool {
+    !line["refused"].is_null() && line["kept"] == false
+}
+
+/// When `line` says its look was.
+fn said_at(line: &Value) -> Option<Timestamp> {
+    line["at"].as_str()?.parse().ok()
+}
+
+/// Each line of `here`'s node's own in `folder` that chose a carry
+/// within the day before `now`, as [`eased_lately`] reads them.
+fn carries_said(folder: &Path, here: &str, now: Timestamp) -> Result<Vec<Value>, String> {
     let today = now.to_zoned(jiff::tz::TimeZone::UTC).date();
     let from = today.yesterday().unwrap_or(today);
     let cant = |path: &Path, error: &io::Error| {
@@ -301,17 +349,7 @@ pub fn eased_lately(folder: &Path, here: &str, now: Timestamp) -> Result<Vec<Mov
                 .collect::<Vec<_>>()
         })
         .filter(|line| line["choice"] == "carry")
-        .filter_map(|line| {
-            let at = line["at"].as_str()?.parse::<Timestamp>().ok()?;
-            Some(Moved {
-                session: line["session"].as_str()?.to_owned(),
-                from: here.to_owned(),
-                to: line["to"].as_str()?.to_owned(),
-                at,
-                eases: true,
-            })
-        })
-        .filter(|moved| now.duration_since(moved.at) < ease::DAY)
+        .filter(|line| said_at(line).is_some_and(|at| now.duration_since(at) < ease::DAY))
         .collect())
 }
 
@@ -711,7 +749,7 @@ fn resident(procs: &Path, pid: i32) -> Option<u64> {
 
 /// What a node easing its machine remembers between looks: its watch of
 /// the readings, its history, and what it would have done. A node
-/// builds one only by [`Easing::after`], which takes the day's most;
+/// builds one only by [`Easing::begun`], which takes the day's most;
 /// only a test builds one untold, on a machine's own.
 #[derive(Debug)]
 #[cfg_attr(test, derive(Default))]
@@ -887,7 +925,9 @@ impl Easing {
 
     /// One beginning as its node starts to ease `here`, `now`: as
     /// [`Easing::after`], of each carry `kept` and each its own lines
-    /// in `folder` say it made within the day ([`eased_lately`]).
+    /// in `folder` say it made within the day ([`eased_lately`]), and
+    /// told of each those lines say it refused before keeping it
+    /// ([`unkept_of`]); the lines are read once for both.
     ///
     /// # Errors
     ///
@@ -899,18 +939,38 @@ impl Easing {
         daily: usize,
         now: Timestamp,
     ) -> Result<Self, String> {
-        Ok(Self::after(kept, eased_lately(folder, here, now)?, daily))
+        let said = carries_said(folder, here, now)?;
+        let mut begun = Self::after(kept, eased_of(&said, here), daily);
+        for (session, at) in unkept_of(&said) {
+            begun.history.unkept(&session, at, at);
+        }
+        Ok(begun)
     }
 
     /// Notes how acting on `line`, a look's choice, went, `at`: a carry
     /// refused ([`Easing::refused`]). Its record is kept before the
     /// session is told, so one refused then would stand ordered, on its
-    /// way, till stuck.
+    /// way, till stuck. One its line says was refused before it was
+    /// kept (`kept` false) was no carry, and is forgotten as one
+    /// ([`History::unkept`]); one whose line says it was kept, or
+    /// doesn't say, stays as the look remembered it.
     pub fn after_act(&mut self, line: &Value, at: Timestamp) {
-        if let Some(chosen) = chosen(line)
-            && line.get("refused").is_some()
+        let Some(chosen) = chosen(line) else {
+            return;
+        };
+        if line.get("refused").is_none() {
+            return;
+        }
+        self.refused(&chosen.session, at);
+        if unkept(line)
+            && let Some(looked) = said_at(line)
         {
-            self.refused(&chosen.session, at);
+            self.history.unkept(&chosen.session, looked, at);
+            // The look passed it over as gone for as long as a carry
+            // pins it; it never left.
+            if self.gone.get(&chosen.session) == Some(&looked) {
+                self.gone.remove(&chosen.session);
+            }
         }
     }
 
@@ -962,7 +1022,8 @@ impl Easing {
         }
         // One chosen to carry is passed over while its carry pins it, and
         // may be chosen again once that is past, though its carry was
-        // refused and it never left.
+        // refused once kept and it never left; one refused before it
+        // was kept is let back as the node says so (`after_act`).
         self.gone
             .retain(|_, chosen| now.duration_since(*chosen) < ease::PIN);
         let cells: Vec<Cell> = cells
@@ -1062,10 +1123,19 @@ pub fn acted(line: &mut Value, done: &Result<(), String>) {
     }
 }
 
+/// Says on `line`, whose carry was refused, whether the carry was
+/// `kept` in the record of carries before it was: one refused as its
+/// session was told stands ordered there and counts as made, and one
+/// refused before that wrote nothing and told nobody.
+pub fn said_kept(line: &mut Value, kept: bool) {
+    line["kept"] = json!(kept);
+}
+
 /// Keeps `line`, said `at`, in `folder`'s file for its day, the folder
 /// and file each its owner's alone; let go, answering false, where the
 /// day's file would hold more than `holds` bytes with it, unless the line
-/// carries a session, which a restart counts by ([`eased_lately`]). A
+/// carries a session, which a restart counts by ([`eased_lately`]): a
+/// carry, but one refused before it was kept, which counts for none. A
 /// line kept after one cut short starts a line of its own. A new day's
 /// file lets go of the days a fortnight before it.
 ///
@@ -1086,7 +1156,10 @@ pub fn keep(folder: &Path, at: Timestamp, line: &Value, holds: u64) -> io::Resul
     let mut text = serde_json::to_string(line)?;
     text.push('\n');
     let had = fs::metadata(&file).map_or(0, |meta| meta.len());
-    if line["choice"] != "carry" && had.saturating_add(text.len() as u64) > holds {
+    // A carry refused before it was kept was no carry, and a restart
+    // that never reads its line only asks its session sooner.
+    let counted = line["choice"] == "carry" && !unkept(line);
+    if !counted && had.saturating_add(text.len() as u64) > holds {
         return Ok(false);
     }
     let mut kept = OpenOptions::new()

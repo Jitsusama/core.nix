@@ -5061,6 +5061,35 @@ fn eases_onto_said(
     }
 }
 
+/// Why a carry from here wasn't made, and whether its record was kept
+/// before it was refused: one refused as its session was told stands in
+/// the record of carries, and one refused before its keep was tried
+/// wrote nothing. Where the keep itself failed the node can't say, as
+/// a write that failed may have left its line, so `kept` is none and
+/// the carry costs as one made.
+#[derive(Debug)]
+struct Unmade {
+    why: String,
+    kept: Option<bool>,
+}
+
+impl From<String> for Unmade {
+    /// A refusal before the keep is tried: only what judges a carry
+    /// may come to one by this.
+    fn from(why: String) -> Self {
+        Self {
+            why,
+            kept: Some(false),
+        }
+    }
+}
+
+impl From<Unmade> for String {
+    fn from(unmade: Unmade) -> Self {
+        unmade.why
+    }
+}
+
 /// What a node says in its log once it eases: how many sessions its
 /// looks carry away in a day at most, `daily`, and whether it makes the
 /// carries they choose, `carries`, or only says which.
@@ -15327,12 +15356,19 @@ impl<S: Store> Shared<S> {
     }
 
     /// `line`, a look's choice, once its carry is made where `carries`
-    /// says to, saying how that went; a carry refused still counts as
-    /// made, as the look counted it.
+    /// says to, saying how that went, and of one refused whether it was
+    /// kept first: a carry refused once kept still counts as made, as
+    /// the look counted it, and one refused before its keep was tried
+    /// was no carry. Of one whose keep failed it says neither, and
+    /// that counts as made too.
     async fn act_to_ease(&self, carries: bool, mut line: serde_json::Value) -> serde_json::Value {
         if carries && let Some(chosen) = easing::chosen(&line) {
-            let done = self.carry_to_ease(&chosen, line.get("reading")).await;
-            easing::acted(&mut line, &done);
+            let done = self.carry_to_ease_or(&chosen, line.get("reading")).await;
+            let kept = done.as_ref().err().and_then(|unmade| unmade.kept);
+            easing::acted(&mut line, &done.map_err(String::from));
+            if let Some(kept) = kept {
+                easing::said_kept(&mut line, kept);
+            }
         }
         line
     }
@@ -16445,15 +16481,47 @@ impl<S: Store> Shared<S> {
     /// as `said` asks, under the name `by`, to ground as firm as it stands
     /// on: kept first with `extra` in the record of carries, which settles
     /// it, then told. `for_whom` says whether an agent's command asks
-    /// it or the node eases itself.
+    /// it or the node eases itself. One refused says whether it was
+    /// kept by then ([`Unmade`]).
     async fn carry_from_here(
+        &self,
+        target: &Session,
+        address: &str,
+        said: &serde_json::Value,
+        by_for_whom: (&str, ForWhom),
+        extra: serde_json::Value,
+    ) -> Result<(), Unmade> {
+        // Three steps, and a refusal says which it fell at: judged,
+        // with nothing written; kept, where a failed write may have
+        // left its line; and told, its record standing.
+        let (steer, told, kept) = self
+            .carry_judged_from_here(target, address, said, by_for_whom, extra)
+            .await?;
+        ordered::keep(&self.carries, &kept).map_err(|error| Unmade {
+            why: format!("the carry couldn't be kept, so it isn't ordered: {error}"),
+            kept: None,
+        })?;
+        self.said.sessions_said();
+        self.tell_carries();
+        self.steer_here(&steer, std::slice::from_ref(&told))
+            .map_err(|why| Unmade {
+                why,
+                kept: Some(true),
+            })
+    }
+
+    /// Judges the carry [`Self::carry_from_here`] makes, writing
+    /// nothing and telling nobody: what to tell its session, the
+    /// session as it is told, and the line to keep in the record of
+    /// carries; refused where the carry may not be made.
+    async fn carry_judged_from_here(
         &self,
         target: &Session,
         address: &str,
         said: &serde_json::Value,
         (by, for_whom): (&str, ForWhom),
         extra: serde_json::Value,
-    ) -> Result<(), String> {
+    ) -> Result<(Steer, Session, serde_json::Value), String> {
         let address = address.to_owned();
         let session = easing::id(target);
         let to = said
@@ -16563,11 +16631,7 @@ impl<S: Store> Shared<S> {
             kept.extend(extra.as_object().cloned().unwrap_or_default());
             kept.extend(held.map(|held| ("held".to_owned(), held.as_str().into())));
         }
-        ordered::keep(&self.carries, &kept)
-            .map_err(|error| format!("the carry couldn't be kept, so it isn't ordered: {error}"))?;
-        self.said.sessions_said();
-        self.tell_carries();
-        self.steer_here(&steer, std::slice::from_ref(&told))
+        Ok((steer, told, kept))
     }
 
     /// Carries the session a look `chosen` to ease this machine, under
@@ -16575,11 +16639,25 @@ impl<S: Store> Shared<S> {
     /// found as an order finds its session, and judged again as it is now:
     /// one in a turn since, or carried since by anyone, stays, and its
     /// quest is the one the quests' record holds it in, never its claim.
+    #[cfg(test)]
     async fn carry_to_ease(
         &self,
         chosen: &easing::Chosen,
         reading: Option<&serde_json::Value>,
     ) -> Result<(), String> {
+        self.carry_to_ease_or(chosen, reading)
+            .await
+            .map_err(String::from)
+    }
+
+    /// As [`Self::carry_to_ease`], one refused saying whether it was
+    /// kept by then ([`Unmade`]): the node's own act, which says so on
+    /// its line.
+    async fn carry_to_ease_or(
+        &self,
+        chosen: &easing::Chosen,
+        reading: Option<&serde_json::Value>,
+    ) -> Result<(), Unmade> {
         // Its sessions are read once the lock is held, so one carried or
         // in a turn since is seen.
         let _carrying = self.carrying.lock().await;
@@ -16596,7 +16674,7 @@ impl<S: Store> Shared<S> {
         let address = Steer::new(&found.address, &said)?.address;
         let target = self.alone_here(&sessions, &address)?;
         if target.state == SessionState::Busy {
-            return Err(format!("{address} is in a turn, so it isn't carried"));
+            return Err(format!("{address} is in a turn, so it isn't carried").into());
         }
         self.kept_parked(target, &address)?;
         let quest = self.quest_holding(session, &address)?;
@@ -16607,7 +16685,8 @@ impl<S: Store> Shared<S> {
             return Err(format!(
                 "{address} says it is on {claimed}, but the quests' record holds it in \
                  {quest}, so it isn't carried"
-            ));
+            )
+            .into());
         }
         let now = jiff::Timestamp::now();
         let lately = self.carried_lately(now).await?;
@@ -16634,7 +16713,8 @@ impl<S: Store> Shared<S> {
             return Err(format!(
                 "{address} was carried at {}, so it isn't carried again within the day",
                 earlier.said("at")
-            ));
+            )
+            .into());
         }
         let by = ease::by(&self.machine);
         let extra = serde_json::json!({

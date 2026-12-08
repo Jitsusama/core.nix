@@ -68,6 +68,12 @@ pub const SETTLE: SignedDuration = SignedDuration::from_mins(5);
 /// sheds them over a night, as the velocity cell ruled on 26 November.
 pub const COOLDOWN: SignedDuration = SignedDuration::from_mins(5);
 
+/// How long after its node refused a session's carry before keeping it
+/// the session is asked again: what refuses one so, a turn it is in or
+/// a holder that woke it, is mostly over within the half hour, and a
+/// session that refuses each time is then asked twice an hour at most.
+pub const REASK: SignedDuration = SignedDuration::from_mins(30);
+
 /// How long after a session came here from a machine nothing goes there.
 pub const NO_RETURN: SignedDuration = SignedDuration::from_hours(1);
 
@@ -283,6 +289,9 @@ pub struct History {
     slept_at: Option<Timestamp>,
     sleeps: usize,
     moved: Vec<Moved>,
+    /// Each session whose carry, chosen to ease this machine, its node
+    /// last refused before keeping it, with when.
+    unkept: std::collections::BTreeMap<String, Timestamp>,
     kept_eases: Result<usize, String>,
     /// The carries this machine's node made to ease it that haven't
     /// landed yet, as it last judged them.
@@ -301,6 +310,7 @@ impl Default for History {
             slept_at: None,
             sleeps: 0,
             moved: Vec::new(),
+            unkept: std::collections::BTreeMap::new(),
             on_way: Vec::new(),
             kept_eases: Err(
                 "the carries kept here haven't been read, so how many this machine \
@@ -403,6 +413,50 @@ impl History {
     /// Notes a session moved from or to this machine, by anyone.
     pub fn moved(&mut self, moved: Moved) {
         self.moved.push(moved);
+    }
+
+    /// Notes that the node refused, at `refused`, the carry its look
+    /// chose at `chosen` to ease `session` away, before it kept it:
+    /// nothing was written to the record of carries and no session was
+    /// told, so the session never moved. What the look remembered of
+    /// that carry is forgotten: it counts for none of the day and
+    /// passes its session over no longer than [`REASK`], where a carry
+    /// made does for [`PIN`]. The cooldown still runs from the refusal,
+    /// so a machine whose every carry is refused so asks one session
+    /// every [`COOLDOWN`] at most, each of them twice an hour at most,
+    /// and those never refused first. A carry kept is never told here,
+    /// whatever became of it: its order may stand and be taken up
+    /// later. Refusals a day before this one are forgotten.
+    pub fn unkept(&mut self, session: &str, chosen: Timestamp, refused: Timestamp) {
+        self.moved
+            .retain(|moved| !(moved.eases && moved.session == session && moved.at == chosen));
+        self.unkept
+            .retain(|_, noted| refused.duration_since(*noted) < DAY);
+        let noted = self.unkept.entry(session.to_owned()).or_insert(refused);
+        *noted = (*noted).max(refused);
+    }
+
+    /// When the node last refused `session`'s carry before keeping it,
+    /// where that is within `span` of `now`.
+    fn unkept_within(
+        &self,
+        session: &str,
+        now: Timestamp,
+        span: SignedDuration,
+    ) -> Option<Timestamp> {
+        self.unkept
+            .get(session)
+            .copied()
+            .filter(|refused| now.duration_since(*refused) < span)
+    }
+
+    /// The session whose carry the node last refused before keeping it,
+    /// with when.
+    fn last_unkept(&self) -> Option<(&str, Timestamp)> {
+        self.unkept
+            .iter()
+            .map(|(session, refused)| (session.as_str(), *refused))
+            .max_by_key(|(_, refused)| *refused)
     }
 
     /// Notes how many carries the record of carries says this machine's
@@ -649,6 +703,18 @@ fn carry(
             COOLDOWN.as_mins()
         ));
     }
+    // One refused before it was kept spent nothing but the ask, which
+    // is paced as a carry is, so a machine whose sessions all refuse
+    // keeps to twelve asks an hour.
+    if let Some((session, refused)) = history.last_unkept()
+        && now.duration_since(refused) < COOLDOWN
+    {
+        return nothing(format!(
+            "its carry of {session} was refused at {refused} before it was kept, and it asks \
+             none again within {} minutes",
+            COOLDOWN.as_mins()
+        ));
+    }
     // Its memory stays here until the session leaves, and the peer it
     // went to counts it only once it runs there, so neither machine's
     // readings say what the carry eased until it lands.
@@ -881,7 +947,13 @@ fn carried(
         return nothing(told(&left_out));
     }
     let mut smallest_first: Vec<&Cell> = cells.iter().collect();
-    smallest_first.sort_by_key(|cell| cell.size.map_or((1, 0), |size| (0, size)));
+    // One not refused within the day goes before any whose carry was,
+    // and of those the one refused longest ago, so a session that
+    // refuses each time it is asked holds back none of the rest.
+    smallest_first.sort_by_key(|cell| {
+        let refused = history.unkept_within(&cell.session.id, now, DAY);
+        (refused, cell.size.map_or((1, 0), |size| (0, size)))
+    });
     let mut why_not = Vec::new();
     for cell in smallest_first {
         let who = &cell.session.address;
@@ -902,6 +974,14 @@ fn carried(
         }
         if history.pinned(&cell.session.id, now) {
             why_not.push(format!("{who} moved within {} hours", PIN.as_hours()));
+            continue;
+        }
+        if let Some(refused) = history.unkept_within(&cell.session.id, now, REASK) {
+            why_not.push(format!(
+                "{who}'s carry was refused at {refused} before it was kept, and it is asked \
+                 again only after {} minutes",
+                REASK.as_mins()
+            ));
             continue;
         }
         if let Some(why) = cell.rooms.keeps(who) {
