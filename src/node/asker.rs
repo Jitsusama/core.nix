@@ -385,18 +385,23 @@ impl Processes {
     }
 
     /// Process `pid` and each of its forebears in turn, as far as can be
-    /// read, nearest first: `pid` alone where its line was never
-    /// asked of ([`Self::line_asked`]).
+    /// read, nearest first: `pid` alone where its line wasn't
+    /// listed ([`Self::line_asked`]).
     fn lineage(&self, pid: i32) -> Vec<i32> {
-        self.line_asked(pid).unwrap_or_else(|| vec![pid])
+        self.line_asked(pid).unwrap_or_else(|_| vec![pid])
     }
 
     /// Process `pid` and each of its forebears in turn, as far as can be
-    /// read, nearest first; none where a machine that tells of its
-    /// processes by its tools never asked its `ps` of them
-    /// ([`Lack::Unasked`]), which is the node's own lack and no word
-    /// that `pid` has no forebear.
-    fn line_asked(&self, pid: i32) -> Option<Vec<i32>> {
+    /// read, nearest first.
+    ///
+    /// # Errors
+    ///
+    /// Where a machine that tells of its processes by its tools
+    /// listed none of them: its `ps` was never asked
+    /// ([`Lack::Unasked`]), the node's own lack, or it has none, or
+    /// the one asked told nothing ([`Lack::Untold`]). Neither is a
+    /// word that `pid` has no forebear.
+    fn line_asked(&self, pid: i32) -> Result<Vec<i32>, Lack> {
         let walk = |process: &dyn Fn(i32) -> Option<i32>| {
             let mut lineage = vec![pid];
             let mut at = pid;
@@ -411,22 +416,16 @@ impl Processes {
             }
             lineage
         };
-        Some(match self.kernel() {
+        Ok(match self.kernel() {
             Self::Folder(procs) => walk(&|process| {
                 let status =
                     fs::read_to_string(procs.join(process.to_string()).join("status")).ok()?;
                 named(&status).map(|(_, parent)| parent)
             }),
             Self::Listed(root) => {
-                let wrote = tool(root, PS).map(|mut ps| {
-                    ps.args(["-axo", "pid=,ppid=,comm="]);
-                    wrote(ps)
-                });
-                let listed = match wrote {
-                    Some(Err(Lack::Unasked)) => return None,
-                    Some(Ok(listed)) => listing(&String::from_utf8_lossy(&listed)),
-                    Some(Err(Lack::Untold)) | None => HashMap::default(),
-                };
+                let mut ps = tool(root, PS).ok_or(Lack::Untold)?;
+                ps.args(["-axo", "pid=,ppid=,comm="]);
+                let listed = listing(&String::from_utf8_lossy(&wrote(ps)?));
                 walk(&|process| listed.get(&process).map(|(_, parent)| *parent))
             }
             Self::Unattended(_) => vec![pid],
@@ -966,18 +965,26 @@ pub fn held_fence(
 /// and would otherwise shed a hold's fence by it. An asker the
 /// kernel doesn't name is left as `said` leaves it. Where no hold is
 /// remembered nothing is listed at all.
+///
+/// With them, where what no listing told the node put an asker no
+/// session claims under no fence, why ([`Unlisted`]).
 #[must_use]
 pub fn above_held(
     asker: Option<i32>,
     processes: &Processes,
     said: Vec<Option<Kind>>,
     holds: &Result<Vec<HoldStarted>, String>,
-) -> Vec<Option<Kind>> {
+) -> (Vec<Option<Kind>>, Option<Unlisted>) {
     let (Some(pid), Processes::Listed(root)) = (asker, processes.kernel()) else {
-        return said;
+        return (said, None);
     };
     let held = holds.as_ref().map(|holds| held_on_line(root, pid, holds));
-    with_held(said, held.ok())
+    let held = held.ok();
+    let unlisted = match (&held, holds) {
+        (Some(held), Ok(holds)) if said.is_empty() => Unlisted::under(held, holds),
+        _ => None,
+    };
+    (with_held(said, held), unlisted)
 }
 
 /// The fences `said` with what `held` adds of the holds an asker
@@ -987,7 +994,7 @@ fn with_held(mut said: Vec<Option<Kind>>, held: Option<Result<Held, Doubt>>) -> 
     if said.is_empty() {
         match held {
             Some(Err(doubt)) if doubt.unasked => said.push(None),
-            Some(Ok(held)) if held.by_id => said.push(None),
+            Some(Ok(held)) if held.by_id.is_some() => said.push(None),
             Some(Ok(held)) if held.fence > Some(Kind::None) => said.push(held.fence),
             _ => {}
         }
@@ -1007,9 +1014,87 @@ struct Held {
     /// The strictest fence they were started in: none where it runs
     /// in none.
     fence: Option<Kind>,
-    /// Whether one of them is told by its holder's id alone, so may
-    /// be a later process's and no hold of this line at all.
-    by_id: bool,
+    /// The holder of one of them that is told by its holder's id
+    /// alone, the nearest, so may be a later process's and no hold of
+    /// this line at all: none where none is told so.
+    by_id: Option<i32>,
+}
+
+/// Why an asker no session claims is judged under no fence, the
+/// strictest, by what no listing told the node rather than by
+/// anything the asker is ([`judged_claimed`]): for a refusal and the
+/// log to say, each with what clears it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unlisted {
+    /// The node asked no `ps` of the asker's line, having a full
+    /// count of them asked already ([`Lack::Unasked`]).
+    Unasked,
+    /// The machine's `ps` was asked of the asker's line and told
+    /// nothing ([`Lack::Untold`]).
+    Untold,
+    /// The hold `hold`, remembered by its holder's id `holder` alone,
+    /// is on the asker's line as listed.
+    HeldById {
+        /// The hold's id.
+        hold: String,
+        /// Its holder's process id, which a later process may have.
+        holder: i32,
+    },
+}
+
+impl Unlisted {
+    /// Why a line that isn't there for `lack` is read as it is.
+    const fn of(lack: Lack) -> Self {
+        match lack {
+            Lack::Unasked => Self::Unasked,
+            Lack::Untold => Self::Untold,
+        }
+    }
+
+    /// Why `held`, what the holds tell of the line of an asker no
+    /// session claims, puts it under no fence, where it does: as
+    /// [`with_held`] reads it, arm for arm.
+    fn under(held: &Result<Held, Doubt>, holds: &[HoldStarted]) -> Option<Self> {
+        match held {
+            Err(doubt) => doubt.unasked.then_some(Self::Unasked),
+            Ok(held) => {
+                let holder = held.by_id?;
+                let by_id = |hold: &&HoldStarted| hold.holder == holder && hold.started.is_none();
+                let named = holds.iter().find(by_id).map(|hold| hold.id.clone());
+                Some(Self::HeldById {
+                    hold: named.unwrap_or_default(),
+                    holder,
+                })
+            }
+        }
+    }
+}
+
+impl std::fmt::Display for Unlisted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unasked => f.write_str(
+                "this node asked no `ps` of the processes above it, having as many asked \
+                 already as it asks at once, so whether a session claims it couldn't be \
+                 read: asking again once those end judges it as it is",
+            ),
+            Self::Untold => f.write_str(
+                "this machine's `ps` listed nothing of the processes above it just now, as \
+                 one that couldn't be started, ended badly or ran past its time does, so \
+                 whether a session claims it couldn't be read: asking again judges it as \
+                 it is once `ps` lists them",
+            ),
+            // Quoted, since its starter named the hold.
+            Self::HeldById { hold, holder } => write!(
+                f,
+                "hold {hold:?} is remembered by its holder's process id {holder} alone, \
+                 and a process with that id is it or above it, which may be a later \
+                 process than the holder: an ask from no process below that id isn't \
+                 judged so, and the hold is forgotten at this node's next start of a \
+                 hold once no process has that id"
+            ),
+        }
+    }
 }
 
 /// Why a listing of a machine's processes isn't there.
@@ -1128,9 +1213,12 @@ fn held_as_listed(
             strictest = strictest.max(Some(hold.fence));
         }
     }
-    let by_id = holds.iter().any(|hold| {
-        hold.started.is_none() && hold.fence > Kind::None && line.contains(&hold.holder)
-    });
+    let told_by_id = |process: &i32| {
+        holds.iter().any(|hold| {
+            hold.started.is_none() && hold.fence > Kind::None && hold.holder == *process
+        })
+    };
+    let by_id = line.iter().copied().find(told_by_id);
     Ok(Held {
         fence: strictest,
         by_id,
@@ -3547,17 +3635,21 @@ pub fn claimed_above(asker: Option<i32>, processes: &Processes, claims: &[Claim]
     claims_above(asker, processes, claims).unwrap_or_default()
 }
 
-/// The sessions [`claimed_above`] tells, or none where the asker's
-/// line was never asked of the machine's `ps`
-/// ([`Processes::line_asked`]): the node's own lack, which says
-/// nothing of whether a session claims the asker.
+/// The sessions [`claimed_above`] tells.
+///
+/// # Errors
+///
+/// Where the asker's line wasn't listed
+/// ([`Processes::line_asked`]): the machine's `ps` was never asked
+/// of it or told nothing, which says nothing of whether a session
+/// claims the asker.
 fn claims_above(
     asker: Option<i32>,
     processes: &Processes,
     claims: &[Claim],
-) -> Option<Vec<String>> {
+) -> Result<Vec<String>, Lack> {
     let Some(pid) = asker else {
-        return Some(Vec::new());
+        return Ok(Vec::new());
     };
     let line = processes.line_asked(pid)?;
     let claiming = line.into_iter().flat_map(|process| {
@@ -3566,18 +3658,23 @@ fn claims_above(
             .filter(move |claim| claims_as_its_own(claim, process))
             .map(|claim| claim.session.clone())
     });
-    Some(claiming.collect())
+    Ok(claiming.collect())
 }
 
 /// Who process `asker` is, for a command it asks to run, and the
 /// sessions claiming it ([`claimed_above`]): [`judge`]'s word of it
 /// under the fence each of those sessions `says` it runs in and the
 /// holds of `holds` it runs in ([`above_held`]). An asker whose line
-/// was never asked of ([`claims_above`]) is judged under no fence,
-/// the strictest, and named as claimed by none: a process of the
-/// account can fill the node's count of `ps` for that one listing,
-/// and would otherwise be judged without the stricter word of a
-/// session above it.
+/// wasn't listed ([`claims_above`]), its `ps` never asked or telling
+/// nothing, is judged under no fence, the strictest, and named as
+/// claimed by none: a process of the account can fill the node's
+/// count of `ps`, or starve the machine's `ps`, for that one
+/// listing, and would otherwise be judged without the stricter word
+/// of a session above it. With them, where no session's claim was
+/// read and what the node couldn't read made the asker strict, why
+/// ([`Unlisted`]): the person's own start is judged so too where a
+/// listing fails once, so what refuses it says that asking again
+/// mends it.
 #[must_use]
 pub fn judged_claimed(
     asker: Option<i32>,
@@ -3585,7 +3682,7 @@ pub fn judged_claimed(
     claims: &[Claim],
     says: impl Fn(&str) -> Option<Kind>,
     holds: &Result<Vec<HoldStarted>, String>,
-) -> (By, Vec<String>) {
+) -> (By, Vec<String>, Option<Unlisted>) {
     let claimed = claims_above(asker, processes, claims);
     judged_as(claimed, asker, processes, says, holds)
 }
@@ -3593,21 +3690,22 @@ pub fn judged_claimed(
 /// What [`judged_claimed`] tells, where `claimed` is what
 /// [`claims_above`] told of the asker.
 fn judged_as(
-    claimed: Option<Vec<String>>,
+    claimed: Result<Vec<String>, Lack>,
     asker: Option<i32>,
     processes: &Processes,
     says: impl Fn(&str) -> Option<Kind>,
     holds: &Result<Vec<HoldStarted>, String>,
-) -> (By, Vec<String>) {
-    let unasked = claimed.is_none();
+) -> (By, Vec<String>, Option<Unlisted>) {
+    let unlisted = claimed.as_ref().err().copied().map(Unlisted::of);
     let above = claimed.unwrap_or_default();
     let mut kinds: Vec<_> = above.iter().map(|session| says(session)).collect();
-    if unasked {
+    if unlisted.is_some() {
         kinds.push(None);
     }
     // On a Mac, never looser than the hold the asker runs in.
-    let kinds = above_held(asker, processes, kinds, holds);
-    (judge(asker, processes, &kinds), above)
+    let (kinds, held) = above_held(asker, processes, kinds, holds);
+    let unlisted = unlisted.or(held);
+    (judge(asker, processes, &kinds), above, unlisted)
 }
 
 /// The session whose cell a start `asker` asks counts toward: the one
@@ -6002,26 +6100,30 @@ mod tests {
         let claims = [macs_claim("s-own", 58, STARTED_58)];
         let own = || vec!["s-own".to_owned()];
         let strict = |_: &str| Some(Kind::Strict);
-        let judged = || judged_claimed(Some(58), &processes, &claims, strict, &holds);
-        assert_eq!(claims_above(Some(58), &processes, &claims), Some(own()));
+        let judged = || {
+            let (by, above, _) = judged_claimed(Some(58), &processes, &claims, strict, &holds);
+            (by, above)
+        };
+        assert_eq!(claims_above(Some(58), &processes, &claims), Ok(own()));
         assert_eq!(
             judged(),
             (By::Agent(Kind::Strict), own()),
             "asked, a session's stricter word stands over its hold's"
         );
+        let (by, above, _) = judged_as(Err(Lack::Unasked), Some(58), &processes, strict, &holds);
         assert_eq!(
-            judged_as(None, Some(58), &processes, strict, &holds),
+            (by, above),
             (By::Agent(Kind::Strict), Vec::new()),
             "a lineage never asked of sheds no stricter word for the hold's"
         );
         let full = every_place(&Tools::of_ps());
         assert_eq!(
             claims_above(Some(58), &processes, &claims),
-            None,
+            Err(Lack::Unasked),
             "the lineage is never asked of, which is no word that none claims it"
         );
         assert_eq!(
-            above_held(Some(58), &processes, Vec::new(), &holds),
+            fences_above(Some(58), &processes, Vec::new(), &holds),
             vec![None],
             "nor is the line, which is no fence: the strictest"
         );
@@ -6038,7 +6140,7 @@ mod tests {
         let starts = || Ok(HashMap::from([(40, HELD_AT.to_owned())]));
         let fenced = Held {
             fence: Some(Kind::Fence),
-            by_id: false,
+            by_id: None,
         };
         assert_eq!(held_as_listed(line, starts, 58, &holds), Ok(fenced));
         assert_eq!(lacking(Asked::Unasked), Err(Lack::Unasked));
@@ -6068,7 +6170,7 @@ mod tests {
         );
         let unfenced = Held {
             fence: Some(Kind::None),
-            by_id: false,
+            by_id: None,
         };
         assert_eq!(with_held(Vec::new(), Some(Ok(unfenced))), Vec::new());
         assert_eq!(with_held(Vec::new(), None), Vec::new());
@@ -6271,6 +6373,16 @@ mod tests {
         root
     }
 
+    /// The fences [`above_held`] tells stand above `asker`.
+    fn fences_above(
+        asker: Option<i32>,
+        processes: &Processes,
+        said: Vec<Option<Kind>>,
+        holds: &Result<Vec<HoldStarted>, String>,
+    ) -> Vec<Option<Kind>> {
+        above_held(asker, processes, said, holds).0
+    }
+
     /// When the stand-in `ps` says each process started, as it is
     /// kept: its five words with one space between them.
     const HELD_AT: &str = "Tue Dec 8 10:00:00 2026";
@@ -6450,12 +6562,12 @@ mod tests {
         let processes = Processes::Listed(root.path().into());
         let holds = Ok(vec![hold_unstarted(41, Kind::Strict)]);
         assert_eq!(
-            above_held(Some(58), &processes, vec![Some(Kind::None)], &holds),
+            fences_above(Some(58), &processes, vec![Some(Kind::None)], &holds),
             vec![Some(Kind::None), Some(Kind::Strict)],
             "an ask from below it is judged no looser, where no start is listed at all"
         );
         assert_eq!(
-            above_held(Some(58), &processes, Vec::new(), &holds),
+            fences_above(Some(58), &processes, Vec::new(), &holds),
             vec![None],
             "and an asker no session claims is under no fence below it"
         );
@@ -6690,7 +6802,7 @@ mod tests {
             let logs = tempfile::tempdir().expect("pi's logs");
             let root = tools_telling_lines(logs.path(), &LINE_OF_58, after);
             let processes = Processes::Listed(root.path().into());
-            let above = above_held(Some(58), &processes, vec![Some(Kind::None)], &holds);
+            let above = fences_above(Some(58), &processes, vec![Some(Kind::None)], &holds);
             judge(Some(58), &processes, &above)
         };
         assert_eq!(
@@ -6729,7 +6841,7 @@ mod tests {
         let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
         let processes = Processes::Listed(root.path().into());
         let unclaimed = |holds: Result<Vec<HoldStarted>, String>| {
-            above_held(Some(58), &processes, Vec::new(), &holds)
+            fences_above(Some(58), &processes, Vec::new(), &holds)
         };
         for fence in [Kind::Strict, Kind::Fence] {
             let above = unclaimed(Ok(vec![hold_started(41, fence)]));
@@ -6756,7 +6868,7 @@ mod tests {
         let holds = Ok(vec![hold_started(41, Kind::Strict)]);
         let procs = tempfile::tempdir().expect("a /proc");
         assert_eq!(
-            above_held(
+            fences_above(
                 Some(58),
                 &folder(procs.path()),
                 vec![Some(Kind::None)],
@@ -6818,6 +6930,149 @@ mod tests {
         );
     }
 
+    /// A stand-in for a Mac's tools as [`tools_telling_lines`] makes
+    /// one of [`LINE_OF_58`], whose `ps`, asked for each process's
+    /// id, parent and name, lists that line too, each process named
+    /// `sh`, and ends badly while a file `ps.fails` stands beside it.
+    fn tools_naming_lines(logs: &Path) -> tempfile::TempDir {
+        let root = tools_telling_lines(logs, &LINE_OF_58, &LINE_OF_58);
+        let ps = root.path().join("bin/ps");
+        let told = fs::read_to_string(&ps).expect("its `ps`");
+        let named: Vec<String> = (LINE_OF_58.iter())
+            .map(|line| format!("echo '{line} sh'\n"))
+            .collect();
+        let script = format!(
+            "#!/bin/sh\nif [ \"$*\" = '-axo pid=,ppid=,comm=' ]; then\n\
+             [ -e \"$0.fails\" ] && exit 1\n{}exit 0\nfi\n",
+            named.concat()
+        );
+        fs::remove_file(&ps).expect("the listing that names no process goes");
+        crate::stand_in::program(&ps, &told.replacen("#!/bin/sh\n", &script, 1));
+        root
+    }
+
+    // HBZALA b4291945: a `ps` starved for one listing sheds no
+    // session's stricter word, and what it costs is said.
+    #[test]
+    fn a_line_ps_tells_nothing_of_is_judged_strict_and_says_its_listing_failed() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_naming_lines(logs.path());
+        let processes = Processes::Listed(root.path().into());
+        let holds = Ok(vec![hold_started(41, Kind::Fence)]);
+        let claims = [macs_claim("s-own", 41, STARTED_58)];
+        let strict = |_: &str| Some(Kind::Strict);
+        let judged = || judged_claimed(Some(58), &processes, &claims, strict, &holds);
+        let listed = (By::Agent(Kind::Strict), vec!["s-own".to_owned()], None);
+        assert_eq!(judged(), listed, "listed, the session above it is read");
+        let fails = root.path().join("bin/ps.fails");
+        fs::write(&fails, "").expect("its `ps` ends badly from here");
+        assert_eq!(
+            claims_above(Some(58), &processes, &claims),
+            Err(Lack::Untold),
+            "a line it told nothing of is no word that none claims it"
+        );
+        assert_eq!(
+            judged(),
+            (By::Agent(Kind::Strict), Vec::new(), Some(Unlisted::Untold)),
+            "no looser than its session's word, though its hold alone says `fence`"
+        );
+        let said = Unlisted::Untold.to_string();
+        assert!(
+            said.contains("`ps` listed nothing") && said.contains("asking again"),
+            "what refuses it says the listing failed and what mends it: {said}"
+        );
+        fs::remove_file(&fails).expect("its `ps` lists again");
+        assert_eq!(judged(), listed, "asked again, it is judged as it is");
+    }
+
+    // HBZALA b4291945 (council 000045, F25): which hold made an asker
+    // strict is said, with what clears it.
+    #[test]
+    fn a_hold_told_by_its_id_alone_is_named_where_it_makes_an_asker_strict() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let processes = Processes::Listed(root.path().into());
+        let judged = |claims: &[Claim], holds: Vec<HoldStarted>| {
+            let loose = |_: &str| Some(Kind::None);
+            judged_claimed(Some(58), &processes, claims, loose, &Ok(holds))
+        };
+        let by_id = |holder: i32| Unlisted::HeldById {
+            hold: format!("h-unstarted-{holder}"),
+            holder,
+        };
+        let both = vec![
+            hold_unstarted(30, Kind::Fence),
+            hold_unstarted(41, Kind::Fence),
+        ];
+        assert_eq!(
+            judged(&[], both),
+            (By::Agent(Kind::Strict), Vec::new(), Some(by_id(41))),
+            "the nearest such hold on its line"
+        );
+        let started = judged(&[], vec![hold_started(41, Kind::Fence)]);
+        assert_eq!(
+            started.2, None,
+            "a hold told by its start made it no stricter"
+        );
+        let off = || Ok(vec![hold_unstarted(99, Kind::Fence)]);
+        assert_eq!(
+            fences_above(Some(58), &processes, Vec::new(), &off()),
+            Vec::new(),
+            "one off its line adds no fence"
+        );
+        assert_eq!(
+            judged(&[], vec![hold_unstarted(99, Kind::Fence)]).2,
+            None,
+            "and is named for nothing"
+        );
+        let own = [macs_claim("s-own", 58, STARTED_58)];
+        assert_eq!(
+            judged(&own, vec![hold_unstarted(41, Kind::Fence)]),
+            (By::Agent(Kind::Fence), vec!["s-own".to_owned()], None),
+            "a claimed asker is told by its session, tightened to the hold's fence"
+        );
+        let said = by_id(41).to_string();
+        assert!(
+            said.contains("hold \"h-unstarted-41\"")
+                && said.contains("process id 41")
+                && said.contains("forgotten at this node's next start of a hold"),
+            "which hold, by which id, and what clears it: {said}"
+        );
+    }
+
+    // Council 000046 (F2, F15): a full count of `ps` is said for
+    // what it is, and is no count of `lsof`.
+    #[test]
+    fn a_full_count_of_ps_is_said_where_it_makes_an_asker_strict_and_leaves_lsof_asked() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let processes = Processes::Listed(root.path().into());
+        let judged = || judged_claimed(Some(58), &processes, &[], |_| None, &Ok(Vec::new()));
+        assert_eq!(
+            judged().2,
+            None,
+            "asked, nothing the node lacked made it strict"
+        );
+        let full = every_place(&Tools::of_ps());
+        assert_eq!(
+            judged(),
+            (By::Agent(Kind::Strict), Vec::new(), Some(Unlisted::Unasked)),
+            "never asked, which is the node's own lack"
+        );
+        let said = Unlisted::Unasked.to_string();
+        assert!(
+            said.contains("asked no `ps`") && said.contains("asking again once those end"),
+            "what refuses it says the count was full and what mends it: {said}"
+        );
+        let logs = fs::canonicalize(logs.path()).expect("pi's logs");
+        assert!(
+            lists_log(root.path(), 58, &logs, "s-own"),
+            "its `lsof` is counted apart, so it is asked still"
+        );
+        drop(full);
+        assert_eq!(judged().2, None, "asked again");
+    }
+
     // Council 000041 (F7, F28): a node that remembers no hold has no
     // line to read, so a doubt in a listing makes no asker strict.
     #[test]
@@ -6827,7 +7082,7 @@ mod tests {
         let processes = Processes::Listed(root.path().into());
         let said = vec![Some(Kind::None)];
         assert_eq!(
-            above_held(Some(58), &processes, said.clone(), &Ok(Vec::new())),
+            fences_above(Some(58), &processes, said.clone(), &Ok(Vec::new())),
             said,
             "a line that would be a doubt adds nothing where no hold could be on it"
         );
@@ -6836,7 +7091,7 @@ mod tests {
             "and `ps` wasn't asked for it"
         );
         assert_eq!(
-            above_held(
+            fences_above(
                 Some(58),
                 &processes,
                 said.clone(),
