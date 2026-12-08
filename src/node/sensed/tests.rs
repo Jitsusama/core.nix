@@ -13,6 +13,7 @@ use crate::sense::{Refused, Sense, Wanted};
 use crate::store::memory::Memory;
 
 mod again;
+mod behind;
 mod bounds;
 mod links;
 mod named;
@@ -647,7 +648,7 @@ fn what_changes_hold_rests_for_the_nodes_account_alone_and_is_taken_up_again() {
     let rested = fs::read_to_string(&file).expect("read");
     assert!(
         !rested.contains("AAAAAA") && !rested.contains("on=failed"),
-        "no cell and no sense rests there: {rested}"
+        "no cell's address and no sense's words rest there in plain: {rested}"
     );
     // A node that starts again counts on, and takes what it knew as known.
     let (again, why) = Tray::at(Some(&folder));

@@ -10,7 +10,7 @@ use super::*;
 const RESTED_FOR: i64 = 10 * 60 * 1000;
 
 /// A tray that rests in a folder of its own, and the folder.
-fn resting_tray() -> (tempfile::TempDir, Tray) {
+pub(super) fn resting_tray() -> (tempfile::TempDir, Tray) {
     let dir = tempfile::tempdir().expect("a folder");
     let (tray, why) = Tray::at(Some(&dir.path().join("receptors")));
     assert_eq!(why, None, "nothing rested there");
@@ -19,7 +19,11 @@ fn resting_tray() -> (tempfile::TempDir, Tray) {
 
 /// The tray of a node that starts where `tray` rested, once
 /// `planted` has had its way with what rests there.
-fn started_again(dir: &tempfile::TempDir, tray: &Tray, planted: impl Fn(&mut Value)) -> Tray {
+pub(super) fn started_again(
+    dir: &tempfile::TempDir,
+    tray: &Tray,
+    planted: impl Fn(&mut Value),
+) -> Tray {
     tray.rest().expect("it rests");
     let file = dir.path().join("receptors/sensed.json");
     let rested = fs::read(&file).expect("read");
@@ -36,7 +40,7 @@ fn as_it_rests(_: &mut Value) {}
 
 /// The records that rest in the file of `dir`, once `tray` has been
 /// put to rest there.
-fn resting(dir: &tempfile::TempDir, tray: &Tray) -> Vec<Value> {
+pub(super) fn resting(dir: &tempfile::TempDir, tray: &Tray) -> Vec<Value> {
     tray.rest().expect("it rests");
     let rested = fs::read(dir.path().join("receptors/sensed.json")).expect("read");
     let rested: Value = serde_json::from_slice(&rested).expect("an object");
@@ -44,18 +48,18 @@ fn resting(dir: &tempfile::TempDir, tray: &Tray) -> Vec<Value> {
 }
 
 /// The sense these cases say, of change 12's state and checks.
-fn sense() -> String {
+pub(super) fn sense() -> String {
     format!("{TERN}/12 on=state,checks")
 }
 
 /// BBBBBB, kept by `bbbbbb`, sensing `said`.
-fn other(said: &str) -> (&'static str, Cell) {
+pub(super) fn other(said: &str) -> (&'static str, Cell) {
     ("bbbbbb", cell("BBBBBB", &[said]))
 }
 
 /// A tray whose one cell said [`sense`] and was told twice of the
 /// change, the second time that its checks moved; with its folder.
-fn told_twice() -> (tempfile::TempDir, Tray) {
+pub(super) fn told_twice() -> (tempfile::TempDir, Tray) {
     let (dir, tray) = resting_tray();
     tray.stand(&one(&[&sense()]), 1_000);
     let opened = json!({"state": "open", "checks": "pending"});
@@ -65,7 +69,7 @@ fn told_twice() -> (tempfile::TempDir, Tray) {
 }
 
 /// The sense of all of tern's changes, by their state and checks.
-fn of_all() -> String {
+pub(super) fn of_all() -> String {
     format!("{TERN} on=state,checks")
 }
 
@@ -73,7 +77,7 @@ fn of_all() -> String {
 /// apart: the record told of change 12 at 2 and of 13 at 3, where
 /// it last moved, and the node at 4 by a move no record took; with
 /// its folder.
-fn told_apart() -> (tempfile::TempDir, Tray) {
+pub(super) fn told_apart() -> (tempfile::TempDir, Tray) {
     let (dir, tray) = resting_tray();
     tray.stand(&one(&[&of_all()]), 1_000);
     found(&tray, &[line(12, json!({"state": "open"}))], 2);
@@ -113,8 +117,8 @@ fn a_node_that_starts_again_tells_a_cell_nothing_it_was_told_before() {
     assert_eq!(
         again.seq(),
         count + 1,
-        "the node counts on by one, as it did where it took the sense newly, so no count \
-         it may have given before it stopped is given to a later move"
+        "the node counts on by one, as it did where it took the sense newly, so it gives \
+         no count sooner than it did, which with the file at the count read is none again"
     );
     // What moved while no node ran is told as what moved, once a
     // receptor says it.
@@ -304,7 +308,7 @@ fn a_record_let_go_untaken_leaves_the_file_it_rested_in() {
 /// [`told_apart`] rested, the one record that rests first changed by
 /// `planted`: none where its record is taken up, one where its sense
 /// is newly taken.
-fn told_anew_apart(planted: fn(&mut Value)) -> usize {
+pub(super) fn told_anew_apart(planted: fn(&mut Value)) -> usize {
     let (dir, tray) = told_apart();
     let count = tray.seq();
     let again = started_again(&dir, &tray, |rested| {
@@ -375,7 +379,7 @@ fn a_record_planted_as_no_node_rests_one_is_newly_taken() {
 
 /// A record no node rested, going by `want`, its text padded to
 /// about `takes` bytes.
-fn padded(want: &str, takes: usize) -> Value {
+pub(super) fn padded(want: &str, takes: usize) -> Value {
     json!({
         "session": "000000",
         "want": want,
@@ -568,7 +572,7 @@ fn a_change_first_said_while_a_record_waited_its_turn_is_told_its_cell() {
 }
 
 /// AAAAAA refused its one sense, `why` and as any reader may be told.
-fn refusing(why: &str, named: Option<&str>) -> BTreeMap<String, Cell> {
+pub(super) fn refusing(why: &str, named: Option<&str>) -> BTreeMap<String, Cell> {
     let refused = Refused {
         id: "sense@1".to_owned(),
         why: why.to_owned(),
@@ -639,7 +643,7 @@ fn a_record_past_the_most_that_rest_is_newly_taken() {
 }
 
 #[test]
-fn a_start_from_a_file_left_behind_gives_a_move_no_count_a_cell_read() {
+fn a_start_from_a_file_one_move_behind_counts_on_past_what_its_one_cell_read() {
     let (dir, tray) = told_twice();
     tray.rest().expect("it rests");
     let file = dir.path().join("receptors/sensed.json");
