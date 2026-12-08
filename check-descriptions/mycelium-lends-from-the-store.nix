@@ -44,10 +44,15 @@
   times as counted, and a comment as saying it once in one way of a comment's, each way in
   as many lines as counted, neither file opening a block comment, the two lines of the main
   file that hold one's opening read whole, each function that takes it, and each that hands
-  it on as true unasked, named before a bracket in as many lines as counted in each of the
-  lender's ten files, tests aside, the five of them whose name is no plain word in as many by
-  the name alone, so that none is called once more with a word of its own, nor taken under
-  another name where its name is no plain word, the answers that hand it as true read whole,
+  it on as true unasked, named before a bracket in as many lines of code as counted in each of
+  the lender's ten files, tests and comments aside, the five of them whose name is no plain word
+  in as many by the name alone, so that none is called in a line more with a word of its own,
+  nor taken under another name where its name is no plain word, the three of them that are the
+  folder's own beginning as lines read whole, so that none is called from outside it, the word
+  a link tells the lender said in ten lines of the link's main file and no other, each read
+  whole, the first setting it from a name a make booked that the way's pin held ahead, that
+  file calling the lender's answer in one line, with that word, and the file that hands a
+  machine its look calling the look in one, the answers that hand it as true read whole,
   a test's, a room beside's and this machine's own sessions', and the
   lender's files beside them, tests aside, saying neither,
   by lines read whole from that function's first, each before that refusing, or
@@ -57,7 +62,7 @@
   from the end of the function above them, the one that asks the cuts standing under them, each
   beginning once in the main file and in no line of the look's file or the function's own,
   none of those three files gaining a line of conditional compiling past the nine counted,
-  each spelled whole as a test's, the one place a lender is
+  each holding a test's spelling whole, the one place a lender is
   made of a file holding that file as given, and each line of those three files that says a
   lender's source held by what it says, sixteen in all, so that none sets it but that place and
   the one where a lender is made of what it is handed, in a function that takes no lender, read
@@ -97,8 +102,11 @@
   a file's text and a lend's, and the one that finds a key said twice, in one function read
   whole, which reads the lend's file once under its seal for health and for the node's start
   and chooses no machine's lend; what those seven do otherwise, what the main file and the
-  look do otherwise with the one lend chosen, where their callers have the name they ask by and
-  how they know a make booked it, what a line does with whether one did once it holds that under
+  look do otherwise with the one lend chosen, where their callers have the name they ask by,
+  what fills the booking and the pin that the link's line setting the word weighs, who calls
+  the lender's four public takers from files not named here, a second call in a line that
+  holds one, a string that runs over lines in a file read by its lines, what a line does with
+  whether a make booked a name once it holds that under
   another name, which
   file its callers make the lender of, who calls the two functions that have a handed lender
   made, a lender made or its source set in words that say neither that field nor that maker,

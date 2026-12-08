@@ -5365,6 +5365,28 @@ onLinux {
               {
                 failed = "lender's ${file} has '${infix}' in ${toString found} lines where this check reads ${toString wanted}";
               };
+          # As countScan, of the lines no `//` opens: so a comment that
+          # says a name, written or dropped, moves no count of the code
+          # that says it, and none dropped pays for a line of code more.
+          codeScan =
+            file: lines:
+            countScan "${file}, comments apart," (lib.filter (line: !lib.hasPrefix "//" (lib.trim line)) lines);
+          # Whether the lines of FILE's LINES that say WORD are WANTED's,
+          # each whole and in WANTED's order; and where not, how many
+          # say it and the first that is none of WANTED's.
+          saysScan =
+            file: lines: word: wanted:
+            let
+              found = lib.filter (lib.hasInfix word) lines;
+              stray = lib.findFirst (line: !lib.elem line wanted) null found;
+              first = if stray == null then "none of them new" else "the first unread '${stray}'";
+            in
+            if found == wanted then
+              { read = true; }
+            else
+              {
+                failed = "${file} says '${word}' in ${toString (lib.length found)} lines where this check reads ${toString (lib.length wanted)}, ${first}";
+              };
           # Whether each of FILE's LINES that says WORD, in letters small
           # or capital, is read: a comment, a line `//` opens, saying it
           # once and holding exactly one of NOTED's ways; any other line
@@ -5830,9 +5852,10 @@ onLinux {
               # one that hands it on as true, nor names one of the
               # five whose name is no plain word: the five lines of
               # spend.rs that hold `lent(` each hold it in
-              # `silent(`, and the lines of three that say
-              # `answering` are comments and a refusal's words.
-              && lib.all (at: reading (countScan label counted at.name ((at.beside or { }).${file} or 0))) (
+              # `silent(`, and the one line of code in each of two
+              # that says `answering` says it as a state's word.
+              # Comments are apart from each count.
+              && lib.all (at: reading (codeScan label counted at.name ((at.beside or { }).${file} or 0))) (
                 takers
                 ++ [
                   {
@@ -5856,7 +5879,15 @@ onLinux {
               # health.rs holds one raw text, its tests', and no
               # comment that runs over lines: so no second text is
               # there for the reading above to end at, and no line
-              # that only looks to open one.
+              # that only looks to open one. These counts read
+              # lines, not Rust: a plain string open over lines,
+              # whose text held the test mark or the raw text's
+              # opening, would move where this takes the tests to
+              # begin, and is counted by none of them. That is
+              # taken on trust of mycelium's own review, as is all
+              # this file reads there; what these lines are for is
+              # a lock that moves, saying which line of the
+              # lender's moved with it.
               && (
                 !above
                 ||
@@ -5992,13 +6023,37 @@ onLinux {
           # proves no name to it, which it did at 09580ab9, an
           # earlier cut of the change that brought the 519th, which
           # main never held: main's lock went from 3397dfbf to
-          # a305ba31. That is a reading at a305ba31, said here alone
-          # and held by no line: a lock that follows moves past it
-          # unread, so it is true of the lock only while these words
-          # name its rev. What these lines do hold is which calls
-          # hand the word as true unasked: the test's answer below
-          # and the two read after it, each from its function's
-          # first line.
+          # a305ba31. Of that reading these lines hold its last
+          # step: the word a link tells the lender is one value,
+          # `name_booked`, which src/link/mod.rs says in the ten
+          # lines of `toldBooked` and no other, the first of them
+          # the one that sets it, from a name a make booked that
+          # the way's pin held ahead; that file calls the lender's
+          # answer in one line, with that value, and
+          # src/link/hands.rs its look in one, with the value its
+          # start was handed. So a lock that tells the lender
+          # another way fails here and says the line. What `booked`
+          # and `pinned_ahead` hold in that first line, and so that
+          # a make's booking alone fills them, is held by no line:
+          # it was read at a305ba31 and is to be read again at a
+          # lock that changes src/link/dial.rs or what fills a
+          # way's pin. What else is held is which calls hand the
+          # word as true unasked: the test's answer below and the
+          # two read after it, each from the last line of the
+          # comment over it.
+          linking = lockedLines "link/mod.rs";
+          toldBooked = [
+            "    let name_booked = booked.is_some() && pinned_ahead == booked;"
+            "        lender: lends_to(starting.as_ref(), worker || releases, name_booked),"
+            "    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {"
+            "            (end.other.clone(), name_booked),"
+            "        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),"
+            "fn lends_to(starting: Option<&Starting>, borrows: bool, name_booked: bool) -> Lending {"
+            "        Some(lender) => Lending::By(lender, name_booked),"
+            "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
+            "        let (lender, name_booked) = match lender {"
+            "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
+          ];
           lends = [
             "fn allowed("
             "    lender: &Lender,"
@@ -6232,16 +6287,40 @@ onLinux {
             # too. The five whose name is no plain word are counted
             # by the name alone as well, so one taken as a value and
             # called under another name is a line more; such a use
-            # of `carry`, `lent`, `allowed` or `looks_at`, words a
-            # comment says, is not read here, nor is a second call
-            # in a line that holds one, nor whoever calls these
-            # from outside the lender's folder.
+            # of `carry`, `lent`, `allowed` or `looks_at`, plain
+            # words other code says, is not read here, nor is a
+            # second call in a line that holds one. Each count is
+            # of lines of code, comments apart: so a comment's
+            # words, come or gone, neither fail this nor pay for a
+            # call more. Who calls the four made `pub` from outside
+            # the lender's folder is not counted here; the three
+            # that take the word within it, `answering`, `carry`
+            # and `lent`, are read by their first lines whole, as
+            # `allowed` is, so none is `pub` in any measure and no
+            # file outside the folder calls one.
             && lib.all (
               at:
-              reading (countScan "mod.rs" lines at.name (at.main or 0))
-              && reading (countScan "looked.rs" looking at.name (at.look or 0))
-              && reading (countScan "named.rs" saying at.name 0)
+              reading (codeScan "mod.rs" lines at.name (at.main or 0))
+              && reading (codeScan "looked.rs" looking at.name (at.look or 0))
+              && reading (codeScan "named.rs" saying at.name 0)
             ) takers
+            && runsIn "mod.rs" lines [ "fn answering(" ]
+            && runsIn "mod.rs" lines [ "async fn carry(" ]
+            && runsIn "mod.rs" lines [ "async fn lent(" ]
+            # The word a link tells the lender, in the two files of
+            # src/link that tell it: said in these lines and no
+            # other, each whole.
+            && reading (saysScan "src/link/mod.rs" linking "name_booked" toldBooked)
+            && reading (
+              saysScan "src/link/mod.rs" linking "answer_named(" [
+                "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
+              ]
+            )
+            && reading (
+              saysScan "src/link/hands.rs" (lockedLines "link/hands.rs") "looks_at_named(" [
+                "                let looked = lender.looks_at_named(&machine, booked).over_a_link(feeding);"
+              ]
+            )
             && reading (countScan "mod.rs" lines "/*" 2)
             && runsIn "mod.rs" lines [
               "/// Whether `path` is `allowed`, or below it where `allowed` ends `/*`,"
@@ -6374,6 +6453,22 @@ onLinux {
               lines = trio ++ [ "more" ];
               why = "file has 'o' in 3 lines where this check reads 2";
             }
+            && codeScan "file" (trio ++ [ "  // more" ]) "o" 2 == { read = true; }
+            && refusedFor (lines: codeScan "file" lines "o" 2) {
+              lines = trio ++ [ "more // so" ];
+              why = "file, comments apart, has 'o' in 3 lines where this check reads 2";
+            }
+            && saysScan "file" trio "o" pair == { read = true; }
+            && lib.all (refusedFor (lines: saysScan "file" lines "o" pair)) [
+              {
+                lines = trio ++ [ "more" ];
+                why = "file says 'o' in 3 lines where this check reads 2, the first unread 'more'";
+              }
+              {
+                lines = lib.reverseList trio;
+                why = "file says 'o' in 2 lines where this check reads 2, none of them new";
+              }
+            ]
             && oneWayScan "file" said "word" saidNoted saidCoded == { read = true; }
             && lib.all (refusedFor (lines: oneWayScan "file" lines "Word" saidNoted saidCoded)) [
               {
@@ -6618,32 +6713,33 @@ onLinux {
             # The five of those whose name is no plain word, by
             # the name alone: so one taken as a value, to be
             # called under another name, is a line more. The other
-            # four names are words a comment says, and a use of
-            # one as a value is not read.
+            # four names are plain words other code says, and a use
+            # of one as a value is not read. `answering` is said
+            # once more in the main file, in a refusal's words, and
+            # once in each of two beside, as a state's word.
             {
               name = "answering";
-              main = 9;
+              main = 6;
               beside = {
-                "drain.rs" = 3;
-                "feeds.rs" = 3;
-                "health.rs" = 4;
+                "feeds.rs" = 1;
+                "health.rs" = 1;
               };
             }
             {
               name = "answer_named";
-              main = 5;
+              main = 1;
             }
             {
               name = "answer_beside";
-              main = 3;
+              main = 1;
             }
             {
               name = "answer_handed";
-              main = 2;
+              main = 1;
             }
             {
               name = "looks_at_named";
-              look = 4;
+              look = 2;
             }
           ];
           # One whose tests hold a raw text, its lines out at the margin.
@@ -8297,9 +8393,22 @@ onLinux {
         # holds. Over a link so marked the far end's word that it
         # releases this machine is taken as unsaid, it vouches for
         # no maker, so lays no mark, and is asked nothing of how
-        # its take went. Which other act named here weighs that
-        # mark was not read: an act that rests on a proven name
-        # alone rests, over such a link, on the passer's word.
+        # its take went. A lend asked over such a link (`frame
+        # Lend`, above) was read there too, in `lend_here`,
+        # `lends_to` and `lend_beside` of src/link/mod.rs: no lend
+        # file answers it, since one answers only an end this
+        # node's own dial marks its worker or a machine it made,
+        # which by that file's own words no link that comes in by
+        # a key is, the dial's marks not followed further here;
+        # where the two are rooms beside it is lent of what this
+        # machine was handed alone, every room's lends beside
+        # together within one part in two of that hand's day. So
+        # a name a way's passer made up borrows by it of no lend
+        # file's prefix, and of a hand as any room beside does,
+        # as far as that was read. Which other act
+        # named here weighs that mark was not read: an act that
+        # rests on a proven name alone rests, over such a link, on
+        # the passer's word.
         "frame Ways"
         # Another machine, a worker of this one or a machine this node
         # made, whose name the key its link came in by or the way it was
