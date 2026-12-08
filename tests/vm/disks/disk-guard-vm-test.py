@@ -11,6 +11,7 @@ config, and the build script that waits, are disk-guard.nix's, given as the `val
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 import shlex
 from datetime import timedelta
@@ -282,6 +283,78 @@ def test_a_target_in_a_subvolume_is_offered_and_one_in_a_read_only_snapshot_isnt
 NOISE = 8
 # Mebibytes 64 MiB of one repeated word may take once compressed, copy and all.
 TEXT_TAKES_AT_MOST = 16
+
+
+# The account's guard's state: what each holder took by its subvolume's stamp, and its journal.
+STATE = "/home/joel/.local/state/disk-guard"
+
+
+def measured_again(account: Account) -> dict[str, Any]:
+    """Have the account's guard measure what holds its disks again; give that walk's line.
+
+    A clear has the holders measured again once it ends, and one of a folder holding nothing
+    takes nothing. The walk is the one begun after the ask, never one still under way.
+    """
+    asked = account.run("date +%s.%N").strip()
+    account.run(f"mkdir -p ~/src/asked && {GUARD} clear ~/src/asked")
+    walks = (
+        f'jq -s -c \'[.[] | select(.event == "walk" and .step == "holders" and .at > {asked})]\''
+        f" {STATE}/journal.jsonl"
+    )
+    account.machine.wait_until_succeeds(f"{walks} | jq -e 'length > 0'", timeout=FOLLOWING)
+    walk: dict[str, Any] = json.loads(account.machine.succeed(walks))[0]
+    return walk
+
+
+def test_a_measure_sizes_again_only_the_subvolume_something_was_written_in(
+    on_test_bands: Account,
+) -> None:
+    """A measure of what holds the disks sizes again only the subvolume something was written in.
+
+    Each tree the work broker clones is a Btrfs subvolume, and Btrfs stamps a subvolume's own
+    record with every change in it, in memory, before any commit. So a folder that is one is
+    sized from what the last measure kept while its stamp holds: a write in a subvolume nested
+    in it moves only that one's, and a write in it, not yet synced, moves it at once. The
+    test's config has a budget /home is always past, so the holders are measured on a healthy
+    disk. The subvolumes go once it's seen.
+    """
+    account, machine = on_test_bands, on_test_bands.machine
+    still, moved = "/home/joel/src/still", "/home/joel/src/moved"
+    nested = f"{moved}/nested"
+
+    def kept() -> dict[str, Any]:
+        places: dict[str, Any] = json.loads(machine.succeed(f"cat {STATE}/sized.json"))["places"]
+        return places
+
+    try:
+        for subvolume in (still, moved, nested):
+            machine.succeed(f"btrfs subvolume create {subvolume} && chown joel:users {subvolume}")
+            account.run(f"head -c {NOISE}M /dev/urandom > {subvolume}/noise")
+        # Synced, since blocks written out later stamp their file, and so its subvolume, again.
+        account.run("sync -f ~/src")
+        measured_again(account)
+        at_rest = measured_again(account)
+        before = kept()
+        assert at_rest["spared"] >= len((still, moved)), at_rest
+        # What a nested subvolume holds is its own, and no part of the one it lies in.
+        assert NOISE << 20 <= before[moved][1] < 2 * NOISE << 20, before
+
+        account.run(f"head -c {NOISE}M /dev/urandom > {nested}/more")
+        beneath = measured_again(account)
+        assert beneath["spared"] >= len((still, moved)), beneath
+        assert kept()[moved] == before[moved], "a write in a nested subvolume moved its parent's"
+
+        account.run(f"head -c {NOISE}M /dev/urandom > {moved}/more")
+        written = measured_again(account)
+        after = kept()
+        assert written["spared"] >= 1, written
+        assert after[still] == before[still], "a write in one subvolume moved another's stamp"
+        assert after[moved][0] != before[moved][0], "an unsynced write left the stamp as it was"
+        assert after[moved][1] >= before[moved][1] + (NOISE << 20), (before[moved], after[moved])
+    finally:
+        for subvolume in (nested, moved, still):
+            machine.succeed(f"! test -e {subvolume} || btrfs subvolume delete {subvolume}")
+        account.run("rm -rf ~/src/asked")
 
 
 def test_the_machines_guard_says_what_an_accounts_files_take_on_the_disk(account: Account) -> None:

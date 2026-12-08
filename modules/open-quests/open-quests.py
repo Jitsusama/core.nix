@@ -34,10 +34,11 @@ each for what it keeps:
   any other word or spelling there is read the same way, as is a README whose front matter
   can't be read.
 - A title or line holding something shaped like a secret (a private key, a token by how it
-  opens, a signed web token, an address carrying a password, a password or key assigned) is
-  counted and its words withheld, so a key pasted into a plan isn't copied to another machine.
-  A heading so shaped is left blank, a field so shaped left out, and a document so named
-  counted as unread. The shapes are a list, so a secret of no known shape still goes out.
+  opens, a signed web token, an address carrying a password, a password or key assigned or
+  given by a flag) is counted and its words withheld, so a key pasted into a plan isn't
+  copied to another machine. A heading so shaped is left blank, a field so shaped left out,
+  and a document so named counted as unread. The shapes are a list, so a secret of no known
+  shape still goes out.
 - A document that can't be read, is no plain file, goes by no document's name, or leaves
   more lines open than a plan does is counted in its quest's `unread_documents`, as is a
   folder of documents that is a link: what they leave open isn't listed, and that is said.
@@ -147,9 +148,13 @@ APART = 16
 KEYS = re.compile(rf"(?i)(?:{OF_KEYS})(?:\s*[^A-Za-z0-9\s]){{0,{APART}}}\s*$")
 # How many words back from that place a name is sought: the nearest, and the one before it
 # where a mark sets the two apart, since one word may stand between a name and its sign
-# (password (prod): ..., secrets["db"] = ..., password: str = ...). A word that only spaces
-# set off from the one before is prose more often than a name (token usage: ...), as two
-# words between are (a token on https://...), and both go out.
+# (password (prod): ..., secrets["db"] = ..., password: str = ...), or where spaces do
+# before an equals, as a type after a name does (var password string = ...). A flag there
+# counts as a type does, since a flag gives a secret its value as often as a type stands
+# before one (secret set DB_PASSWORD --body=...), and a command whose own name holds such
+# a word is not told from it (print-identity-token --audiences=...). A word that only
+# spaces set off before a colon is prose more often than a name (token usage: ...), as two
+# words between are before either sign (set the pass rate limit = ...), and both go out.
 WORDS_BACK = 2
 # The name before such a place, read backward from it, in each reading of a line alike. Spaces
 # may fall anywhere among what stands between, and each run is its own, so a long line of
@@ -166,6 +171,22 @@ VALUE = re.compile(r"(?:[^A-Za-z0-9\s]{0,7}\s+)*+\S{8}")
 # short and gives no value itself: a type of short words (password: str | None = ...). A
 # colon is no such place, since a sentence under a name holds one in a link or a time.
 NEXT = re.compile(r"[^:=]{1,32}=")
+# A flag gives a value with no sign at all, after the space that ends it (--password ...,
+# secret set DB_PASSWORD --body ...). The flag's own name counts, and the word before it as
+# a name is read backward from a sign: past spaces and as many marks, so a name in quotes
+# counts, one a line's end was escaped after, and a flag that stands before this one. A
+# dash inside a word opens no flag (single-token ...).
+FLAG = re.compile(r"(?<![A-Za-z0-9_-])--?([A-Za-z][A-Za-z0-9_-]{0,63})(\s)")
+# What follows a flag is a value of the same length, as written, past runs of marks as
+# before a value under a sign. A run that opens with a dash is not stepped over, and what
+# opens with one is the next flag and not this one's value: as a page shows it, where a
+# flag in code marks opens with its dash.
+STEPPED = r"\s*(?:(?!-)[^A-Za-z0-9\s]{1,7}\s+)*+"
+FLAG_VALUE = re.compile(rf"{STEPPED}\S{{8}}")
+NEXT_FLAG = re.compile(rf"{STEPPED}-")
+# Neither escapes nor marks hold a space, so a line holds as many as written as its page
+# shows, in the same order, and a place found in one reading is found in the other by them.
+SPACE = re.compile(r"\s")
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -186,9 +207,11 @@ def secret(words: str) -> bool:
     written in both, so a short password that holds a mark is not shortened under eight.
     """
     shown = unmarked(words)
-    if SECRET.search(words) or SECRET.search(shown) or assigned(words, words):
+    if SECRET.search(words) or SECRET.search(shown):
         return True
-    return shown != words and assigned(shown, words)
+    if assigned(words, words) or flagged(words, words):
+        return True
+    return shown != words and (assigned(shown, words) or flagged(shown, words))
 
 
 def assigned(reading: str, words: str) -> bool:
@@ -199,9 +222,12 @@ def assigned(reading: str, words: str) -> bool:
         at = size - given.start()
         for back in range(WORDS_BACK):
             name = NAME_BACKWARD.match(backward, at)
-            # A word further back counts only past a mark: one that spaces alone set off,
-            # or that is the rest of a longer run, is none.
-            if not name or (back and not backward[at : name.start(1)].strip()):
+            if not name:
+                break
+            # A word further back counts past a mark, or past spaces before an equals: the
+            # rest of a longer run is none, nor is one that spaces set off before a colon.
+            apart = backward[at : name.start(1)]
+            if back and not apart.strip() and (not apart or words[written.start()] != "="):
                 break
             start, end, at = size - name.end(1), size - name.start(1), name.end(1)
             before = reading[max(0, start - BEFORE) : start]
@@ -220,6 +246,25 @@ def valued(words: str, given: int) -> bool:
         return True
     after = NEXT.match(words, given)
     return bool(after and VALUE.match(words, after.end()))
+
+
+def flagged(reading: str, words: str) -> bool:
+    """Say whether a reading of words names a secret where a flag gives words a value."""
+    backward, size = reading[::-1], len(reading)
+    written: dict[int, int] = {}
+    for flag in FLAG.finditer(reading):
+        before = NAME_BACKWARD.match(backward, size - flag.start())
+        word = reading[size - before.end(1) : size - before.start(1)] if before else ""
+        if not NAMES.search(flag.group(1)) and not NAMES.search(word):
+            continue
+        if NEXT_FLAG.match(reading, flag.start(2)):
+            continue
+        spaces = (space.start() for space in SPACE.finditer(words))
+        read = (space.start() for space in SPACE.finditer(reading))
+        written = written or dict(zip(read, spaces, strict=True))
+        if FLAG_VALUE.match(words, written[flag.start(2)]):
+            return True
+    return False
 
 
 def unmarked(words: str) -> str:

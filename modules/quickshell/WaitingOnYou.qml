@@ -56,6 +56,7 @@ Singleton {
         Daemon {
             socket: Sessions.nodePath
             kind: "waiting"
+            readBy: "waits"
             changesDiffer: true
             answersWhole: true
         }
@@ -67,6 +68,7 @@ Singleton {
         Daemon {
             socket: Sessions.nodePath
             kind: "verdict"
+            readBy: "verdicts"
             changesDiffer: true
             answersWhole: true
         }
@@ -78,6 +80,7 @@ Singleton {
         Daemon {
             socket: Sessions.nodePath
             kind: "quest"
+            readBy: "waits' quests"
             // Only a change moving a quest's status or title, which is all
             // Waiting.owners reads, or bringing or taking one: in five
             // minutes on 2026-11-11 the node told the shut shell five

@@ -291,6 +291,63 @@ fn a_build_on_its_own_filesystem_whose_checkout_left_the_home_is_orphaned() {
 /// marks too, is the outer target's own, and a target's build directory
 /// inside a run's is the run's.
 #[test]
+fn a_target_without_a_manifest_that_will_not_list_is_named_as_unread() {
+    use std::os::unix::fs::PermissionsExt;
+    // Root reads whatever the mode says, so this shows nothing as root.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    let root = tempfile::tempdir().unwrap();
+    let target = dir(&real(root.path()).join("app/target"));
+    let closed = |mode: u32| {
+        fs::set_permissions(&target, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    closed(0o000);
+    let mut unread = Vec::new();
+    let found = disk_guard::discover::walk_sparing(
+        root.path(),
+        None,
+        None,
+        (&|| false, &mut unread),
+        &mut |_| false,
+    );
+    closed(0o755);
+    assert_eq!(
+        (found.unwrap(), unread),
+        (Vec::new(), vec![target]),
+        "a folder of targets the walk couldn't list was passed over unnamed, so \
+         its tree would be kept as walked whole"
+    );
+}
+
+/// A build kept under a root is asked again where it lies, and each
+/// folder on the way down from the root with it: a mount made over one
+/// since leaves what no walk of the root would reach.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_build_kept_past_a_mount_no_walk_would_cross_is_found_no_more() {
+    let shm = Path::new("/dev/shm");
+    let device = |path: &Path| fs::metadata(path).map(|meta| meta.dev()).ok();
+    // Without a mount there apart from the root's, this shows nothing.
+    if device(shm).is_none() || device(shm) == device(Path::new("/")) || real(shm) != shm {
+        return;
+    }
+    let scratch = tempfile::tempdir_in(shm).unwrap();
+    let target = scratch.path().join("target");
+    file(&target.join("CACHEDIR.TAG"), CARGO_TAG);
+    let again = |root: &Path| disk_guard::discover::found_again(root, &target, Kind::Target, None);
+    assert!(
+        again(scratch.path()).is_some(),
+        "the build wasn't found from its own folder, so this shows nothing"
+    );
+    assert_eq!(
+        again(Path::new("/")),
+        None,
+        "a build past a mount on the way down from its root was found as a walk would"
+    );
+}
+
+#[test]
 fn a_target_kept_inside_a_target_is_found_on_its_own() {
     let root = tempfile::tempdir().unwrap();
     let root = real(root.path());

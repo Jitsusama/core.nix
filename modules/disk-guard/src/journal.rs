@@ -22,6 +22,32 @@ pub const LIMIT: u64 = 16 << 20;
 /// status file's list.
 const CLEARED: usize = 20;
 
+/// How many of the folders its walks couldn't read a survey's line names,
+/// beside how many there were: enough to go and look, and a tree full of
+/// another account's folders doesn't fill the journal.
+const UNREAD_NAMED: usize = 3;
+
+/// Says in a survey's `line` how many folders its walks left `unread`
+/// and which the first few were, where there were any.
+fn say_unread(line: &mut Value, unread: &[PathBuf]) {
+    if !unread.is_empty() {
+        let first = unread.iter().take(UNREAD_NAMED);
+        line["unread"] = json!(unread.len());
+        line["unread_first"] = first.map(|dir| dir.to_string_lossy()).collect();
+    }
+}
+
+/// Says in a walk's `line` how many places it `spared`, where it tells,
+/// and that a hold cut it short, where one did.
+fn say_spared(line: &mut Value, spared: Option<usize>, cut_short: bool) {
+    if let Some(spared) = spared {
+        line["spared"] = json!(spared);
+    }
+    if cut_short {
+        line["cut_short"] = json!(true);
+    }
+}
+
 /// One thing the guard cleared: when, what kind of thing, where, and how
 /// big it was.
 #[derive(Clone, Debug, PartialEq)]
@@ -101,9 +127,14 @@ pub enum Line {
         seconds: f64,
         read: Option<u64>,
         /// The folders straight under a root it went no further into,
-        /// unchanged since a walk kept what they held; none where the
-        /// step spares nothing.
+        /// unchanged since a walk kept what they held, or for `holders`
+        /// the places sized from what the last measure kept, their
+        /// subvolumes unchanged; none where the step spares nothing, or
+        /// where it was cut short.
         spared: Option<usize>,
+        /// Whether a writers' hold beginning cut it short, as it does a
+        /// measure of the holders, which begins again as the hold ends.
+        cut_short: bool,
     },
     /// What a survey that walked a root, or read anything it can tell of,
     /// did: how many roots it walked for targets and installs, how many
@@ -111,12 +142,17 @@ pub enum Line {
     /// since a walk kept what they held, and what it read from disk,
     /// walking them and for each source by name beside. A pass or a walk
     /// line says the survey's seconds and all it read; this says of what,
-    /// which on 8 December nothing did of 10 GB a survey.
+    /// which on 8 December nothing did of 10 GB a survey. It says too
+    /// which folders the walks couldn't read, whose trees are walked
+    /// again until two walks in a row miss the same.
     Survey {
         at: f64,
         walked: usize,
         spared: usize,
         reads: crate::survey::Reads,
+        /// The folders its walks couldn't list, or list all of: the
+        /// line counts them and names the first few, where there are any.
+        unread: Vec<PathBuf>,
     },
     /// A filling disk mounted at `path` left with nothing to clear twice
     /// running, and how long it rests before it's surveyed again: until
@@ -188,13 +224,12 @@ impl Line {
                 seconds,
                 read,
                 spared,
+                cut_short,
             } => {
                 let mut line = json!({
                     "event": "walk", "at": at, "step": step, "seconds": seconds, "read": read,
                 });
-                if let Some(spared) = spared {
-                    line["spared"] = json!(spared);
-                }
+                say_spared(&mut line, *spared, *cut_short);
                 line
             }
             Line::Survey {
@@ -202,10 +237,15 @@ impl Line {
                 walked,
                 spared,
                 reads,
-            } => json!({
-                "event": "survey", "at": at, "walked": walked, "spared": spared,
-                "walk_read": reads.walks, "reads": reads.sources,
-            }),
+                unread,
+            } => {
+                let mut line = json!({
+                    "event": "survey", "at": at, "walked": walked, "spared": spared,
+                    "walk_read": reads.walks, "reads": reads.sources,
+                });
+                say_unread(&mut line, unread);
+                line
+            }
             Line::Start {
                 at,
                 began,

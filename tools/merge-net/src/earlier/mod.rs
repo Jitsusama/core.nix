@@ -17,7 +17,7 @@ mod under;
 
 pub use pins::caches_swept as pin_caches_swept;
 
-use std::cell::LazyCell;
+use std::cell::{LazyCell, RefCell};
 use std::path::Path;
 
 use crate_reach::Crates;
@@ -82,8 +82,18 @@ pub fn judged_among(
     let stands = stands(commit, main, behind);
     let files = touched_in(repo, &branched, commit)?;
     let renamed = ready::gone_in(repo, &branched, commit)?;
+    // A file git couldn't show is no empty file: it is taken as one
+    // main's moves reach, since what it names can't be read.
+    let unshown = RefCell::new(Vec::new());
     let at = |rev: &str, file: &str| {
-        git_at(repo, &["show", &format!("{rev}:{file}")]).unwrap_or_default()
+        ready::text_at(repo, rev, file).unwrap_or_else(|why| {
+            let mut unshown = unshown.borrow_mut();
+            if !unshown.iter().any(|known| known == file) {
+                eprintln!("merge-net: {why}; so {file} is taken as one main's moves reach");
+                unshown.push(file.to_owned());
+            }
+            String::new()
+        })
     };
     let at_head = |file: &str| at(commit, file);
     let at_main = |file: &str| at(main, file);
@@ -98,8 +108,29 @@ pub fn judged_among(
     };
     let id_of = |base: &str, candidate: &str| patch_id(repo, base, candidate);
     // What main moved in a crate the change's crates are in, read or are
-    // read by, no run of an earlier base speaks for.
-    let crates = Crates::at(repo, commit);
+    // read by, no run of an earlier base speaks for. Where git can't
+    // say which crates the head has, whatever main moved is taken to
+    // reach it: a search that failed, taken for a tree with no crates
+    // as it was until 8 December, let a pass stand that main's moves
+    // in the change's own crate had left stale. No head is refused
+    // for it, since a git that works but warns would be refused at
+    // every ask; and it is asked only once a pass may need it. Main's
+    // crates are read beside the head's: a crate main added since
+    // that reads the change's is no part of the head's own tree, and
+    // what main moved in it reached nothing by the head's alone. A
+    // clone cut without files is first given main's, which the search
+    // fetches none of: `needs` asks here with no fetch before it.
+    let crates = LazyCell::new(|| {
+        ready::partial::fetched(repo, main);
+        let both = Crates::read(repo, commit)
+            .and_then(|own| Crates::read(repo, main).map(|mains| (own, mains)));
+        both.inspect_err(|why| {
+            eprintln!(
+                "merge-net: {why}; so whatever origin's main has moved since an earlier \
+                 pass is taken to reach the change"
+            );
+        })
+    });
     let branch = ready::Side {
         changed: &files,
         gone: &renamed,
@@ -131,7 +162,15 @@ pub fn judged_among(
         let mut shared = ready::shared(&branch, &main_side);
         let (at_base, checked) = (|f: &str| at(&base, f), |f: &str| at(candidate, f));
         shared.retain(|file| !ready::stands_apart(file, &rebased, &main_side, &at_base, &checked));
-        let beside = crates.beside(&files, &since);
+        for file in unshown.borrow().iter() {
+            if !shared.contains(file) {
+                shared.push(file.clone());
+            }
+        }
+        let beside = match &*crates {
+            Ok((own, mains)) => own.beside_in_either(mains, &files, &since),
+            Err(_) => since.clone(),
+        };
         shared.retain(|file| !beside.contains(file));
         shared.extend(beside);
         Some(judged_too(shared, &files, &since))
@@ -210,6 +249,252 @@ mod tests {
             .flat_map(|name| ["  ./", name, ".nix\n"])
             .collect();
         format!("[\n{body}]\n")
+    }
+
+    // A search for the head's crates that fails is no tree without
+    // crates: what main moved is then taken to reach the head.
+    #[test]
+    fn a_head_whose_crates_git_cant_read_is_reached_by_whatever_main_moved() {
+        let repo = crate::tests::scratch("judged-unread");
+        fs::create_dir(repo.join("a")).unwrap();
+        fs::write(repo.join("a/Cargo.toml"), "[package]\nname = \"a\"\n").unwrap();
+        fs::write(repo.join("a/x.rs"), "x\n").unwrap();
+        fs::write(repo.join("beside"), "beside\n").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "a"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        fs::write(repo.join("a/x.rs"), "the change's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "gated"]);
+        let gated = git_in(&repo, &["rev-parse", "HEAD"]);
+        // Main moves a file no crate holds.
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("beside"), "main's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "main's"]);
+        let main = git_in(&repo, &["rev-parse", "HEAD"]);
+        fs::write(repo.join("a/x.rs"), "the change's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "gated"]);
+        let head = git_in(&repo, &["rev-parse", "HEAD"]);
+        let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+        let recent = vec![gated.clone()];
+        let before = || {
+            judged_among(&repo, &head, &main, &|_| true, &recent, &record)
+                .map(|judged| judged.before)
+        };
+        let read = before();
+        // The manifest's object goes, as from a clone that lacks it.
+        let manifest = git_in(&repo, &["rev-parse", &format!("{head}:a/Cargo.toml")]);
+        let (folder, file) = manifest.split_at(2);
+        fs::remove_file(repo.join(".git/objects").join(folder).join(file)).unwrap();
+        let unread = before();
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            (read, unread),
+            (
+                Ok(ready::Before::Clean(gated.clone())),
+                Ok(ready::Before::Shares(gated, vec!["beside".to_owned()]))
+            ),
+            "a head main moved nothing of, in no crate of its own, doesn't merge as it \
+             stands; or one whose crates git couldn't read was refused, or judged as \
+             though it had none"
+        );
+    }
+
+    // The head's crates and main's are each read strictly: one tree's
+    // manifest git can't read is no tree without crates, whichever
+    // tree's it is.
+    #[test]
+    fn crates_git_cant_read_in_either_tree_are_reached_by_whatever_main_moved() {
+        let repo = crate::tests::scratch("judged-unread-either");
+        let named = |name: &str| format!("[package]\nname = \"{name}\"\n");
+        for name in ["a", "k"] {
+            fs::create_dir(repo.join(name)).unwrap();
+            fs::write(repo.join(name).join("Cargo.toml"), named(name)).unwrap();
+        }
+        fs::write(repo.join("a/x.rs"), "x\n").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "a"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        fs::write(repo.join("a/x.rs"), "the change's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "gated"]);
+        let gated = git_in(&repo, &["rev-parse", "HEAD"]);
+        // Main moves the manifest of a crate nothing ties to the change's,
+        // so each tree holds one the other doesn't.
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("k/Cargo.toml"), named("k") + "# main's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "main's"]);
+        let main = git_in(&repo, &["rev-parse", "HEAD"]);
+        let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+        let recent = vec![gated.clone()];
+        let before = || {
+            judged_among(&repo, &gated, &main, &|_| true, &recent, &record)
+                .map(|judged| judged.before)
+        };
+        // What is judged while the manifest at `rev` can't be read.
+        let without = |rev: &str| {
+            let id = git_in(&repo, &["rev-parse", &format!("{rev}:k/Cargo.toml")]);
+            let object = repo.join(".git/objects").join(&id[..2]).join(&id[2..]);
+            let words = fs::read(&object).unwrap();
+            fs::remove_file(&object).unwrap();
+            let judged = before();
+            fs::write(&object, words).unwrap();
+            judged
+        };
+        let (read, heads, mains) = (before(), without(&gated), without(&main));
+        fs::remove_dir_all(&repo).unwrap();
+        let shares = Ok(ready::Before::Shares(
+            gated.clone(),
+            vec!["k/Cargo.toml".to_owned()],
+        ));
+        assert_eq!(
+            read,
+            Ok(ready::Before::Clean(gated)),
+            "main's move in a crate nothing ties to the change's reached the head"
+        );
+        assert_eq!(
+            heads, shares,
+            "a head whose own crates git couldn't read was judged as though it had none"
+        );
+        assert_eq!(
+            mains, shares,
+            "a head was judged as though main had no crates, where git couldn't read them"
+        );
+    }
+
+    // A file whose object git can't read is no empty file: main's
+    // file that names a path the head took away reaches the head
+    // whether or not it can be shown. A path main took away holds
+    // nothing at main, and is no file git couldn't show.
+    #[test]
+    fn a_file_git_cant_show_is_taken_as_one_mains_moves_reach() {
+        let repo = crate::tests::scratch("judged-unshown");
+        for name in ["list", "gone", "left"] {
+            fs::write(repo.join(name), format!("{name}'s\n")).unwrap();
+        }
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "a"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        git_in(&repo, &["rm", "-q", "gone"]);
+        git_in(&repo, &["commit", "-qm", "gated"]);
+        let gated = git_in(&repo, &["rev-parse", "HEAD"]);
+        // Main names the path the head took away, and takes another.
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("list"), "main's, reading gone\n").unwrap();
+        git_in(&repo, &["rm", "-q", "left"]);
+        git_in(&repo, &["commit", "-qam", "main's"]);
+        let main = git_in(&repo, &["rev-parse", "HEAD"]);
+        let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+        let recent = vec![gated.clone()];
+        let before = || {
+            judged_among(&repo, &gated, &main, &|_| true, &recent, &record)
+                .map(|judged| judged.before)
+        };
+        let read = before();
+        let id = git_in(&repo, &["rev-parse", &format!("{main}:list")]);
+        fs::remove_file(repo.join(".git/objects").join(&id[..2]).join(&id[2..])).unwrap();
+        let unread = before();
+        fs::remove_dir_all(&repo).unwrap();
+        let shares = Ok(ready::Before::Shares(gated, vec!["list".to_owned()]));
+        assert_eq!(
+            read, shares,
+            "main's file naming a path the head took away didn't reach the head, or the \
+             path main took away, which holds nothing at main, was taken as unshown"
+        );
+        assert_eq!(
+            unread, shares,
+            "main's file that git couldn't show was read as an empty one, naming nothing"
+        );
+    }
+
+    // A crate main added since the pass, which reads the change's, is
+    // in main's tree and not in the head's own; a reading the head
+    // adds is in its own and not in main's. A crate main added that
+    // neither ties to the change reaches nothing.
+    #[test]
+    fn what_main_moved_in_a_crate_it_added_that_reads_the_changes_reaches_the_head() {
+        let repo = crate::tests::scratch("judged-lands");
+        let named = |name: &str| format!("[package]\nname = \"{name}\"\n");
+        for name in ["a", "c"] {
+            fs::create_dir(repo.join(name)).unwrap();
+            fs::write(repo.join(name).join("Cargo.toml"), named(name)).unwrap();
+            fs::write(repo.join(name).join("x.rs"), "x\n").unwrap();
+        }
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "a"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        let reads_c = named("a") + "[dependencies]\nc = { path = \"../c\" }\n";
+        fs::write(repo.join("a/Cargo.toml"), reads_c).unwrap();
+        git_in(&repo, &["commit", "-qam", "gated"]);
+        let gated = git_in(&repo, &["rev-parse", "HEAD"]);
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::create_dir(repo.join("z")).unwrap();
+        let reads = "[package]\nname = \"z\"\n[dependencies]\na = { path = \"../a\" }\n";
+        fs::write(repo.join("z/Cargo.toml"), reads).unwrap();
+        fs::create_dir(repo.join("u")).unwrap();
+        fs::write(repo.join("u/Cargo.toml"), named("u")).unwrap();
+        fs::write(repo.join("c/x.rs"), "main's\n").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "main's"]);
+        let main = git_in(&repo, &["rev-parse", "HEAD"]);
+        let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+        let recent = vec![gated.clone()];
+        // The gated commit itself, behind main.
+        let before = judged_among(&repo, &gated, &main, &|_| true, &recent, &record)
+            .map(|judged| judged.before);
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            before,
+            Ok(ready::Before::Shares(
+                gated,
+                vec!["c/x.rs".to_owned(), "z/Cargo.toml".to_owned()]
+            )),
+            "a head behind main wasn't judged by its own crates and main's both: its own \
+             tree lacks the crate main added that reads its own, main's lacks the reading \
+             the head added, and neither ties main's other new crate to the change"
+        );
+    }
+
+    // A clone cut without files holds no manifest main added since,
+    // and the search fetches none: unless main's are fetched first,
+    // whatever main moved reaches every head there.
+    #[test]
+    fn a_clone_cut_without_files_is_given_mains_before_its_crates_are_read() {
+        let (from, clone) = ready::partial::tests::cut("judged-cut", "--filter=blob:none");
+        let named = |name: &str| format!("[package]\nname = \"{name}\"\n");
+        fs::create_dir(from.join("a")).unwrap();
+        fs::write(from.join("a/Cargo.toml"), named("a")).unwrap();
+        git_in(&from, &["add", "."]);
+        let base = crate::tests::commit(&from, "the base\n");
+        git_in(&clone, &["fetch", "-q", "origin", "main"]);
+        git_in(&clone, &["checkout", "-q", &base]);
+        fs::write(clone.join("a/x.rs"), "the change's\n").unwrap();
+        git_in(&clone, &["add", "."]);
+        git_in(&clone, &["commit", "-qm", "gated"]);
+        let gated = git_in(&clone, &["rev-parse", "HEAD"]);
+        for name in ["u", "z"] {
+            fs::create_dir(from.join(name)).unwrap();
+        }
+        fs::write(from.join("u/Cargo.toml"), named("u")).unwrap();
+        let reads = named("z") + "[dependencies]\na = { path = \"../a\" }\n";
+        fs::write(from.join("z/Cargo.toml"), reads).unwrap();
+        git_in(&from, &["add", "."]);
+        let main = crate::tests::commit(&from, "main's\n");
+        git_in(&clone, &["fetch", "-q", "origin", "main"]);
+        let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+        let recent = vec![gated.clone()];
+        let before = judged_among(&clone, &gated, &main, &|_| true, &recent, &record)
+            .map(|judged| judged.before);
+        for repo in [&from, &clone] {
+            fs::remove_dir_all(repo).unwrap();
+        }
+        assert_eq!(
+            before,
+            Ok(ready::Before::Shares(
+                gated,
+                vec!["z/Cargo.toml".to_owned()]
+            )),
+            "in a clone cut without files, main's crates weren't read: the crate main \
+             added that reads the change's wasn't reached, or one nothing ties to it was"
+        );
     }
 
     // The whole judging, in a repository: until 8 December the id

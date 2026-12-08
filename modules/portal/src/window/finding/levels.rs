@@ -57,15 +57,13 @@ impl<Out: Write> Window<Out> {
         // What each cell says of itself is as the node last listed
         // it, under the cells in the order the list of every cell has
         // them; a quest's name stands for its cells there. Until it
-        // has listed them no cell is a row, one that asks neither:
-        // what the cells ask alone would read as all they say.
+        // has listed them no cell is a row, one that asks or was
+        // told something neither: what the cells ask and he said
+        // alone would read as all there is.
         let every = || {
             let listed = self.finding.lines.as_ref()?;
-            Some(lines::among(
-                &ordered(""),
-                listed,
-                &cells::wants(&self.held),
-            ))
+            let wants = cells::wants(&self.held);
+            Some(lines::among(&ordered(""), listed, &wants, &talked()))
         };
         let said = |typed: &str| {
             let quests = grouped();

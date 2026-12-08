@@ -153,10 +153,16 @@ Singleton {
         .filter(session => asks(session) && reachable(session)
             && !putOff[String(session.address).toUpperCase()])
         .sort(Waiting.askedBefore)
-    // The windows of those waiting on Joel, as one string, so a session's
+    // Those of them that need him: all but one whose want only shows him
+    // something (Waiting.js's onlyShows), a look to read, which For You
+    // lists among his looks from `wanting`. The margin's pi and the marks
+    // on windows read this, so a thing to read marks nothing as waiting.
+    readonly property var needing: wanting
+        .filter(session => !Waiting.onlyShows(session.presence?.wants))
+    // The windows of those that need Joel, as one string, so a session's
     // other changes (working or not, its step) leave it the same and don't
     // remake the windows that read it.
-    readonly property string waitingWindows: wanting
+    readonly property string waitingWindows: needing
         .filter(session => session.window)
         .map(session => session.window.id).join(" ")
 
@@ -5397,7 +5403,9 @@ Singleton {
     // Run inside the node's telling of a session's line (PiSource.qml's
     // resort), it says what it took in two parts while an opening listens:
     // working out what moved, and setting it, which runs every reader of
-    // the lists there and then, less what a reader says of itself.
+    // the lists there and then, less what a reader says of itself, with
+    // who's present made again and its ask. Run from a window's line too,
+    // inside no telling, it says neither there (Hearing.read).
     function relive() {
         const from = Hearing.reading();
         // It reads nothing but its record, which Pi.keptBy relies on.
