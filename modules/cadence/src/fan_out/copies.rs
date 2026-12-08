@@ -17,7 +17,10 @@
 //!
 //! A copy is judged by its stamp, not the file's own time, and one
 //! that opens with no header row is refused: the first night, two
-//! copies held the copier's own error line in the record's place.
+//! copies held the copier's own error line in the record's place. A
+//! copy that has read and is there no longer is unread too, where one
+//! never laid is only absent: a folder emptied would else read as all
+//! being well.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -26,7 +29,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{COSTS_THE_LEAD_AT, Line, Look, State, stamped};
+use super::{COSTS_THE_LEAD_AT, Gathered, Line, Look, State, stamped};
 
 /// A copy last read well longer ago than this many seconds is unread:
 /// three of the copier's rounds missed.
@@ -36,6 +39,9 @@ const TOO_OLD: i64 = 900;
 /// ahead as behind would read as fresh for near twice [`TOO_OLD`] after
 /// its copier stopped.
 const AHEAD_AT_MOST: i64 = 120;
+/// How many reads running a copy that was there may be gone before it
+/// is taken as laid no more: a day of reads ten minutes apart.
+const GONE_FOR: u32 = 144;
 /// How long a head may stand handed and not begun, in seconds, before
 /// it is said.
 const HEAD_WAITED: i64 = 1200;
@@ -163,6 +169,37 @@ pub fn copied(
         return Ok(None);
     };
     table(&text, first).map(Some)
+}
+
+/// The read of each of the three copies in `folder`, gathered with the
+/// other records' reads: its rows' lines where it reads, and counted
+/// as unread where it doesn't. A copy that has read once and has no
+/// stamp or no file now is unread, by the name it is unread under for
+/// any other reason, so the keeper is asked of it as of those; gone
+/// [`GONE_FOR`] reads running, it is taken as laid no more and is
+/// absent, as one never laid is.
+pub(super) fn gathered(folder: &Path, look: &Look, state: &mut State, got: &mut Gathered) {
+    for copy in ALL {
+        let what = format!("the {}", copy.what);
+        match copied(folder, copy.file, copy.first, look.now) {
+            Ok(Some(rows)) => {
+                state.copied.insert(copy.file.to_owned());
+                let read = format!("{} {} read", rows.len(), copy.what);
+                got.read_as.push(read);
+                got.due.extend((copy.lines)(look, &rows, state));
+            }
+            Ok(None) => {
+                let gone = got.was_blind.get(&what).copied().unwrap_or(0);
+                if state.copied.contains(copy.file) && gone < GONE_FOR {
+                    got.went_unread(state, &what, "the copy that was there is gone");
+                } else {
+                    state.copied.remove(copy.file);
+                    got.read_as.push(format!("no copy of the {}", copy.what));
+                }
+            }
+            Err(why) => got.went_unread(state, &what, &why),
+        }
+    }
 }
 
 /// The hub the heads' copy in `folder` names for each change, by the

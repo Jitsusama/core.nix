@@ -390,3 +390,71 @@ fn a_record_unread_three_reads_running_is_asked_of_the_keeper_and_again_at_six()
         "a later spell of the record unread wasn't asked of anew"
     );
 }
+
+// A copy that has read and is there no longer is unread: said so on
+// the run's own line and asked of the keeper as any record unread is,
+// since a folder emptied would else read as all being well. One never
+// laid is only absent, and one gone a day of reads is taken as laid
+// no more.
+#[test]
+fn a_copy_that_read_and_is_gone_is_unread_until_a_day_of_reads_on() {
+    let folder = tempfile::tempdir().expect("a folder for the copies");
+    let copy = folder.path().join("staging-3-bookings.tsv");
+    let stamp = folder.path().join("staging-3-bookings.tsv.read");
+    fs::write(&stamp, "2026-12-07T05:40:00Z 6007783d\n").expect("the stamp");
+    fs::write(&copy, BOOKINGS).expect("the copy");
+    let unit = Asked {
+        copies: Some(folder.path().to_owned()),
+        ..Asked::default()
+    };
+    let scene = Scene::new();
+    let mut state = State::default();
+    // What a read said of the bookings on the run's own line, and how
+    // many questions of them it asked the keeper.
+    let read = |state: &mut State| {
+        let (due, read_as) = further(&unit, &scene.look(NOW), state, Ok(""));
+        let said = read_as.into_iter().find(|read| read.contains("bookings"));
+        let asked = due
+            .iter()
+            .filter(|line| line.to == KEEPER && line.text.contains("its read of the bookings"))
+            .count();
+        (said.unwrap_or_default(), asked)
+    };
+    let whole = read(&mut state);
+    assert_eq!(
+        whole,
+        ("11 bookings read".to_owned(), 0),
+        "a copy laid whole didn't read"
+    );
+    fs::remove_file(&copy).expect("the copy goes, its stamp left");
+    let gone = "the bookings went unread: the copy that was there is gone";
+    let three: Vec<(String, usize)> = (0..3).map(|_| read(&mut state)).collect();
+    assert!(
+        three.iter().all(|(said, _)| said == gone)
+            && three.iter().map(|(_, asked)| *asked).eq([0, 0, 1]),
+        "a copy gone wasn't said unread, or not asked of the keeper at the third: {three:?}"
+    );
+    assert_eq!(
+        state.blind.keys().collect::<Vec<_>>(),
+        ["the bookings"],
+        "a copy never laid was counted unread with the one gone"
+    );
+    let on: Vec<String> = (3..144).map(|_| read(&mut state).0).collect();
+    assert!(
+        on.iter().all(|said| said == gone),
+        "a copy gone under a day of reads was let go: {on:?}"
+    );
+    let after = read(&mut state);
+    assert_eq!(
+        after,
+        ("no copy of the bookings".to_owned(), 0),
+        "a copy gone a day of reads was still counted unread"
+    );
+    assert!(
+        state.blind.is_empty() && state.copied.is_empty() && state.asked.is_empty(),
+        "what was held of a copy let go was kept: {:?}, {:?}, {:?}",
+        state.blind,
+        state.copied,
+        state.asked
+    );
+}

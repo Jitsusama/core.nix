@@ -15,19 +15,28 @@
 //! each line says so.
 //!
 //! A room whose spell was said is said once more when it reads ready
-//! again, to the same leads, who were told to seat nothing more there
-//! until it did. A room read ready from facts too old is neither: it
+//! again, to the leads its spell was said to and are sessions still,
+//! who were told to seat nothing more there until it did: who was told
+//! is kept with the spell. A room read ready from facts too old is neither: it
 //! may be back or frozen, so what is held of it stands, where a room
 //! that reads over starts its count again.
 //!
 //! A room that starts again reads ready with fewer sessions on it:
 //! most come back within minutes, and one that doesn't is a session
 //! nowhere, as one that ended is. Those that sat there, and are still
-//! sessions nowhere at the room's second ready read after, are said
+//! sessions nowhere at the room's next ready read after, are said
 //! once to each session that led one and to the lead of them all at
-//! three or more. A room that started again inside one gap between
-//! reads never read not ready: there it takes three or more that sat
-//! there, and half of them or more, gone between two reads.
+//! three or more, whether or not the room read not ready again in
+//! between: one that goes on stopping would else never have its lost
+//! said. A room the balance left out for a read or two is held as it
+//! was, and counts as one that read not ready.
+//!
+//! Sessions gone from a room that never read not ready are sessions
+//! that ended, however many went together: a lead ends its workers
+//! three at a time, and the node says nothing of a room that started
+//! again inside one gap between reads to tell the two apart. That one
+//! case is left unsaid, where saying it told leads to start again
+//! work they had ended.
 
 use std::collections::BTreeMap;
 
@@ -41,6 +50,11 @@ use crate::fan_out::{COSTS_THE_LEAD_AT, Line, Look, tail};
 /// The most of what a room's way in said of its being stopped that a
 /// line says.
 const STOPPED_AT_MOST: usize = 80;
+
+/// At how many reads running of a room missing from the balance what
+/// was held of it is let go: one that starts again may be left out of
+/// a read or two, and one deleted stays out.
+const ABSENT_AT_MOST: u32 = 3;
 
 /// Who sat on a room at the last read that found it ready, and its
 /// spell of reading not ready since.
@@ -62,12 +76,15 @@ pub struct Sat {
     /// since the room read ready again, with the session that led it.
     #[serde(default)]
     lost: BTreeMap<String, String>,
-    /// How many ready reads running those have been sessions nowhere.
-    #[serde(default)]
-    lost_reads: u32,
     /// How many reads it read not ready before those were lost.
     #[serde(default)]
     down: u32,
+    /// Each session its spell was said to, with those named to it.
+    #[serde(default)]
+    told: BTreeMap<String, Vec<String>>,
+    /// How many reads running the balance has left it out.
+    #[serde(default)]
+    absent: u32,
     /// Each session that sat there a ready read ago and is a session
     /// nowhere at the last: ended, unless the room reads not ready
     /// next, the node dropping a room's sessions before the room.
@@ -76,9 +93,11 @@ pub struct Sat {
 }
 
 impl Sat {
-    /// Every session held as having sat there, with who led each.
+    /// Every session held as having sat there at its last ready read
+    /// or the one before, with who led each. Those lost at an earlier
+    /// spell were gone by then, and are said as lost in their turn.
     fn all(&self) -> BTreeMap<String, String> {
-        let held = [&self.sessions, &self.lost, &self.left];
+        let held = [&self.sessions, &self.left];
         held.into_iter()
             .flatten()
             .map(|(name, hub)| (name.clone(), hub.clone()))
@@ -120,23 +139,39 @@ pub fn lines(
             continue;
         }
         spell.said = true;
+        spell.told = heard_by(look, &there)
+            .into_iter()
+            .map(|(hears, names)| {
+                let names = names.into_iter().map(str::to_owned).collect();
+                (hears.to_owned(), names)
+            })
+            .collect();
         due.extend(said(look, machine, spell, &there));
     }
-    // A machine gone from the balance takes what was held of it.
-    sat.retain(|name, _| machines.iter().any(|machine| &machine.name == name));
+    // A machine gone from the balance takes what was held of it, once
+    // it has been gone ABSENT_AT_MOST reads running.
+    sat.retain(|name, held| {
+        if machines.iter().any(|machine| &machine.name == name) {
+            held.absent = 0;
+            return true;
+        }
+        held.absent = held.absent.saturating_add(1);
+        held.absent < ABSENT_AT_MOST
+    });
     due
 }
 
 /// A room read ready: who sits there now, held anew, with those that
 /// sat there before and are sessions nowhere now, and what is due of
-/// them. They are held as lost only after a read not ready, or where
-/// three or more that sat there, and half of them or more, went
-/// between two reads: fewer are sessions ending as they do, held one
-/// read as having left. Still nowhere at the second ready read, those
-/// lost are said once and let go, since a room that starts again
-/// brings most of its sessions back within minutes. A `show` speaks at
-/// the first, keeping nothing to count a second by. A room whose
-/// spell was said is said as ready again, here.
+/// them. They are held as lost only after a read not ready, or one
+/// the balance left the room out of: gone from a room that read ready
+/// throughout, they are sessions ending as they do, held one read as
+/// having left. Those held as lost at a ready read before, and still
+/// nowhere at this one, are said once and let go, since a room that
+/// starts again brings most of its sessions back within minutes; those
+/// lost at this one wait for the next. A `show` speaks of both at
+/// once, keeping nothing to count a second by. A room whose spell was
+/// said is said as ready again, here.
 fn ready_again(look: &Look, machine: &Machine, before: &Sat, show: bool) -> (Sat, Vec<Line>) {
     let gone = |held: &BTreeMap<String, String>| -> BTreeMap<String, String> {
         held.iter()
@@ -144,21 +179,18 @@ fn ready_again(look: &Look, machine: &Machine, before: &Sat, show: bool) -> (Sat
             .map(|(name, hub)| (name.clone(), hub.clone()))
             .collect()
     };
-    let mut lost = gone(&before.lost);
+    let mut carried = gone(&before.lost);
     let went = gone(&before.sessions);
-    let emptied = went.len() >= COSTS_THE_LEAD_AT && went.len() * 2 >= before.sessions.len();
-    let was_down = before.reads > 0;
-    let anew = was_down || emptied;
+    let was_down = before.reads > 0 || before.absent > 0;
     let mut held = Sat {
         ready_at: Value::from(look.now),
         sessions: seated(look, &machine.name),
         ..Sat::default()
     };
+    let mut fresh = BTreeMap::new();
     if was_down {
-        lost.extend(gone(&before.left));
-    }
-    if anew {
-        lost.extend(went);
+        fresh.extend(gone(&before.left));
+        fresh.extend(went);
     } else {
         held.left = went;
     }
@@ -166,28 +198,24 @@ fn ready_again(look: &Look, machine: &Machine, before: &Sat, show: bool) -> (Sat
     if before.said {
         due.extend(back_said(look, machine, before));
     }
-    if lost.is_empty() {
-        return (held, due);
+    let mut down = before.down;
+    if show && !fresh.is_empty() {
+        carried.append(&mut fresh);
+        down = before.reads;
     }
-    let reads = if anew {
-        1
-    } else {
-        before.lost_reads.saturating_add(1)
-    };
-    let down = if was_down { before.reads } else { before.down };
-    if reads >= READS_RUNNING || show {
-        due.extend(lost_said(look, machine, &lost, down));
-    } else {
-        held.lost = lost;
-        held.lost_reads = reads;
-        held.down = down;
+    if !carried.is_empty() {
+        due.extend(lost_said(look, machine, &carried, down));
     }
+    held.lost = fresh;
+    held.down = before.reads;
     (held, due)
 }
 
 /// The lines a room whose spell was said is said by once it reads
-/// ready again: to each session that led one that sat there, and to
-/// the lead of them all where they were three or more.
+/// ready again: to each session its spell was said to that is a
+/// session still, of those named to it then, and to the lead of them
+/// all where they were three or more. A spell said before who was told
+/// was kept is said back as it would be said now.
 fn back_said(look: &Look, machine: &Machine, before: &Sat) -> Vec<Line> {
     let what = format!(
         "{} (…{}) reads ready again after {} reads not ready, so work may be seated there \
@@ -198,9 +226,24 @@ fn back_said(look: &Look, machine: &Machine, before: &Sat) -> Vec<Line> {
     );
     let then = "any still a session nowhere at the next read is named to you then. Said once.";
     let sat_there = before.all();
+    let lead = look.who.lead.as_str();
+    let runs = |name: &str| name == lead || look.cells.iter().any(|cell| cell.name == name);
+    let heard: BTreeMap<&str, Vec<&str>> = if before.told.is_empty() {
+        hearing(look, &sat_there)
+    } else {
+        before
+            .told
+            .iter()
+            .filter(|(hears, _)| runs(hears.as_str()))
+            .map(|(hears, names)| {
+                let names = names.iter().map(String::as_str).collect();
+                (hears.as_str(), names)
+            })
+            .collect()
+    };
     let (mut due, top) = to_leads(
         look,
-        &hearing(look, &sat_there),
+        &heard,
         |names| {
             format!(
                 "Cadence signal: {what}. {} of the sessions you lead sat there ({}); {then}",
@@ -229,14 +272,14 @@ fn lost_said(
 ) -> Vec<Line> {
     let short = format!("…{}", tail(&machine.name));
     let how = match down {
-        0 => "reads ready, and sessions that sat on it went together between two reads".to_owned(),
+        0 => "is in the node's balance again after a read that left it out".to_owned(),
         1 => "reads ready again after one read not ready".to_owned(),
         more => format!("reads ready again after {more} reads not ready"),
     };
     let what = format!("{} ({short}) {how}", machine.name);
     let cure = "The node doesn't tell one that ended from one lost when its room stopped. \
-                Cheapest cure: take what each was doing as unfinished, and start again \
-                whichever you still need. Said once.";
+                Cheapest cure: unless you ended it yourself, take what each was doing as \
+                unfinished, and start again whichever you still need. Said once.";
     let (mut due, top) = to_leads(
         look,
         &hearing(look, lost),
