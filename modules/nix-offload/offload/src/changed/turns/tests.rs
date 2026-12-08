@@ -7,6 +7,8 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 use std::time::Duration;
 
+mod behind;
+
 /// Starts `runs` runs at once, each to the host `host_of` gives it,
 /// holding its turn a while, and gives the most that held one at once,
 /// overall and to the busiest host, and how many ran.
@@ -126,7 +128,14 @@ fn runs_here_go_four_at_a_time_beside_whatever_goes_to_builders() {
 const LONG: Waits = Waits {
     longest: Duration::from_secs(120),
     says: Duration::from_secs(120),
+    behind: None,
 };
+
+/// A wait behind the runs kept to this machine, no longer than
+/// `longest`, by a run the second gate seat could take instead.
+fn behind(longest: Duration) -> Waits {
+    Waits { longest, ..LONG }.behind("the second gate seat".to_owned())
+}
 
 /// Whether a run here was given `turn` and holds it.
 fn held_one(turn: &Here) -> bool {
@@ -151,9 +160,15 @@ fn waited_here(waits: Waits, lets_go: Option<Duration>) -> (Here, Vec<String>) {
     let turns = tempfile::tempdir().unwrap();
     let mut held = four_here(turns.path());
     let at = turns.path().to_owned();
+    let asked = format!("{waits:?}");
     let waiter = thread::spawn(move || {
         let mut said = Vec::new();
-        let had = here_saying(&at, Some(waits), &mut |line| said.push(line.to_owned()));
+        let had = here_saying(
+            &at,
+            Some(waits),
+            &mut |line| said.push(line.to_owned()),
+            &|| false,
+        );
         (had, said)
     });
     if let Some(lets_go) = lets_go {
@@ -164,7 +179,7 @@ fn waited_here(waits: Waits, lets_go: Option<Duration>) -> (Here, Vec<String>) {
     while !waiter.is_finished() {
         assert!(
             std::time::Instant::now() < until,
-            "a run waiting {waits:?} for a turn here hadn't ended 10 s on"
+            "a run waiting {asked} for a turn here hadn't ended 10 s on"
         );
         // Short beside the half second between a waiter's looks.
         thread::sleep(Duration::from_millis(50));
@@ -175,8 +190,8 @@ fn waited_here(waits: Waits, lets_go: Option<Duration>) -> (Here, Vec<String>) {
 #[test]
 fn a_run_waiting_here_names_who_holds_the_turns_and_says_so_again() {
     let waits = Waits {
-        longest: Duration::from_secs(120),
         says: Duration::from_millis(600),
+        ..LONG
     };
     let (had, said) = waited_here(waits, Some(Duration::from_millis(2000)));
     assert!(held_one(&had), "the waiting run had no turn: {had:?}");
@@ -203,7 +218,7 @@ fn a_run_waiting_here_names_who_holds_the_turns_and_says_so_again() {
 fn a_run_that_waited_its_longest_here_is_turned_away_naming_who_held_the_turns() {
     let waits = Waits {
         longest: Duration::from_millis(700),
-        says: Duration::from_secs(120),
+        ..LONG
     };
     let (had, said) = waited_here(waits, None);
     let us = format!("pid {} for ", std::process::id());
@@ -222,7 +237,7 @@ fn a_run_waiting_here_is_ahead_of_a_sessions_for_the_turn_let_go() {
     // A waiting run's mark, held as one holds it, with every turn free:
     // what a session's run finds in the instant between a turn let go
     // and the waiting run's next look.
-    let mark = mark(turns.path()).expect("a waiting run's mark couldn't be made");
+    let mark = mark(turns.path(), WAITING).expect("a waiting run's mark couldn't be made");
     let behind = here(turns.path(), None);
     assert!(
         matches!(&behind, Here::Away(why) if why.contains("waits for the next")),
@@ -245,20 +260,206 @@ fn a_run_holds_its_mark_only_while_it_waits_here() {
     let turns = tempfile::tempdir().unwrap();
     let mut held = four_here(turns.path());
     assert!(
-        !someone_waits(turns.path()),
+        !someone_waits(turns.path(), WAITING),
         "a run was said to wait with none waiting"
     );
     thread::scope(|scope| {
         let kept = scope.spawn(|| here(turns.path(), Some(LONG)));
-        let marked = given_back(|| someone_waits(turns.path()));
+        let marked = given_back(|| someone_waits(turns.path(), WAITING));
         held.pop();
         let kept = kept.join().unwrap();
         assert!(marked, "a run waiting for a turn here held no mark");
         assert!(held_one(&kept), "the waiting run had no turn: {kept:?}");
     });
     assert!(
-        given_back(|| !someone_waits(turns.path())),
+        given_back(|| !someone_waits(turns.path(), WAITING)),
         "a run that has its turn still held a waiting run's mark"
+    );
+}
+
+#[test]
+fn a_run_waiting_behind_takes_no_turn_while_one_kept_to_the_machine_waits() {
+    let turns = tempfile::tempdir().unwrap();
+    // A kept run's mark with every turn free: what a run behind finds
+    // in the instant between a turn let go and the kept run's next look.
+    let kept = mark(turns.path(), WAITING).expect("a kept run's mark couldn't be made");
+    let mut said = Vec::new();
+    let passed = here_saying(
+        turns.path(),
+        Some(behind(Duration::from_millis(700))),
+        &mut |line| said.push(line.to_owned()),
+        &|| false,
+    );
+    assert!(
+        matches!(&passed, Here::Away(why) if why.contains("none came to it")),
+        "a run behind took the turn a kept run was first in line for: {passed:?}"
+    );
+    assert!(
+        said.iter().any(|line| {
+            line.contains("so this waits its turn behind any kept to it")
+                && line.contains("the second gate seat could take it instead")
+                && line.contains("with NIX_OFFLOAD_WAITS_HERE=0 set it is turned away at once")
+        }),
+        "it didn't say that it waits behind, where else it could go and how to be turned \
+         away instead: {said:?}"
+    );
+    drop(kept);
+    let after = here(turns.path(), Some(behind(LONG.longest)));
+    assert!(
+        held_one(&after),
+        "a run behind had no turn with one free and no kept run waiting: {after:?}"
+    );
+}
+
+#[test]
+fn a_run_that_doesnt_wait_takes_a_free_turn_though_one_waits_behind() {
+    let turns = tempfile::tempdir().unwrap();
+    // As above, for a run behind: its mark with every turn free.
+    // Council 000046, F3: turned away for this mark, `merge-net needs`
+    // and the net's comparison had no answer while any gate queued.
+    let waiting = marked_behind(turns.path(), 1).expect("a mark behind couldn't be made");
+    let asked = here(turns.path(), None);
+    assert!(
+        held_one(&asked),
+        "a run that doesn't wait was turned away from a free turn for a gate queued behind: \
+         {asked:?}"
+    );
+    let kept = here(turns.path(), Some(LONG));
+    assert!(
+        held_one(&kept),
+        "a run kept to the machine was held back by one waiting behind it: {kept:?}"
+    );
+    drop(waiting);
+}
+
+/// How many marks behind are held, their files under `turns`.
+fn marks_behind(turns: &Path) -> usize {
+    (1..=EACH)
+        .filter(|mark| {
+            let at = turns.join(format!("{BEHIND}-{mark}"));
+            crate::there::open_turn(&at, false)
+                .is_ok_and(|file| crate::there::taken_elsewhere(&file))
+        })
+        .count()
+}
+
+/// A time no run here began to wait before: a mark holding it came
+/// after every run a test starts.
+const LATER: u128 = u128::MAX - 1;
+
+#[test]
+fn a_run_behind_takes_no_turn_while_one_that_came_before_it_waits() {
+    let turns = tempfile::tempdir().unwrap();
+    // An earlier run's mark with every turn free: what a later one finds
+    // between a turn let go and the earlier run's next look.
+    let earlier = marked_behind(turns.path(), 1).expect("a mark behind couldn't be made");
+    let passed = here_saying(
+        turns.path(),
+        Some(behind(Duration::from_millis(1200))),
+        &mut |_| {},
+        &|| false,
+    );
+    assert!(
+        matches!(&passed, Here::Away(why) if why.contains("none came to it")),
+        "a run behind took the turn one that came before it was in line for: {passed:?}"
+    );
+    drop(earlier);
+    // A mark that says no time passes nobody: its run loses its place
+    // rather than the line its turn. In a folder of its own, since a
+    // mark let go keeps the time its last holder wrote.
+    let turns = tempfile::tempdir().unwrap();
+    let _unsaid = mark(turns.path(), BEHIND).expect("a mark behind couldn't be made");
+    let after = here(turns.path(), Some(behind(LONG.longest)));
+    assert!(
+        held_one(&after),
+        "a run behind was held back by a mark that says no time: {after:?}"
+    );
+}
+
+#[test]
+fn a_run_behind_is_not_passed_by_one_that_came_after_it() {
+    let turns = tempfile::tempdir().unwrap();
+    let mut held = four_here(turns.path());
+    thread::scope(|scope| {
+        let first = scope.spawn(|| here(turns.path(), Some(behind(LONG.longest))));
+        assert!(
+            given_back(|| marks_behind(turns.path()) == 1),
+            "a run waiting behind held no mark"
+        );
+        let _later = marked_behind(turns.path(), LATER).expect("a second mark couldn't be made");
+        held.pop();
+        let first = first.join().unwrap();
+        assert!(
+            held_one(&first),
+            "the run that came first had no turn, one let go and only a later run's mark \
+             beside its own: {first:?}"
+        );
+    });
+}
+
+#[test]
+fn the_turn_let_go_is_the_kept_runs_and_the_next_is_the_run_behinds() {
+    let turns = tempfile::tempdir().unwrap();
+    let mut held = four_here(turns.path());
+    thread::scope(|scope| {
+        // The run behind waits first, so only its place gives the kept
+        // run the turn.
+        let after = scope.spawn(|| here(turns.path(), Some(behind(LONG.longest))));
+        assert!(
+            given_back(|| someone_waits(turns.path(), BEHIND)),
+            "a run waiting behind held no mark"
+        );
+        let kept = scope.spawn(|| here(turns.path(), Some(LONG)));
+        assert!(
+            given_back(|| someone_waits(turns.path(), WAITING)),
+            "a kept run waiting held no mark"
+        );
+        held.pop();
+        let kept = kept.join().unwrap();
+        assert!(
+            held_one(&kept),
+            "the kept run had no turn, one let go: {kept:?}"
+        );
+        // Three looks of a waiting run's, any of which would have taken
+        // a turn were one free: no event says a run still waits.
+        thread::sleep(Duration::from_millis(1500));
+        assert!(
+            !after.is_finished(),
+            "the run behind ended with all four turns held, the kept run's among them"
+        );
+        held.pop();
+        let after = after.join().unwrap();
+        assert!(
+            held_one(&after),
+            "the run behind had no turn, a second let go: {after:?}"
+        );
+    });
+}
+
+#[test]
+fn a_run_waiting_behind_gives_up_once_its_asker_has_ended() {
+    let turns = tempfile::tempdir().unwrap();
+    let _held = four_here(turns.path());
+    let orphan = here_saying(
+        turns.path(),
+        Some(behind(LONG.longest)),
+        &mut |_| {},
+        &|| true,
+    );
+    assert!(
+        matches!(&orphan, Here::Away(why) if why.contains("ended while it waited its turn")),
+        "a run behind waited on for a turn nobody asks for any more: {orphan:?}"
+    );
+    // One kept to the machine is asked for by a script that may end
+    // before it: it waits its longest all the same.
+    let waits = Waits {
+        longest: Duration::from_millis(700),
+        ..LONG
+    };
+    let kept = here_saying(turns.path(), Some(waits), &mut |_| {}, &|| true);
+    assert!(
+        matches!(&kept, Here::Away(why) if why.contains("none was let go")),
+        "a kept run gave up for its asker's ending rather than at its longest: {kept:?}"
     );
 }
 

@@ -3370,9 +3370,11 @@ impl Source {
 /// one whose VM tests let others' go first, `--never-ask`, a run
 /// that asks the lender for no builder, `--first`, one that goes ahead of
 /// every other run waiting for room or for a turn, `--run`, a command
-/// run on a lent builder (`command.rs`), and `--lent-only`, a run that
-/// goes to a lent builder or nowhere ([`LENT_ONLY`]).
-pub const TAKES: [&str; 16] = [
+/// run on a lent builder (`command.rs`), `--lent-only`, a run that
+/// goes to a lent builder or nowhere ([`LENT_ONLY`]), and a run told to
+/// wait its turn behind those kept to this machine ([`WAITS_BEHIND`]),
+/// which an older nix-offload would turn away.
+pub const TAKES: [&str; 17] = [
     "tree",
     "apply",
     "out",
@@ -3389,6 +3391,7 @@ pub const TAKES: [&str; 16] = [
     "first",
     "run",
     "lent-only",
+    "waits-behind",
 ];
 
 /// The variable, with its value, that marks a run sent first, as
@@ -3439,12 +3442,41 @@ pub fn lent_only() -> bool {
 /// behind the four where they were meant to be told where to go.
 pub const WAITS_HERE: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "1");
 
+/// What [`WAITS_HERE`]'s variable holds for a run that waits its turn
+/// behind those: changed-checks sets it for a gate that builds, on a
+/// machine that builds for itself, where the asker set nothing. Any
+/// other value, `0` among them, has the run turned away as before,
+/// and from a turn free while a run waits behind too
+/// ([`declines_the_wait`]).
+pub const WAITS_BEHIND: &str = "after";
+
 /// How a run waits for its turn here, if it does: as [`WAITS_HERE`] asks,
-/// no longer than `NIX_OFFLOAD_WAITS_HERE_LONGEST` gives in seconds.
-pub fn waits_here() -> Option<crate::changed::turns::Waits> {
+/// or behind those as [`WAITS_BEHIND`] does, when it's told that
+/// `elsewhere` could take it instead; either way no longer than
+/// `NIX_OFFLOAD_WAITS_HERE_LONGEST` gives in seconds.
+pub fn waits_here(elsewhere: &dyn Fn() -> String) -> Option<crate::changed::turns::Waits> {
+    let asked = std::env::var_os(WAITS_HERE.0)?;
+    let behind = asked == WAITS_BEHIND;
+    if asked != WAITS_HERE.1 && !behind {
+        return None;
+    }
+    let longest = seconds_of("NIX_OFFLOAD_WAITS_HERE_LONGEST");
+    let waits = crate::changed::turns::Waits::within(longest);
+    Some(if behind {
+        waits.behind(elsewhere())
+    } else {
+        waits
+    })
+}
+
+/// Whether this run was told to be turned away rather than wait its
+/// turn here: [`WAITS_HERE`]'s variable set to a word that asks for
+/// neither wait, as `0` is. One that sets nothing, or no word, takes a
+/// turn that is free as it looks; this one takes none a run waits
+/// behind for.
+pub fn declines_the_wait() -> bool {
     std::env::var_os(WAITS_HERE.0)
-        .is_some_and(|value| value == WAITS_HERE.1)
-        .then(|| crate::changed::turns::Waits::within(seconds_of("NIX_OFFLOAD_WAITS_HERE_LONGEST")))
+        .is_some_and(|asked| !asked.is_empty() && asked != WAITS_HERE.1 && asked != WAITS_BEHIND)
 }
 
 /// Where a run waiting for a VM builder's room stands among the others:

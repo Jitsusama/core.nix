@@ -17,7 +17,9 @@ muted=$'\e[2m'
 strong=$'\e[1m'
 plain=$'\e[0m'
 
-for line in $(seq 40); do
+# More lines than any window has rows, twice over, so a line midway is
+# one the view can be put on first, last or between.
+for line in $(seq 200); do
   printf '%s  %2d%s  the gate reads the room and says what it found, line %d\n' \
     "$muted" "$line" "$plain" "$line"
 done
