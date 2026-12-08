@@ -793,6 +793,47 @@ ShellRoot {
         if (tried(() => {
             expect("asks typed back from say they were dropped once, by the last answer",
                 JSON.stringify(dropped) === "[true]", JSON.stringify(dropped));
+            // Two asks the daemon won't answer, the first typed over: the one
+            // for what was searched last is said as left unanswered, so a key
+            // held for the notices or listed without them waits no longer,
+            // and the one typed over says nothing.
+            noticesDaemon.refused = ["parch", "parcht"];
+            leftSaid = 0;
+            expect("words the daemon will refuse wait on it as any do",
+                pastNotices.awaits("parch") === true && pastNotices.awaits("parcht") === true,
+                JSON.stringify(pastNotices.answers.asking));
+        }))
+            waiting = "asks refused";
+    }
+    // How many asks the notices said their daemon left unanswered.
+    property int leftSaid: 0
+    function heardLeft() {
+        leftSaid += 1;
+        // Read once both have come, so one said by the first is counted.
+        if (Object.keys(pastNotices.answers.asking).length > 0)
+            return;
+        const stage = waiting;
+        if (stage !== "asks refused" && stage !== "an ask refused, typed back from")
+            return;
+        waiting = "";
+        if (stage === "asks refused" && tried(() => {
+            expect("asks the daemon refused are said as left once, by the one searched last",
+                leftSaid === 1 && JSON.stringify(dropped) === "[true]",
+                JSON.stringify([leftSaid, dropped]));
+            // One refused once typed back from, nothing asked since, is the
+            // last a key listed without the notices could wait on, so it's
+            // said as left too: it says nothing as dropped, never having come.
+            noticesDaemon.refused = ["parchm"];
+            expect("refused words typed back from wait on nothing once typed back",
+                pastNotices.awaits("parchm") === true && pastNotices.awaits("parcel") === false,
+                JSON.stringify(pastNotices.answers.asking));
+        }))
+            waiting = "an ask refused, typed back from";
+        else if (stage === "an ask refused, typed back from" && tried(() => {
+            expect("an ask refused once typed back from is said as left, none said dropped",
+                leftSaid === 2 && JSON.stringify(dropped) === "[true]",
+                JSON.stringify([leftSaid, dropped]));
+            noticesDaemon.refused = [];
         }))
             historyPastPage();
     }
@@ -1476,6 +1517,10 @@ ShellRoot {
 
         function onAnswerDropped(came) {
             root.heardDropped(came);
+        }
+
+        function onLeftUnanswered() {
+            root.heardLeft();
         }
     }
     Timer {

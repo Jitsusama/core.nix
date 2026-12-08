@@ -91,7 +91,12 @@ taken in.
 
 The crates are the head's and main's both, each tree's alone and the two
 joined: a crate main added since that reads the change's counts, and so
-does a reading the head added.
+does a reading the head added. A reading the head dropped counts still
+where main has it, which costs a build and no more.
+
+A file git can't show, or crates it can't read in either tree, are taken
+as reached by what main moved: a failed read is no empty file and no
+tree without crates.
 
 A weighing that passes is kept with the checks it built, and for a
 day it is a pass made at its main: at a later main that has since moved

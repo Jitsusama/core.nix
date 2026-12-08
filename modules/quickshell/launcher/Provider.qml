@@ -221,6 +221,11 @@ Scope {
     // answer waits on it no longer, and says how late it came (Launcher.qml's answerDropped).
     // `came` is false where the daemon went rather than answered.
     signal answerDropped(bool came)
+    // Its daemon went, or wouldn't answer, with the ask for what's typed still awaited, so
+    // neither foundMore nor answerDropped says an answer came: a key the launcher holds for
+    // this source's answer, or listed without it, waits on it no longer, and nothing is said
+    // to have come late (Launcher.qml's leftUnanswered).
+    signal leftUnanswered
     // Whether what its place lists while its answer is asked only stands
     // for that answer, as the emoji of Emoji's last one do
     // (EmojiSearch.js's whileAsked). An answer come late then takes their

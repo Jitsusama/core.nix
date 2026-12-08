@@ -611,3 +611,33 @@ fn a_run_in_another_folder_of_the_repository_is_not() {
         "a run in another folder spoke for the repository's root"
     );
 }
+
+#[test]
+fn a_file_a_commit_lacks_holds_nothing_and_one_git_cant_show_is_said() {
+    let repo = crate::tests::scratch("text-at");
+    fs::write(repo.join("kept"), "kept's words\n").unwrap();
+    crate::tests::git_in(&repo, &["add", "."]);
+    let at = crate::tests::commit(&repo, "one\n");
+    let held = text_at(&repo, &at, "kept");
+    let lacked = text_at(&repo, &at, "never");
+    // The file's object goes, as from a clone that lacks it.
+    let id = crate::tests::git_in(&repo, &["rev-parse", &format!("{at}:kept")]);
+    fs::remove_file(repo.join(".git/objects").join(&id[..2]).join(&id[2..])).unwrap();
+    let unshown = text_at(&repo, &at, "kept");
+    let nowhere = text_at(&repo, "no-such-commit", "kept");
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        (held, lacked),
+        (Ok("kept's words".to_owned()), Ok(String::new())),
+        "a file wasn't read as the commit holds it, or a path the commit lacks wasn't \
+         read as holding nothing"
+    );
+    assert!(
+        unshown.as_ref().is_err_and(|why| why.contains("kept")),
+        "a file the commit has, which git couldn't show, was read as {unshown:?}"
+    );
+    assert!(
+        nowhere.is_err(),
+        "a file asked for at a commit git doesn't know was read as {nowhere:?}"
+    );
+}
