@@ -52,11 +52,17 @@ async fn a_shut_launchers_watch_hears_nothing_of_what_a_session_says_as_it_works
     assert_eq!(stood["records"], json!([]), "no session runs yet");
     let mut open = watching_sessions(&socket).await;
     put("there", "one", "first", 1);
+    let keys = |line: &Value| -> Vec<String> {
+        let changed = line["changed"].as_array().expect("a line of changes");
+        (changed.iter())
+            .map(|one| one["key"].as_str().unwrap_or_default().to_owned())
+            .collect()
+    };
     let began = shut.next().await;
-    assert_eq!(began["changed"][0]["key"], "session:there", "{began}");
+    assert_eq!(keys(&began), ["session:there"], "it alone: {began}");
     put("beside", "other", "first", 2);
     let began = shut.next().await;
-    assert_eq!(began["changed"][0]["key"], "session:beside", "{began}");
+    assert_eq!(keys(&began), ["session:beside"], "it alone: {began}");
 
     // Both work on, and the node judges it: an open launcher is sent
     // each.
@@ -113,5 +119,9 @@ async fn the_record_of_a_session_first_seen_in_a_fence_says_another_digest() {
     let seen = [("s-kelp".to_owned(), crate::declared::Kind::Fence)];
     assert!(shared.fences.raise(&seen.into()), "it was seen fenced");
     assert_ne!(told("s-kelp"), before.0, "its record says another digest");
-    assert_eq!(told("s-tern"), before.1, "and the other is not");
+    assert_eq!(
+        told("s-tern"),
+        before.1,
+        "and the other's says what it said"
+    );
 }
