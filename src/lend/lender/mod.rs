@@ -1265,9 +1265,7 @@ impl Lender {
             folder.join("cuts.json").display()
         );
         let lender = Self::new(file, declarers, folder, crate::place::login_runtime());
-        // Read once at the start, so a lend that isn't taken says so in
-        // the log before any machine asks of it; health reads it afresh.
-        let _ = lender.written();
+        lender.says_how_it_starts();
         lender
     }
 

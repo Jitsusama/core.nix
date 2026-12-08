@@ -19,10 +19,10 @@ impl Lender {
     /// drops what the first said and refuses nobody by itself. It may
     /// be why a budget isn't kept or a lend is said twice, though, the
     /// last saying being all those are judged by: so its place is said
-    /// beside either. Read afresh at each ask and said nowhere else,
-    /// since health is asked often and the log already has each
-    /// lend's why; a key said twice in a file that reads is in no log,
-    /// and is said here alone. So `refused` doesn't say nothing is
+    /// beside either. Read afresh at each ask and put in no log by
+    /// it, since health is asked often and the log already has each
+    /// lend's why, and a key said twice in a file that reads once, as
+    /// the node starts. So `refused` doesn't say nothing is
     /// lent: a file whose only fault is a key said twice lends what
     /// its last sayings hold, and whoever acts on `refused` reads why.
     #[must_use]
@@ -60,12 +60,37 @@ impl Lender {
         }
     }
 
+    /// Says in the log how the lend stands as the node starts, read
+    /// once for it: why it isn't taken, before any machine asks of it,
+    /// or where its file says a key twice though it is taken. No ask
+    /// says the last: the machines the first saying lent to are only
+    /// refused as lent nothing. Health says both afresh.
+    pub(super) fn says_how_it_starts(&self) {
+        match self.read_placed() {
+            Ok((_, Some((line, column)))) => {
+                if let Source::File(file, _) = &self.source {
+                    said!(
+                        "mycelium: this machine's lend, {}, says a key a second time at line \
+                         {line}, column {column}, and is read with only the last saying of it",
+                        file.display()
+                    );
+                }
+            }
+            Ok((_, None)) => {}
+            // Said as an ask says it, by the read an ask makes.
+            Err(_) => {
+                let _ = self.written();
+            }
+        }
+    }
+
     /// What may be lent as [`Self::read`] says it, beside where the
     /// file's text first says a key twice in one object, for whoever
     /// mends it. One read, held to the file's seal, serves both, so
     /// the place is of the text the lend was read from. Of a lend that
-    /// reads it is looked for here alone: an ask or a look seeks it
-    /// only in a file that is no lend, to place the fault.
+    /// reads it is looked for by health and as the node starts alone:
+    /// an ask or a look seeks it only in a file that is no lend, to
+    /// place the fault.
     fn read_placed(&self) -> Result<(Written, Option<(usize, usize)>), String> {
         let Source::File(file, declarers) = &self.source else {
             return self.read().map(|written| (written, None));
