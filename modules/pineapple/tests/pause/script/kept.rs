@@ -48,7 +48,9 @@ const HOLDS: &str = "#!/bin/sh\nif [ ! -e \"$HOME/asked-once\" ]; then\n\
 /// line, or the files in a folder. One given a record and its folder
 /// and one given a folder alone each have a gate and a file of their
 /// own, named for how many they are given, so neither writes into the
-/// other's. It is written with nothing but what sh itself does.
+/// other's. One given no name, as neither script should ask, has a
+/// file of its own too and no gate, so it goes straight on. It is
+/// written with nothing but what sh itself does.
 const SYNC: &str = "#!/bin/sh\nif [ -d \"$1\" ]; then\necho 'begun:' \"$1\"/*\n\
     elif [ -e \"$1\" ]; then\necho \"begun: ${1##*/} in place\"\n\
     else\necho \"begun: no ${1##*/}\"\nfi >>\"$HOME/synced$#\"\n\
@@ -86,7 +88,7 @@ const BY_TIME: &str = "by time alone";
 /// How long, on an idle host and longer on a busy one, and the slack
 /// [`Timed::within`] gives every wait besides, a mycelium is
 /// held for a record's sync that hasn't begun, and a script that
-/// waits for its sync is left waiting from when that sync began,
+/// waits for a sync is left waiting from when its first sync began,
 /// before either is let go without it; and how long a sync let go
 /// has to write down what it synced.
 const WAITED: Duration = Duration::from_secs(20);
@@ -106,6 +108,10 @@ struct Behind {
     went_on: String,
     /// What let each rename it asked go on, where its rename is held.
     renamed: String,
+    /// What a sync given no name, which would sync every disk, wrote
+    /// down by the time the run answered: nothing, where none is
+    /// asked.
+    unnamed: String,
     /// What its sync of the record and its folder wrote down.
     record: String,
     /// What its sync of the folder alone, begun as it exited, wrote
@@ -187,8 +193,9 @@ fn minds(home: &Path, answered: &mpsc::Receiver<()>, gates: [&File; 2], held: [&
         if home.join("moving").exists() {
             let since = moving.get_or_insert_with(Timed::start);
             // Nothing there to read is no sync begun before the rename.
-            let looked =
-                fs::read_to_string(home.join("synced2")).is_ok_and(|found| !found.is_empty());
+            let looked = ["synced2", "synced1", "synced0"].iter().any(|file| {
+                fs::read_to_string(home.join(file)).is_ok_and(|found| !found.is_empty())
+            });
             if looked || !since.within(LOOKED) {
                 let by = if looked { BEGUN_FIRST } else { NONE_BEGUN };
                 let _ = fs::remove_file(home.join("moving"));
@@ -260,8 +267,8 @@ fn let_go<T>(home: &Path, marks: bool, run: impl FnOnce() -> T) -> (T, Behind) {
     while since.within(WAITED) && !(done("synced2") && (!marks || done("synced1"))) {
         std::thread::sleep(Duration::from_millis(10));
     }
-    let [went_on, renamed, record, marks] =
-        ["went-on", "renamed", "synced2", "synced1"].map(|file| {
+    let [went_on, renamed, unnamed, record, marks] =
+        ["went-on", "renamed", "synced0", "synced2", "synced1"].map(|file| {
             let said = said(file);
             let _ = fs::remove_file(home.join(file));
             said
@@ -272,6 +279,7 @@ fn let_go<T>(home: &Path, marks: bool, run: impl FnOnce() -> T) -> (T, Behind) {
     let behind = Behind {
         went_on,
         renamed,
+        unnamed,
         record,
         marks,
     };
@@ -303,11 +311,12 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
     assert_eq!(
         (stop.ended, stop.said.as_str()),
         (Some(0), BEGUN),
-        "the stop takes while its syncs still wait"
+        "the stop takes, saying no more than that it began"
     );
     let synced = |record: &str, files: &str| Behind {
         went_on: format!("{RECORD_BEGUN}\n"),
         renamed: format!("{NONE_BEGUN}\n"),
+        unnamed: String::new(),
         record: format!(
             "begun: {record}.json in place\nlet go {ANSWERED}\nrecord: {record}.json {said}\n\
              folder: {files}\ndone\n"
@@ -321,7 +330,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
          once it was there, though its one rename was held for one begun sooner, and \
          before mycelium was asked anything; and its folder again, with the marks made \
          since, by one begun as the script exited and not while that mycelium was held \
-         for it; the script waited for neither"
+         for it; the script waited for neither, and asked no sync of every disk"
     );
 
     let record = heard("slack:C1:1.000000");
@@ -332,7 +341,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
     assert_eq!(
         (ran.0, ran.1.as_str()),
         (Some(0), BEGUN),
-        "the copy is kept while its sync still waits"
+        "the copy is kept, its script saying no more than that it began"
     );
     let files = format!("{} {marked}", at("slack-C1-1.000000.json"));
     assert_eq!(
@@ -340,6 +349,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
         Behind {
             went_on: String::new(),
             renamed: format!("{NONE_BEGUN}\n"),
+            unnamed: String::new(),
             record: format!(
                 "begun: slack-C1-1.000000.json in place\nlet go {ANSWERED}\n\
                  record: slack-C1-1.000000.json {copy}\nfolder: {files}\ndone\n"
@@ -357,7 +367,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
     assert_eq!(
         (resume.ended, resume.said.as_str()),
         (Some(0), BEGUN),
-        "the resume takes while its syncs still wait"
+        "the resume takes, saying no more than that it began"
     );
     let resumed = format!(
         "{} {} {} {} {}",
@@ -414,6 +424,7 @@ fn a_stop_that_ends_badly_there_has_its_record_and_marks_synced_all_the_same() {
             Behind {
                 went_on: String::new(),
                 renamed: String::new(),
+                unnamed: String::new(),
                 record: format!(
                     "begun: stop-all-1.json in place\nlet go {ANSWERED}\n\
                      record: stop-all-1.json {said}\nfolder: {files}\ndone\n"
