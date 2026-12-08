@@ -4782,6 +4782,11 @@ struct DayRead {
     unread: usize,
     /// What of that time was left to other machines.
     elsewhere: Elsewhere,
+    /// The names, each in lower case, that sessions held through the
+    /// other end answered to as a Have of its let them go, until the
+    /// reading is made ([`End::let_go_unnamed`]): what those said is
+    /// that machine's to send as well.
+    let_go: BTreeSet<String>,
     /// Whether the last of them went, so no slice is left to send.
     whole: bool,
     /// Whether a mark of a slice couldn't be kept, which is said
@@ -8119,6 +8124,14 @@ impl<S: Store> End<S> {
             if living.contains(&presence.session) {
                 self.lived.insert(presence.session);
             } else {
+                // A day is read behind this, and what the session
+                // said is no more this machine's own for its presence
+                // being let go (council 000117, F1).
+                if matches!(self.whole.read_back, ReadBack::Owed) {
+                    let names = names(&presence.session, &presence.body);
+                    let names = names.iter().map(|name| name.to_ascii_lowercase());
+                    self.day.let_go.extend(names);
+                }
                 // Letting go is tidying: a presence left behind is let
                 // go when the next link to that machine starts.
                 let _ = self.store.remove_presence(&presence.session, &self.other);
@@ -11641,9 +11654,10 @@ impl<S: Store> End<S> {
         }
         // A reading that fails tells no more of a sender than one
         // that came up short.
+        let let_go = std::mem::take(&mut self.day.let_go);
         let elsewhere = (self.reading().await.ok())
             .filter(|reading| reading.whole && !reading.left_out)
-            .map(|reading| said_elsewhere_alone(&reading));
+            .map(|reading| said_elsewhere_alone(&reading, let_go));
         let told = elsewhere.is_some();
         let elsewhere = elsewhere.unwrap_or_default();
         let (own, unread, left) = self.its_own_between(from, self.reach, &elsewhere);
@@ -11728,7 +11742,11 @@ impl<S: Store> End<S> {
     /// own, 2,895 of one room's day, and its home refused them in
     /// bursts. The sender's own machine sends such a line itself.
     /// One that names no sender goes, and one whose sender nothing
-    /// in `elsewhere` names.
+    /// in `elsewhere` names. A line a node said under its name is
+    /// no session's, and its home takes none from a worker: three
+    /// of the 66 a room read back that day were its own node's, and
+    /// its home waited two minutes on each for a presence no node
+    /// holds. Those are left out and counted among none.
     fn its_own_between(
         &self,
         from: i64,
@@ -11749,6 +11767,7 @@ impl<S: Store> End<S> {
                 None => unread += 1,
                 Some(body) if heard_over_a_link(&body) => {}
                 Some(body) if mesh::stays_here(&body, |earlier| store.message(earlier)) => {}
+                Some(body) if said_by_a_node(&body) => {}
                 Some(body) if said_elsewhere(&body) => left += 1,
                 Some(_) => own.push(id),
             }
@@ -13540,13 +13559,16 @@ fn linked_sessions(mut presences: Vec<store::Presence>, there: &str) -> Vec<stor
 
 /// The names only sessions of other machines answer to, as `reading`
 /// holds them, each in lower case: those a presence held as another
-/// machine's answers to, living or ended, and no presence of this
-/// machine's does ([`names`]). A name a session here shares with one
-/// elsewhere, as two lanes of one quest do, is none of them: what
-/// was said under it may be this machine's own. Nor is one no
-/// presence held answers to, as a session swept since.
-fn said_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
-    let (mut here, mut elsewhere) = (BTreeSet::new(), BTreeSet::new());
+/// machine's answers to, living or ended while its presence is still
+/// held, and those of `let_go`, which a session answered to that a
+/// Have let go as this link opened; and that no presence of this
+/// machine's answers to ([`names`]). A name a session here shares
+/// with one elsewhere, as two lanes of one quest do, is none of
+/// them: what was said under it may be this machine's own. Nor is
+/// one no presence held answers to, as a session swept since or one
+/// of another machine's whose end was heard on an earlier link.
+fn said_elsewhere_alone(reading: &Reading, let_go: BTreeSet<String>) -> BTreeSet<String> {
+    let (mut here, mut elsewhere) = (BTreeSet::new(), let_go);
     for presence in &reading.presences {
         let names = names(&presence.session, &presence.body);
         let names = names.iter().map(|name| name.to_ascii_lowercase());
@@ -13557,6 +13579,15 @@ fn said_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
         }
     }
     elsewhere.difference(&here).cloned().collect()
+}
+
+/// Whether a node said `body` under its name, whichever machine's:
+/// `mycelium` before the `@` of its sender, as
+/// [`stimuli::speaks_as_node`] reads one.
+fn said_by_a_node(body: &Value) -> bool {
+    (body.get("from").and_then(Value::as_str))
+        .and_then(|from| Some((from, from.split_once('@')?.1)))
+        .is_some_and(|(from, machine)| stimuli::speaks_as_node(from, machine))
 }
 
 /// Whether `presence`'s session answers to `name`, as [`names`] says.

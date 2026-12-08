@@ -1425,14 +1425,18 @@ The lines are:
    day back at most, and sent MAKER the M of them it isn't known
    to hold`, and how many messages of that time couldn't be read
    and are left out, where any. A line whose sender answers to a
-   session held as another machine's, living or ended, and to no
-   session of this machine's is left out too, as that machine's
-   to send: an end of an older build kept what its home's and
+   session held as another machine's, living or ended while its
+   presence is held, or to one a `Have` let go as this link
+   opened, and to no session of this machine's is left out too,
+   as that machine's to send: an end of an older build kept what
+   its home's and
    its sibling rooms' sessions said with no word of where each
    was heard, and on 8 December 2026 a day's reading said each
    to its home as the room's own. One whose sender a session
    here answers to as well goes, and one no presence held
-   answers to. The log says `; N more of that time were said by
+   answers to. A line a node said under its name
+   (`mycelium@MACHINE`) is no session's and is left out, counted
+   among none. The log says `; N more of that time were said by
    sessions of other machines, as the presences held here say,
    and are left to those machines`, or, where a reading of the
    presences came up short or left a file out, so that it tells
