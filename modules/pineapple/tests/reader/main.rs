@@ -31,6 +31,7 @@ use std::net::TcpListener;
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -317,16 +318,28 @@ fn joel_hears_his_own_alert(line: &str, now: u64) -> Value {
     json!({"ok": true, "messages": {"matches": matches}})
 }
 
+/// How many homes this run's cases have been given. Each is named by
+/// its turn beside the time: named by the time alone, two asked for in
+/// one instant were one home, and each case then read what the other's
+/// reader had written. The time keeps a later run, given this one's
+/// process number, out of a home this one left.
+static HOMES: AtomicUsize = AtomicUsize::new(0);
+
 /// A home for one case, its sign-in in place as pi keeps it, and the
 /// reader last stopped two hours ago, so it catches up on what it missed.
 fn home() -> PathBuf {
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("after the epoch");
+    home_at(now.as_nanos())
+}
+
+/// A home as [`home`] gives one, asked for at `nanos` past the epoch.
+fn home_at(nanos: u128) -> PathBuf {
+    let turn = HOMES.fetch_add(1, Ordering::Relaxed);
     let home = std::env::temp_dir().join(format!(
-        "pineapple-reader-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("after the epoch")
-            .as_nanos()
+        "pineapple-reader-{}-{nanos}-{turn}",
+        std::process::id()
     ));
     let signed_in = home.join("config/agentic-harness/slack");
     std::fs::create_dir_all(&signed_in).expect("a home for the case");
@@ -345,6 +358,28 @@ fn home() -> PathBuf {
     let judged = json!({"since": format!("{}.000000", now - 2 * 3600), "keys": []});
     std::fs::write(state.join("judged.json"), judged.to_string()).expect("the mark written");
     home
+}
+
+#[test]
+fn two_cases_asking_in_one_instant_are_each_given_a_home_of_their_own() {
+    let given: Vec<PathBuf> = thread::scope(|scope| {
+        let asking: Vec<_> = (0..4)
+            .map(|_| scope.spawn(|| [home_at(7), home_at(7)]))
+            .collect();
+        let each = asking.into_iter().map(|one| one.join().expect("asked"));
+        each.flatten().collect()
+    });
+    let mut apart = given.clone();
+    apart.sort();
+    apart.dedup();
+    assert_eq!(
+        apart.len(),
+        given.len(),
+        "homes asked for in one instant, as cases on threads ask, are each their own: {given:?}"
+    );
+    for home in given {
+        let _ = std::fs::remove_dir_all(home);
+    }
 }
 
 /// One field of each decision, in the order they were written.
