@@ -50,7 +50,9 @@
 # changed to ask what only the change adds doesn't build on main's
 # code. For a file anywhere else, as `src/main.rs`, a folder under
 # `tests` or `Cargo.toml`, for one under `src` or `tests` that is no
-# Rust, for a program the commits remove, and where the targets built
+# Rust (a folder's README.md that no Rust names for the compiler
+# aside), for a name git quotes, for a program the commits remove,
+# and where the targets built
 # name no result for a test, every target is built, as all were for
 # every run until that change; so a test of the same name in a target
 # the change touches nothing of is no longer run, and can't disagree.
@@ -1235,7 +1237,12 @@ held_names=$(sort -u <<< "${held_names}" | sed '/^$/d')
 # as has what names no one target: a file under `src` or `tests`
 # that is no Rust, which a test of any target may take in whole, a
 # name git quotes, and a program main's code here no longer holds,
-# which cargo can't be asked for by name.
+# which cargo can't be asked for by name. A folder's README.md that
+# no Rust names for the compiler is read by no build, as the pins'
+# reading has it, and asks for no target, unless Rust names a file
+# in words this can't read, where none is passed by: until the change after
+# 8 December 2026's fourth it had every target built, and it is
+# what a `test` commit here most often touches beside its tests.
 touched=$(git -c core.quotePath=false diff --no-color --no-ext-diff --no-renames \
   --name-only "${base}" "${main_code}") || every=1
 while IFS= read -r file; do
@@ -1258,7 +1265,12 @@ while IFS= read -r file; do
         *) every=1 ;;
       esac
       ;;
-    src/* | tests/*) every=1 ;;
+    src/* | tests/*)
+      if [[ ${file##*/} != README.md || -n ${unread} ]] ||
+        grep -qxF -e "${file}" <<< "${read_by_rust}"; then
+        every=1
+      fi
+      ;;
     *) ;;
   esac
 done <<< "${touched}"
@@ -1296,7 +1308,8 @@ run() {
     { [[ ${ran} == *"error: could not compile"* ]] && grep -qE "${died}" <<< "${ran}"; }; }; then
     echo "red-first: the compiler broke building main's code on ${threads} threads, saying:" >&2
     grep -E "${broke}|${died}" <<< "${ran}" | sed -n '1,3p' >&2
-    echo "red-first: so it is built once more on one, which takes some minutes longer." >&2
+    echo "red-first: so it is built once more on one, which takes some minutes longer;" \
+      "where it breaks so every time, RED_FIRST_THREADS=1 asks for one from the start." >&2
     through=""
     unset RUSTC_WORKSPACE_WRAPPER
     ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \
