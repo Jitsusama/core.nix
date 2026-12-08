@@ -830,6 +830,56 @@ mod tests {
         );
     }
 
+    // HBZALA 91bc0037 on #1707, 8 December 2026: a connection follows a
+    // link, so an over-long record beside a link to any socket had the
+    // next end of it signal whatever listens where the link leads. Only
+    // a socket that stands there itself, under that one name, is its
+    // holder's.
+    #[test]
+    fn a_hold_whose_record_is_longer_than_is_read_ends_no_listener_a_link_leads_to() {
+        const TEST: &str =
+            "a_hold_whose_record_is_longer_than_is_read_ends_no_listener_a_link_leads_to";
+        if crate::stand_in::listening() {
+            return;
+        }
+        let test = format!("{}::{TEST}", module_path!());
+        let dir = tempfile::tempdir().expect("a folder");
+        let elsewhere = tempfile::tempdir().expect("another's folder");
+        let anothers = elsewhere.path().join("anothers.sock");
+        let listening = crate::stand_in::listens(&anothers, &test, false);
+        let (named, running) = (holder(), program("echo ready; sleep 1000 & wait"));
+
+        let symbolic: fn(&Path, &Path) -> io::Result<()> =
+            |to, at| std::os::unix::fs::symlink(to, at);
+        let hard: fn(&Path, &Path) -> io::Result<()> = |to, at| fs::hard_link(to, at);
+        for (id, linked) in [("linked1", symbolic), ("linked2", hard)] {
+            drop(holds(dir.path(), id, named.pid(), running.pid()));
+            let record = dir.path().join(format!("{id}.json"));
+            let mut long = fs::read(&record).expect("its record");
+            long.resize((8 << 20) + 1, b' ');
+            fs::write(&record, long).expect("it is written longer");
+            fs::remove_file(socket(dir.path(), id)).expect("its socket goes");
+            linked(&anothers, &socket(dir.path(), id)).expect("a link stands in its place");
+
+            let error = end(dir.path(), id, Duration::from_secs(1))
+                .expect_err("no holder answers at a socket of its own");
+            assert_eq!(error.kind(), io::ErrorKind::NotFound, "{id}: {error}");
+            assert!(
+                runs(listening.pid()),
+                "{id}: what listens where the link leads is told nothing"
+            );
+            assert!(
+                !record.exists() && fs::symlink_metadata(socket(dir.path(), id)).is_err(),
+                "{id}: its record and the link go as a gone holder's"
+            );
+            assert!(anothers.exists(), "{id}: and the socket it led to stands");
+            assert!(
+                runs(named.pid()) && runs(running.pid()),
+                "{id}: nothing its unread record names is signalled"
+            );
+        }
+    }
+
     // The usual end of a pi's hold: it parks, leaving its command and its
     // steers, and is then ended while it waits to be woken.
     #[test]
