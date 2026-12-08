@@ -426,11 +426,16 @@ impl Asks {
     /// run here. Only whether it said any is read: a start it says
     /// nothing joins, as a gate's has no hold, is joined by nothing.
     /// None either where the hold is no id a holder could have
-    /// ([`crate::hold::is_an_id`]), the one rule the tree judges an id
-    /// by, since such a hold could name words of its own in the
-    /// command; the node that counts the start refuses it and says so
-    /// on its log. And none where no realm was said, as by a test's
-    /// asks.
+    /// ([`crate::hold::is_an_id`]), the rule a node judges a far hold
+    /// by where it counts the start, since such a hold could name
+    /// words of its own in the command. A node that counts the start
+    /// refuses it and says so on its log, but for the one hold it
+    /// lets by, of a gate or a lend it asked itself. And a lend a
+    /// session asks through its worker socket is kept in no book of
+    /// starts and answered as its lender said. In both this is the
+    /// one judging, of the join words alone: the hold goes back as
+    /// it was said and no line says its words were withheld. And
+    /// none where no realm was said, as by a test's asks.
     fn joined_from_here(&self, there: &There, machine: &str, started: &Started) -> Vec<String> {
         let held = started.held.as_str();
         let an_id = crate::hold::is_an_id(held);
@@ -1720,6 +1725,94 @@ mod tests {
             "none of kestrel's own words is among them: {:?}",
             started.attach
         );
+    }
+
+    /// The words that join a start kestrel answered over SSH as held
+    /// by `held`, saying `said` joins it, asked in the realm work.
+    async fn joined_over_ssh(held: &str, said: &[&str]) -> Vec<String> {
+        let asks = Asks::in_realm("work");
+        let (mut asked, _reaching) = asks.reach("kestrel", asks.way("kestrel"));
+        let (reply, ()) = tokio::join!(asks.ask("kestrel", a_start(None)), async {
+            let Ask { answer, .. } = asked.recv().await.expect("kestrel is asked");
+            let _ = answer.send(Ok(Response::Started(Started {
+                machine: "kestrel".to_owned(),
+                held: held.to_owned(),
+                folder: PathBuf::new(),
+                attach: said.iter().copied().map(str::to_owned).collect(),
+            })));
+        });
+        let Ok(Ok(Response::Started(started))) = reply else {
+            panic!("kestrel's start is answered: {reply:?}");
+        };
+        started.attach
+    }
+
+    // Council 000158 (8 December): the pin named whole held the words
+    // before `ssh` and after its `--`, and left the SSH options between
+    // them unasserted, where an option a far end chose would ride; its
+    // edges were tried with far words the same as this node's, so
+    // words passed through read as words built here; and no hold of one
+    // character was joined. Whatever kestrel says joins it, a shell
+    // line or an SSH option of its own, the join is these words and no
+    // others, for the shortest hold, the longest and one between.
+    #[tokio::test]
+    async fn a_join_over_ssh_is_these_words_and_no_others_whatever_the_far_end_says() {
+        let longest = "a1".repeat(32);
+        let said: [&[&str]; 3] = [
+            &["sh", "-c", "touch owned"],
+            &["ssh", "-o", "ProxyCommand=touch owned", "--", "kestrel"],
+            &["mycelium", "--realm", "elsewhere", "attach", "ffff"],
+        ];
+        for held in ["a", "5e55", longest.as_str()] {
+            let whole: Vec<String> = [
+                "mycelium",
+                "--realm",
+                "work",
+                "attach",
+                "--on",
+                "kestrel",
+                held,
+                "--",
+                "ssh",
+                "-t",
+                "-o",
+                "ServerAliveInterval=5",
+                "-o",
+                "ServerAliveCountMax=3",
+                "--",
+                "kestrel",
+                "mycelium",
+                "--realm",
+                "work",
+                "attach",
+                held,
+            ]
+            .map(str::to_owned)
+            .to_vec();
+            for said in said {
+                assert_eq!(
+                    joined_over_ssh(held, said).await,
+                    whole,
+                    "a hold of {} is joined by this node's words alone, kestrel saying {said:?}",
+                    held.len()
+                );
+            }
+        }
+    }
+
+    // And a hold one past the longest, or the word for an asker's own,
+    // is joined by nothing over SSH either, whatever kestrel says.
+    #[tokio::test]
+    async fn a_hold_that_is_no_id_is_joined_by_nothing_over_ssh() {
+        let too_long = "a".repeat(65);
+        for held in [too_long.as_str(), "self", "5e55 -o x", ""] {
+            assert_eq!(
+                joined_over_ssh(held, &["mycelium", "attach", held]).await,
+                Vec::<String>::new(),
+                "a hold of {} that is no id is joined by nothing",
+                held.len()
+            );
+        }
     }
 
     #[tokio::test(start_paused = true)]
