@@ -301,3 +301,14 @@ or under the line, `j` near the last row takes the view with it,
 and Ctrl+F turns a page two rows short. From the kept check as it
 stands at that commit, run once; nothing was changed by hand. Its
 own README has the table and the keys.
+
+## changed-1
+
+Core's branch `jitsusama/finder-changed` at 55a0d6043aad (pull
+request 8892): the portal in the account's kitty on niri, its
+finder listing Changed among its lists, with a count, and in it
+the one cell a window had shown that took a turn since. From the
+kept check as it stands at that commit, run once; the check itself
+writes what a window would have seen, since its stand-in node is
+still. Its own README has the table, the keys and what the run
+doesn't show.
