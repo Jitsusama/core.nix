@@ -14,111 +14,150 @@ use std::path::Path;
 
 use super::same::{THE_GATE, Unread, added_pins, in_full, pins_by_name, read_patch_id, whole_at};
 use super::seen;
+use crate::gits::names;
 use crate::{git_at, short};
 
 /// The newest commit under `commit`, off `main`, in the repo at `repo`,
 /// that one of `rounds` read in full and whose reading stands for what
 /// the head pins ([`merges_as_read`]). Only the head's own commits are
 /// asked after, by one git, and only the rounds of those, so the
-/// rounds' other bases cost nothing; each of the head's commits a
-/// round read in full costs a few gits more, and a branch holds few.
-/// One read that doesn't stand in is said, since the head then waits
-/// with a round under it.
+/// rounds' other bases cost nothing; what the head pins by is read
+/// once, and each of its commits a round read in full costs three gits
+/// more, where a branch holds few. One read that doesn't stand in is
+/// said, since the head then waits with a round under it.
 pub(super) fn read_under(
     repo: &Path,
     commit: &str,
     main: &str,
     rounds: &HashSet<seen::Read>,
 ) -> Option<String> {
+    // A child before each of its parents, whatever their dates say.
     let own = git_at(
         repo,
-        &["rev-list", "--end-of-options", &format!("{main}..{commit}")],
+        &[
+            "rev-list",
+            "--topo-order",
+            "--end-of-options",
+            &format!("{main}..{commit}"),
+        ],
     )
     .ok()?;
     let mut whole = whole_at(repo, main, read_patch_id);
     // The head itself is among them, and no round read it in full, or
     // it wouldn't be asked after here.
-    own.lines()
-        .find(|under| {
+    let mut read = own
+        .lines()
+        .filter(|under| {
             let reads = rounds.iter().filter(|read| read.commit == *under);
-            if in_full(reads, &mut whole).is_empty() {
-                return false;
-            }
-            let stands = merges_as_read(repo, under, commit, main);
-            if !stands {
-                eprintln!(
-                    "merge-net: a round read {}, under {}, but what the head pins or judges \
-                     by doesn't merge as that round read it, so that round doesn't stand in",
-                    short(under),
-                    short(commit)
-                );
-            }
-            stands
+            !in_full(reads, &mut whole).is_empty()
         })
-        .map(str::to_owned)
+        .peekable();
+    read.peek()?;
+    let unsaid = |under: &str, why: &str| {
+        eprintln!(
+            "merge-net: a round read {}, under {}, but {why}, so that round doesn't stand in",
+            short(under),
+            short(commit)
+        );
+    };
+    let pinned = base(repo, main, commit).and_then(|from| {
+        let pins = pinning(repo, &from, commit)?;
+        Ok((from, pins))
+    });
+    let (from, pins) = match pinned {
+        Ok(pinned) => pinned,
+        Err(why) => {
+            let under = read.next()?;
+            unsaid(under, &format!("what the head pins can't be read ({why})"));
+            return None;
+        }
+    };
+    read.find(|under| {
+        let stands = merges_as_read(repo, (under, commit), (main, &from), &pins);
+        match &stands {
+            Ok(true) => {}
+            Ok(false) => unsaid(
+                under,
+                "what the head pins or judges by doesn't merge as that round read it",
+            ),
+            Err(why) => unsaid(
+                under,
+                &format!("whether what the head pins merges as it read it can't be read ({why})"),
+            ),
+        }
+        stands == Ok(true)
+    })
+    .map(str::to_owned)
 }
 
-/// Whether every file `head`'s change pins or judges by ([`pinning`])
+/// The one commit at which `at` meets `main`, in the repo at `repo`.
+/// A head that crosses main meets it at several, as one stacked on a
+/// change that has since merged and that took main in before it did:
+/// git then names whichever it likes as the base, and by the lower
+/// change's own commit a lock the head kept over main's reads as one
+/// main never moved. So more than one vouches for nothing.
+pub(super) fn base(repo: &Path, main: &str, at: &str) -> Result<String, String> {
+    let bases = git_at(repo, &["merge-base", "--all", main, at])?;
+    let mut bases = bases.lines();
+    match (bases.next(), bases.next()) {
+        (Some(base), None) => Ok(base.to_owned()),
+        _ => Err(format!(
+            "{} doesn't meet {} at one commit alone",
+            short(at),
+            short(main)
+        )),
+    }
+}
+
+/// Whether every file `head`'s change pins or judges by, `pins`, as
+/// [`pinning`] names them from where the head meets `main`, `from`,
 /// merges as the round of `under` read it: the file is at `head` as it
 /// is at `under`, and was on `main` under the head as it was under
 /// that commit, so the change to it that merges is the one read. The
 /// second half is what a compare of the two commits alone lacks: a
 /// head that took main in and put a lock, or a file that judges this,
 /// back as the commit read had it holds that file as the round saw it,
-/// and merging it undoes main's move unread. A head whose change pins
-/// by no file isn't asked after here, and would be compared whole; a
-/// git that fails vouches for nothing.
-fn merges_as_read(repo: &Path, under: &str, head: &str, main: &str) -> bool {
-    let base = |at: &str| git_at(repo, &["merge-base", main, at]);
-    let (Ok(from), Ok(read_from)) = (base(head), base(under)) else {
-        return false;
+/// and merging it undoes main's move unread. Git is asked for every
+/// file that differs and the pins are looked for among them here: a
+/// file git is asked after by name is read from the folder asked in,
+/// so below the repository's top it named none and each pin read as
+/// unmoved. A git that fails vouches for nothing, and is why.
+fn merges_as_read(
+    repo: &Path,
+    (under, head): (&str, &str),
+    (main, from): (&str, &str),
+    pins: &[String],
+) -> Result<bool, String> {
+    let read_from = base(repo, main, under)?;
+    let same = |one: &str, other: &str| -> Result<bool, String> {
+        let moved = names(
+            repo,
+            &["diff", "--no-renames", "--name-only", "-z", one, other],
+        )?;
+        Ok(!pins.iter().any(|pin| moved.contains(pin)))
     };
-    let Ok(pins) = pinning(repo, &from, head) else {
-        return false;
-    };
-    let same = |one: &str, other: &str| {
-        let mut asked = vec![
-            "--literal-pathspecs",
-            "diff",
-            "--no-renames",
-            "--name-only",
-            "-z",
-            one,
-            other,
-            "--",
-        ];
-        asked.extend(pins.iter().map(String::as_str));
-        git_at(repo, &asked).is_ok_and(|moved| moved.is_empty())
-    };
-    same(under, head) && same(&read_from, &from)
+    Ok(same(under, head)? && same(&read_from, from)?)
 }
 
 /// The files by which the change from `from` to `head`, in the repo at
 /// `repo`, pins or judges: each it moves that pins by its name or
 /// judges whether a head needs a round, and each it adds a line to
-/// that sets a pin. A file is named as the tree has it, so git can be
-/// asked after it again: a patch names a file with a tab after it
-/// where the name holds a space, and quotes one git would quote, so a
-/// name the patch gives that isn't among those the change moves is
-/// one that can't be asked after, and is why not.
+/// that sets a pin. A file is named as the tree has it, so it can be
+/// found among those git says differ: a patch names a file with a tab
+/// after it where the name holds a space, and quotes one git would
+/// quote, so a name the patch gives that isn't among those the change
+/// moves is one that can't be looked for, and is why not. A change
+/// that pins by no file is no head held for its pins, so there is
+/// nothing a round under it could have read in its place.
 fn pinning(repo: &Path, from: &str, head: &str) -> Result<Vec<String>, String> {
-    let moved = git_at(
+    let moved = names(
         repo,
-        &[
-            "diff",
-            "--no-renames",
-            "--name-only",
-            "-z",
-            from,
-            head,
-            "--",
-        ],
+        &["diff", "--no-renames", "--name-only", "-z", from, head],
     )?;
-    let moved: HashSet<&str> = moved.split('\0').filter(|file| !file.is_empty()).collect();
     let mut pins: HashSet<String> = moved
         .iter()
-        .filter(|file| THE_GATE.contains(file) || pins_by_name(file))
-        .map(|file| (*file).to_owned())
+        .filter(|file| THE_GATE.contains(&file.as_str()) || pins_by_name(file))
+        .cloned()
         .collect();
     for (file, _) in added_pins(repo, from, head)? {
         let file = file.strip_suffix('\t').unwrap_or(&file);
@@ -126,6 +165,9 @@ fn pinning(repo: &Path, from: &str, head: &str) -> Result<Vec<String>, String> {
             return Err(format!("git names {file} in a way it can't be asked after"));
         }
         pins.insert(file.to_owned());
+    }
+    if pins.is_empty() {
+        return Err("its change names no file it pins or judges by".to_owned());
     }
     let mut pins: Vec<String> = pins.into_iter().collect();
     pins.sort();

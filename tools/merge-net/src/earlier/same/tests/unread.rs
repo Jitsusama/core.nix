@@ -330,14 +330,20 @@ fn a_head_past_a_commit_a_round_read_by_nothing_that_pins_merges_on_its_gate() {
     let head = committed(&repo, "ours");
     let main = git_in(&repo, &["rev-parse", "main"]);
     let here = taken_past(&repo, &head, &[round(&read, None)], &[], false);
+    // Asked below the repository's top, as from a crate's folder.
+    let below = repo.join("below");
+    fs::create_dir_all(&below).unwrap();
+    let below = taken_past(&below, &head, &[round(&read, None)], &[], false);
     let ranged = taken_past(&repo, &head, &[round(&read, Some(&main))], &[], false);
     let mirrored = taken_past(&repo, &head, &[], &[&read], false);
     let objected = taken_past(&repo, &head, &[round(&read, None)], &[], true);
     // A pin in a file whose name holds a space, which a patch names
-    // with a tab after it, is asked after by the name the tree has.
+    // with a tab after it, is looked for by the name the tree has, and
+    // so is one whose name begins with a space, the first git lists.
     fs::create_dir_all(repo.join("hardware")).unwrap();
     let fetch = "src = fetchurl { url = \"https://x\"; hash = \"\"; };\n";
     fs::write(repo.join("hardware/a b.nix"), fetch).unwrap();
+    fs::write(repo.join(" lead.nix"), fetch).unwrap();
     let spaced = committed(&repo, "a pin");
     fs::write(repo.join("notes.nix"), "# another\n").unwrap();
     let past = committed(&repo, "another comment");
@@ -350,8 +356,8 @@ fn a_head_past_a_commit_a_round_read_by_nothing_that_pins_merges_on_its_gate() {
             seen::unread(short(&past)),
             told_past(&spaced, &past)
         ))),
-        "a pin in a file whose name holds a space, as the round read it, wasn't \
-         found as read"
+        "pins in files whose names hold a space or begin with one, as the round \
+         read them, weren't found as read"
     );
     let unasked = Unread::Under {
         read: read.clone(),
@@ -366,19 +372,23 @@ fn a_head_past_a_commit_a_round_read_by_nothing_that_pins_merges_on_its_gate() {
     );
     let told = format!("{}{}", seen::unread(short(&head)), told_past(&read, &head));
     assert_eq!(
-        [here, ranged],
-        [Ok(Some(told.clone())), Ok(Some(told))],
+        [here, below, ranged],
+        [
+            Ok(Some(told.clone())),
+            Ok(Some(told.clone())),
+            Ok(Some(told))
+        ],
         "a head past a commit a round read, from main, by files that pin nothing, \
          waited for a second round, or wasn't told which commit was read"
     );
+    // A mirror carries no findings, so what its round objected to
+    // can't be asked after.
     assert!(
-        mirrored
-            .as_ref()
-            .is_ok_and(|told| told.as_ref().is_some_and(|told| {
-                told.contains("peer") && told.ends_with(&told_past(&read, &head))
-            })),
-        "a round of the commit under the head that only a mirror holds didn't \
-         stand in: {mirrored:?}"
+        mirrored.as_ref().is_err_and(|why| {
+            why.contains("ask ready again") && !why.contains("a round did read")
+        }),
+        "a round of the commit under the head that only a mirror holds, whose \
+         findings can't be asked after, stood in: {mirrored:?}"
     );
     assert!(
         objected.as_ref().is_err_and(|why| {
@@ -447,13 +457,21 @@ fn a_head_past_a_commit_a_round_read_by_a_pin_or_a_judge_waits() {
         write(after);
         let head = committed(&repo, "more");
         let waits = taken_past(&repo, &head, &[round(&read, None)], &[], false);
+        // Below the repository's top a file asked after by name is
+        // looked for from that folder, where there is none.
+        let below = repo.join("below");
+        fs::create_dir_all(&below).unwrap();
+        let below = taken_past(&below, &head, &[round(&read, None)], &[], false);
         fs::remove_dir_all(&repo).unwrap();
-        assert!(
-            waits
-                .as_ref()
-                .is_err_and(|why| why.contains("ask ready again")),
-            "a head that changed {after:?} past the commit a round read went on: {waits:?}"
-        );
+        for waits in [waits, below] {
+            assert!(
+                waits
+                    .as_ref()
+                    .is_err_and(|why| why.contains("ask ready again")),
+                "a head that changed {after:?} past the commit a round read went on: \
+                 {waits:?}"
+            );
+        }
     }
 }
 
@@ -490,7 +508,30 @@ fn a_round_that_read_less_than_the_commit_under_the_head_doesnt_count() {
         &[],
         false,
     );
+    let both = [round(&above, None), round(&read, None)];
+    let newest = taken_past(&repo, &head, &both, &[], false);
+    // A head whose change pins by no file is held for no pin, so no
+    // round under it has one to have read.
+    git_in(&repo, &["checkout", "-q", "-b", "plain", "main"]);
+    fs::write(repo.join("plain.md"), "one\n").unwrap();
+    let first = committed(&repo, "plain");
+    fs::write(repo.join("plain.md"), "two\n").unwrap();
+    let second = committed(&repo, "plainer");
+    let unpinned = under::read_under(&repo, &second, "main", &[round(&first, None)].into());
     fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        unpinned, None,
+        "a round under a head that pins by no file stood in for one"
+    );
+    assert_eq!(
+        newest,
+        Ok(Some(format!(
+            "{}{}",
+            seen::unread(short(&head)),
+            told_past(&above, &head)
+        ))),
+        "of two commits rounds read in full that stand in, the older was named"
+    );
     for (waits, how) in [
         (partway, "read only from partway up the branch"),
         (aside, "read a commit that isn't under the head"),
@@ -581,4 +622,116 @@ fn pinned_then_put_back(name: &str) -> std::path::PathBuf {
     git_in(&repo, &["checkout", "-q", "main", "--", pins::LOCK]);
     git_in(&repo, &["commit", "-qm", "unpin"]);
     repo
+}
+
+// A file's name is read from git's patch, where a head's own lines can
+// pass for one: a removed line reading `-- x` and an added one reading
+// `++ b/NAME` look like a file's two names. Read as that, the pin the
+// head adds after them is booked to a file the round did read, which
+// the head left alone, and the file it is in is never looked at.
+#[test]
+fn a_pin_the_heads_own_lines_book_to_a_file_the_round_read_waits() {
+    let (repo, _) = pins::tests::pinned_to_b("under-forged", Some("module.nix"));
+    main_moves(&repo, "list.nix", "-- module.nix");
+    git_in(
+        &repo,
+        &["merge", "-q", "--no-ff", "-m", "take main in", "main"],
+    );
+    fs::write(repo.join("notes.nix"), "# a note\n").unwrap();
+    let read = committed(&repo, "a comment");
+    fs::write(repo.join("notes.nix"), "# another\n").unwrap();
+    let past = committed(&repo, "another comment");
+    let stands = taken_past(&repo, &past, &[round(&read, None)], &[], false);
+    // Neither file ends with a newline, which git notes in the hunk.
+    let fetch = "src = fetchurl { url = \"https://x\"; hash = \"\"; };";
+    fs::write(repo.join("list.nix"), format!("++ b/module.nix\n{fetch}")).unwrap();
+    let head = committed(&repo, "a pin under another file's name");
+    let waits = taken_past(&repo, &head, &[round(&read, None)], &[], false);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        stands,
+        Ok(Some(format!(
+            "{}{}",
+            seen::unread(short(&past)),
+            told_past(&read, &past)
+        ))),
+        "a head past a commit a round read, with main taken in under it, waited"
+    );
+    assert!(
+        waits
+            .as_ref()
+            .is_err_and(|why| why.contains("ask ready again")),
+        "a pin booked by the head's own lines to a file the round read went on: {waits:?}"
+    );
+}
+
+// A head stacked on a change that has since merged, and that took main
+// in before it did, meets main at two commits. Git names whichever it
+// likes as the base, and from the lower change's own commit a lock
+// the head kept over main's reads as one main never moved.
+#[test]
+fn a_head_that_meets_main_at_two_commits_isnt_read_under() {
+    let (repo, lower) = pins::tests::pinned_to_b("under-crossed", Some("module.nix"));
+    let began = git_in(&repo, &["rev-parse", "main"]);
+    fs::write(repo.join(pins::LOCK), "{\"nodes\":{\"ours\":{}}}\n").unwrap();
+    let read = committed(&repo, "our lock");
+    let once = under::base(&repo, "main", &read);
+    main_moves(&repo, pins::LOCK, "{\"nodes\":{}}\n");
+    git_in(
+        &repo,
+        &["merge", "-q", "-s", "ours", "-m", "keep our lock", "main"],
+    );
+    // The change below lands, by a merge, as main takes them.
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let lands = [
+        "merge",
+        "-q",
+        "-s",
+        "ours",
+        "--no-ff",
+        "-m",
+        "the lower lands",
+    ];
+    git_in(&repo, &[&lands[..], &[&lower]].concat());
+    git_in(&repo, &["checkout", "-q", "pin"]);
+    let head = git_in(&repo, &["rev-parse", "HEAD"]);
+    let twice = under::base(&repo, "main", &head);
+    let waits = taken_past(&repo, &head, &[round(&read, None)], &[], false);
+    // Once it takes main in again it meets main at one commit, but the
+    // commit a round read under it still met main at two.
+    git_in(
+        &repo,
+        &["merge", "-q", "-s", "ours", "-m", "keep it again", "main"],
+    );
+    fs::write(repo.join("notes.nix"), "# a note\n").unwrap();
+    let again = committed(&repo, "a comment");
+    let met = under::base(&repo, "main", &again);
+    let unsure = taken_past(&repo, &again, &[round(&head, None)], &[], false);
+    let landed = git_in(&repo, &["rev-parse", "main"]);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(met, Ok(landed), "a head that took main in met it elsewhere");
+    assert!(
+        unsure
+            .as_ref()
+            .is_err_and(|why| why.contains("ask ready again")),
+        "a round of a commit that meets main at two commits stood in: {unsure:?}"
+    );
+    assert_eq!(
+        once,
+        Ok(began),
+        "a head off main at one commit met it elsewhere"
+    );
+    assert!(
+        twice
+            .as_ref()
+            .is_err_and(|why| why.ends_with("at one commit alone")),
+        "a head that meets main at two commits was given one as its base: {twice:?}"
+    );
+    assert!(
+        waits
+            .as_ref()
+            .is_err_and(|why| why.contains("ask ready again")),
+        "a head that meets main at two commits, its lock kept over main's, went on: \
+         {waits:?}"
+    );
 }

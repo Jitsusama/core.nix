@@ -44,7 +44,7 @@ pub fn read_by_a_round(commit: &str, main: &str, files: &[String]) -> Result<(),
     )
     .map_err(|unread| {
         under::stood(unread, |read| {
-            critical::undecided(&seen::rounds_folder(), read, None).holds()
+            critical::undecided(&seen::rounds_folder(), read, None).in_doubt()
         })
     })
 }
@@ -181,7 +181,11 @@ fn added_pin(repo: &Path, commit: &str, main: &str) -> Result<Option<String>, St
 /// added. Every file is read as text, so neither a binary one nor one
 /// the head's own `.gitattributes` marks `-diff` hides its lines; a
 /// file git still says only differs is taken as one that couldn't be
-/// read.
+/// read. A file's name is read only between hunks, each counted off by
+/// its header: a removed line reading `-- x` and an added one reading
+/// `++ b/NAME` look like a file's two names, and read as that they
+/// hid the added line and booked the pins after it to a file the head
+/// never touched.
 pub(super) fn added_pins(
     repo: &Path,
     base: &str,
@@ -199,28 +203,49 @@ pub(super) fn added_pins(
             "--no-textconv",
             "--text",
             "--unified=0",
+            "--src-prefix=a/",
+            "--dst-prefix=b/",
             base,
             commit,
         ],
     )?;
-    let (mut file, mut before) = ("", "");
+    // The file being read, and the lines of its hunk still to come.
+    let (mut file, mut left) = ("", 0);
     let mut pins = Vec::new();
     for line in diff.lines() {
-        // A file's name follows its old one; an added line reading `++ `
-        // is still an added line.
-        let header = before.starts_with("--- ");
-        before = line;
-        if header && let Some(path) = line.strip_prefix("+++ ") {
-            file = path.strip_prefix("b/").unwrap_or(path);
-        } else if line.starts_with("Binary files ") || line.starts_with("GIT binary patch") {
-            return Err(format!("git read a file only as binary: {line}"));
-        } else if let Some(added) = line.strip_prefix('+')
-            && sets_a_pin(added)
-        {
-            pins.push((file.to_owned(), added.trim().to_owned()));
+        if left == 0 {
+            if let Some(counts) = line.strip_prefix("@@ -") {
+                left = hunk(counts).ok_or_else(|| format!("git's hunk can't be read: {line}"))?;
+            } else if let Some(path) = line.strip_prefix("+++ ") {
+                file = path.strip_prefix("b/").unwrap_or(path);
+            } else if line.starts_with("Binary files ") || line.starts_with("GIT binary patch") {
+                return Err(format!("git read a file only as binary: {line}"));
+            }
+        } else if !line.starts_with('\\') {
+            // Git's note that a file ends with no newline is no line of it.
+            left -= 1;
+            if let Some(added) = line.strip_prefix('+')
+                && sets_a_pin(added)
+            {
+                pins.push((file.to_owned(), added.trim().to_owned()));
+            }
         }
     }
     Ok(pins)
+}
+
+/// How many lines the hunk holds whose header reads `@@ -` and then
+/// `counts`: those it removes and those it adds, each side one where it
+/// gives no count.
+fn hunk(counts: &str) -> Option<usize> {
+    let mut sides = counts.split(' ');
+    let lines = |side: &str| {
+        side.split_once(',')
+            .map_or(Some(1), |(_, lines)| lines.parse::<usize>().ok())
+    };
+    let removed = lines(sides.next()?)?;
+    let added = lines(sides.next()?.strip_prefix('+')?)?;
+    Some(removed + added)
 }
 
 /// The files that judge whether a head needs a round, which a head of its
@@ -260,9 +285,11 @@ fn judged_in_repo(
     mirrors: impl FnOnce() -> seen::Mirrored,
     asks: &impl pins::Asks,
 ) -> Result<(), Unread> {
-    // The rounds last asked, kept where they read nothing for the head,
-    // for a commit under it that one of them read.
-    let asked = RefCell::new(HashSet::new());
+    // This machine's rounds, kept where they read nothing for the head,
+    // for a commit under it that one of them read. A mirror's aren't: it
+    // carries no findings, so what its round objected to can't be asked
+    // after.
+    let asked = RefCell::new(None);
     let read = rounds().and_then(|rounds| {
         here_or_mirrored(rounds, mirrors, |rounds| {
             let read = read_in(
@@ -276,7 +303,7 @@ fn judged_in_repo(
                 },
             );
             if read.is_err() {
-                asked.replace(rounds.clone());
+                asked.borrow_mut().get_or_insert_with(|| rounds.clone());
             }
             read
         })
@@ -296,20 +323,22 @@ fn judged_in_repo(
             short(commit)
         ))),
         None => Err(match unvouched(repo, (commit, main, files), &unread) {
-            Unread::Held(held) => match under::read_under(repo, commit, main, &asked.take()) {
-                Some(read) => Unread::Under {
-                    told: format!(
-                        "{unread}; a round did read {}, a commit under it, in full, and \
+            Unread::Held(held) => {
+                match under::read_under(repo, commit, main, &asked.take().unwrap_or_default()) {
+                    Some(read) => Unread::Under {
+                        told: format!(
+                            "{unread}; a round did read {}, a commit under it, in full, and \
                          each file {} pins or judges by merges as that round read it, so \
                          what it pins was read",
-                        short(&read),
-                        short(commit)
-                    ),
-                    held,
-                    read,
-                },
-                None => Unread::Held(held),
-            },
+                            short(&read),
+                            short(commit)
+                        ),
+                        held,
+                        read,
+                    },
+                    None => Unread::Held(held),
+                }
+            }
             other => other,
         }),
     }

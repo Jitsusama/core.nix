@@ -393,14 +393,17 @@ for a round again.
 
 A head that added commits past one a round read in full isn't that commit's
 patch. Where it would wait for a round, the newest such commit under it
-counts all the same when each file the head's change pins or judges by
-merges as that round read it: the file is at the head as it is at that
-commit, and was on main under the head as it was under that commit. What
-the head pins was then read, and what else it adds merges as any change of
-ours does, on its green gate with its round beside it. A head that took
-main in and put a lock back as the commit read had it waits, since
-merging it undoes main's move unread; so does one whose round under it
-left a critical finding nobody decided.
+that a round kept on this machine read counts all the same when each file
+the head's change pins or judges by merges as that round read it: the file
+is at the head as it is at that commit, and was on main under the head as
+it was under that commit. What the head pins was then read, and what else
+it adds merges as any change of ours does, on its green gate with its
+round beside it. A head that took main in and put a lock back as the
+commit read had it waits, since merging it undoes main's move unread; so
+does one that meets main at more than one commit, where which file main
+moved can't be told. A round that left a critical finding nobody decided,
+or whose record can't be read, stands in for nothing, and neither does one
+only a mirror holds, since a mirror carries no findings.
 
 ## The Same Change at Another Commit
 

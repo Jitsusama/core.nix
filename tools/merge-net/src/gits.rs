@@ -37,6 +37,7 @@
 //! Two gits are started elsewhere, and neither reads a diff:
 //! crate-reach's search for manifests and the build script's hash.
 
+use std::collections::HashSet;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
@@ -48,6 +49,32 @@ pub fn git() -> Command {
     let mut git = Command::new("git");
     git.args(["-c", "diff.relative=false"]);
     git
+}
+
+/// The files git names for `asked`, which ends each with a NUL (`-z`),
+/// in the repo at `repo`: each as the tree has it, with no space cut
+/// from either end, so one can be looked for among another answer's.
+/// Names in bytes that are no text can't be told apart here, so they
+/// are why not rather than names.
+pub fn names(repo: &Path, asked: &[&str]) -> Result<HashSet<String>, String> {
+    let told = |how: &str| format!("git {} {how}", asked.join(" "));
+    let ran = git()
+        .arg("-C")
+        .arg(repo)
+        .args(asked)
+        .output()
+        .map_err(|error| told(&format!("didn't run: {error}")))?;
+    if !ran.status.success() {
+        let why = String::from_utf8_lossy(&ran.stderr);
+        return Err(told(&format!("failed: {}", why.trim())));
+    }
+    let said = String::from_utf8(ran.stdout)
+        .map_err(|_| told("named a file in bytes that are no text"))?;
+    Ok(said
+        .split('\0')
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+        .collect())
 }
 
 /// The shape of the diff a pass's id is read from: no lines of
