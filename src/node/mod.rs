@@ -6002,6 +6002,13 @@ struct Inner {
     /// whatever its account, and one made under an old name within the
     /// hour is not.
     unfed: HashMap<String, Unfed>,
+    /// Each machine a start it linked for now waits on to be fed, by
+    /// name, so a start asked meanwhile that its lack alone keeps off
+    /// it waits beside those ([`Shared::waits_beside`]) rather than
+    /// have a machine made at once. Said for as long as any such start
+    /// waits ([`Shared::feeds`]), answered or dropped, and read by
+    /// none once its time is out; kept only while the node runs.
+    feeding: HashMap<String, Feeding>,
     /// How long a room is given to be fed where a test says other than
     /// [`FED_WITHIN`], so one sees the wait run out inside its patience
     /// and the rest never see it run out by a stall; none while the
@@ -7505,6 +7512,33 @@ impl<S: Store> Shared<S> {
             judged: judgements,
         };
         (shared, kept)
+    }
+
+    /// Says `machine`'s room is in the time it was given to be fed,
+    /// `given` long and out at `until`, for as long as what this
+    /// answers is kept ([`Inner::feeding`]): the later end where
+    /// several starts it linked for wait at once, and no longer once
+    /// the last of them has ended its wait or was dropped.
+    fn feeds<'a>(
+        &'a self,
+        machine: &'a str,
+        given: Duration,
+        until: tokio::time::Instant,
+    ) -> Fed<'a> {
+        let mut inner = self.lock();
+        let one = (inner.feeding.entry(machine.to_owned())).or_insert(Feeding {
+            given,
+            until,
+            waits: 0,
+        });
+        if one.until < until {
+            (one.given, one.until) = (given, until);
+        }
+        one.waits += 1;
+        Fed {
+            inner: &self.inner,
+            machine,
+        }
     }
 
     fn lock(&self) -> MutexGuard<'_, Inner> {
@@ -17630,6 +17664,28 @@ impl<S: Store> Shared<S> {
         reopens: bool,
     ) -> Reply {
         self.awaits_redial((&asked, at), fence, screen).await;
+        let beside = if reopens {
+            None
+        } else {
+            self.waits_beside(&asked, fence, screen).await
+        };
+        let answered = (self.placed_as_it_stands((asked, at), fence, screen, reopens)).await;
+        match beside {
+            Some(waited) => answered.map_err(|why| format!("{why}; {waited}")),
+            None => answered,
+        }
+    }
+
+    /// [`Self::placed`] once what it waits for first is over: `asked`
+    /// started where placement chooses as the realm stands now, or on
+    /// a machine started again or made for it.
+    async fn placed_as_it_stands(
+        &self,
+        (asked, at): (Start, i64),
+        fence: Option<crate::declared::Kind>,
+        screen: Screen,
+        reopens: bool,
+    ) -> Reply {
         let admits = self.admits().await;
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
         let (decision, weighed) =
@@ -18409,9 +18465,10 @@ impl<S: Store> Shared<S> {
     /// would lack and the work doesn't tolerate ([`Self::once_fed`]),
     /// and the refusal says so where that ran out or the machine went
     /// away. Not waited for: a room whose node links before its harness
-    /// has said anything of what it lacks. Only this start waits: one
-    /// asked of the room after it links, while it is unfed, is judged
-    /// on what the room says then, as any start is. `rode` says what
+    /// has said anything of what it lacks. The time is this start's:
+    /// one asked meanwhile that the lack alone keeps off the room
+    /// waits beside it for what is left ([`Self::waits_beside`]), and
+    /// any other is judged on what the room says then. `rode` says what
     /// the refusal says of the machine and, where it was started again,
     /// the asking this start waited on, which is spent once the machine
     /// links ([`Self::spent`]).
@@ -18600,6 +18657,59 @@ impl<S: Store> Shared<S> {
             within.as_secs()
         );
         let began = tokio::time::Instant::now();
+        // Said for a start asked meanwhile to wait beside this one,
+        // and taken back as this wait ends, answered or dropped.
+        let fed = self.feeds(machine, within, began + within);
+        let who = "the start it linked for";
+        let waited = (self.until_fed(there, machine, (&lacked, who), within, changed)).await;
+        drop(fed);
+        let after = began.elapsed().as_secs_f64();
+        match waited {
+            // What the room says now, not that it was handed a thing:
+            // one that stops saying what it lacks reads the same, and
+            // takes the start as a room that says none of it does.
+            Some(Waited::Fed) => {
+                said!(
+                    "{machine}'s room no longer says a session there would lack \
+                     {lacked}, {after:.0}s on, so the start it linked for goes on"
+                );
+                Ok(String::new())
+            }
+            Some(Waited::Away(away)) => {
+                said!(
+                    "{machine} {} {after:.0}s into the wait for its room to be \
+                     handed {lacked}, where no feed reaches it, so the start it linked \
+                     for waits no longer",
+                    away.said()
+                );
+                Err(away)
+            }
+            None => Ok(self.unfed_after(machine, within)),
+        }
+    }
+
+    /// Waits `within` at most for `machine`'s room to say no longer a
+    /// thing a session there would lack that `there` minds, through a
+    /// link that drops or a record that can't be read, neither of
+    /// which says whether the room was fed. Answers how the wait
+    /// ended: fed, or the machine stopped or left, where no feed
+    /// reaches it; nothing where the time ran out with the room
+    /// lacking it still, out of reach or unread. It wakes as the
+    /// node's machines move (`changed`) and as a leaving the record
+    /// names comes due, and looks once more as the time runs out. The
+    /// log is told once where it goes on with no record of the
+    /// machine, naming what waits by `said`, the names lacked and who
+    /// waits.
+    async fn until_fed(
+        &self,
+        there: &Work,
+        machine: &str,
+        said: (&str, &str),
+        within: Duration,
+        changed: &mut watch::Receiver<u64>,
+    ) -> Option<Waited> {
+        let (lacked, who) = said;
+        let began = tokio::time::Instant::now();
         // Read of the realm's other machines alone, which this one is
         // never among: each wake would else measure this machine too.
         let seen = || (self.others().into_iter()).find(|one| one.name == *machine);
@@ -18628,7 +18738,7 @@ impl<S: Store> Shared<S> {
                     said!(
                         "{machine}'s record can't be read {:.0}s into the wait for its \
                          room to be handed {lacked}, which says nothing of whether it \
-                         was, so the start it linked for waits on",
+                         was, so {who} waits on",
                         began.elapsed().as_secs_f64()
                     );
                 }
@@ -18651,7 +18761,7 @@ impl<S: Store> Shared<S> {
                 }
             }
         };
-        let waited = match tokio::time::timeout(within, ended).await {
+        match tokio::time::timeout(within, ended).await {
             Ok(waited) => Some(waited),
             // Nothing woke the wait for what moved since its last wake
             // with the node told nothing, as a record kept just as the
@@ -18660,29 +18770,134 @@ impl<S: Store> Shared<S> {
             // have, and none is said to have been out of reach, or to
             // have a record that couldn't be read.
             Err(_) => stands(&seen()),
+        }
+    }
+
+    /// Has `asked` wait beside the start a room linked for, where that
+    /// room is in the time it was given to be fed ([`Inner::feeding`])
+    /// and what it says a session there would lack is all that keeps
+    /// `asked` off it, placed nowhere else, as an agent in the fence
+    /// `fence` asks through `screen`. Such a start went on to a make
+    /// at once: one machine for each, beside a room minutes from
+    /// being fed. It waits no longer than is left of the room's time,
+    /// and not at all where the start would be placed, or where
+    /// anything else keeps it off the room too, which no feed mends.
+    /// It holds nothing back for good: once the room is fed, its
+    /// machine stopped or left, another machine would take the start,
+    /// weighed again each time the realm's machines move, or the time
+    /// is out, the start goes on as any does, to a make where it may
+    /// cost. A start that may not cost waits the same, since the room
+    /// is the one place it has. Answers what a refusal after says of
+    /// a wait that ran out, and nothing otherwise. The log is told as
+    /// the wait begins and ends.
+    async fn waits_beside(
+        &self,
+        asked: &Start,
+        fence: Option<crate::declared::Kind>,
+        screen: Screen,
+    ) -> Option<String> {
+        let now = tokio::time::Instant::now();
+        if !(self.lock().feeding.values()).any(|one| one.until > now) {
+            return None;
+        }
+        let admits = self.admits().await;
+        let work = placed_as(asked);
+        // Heard from before the room is judged, so no move is missed.
+        let mut changed = self.said.machines.subscribe();
+        let mut moved = self.said.machines.subscribe();
+        let (record, _) = self.weigh(&work, Counts::Never, (fence, screen, &admits), &[]);
+        let (Placement::Pending { misses } | Placement::Refused { misses }) =
+            &record.decision.placement
+        else {
+            return None;
+        };
+        let now = tokio::time::Instant::now();
+        let (machine, lacked, given, left) = {
+            let inner = self.lock();
+            record.machines.iter().find_map(|one| {
+                let fed = inner.feeding.get(&one.name)?;
+                let left = fed.until.checked_duration_since(now)?;
+                let lacks = one.room.as_ref()?.lacks.as_ref()?;
+                placement::kept_off_by_its_lacks_alone(&work, one, misses).then(|| {
+                    let given = fed.given.as_secs();
+                    (one.name.clone(), lacks.join(" and "), given, left)
+                })
+            })?
+        };
+        let program = (asked.command.first())
+            .map_or("", String::as_str)
+            .escape_debug()
+            .to_string();
+        said!(
+            "a start of {program} is kept off {machine} by what its room says a session \
+             there would lack alone, {lacked}, with {:.0}s left of the {given}s the room \
+             was given to be handed that, so it waits beside the start it linked for",
+            left.as_secs_f64()
+        );
+        let began = tokio::time::Instant::now();
+        let who = "the start that waits beside the one it linked for";
+        // Weighed again as the realm's machines move, so a machine
+        // that comes to take the start ends the wait: the room it
+        // waits on is one place among those it may go.
+        let elsewhere = async {
+            loop {
+                if moved.changed().await.is_err() {
+                    // The node answers no longer: nothing moves.
+                    return std::future::pending().await;
+                }
+                let (record, _) = self.weigh(&work, Counts::Never, (fence, screen, &admits), &[]);
+                if let Placement::Placed { machine: on, .. } = record.decision.placement {
+                    break on;
+                }
+            }
+        };
+        // The room first: fed, the start is placed there by the same
+        // move that would say so of the weighing.
+        let waited = tokio::select! {
+            biased;
+            waited = self.until_fed(&work, &machine, (&lacked, who), left, &mut changed) => {
+                Ok(waited)
+            }
+            on = elsewhere => Err(on),
         };
         let after = began.elapsed().as_secs_f64();
         match waited {
-            // What the room says now, not that it was handed a thing:
-            // one that stops saying what it lacks reads the same, and
-            // takes the start as a room that says none of it does.
-            Some(Waited::Fed) => {
+            Ok(Some(Waited::Fed)) => {
                 said!(
                     "{machine}'s room no longer says a session there would lack \
-                     {lacked}, {after:.0}s on, so the start it linked for goes on"
+                     {lacked}, {after:.0}s on, so the start of {program} that waited \
+                     beside the one it linked for is placed"
                 );
-                Ok(String::new())
+                None
             }
-            Some(Waited::Away(away)) => {
+            Ok(Some(Waited::Away(away))) => {
                 said!(
-                    "{machine} {} {after:.0}s into the wait for its room to be \
-                     handed {lacked}, where no feed reaches it, so the start it linked \
-                     for waits no longer",
+                    "{machine} {} {after:.0}s into the wait for its room to be handed \
+                     {lacked}, where no feed reaches it, so the start of {program} that \
+                     waited beside the one it linked for is placed as it stands",
                     away.said()
                 );
-                Err(away)
+                None
             }
-            None => Ok(self.unfed_after(machine, within)),
+            Err(on) => {
+                said!(
+                    "{on} would take the start of {program} {after:.0}s into its wait \
+                     beside the start {machine} linked for, so it waits no longer for \
+                     that room to be handed {lacked}"
+                );
+                None
+            }
+            Ok(None) => {
+                said!(
+                    "{machine}'s room wasn't seen to be handed {lacked} in what was left \
+                     of its {given}s, so the start of {program} that waited beside the \
+                     one it linked for goes on as it stands"
+                );
+                Some(format!(
+                    "it waited beside the start {machine} linked for, whose room was \
+                     given {given}s to be handed {lacked} and wasn't seen to be"
+                ))
+            }
         }
     }
 
@@ -20944,6 +21159,36 @@ enum Back {
     /// Stopped on purpose, which no dial mends, so nothing comes back
     /// until someone starts it.
     Stopped,
+}
+
+/// A machine whose room is in the time it was given to be fed: how
+/// long it was given, when that is out, and how many starts it linked
+/// for wait on it ([`Inner::feeding`]).
+struct Feeding {
+    given: Duration,
+    until: tokio::time::Instant,
+    waits: usize,
+}
+
+/// One start's part in a machine's [`Feeding`], taken back as it is
+/// dropped, so a start that ends its wait and one whose asker's task
+/// was dropped both leave the room's time said only while a start
+/// still waits on it.
+struct Fed<'a> {
+    inner: &'a Mutex<Inner>,
+    machine: &'a str,
+}
+
+impl Drop for Fed<'_> {
+    fn drop(&mut self) {
+        let mut inner = (self.inner.lock()).unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(one) = inner.feeding.get_mut(self.machine) {
+            one.waits = one.waits.saturating_sub(1);
+            if one.waits == 0 {
+                inner.feeding.remove(self.machine);
+            }
+        }
+    }
 }
 
 /// How `machine` stands among `machines`, for [`Shared::awaits_redial`],
@@ -61811,6 +62056,58 @@ esac
     /// where no link reaches it, as in these tests.
     const ASKED_OF_OSPREY: &str = "no link reaches osprey now";
 
+    /// What the log is told as a start begins to wait beside the
+    /// start a room linked for, and as it goes on with that room's
+    /// machine stopped.
+    const WAITS_BESIDE: &str = "so it waits beside the start it linked for";
+    const BESIDE_PLACED_AS_IT_STANDS: &str =
+        "waited beside the one it linked for is placed as it stands";
+
+    /// Runs `placed`, a start, until the log is told it waits beside
+    /// the start a room linked for: no clock says a start waits, so
+    /// one that answers first fails here, and a stall fails nothing.
+    async fn until_beside<F>(placed: &mut std::pin::Pin<&mut F>)
+    where
+        F: Future,
+        F::Output: std::fmt::Debug,
+    {
+        let waits = async {
+            while !told(WAITS_BESIDE) {
+                let answered = turn(placed).await;
+                assert!(
+                    answered.is_none(),
+                    "it waits beside the start osprey linked for: {answered:?}"
+                );
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, waits)
+            .await
+            .expect("the log is told it waits beside the start osprey linked for");
+    }
+
+    /// A stand-in for skiff's provider that writes each thing it is
+    /// asked, a line, to the file answered, starts what it is asked
+    /// to and offers nothing.
+    fn provider_saying_what_it_is_asked(dir: &Path) -> PathBuf {
+        let said = dir.join("said");
+        crate::stand_in::program(
+            &dir.join("provider"),
+            &format!(
+                "#!/bin/sh\necho \"$1\" >> '{said}'\n[ \"$1\" = start ] || exit 1\nexit 0\n",
+                said = said.display()
+            ),
+        );
+        said
+    }
+
+    /// How often the provider that writes to `said` was asked what it
+    /// offers, which is how a make begins.
+    fn asked_for_offers(said: &Path) -> usize {
+        let said = fs::read_to_string(said).unwrap_or_default();
+        said.lines().filter(|&asked| asked == "offers").count()
+    }
+
     /// What the log is told as a start begins to wait for osprey's
     /// room to be handed Delta's token, and that and GitHub's sign-in.
     const WAITS_FOR_DELTA: &str =
@@ -62125,6 +62422,332 @@ esac
             !told("so the start it linked for waits"),
             "and the log is told of no wait: {:?}",
             crate::lines::said()
+        );
+    }
+
+    // The reading of what a room lacks (2026-12-08): nothing asked of
+    // a start that comes while another waits for a room to be fed.
+    // One that tolerates the lack is placed there at once, and one
+    // that something else keeps off the room too is refused with no
+    // wait, since no feed mends that. Both held; these pin them.
+    #[tokio::test]
+    async fn a_start_tolerating_the_lack_is_asked_at_once_beside_a_room_in_its_wait() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let second = skiff.placed((start_minding_no_delta(), at), None, Screen::Ground, false);
+        let asked = tokio::time::timeout(PATIENCE, second)
+            .await
+            .expect("a start that tolerates the lack waits for no feed")
+            .expect_err("no link reaches osprey in this test");
+        assert!(
+            asked.contains(ASKED_OF_OSPREY) && !asked.contains("was given"),
+            "it was placed on osprey and asked there: {asked}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_start_a_need_keeps_off_too_is_refused_at_once_beside_a_room_in_its_wait() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let mut needing = start_of_osprey(true);
+        needing.work.needs.push(Need::Tool("gcloud".to_owned()));
+        let second = skiff.placed((needing, at), None, Screen::Ground, false);
+        let refused = tokio::time::timeout(PATIENCE, second)
+            .await
+            .expect("no feed hands a room a tool, so it is refused with no wait")
+            .expect_err("a room that lacks its tool takes no start");
+        assert!(
+            refused.contains("gcloud") && !refused.contains("was given"),
+            "the refusal says the tool, and nothing of a time it never waited: {refused}"
+        );
+    }
+
+    // The reading of what a room lacks (2026-12-08): only the start a
+    // machine was made or woken for waited for its room to be fed.
+    // Another asked meanwhile that the lack alone kept off the room
+    // was judged at once and, where it may cost, went on to a make:
+    // each such start to a machine of its own, beside a room minutes
+    // from being fed. It waits beside the start the room linked for.
+    #[tokio::test]
+    async fn a_start_a_lack_alone_keeps_off_a_room_in_its_wait_waits_beside_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let mut second =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        osprey_links_lacking(&skiff, &[]);
+        let asked = tokio::time::timeout(PATIENCE, &mut second)
+            .await
+            .expect("its room fed, it waits no longer")
+            .expect_err("no link reaches osprey in this test");
+        assert!(
+            asked.contains(ASKED_OF_OSPREY) && !asked.contains("was given"),
+            "fed, it was placed on osprey and asked there: {asked}"
+        );
+        assert!(
+            told("waits beside the start it linked for"),
+            "the log is told it waited beside the first: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // Our council on the wait beside (2026-12-08): the start that
+    // waited beside was refused as the room's time ran out, with no
+    // machine made, though the same start asked a moment later went
+    // on to a make, and though the room may only have been out of
+    // reach. It goes on as it stands, as any start does, and a
+    // refusal after says it waited. The provider here writes each
+    // thing it is asked, so the test sees none asked what it offers
+    // while the start waits, which is how a make begins, and one
+    // asked once the time is out. The clock is stilled and moved past
+    // the room's time, so no stall lets the time run out early.
+    #[tokio::test]
+    async fn a_start_beside_a_wait_that_ran_out_goes_on_as_it_stands() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let said = provider_saying_what_it_is_asked(dir.path());
+        skiff.lock().fed_within = Some(Duration::from_secs(600));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let mut second =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        assert_eq!(
+            asked_for_offers(&said),
+            0,
+            "no provider is asked what it offers while the start waits beside"
+        );
+        tokio::time::pause();
+        tokio::time::advance(Duration::from_secs(601)).await;
+        tokio::time::resume();
+        let both = tokio::time::timeout(PATIENCE, async { tokio::join!(&mut first, &mut second) });
+        let (first, second) = both.await.expect("neither waits past the room's time");
+        let first = first.expect_err("a room never fed takes no start");
+        let second = second.expect_err("its provider offers nothing, so it is refused");
+        assert!(
+            first.contains("its room was given 600s to be handed what it lacks"),
+            "the start osprey linked for is told the time its room was given: {first}"
+        );
+        assert!(
+            second.contains(
+                "it waited beside the start osprey linked for, whose room was given 600s \
+                 to be handed delta and wasn't seen to be"
+            ) && !second.contains("no machine is made"),
+            "the start that waited beside it says so, and is refused nothing for it: {second}"
+        );
+        assert!(
+            asked_for_offers(&said) > 0,
+            "it went on as any start that may cost does, its provider asked what it offers"
+        );
+    }
+
+    // Our council on the wait beside (2026-12-08): nothing held that
+    // the start beside goes on once the room's machine is stopped,
+    // where no feed reaches it.
+    #[tokio::test]
+    async fn a_start_beside_a_room_that_stopped_goes_on_as_it_stands() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let mut second =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        osprey_is_stopped(&skiff);
+        let goes_on = async {
+            while !told(BESIDE_PLACED_AS_IT_STANDS) {
+                if turn(&mut second).await.is_some() {
+                    break;
+                }
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, goes_on)
+            .await
+            .expect("it waits no longer for a room no feed reaches");
+        assert!(
+            told(BESIDE_PLACED_AS_IT_STANDS),
+            "the log is told it goes on with osprey stopped: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    /// Heron, another machine every agent's work may go to, as it
+    /// links with its room lacking nothing; kept, and the node told
+    /// its machines moved.
+    fn heron_links(skiff: &Shared<Memory>) {
+        let mut heron = fenced("heron", &["remote"]);
+        heron.declared = Some(crate::declared::Declared::default());
+        links_lacking(&mut heron, &[]);
+        skiff.store.put_machine(&heron).expect("heron is kept");
+        skiff.said.machines.send_modify(|moved| *moved += 1);
+    }
+
+    // Our council on the wait beside (2026-12-08): the start beside
+    // watched the one room and was never weighed again, so a machine
+    // that came to take it meanwhile left it waiting out the room's
+    // time. It is weighed again each time the realm's machines move,
+    // and goes where placement then puts it.
+    #[tokio::test]
+    async fn a_start_beside_a_room_goes_to_a_machine_that_comes_to_take_it() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let anywhere_else = Start {
+            work: work(vec![Need::Other("skiff".to_owned())]),
+            may_cost: true,
+            ..start_of_skiff()
+        };
+        let mut second =
+            std::pin::pin!(skiff.placed((anywhere_else, at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        heron_links(&skiff);
+        let asked = tokio::time::timeout(PATIENCE, &mut second)
+            .await
+            .expect("a machine that takes it ends its wait beside osprey's start")
+            .expect_err("no link reaches heron in this test");
+        assert!(
+            asked.contains("no link reaches heron now") && told("heron would take the start"),
+            "it was asked of heron, and the log is told why its wait ended: {asked}"
+        );
+    }
+
+    // Our council on the wait beside (2026-12-08): nothing held when a
+    // room's time is said no longer, nor that a reopening waits beside
+    // nothing. A start asked once the start the room linked for was
+    // answered, or was dropped, waits beside none, though the room
+    // lacks the same; and a reopening, which goes nowhere but the
+    // machine it names, is refused at once. All three held; these pin
+    // them.
+    #[tokio::test]
+    async fn a_start_asked_once_the_start_a_room_linked_for_was_answered_waits_beside_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        osprey_links_lacking(&skiff, &[]);
+        let asked = tokio::time::timeout(PATIENCE, &mut first)
+            .await
+            .expect("its room fed, it waits no longer")
+            .expect_err("no link reaches osprey in this test");
+        assert!(
+            asked.contains(ASKED_OF_OSPREY),
+            "fed, it was asked there: {asked}"
+        );
+        osprey_links_lacking(&skiff, &["delta"]);
+        let second = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+        let refused = tokio::time::timeout(PATIENCE, second)
+            .await
+            .expect("no start waits for osprey's room to be fed, so it waits beside none")
+            .expect_err("a room that lacks what it minds takes no start");
+        assert!(
+            refused.contains("would lack delta") && !told(WAITS_BESIDE),
+            "it is judged as the room stands, with no wait: {refused}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_start_asked_once_the_start_a_room_linked_for_was_dropped_waits_beside_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            Box::pin(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first.as_mut(), &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first.as_mut()).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        drop(first);
+        let second = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false);
+        let refused = tokio::time::timeout(PATIENCE, second)
+            .await
+            .expect("no start waits for osprey's room to be fed, so it waits beside none")
+            .expect_err("a room that lacks what it minds takes no start");
+        assert!(
+            refused.contains("would lack delta") && !told(WAITS_BESIDE),
+            "it is judged as the room stands, with no wait: {refused}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_reopening_waits_beside_no_start() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let reopening = skiff.placed((start_of_osprey(true), at), None, Screen::Ground, true);
+        let refused = tokio::time::timeout(PATIENCE, reopening)
+            .await
+            .expect("a reopening waits for no feed")
+            .expect_err("a room that lacks what it minds takes no reopening");
+        assert!(
+            refused.contains("would lack delta") && !told(WAITS_BESIDE),
+            "it is refused as the room stands, with no wait: {refused}"
         );
     }
 
