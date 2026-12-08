@@ -17119,8 +17119,11 @@ began, or the hold whose command, as its holder kept it, names it:
 after `--session` or `--session-id`, or as the session a carry's
 arrival brings. A session has one seat, the latest, and only a start
 that names it moves it. A hold's end is then the end of each session
-whose seat it was, and what a presence says of a session in no hold,
-or in a hold that is not its seat, ends nothing and forgets nothing.
+whose seat it was, unless the node itself sees that session in a hold
+that lives here, as one started again by a command that doesn't name
+it is, or it is a conversation a host ran there; and what a presence
+says of a session in no hold, or in a hold that is not its seat, ends
+nothing, and forgets only that a session ended, never that it left.
 The seats are kept beside the ends (`seats-<realm>.jsonl`), each for
 thirty days past its hold. One that stands here again, running, parked
 to be woken or waiting its turn, is forgotten, and ends afresh should

@@ -110,8 +110,11 @@ module of its `tests` that shares its helpers:
   moves the record: one a held program only said ends with no hold and
   forgets no line, from a hold, from none or as a host's, nor does a
   park said of it; while a hold's end is still the end of the session
-  it is for, begun in it or named by the start, and a seat carried
-  away is kept as having left until a start brings it back.
+  it is for, begun in it or named by the start, a seat carried away is
+  kept as having left until a start brings it back, an old hold's end
+  ends no seat the node sees in a hold that lives here, one kept as
+  ended that runs again in any living hold is forgotten, and a host's
+  hold's end ends no conversation it ran.
 - `stands_asked.rs`: how one session stands, answered by its id at
   the node's own socket. It runs here, is parked to be woken or is
   coming back through a turn, was carried only where its start was

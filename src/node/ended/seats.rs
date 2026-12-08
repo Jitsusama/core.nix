@@ -31,7 +31,13 @@
 //! and nothing else does: no hold older than a session is given it
 //! later. The record then takes an end, a park and a return only of
 //! a session in its own seat, and what else a presence says moves
-//! nothing.
+//! nothing, but for what it holds back: a hold's end is the end of
+//! no seat the node itself sees in a hold that lives here, and one
+//! kept as ended that it sees so is forgotten. A seat started again
+//! by a command that doesn't name it (`pi --continue`) keeps its old
+//! seat, and runs. Nor is a hold's end the end of a conversation a
+//! host ran in it, which the record never took it as: its host is
+//! started again and takes it up with no command naming it.
 //!
 //! The seats are kept in a file of the realm's own beside the ends
 //! (`seats-<realm>.jsonl`), past the node's life, each for as long as
@@ -91,6 +97,21 @@ struct Seat {
     /// When the node last knew of its hold, living or kept as ended,
     /// to within [`SEEN_EVERY`].
     seen: jiff::Timestamp,
+    /// Whether it last said, in its seat, that it is a conversation
+    /// a host runs: the hold's end is no end of such a one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    hosted: bool,
+}
+
+/// A session found here at a look, by its presence.
+#[derive(Debug, Clone, Copy)]
+pub struct Found<'a> {
+    /// Its id.
+    pub session: &'a str,
+    /// The hold its presence is in, by the node's own word.
+    pub hold: &'a str,
+    /// Whether it says it is a conversation a host runs.
+    pub hosted: bool,
 }
 
 /// A hold living here, as its holder keeps it.
@@ -214,8 +235,9 @@ impl Seats {
     /// that hold as its seat where it has none and is seen as it
     /// begins, or where the hold's command names it, whatever seat it
     /// had; `live` are the holds living here, and `over` those kept
-    /// as ended. A seat whose hold is neither is let go [`KEPT_FOR`]
-    /// after the node last knew of it.
+    /// as ended. One in its seat is kept as a host's conversation or
+    /// not as it says now. A seat whose hold is neither living nor
+    /// kept is let go [`KEPT_FOR`] after the node last knew of it.
     ///
     /// # Errors
     ///
@@ -224,7 +246,7 @@ impl Seats {
     /// next look.
     pub fn look(
         &self,
-        found: &[(&str, &str)],
+        found: &[Found<'_>],
         live: &[Hold<'_>],
         over: &[&str],
         now: jiff::Timestamp,
@@ -233,29 +255,33 @@ impl Seats {
             let mut kept = self.lock();
             let first = std::mem::replace(&mut kept.first, false);
             kept.unwritten |= first;
-            for (session, hold) in found {
-                let Some(hold) = live.iter().find(|one| one.id == *hold) else {
+            let mut moved = false;
+            for one in found {
+                let Some(hold) = live.iter().find(|hold| hold.id == one.hold) else {
                     continue;
                 };
-                let seat = kept.seats.get(*session);
-                if seat.is_some_and(|seat| seat.hold == hold.id) {
+                let seat = kept.seats.get_mut(one.session);
+                let unseated = seat.is_none();
+                if let Some(seat) = seat.filter(|seat| seat.hold == hold.id) {
+                    moved |= seat.hosted != one.hosted;
+                    seat.hosted = one.hosted;
                     continue;
                 }
-                let begins = seat.is_none()
-                    && (fresh(session, now) || (first && began_in(session, hold.since)));
-                if begins || names(hold.command, session) {
+                let begins = unseated
+                    && (fresh(one.session, now) || (first && began_in(one.session, hold.since)));
+                if begins || names(hold.command, one.session) {
                     let seat = Seat {
-                        session: (*session).to_owned(),
+                        session: one.session.to_owned(),
                         hold: hold.id.to_owned(),
                         since: now,
                         seen: now,
+                        hosted: one.hosted,
                     };
                     kept.seats.insert(seat.session.clone(), seat);
-                    kept.unwritten = true;
+                    moved = true;
                 }
             }
             let known = |hold: &str| live.iter().any(|one| one.id == hold) || over.contains(&hold);
-            let mut moved = false;
             kept.seats.retain(|_, seat| {
                 if known(&seat.hold) {
                     if now.duration_since(seat.seen) > SEEN_EVERY {
@@ -279,11 +305,12 @@ impl Seats {
         (self.lock().seats.get(session)).is_some_and(|seat| seat.hold == hold)
     }
 
-    /// The sessions whose seat `hold` is.
+    /// The sessions whose seat `hold` is, less each conversation a
+    /// host runs: those `hold`'s end is the end of.
     #[must_use]
     pub fn of(&self, hold: &str) -> Vec<String> {
         let kept = self.lock();
-        let its = kept.seats.values().filter(|seat| seat.hold == hold);
+        let its = (kept.seats.values()).filter(|seat| seat.hold == hold && !seat.hosted);
         its.map(|seat| seat.session.clone()).collect()
     }
 
