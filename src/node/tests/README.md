@@ -92,6 +92,9 @@ module of its `tests` that shares its helpers:
   anything of, any after a look that couldn't read or a reading of
   the presences that came up short, and a park whose hold can't be
   read.
+- `every_end_known.rs`: what that record can't know. None is told
+  while a reading of the presences left one out, and a record that
+  began past the clock is said in the log.
 - `seated.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
