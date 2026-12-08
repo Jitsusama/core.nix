@@ -364,6 +364,7 @@ Scope {
         Daemon {
             socket: Sessions.nodePath
             kind: "void-answers"
+            readBy: "the void's answers"
             live: root.up
             changesDiffer: true
             answersWhole: true
