@@ -53369,6 +53369,62 @@ mod tests {
         );
     }
 
+    // A slice is marked as sent once two keeps have passed it, at
+    // the keep after, with its home heard since the keep before.
+    // Which keep that is was asked of a link by counting the
+    // machines it said, and a machine is said apart from a keep
+    // too: as a link opens, as its health moves and each minute a
+    // share's act takes. So a round ended ahead of its keep, the
+    // next moved the clock again, and a look at the mark between
+    // two rounds found two keeps behind it where it counted one
+    // (four runs on loaded rooms, 8 December 2026). The count is
+    // pinned here, where it is kept (council 000115, F6, F18 and
+    // F23: a slice no two keeps have passed stays, and what is
+    // answered is told apart from none), and on a link below,
+    // where each keep is one move of the clock.
+    #[test]
+    fn a_slice_stands_once_two_keeps_have_passed_it_with_its_home_heard() {
+        let slice = |until| Slice {
+            until: Some(until),
+            keeps: 0,
+        };
+        // What a keep answers: nothing where no slice stood, else
+        // how far the one that stood reads.
+        let stood = |day: &mut DayRead, heard| day.stood(heard).map(|slice| slice.until);
+        let left = |day: &DayRead| {
+            day.slices
+                .iter()
+                .map(|slice| slice.until)
+                .collect::<Vec<_>>()
+        };
+        let mut day = DayRead::default();
+        day.slices.push_back(slice(1));
+        assert_eq!(stood(&mut day, true), None, "at the first keep past it");
+        day.slices.push_back(slice(2));
+        assert_eq!(stood(&mut day, true), None, "at the second past it");
+        day.slices.push_back(slice(3));
+        assert_eq!(stood(&mut day, false), None, "its home unheard since");
+        assert_eq!(
+            stood(&mut day, true),
+            Some(Some(2)),
+            "each that two keeps had passed stands, and the newest is answered"
+        );
+        assert_eq!(left(&day), [Some(3)], "one a keep had passed stood too");
+        // The slice that ends a reading says no line it reads to.
+        day.slices.push_back(Slice {
+            until: None,
+            keeps: 0,
+        });
+        assert_eq!(stood(&mut day, true), Some(Some(3)), "at the keep after");
+        assert_eq!(stood(&mut day, true), None, "one keep past the last");
+        assert_eq!(
+            stood(&mut day, true),
+            Some(None),
+            "the slice that ends a reading stands as any, told apart from none"
+        );
+        assert_eq!(stood(&mut day, true), None, "none is left to stand");
+    }
+
     // And a link that ends amid a day's reading costs no more than
     // what its home wasn't heard past: each slice is marked as sent
     // once the link stood two keeps past it, at the keep after with
