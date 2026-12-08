@@ -38,9 +38,10 @@ const TERMINALS: &[&str] = &[
 /// titles its terminal by `portal`, its mark, a space, and then what
 /// the program it shows titled it, so a title is read from past those.
 /// It's the reading the launcher makes of a terminal's title
-/// (modules/quickshell/launcher/KeyLayers.js, `portalTitled`): only the
-/// mark at the title's start counts, and with no mark given no title is
-/// a portal's.
+/// (modules/quickshell/launcher/KeyLayers.js, `portalTitled`) and the
+/// windows daemon makes of a window's (modules/windows/src/entries.rs,
+/// `portal_titled`), which change with this one: only the mark at the
+/// title's start counts, and with no mark given no title is a portal's.
 pub fn mode(app_id: &str, title: &str, portal: &str) -> Mode {
     let shown = title
         .strip_prefix(portal)
