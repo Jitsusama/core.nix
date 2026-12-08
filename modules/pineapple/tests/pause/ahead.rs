@@ -492,16 +492,12 @@ fn a_stop_whose_record_cant_be_written_once_it_froze_holds_here_and_says_what_it
         let mut said = vec!["couldn't freeze work-1-2.scope"];
         said.extend(row.said);
         assert_eq!(
-            opens, said,
+            (opens, pause::ends(&took)),
+            (said, LEFT),
             "{name}: the stop isn't failed, and says after what it couldn't freeze only \
-             what it left unasked for want of a record: {:?}",
+             what it left unasked for want of a record, its last line ending on what \
+             this machine couldn't do whatever another took whole: {:?}",
             took[0].failed
-        );
-        assert_eq!(
-            pause::ends(&took),
-            LEFT,
-            "{name}: and its last line ends on what this machine couldn't do, whatever \
-             another took whole"
         );
         let first = |words: &str| {
             let asked = &here.machine.asked;
