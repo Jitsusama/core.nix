@@ -265,13 +265,18 @@ fn show<T>(screen: &mut Term<T>, first: i32) {
 /// margin, or in the middle.
 pub fn put<T>(screen: &mut Term<T>, at: Put) {
     let (window, line) = Window::of(screen);
-    let row = match at {
-        Put::Top => MARGIN,
+    let first = match at {
+        // As Vim scrolls up to a line over the view: the margin is
+        // left over it, or the line is centred where the rows can't
+        // hold a margin on both sides of it.
+        Put::Top => window.from(line).up_to(line),
         // Vim's middle row: of an even count, the upper of its two.
-        Put::Middle => (window.rows - 1) / 2,
-        Put::Bottom => window.rows - 1 - MARGIN,
+        Put::Middle => line - (window.rows - 1) / 2,
+        // The view then goes after the cursor, which is what leaves
+        // the margin under the line.
+        Put::Bottom => line - (window.rows - 1),
     };
-    let first = (line - row).clamp(1, window.last());
+    let first = first.clamp(1, window.last());
     show(screen, window.from(first).settles(line));
 }
 
@@ -338,9 +343,8 @@ pub fn half<T>(screen: &mut Term<T>, back: bool) {
 /// keeps the margin from its edges.
 fn turn<T>(screen: &mut Term<T>, window: Window, to: i32) {
     let (_, line) = Window::of(screen);
-    let kept = window.keeps(to);
-    screen.vi_mode_cursor.point.line += kept - line;
-    show(screen, window.settles(kept));
+    screen.vi_mode_cursor.point.line += window.keeps(to) - line;
+    show(screen, window.first);
 }
 
 #[cfg(test)]
@@ -457,11 +461,14 @@ mod tests {
     ];
 
     /// The first row the same Neovim shows of the thirty in a window
-    /// of thirteen rows after `zt`, `zz` and `zb` on each line in
-    /// turn, held to the newest screenful where it would show empty
-    /// rows.
-    const PUT: [(Put, [i32; 30]); 3] = [
+    /// of so many rows after `zt`, `zz` or `zb` on each line in turn,
+    /// held to the newest screenful where it would show empty rows.
+    /// Eight rows are twice the margin, where no row keeps it on both
+    /// sides, in eleven a line on the first row is brought to the
+    /// middle and not to the margin, and ten have two middle rows.
+    const PUT: [(usize, Put, [i32; 30]); 7] = [
         (
+            13,
             Put::Top,
             [
                 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 17, 17,
@@ -469,6 +476,7 @@ mod tests {
             ],
         ),
         (
+            13,
             Put::Middle,
             [
                 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 17,
@@ -476,12 +484,59 @@ mod tests {
             ],
         ),
         (
+            13,
             Put::Bottom,
             [
                 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16,
                 17, 17, 17, 17, 17,
             ],
         ),
+        (
+            8,
+            Put::Top,
+            [
+                0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+                21, 21, 22, 22, 22, 22,
+            ],
+        ),
+        (
+            8,
+            Put::Bottom,
+            [
+                0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+                20, 21, 22, 22, 22, 22,
+            ],
+        ),
+        (
+            11,
+            Put::Top,
+            [
+                0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+                19, 19, 19, 19, 19, 19,
+            ],
+        ),
+        (
+            10,
+            Put::Middle,
+            [
+                0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+                20, 20, 20, 20, 20, 20,
+            ],
+        ),
+    ];
+
+    /// At Ctrl+D and Ctrl+U in a window of seven rows, where the
+    /// cursor is kept on the middle row but for an end of the lines.
+    const HALVED_OF_SEVEN: [Moved; 2] = [(false, 20, 23, 23, 26), (true, 3, 6, 0, 3)];
+
+    /// At Ctrl+F and Ctrl+B in a window of seven rows, too short for
+    /// the margin on both sides: the cursor is left on its middle row,
+    /// at an end of the lines too, where no margin holds it there.
+    const PAGED_OF_SEVEN: [Moved; 4] = [
+        (false, 0, 0, 5, 8),
+        (true, 2, 5, 0, 3),
+        (false, 19, 22, 23, 27),
+        (true, 23, 29, 18, 21),
     ];
 
     /// At Ctrl+F, a page on, and Ctrl+B, a page back.
@@ -508,11 +563,21 @@ mod tests {
         (true, 20, 29, 12, 17),
     ];
 
-    /// What the same Neovim's window of ten rows does at a key that
-    /// moves it over the thirty lines: whether it's back, the first
-    /// row shown and the cursor's before, and the two after, the
-    /// first held to the newest screenful.
+    /// What the same Neovim's window does at a key that moves it over
+    /// the thirty lines: whether it's back, the first row shown and
+    /// the cursor's before, and the two after, the first held to the
+    /// newest screenful. The window is of ten rows where none is said.
     type Moved = (bool, i32, i32, i32, i32);
+
+    /// At Ctrl+D and Ctrl+U in a window of nine rows, where the two
+    /// margins meet on its middle row: at an end of the lines the
+    /// cursor goes on to the end alone.
+    const HALVED_OF_NINE: [Moved; 4] = [
+        (false, 20, 24, 21, 28),
+        (false, 21, 25, 21, 29),
+        (true, 0, 4, 0, 0),
+        (true, 21, 25, 17, 21),
+    ];
 
     /// At Ctrl+E, a line on, and Ctrl+Y, a line back.
     const SCROLLED: [Moved; 30] = [
@@ -602,26 +667,26 @@ mod tests {
         let mut screen = long(10);
         from(&mut screen, 0);
         let back = screen.grid().display_offset();
-        stand(&mut screen, 25);
-        screen.scroll_display(Scroll::Delta(-16));
-        assert_eq!(first_and_cursor(&screen), (16, 25), "the motion's own view");
+        stand(&mut screen, 17);
+        screen.scroll_display(Scroll::Delta(-8));
+        assert_eq!(first_and_cursor(&screen), (8, 17), "the motion's own view");
         bring_from(&mut screen, back);
-        assert_eq!(first_and_cursor(&screen), (20, 25), "as from row 0");
+        assert_eq!(first_and_cursor(&screen), (13, 17), "as from row 0");
         assert_eq!(screen.vi_mode_cursor.point.column, Column(3), "its column");
     }
 
     #[test]
     fn a_line_is_put_at_a_row_of_the_view_as_neovim_puts_it_and_the_cursor_stays() {
-        for (at, answers) in PUT {
+        for (rows, at, answers) in PUT {
             for (row, answer) in (0..).zip(answers) {
-                let mut screen = long(13);
+                let mut screen = long(rows);
                 from(&mut screen, (row - 6).clamp(0, 17));
                 stand(&mut screen, row);
                 put(&mut screen, at);
                 assert_eq!(
                     first_and_cursor(&screen),
                     (answer, row),
-                    "{at:?} on row {row}"
+                    "{at:?} on row {row} of {rows} rows"
                 );
                 assert_eq!(
                     screen.vi_mode_cursor.point.column,
@@ -634,18 +699,23 @@ mod tests {
         }
     }
 
-    /// Holds what a key does to a window of ten rows to each of
+    /// Holds what a key does to a window of so many rows to each of
     /// Neovim's answers for it.
-    fn moves_as(answers: &[Moved], what: &str, key: fn(&mut Term<VoidListener>, bool)) {
+    fn moves_as(
+        rows: usize,
+        answers: &[Moved],
+        what: &str,
+        key: fn(&mut Term<VoidListener>, bool),
+    ) {
         for &(back, first, row, shown, stood) in answers {
-            let mut screen = long(10);
+            let mut screen = long(rows);
             from(&mut screen, first);
             stand(&mut screen, row);
             key(&mut screen, back);
             assert_eq!(
                 first_and_cursor(&screen),
                 (shown, stood),
-                "{what} {} from {first} with the cursor on {row}",
+                "{what} {} from {first} of {rows} rows with the cursor on {row}",
                 if back { "back" } else { "on" }
             );
             assert_eq!(
@@ -658,18 +728,62 @@ mod tests {
 
     #[test]
     fn a_cursor_is_kept_from_the_edges_of_a_view_that_moved_as_neovim_keeps_it() {
-        moves_as(&SCROLLED, "a line", |screen, back| {
+        moves_as(10, &SCROLLED, "a line", |screen, back| {
             lines(screen, if back { 1 } else { -1 });
         });
     }
 
     #[test]
+    fn no_key_leaves_the_cursor_on_a_row_that_isn_t_shown_whatever_the_window_s_height() {
+        // Nothing but these rules keeps the cursor in a view moved on
+        // the grid, and a short window takes turns of them that no
+        // table here reaches: reading the cursor fails where one slips.
+        type Key = fn(&mut Term<VoidListener>);
+        let keys: [(&str, Key); 10] = [
+            ("zt", |screen| put(screen, Put::Top)),
+            ("zz", |screen| put(screen, Put::Middle)),
+            ("zb", |screen| put(screen, Put::Bottom)),
+            ("a line on", |screen| lines(screen, -1)),
+            ("a line back", |screen| lines(screen, 1)),
+            ("half a page on", |screen| half(screen, false)),
+            ("half a page back", |screen| half(screen, true)),
+            ("a page on", |screen| page(screen, false)),
+            ("a page back", |screen| page(screen, true)),
+            ("a jump", bring),
+        ];
+        for rows in 1..=12 {
+            let mut screen = long(rows);
+            let last = 30 - i32::try_from(rows).unwrap_or(i32::MAX);
+            for (first, row) in (0..=last).flat_map(|first| (0..30).map(move |row| (first, row))) {
+                // Only a jump finds the cursor on a row out of view.
+                let jumped = !(first..=first + 29 - last).contains(&row);
+                for (what, key) in keys {
+                    if jumped && what != "a jump" {
+                        continue;
+                    }
+                    from(&mut screen, first);
+                    stand(&mut screen, row);
+                    key(&mut screen);
+                    let (shows, _) = first_and_cursor(&screen);
+                    assert!(
+                        (0..=last).contains(&shows),
+                        "{what} in {rows} rows from {first} on {row} showed from {shows}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_page_is_turned_as_neovim_turns_one_and_the_cursor_goes_with_it() {
-        moves_as(&PAGED, "a page", page);
+        moves_as(10, &PAGED, "a page", page);
+        moves_as(7, &PAGED_OF_SEVEN, "a page", page);
     }
 
     #[test]
     fn half_a_page_is_turned_as_neovim_turns_it_and_the_cursor_goes_as_far() {
-        moves_as(&HALVED, "half a page", half);
+        moves_as(10, &HALVED, "half a page", half);
+        moves_as(9, &HALVED_OF_NINE, "half a page", half);
+        moves_as(7, &HALVED_OF_SEVEN, "half a page", half);
     }
 }
