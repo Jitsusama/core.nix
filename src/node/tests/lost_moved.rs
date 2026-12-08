@@ -1,7 +1,7 @@
 //! A lane that is no loss where a node might take it for one: an end
-//! noted of the hold that was asked, whatever its machine answers,
-//! and a lane that went on to stand on another machine, this one
-//! among them.
+//! noted of the hold that was asked, by whatever name its machine
+//! answers, and a lane that went on to stand on another machine,
+//! this one among them.
 
 use super::told_lost::{booked, ended_here, lane_on, looks_in, runs_here, started, told_lost};
 use super::*;
@@ -25,7 +25,7 @@ fn asked_by_the_person(dir: &Path, skiff: &mut Shared<Memory>) {
 // a pair no going matches as ended on purpose, and the lane truly
 // asked was told as lost ten minutes on.
 #[tokio::test]
-async fn the_end_noted_is_of_the_hold_asked_whatever_its_machine_answers() {
+async fn the_end_noted_is_of_the_hold_asked_by_whatever_name_its_machine_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     booked(dir.path(), "tern", "a1", &json!({}));
     booked(dir.path(), "osprey", "b1", &json!({}));
@@ -88,6 +88,12 @@ async fn an_end_answered_as_another_hold_is_noted_of_neither() {
     let asked = ends.lock().expect("the ends asked").clone();
     assert_eq!(asked.len(), 1, "one end is asked of tern: {asked:?}");
     assert_eq!(asked[0].0, "a1", "of the hold the person named");
+    let logged = crate::lines::said();
+    let both = "tern answered the end of a1 this node asked of it as an end of b1 on osprey";
+    assert!(
+        logged.iter().any(|line| line.contains(both)),
+        "the log says both holds, each as what it is: {logged:?}"
+    );
 
     // Both go, and nothing says either was ended on purpose.
     store.remove_presence("0a01", "tern").expect("let go");
@@ -172,10 +178,11 @@ async fn a_stub_or_an_older_word_elsewhere_is_no_move_on() {
     for gone in ["0s01", "0p01", "0n01"] {
         store.remove_presence(gone, "tern").expect("let go");
     }
-    // Kestrel's stub of the first, as a home node tells one, the
-    // machine it lives on named; and with a time after the going, as
-    // a node from before stubs said none could say, which makes it
-    // no more a machine's own word.
+    // Kestrel's stub of the first, the machine it lives on named,
+    // and with a time after the going: one no link keeps so, since a
+    // link takes a stub's time away, but a store left by a build
+    // from before links did may hold. The time makes it no more a
+    // machine's own word.
     let stub = json!({"session": "0s01", "addresses": ["LANE01"], "groups": [],
                       "state": "idle", "relayedFrom": "tern",
                       "at": jiff::Timestamp::now().to_string()});
@@ -193,13 +200,17 @@ async fn a_stub_or_an_older_word_elsewhere_is_no_move_on() {
     store.start_elsewhere("0p01", "heron", parked);
     looks_in(&skiff, 1);
     assert!(!keeps_a_move_on(dir.path()), "none is kept as a move on");
+    // Past the ten minutes a going settles in, each still standing.
+    looks_in(&skiff, 13);
+    assert!(!keeps_a_move_on(dir.path()), "nor once each has settled");
     assert_eq!(told_lost(&store).len(), 0, "each is held back as it stands");
 
     store.remove_presence("0s01", "kestrel").expect("let go");
     store.remove_presence("0p01", "heron").expect("let go");
     store.remove_presence("0n01", "gull").expect("let go");
-    looks_in(&skiff, 2);
     looks_in(&skiff, 14);
+    assert_eq!(told_lost(&store).len(), 0, "each is gone from then");
+    looks_in(&skiff, 26);
     let told = told_lost(&store);
     assert_eq!(told.len(), 1, "one finding: {told:?}");
     assert!(
@@ -239,7 +250,9 @@ async fn a_stub_as_a_link_keeps_it_holds_no_telling_back() {
 
 // A hand mutant of 8 December 2026 lived: nothing held that a lane
 // standing again on the machine it went from is no move on, though
-// its word there is written after it went.
+// its word there is written after it went. Our council 000131 asked
+// that it end by who is told, not by what the file holds alone: gone
+// from there again, it is told once.
 #[tokio::test]
 async fn a_lane_back_on_the_machine_it_went_from_is_no_move_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -252,6 +265,14 @@ async fn a_lane_back_on_the_machine_it_went_from_is_no_move_on() {
     lane_on(&store, ("0r01", "LANE01"), ("tern", "r1"), 0);
     looks_in(&skiff, 1);
     assert!(!keeps_a_move_on(dir.path()), "it went nowhere else");
+
+    store.remove_presence("0r01", "tern").expect("let go");
+    looks_in(&skiff, 2);
+    looks_in(&skiff, 14);
+    looks_in(&skiff, 15);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its going again is told once: {told:?}");
+    assert!(told[0].contains("on tern, held r1,"), "of tern: {told:?}");
 }
 
 // Our council 000129 asked who is told of a lane that moved to this

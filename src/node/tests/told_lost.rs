@@ -294,9 +294,13 @@ async fn a_node_started_since_names_a_lane_by_the_process_its_holder_kept() {
     skiff.tell_idle();
     let told = told_lost(&store);
     assert_eq!(told.len(), 2, "its starter is told of it too: {told:?}");
+    // Whichever of the two the store lists second: it lists them by
+    // id, which begins with the millisecond each was sent in, so two
+    // sent in one stand in the order of what follows it.
     assert!(
-        told[1].contains("a lane on skiff, held p3,")
-            && told[1].contains("its session isn't known here"),
+        told.iter()
+            .any(|one| one.contains("a lane on skiff, held p3,")
+                && one.contains("its session isn't known here")),
         "by its hold alone: {told:?}"
     );
 }
