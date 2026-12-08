@@ -2218,33 +2218,62 @@ def test_keys_typed_as_it_opens_land_and_are_found(shell: Shell) -> None:
     assert opening.get("filledBy") in FILLERS, f"none of {sorted(FILLERS)} filled it in: {opening}"
 
 
-def test_a_word_typed_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Shell) -> None:
-    """A word typed while a kept opening's sources still wait has each follow its open first.
+def wanted_as_sources_wake(
+    shell: Shell, want: Callable[[], None], wanted: Callable[[Json], bool]
+) -> None:
+    """Want rows at once in a kept opening whose sources still wait, each following first.
 
     A source waiting its turn to wake follows the launcher's open as it wakes, not in the turn
-    the launcher opened in (Provider.qml's followsOpen), and a word typed wants every source's
-    rows at once. Each source charges its slice the whole budget (wakeEachAlone), so most still
-    wait as the word lands: each follows before its rows are wanted, and the word is found.
+    the launcher opened in (Provider.qml's followsOpen). Each source charges its slice the whole
+    budget (wakeEachAlone), so most still wait as rows are wanted; tried a few times, as an
+    opening whose sources had all woken by then shows nothing. No source's rows may be wanted
+    before it follows, which it warns of, in any of them.
     """
     shell.as_account(shell.ipc("wakeEachAlone", "true"))
     try:
-        shell.launcher_until(lambda shown: shown.get("kept"))
-        since = shell.mark()
-        shell.as_account(shell.ipc("toggle"))
-        shell.launcher_until(lambda shown: shown["keys"])
-        shell.send_chars("agents")
-        shell.launcher_until(
-            lambda shown: (
-                shown["typed"] == "agents" and (shown["selected"] or {}).get("name") == "Agents"
+        for _ in range(WAKES_HELD):
+            shell.launcher_until(lambda shown: shown.get("kept"))
+            since = shell.mark()
+            shell.as_account(shell.ipc("toggle"))
+            shell.launcher_until(lambda shown: shown["keys"])
+            want()
+            shell.launcher_until(wanted)
+            said = shell.log.read_bytes()[since:]
+            assert WANTED_UNFOLLOWED not in said, (
+                "a source's rows were wanted before it followed the launcher's open:"
+                f" {said.decode(errors='replace').splitlines()[-40:]}"
             )
-        )
+            shell.close_launcher()
+            if FOLLOWED_EARLY in said:
+                return
     finally:
         shell.as_account(shell.ipc("wakeEachAlone", "false"))
-    said = shell.log.read_bytes()[since:]
-    assert FOLLOWED_EARLY in said, "no source still waited to wake as the word was typed"
-    assert WANTED_UNFOLLOWED not in said, (
-        "a source's rows were wanted before it followed the launcher's open:"
-        f" {said.decode(errors='replace').splitlines()[-40:]}"
+    pytest.fail(f"no source still waited to wake in any of {WAKES_HELD} openings")
+
+
+def test_a_word_typed_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Shell) -> None:
+    """A word typed while a kept opening's sources still wait has each follow its open first.
+
+    A word typed wants every source's rows at once, so each still waiting follows before its
+    rows are wanted, and the word is found.
+    """
+    wanted_as_sources_wake(
+        shell,
+        lambda: shell.send_chars("agents"),
+        lambda shown: (
+            shown["typed"] == "agents" and (shown["selected"] or {}).get("name") == "Agents"
+        ),
+    )
+
+
+def test_return_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Shell) -> None:
+    """Return at home while a kept opening's sources still wait has each follow its open first.
+
+    The step into a row's place asks its source what it holds as the step is held, so a source
+    still waiting follows before then (Y2YBTS's read of the change, 2026-12-08).
+    """
+    wanted_as_sources_wake(
+        shell, lambda: shell.send_key("ret"), lambda shown: len(shown["path"]) > 0
     )
 
 

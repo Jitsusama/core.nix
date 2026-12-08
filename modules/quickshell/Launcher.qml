@@ -14122,6 +14122,10 @@ Scope {
             say([]);
         }
         opening = false;
+        // Nor does a source told to follow as it wakes wait into the next:
+        // no opening wakes it, so it follows again here, working nothing
+        // out while the launcher is shut (Provider.qml's followsOpen).
+        followRest();
         // Nor does a look link it was opened for wait into the next, nor
         // its word, which waited for this opening.
         lookLetGo();

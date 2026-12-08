@@ -17,5 +17,6 @@
   and on the tags' way back before a share began, each of Ctrl+I, Space Tab and Ctrl+T during
   the share stays where it is, the key forgetting that place and saying so; and a word typed
   while a kept opening's sources still wait to wake has each follow the launcher's open
-  before its rows are wanted, and is found
+  before its rows are wanted, and is found, as Return at home then has each follow before
+  the step into its row's place is held
 ''
