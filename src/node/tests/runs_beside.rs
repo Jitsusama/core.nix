@@ -538,14 +538,17 @@ fn given_this_accounts_group(folder: &Path) -> io::Result<()> {
 }
 
 /// Keeps `folder` open as `mode` says, given this account's own group
-/// first where the mode hands its group down, and proves the kernel
-/// kept it whole: an account outside a folder's group has the bit
-/// that hands the group down dropped with no word of it.
+/// first, and proves the kernel kept it whole: an account outside a
+/// folder's group has the bit that hands the group down dropped with
+/// no word of it. The group is given whatever the mode (our council
+/// 000158, 7 December 2026): a Mac gives a folder its parent's group,
+/// which this account may be outside of, and the node opens nothing
+/// to a group its account is outside of whatever the mode says, so a
+/// case asking that a mode shares nothing could pass there with the
+/// node's reading of the mode broken.
 fn keep(folder: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
-    if mode & 0o2000 != 0 {
-        given_this_accounts_group(folder).expect("given this account's group");
-    }
+    given_this_accounts_group(folder).expect("given this account's group");
     fs::set_permissions(folder, fs::Permissions::from_mode(mode)).expect("kept so");
     assert_eq!(open_to(folder), mode, "{} is kept so", folder.display());
 }
@@ -566,19 +569,22 @@ enum HandedDown {
 }
 
 /// What `asked`, the answer to asking `2770` of a folder, and `kept`,
-/// how the folder reads back, show ([`HandedDown`]).
-fn handed_down(asked: &io::Result<()>, kept: u32) -> HandedDown {
+/// how the folder reads back, show ([`HandedDown`]) on a Mac (`mac`)
+/// or on another system. Each answer is passed over only on the kind
+/// of system it was seen on: a refusal off a Mac, the bit dropped
+/// with no word on one.
+fn handed_down(asked: &io::Result<()>, kept: u32, mac: bool) -> HandedDown {
     match asked {
-        Err(why) if why.kind() == io::ErrorKind::PermissionDenied => {
+        Err(why) if !mac && why.kind() == io::ErrorKind::PermissionDenied => {
             HandedDown::NotHere(format!("the asking was refused: {why}"))
         }
         Err(why) => HandedDown::Unknown(format!("the asking failed: {why}")),
         Ok(()) if kept == 0o2770 => HandedDown::Kept,
-        Ok(()) if kept == 0o770 => {
+        Ok(()) if mac && kept == 0o770 => {
             HandedDown::NotHere(format!("it was kept {kept:04o} with no word"))
         }
         Ok(()) => HandedDown::Unknown(format!(
-            "it was kept {kept:04o}, neither as asked nor with that one bit dropped"
+            "it was kept {kept:04o}, neither as asked nor, on a Mac, with that one bit dropped"
         )),
     }
 }
@@ -591,7 +597,10 @@ fn handed_down(asked: &io::Result<()>, kept: u32) -> HandedDown {
 // keeps, never what it answers. Our council 000156 the same day: the
 // reading passed over every error and every other mode alike, so a
 // fault no system gives skipped four cases with no word; only the
-// two answers seen are passed over, and each way is held here.
+// two answers seen are passed over. Our council 000158 the same day:
+// each was passed over on the system it was not seen on as well, so
+// a Linux room that dropped the bit with no word, or a Mac that
+// refused, skipped the four the same; each is held to its system.
 #[test]
 fn a_folder_hands_its_group_down_only_where_it_reads_back_kept_whole() {
     let failing = |kind: io::ErrorKind| Err(io::Error::from(kind));
@@ -604,41 +613,33 @@ fn a_folder_hands_its_group_down_only_where_it_reads_back_kept_whole() {
         HandedDown::Unknown(why) => assert!(why.contains(words), "{why}"),
         other => panic!("{other:?} is failed on, saying {words}"),
     };
-    assert_eq!(handed_down(&Ok(()), 0o2770), HandedDown::Kept, "kept whole");
-    passed_over(handed_down(&Ok(()), 0o770), "kept 0770 with no word");
-    passed_over(handed_down(&refusal(), 0o700), "the asking was refused");
-    passed_over(handed_down(&refusal(), 0o2770), "the asking was refused");
-    failed_on(handed_down(&Ok(()), 0o2775), "kept 2775");
-    failed_on(handed_down(&Ok(()), 0o700), "kept 0700");
-    failed_on(handed_down(&Ok(()), 0o2750), "kept 2750");
-    let lost = handed_down(&failing(io::ErrorKind::NotFound), 0o700);
-    failed_on(lost, "the asking failed");
-    let lost = handed_down(&failing(io::ErrorKind::NotFound), 0o2770);
-    failed_on(lost, "the asking failed");
+    for mac in [false, true] {
+        let kept = handed_down(&Ok(()), 0o2770, mac);
+        assert_eq!(kept, HandedDown::Kept, "kept whole");
+        failed_on(handed_down(&Ok(()), 0o2775, mac), "kept 2775");
+        failed_on(handed_down(&Ok(()), 0o700, mac), "kept 0700");
+        failed_on(handed_down(&Ok(()), 0o2750, mac), "kept 2750");
+        let lost = handed_down(&failing(io::ErrorKind::NotFound), 0o700, mac);
+        failed_on(lost, "the asking failed");
+        let lost = handed_down(&failing(io::ErrorKind::NotFound), 0o2770, mac);
+        failed_on(lost, "the asking failed");
+    }
+    passed_over(handed_down(&Ok(()), 0o770, true), "kept 0770 with no word");
+    failed_on(handed_down(&Ok(()), 0o770, false), "kept 0770");
+    let refused = |kept: u32| handed_down(&refusal(), kept, false);
+    passed_over(refused(0o700), "the asking was refused");
+    passed_over(refused(0o2770), "the asking was refused");
+    failed_on(handed_down(&refusal(), 0o700, true), "the asking failed");
 }
 
-/// Whether a folder keeps the bit that hands its group down here,
-/// so a shared scratch can be stood to ask anything of. It is asked
-/// of a fresh folder given this account's own group, and answered by
-/// how that folder reads back ([`handed_down`]): a sandbox a Linux
-/// build runs its tests in refuses the asking outright, and a Mac's
-/// build took it and kept the folder without the bit, with no word.
-/// Either way no scratch reads as shared there, the node opens
-/// nothing to a group, and the case says so and asks nothing. Any
-/// other answer fails the case, as `keep` does on any later folder
-/// that loses the bit where this one kept it. Why the Mac's build
-/// lost it isn't known: the folder was this account's own group's,
-/// so reading it as an account outside the folder's group was wrong
-/// (main's 473rd), and the person's own account on the same Mac
-/// kept the bit, in another temporary folder and with groups come
-/// by another way.
-fn a_group_is_handed_down_here() -> bool {
-    use std::os::unix::fs::PermissionsExt;
+/// Whether a shared scratch can be stood, by what asking `2770` of
+/// the fresh folder `lay` `shown`: it can where the folder kept the
+/// bit, and can't, which is said, where it showed one of the answers
+/// seen. Any other answer fails the case, saying where the folder
+/// lay.
+fn a_shared_scratch_stands(shown: HandedDown, lay: &Path) -> bool {
     const ASKED: &str = "2770 was asked of a folder of this account's own group";
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let asked = given_this_accounts_group(dir.path())
-        .and_then(|()| fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o2770)));
-    match handed_down(&asked, open_to(dir.path())) {
+    match shown {
         HandedDown::Kept => true,
         HandedDown::NotHere(why) => {
             eprintln!(
@@ -647,8 +648,51 @@ fn a_group_is_handed_down_here() -> bool {
             );
             false
         }
-        HandedDown::Unknown(why) => panic!("{ASKED}, and {why}"),
+        HandedDown::Unknown(why) => panic!("{ASKED}, {}, and {why}", lay.display()),
     }
+}
+
+// Our council 000158: the decision was held by a case of its own and
+// what the probe does with it by none, so a probe gone back to
+// passing over an answer no system gave would have failed nothing.
+#[test]
+#[should_panic(expected = "/nowhere/lay, and it was kept 2750")]
+fn an_answer_no_system_was_seen_to_give_fails_the_case() {
+    let unknown = handed_down(&Ok(()), 0o2750, false);
+    a_shared_scratch_stands(unknown, Path::new("/nowhere/lay"));
+}
+
+#[test]
+fn a_shared_scratch_stands_only_where_a_folder_kept_the_bit() {
+    let lay = Path::new("/nowhere/lay");
+    assert!(a_shared_scratch_stands(HandedDown::Kept, lay));
+    let dropped = handed_down(&Ok(()), 0o770, true);
+    assert!(!a_shared_scratch_stands(dropped, lay), "passed over");
+}
+
+/// Whether a folder keeps the bit that hands its group down here,
+/// so a shared scratch can be stood to ask anything of. A fresh
+/// folder is given this account's own group, which every system
+/// seen takes and which fails the case where it isn't taken, and is
+/// then asked for `2770`; the answer is how that folder reads back
+/// ([`handed_down`]): a sandbox a Linux build runs its tests in
+/// refuses the asking outright, and a Mac's build took it and kept
+/// the folder without the bit, with no word. Either way no scratch
+/// reads as shared there, the node opens nothing to a group, and
+/// the case says so and asks nothing. Any other answer fails the
+/// case, as `keep` does on any later folder that loses the bit
+/// where this one kept it. Why the Mac's build lost it isn't known:
+/// the folder was this account's own group's, so reading it as an
+/// account outside the folder's group was wrong (main's 473rd), and
+/// the person's own account on the same Mac kept the bit, in
+/// another temporary folder and with groups come by another way.
+fn a_group_is_handed_down_here() -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    given_this_accounts_group(dir.path()).expect("its owner gives it the owner's own group");
+    let asked = fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o2770));
+    let shown = handed_down(&asked, open_to(dir.path()), cfg!(target_os = "macos"));
+    a_shared_scratch_stands(shown, dir.path())
 }
 
 /// A quests' scratch under `dir` kept open as `mode` says.
