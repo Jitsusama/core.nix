@@ -10152,17 +10152,22 @@ over the network it left says nothing of the one it is on now: the
 way is dialled two seconds after its last dial failed, or the moment
 the move is seen where that is later, and a move seen while that dial
 still hung counts. A move to no address ends no wait. A move
-hurries one way three times in ten minutes and no more, so an
-address that flaps on has a way dialled little oftener than its
-waits alone would: the node's error output says when a way has spent
-its three, as `the link over W was dialled early 3 times in 600s as
+hurries one way three times in ten minutes and no more, so under an
+address that flaps on a way that came up before is dialled eighteen
+times in ten minutes where its waits alone make ten: the node's
+error output says when a way has spent its three, once in ten
+minutes, as `the link over W was dialled early 3 times in 600s as
 this machine's own addresses moved, and is dialled early at no move
-more until one of those is that long past`. A move seen in the two
-seconds after a link dropped shortens nothing and spends none. A way
-to a machine no link came up to since the node started is dialled
-once at such a move and keeps the wait it had, where any other
-starts its waits over: so a machine that is gone is dialled at most
-four times in ten minutes however the address flaps. The
+more until one of those is that long past`. A move seen in a wait of
+two seconds, as the one after a link that stood over a minute is,
+shortens nothing and spends none. A way whose every dial since the
+node started closed or said nothing before its hello is dialled once
+at a move that hurries it, and then waits what it had, or a minute
+where that is longer, doubling again from there, where any other
+starts its waits over: so a node started off the network dials its
+machines again a minute, three and seven after its network comes,
+and under such a flap a machine that is gone, its waits grown to ten
+minutes, is dialled about six times in ten minutes. The
 node's error output says which program's start waited and whether the
 link came back, and when `"PlaceToStart"` answered a machine its
 placement kept as missed. A machine out of reach longer is judged at
