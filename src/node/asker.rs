@@ -1677,8 +1677,15 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 /// What `tool` wrote to its output, where it ended well inside
 /// [`PATIENCE`]; none where it couldn't be started, ended badly, or
 /// was still running or still writing when that time was up, in
-/// which case it is killed and waited for, so none is left running.
+/// which case it is killed and waited for, so the tool itself is not
+/// left running. What it started may be, and while that holds the
+/// tool's output open it keeps the thread that reads it and nothing
+/// more. The wait after the kill has no bound of its own, so a tool
+/// the kernel can't end still holds whoever asked; and what a tool
+/// writes inside its time is read whole, whatever its size.
 /// It is given no input, and what it says of its errors goes nowhere.
+/// A `ps` so cut off tells nothing of any process, and of what reads
+/// that, one takes doubt as leave: [`may_say`], which see.
 fn ran(mut tool: Command) -> Option<Vec<u8>> {
     use std::io::Read as _;
     let asked = Instant::now();
@@ -1735,13 +1742,15 @@ fn ran(mut tool: Command) -> Option<Vec<u8>> {
 /// no other process of the account stands in for one that isn't
 /// running. A start is told to the second, so a later process given
 /// the same id within it reads as the first. What reads a session's
-/// fence stays refused here ([`shown_fence`], [`shown_fences`],
-/// [`Spawners::register`]), so a carry ordered on a Mac is refused
-/// where its fence is asked for. Every other ask this proof backs is
+/// fence stays refused here ([`shown_fence`], [`shown_fences`]), as
+/// does a host's word for a spawner ([`Spawners::register`]), so a
+/// carry ordered on a Mac is refused where its fence is asked for.
+/// Every other ask this proof backs is
 /// open there to whatever passes as a session not standing: a
 /// reopening that leaves its fence behind for a looser machine and
 /// a fork, a run told its session and its quest's scratch, a hold's
-/// end, an orchestration, and a make's asker, as the person where
+/// end, an orchestration, the reading of what that session's cell
+/// sensed, and a make's asker, as the person where
 /// that session's address holds the person's grant. No fence stands
 /// between a Mac's processes and the person's login today, so
 /// refusing these would stop the person's own sessions and no
@@ -2241,7 +2250,15 @@ enum Told {
 /// agent, or from an asker the kernel names no process for, saying why,
 /// and anything else goes. An asker whose process can't be read is taken
 /// at its word here, but not seen, so what it says as the person crosses
-/// no link.
+/// no link. On a Mac that is so of any asker its `ps` tells nothing
+/// of: one it doesn't list, and every asker while `ps` is missing,
+/// ends badly or is cut off at its time (`ran`), which a loaded
+/// machine can bring on and a process of the account can at will. So
+/// there an agent's say marked as the person's can reach a session
+/// of that machine. It stands as a habit of a Mac's, not a fence:
+/// refusing it would refuse the person's own words while `ps` is
+/// slow, and stop no agent, since one left behind by its pi already
+/// reads there as the person (`Processes::tell`).
 pub fn may_say(asker: Option<i32>, processes: &Processes, said: &Value) -> Result<bool, String> {
     if !claims_the_person(said) {
         return Ok(false);

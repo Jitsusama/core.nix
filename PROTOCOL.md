@@ -7492,8 +7492,9 @@ session says of itself:
   itself `pi`, writes a presence for a session not standing and holds
   a log of that name open is taken as that session, in every ask this
   proof backs: a reopening that leaves its fence behind, a fork, a
-  hold's end, an orchestration, a run's session and a make's asker,
-  the person's grant to that address included. What reads a session's
+  hold's end, an orchestration, a run's session, the reading of what
+  that session's cell sensed, and a make's asker, the person's grant
+  to that address included. What reads a session's
   fence is refused on a Mac still, so a carry ordered there is
   refused where its session's fence is asked for.
 - Who orchestrates is the node's own record, `orchestrations.json` in
@@ -12007,8 +12008,15 @@ told and is the person's, the node says so to a link carrying the steer
 to another machine; where it can't be read, the steer goes here but
 crosses no link, since the far end refuses what claims the person
 without that word, so it refuses all such steers from a node too old to
-say it. A steer from anyone else, such as the node's own
-`machine`, goes as before. This keeps an agent from speaking as the
+say it. On a Mac that is so of every asker while `ps` is missing,
+ends badly or runs past the five seconds it is waited on, which a
+loaded machine can bring on and a process of the account can at will,
+so there an agent's steer marked as the person's can reach a session
+of that machine. It is kept as a habit there and not refused: a
+refusal would cost the person their own words while `ps` is slow and
+stop no agent, since a process an agent leaves behind already reads
+as the person's on a Mac. A steer from anyone else, such as the node's
+own `machine`, goes as before. This keeps an agent from speaking as the
 person by habit or mistake, not one set on it, since a process of the
 person's account can move itself into any unit of theirs, leave pi's
 line by forking twice, or write an inbox itself.
