@@ -49512,6 +49512,140 @@ mod tests {
         );
     }
 
+    // The council on #1624 (000008: F1, F6, F10, F18), 7 December
+    // 2026: what the machine that made this one told over a link
+    // its key let in was let go on the word of any end that said
+    // its name by no key: as that end's link opened, by a frame
+    // bearing the maker's mark, and by what it told in its place.
+    // A room beside is let arrive by those carries, so an end that
+    // dialled in by no key held every arrival back.
+    #[tokio::test(start_paused = true)]
+    async fn what_a_keyed_maker_told_stands_whatever_an_unkeyed_end_says_under_its_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let makers = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        let mut plain = makers.clone();
+        plain.as_object_mut().expect("a line").remove("maker");
+        let mut another = plain.clone();
+        another["from"] = json!("wren");
+        // Kestrel, which made skiff, dials in by its pinned key.
+        let (_kestrels_reading, mut kestrel, _) =
+            says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+        let carries = vec![plain.clone()];
+        says(&mut kestrel, &[Frame::Carries { carries }]).await;
+        let kept = vec![makers.clone()];
+        until(&skiff, |store| {
+            store.told_carries().get("kestrel") == Some(&kept)
+        })
+        .await;
+        // Then an end says kestrel's name by no such key, and tells
+        // nothing, a carry under the maker's mark, another carry in
+        // its place and that it has none.
+        let legs = [
+            ("gull", None),
+            ("heron", Some(vec![makers])),
+            ("merlin", Some(vec![another])),
+            ("pipit", Some(Vec::new())),
+        ];
+        for (living, told) in legs {
+            let unkeyed = ("kestrel", living);
+            let (_reading, mut far, _) =
+                says_it_made_skiff_let_in(&skiff, dir.path(), unkeyed, false).await;
+            let mut frames: Vec<Frame> = (told.clone().into_iter())
+                .map(|carries| Frame::Carries { carries })
+                .collect();
+            frames.push(present(living));
+            says(&mut far, &frames).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == living)
+            })
+            .await;
+            assert_eq!(
+                skiff.told_carries().get("kestrel"),
+                Some(&kept),
+                "told {told:?}: what kestrel told by its key stands"
+            );
+        }
+    }
+
+    // HBZALA's row of an end no key proved, and the same council
+    // (F4, F11, F12, F15): such an end that said the word was
+    // answered by the record. The log, which is its dialler's, said
+    // one thing where the record named it, another where it named
+    // none and a third where it named another machine, so an end
+    // that tried names read which the record held; and where the
+    // record named it or none, the link shared with it from its
+    // opening as with the machine that made this one. It is
+    // answered alike whatever the record holds: its word is unsaid.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_no_key_proved_is_answered_alike_whatever_the_record_holds() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut answers = Vec::new();
+        for leg in ["none", "named", "another", "marked", "unread", "empty"] {
+            let kept = dir.path().join(leg);
+            let state = places_in(&kept).state;
+            std::fs::create_dir_all(&state).expect("its state");
+            let record = state.join("made-by");
+            match leg {
+                "named" => std::fs::write(&record, "kestrel").expect("it is named"),
+                "another" => std::fs::write(&record, "heron").expect("another is named"),
+                "marked" => {
+                    std::fs::write(state.join("said-made-by"), "").expect("its mark laid");
+                    std::fs::write(&record, "kestrel").expect("named on a first word");
+                }
+                "unread" => std::fs::create_dir(&record).expect("no record to read"),
+                "empty" => std::fs::write(&record, "").expect("a record of nothing"),
+                _ => {}
+            }
+            let skiff = Memory::default();
+            let before = crate::lines::said().len();
+            let (_reading, mut far, _) =
+                says_it_made_skiff_let_in(&skiff, &kept, ("kestrel", "walgit"), false).await;
+            says(&mut far, &[present("walgit")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "walgit")
+            })
+            .await;
+            let here = kept.to_string_lossy().into_owned();
+            let said: Vec<String> = crate::lines::said()[before..]
+                .iter()
+                .map(|line| line.replace(&here, "HERE"))
+                .collect();
+            assert_eq!(
+                std::fs::read(&record).ok(),
+                match leg {
+                    "named" | "marked" => Some(b"kestrel".to_vec()),
+                    "another" => Some(b"heron".to_vec()),
+                    "empty" => Some(Vec::new()),
+                    _ => None,
+                },
+                "{leg}: and the record is as it was"
+            );
+            answers.push((leg, said));
+        }
+        let (_, first) = &answers[0];
+        for (leg, said) in &answers {
+            assert_eq!(
+                said, first,
+                "{leg}: the log reads as where no record is kept"
+            );
+        }
+        let unkeyed = "kestrel says its way in releases this machine, over a link no key \
+                       pinned to its name let in";
+        assert_eq!(
+            first
+                .iter()
+                .filter(|line| line.starts_with(unkeyed))
+                .count(),
+            1,
+            "the log says once that its word is unsaid, and why: {first:?}"
+        );
+        assert!(
+            !first.iter().any(|line| line.contains("record")),
+            "and nothing of a record: {first:?}"
+        );
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_machine_keeps_the_carries_to_it_that_its_maker_tells_as_its_makers() {
         let dir = tempfile::tempdir().expect("a temporary folder");
