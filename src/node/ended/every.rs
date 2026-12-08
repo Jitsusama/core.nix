@@ -90,6 +90,20 @@ pub fn by(at: jiff::Timestamp, within: jiff::SignedDuration) -> jiff::Timestamp 
     at.checked_add(within).unwrap_or(jiff::Timestamp::MAX)
 }
 
+/// The rules a node judges an end by, each by its word, as an end
+/// keeps them once noted and the answer to how a session stands
+/// says them ([`crate::wire::Stands::Ended`]). Where sessions run
+/// as another account than the node: `seat`, a hold's end is the
+/// end only of the session that hold is for, never of one a held
+/// program said or named; and `spoke`, it is no word of that
+/// session later than the session itself last said anything there.
+pub const SEATED: [&str; 2] = ["seat", "spoke"];
+
+/// Where sessions run as the node's own account, so a presence is
+/// that account's own word: `own`, a hold's end is the end of the
+/// session last seen running in it.
+pub const OWN: [&str; 1] = ["own"];
+
 /// Why a session counts as ended, as the record beside this one says.
 pub const ENDED: &str = "ended";
 pub const PARKED_UNWAKEABLE: &str = "parked-unwakeable";
@@ -104,6 +118,11 @@ pub struct Gone {
     /// the hold it ran in ended, where the node keeps no presence of
     /// it.
     pub at: String,
+    /// What it last said in its seat, as this node last read its
+    /// presence there, where a hold's end is what says it went: a
+    /// hold may outlive the session it was for, and its end is no
+    /// word of that session.
+    pub spoke: Option<jiff::Timestamp>,
     /// Why it counts ([`ENDED`], [`PARKED_UNWAKEABLE`]).
     pub why: &'static str,
 }
@@ -113,6 +132,14 @@ impl Gone {
     fn said(&self) -> Option<jiff::Timestamp> {
         self.at.parse().ok()
     }
+
+    /// The latest it could have said anything here: when it last
+    /// said anything, and no later than it spoke in its seat where
+    /// that is kept of it.
+    fn last(&self) -> Option<jiff::Timestamp> {
+        let said = self.said()?;
+        Some(self.spoke.map_or(said, |spoke| spoke.min(said)))
+    }
 }
 
 /// How the record keeps one session, as it is asked of it
@@ -120,8 +147,9 @@ impl Gone {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Stood {
     /// Ended, and told as [`Ends::ended`] tells it, first seen so
-    /// then.
-    Ended(jiff::Timestamp),
+    /// then, with the rules it was noted by ([`SEATED`], [`OWN`]):
+    /// none where a node older than they are noted it.
+    Ended(jiff::Timestamp, Vec<String>),
     /// Left for another machine: the one that started it, only where
     /// its start there was marked.
     Left(Option<String>),
@@ -184,6 +212,11 @@ struct Line {
     to: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     refused: Option<jiff::Timestamp>,
+    /// The rules the node that noted an end judged it by, as it
+    /// noted it; none of one that left, nor of an end a node older
+    /// than they are wrote.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    by: Vec<String>,
 }
 
 impl Line {
@@ -205,7 +238,7 @@ impl Line {
     /// Whether what `one` last said here is later than a session that
     /// left could have said by `until`.
     fn said_since(one: &Gone, until: jiff::Timestamp) -> bool {
-        one.said().is_some_and(|at| at > until)
+        one.last().is_some_and(|at| at > until)
     }
 }
 
@@ -385,7 +418,7 @@ impl Ends {
         gone: &[Gone],
         away: &HashMap<String, jiff::Timestamp>,
         left: &dyn Fn(&Gone, Option<jiff::Timestamp>) -> Leaving,
-        now: jiff::Timestamp,
+        (now, rules): (jiff::Timestamp, &[&str]),
     ) -> io::Result<bool> {
         let gone: Vec<&Gone> = (gone.iter())
             .filter(|one| !stand.contains(&one.session))
@@ -411,7 +444,8 @@ impl Ends {
                     && (now.duration_since(line.since) <= KEPT_FOR || seen_gone(session))
             });
             for (one, seen) in gone.iter().zip(seen) {
-                let line = Self::judged(one, seen, kept.lines.get(&one.session), (began, now));
+                let was = kept.lines.get(&one.session);
+                let line = Self::judged(one, seen, was, (began, now), rules);
                 match line {
                     Some(line) => kept.lines.insert(one.session.clone(), line),
                     None => kept.lines.remove(&one.session),
@@ -422,6 +456,7 @@ impl Ends {
                     && line.why.take().is_some()
                 {
                     line.until = Some(*until);
+                    line.by.clear();
                 }
             }
             kept.looked = true;
@@ -436,11 +471,14 @@ impl Ends {
     /// The line to keep of `one`, seen gone at `now` with `seen` of
     /// its leaving and `kept` of it before, or none where nothing is
     /// known of it: it last said anything before the record `began`.
+    /// An end noted now is judged by this node's `rules`, which it
+    /// keeps; one kept as it was keeps what it was noted by.
     fn judged(
         one: &Gone,
         seen: Leaving,
         kept: Option<&Line>,
         (began, now): (jiff::Timestamp, jiff::Timestamp),
+        rules: &[&str],
     ) -> Option<Line> {
         let Leaving { left, refused } = seen;
         let went = left.filter(|left| !Line::said_since(one, left.until));
@@ -463,6 +501,7 @@ impl Ends {
                 left: None,
                 to: went.to.or_else(|| kept.and_then(|line| line.to.clone())),
                 refused,
+                by: Vec::new(),
             });
         }
         // It left, and nothing says so any more: it went on all the
@@ -494,6 +533,7 @@ impl Ends {
             left: None,
             to: None,
             refused,
+            by: rules.iter().map(|rule| (*rule).to_owned()).collect(),
         })
     }
 
@@ -569,7 +609,7 @@ impl Ends {
         line.why.as_ref()?;
         let told =
             self.tells(&kept) && line.settled(now, settled_after) && still(&line.session, &line.at);
-        told.then_some(Stood::Ended(line.since))
+        told.then(|| Stood::Ended(line.since, line.by.clone()))
     }
 
     /// Writes all it keeps to its file, where it names one and what

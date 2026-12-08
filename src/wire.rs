@@ -46,6 +46,14 @@ pub enum Stands {
     Ended {
         /// When this node first saw it ended.
         since: String,
+        /// The rules the node that noted that end judged it by,
+        /// each by its word, as its record keeps them: `seat` and
+        /// `spoke` where sessions run as another account than the
+        /// node, `own` where they run as its own. None of an end a
+        /// node older than they are noted. Whoever purges on an end
+        /// takes one that lacks a word it needs as no end.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        by: Vec<String>,
     },
     /// Nothing this node knows says which: no session of its own by
     /// that id, one that left with no word that it started elsewhere,
@@ -69,11 +77,21 @@ impl std::fmt::Display for Stands {
             Self::Carried { to } => {
                 write!(f, "was carried to {}, which started it", to.escape_debug())
             }
-            Self::Ended { since } => write!(
-                f,
-                "ended here for good, as this node has seen since {}",
-                since.escape_debug()
-            ),
+            Self::Ended { since, by } => {
+                write!(
+                    f,
+                    "ended here for good, as this node has seen since {}",
+                    since.escape_debug()
+                )?;
+                if by.is_empty() {
+                    return f.write_str(", noted by a node that says no rule it judged by");
+                }
+                let rules: Vec<String> = by
+                    .iter()
+                    .map(|rule| rule.escape_debug().to_string())
+                    .collect();
+                write!(f, ", judged by {}", rules.join(", "))
+            }
             Self::Unknown => {
                 f.write_str("isn't known to have ended: nothing here says how it stands")
             }

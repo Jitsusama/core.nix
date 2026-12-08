@@ -94,9 +94,10 @@ impl<S: Store> Shared<S> {
                 // answer back: a park is woken through a presence
                 // here that says so, which was asked above, and a
                 // marker outlives the boot its holder ran in.
-                Some(Stood::Ended(_)) if parked.is_none() => Stands::Unknown,
-                Some(Stood::Ended(since)) => Stands::Ended {
+                Some(Stood::Ended(..)) if parked.is_none() => Stands::Unknown,
+                Some(Stood::Ended(since, by)) => Stands::Ended {
                     since: since.to_string(),
+                    by,
                 },
                 Some(Stood::Left(Some(to))) => Stands::Carried { to },
                 Some(Stood::Left(None)) | None => Stands::Unknown,
