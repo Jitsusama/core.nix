@@ -45,7 +45,8 @@
 //! till then. The brake's own is told by the quotas it gave the slice,
 //! kept rather than worked out again, which another count of processors
 //! would move; a quota equal to one of them can't be told from the
-//! brake's, and goes with it.
+//! brake's, and goes with it, a hand's own among them where it stood
+//! under the brake's and a set that failed gave it back.
 //! A quota that stood and is cleared mid-call is laid on again, since
 //! nothing says who cleared it, in the wait after a let-go that failed
 //! too: a hand lifts its own outside a call.
@@ -618,6 +619,78 @@ mod tests {
             quota_for(false, 4_000_000, late),
             2_000_000,
             "a failed brake that landed late was kept as somebody's, on for good"
+        );
+    }
+
+    // A set that lands, or a let-go, ends the brake's claim to what the
+    // sets that failed before it gave: 8 processors a failed set gave,
+    // read once a set at 4 has landed, are a hand's, and so are the 4
+    // of a failed set read as the next call begins.
+    #[test]
+    fn a_set_that_lands_or_a_let_go_ends_the_failed_sets_claim() {
+        let now = Instant::now();
+        let mut brake = let_go();
+        brake.stood(0, true, 8_000_000, Some("max 100000\n"));
+        brake.failed(0, true, now);
+        brake.stood(0, true, 4_000_000, Some("max 100000\n"));
+        brake.set(0, true);
+        let hands = brake.stood(0, false, 4_000_000, Some("800000 100000\n"));
+        assert_eq!(
+            hands,
+            Some(8_000_000),
+            "8 processors a failed set gave were the brake's still once a set landed"
+        );
+        let mut brake = let_go();
+        brake.stood(0, true, 4_000_000, Some("max 100000\n"));
+        brake.failed(0, true, now);
+        brake.stood(0, true, 2_000_000, Some("max 100000\n"));
+        brake.failed(0, true, now);
+        brake.stood(0, false, 2_000_000, Some("max 100000\n"));
+        brake.set(0, false);
+        let hands = brake.stood(0, true, 8_000_000, Some("400000 100000\n"));
+        assert_eq!(
+            hands,
+            Some(4_000_000),
+            "4 processors a failed set gave were the brake's still once it was let go"
+        );
+    }
+
+    // Let go, a slice holds nothing of the brake's: 4 processors read
+    // as the next call begins, what the last call's brake gave, are a
+    // hand's and kept.
+    #[test]
+    fn a_let_go_ends_the_brakes_claim_to_what_landed() {
+        let mut brake = let_go();
+        brake.stood(0, true, 4_000_000, Some("max 100000\n"));
+        brake.set(0, true);
+        brake.stood(0, false, 4_000_000, Some("400000 100000\n"));
+        brake.set(0, false);
+        let hands = brake.stood(0, true, 4_000_000, Some("400000 100000\n"));
+        assert_eq!(
+            hands,
+            Some(4_000_000),
+            "4 processors laid between calls were taken for the last call's brake"
+        );
+    }
+
+    // What stood under the brake's is what the brake gives, and a set of
+    // it that failed may land late. So a hand's 2 processors, lifted to
+    // 8 and laid again while a let-go waits, go with the brake's, as a
+    // quota equal to one it gave does: loosened to the hand's 8, rather
+    // than a late brake kept on with no call.
+    #[test]
+    fn a_hands_quota_a_failed_set_gave_back_goes_with_the_brakes() {
+        let now = Instant::now();
+        let mut brake = let_go();
+        brake.stood(0, true, 4_000_000, Some("200000 100000\n"));
+        brake.failed(0, true, now);
+        brake.stood(0, false, 4_000_000, Some("800000 100000\n"));
+        brake.failed(0, false, now);
+        let again = brake.stood(0, false, 4_000_000, Some("200000 100000\n"));
+        assert_eq!(
+            again,
+            Some(8_000_000),
+            "2 processors a failed set gave back weren't taken for the brake's"
         );
     }
 
