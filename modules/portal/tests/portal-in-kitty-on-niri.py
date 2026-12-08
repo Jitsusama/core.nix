@@ -21,8 +21,10 @@ by its deadline:
   does now, and then, no key pressed, what the node says it does next, which
   takes the portal watching that cell's session;
 - after Escape and - the finder names each thing it lists, and after j and
-  Return it lists the cell that needs Joel with what that cell asks him,
-  and `:q` and Return put the finder away;
+  Return it lists the cell that needs Joel with what that cell asks him;
+  after -, j and Return it lists the one cell the check says a window of
+  the realm's showed before the turn it last took, and no other; and `:q`
+  and Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
   box one part answers, and after Return, V and y the clipboard holds that
@@ -95,6 +97,15 @@ FINDER = "Cells"
 # that list the stand-in node's one cell that needs him asks this.
 NEEDING = "Needs you"
 ASKS = "Which room does it run in?"
+# What the list a level out says of its list of the cells that changed once
+# the choice is on it, and in that list what its title counts and the name
+# of the one cell a window showed before the turn it last took: the stand-in
+# node says the same turn of every cell, and the check says he saw that one
+# an hour before it.
+CHANGED = "the cells you were in that took a turn since"
+ONE = "1 of 1"
+SINCE = "Rooms Link to Rooms"
+SEEN = "ROOMS1 2026-12-08T09:00:00\n"
 # What the list a level out says of its list of quests once the choice is
 # on it, the id of the quest the cell that needs Joel works on, which that
 # quest's preview says, and the address of the one more cell that works on
@@ -304,7 +315,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "23-a-cell-chosen")
+    shot(pictures, "24-a-cell-chosen")
     desk.closed()
 
 
@@ -313,10 +324,10 @@ def through_the_outline(desk: Desk, pictures: Path) -> None:
     held, opens, shows = desk.held, desk.opens, desk.shows
     press("gO")
     held(lambda: shows(FOLDED), "g and O hadn't listed the cell's boxes as one fold")
-    shot(pictures, "15-g-capital-o")
+    shot(pictures, "16-g-capital-o")
     press(f"/{WITHIN_IT}")
     held(lambda: shows(NARROWED), "a word of a box hadn't found the one part that holds it")
-    shot(pictures, "16-slash-a-word")
+    shot(pictures, "17-slash-a-word")
     press("-k", "Return")
     held(lambda: not shows(FOLDED), "Return on a part hadn't put the outline away")
     held(lambda: opens(NORMAL), "the outline put away hadn't left Normal")
@@ -325,7 +336,7 @@ def through_the_outline(desk: Desk, pictures: Path) -> None:
     press("y")
     held(lambda: clipboard().strip() == WENT, f"the line gone to, {WENT!r}, wasn't yanked")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
-    shot(pictures, "17-return-capital-v-y")
+    shot(pictures, "18-return-capital-v-y")
 
 
 def from_part_to_part(desk: Desk, pictures: Path) -> None:
@@ -339,7 +350,7 @@ def from_part_to_part(desk: Desk, pictures: Path) -> None:
     press("V")
     held(lambda: opens(LINES), "V hadn't selected the line [ twice went to")
     press("]]")
-    shot(pictures, "18-brackets-back-capital-v-brackets-on")
+    shot(pictures, "19-brackets-back-capital-v-brackets-on")
     press("y")
     held(lambda: parted() == PARTED, f"the lines from part to part, {PARTED!r}, weren't yanked")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
@@ -365,17 +376,17 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
         lambda: at(len(rows()) // 2) or at((len(rows()) - 1) // 2),
         "99 and j hadn't brought a line far under the view midway",
     )
-    shot(pictures, "19-brackets-back-99-j")
+    shot(pictures, "20-brackets-back-99-j")
     press("zt")
     held(lambda: at(MARGIN), "z and t hadn't put the cursor's line first but for his margin")
-    shot(pictures, "20-z-t")
+    shot(pictures, "21-z-t")
     press("zz")
     held(lambda: at((len(rows()) - 1) // 2), "z twice hadn't put the cursor's line in the middle")
     press("zb")
     held(lambda: at(-1 - MARGIN), "z and b hadn't put the cursor's line last but for his margin")
     press("j")
     held(lambda: at(-2 - MARGIN), "j hadn't taken the view a line on to keep his margin under it")
-    shot(pictures, "21-z-z-z-b-j")
+    shot(pictures, "22-z-z-z-b-j")
     # A page on is two rows short of the view, the cursor his margin under
     # its first row: the hundredth line is a row more than that margin over
     # the last row, so the page begins the margin under it.
@@ -390,7 +401,7 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
         "Ctrl+F hadn't left the cursor his margin under the view's first row",
     )
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
-    shot(pictures, "22-ctrl-f-capital-v-y")
+    shot(pictures, "23-ctrl-f-capital-v-y")
 
 
 def out_and_in(desk: Desk, pictures: Path) -> None:
@@ -412,16 +423,25 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     shot(pictures, "9-j-return")
     press(*MINUS)
     press("j")
+    held(lambda: shows(CHANGED), "- and j hadn't come out and gone on to the list of what changed")
+    press("-k", "Return")
+    held(
+        lambda: shows(SINCE) and shows(ONE),
+        "Return hadn't gone in to the one cell he was in that took a turn since",
+    )
+    shot(pictures, "10-minus-j-return")
+    press(*MINUS)
+    press("j")
     held(lambda: shows(QUESTS), "- and j hadn't come out and gone on to the list of quests")
     press("-k", "Return")
     held(lambda: shows(QUEST), "Return hadn't gone in to the quests, the first the one needing him")
-    shot(pictures, "10-minus-j-return")
+    shot(pictures, "11-minus-j-return")
     press("-k", "Return")
     held(
         lambda: shows(WITHIN) and not shows(QUEST),
         "Return on a quest hadn't gone in to the cells that work on it",
     )
-    shot(pictures, "11-return")
+    shot(pictures, "12-return")
     to_the_receptors(desk, pictures)
     to_what_he_said(desk, pictures)
     press(":q")
@@ -439,10 +459,10 @@ def to_the_receptors(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(RECEPTORS), "- twice and j hadn't gone on to the list of receptors")
     press("-k", "Return")
     held(lambda: shows(BROUGHT), "Return hadn't gone in to the receptors")
-    shot(pictures, "12-minus-minus-j-return")
+    shot(pictures, "13-minus-minus-j-return")
     press("-k", "Return")
     held(lambda: shows(NOTHING), "Return on a receptor hadn't said it has nothing to open")
-    shot(pictures, "13-return")
+    shot(pictures, "14-return")
 
 
 def to_what_he_said(desk: Desk, pictures: Path) -> None:
@@ -453,7 +473,7 @@ def to_what_he_said(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(SAID), "- and j hadn't gone on to the list of what he said")
     press("-k", "Return")
     held(lambda: shows(SPOKEN), "Return hadn't gone in to what he said, the newest said whole")
-    shot(pictures, "14-minus-j-return")
+    shot(pictures, "15-minus-j-return")
 
 
 def back_in(desk: Desk, pictures: Path, left: str) -> None:
@@ -464,7 +484,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "24-bare-again")
+    shot(pictures, "25-bare-again")
     desk.closed()
 
 
@@ -514,6 +534,9 @@ def main() -> None:
     node, pictures, mark, command = sys.argv[1], Path(sys.argv[2]), sys.argv[3], sys.argv[4:]
     socket = Path(os.environ["XDG_RUNTIME_DIR"]) / "mycelium" / f"{REALM}.sock"
     socket.parent.mkdir()
+    seen = Path(os.environ["XDG_STATE_HOME"]) / "portal" / "seen" / REALM
+    seen.parent.mkdir(parents=True)
+    seen.write_text(SEEN)
     output = next(iter(json.loads(niri("--json", "outputs"))))
     niri("output", output, "scale", SCALE)
     serving = subprocess.Popen([sys.executable, node, str(socket), *command])

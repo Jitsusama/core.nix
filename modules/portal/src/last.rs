@@ -56,27 +56,15 @@ impl Last {
         Some(kept.trim().to_owned()).filter(|kept| !kept.is_empty())
     }
 
-    /// Keeps `address` as the cell he is in. It's written beside the
-    /// file and moved over it, so a window that reads it meanwhile
-    /// reads one address whole.
+    /// Keeps `address` as the cell he is in, written so that a window
+    /// that reads it meanwhile reads one address whole.
     pub fn keep(&mut self, address: &str) {
         if self.kept.as_deref() == Some(address) {
             return;
         }
         self.kept = Some(address.to_owned());
-        let Some(file) = &self.file else { return };
-        let beside = file.with_extension(std::process::id().to_string());
-        let written = file
-            .parent()
-            .map_or(Ok(()), fs::create_dir_all)
-            .and_then(|()| fs::write(&beside, format!("{address}\n")))
-            .and_then(|()| fs::rename(&beside, file));
-        if written.is_err() {
-            // Where he was is a kindness to the next window and nothing
-            // this one needs: a folder that can't be written costs him
-            // that alone, and the next bare portal opens as it would
-            // with nothing kept. What was begun beside it isn't left.
-            let _ = fs::remove_file(&beside);
+        if let Some(file) = &self.file {
+            write_whole(file, &format!("{address}\n"));
         }
     }
 
@@ -105,6 +93,27 @@ impl Last {
             // portal, which is what there was before anything forgot.
             let _ = fs::remove_file(file);
         }
+    }
+}
+
+/// Writes `words` as all a file of the portal's own holds, its folder
+/// made where there's none. They're written beside the file and moved
+/// over it, so a window that reads it meanwhile reads the old words
+/// or these, whole.
+pub(crate) fn write_whole(file: &Path, words: &str) {
+    let beside = file.with_extension(std::process::id().to_string());
+    let written = file
+        .parent()
+        .map_or(Ok(()), fs::create_dir_all)
+        .and_then(|()| fs::write(&beside, words))
+        .and_then(|()| fs::rename(&beside, file));
+    if written.is_err() {
+        // What the portal keeps of him is a kindness to the next
+        // window and nothing this one needs: a folder that can't be
+        // written costs him that alone, and the next window opens as
+        // it would with nothing kept. What was begun beside it isn't
+        // left.
+        let _ = fs::remove_file(&beside);
     }
 }
 

@@ -23,6 +23,7 @@
 //! - `outline`: the parts a cell's screen falls into, as Vim's `gO` lists.
 //! - `reach`: what the window asks the node of a cell while it's open.
 //! - `seek`: what Vim's search finds on a cell's screen, and lights.
+//! - `seen`: the turn he last saw of each cell, by which one has changed.
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
 //! - `theme`: the account's roles and marks.
 //! - `verbs`: the float that names the leader's verbs.
@@ -52,6 +53,7 @@ pub mod reach;
 mod read_back;
 pub mod receptors;
 pub mod seek;
+pub mod seen;
 pub mod select;
 pub mod talks;
 pub mod theme;
