@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 mod lists;
 
 pub(super) use lists::{Beside, kept, note_parted, part_shown, unlisted_at_stop};
-use lists::{shown_again, unkept, unlisted, unnoted};
+use lists::{note_shown, shown_again, unkept, unlisted, unnoted};
 
 use super::system::unanswered;
 use super::{
@@ -98,10 +98,10 @@ pub(super) fn hold(
     let unsure = names(paused, UNLISTED);
     let (mut unheld, mut whole) = (Vec::new(), Vec::new());
     let mut noted = paused.clone();
-    let mut reshown = false;
-    let (mut again, work) = match units::agents_work(plan, runs, kept) {
+    let found = units::agents_work(plan, runs, kept);
+    let reshown = note_shown(&mut noted, &found, kept.is_some(), at);
+    let (mut again, work) = match found {
         Ok(found) => {
-            reshown = note_parted(&mut noted, found.parted.as_ref(), kept.is_some(), at);
             let (again, new, told) = shown_again(found, &froze, beside.stands);
             if told.as_ref().is_none_or(|told| told.what != WORK_SHOWN) {
                 whole.push("work");

@@ -62,27 +62,52 @@ pub(in crate::pause) fn kept(
     parted(&records[index], at)
 }
 
-/// Notes in `noted`, a stop's record, how the running units were shown
-/// at `at`: that the one show got no answer, where they were shown as
-/// `parted` for that; and nothing of it, forgetting what it kept, where
-/// one show answered or systemd refused it. Where the look took the
-/// record's word, `kept`, the one show wasn't asked, and what the
-/// record says of it stands. Answers whether that changed the record.
+/// Notes in `noted`, a stop's record, how the one show of the running
+/// units went at `at`: that it got no answer, where it `failed` for
+/// that, whether or not any part was then shown; and nothing of it,
+/// forgetting what it kept, where it answered or systemd refused it.
+/// Where the look took the record's word, `kept`, the one show wasn't
+/// asked, and what the record says of it stands. Answers whether that
+/// changed the record.
 pub(in crate::pause) fn note_parted(
     noted: &mut Value,
-    parted: Option<&units::Parted>,
+    failed: Option<&str>,
     kept: bool,
     at: u64,
 ) -> bool {
-    match parted {
+    match failed {
         Some(_) if kept => false,
-        Some(parted) if unanswered(&parted.why) => {
-            noted[PARTED] = json!({"at": at, "why": parted.why});
+        Some(why) if unanswered(why) => {
+            noted[PARTED] = json!({"at": at, "why": why});
             true
         }
         _ => noted
             .as_object_mut()
             .is_some_and(|record| record.remove(PARTED).is_some()),
+    }
+}
+
+/// Notes in `noted` how the one show went at a look at `at` that
+/// `found` agents' work, or couldn't list it, as [`note_parted`] does.
+/// Where it couldn't, only a one show asked at this look that got no
+/// answer is noted, though no part was shown either, so the looks of
+/// the hour after wait on one part, and not on the one show too; any
+/// other failure says nothing of the one show, and what the record
+/// keeps stands.
+pub(super) fn note_shown(
+    noted: &mut Value,
+    found: &Result<units::Work, units::Unlisted>,
+    kept: bool,
+    at: u64,
+) -> bool {
+    match found {
+        Ok(work) => {
+            let failed = work.parted.as_ref().map(|parted| parted.why.as_str());
+            note_parted(noted, failed, kept, at)
+        }
+        Err(why) => why
+            .waited()
+            .is_some_and(|why| note_parted(noted, Some(why), false, at)),
     }
 }
 

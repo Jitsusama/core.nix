@@ -91,6 +91,9 @@ pub enum Unlisted {
     Names(String),
     /// systemd named what runs and would show none of it.
     Shown(String),
+    /// systemd named what runs and gave the one show of it all no
+    /// answer, asked just now: what is told, and what that show came to.
+    Waited(String, String),
 }
 
 impl Unlisted {
@@ -98,7 +101,7 @@ impl Unlisted {
     #[must_use]
     pub fn why(&self) -> &str {
         match self {
-            Self::Names(why) | Self::Shown(why) => why,
+            Self::Names(why) | Self::Shown(why) | Self::Waited(why, _) => why,
         }
     }
 
@@ -109,7 +112,17 @@ impl Unlisted {
     pub fn answered(&self) -> bool {
         match self {
             Self::Names(why) => !unanswered(why),
-            Self::Shown(_) => true,
+            Self::Shown(_) | Self::Waited(..) => true,
+        }
+    }
+
+    /// What the one show of them all came to, where this listing asked
+    /// it and it got no answer, so a stop's record can keep that.
+    #[must_use]
+    pub fn waited(&self) -> Option<&str> {
+        match self {
+            Self::Waited(_, why) => Some(why),
+            Self::Names(_) | Self::Shown(_) => None,
         }
     }
 }
@@ -191,8 +204,8 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs, kept: Option<&str>) -> Resu
     }
     let unlisted = |why: String| {
         if unanswered(&why) {
-            let why = format!("systemd named the running units, and showing them all got {why}");
-            return Unlisted::Shown(why);
+            let told = format!("systemd named the running units, and showing them all got {why}");
+            return Unlisted::Waited(told, why);
         }
         Unlisted::Shown(why)
     };

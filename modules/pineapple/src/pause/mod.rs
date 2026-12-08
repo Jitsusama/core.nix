@@ -226,7 +226,7 @@ pub fn stop(
     write_paused(state, id, &paused)?;
     let mut failed = Vec::new();
     let (timers, work, unlisted, parted) = listed(plan, runs, &mut failed);
-    standing::note_parted(&mut paused, parted.as_ref(), false, at);
+    standing::note_parted(&mut paused, parted.as_deref(), false, at);
     let machines = reach::others(plan, host, runs, &mut failed);
     paused["timers"] = json!(timers);
     paused["froze"] = json!(work);
@@ -471,18 +471,15 @@ pub fn tend(
 /// Agents' timers and work as a stop lists them, and which of the two
 /// it couldn't list whole, each told in `failed`. Those are kept in the
 /// stop's record, so the look that lists them doesn't say that what ran
-/// at the stop started since.
+/// at the stop started since. Last, why one show of the running units
+/// failed, where it did.
 fn listed(
     plan: &Plan,
     runs: &mut dyn Runs,
     failed: &mut Vec<String>,
-) -> (
-    Vec<String>,
-    Vec<String>,
-    Vec<&'static str>,
-    Option<units::Parted>,
-) {
-    let (mut unlisted, mut parted) = (Vec::new(), None);
+) -> (Vec<String>, Vec<String>, Vec<&'static str>, Option<String>) {
+    let mut unlisted = Vec::new();
+    let parted;
     let timers = units::active_timers(plan, runs).unwrap_or_else(|why| {
         failed.push(standing::unlisted_at_stop("timers", &why));
         unlisted.push("timers");
@@ -490,13 +487,14 @@ fn listed(
     });
     let work = match units::agents_work(plan, runs, None) {
         Ok(work) => {
-            parted.clone_from(&work.parted);
+            parted = work.parted.as_ref().map(|parted| parted.why.clone());
             let unshown = work.parted.and_then(|parted| parted.unshown);
             unlisted.extend(unshown.as_ref().map(|_| "work"));
             failed.extend(unshown.map(|left| standing::part_shown(&left, false, false)));
             work.shown.into_iter().map(|unit| unit.id).collect()
         }
         Err(why) => {
+            parted = why.waited().map(str::to_owned);
             failed.push(standing::unlisted_at_stop("work", why.why()));
             unlisted.push("work");
             Vec::new()
