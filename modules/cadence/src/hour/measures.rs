@@ -461,9 +461,10 @@ pub fn clean(text: &str) -> Vec<Measure> {
         .collect()
 }
 
-/// Said after a code-health measure it couldn't read this hour, before
-/// why: it judges nothing, and its ask stays open.
-pub const CLEAN_UNREAD: &str = ", unread this hour: ";
+/// Said after a code-health measure its last read couldn't read, before
+/// why: it judges nothing, and its ask stays open. The read is made once
+/// a day, so it isn't this hour's.
+pub const CLEAN_UNREAD: &str = ", unread at its last read: ";
 
 /// Code-health's owner since Y9XISP ended, as the machine's routes say.
 const HEALTH: &str = "CGFUHT";
@@ -476,19 +477,20 @@ pub const CLEAN_OLD: &str = "clean-zones-old";
 /// read is a read that stopped.
 pub const CLEAN_OLD_DAYS: f64 = 2.0;
 
-/// How old code-health's figures are at `now`, in days to a tenth, once
-/// its hour in `text` is more than a day old. Its read is started three
-/// times a day and a start a call stops ends unfailed
-/// (modules/code-health), so a day of calls, or its timer stopped by
-/// hand, leaves no unit failed and the card saying an old read's figures
-/// as this hour's. There's no line while the last read is within a day,
-/// nor where the hour can't be read or doesn't say when it was, as on a
-/// machine with no code-health.
+/// How old code-health's figures are at `now`, in days to a tenth, by
+/// its hour in `text`. Its read is started three times a day and a start
+/// a call stops ends unfailed (modules/code-health), so a day of calls,
+/// or its timer stopped by hand, leaves no unit failed and the card
+/// saying an old read's figures as this hour's. It's said each hour the
+/// read is dated, within its target too, so an ask filed on it closes
+/// once a read is made: with a line only past a day, nothing read back
+/// to close one. There's none where the hour can't be read or doesn't
+/// say when it was, as on a machine with no code-health.
 #[must_use]
 pub fn clean_age(text: &str, now: i64) -> Option<Measure> {
     let read: Value = serde_json::from_str(text).ok()?;
     let old = now - seconds(&read["at"])?;
-    (old > DAY).then(|| Measure {
+    Some(Measure {
         key: CLEAN_OLD.to_owned(),
         class: Class::Clean,
         says: "days since code-health last read the repositories".to_owned(),
@@ -496,6 +498,31 @@ pub fn clean_age(text: &str, now: i64) -> Option<Measure> {
         target: Some(CLEAN_OLD_DAYS),
         owner: HEALTH.to_owned(),
         behind: Vec::new(),
+    })
+}
+
+/// The key of the line counting the repositories code-health left out.
+pub const CLEAN_LEFT_OUT: &str = "clean-zones-left-out";
+
+/// How many repositories code-health's last read, in `text`, left out,
+/// each named: one it couldn't reach, as a checkout gone or a ref not
+/// fetched. None of its measures are in the hour, so no line of theirs
+/// says so, and each of the day's later starts reads every repository
+/// again for it (modules/code-health's due.rs), three reads a day while
+/// it stays out. There's no line where the hour can't be read or was
+/// written before a read named what it left out.
+#[must_use]
+pub fn clean_left_out(text: &str) -> Option<Measure> {
+    let read: Value = serde_json::from_str(text).ok()?;
+    let left_out = read["left_out"].as_array()?;
+    Some(Measure {
+        key: CLEAN_LEFT_OUT.to_owned(),
+        class: Class::Clean,
+        says: "repositories code-health's last read left out".to_owned(),
+        now: count(left_out.len()),
+        target: Some(0.0),
+        owner: HEALTH.to_owned(),
+        behind: strings(&read["left_out"]).map(str::to_owned).collect(),
     })
 }
 
@@ -1277,15 +1304,59 @@ mod tests {
         );
     }
 
+    /// An ask filed on the age closes once a read is made, which takes a
+    /// line read back within its target: with none, nothing closed it.
     #[test]
-    fn code_healths_figures_within_a_day_or_undated_have_no_age_line() {
-        for fresh in [0, 3600, DAY] {
+    fn code_healths_figures_within_a_day_read_back_within_their_target() {
+        for (fresh, days) in [(0, 0.0), (6 * 3600, 0.3), (DAY, 1.0)] {
+            let read = clean_age(&read_ago(fresh), NOW);
             assert_eq!(
-                clean_age(&read_ago(fresh), NOW).map(|m| m.now),
-                None,
-                "a read {fresh} s old was said old"
+                read.as_ref().map(|m| (m.now, m.past())),
+                Some((days, None)),
+                "a read {fresh} s old wasn't read back as {days} days, within two"
             );
         }
+    }
+
+    #[test]
+    fn the_repositories_code_health_left_out_are_counted_and_named() {
+        let hour = |left_out: Value| {
+            serde_json::json!({"at": "2026-12-08T10:40:03Z", "measures": [], "left_out": left_out})
+                .to_string()
+        };
+        let out = clean_left_out(&hour(serde_json::json!(["zone", "harness"])))
+            .expect("a line for a read that left two out");
+        assert_eq!(
+            (out.key.as_str(), out.owner.as_str(), out.now, out.target),
+            (CLEAN_LEFT_OUT, "CGFUHT", 2.0, Some(0.0)),
+            "two left out weren't counted against none, for code-health's keeper"
+        );
+        assert!(
+            out.past().is_some(),
+            "a repository left out wasn't past none"
+        );
+        assert_eq!(
+            out.behind,
+            ["zone", "harness"],
+            "those left out weren't named"
+        );
+        let whole = clean_left_out(&hour(serde_json::json!([]))).expect("a line for a whole read");
+        assert_eq!(
+            (whole.now, whole.past()),
+            (0.0, None),
+            "a read that reached them all wasn't read back at none"
+        );
+        for unsaid in ["", "{", r#"{"at":"2026-12-08T10:40:03Z","measures":[]}"#] {
+            assert_eq!(
+                clean_left_out(unsaid).map(|m| m.now),
+                None,
+                "an hour that names none left out was counted: {unsaid}"
+            );
+        }
+    }
+
+    #[test]
+    fn code_healths_figures_undated_have_no_age_line() {
         for undated in ["", "{", r#"{"measures":[]}"#, r#"{"at":"soon"}"#] {
             assert_eq!(
                 clean_age(undated, NOW).map(|m| m.now),
@@ -1329,8 +1400,8 @@ mod tests {
                 ),
                 (
                     "clean:core.nix:files-per-change",
-                    "files-per-change in core.nix, unread this hour: its week unread: git \
-                     said no",
+                    "files-per-change in core.nix, unread at its last read: its week unread: \
+                     git said no",
                     0.0,
                     None,
                     "KEEPER1"
