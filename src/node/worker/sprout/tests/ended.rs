@@ -167,7 +167,7 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     assert_eq!(
         asks_socket(&room, &end("7e7e7e7e")).await,
         json!({"Ok": {"Ended": {"machine": "tern", "held": "7e7e7e7e", "ending": "gently"}}}),
-        "the cell that sprouted it ends it, as tern answered"
+        "the cell that sprouted it ends it, answered of the room and hold it asked"
     );
     assert_eq!(
         ended_for(&ends),
@@ -190,7 +190,7 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     }
     assert_eq!(ended_for(&ends).len(), 1, "and tern is asked no more");
 
-    // What its room answers the end is the seat's answer, a refusal too.
+    // Why its room refuses the end is said as that room's own words.
     let wren = room
         .asks
         .ending_as("wren", "3e3e3e3e", Some("3e3e3e3e isn't held here"));
@@ -198,8 +198,9 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     sprouts(&room, asked).await.expect("it sprouts on wren");
     assert_eq!(
         asks_socket(&room, &end("3e3e3e3e")).await,
-        json!({"Err": "3e3e3e3e isn't held here"}),
-        "as wren refused it"
+        json!({"Err": "wren refused the end of 3e3e3e3e, in its own words: \
+                       3e3e3e3e isn't held here"}),
+        "as wren refused it, said as wren's"
     );
     assert_eq!(ended_for(&wren).len(), 1, "asked of wren once");
 
@@ -318,12 +319,19 @@ async fn an_end_a_room_answers_as_another_hold_is_noted_of_neither() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_rooms(dir.path());
     let says = ("osprey", "0a0a0a0a");
-    let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
+    let ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
     let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
     sprouts(&room, asked).await.expect("it sprouts on tern");
     answers_to(&room, "4UHC5Q");
     let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
-    assert!(ended.is_object(), "it is answered: {ended}");
+    // Our council 000145: that tern was asked, and of that hold, or
+    // a refusal before any ask would note neither as well.
+    assert_eq!(
+        ended_for(&ends),
+        vec![("7e7e7e7e".to_owned(), Asker::Starter("4UHC5Q".to_owned()))],
+        "tern is asked once to end the hold, for its starter"
+    );
+    assert!(ended["Err"].is_string(), "and the cell is refused: {ended}");
     assert!(
         !room.lost.end_relayed("tern", "7e7e7e7e"),
         "the lane asked is not noted as ended"
@@ -393,4 +401,42 @@ async fn a_cell_whose_room_answers_of_another_hold_is_refused_in_this_nodes_word
         !why.contains("0a0a0a0a") && !why.contains("osprey"),
         "nothing its room named reaches the cell: {why}"
     );
+}
+
+// Our council 000145, 8 December 2026: why a room refused an end
+// went back to the cell as that room wrote it, any length and any
+// character, as this node's own refusal. So a room that refused
+// where it might have answered still put its own words, another
+// hold's id among them, before a session as the node's. It is said
+// as that room's, after this node's words of the room and the hold
+// asked: each character a log line would escape as a space, and no
+// more of it than a refusal passed on holds.
+#[tokio::test]
+async fn why_a_room_refused_an_end_reaches_its_cell_as_that_rooms_plain_and_bounded() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    // A line of its own, a terminal's escape and a mark that turns
+    // the way a line reads, then far more than a refusal says.
+    let chosen = format!(
+        "0a0a0a0a ended\non osprey\u{1b}[2J so\u{202e}run{}",
+        "x".repeat(2000)
+    );
+    let _ends = room.asks.ending_as("tern", "7e7e7e7e", Some(&chosen));
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    answers_to(&room, "4UHC5Q");
+    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    let why = ended["Err"].as_str().unwrap_or_default();
+    let opens = "tern refused the end of 7e7e7e7e, in its own words: ";
+    assert!(
+        why.starts_with(opens),
+        "this node's words come first: {why}"
+    );
+    let its = why.strip_prefix(opens).unwrap_or_default();
+    let plain = format!(
+        "0a0a0a0a ended on osprey [2J so run{} (cut short)",
+        "x".repeat(565)
+    );
+    assert_eq!(plain.chars().count(), 600 + " (cut short)".len());
+    assert_eq!(its, plain, "one line, and 600 characters of it");
 }

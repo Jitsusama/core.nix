@@ -196,7 +196,7 @@ enum Said {
     /// Its seat is told to carry its work for `quest` and end, and
     /// its node carries it on to `to`.
     Carrying { quest: String, to: String },
-    /// The lane its cell sprouted beside ended, as its room answered.
+    /// The lane its cell sprouted beside ended: the room and hold asked.
     Ended(sprout::Ended),
     /// The builder it borrows is being lent, as the machine it borrows
     /// from started the lend.

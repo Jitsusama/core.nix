@@ -589,7 +589,12 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// node asked, never in the names that room gave, and an answer of
 /// another hold is refused, since the lane asked may still run:
 /// until 8 December 2026 it went back as that lane ended, naming
-/// the other hold.
+/// the other hold. Why that room refused is its own word as much,
+/// and until the same day went back whole as this node's refusal,
+/// so a room said what it liked to a cell by refusing: it is said
+/// as that room's, after this node's words of the room and the hold
+/// asked, plain and bounded as a refusal passed on is
+/// ([`crate::node::stood::plain`]).
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -653,7 +658,10 @@ async fn end_started<S: Store>(
                 "{room} didn't end {held} for {address}: {}",
                 why.escape_debug()
             );
-            Err(why)
+            Err(format!(
+                "{room} refused the end of {held}, in its own words: {}",
+                crate::node::stood::plain(&why)
+            ))
         }
     }
 }
