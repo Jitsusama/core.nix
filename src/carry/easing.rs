@@ -3411,6 +3411,193 @@ mod tests {
         assert!(why.ends_with("and carries at most 1 a day"), "{why}");
     }
 
+    /// The node's act said on `line`: its carry refused before it was
+    /// kept, so nothing was written and no session told.
+    fn refused_unkept(line: &mut Value) {
+        line["would"] = json!(false);
+        line["refused"] = json!("it is in a turn, so it isn't carried");
+        line["kept"] = json!(false);
+    }
+
+    /// The node's own lines in a folder of `state`, one for each of
+    /// `refused`: a carry of the session it names, chosen so many
+    /// minutes ago and refused before it was kept.
+    fn lines_unkept(state: &Path, refused: &[(&str, i64)]) -> PathBuf {
+        let folder = state.join("eases");
+        fs::create_dir_all(&folder).expect("the folder");
+        let lines: Vec<String> = refused
+            .iter()
+            .map(|(session, mins)| {
+                json!({"at": ago(*mins).to_string(), "would": false, "choice": "carry",
+                       "session": session, "to": "tern", "why": "over",
+                       "refused": "it is in a turn, so it isn't carried", "kept": false})
+                .to_string()
+            })
+            .collect();
+        fs::write(folder.join("2026-11-16.jsonl"), lines.join("\n")).expect("kept");
+        folder
+    }
+
+    // Our council on row A9's cut (000198): a carry's line is kept
+    // however full its day's file is, and the day's count bounded how
+    // many a day could hold; one refused before it was kept counts
+    // for none, so only the pace bounded those. Such a line is let go
+    // as any other is once the day is full: a restart that never
+    // reads it only asks its session sooner.
+    #[test]
+    fn a_carry_refused_before_it_was_kept_is_let_go_once_its_day_is_full() {
+        let state = tempfile::tempdir().expect("the node's state");
+        let folder = state.path().join("eases");
+        let mut line = json!({"at": NOW, "would": true, "choice": "carry", "session": "s1"});
+        refused_unkept(&mut line);
+        assert_eq!(
+            keep(&folder, now(), &line, 1).ok(),
+            Some(false),
+            "it was no carry, so no restart counts by it"
+        );
+        refused_once_kept(&mut line);
+        assert_eq!(
+            keep(&folder, now(), &line, 1).ok(),
+            Some(true),
+            "one kept and then refused counts after a restart, so it is kept however full"
+        );
+    }
+
+    // The table of the node's refusals (8 December), row A9, its first
+    // half: each carry chosen counted against the day, one the node
+    // itself refused before keeping it too, so a machine whose carries
+    // were refused so stopped shedding for the day with nothing
+    // written and no session told. Such a carry counts for none: told
+    // one a day, the node asks the next, each still a cooldown apart.
+    #[test]
+    fn a_carry_refused_before_it_was_kept_counts_for_none_of_the_day() {
+        let mut easing = Easing::after(&[], Vec::new(), 1);
+        let cells = [cell("s1"), cell("s2"), cell("s3")];
+        let lines = looks_acted(&mut easing, &cells, (25, 0), true, refused_unkept);
+        let each = carries_of(&lines);
+        let sessions: Vec<&str> = each.iter().map(|(session, _)| *session).collect();
+        assert_eq!(
+            sessions,
+            ["s1", "s2", "s3"],
+            "each is asked in turn: {lines:?}"
+        );
+        for pair in each.windows(2) {
+            assert!(
+                pair[0].1 - pair[1].1 >= ease::COOLDOWN.as_mins(),
+                "each only once the cooldown is out: {each:?}"
+            );
+        }
+    }
+
+    // Row A9's second half: a session whose carry was refused so was
+    // passed over for a day though it never left, so one in a turn as
+    // the node came to carry it stayed on a machine over its limits
+    // till the next day. It is asked again once half an hour is out.
+    #[test]
+    fn a_session_refused_before_its_carry_was_kept_is_asked_again_in_half_an_hour() {
+        let mut easing = Easing::after(&[], Vec::new(), ease::DAILY);
+        let lines = looks_acted(&mut easing, &[cell("s1")], (80, 0), true, refused_unkept);
+        let each = carries_of(&lines);
+        assert_eq!(
+            each.len(),
+            3,
+            "it is asked thrice in eighty minutes: {lines:?}"
+        );
+        for pair in each.windows(2) {
+            let apart = pair[0].1 - pair[1].1;
+            assert!(
+                (30..=31).contains(&apart),
+                "again once half an hour is out, and no sooner: {each:?}"
+            );
+        }
+    }
+
+    // Our council on the second head of row A9 (000192): a session
+    // that refuses each time it is asked, chosen first again at each
+    // turn, held every look, and the rest of the machine was never
+    // asked. One never refused goes before any that was, and of those
+    // refused the one refused longest ago, whatever order they stand
+    // in.
+    #[test]
+    fn one_never_refused_is_asked_before_any_whose_carry_was() {
+        let mut easing = Easing::after(&[], Vec::new(), ease::DAILY);
+        let mut lines = looks_acted(
+            &mut easing,
+            &[cell("s1"), cell("s2")],
+            (50, 10),
+            true,
+            refused_unkept,
+        );
+        // s3 starts as s1 may be asked again, and s2 soon may.
+        lines.extend(looks_acted(
+            &mut easing,
+            &[cell("s2"), cell("s1"), cell("s3")],
+            (9, 0),
+            true,
+            refused_unkept,
+        ));
+        let sessions: Vec<&str> = carries_of(&lines)
+            .iter()
+            .map(|(session, _)| *session)
+            .collect();
+        assert_eq!(
+            sessions,
+            ["s1", "s2", "s3", "s1"],
+            "the new one first, then the one refused longest ago: {lines:?}"
+        );
+    }
+
+    // And across a restart: a line of the node's own that says its
+    // carry was refused before it was kept counts for none of the day
+    // and passes its session over for the half hour alone, the one
+    // refused longest ago asked first.
+    #[test]
+    fn a_node_started_again_counts_none_of_a_carry_refused_before_it_was_kept() {
+        let state = tempfile::tempdir().expect("the node's state");
+        let folder = lines_unkept(state.path(), &[("s2", 50), ("s1", 45)]);
+        let mut easing = Easing::begun(&[], &folder, "skiff", 1, now()).expect("its lines read");
+        let lines = looks(&mut easing, &[cell("s1"), cell("s2")]);
+        let sessions: Vec<&str> = carries_of(&lines)
+            .iter()
+            .map(|(session, _)| *session)
+            .collect();
+        assert_eq!(
+            sessions,
+            ["s2"],
+            "told one a day, it carries the one refused longest ago: {lines:?}"
+        );
+    }
+
+    #[test]
+    fn a_node_started_again_asks_one_it_refused_only_once_half_an_hour_is_out() {
+        let state = tempfile::tempdir().expect("the node's state");
+        let folder = lines_unkept(&state.path().join("lately"), &[("s1", 25)]);
+        let mut easing =
+            Easing::begun(&[], &folder, "skiff", ease::DAILY, now()).expect("its lines read");
+        let lines = looks(&mut easing, &[cell("s1")]);
+        assert_eq!(
+            carries_of(&lines),
+            [],
+            "not within the half hour: {lines:?}"
+        );
+        assert!(
+            lines.last().expect("a line")["why"]
+                .as_str()
+                .is_some_and(|why| why.ends_with("it is asked again only after 30 minutes")),
+            "and its line says why: {lines:?}"
+        );
+
+        let folder = lines_unkept(&state.path().join("since"), &[("s1", 35)]);
+        let mut easing =
+            Easing::begun(&[], &folder, "skiff", ease::DAILY, now()).expect("its lines read");
+        let lines = looks(&mut easing, &[cell("s1")]);
+        assert_eq!(
+            carries_of(&lines),
+            [("s1", 5)],
+            "once it is out, it is carried: {lines:?}"
+        );
+    }
+
     #[test]
     fn a_look_that_cant_read_the_carries_on_their_way_carries_none() {
         let unread = "the carries kept here can't be read (denied), so which of skiff's \

@@ -33586,6 +33586,7 @@ esac
         refused["would"] = json!(false);
         refused["refused"] =
             json!("osprey isn't one of this realm's machines, so nothing is carried there");
+        refused["kept"] = json!(false);
         assert_eq!(
             shared.act_to_ease(true, line("osprey")).await,
             refused,
@@ -33866,6 +33867,137 @@ esac
             "none is asked past the day's one: {after:?}"
         );
         assert_eq!(after.last().expect("a line")["why"], json!(DAYS_ONE));
+    }
+
+    // Row A9 of the table of the node's refusals (8 December), driven
+    // through the loop's own steps, which five heads of its fix had no
+    // test for: the node comes to carry a session that has taken a
+    // turn since its look, and refuses before anything is kept. Its
+    // line says so; the carry spends none of the day's one; and the
+    // session, back out of its turn, is asked again once half an hour
+    // is out, not a day on.
+    #[tokio::test]
+    async fn a_carry_refused_before_it_was_kept_spends_nothing_at_the_node() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let (shared, mut easing) = easing_skiff_over(&socket).await;
+        let began = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(12);
+        let mut lines = looks_from(&shared, &mut easing, began, (0, 13), true).await;
+        let chosen = lines.pop().expect("a line");
+        assert_eq!(chosen["choice"], json!("carry"), "{chosen}");
+
+        let in_a_turn = json!({"busy": true, "state": "working"});
+        shared
+            .store
+            .start_here("s-harbour", harbour_with(&in_a_turn), true);
+        shared.read_sessions();
+        let acted = shared.acts_to_ease(&mut easing, true, chosen).await;
+        let refused = jiff::Timestamp::now();
+        assert_eq!(
+            (&acted["refused"], &acted["kept"]),
+            (
+                &json!("HARBOR is in a turn, so it isn't carried"),
+                &json!(false)
+            ),
+            "{acted}"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "nothing is kept"
+        );
+        shared
+            .store
+            .start_here("s-harbour", harbour_with(&parked_off()), true);
+        shared.read_sessions();
+
+        let after = looks_from(&shared, &mut easing, began, (13, 50), true).await;
+        let again = after.last().expect("a line");
+        assert_eq!(
+            (&again["choice"], &again["session"]),
+            (&json!("carry"), &json!("s-harbour")),
+            "told one a day, it asks the session again: {after:?}"
+        );
+        let at: jiff::Timestamp = again["at"]
+            .as_str()
+            .expect("a time")
+            .parse()
+            .expect("a time");
+        let since = at.duration_since(refused).as_mins();
+        assert!(
+            (30..=31).contains(&since),
+            "once half an hour is out, {since} minutes on: {after:?}"
+        );
+        assert!(
+            after.iter().any(|line| line["why"]
+                .as_str()
+                .is_some_and(|why| why.ends_with("it is asked again only after 30 minutes"))),
+            "and its lines say why it waits: {after:?}"
+        );
+    }
+
+    // A carry refused says on its line whether it was kept before it
+    // was: one refused as its session's inbox is written stands in the
+    // record of carries, and one refused before that wrote nothing.
+    #[tokio::test]
+    async fn a_refused_carrys_line_says_whether_it_was_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let line = json!({"at": "2026-11-19T07:00:00Z", "would": true, "choice": "carry",
+                          "session": "s-harbour", "to": "tern", "why": "skiff is over"});
+        let socket = dir.path().join("turn").join("work.sock");
+        let in_a_turn = json!({"busy": true, "state": "working"});
+        let shared = easing_skiff_with(&socket, &["remote"], &in_a_turn, &harbour_quests()).await;
+        let acted = shared.act_to_ease(true, line.clone()).await;
+        assert_eq!(
+            (&acted["refused"], &acted["kept"]),
+            (
+                &json!("HARBOR is in a turn, so it isn't carried"),
+                &json!(false)
+            ),
+            "one refused before it was kept"
+        );
+        assert!(
+            !socket.with_file_name("carries.jsonl").exists(),
+            "and nothing is kept"
+        );
+
+        let socket = dir.path().join("inbox").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        fs::create_dir_all(inboxes(&socket)).expect("the inboxes");
+        fs::write(inboxes(&socket).join("HARBOR"), "").expect("no folder may stand here");
+        let acted = shared.act_to_ease(true, line).await;
+        assert!(
+            acted["refused"]
+                .as_str()
+                .is_some_and(|why| why.starts_with("its inbox refused it: ")),
+            "{acted}"
+        );
+        assert_eq!(acted["kept"], json!(true), "one refused once it was kept");
+        let record = fs::read_to_string(socket.with_file_name("carries.jsonl")).expect("kept");
+        assert_eq!(record.lines().count(), 1, "and its record stands: {record}");
+
+        // Our council on this cut (000198): a write of the record that
+        // fails may have left its line, so of a keep that failed the
+        // node says neither, and the carry costs as one made.
+        let socket = dir.path().join("record").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        // The record reads as not there yet, and can't be made: its
+        // name points into a folder that isn't.
+        fs::create_dir_all(dir.path().join("record")).expect("the node's folder");
+        std::os::unix::fs::symlink(
+            dir.path().join("none").join("carries.jsonl"),
+            socket.with_file_name("carries.jsonl"),
+        )
+        .expect("a name that leads nowhere");
+        let line = json!({"at": "2026-11-19T07:00:00Z", "would": true, "choice": "carry",
+                          "session": "s-harbour", "to": "tern", "why": "skiff is over"});
+        let acted = shared.act_to_ease(true, line).await;
+        assert!(
+            acted["refused"]
+                .as_str()
+                .is_some_and(|why| why.starts_with("the carry couldn't be kept")),
+            "{acted}"
+        );
+        assert_eq!(acted["kept"], Value::Null, "one whose keep failed: {acted}");
     }
 
     // #1872's council (8 December): nothing held the order of the two
