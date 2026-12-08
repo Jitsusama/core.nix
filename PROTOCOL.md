@@ -6818,8 +6818,9 @@ in order and says each step:
    and no secret), booked as relayed from that room, and counted
    toward the agents of no known cell relayed from that room, 160
    an hour for each such room on the arriving machine where the
-   link's key proved the relay and its end asked, which a packer
-   emptying a room meets. So a seat that ran
+   link's key proved the relay and its end asked, and 480 an hour
+   for every start no cell is charged for there together, which a
+   packer emptying a room meets. So a seat that ran
    with a forge or a secret on the first room lands without it, and
    one held strict isn't begun, as an arrival begins at home, where
    no strict start may. One that started has its arrival noted all
@@ -10737,15 +10738,20 @@ machine its asker chose, so it counts with the agents of no known
 cell, as does a line that says `relay_proven` of no machine, and so
 does every relay where sessions run as the node's own account or
 the kernel's own folder doesn't tell the machine's processes. So one
-busy room spends no other room's hour. The relays counted by machine
-start at most 480 an hour together, three machines' whole hours:
-one past that is refused, saying how many `machines beside this one
-relayed` and that `their relays together start at most 480 an
-hour`. So of the 640 that bound them all a cell's number is left
-for the cells that live on the machine, which until 8 December 2026
-four busy rooms beside it could spend between them.
-In any hour a cell starts at most 160
-and every agent together at most 640, and one past either is refused,
+busy room spends no other room's number, though three may spend
+what a fourth would start by. Every start no cell is charged for,
+the relays counted by machine and the agents of no known cell
+alike, is held to 480 an hour together, three cells' whole numbers:
+one past that is refused, saying how many `agents of no known cell
+started` through the node, `counting those each machine beside it
+relayed`, and that `together they start at most 480 an hour`. So of
+the 640 that bound them all a cell's number is left for the cells
+that live on the machine, which until 8 December 2026 four busy
+rooms beside it could spend between them, or three and the agents
+of no known cell.
+In any hour a cell starts at most 160, the agents no cell is
+charged for at most 480 together
+and every agent together at most 640, and one past any is refused,
 saying which. A claim proves nothing, so the 160 are a cell's fair
 share, and the 640, with the ended sessions below, the bound no agent
 gets round. A start counts whether it started or failed, since a failed one may

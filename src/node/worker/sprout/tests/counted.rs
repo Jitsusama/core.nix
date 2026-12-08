@@ -203,8 +203,13 @@ async fn a_relay_unproven_or_asked_by_no_links_end_counts_with_the_rest() {
 async fn a_links_end_holding_no_claim_on_the_machine_it_names_counts_with_the_rest() {
     let start = sent_to_tern().await;
     let far = tempfile::tempdir().expect("a temporary folder");
-    // It ends wren's link, and says skiff relayed the start.
-    let stood = |tern: &mut Shared<Memory>| ends_link_with(tern, far.path(), "wren");
+    // It ends wren's link, and says skiff relayed the start, whose
+    // claim stands too, held by its own link's end and not by this.
+    let stood = |tern: &mut Shared<Memory>| {
+        ends_link_with(tern, far.path(), "wren");
+        let skiffs = far.path().join("state").join("claims").join("skiff.lock");
+        fs::write(skiffs, "").expect("skiff's claim is made");
+    };
     let (refused, line) = refused_with_the_rest(far.path(), start, stood).await;
     assert!(
         refused.contains(&format!(
