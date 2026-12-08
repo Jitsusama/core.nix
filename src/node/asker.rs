@@ -87,9 +87,9 @@ const KILLED_FOR: Duration = Duration::from_secs(1);
 /// having ended.
 const LOOKED_AT_EVERY: Duration = Duration::from_millis(5);
 
-/// How many of a machine's tools this node may have asked and not be
-/// done with at once ([`Tools`]), those it left running past their
-/// time among them. A machine in good health has a few for a
+/// How many of one of a machine's tools, its `ps` or its `lsof`,
+/// this node may have asked and not be done with at once
+/// ([`Tools`]), those it left running past their time among them. A machine in good health has a few for a
 /// moment; one whose tools hang, as on a mount that answers nothing,
 /// would otherwise gain two threads and a pipe's end for each ask
 /// with no bound.
@@ -117,10 +117,19 @@ impl Tools {
         }
     }
 
-    /// The node's one count, of [`TOOLS_AT_MOST`].
-    fn of_the_node() -> &'static Self {
+    /// The node's count of the `ps` it asks, of [`TOOLS_AT_MOST`].
+    fn of_ps() -> &'static Self {
         static TOOLS: LazyLock<Tools> = LazyLock::new(|| Tools::at_most(TOOLS_AT_MOST));
         &TOOLS
+    }
+
+    /// The node's count of the `lsof` it asks, of [`TOOLS_AT_MOST`]
+    /// too and apart from that of `ps`: an `lsof` reads the files a
+    /// process holds, so it is the one a mount that answers nothing
+    /// hangs, and as many of them as may be left then leave `ps`,
+    /// which reads no mount, asked as before.
+    fn of_lsof() -> &'static Self {
+        Self::of_ps()
     }
 
     /// Counts one tool more, until what is answered and each copy of
@@ -407,7 +416,7 @@ impl Processes {
                     return Told::Untold;
                 };
                 ps.args(["-axo", "pid=,ppid=,comm="]);
-                told_as_listed(pid, asks(ps, Tools::of_the_node(), read_apart))
+                told_as_listed(pid, asks(ps, Tools::of_ps(), read_apart))
             }
             Self::Unattended(_) => Told::Agent(UNATTENDED.to_owned()),
         }
@@ -764,7 +773,7 @@ pub fn held_fence(
         .ok_or_else(unproved)?;
     let untold = |why: String| format!("{why}, so the fence {session} runs in can't be told");
     held_on_line(root, pid, holds)
-        .map_err(untold)?
+        .map_err(|doubt| untold(doubt.why))?
         .ok_or_else(|| {
             untold(format!(
                 "its process {pid} runs in no hold this node remembers starting"
@@ -788,31 +797,90 @@ pub fn held_fence(
 /// agent's start in one: so a script an agent holds, which is no pi
 /// and which no session claims, starts nothing as the person. A hold
 /// started in no fence makes no agent of such an asker, and neither
-/// does a doubt, which is left to what [`judge`] reads of the asker
-/// itself. An asker the kernel doesn't name is left as `said` leaves
-/// it. Where no hold is remembered nothing is listed at all.
+/// does a doubt of the machine's, which is left to what [`judge`]
+/// reads of the asker itself. A line the node couldn't ask its own
+/// tool of ([`Asked::Unasked`]) is no such doubt: it is no fence
+/// there too, the strictest, since a process of the account can
+/// fill the node's count of tools for one listing and not the next,
+/// and would otherwise shed a hold's fence by it. An asker the
+/// kernel doesn't name is left as `said` leaves it. Where no hold is
+/// remembered nothing is listed at all.
 #[must_use]
 pub fn above_held(
     asker: Option<i32>,
     processes: &Processes,
-    mut said: Vec<Option<Kind>>,
+    said: Vec<Option<Kind>>,
     holds: &Result<Vec<HoldStarted>, String>,
 ) -> Vec<Option<Kind>> {
     let (Some(pid), Processes::Listed(root)) = (asker, processes.kernel()) else {
         return said;
     };
     let held = holds.as_ref().map(|holds| held_on_line(root, pid, holds));
+    with_held(said, held.ok())
+}
+
+/// The fences `said` with what `held` adds of the holds an asker
+/// runs in ([`above_held`]): `held` is none where the holds can't
+/// be told, and a [`Doubt`] where the asker's line leaves one.
+fn with_held(
+    mut said: Vec<Option<Kind>>,
+    held: Option<Result<Option<Kind>, Doubt>>,
+) -> Vec<Option<Kind>> {
     if said.is_empty() {
-        let fenced = held.ok().and_then(Result::ok).flatten();
-        said.extend(fenced.filter(|kind| *kind > Kind::None).map(Some));
+        match held {
+            Some(Err(doubt)) if doubt.unasked => said.push(None),
+            Some(Ok(Some(kind))) if kind > Kind::None => said.push(Some(kind)),
+            _ => {}
+        }
         return said;
     }
     match held {
-        Ok(Ok(None)) => {}
-        Ok(Ok(held)) => said.push(held),
-        Ok(Err(_)) | Err(_) => said.push(None),
+        Some(Ok(None)) => {}
+        Some(Ok(held)) => said.push(held),
+        Some(Err(_)) | None => said.push(None),
     }
     said
+}
+
+/// Why a listing of a machine's processes isn't there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Lack {
+    /// The machine's: its tool told nothing, or what it wrote is no
+    /// listing.
+    Untold,
+    /// The node's own: its tool wasn't asked ([`Asked::Unasked`]).
+    Unasked,
+}
+
+/// Why the line above a process can't be told ([`held_on_line`]).
+#[derive(Debug, PartialEq, Eq)]
+struct Doubt {
+    /// The words for it.
+    why: String,
+    /// Whether it is the node's own lack ([`Lack::Unasked`]) and no
+    /// word of the machine's.
+    unasked: bool,
+}
+
+impl Doubt {
+    /// A listing that isn't there for `lack`, said as `why`.
+    fn of(lack: Lack, why: &str) -> Self {
+        let _ = lack;
+        Self {
+            why: why.to_owned(),
+            unasked: false,
+        }
+    }
+}
+
+impl From<String> for Doubt {
+    /// A doubt of the machine's, said as `why`.
+    fn from(why: String) -> Self {
+        Self {
+            why,
+            unasked: false,
+        }
+    }
 }
 
 /// When each process `processes` lists now started, by its id, on a
@@ -823,7 +891,7 @@ pub fn started_now(processes: &Processes) -> Option<HashMap<i32, String>> {
     let Processes::Listed(root) = processes.kernel() else {
         return None;
     };
-    starts_listed(root)
+    starts_listed(root).ok()
 }
 
 /// When process `pid` started, as [`started_now`] tells it of each:
@@ -842,17 +910,29 @@ pub fn started_as(processes: &Processes, pid: i32) -> Option<String> {
 ///
 /// # Errors
 ///
-/// Where the line leaves a doubt, as [`held_fence`] says of each.
-fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<Kind>, String> {
+/// Where the line leaves a doubt, as [`held_fence`] says of each,
+/// told apart as the node's own where a listing wasn't asked.
+fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<Kind>, Doubt> {
+    held_as_listed(|| parents_listed(root), || starts_listed(root), pid, holds)
+}
+
+/// What [`held_on_line`] tells, where `parents` lists each
+/// process's parent and `starts` when each started.
+fn held_as_listed(
+    parents: impl Fn() -> Result<HashMap<i32, i32>, Lack>,
+    starts: impl FnOnce() -> Result<HashMap<i32, String>, Lack>,
+    pid: i32,
+    holds: &[HoldStarted],
+) -> Result<Option<Kind>, Doubt> {
     if holds.is_empty() {
         return Ok(None);
     }
-    let unlisted = || "this machine's processes can't be listed by number".to_owned();
-    let first = parents_listed(root).ok_or_else(unlisted)?;
+    let unlisted = |lack| Doubt::of(lack, "this machine's processes can't be listed by number");
+    let first = parents().map_err(unlisted)?;
     let line = line_listed(&first, pid)?;
-    let again = parents_listed(root).ok_or_else(unlisted)?;
+    let again = parents().map_err(unlisted)?;
     if line_listed(&again, pid).as_ref() != Ok(&line) {
-        return Err(format!("two listings tell two lines above process {pid}"));
+        return Err(format!("two listings tell two lines above process {pid}").into());
     }
     let mut on_line = holds
         .iter()
@@ -861,15 +941,16 @@ fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<K
     if on_line.peek().is_none() {
         return Ok(None);
     }
-    let starts = starts_listed(root)
-        .ok_or_else(|| "this machine's processes can't be listed with their starts".to_owned())?;
+    let starts = starts().map_err(|lack| {
+        Doubt::of(
+            lack,
+            "this machine's processes can't be listed with their starts",
+        )
+    })?;
     let mut strictest = None;
     for hold in on_line {
         let Some(started) = starts.get(&hold.holder) else {
-            return Err(format!(
-                "process {} isn't in the listing of starts",
-                hold.holder
-            ));
+            return Err(format!("process {} isn't in the listing of starts", hold.holder).into());
         };
         if *started == hold.started {
             strictest = strictest.max(Some(hold.fence));
@@ -884,17 +965,26 @@ fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<K
 /// the year, kept as those five words with one space between them
 /// and never read as a date, so no zone and no locale moves what two
 /// listings of one process say. Nothing a process chose for itself
-/// is among them. None where `ps` tells nothing ([`ran`]) or lists no
+/// is among them.
+///
+/// # Errors
+///
+/// Where `ps` wasn't asked ([`Lack::Unasked`]); and, as the
+/// machine's lack, where it tells nothing ([`wrote`]) or lists no
 /// process at all, where a line is anything but an id and five words
 /// of that shape ([`start_shaped`]), or where a process is listed
 /// twice.
-fn starts_listed(root: &Path) -> Option<HashMap<i32, String>> {
-    let listed = tool(root, PS).and_then(|mut ps| {
-        ps.args(["-axo", "pid=,lstart="])
-            .env("TZ", "UTC")
-            .env("LC_ALL", "C");
-        ran(ps)
-    })?;
+fn starts_listed(root: &Path) -> Result<HashMap<i32, String>, Lack> {
+    let mut ps = tool(root, PS).ok_or(Lack::Untold)?;
+    ps.args(["-axo", "pid=,lstart="])
+        .env("TZ", "UTC")
+        .env("LC_ALL", "C");
+    starts_read(wrote(ps)?).ok_or(Lack::Untold)
+}
+
+/// The starts `listed` tells ([`starts_listed`]): none where it is
+/// no such listing.
+fn starts_read(listed: Vec<u8>) -> Option<HashMap<i32, String>> {
     let listed = String::from_utf8(listed).ok()?;
     let lines = listed.lines().filter(|line| !line.trim().is_empty());
     let mut starts = HashMap::new();
@@ -959,14 +1049,23 @@ fn line_listed(parents: &HashMap<i32, i32>, pid: i32) -> Result<Vec<i32>, String
 /// Each process's parent, by its id, as `ps -axo pid=,ppid=` under
 /// `root` lists them: two numbers a line and no name, so nothing a
 /// process chose for itself is read, and no line of one is taken for
-/// another's. None where `ps` tells nothing ([`ran`]) or lists no
+/// another's.
+///
+/// # Errors
+///
+/// Where `ps` wasn't asked ([`Lack::Unasked`]); and, as the
+/// machine's lack, where it tells nothing ([`wrote`]) or lists no
 /// process at all, where a line holds anything but its two numbers,
 /// or where a process is listed twice.
-fn parents_listed(root: &Path) -> Option<HashMap<i32, i32>> {
-    let listed = tool(root, PS).and_then(|mut ps| {
-        ps.args(["-axo", "pid=,ppid="]);
-        ran(ps)
-    })?;
+fn parents_listed(root: &Path) -> Result<HashMap<i32, i32>, Lack> {
+    let mut ps = tool(root, PS).ok_or(Lack::Untold)?;
+    ps.args(["-axo", "pid=,ppid="]);
+    parents_read(wrote(ps)?).ok_or(Lack::Untold)
+}
+
+/// The parents `listed` tells ([`parents_listed`]): none where it
+/// is no such listing.
+fn parents_read(listed: Vec<u8>) -> Option<HashMap<i32, i32>> {
     let listed = String::from_utf8(listed).ok()?;
     let lines = listed.lines().filter(|line| !line.trim().is_empty());
     let mut parents = HashMap::new();
@@ -2067,14 +2166,16 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
     root.is_absolute().then(|| Command::new(root.join(name)))
 }
 
-/// What `tool` wrote to its output, where it ended well inside
-/// [`PATIENCE`]; none where it tells nothing or wasn't asked, as
-/// [`asks`] says of each, which every reader but [`may_say`] takes
-/// alike.
+/// What `tool`, a `ps`, wrote to its output, where it ended well
+/// inside [`PATIENCE`]; none where it tells nothing or wasn't asked, as
+/// [`asks`] says of each, which every reader but [`may_say`] and
+/// [`above_held`] takes alike.
 ///
 /// A `ps` that tells nothing tells nothing of any process. Of what
 /// reads that, [`may_say`] takes one cut off as leave and one never
-/// asked as a refusal, which see; and two that prove nothing read an
+/// asked as a refusal, which see; [`above_held`] leaves one cut off
+/// above an asker no session claims to [`judge`] and reads one never
+/// asked as the strictest fence; and two that prove nothing read an
 /// asker with no forebear seen as one with none: [`charged`], so a
 /// start asked below a pi then counts toward no cell's limit, and
 /// [`claimed_above`], which then names no claim above the asker.
@@ -2084,9 +2185,23 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 /// "this asks from no session this node knows", or that the asker
 /// doesn't run in a hold.
 fn ran(tool: Command) -> Option<Vec<u8>> {
-    match asks(tool, Tools::of_the_node(), read_apart) {
-        Asked::Wrote(wrote) => Some(wrote),
-        Asked::Nothing | Asked::Unasked => None,
+    wrote(tool).ok()
+}
+
+/// What `tool`, a `ps`, wrote, as [`ran`] tells it, with whose lack
+/// it is where it tells nothing: the node's own where it wasn't
+/// asked.
+fn wrote(tool: Command) -> Result<Vec<u8>, Lack> {
+    lacking(asks(tool, Tools::of_ps(), read_apart))
+}
+
+/// What a tool `asked` wrote, or whose lack it is that it wrote
+/// nothing.
+fn lacking(asked: Asked) -> Result<Vec<u8>, Lack> {
+    match asked {
+        Asked::Wrote(wrote) => Ok(wrote),
+        Asked::Nothing => Err(Lack::Untold),
+        Asked::Unasked => Err(Lack::Unasked),
     }
 }
 
@@ -2353,7 +2468,7 @@ fn second_of(month: &str, day: &str, time: &str, year: &str) -> Option<i64> {
 fn lists_log(root: &Path, pid: i32, logs: &Path, session: &str) -> bool {
     let Some(held) = tool(root, LSOF).and_then(|mut lsof| {
         lsof.args(["-n", "-P", "-w", "-p", &pid.to_string(), "-Fn"]);
-        ran(lsof)
+        lacking(asks(lsof, Tools::of_lsof(), read_apart)).ok()
     }) else {
         return false;
     };
@@ -2788,7 +2903,7 @@ fn told_as_listed(pid: i32, listed: Asked) -> Told {
 /// reads there as the person (`Processes::tell`).
 ///
 /// A `ps` that was never asked is no such doubt and is refused,
-/// saying to ask again: the node has as many tools as it may
+/// saying to ask again: the node has as many `ps` asked as it may
 /// ([`TOOLS_AT_MOST`]), or could start no thread to read it
 /// ([`Asked::Unasked`]). That is the node's own lack, which a
 /// process of the account can bring on by leaving tools hung or by
@@ -5512,6 +5627,59 @@ mod tests {
             "a `ps` cut off at its time is still taken at its word, unseen"
         );
         assert_eq!(says_as(Told::Person), Ok(true));
+    }
+
+    // Council 000043, F1: a listing never asked sheds no hold's fence.
+    // Council 000043, F16 and F22: a mount that hangs `lsof` leaves
+    // `ps` asked.
+    #[test]
+    fn an_lsof_left_takes_no_place_among_the_ps_this_node_asks() {
+        assert!(
+            !Arc::ptr_eq(&Tools::of_ps().asked, &Tools::of_lsof().asked),
+            "each tool is counted apart"
+        );
+    }
+
+    // Council 000043, F1: a listing never asked sheds no hold's fence.
+    #[test]
+    fn a_line_never_asked_of_is_read_as_the_strictest_fence_above_an_unclaimed_asker() {
+        let holds = [hold_started(40, Kind::Fence)];
+        let line = || Ok(HashMap::from([(58, 40), (40, 1)]));
+        let starts = || Ok(HashMap::from([(40, HELD_AT.to_owned())]));
+        assert_eq!(
+            held_as_listed(line, starts, 58, &holds),
+            Ok(Some(Kind::Fence))
+        );
+        assert_eq!(lacking(Asked::Unasked), Err(Lack::Unasked));
+        assert_eq!(lacking(Asked::Nothing), Err(Lack::Untold));
+        let unasked =
+            held_as_listed(|| Err(Lack::Unasked), starts, 58, &holds).expect_err("no line is told");
+        assert!(unasked.unasked, "the node's own lack: {unasked:?}");
+        let unstarted =
+            held_as_listed(line, || Err(Lack::Unasked), 58, &holds).expect_err("no start is told");
+        assert!(unstarted.unasked, "the node's own lack: {unstarted:?}");
+        let untold =
+            held_as_listed(|| Err(Lack::Untold), starts, 58, &holds).expect_err("no line is told");
+        assert!(!untold.unasked, "a `ps` cut off is the machine's doubt");
+        assert_eq!(
+            with_held(Vec::new(), Some(Err(unasked))),
+            vec![None],
+            "no fence, which is judged as the strictest"
+        );
+        assert_eq!(
+            with_held(Vec::new(), Some(Err(untold))),
+            Vec::new(),
+            "the machine's doubt is left to what is read of the asker"
+        );
+        assert_eq!(
+            with_held(Vec::new(), Some(Ok(Some(Kind::Fence)))),
+            vec![Some(Kind::Fence)]
+        );
+        assert_eq!(
+            with_held(Vec::new(), Some(Ok(Some(Kind::None)))),
+            Vec::new()
+        );
+        assert_eq!(with_held(Vec::new(), None), Vec::new());
     }
 
     /// Puts at `path` a stand-in tool that says `said` only once
