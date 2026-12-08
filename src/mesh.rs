@@ -1756,6 +1756,38 @@ mod tests {
         }
     }
 
+    // Our council on the change before (8 December): two changes to
+    // the arm for a park whose process has gone passed every test. A
+    // park that names a wake file is its file's holder's whether or
+    // not its pi has gone, as every settled park is.
+    #[test]
+    fn a_parked_session_whose_process_has_gone_is_its_wake_files_holders_still() {
+        let wake = json!("/run/user/1000/mycelium/personal.held/5b992038.wake");
+        let (presence, here) = parked_by_number(Some(wake), false);
+        assert_eq!(
+            held_by(&presence, &here).map(|one| one.id.as_str()),
+            Some("5b992038"),
+            "its wake file names its holder, whatever became of its process"
+        );
+    }
+
+    // And the arm is a park's alone. A session that ended without
+    // parking is read as ended either way, nothing wakes or carries
+    // through its hold, and its holder's record names its process
+    // until the holder sees it go, so it stays in that holder's window.
+    #[test]
+    fn a_session_that_ended_without_parking_is_its_processs_holders_still() {
+        let (mut presence, here) = parked_by_number(None, false);
+        let mut body = (*presence.body).clone();
+        body["state"] = json!("listening");
+        presence.body = body.into();
+        assert_eq!(
+            held_by(&presence, &here).map(|one| one.id.as_str()),
+            Some("5b992038"),
+            "one that isn't parked is known by its process, gone or not"
+        );
+    }
+
     #[test]
     fn a_hosted_session_is_in_the_window_whose_holder_joins_it() {
         let hosted = |elsewhere: Option<&str>| Presence {
