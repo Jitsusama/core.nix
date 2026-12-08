@@ -273,12 +273,11 @@ Scope {
     // rows in 240 s (2026-11-10), and an opening owes only the rows told since the last
     // while ended, a minute's at most. Then a turn's worth go each `aheadShutTurn`, the
     // shell's other work between them. An opening stops it as it begins, before its first
-    // frame, the rest
-    // still owed: the launcher's `open` follows that frame, 81 to 258 ms on in a VM under
-    // load (Launcher.qml), and a turn in that while would make its rows in the turns an
-    // opening keeps shortest. Shut is read from `drawn`, the place's own word for the
-    // launcher's open, and only by a place that makes its rows ahead, so no other place's
-    // binding hears an opening for it.
+    // frame, the rest still owed: the launcher's `open` follows that frame, 81 to 258 ms on
+    // in a VM under load (Launcher.qml), and a turn in that while would make its rows in the
+    // turns an opening keeps shortest. Shut is read from `drawn`, the place's own word for
+    // the launcher's open, and only by a place that makes its rows ahead, so no other
+    // place's binding hears an opening for it.
     property int aheadShutAfter: 60000
     property int aheadShutTurn: 50
     readonly property bool makingShut: madeAhead && active && !drawn
