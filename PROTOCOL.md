@@ -15955,6 +15955,12 @@ refused in one line saying where it started and as which hold,
 that no session of it was present within 300 seconds, that it may
 yet be, that asking again under its name waits again, and that
 `mycelium holds <id> end` ends it, as `EndStarted` below does.
+The hold a room answers is that room's word. One that is no id,
+letters and digits alone and 64 at most, is waited for by nothing:
+the asker is refused at once, in this node's words alone, that the
+room answered its start as a hold that is no id, named and ended
+here by none, and this node's journal has what it said, plain and
+cut to 600 characters.
 Nothing of it is
 kept in
 `starts.sprouted` and no sweep here ends it: that room knows nothing
