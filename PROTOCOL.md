@@ -4058,11 +4058,19 @@ Three seams shape a link:
   were filed, when the oldest and the newest were sent, and the
   newest by its id where the mesh could have written it. A name is
   told only where a session the worker holds a presence for answers
-  to it then and none living elsewhere does, and once while the
-  link stands, told or not; a link heeds 64 names so, each one an
-  address could be, and what it files past either is counted in
-  the log alone, as is what a link dropped where it stood had yet
-  to tell. Nothing an end that is no worker
+  to it then and none living elsewhere does, judged by a reading
+  of presence that is whole: a keep whose reading came up short
+  judges none, and each name waits for the next. A name not yet
+  told is told at the next keep. One told before is told again, of
+  all filed under it since and saying they are more, once a keep
+  finds no more filed under it since the keep before, or as the
+  link ends. A link writes 64 such findings in all and its log
+  says once that it has; a name nobody can be told for takes none
+  of them, and is judged afresh when another line signed with it
+  is filed. A name is one an address could be, and what a link
+  files past its 64 findings is counted in the log alone, as is
+  what a link dropped where it stood, or ended on a short reading,
+  had yet to tell. Nothing an end that is no worker
   sends is judged so, since it passes on other machines' lines as
   old as their own links brought them, nor is an id that says no
   time: one not of the mesh's whole shape, or stamped in fewer

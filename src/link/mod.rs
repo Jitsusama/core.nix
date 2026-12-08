@@ -1990,7 +1990,7 @@ async fn run_paced(
     }
     end.say_paths();
     end.say_filed();
-    end.tell_filed().await;
+    end.tell_filed(true).await;
     let waited = end.leave_waiting();
     let held = end.leave_held();
     let result = end.leave(result);
@@ -6226,30 +6226,42 @@ impl<S: Store> End<S> {
         }
     }
 
-    /// Tells each name this end filed lines under, and has yet to
-    /// judge, how many, at that name's own address ([`filed`]): at
-    /// the keep and as the link ends, after the log has counted
+    /// Tells each name due a telling of the lines this end filed
+    /// under it, at that name's own address ([`filed`]): at the keep
+    /// and, `leaving`, as the link ends, after the log has counted
     /// them. A name is told only where a session the worker holds a
     /// presence for answers to it now and none living elsewhere
     /// does, as a line signed with it is judged
     /// ([`Self::speaks_as`]): one a session gone answered to
     /// ([`last_words`]) has nobody to tell, and one a session
     /// elsewhere came to hold since would be told of lines it never
-    /// said. Each name is judged once while the link stands, told or
-    /// not. Where presence doesn't read, the names wait for the next
-    /// keep; a link dropped where it stood ([`Self::say_what_is_left`])
-    /// tells none it had yet to judge, and its log alone counts them.
-    async fn tell_filed(&mut self) {
+    /// said. Only a telling the store kept counts toward the link's
+    /// bound, and the log says once that it was met.
+    ///
+    /// Where presence doesn't read, or reads short, no name is
+    /// judged and each waits for the next keep: a reading that came
+    /// up short says nothing of the sessions it leaves out
+    /// ([`store::Reading::whole`]), so judged by one a name's own
+    /// session left out read as nobody's, and a holder elsewhere
+    /// left out read as none. Until the change after 8 December 2026
+    /// each was judged so, once and for the link's life. A link that
+    /// ends on such a reading, or is dropped where it stood
+    /// ([`Self::say_what_is_left`]), tells none it had yet to, and
+    /// its log alone counts them.
+    async fn tell_filed(&mut self, leaving: bool) {
         if !self.filed.owes() {
             return;
         }
         let Ok(reading) = self.reading().await else {
             return;
         };
+        if !reading.whole {
+            return;
+        }
         let minutes = millis(HELD_FOR).saturating_add(store::NOTED_WITHIN) / 60_000;
-        for signed in self.filed.judged() {
+        for signed in self.filed.due(leaving) {
             let (its_own, taken) = self.speaks_as(&signed.name, &reading.presences);
-            if !its_own || taken {
+            if !its_own || taken || self.filed.spent() {
                 continue;
             }
             let Some(draft) = filed::telling(&self.here, &self.other, &signed, minutes) else {
@@ -6257,7 +6269,18 @@ impl<S: Store> End<S> {
             };
             let (finding, said) = mesh::written(&draft, std::process::id());
             let put = self.store.put_message(&finding, &said).map(drop);
+            let written = put.is_ok();
             self.kept(&finding, put);
+            if written && self.filed.told(&signed.name) {
+                said!(
+                    "{} has told {}'s sessions of lines it filed {} times, as many as a link \
+                     tells: what it files of {}'s after this is counted here alone",
+                    self.here,
+                    self.other,
+                    filed::TELLINGS_MOST,
+                    self.other
+                );
+            }
         }
     }
 
@@ -11759,7 +11782,7 @@ impl<S: Store> End<S> {
         self.say_unkept();
         self.say_paths();
         self.say_filed();
-        self.tell_filed().await;
+        self.tell_filed(false).await;
         // Those said back and counted are said by the clock too, so a
         // burst that stops is dated within its time and a keep.
         if let Some(line) = self.said_again.owed(tokio::time::Instant::now()) {
