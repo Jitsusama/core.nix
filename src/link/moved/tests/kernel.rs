@@ -157,18 +157,19 @@ async fn a_watch_says_once_where_the_machine_stands_as_it_starts() {
     );
 }
 
-/// A watch of a machine that sends from `192.0.2.9` and `2001:db8::5`,
-/// looked at each second, whose kernel can be asked only while
-/// `asked` holds true; and the count it keeps.
-fn watched_while(asked: &Arc<Mutex<bool>>) -> (Watching, watch::Receiver<u64>) {
-    let (moved, asked) = (Moved::default(), Arc::clone(asked));
+/// A watch of a machine that sends from `2001:db8::5` and from the
+/// address under `192.0.2.0` whose last part `older` holds, looked
+/// at each second, whose kernel can be asked only while `older`
+/// holds one; and the count it keeps.
+fn watched_while(older: &Arc<Mutex<Option<u8>>>) -> (Watching, watch::Receiver<u64>) {
+    let (moved, older) = (Moved::default(), Arc::clone(older));
     let count = moved.moves();
     let kernel = move |near: IpAddr, _: IpAddr| -> io::Result<Option<IpAddr>> {
-        if !*asked.lock().expect("whether it can be asked") {
+        let Some(last) = *older.lock().expect("what it answers") else {
             return Err(io::Error::other("no file is to be had"));
-        }
+        };
         Ok(Some(if near.is_ipv4() {
-            IpAddr::V4(Ipv4Addr::new(192, 0, 2, 9))
+            IpAddr::V4(Ipv4Addr::new(192, 0, 2, last))
         } else {
             newer(5)
         }))
@@ -181,18 +182,24 @@ fn watched_while(asked: &Arc<Mutex<bool>>) -> (Watching, watch::Receiver<u64>) {
 // said to its next asking, so one that handed on nothing passed
 // every test, and with it a kernel that can't be asked a while was
 // a move again. The newer kind's keeping was held by none either.
+// The address moves once before the kernel goes unasked, so a watch
+// that handed on what it first said for good is told apart too.
 #[tokio::test(start_paused = true)]
 async fn a_watch_whose_kernel_cant_be_asked_a_while_says_and_counts_no_move() {
-    let asked = Arc::new(Mutex::new(true));
-    let (_watching, moves) = watched_while(&asked);
+    let older = Arc::new(Mutex::new(Some(9)));
+    let (_watching, moves) = watched_while(&older);
     tokio::time::sleep(Duration::from_millis(2_500)).await;
-    *asked.lock().expect("whether it can be asked") = false;
+    *older.lock().expect("what it answers") = Some(7);
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let once = said_moved();
+    assert_eq!((once.len(), *moves.borrow()), (1, 1), "the one move");
+    *older.lock().expect("what it answers") = None;
     tokio::time::sleep(Duration::from_secs(5)).await;
-    *asked.lock().expect("whether it can be asked") = true;
+    *older.lock().expect("what it answers") = Some(7);
     tokio::time::sleep(Duration::from_secs(5)).await;
     assert_eq!(
         (said_moved(), *moves.borrow()),
-        (Vec::new(), 0),
+        (once, 1),
         "five seconds unasked and five asked again: what it last said stood throughout"
     );
 }
@@ -220,19 +227,43 @@ fn a_newer_kind_that_cant_be_asked_keeps_what_it_last_said_too() {
     );
 }
 
-// A limit that stands: a watch has nothing to keep at its first
-// asking, so a kernel that can't be asked then reads as a machine
-// with no address, and its first answer after as a move.
+// The keeping is by kind, and held so by nothing: where one kind's
+// asking fails before its first answer, the machine reads as having
+// none of that kind alone.
+#[test]
+fn a_kind_never_answered_that_cant_be_asked_reads_as_none_of_that_kind() {
+    let older = IpAddr::V4(Ipv4Addr::new(192, 0, 2, 9));
+    let newer_unasked = |near: IpAddr, _: IpAddr| -> io::Result<Option<IpAddr>> {
+        if near.is_ipv6() {
+            Err(io::Error::other("no file is to be had"))
+        } else {
+            Ok(Some(older))
+        }
+    };
+    assert_eq!(
+        taken(Sends::default(), newer_unasked),
+        Sends {
+            v4: Some(older),
+            v6: None,
+        },
+        "the older kind is answered, and the newer has nothing kept to stand"
+    );
+}
+
+// A limit that stands: until its first answer a watch has nothing
+// to keep, so a kernel that can't be asked from the start reads as
+// a machine with no address at each asking, four here, and its
+// first address after as a move.
 #[tokio::test(start_paused = true)]
 async fn a_first_asking_that_fails_reads_as_no_address_and_the_answer_after_as_a_move() {
-    let asked = Arc::new(Mutex::new(false));
-    let (_watching, moves) = watched_while(&asked);
+    let older = Arc::new(Mutex::new(None));
+    let (_watching, moves) = watched_while(&older);
     tokio::time::sleep(Duration::from_millis(2_500)).await;
     assert_eq!(
         said_watched(),
         ["this machine's own addresses are watched: it sends from no address"]
     );
-    *asked.lock().expect("whether it can be asked") = true;
+    *older.lock().expect("what it answers") = Some(9);
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(
         said_moved(),
