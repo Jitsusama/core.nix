@@ -8493,7 +8493,10 @@ impl<S: Store> Shared<S> {
     /// went, and those it is asking them to make now
     /// ([`Self::tell_asking`]), none of them left or asked over a day
     /// ago; and lets go of those
-    /// another machine told of once no link has carried it for a day.
+    /// another machine told of once no link has carried it for a day,
+    /// under that machine's claim, so never while a link holds it:
+    /// the claim is what keeps each put of what a machine told apart
+    /// from the next ([`link::run`] takes it before it keeps anything).
     ///
     /// It reads each carry's handover files every time, which is cheap at
     /// the carries of one day and a minute between, but not at a second
@@ -8531,10 +8534,20 @@ impl<S: Store> Shared<S> {
             said!("this machine's carries can't be told: {error}");
         }
         for machine in heard.keys() {
-            if *machine != self.machine
-                && !self.linked_since(machine, since)
-                && let Err(error) = self.store.put_told_carries(machine, &[])
-            {
+            if *machine == self.machine || self.linked_since(machine, since) {
+                continue;
+            }
+            // Under the machine's claim, which each link with it holds
+            // for its life, and judged again there: a link that opened
+            // since the look above keeps what it told.
+            let let_go = match self.store.claim(machine) {
+                Ok(Some(_claim)) if !self.linked_since(machine, since) => {
+                    self.store.put_told_carries(machine, &[])
+                }
+                Ok(_) => Ok(()),
+                Err(error) => Err(error),
+            };
+            if let Err(error) = let_go {
                 said!("the carries {machine} told of can't be let go: {error}");
             }
         }
