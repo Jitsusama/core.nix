@@ -191,6 +191,29 @@ mod tests {
         );
     }
 
+    // merge-net keeps a run again with fields this reader names none
+    // of: `why`, and since 8 December `unweighed`. A line that doesn't
+    // read is passed over, so its head would count as never sent again.
+    #[test]
+    fn a_line_with_fields_this_reader_names_none_of_still_counts() {
+        let kept = serde_json::json!({
+            "at": 30,
+            "head": "b",
+            "verdict": "regate",
+            "files": ["a.rs"],
+            "why": "files",
+            "unweighed": "builds-none",
+        });
+        let read: Vec<Answer> = serde_json::from_str(&kept.to_string())
+            .into_iter()
+            .collect();
+        assert_eq!(
+            figures(&read, 10, 100).get("merge.again"),
+            Some(&100.0),
+            "a run again kept with why the merge wasn't weighed didn't read, or wasn't counted"
+        );
+    }
+
     #[test]
     fn each_cause_and_zone_names_the_heads_it_held_back_or_sent_again() {
         let named = queued_on(&day(), 10, 100);

@@ -448,13 +448,15 @@ fn run_again(commit: &str) -> (bool, String) {
 }
 
 /// A head whose pass at `checked` main's moves in `shared` left stale,
-/// as `ready/stale.rs` settles it.
+/// as `ready/stale.rs` settles it, and the name of the cause those
+/// moves weren't weighed at the merge for in place of that.
 struct Stale<'a> {
     commit: &'a str,
     main: &'a str,
     checked: &'a str,
     shared: &'a [String],
     files: &'a [String],
+    unweighed: &'static str,
 }
 
 impl ready::stale::Asks for Stale<'_> {
@@ -499,11 +501,7 @@ impl ready::stale::Asks for Stale<'_> {
     }
 
     fn keep_at(&self, head: &str) {
-        answers::keep(
-            head,
-            answers::Verdict::Regate(answers::Rerun::Files),
-            self.shared,
-        );
+        answers::keep_unweighed(head, self.shared, self.unweighed);
     }
 
     fn tell(&self, said: &str) {
@@ -553,7 +551,8 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             // weighs what a run at a head that took main in would
             // (`ready/overlap.rs`); else the head takes main in, as it
             // did, and is told why where that is the change's
-            // (`Uncarried::said`).
+            // (`Uncarried::said`). Said or not, a run again this ask
+            // sends keeps the cause's name, so each can be counted.
             let passes = [commit, checked.as_str()];
             let heard = || ready::own::heard_at(commit, main, &passes, &files);
             let here = ready::overlap::Here {
@@ -565,11 +564,11 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
                 behind,
                 on_main,
             };
-            match ready::overlap::weighs_here(&here) {
+            let unweighed = match ready::overlap::weighs_here(&here) {
                 Ok(built) => return Ok(ready::weighed::merges(&here, &stands, &files, built)),
                 Err(why) if why.ends_the_ask() => return Ok(ExitCode::FAILURE),
-                Err(_) => {}
-            }
+                Err(why) => why.cause.name(),
+            };
             ready::stale::settle(
                 behind,
                 &Stale {
@@ -578,6 +577,7 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
                     checked: &checked,
                     shared: &shared,
                     files: &files,
+                    unweighed,
                 },
             );
         }
