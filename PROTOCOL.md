@@ -17521,22 +17521,31 @@ Where none such runs, one cell parked on this machine stands in for
 the desk: a session that ended with its presence saying `parked`, on
 the desk's quest and listed by its README as a running one is, whose
 park marker, this account's and written since the machine started,
-names its session, answers to its address and names a wake file that
-starts it: a holder's, in a holders' folder beside the node's own,
-whose holder still runs, the folder this account's alone to write. A
-marker naming any other file, or one whose holder is gone, is none:
-its cell is passed over, nothing is said to it, and the desk's next
-stands in. Of a desk's several the one whose presence was written
-last is taken, then the least by its session's id, and no other is
-fed; of two sessions parked at one address, one the README doesn't
-list is never the one woken. It is fed as a running cell is, and
-the node wakes it for the question that starts its turn, writing
-`{"session", "messageId", "at"}` whole as the wake file its marker
-names, as a sender on its machine does, and saying `woke desk cell
-CELL, parked, for CHANGE` in its log. A wake file that can't be
-written all the same leaves the question said and counted as fed, to
-be read at the cell's next start: the log says `desk cell CELL,
-parked, was fed CHANGE and couldn't be woken: WHY`. A cell at
+names its session, answers to its address and names a wake file a
+running holder reads: a holder's, in a holders' folder beside the
+node's own, whose holder still runs, the folder this account's alone
+to write. That the holder is the one holding that session isn't
+looked at, nor whether its program is parked: one that runs reads
+the file when its program next parks. A marker naming any other
+file, or one whose holder is gone, is none: its cell is passed over,
+nothing is said to it or of it, and the desk's next stands in. Of a
+desk's several the one whose presence was written last is taken,
+then the least by its session's id, and no other is fed. The wake is
+written by the marker of the session taken, so of the sessions
+parked at one address none but that one is woken for it, be another
+listed by no README or by another desk's. Feedings and starts are
+kept by address all the same: where two desks' cells park at one
+address, a change both desks hold is said there once, for the desk
+the table names first, and one start says all that is held for both
+and wakes the session of the feeding said last. The cell taken is
+fed as a running cell is, and the node wakes it for the question
+that starts its turn, writing `{"session", "messageId", "at"}`
+whole as the wake file its marker names, as a sender on its machine
+does, and saying `woke desk cell CELL, parked, for CHANGE` in its
+log. A wake file that can't be written all the same leaves the
+question said and counted as fed, to be read at the cell's next
+start: the log says `desk cell CELL, parked, was fed CHANGE and
+couldn't be woken: WHY`. A cell at
 another address that takes a desk's stand-in's place is new to the
 desk: it is fed all that stands, and started for it. A desk with a
 cell running on this machine wakes none; a cell of its quest running

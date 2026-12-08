@@ -133,12 +133,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// quest `table` names a desk for: only a desk's cell is fed while
     /// parked, so a table naming none, or a machine where no such
     /// session is parked, reads no marker, and a marker of any other
-    /// session is let go. So is one whose wake file starts nothing
-    /// ([`wakes_a_holder`]): its cell would be said a question no
-    /// turn starts for, in the place of one that can be woken. The
-    /// one whose presence was written last leads, as the cell that
-    /// worked its desk most lately, then by its session's id: the
-    /// first of a desk's is the one woken.
+    /// session is let go. So is one whose wake file no running
+    /// holder reads ([`wakes_a_holder`]): its cell would be said a
+    /// question no turn starts for, in the place of one that can be
+    /// woken. The one whose presence was written last leads, as the
+    /// cell that worked its desk most lately, then by its session's
+    /// id: the first of a desk's is the one woken.
     async fn parks(&self, table: &Table) -> Vec<Parked> {
         let desks: BTreeSet<&str> = table.desks().iter().map(stimuli::Desk::quest).collect();
         let mut at_a_desk: Vec<(Timestamp, String)> = (self.lock().state.sessions().into_iter())
@@ -278,11 +278,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         // table naming none has no quest of theirs read.
         let (claimants, whole) = self.claimants(!table.desks().is_empty(), parks);
         let wakes = wakes(parks, &claimants, &self.realm);
-        let woken: Vec<String> = wakes.iter().map(|(cell, _)| (*cell).to_owned()).collect();
-        let wake = |cell: &str| {
-            let found = wakes.iter().find(|(parked, _)| *parked == cell);
-            found.map(|(_, park)| *park)
-        };
+        let woken: Vec<String> = wakes.iter().map(|park| park.session.clone()).collect();
+        // By the session the feeding chose, never by its address,
+        // which another desk's parked cell may answer to as well.
+        let wake = |session: &str| wakes.iter().copied().find(|park| park.session == session);
         let mut moved = false;
         let mut feeders = self
             .feeders
@@ -329,7 +328,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
                 let desks = table.desks();
                 let desked =
                     feeder.feed_desks(&items, desks, &claimants, &self.realm, now, |each| {
-                        self.say_desked(source, each, wake(&each.fed.cell))
+                        self.say_desked(source, each, wake(&each.session))
                     });
                 moved |= desked.moved;
             }
@@ -502,42 +501,35 @@ async fn read_items(
     .unwrap_or_default()
 }
 
-/// Whether writing `park`'s wake file starts its session: a holder
-/// that still runs reads it, beside the node's own holders' folder
-/// `held` ([`crate::steer::its_holder`]), in a folder this account
-/// alone may write ([`crate::wake::may_wake`]). A mark that names any
-/// other file, or whose holder is gone, wakes nothing.
+/// Whether `park`'s wake file is one a holder that still runs reads,
+/// beside the node's own holders' folder `held`
+/// ([`crate::steer::its_holder`]), in a folder this account alone
+/// may write ([`crate::wake::may_wake`]). A mark that names any other
+/// file, or whose holder is gone, wakes nothing. That the holder is
+/// the one holding the mark's session isn't looked at, nor whether
+/// its program is parked: one that runs reads the file when it next
+/// parks.
 fn wakes_a_holder(park: &Parked, held: &Path) -> bool {
     crate::steer::its_holder(&park.wake, held).is_some() && crate::wake::may_wake(park)
 }
 
-/// The mark each parked cell among `claimants` is woken by, with its
-/// address, in the order of `parks`: one that names the session of a
-/// cell its quest's README lists in `realm`, as a desk's is, and
-/// answers to that cell's address. An address has one mark, its
-/// first, so of two sessions parked at one address a session the
-/// README doesn't list is never the one woken. A cell that runs is
-/// never woken, whatever a mark says.
-fn wakes<'a>(
-    parks: &'a [Parked],
-    claimants: &'a [Claimant],
-    realm: &str,
-) -> Vec<(&'a str, &'a Parked)> {
-    let mut wakes: Vec<(&str, &Parked)> = Vec::new();
-    for park in parks {
-        let sits =
-            |cell: &&Claimant| !cell.live && cell.session == park.session && cell.seated(realm);
-        let Some(cell) = claimants.iter().find(sits) else {
-            continue;
-        };
-        let cell = cell.address.as_str();
-        let its = |own: &String| own.eq_ignore_ascii_case(cell);
-        let taken = wakes.iter().any(|(marked, _)| *marked == cell);
-        if park.addresses.iter().any(its) && !taken {
-            wakes.push((cell, park));
-        }
-    }
-    wakes
+/// The marks parked cells among `claimants` are woken by, in the
+/// order of `parks`: each that names the session of a cell its
+/// quest's README lists in `realm`, as a desk's is, and answers to
+/// that cell's address. A mark is found by its session, so of the
+/// sessions parked at one address only the one a feeding chose is
+/// woken for it. A cell that runs is never woken, whatever a mark
+/// says.
+fn wakes<'a>(parks: &'a [Parked], claimants: &[Claimant], realm: &str) -> Vec<&'a Parked> {
+    let marks = |park: &&Parked| {
+        let its =
+            |cell: &&Claimant| !cell.live && cell.session == park.session && cell.listed(realm);
+        claimants.iter().find(its).is_some_and(|cell| {
+            let answers = |own: &String| own.eq_ignore_ascii_case(&cell.address);
+            park.addresses.iter().any(answers)
+        })
+    };
+    parks.iter().filter(marks).collect()
 }
 
 /// Wakes the desk's cell `park` marks for the question `id`, which

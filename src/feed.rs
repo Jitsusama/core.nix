@@ -1043,7 +1043,7 @@ impl Claimant {
     /// `realm` ([`Claimant::sits_at`]): listed as active by that
     /// quest's README, which says it is of this realm.
     #[must_use]
-    pub fn seated(&self, realm: &str) -> bool {
+    pub fn listed(&self, realm: &str) -> bool {
         self.sits_at(&self.quest, realm)
     }
 }
@@ -1053,6 +1053,9 @@ impl Claimant {
 pub struct Desked {
     /// The desk's cell, the change and when.
     pub fed: Fed,
+    /// The session of the cell fed, which a parked cell's wake goes
+    /// to: an address may be answered to by more than one.
+    pub session: String,
     /// The quest whose README claims the change with no live cell
     /// here, where one does: the least by name of them.
     pub claimed_by: Option<String>,
@@ -1141,17 +1144,17 @@ pub struct Feeder {
     /// Whether the last keeping failed, and was said.
     failed: bool,
     /// The cells parked on this machine that its node can wake, by
-    /// address, the one to wake first leading, as the node last said
+    /// session, the one to wake first leading, as the node last said
     /// them: [`Feeder::seated`] says which of them a desk's feeding
     /// reaches.
     woken: Vec<String>,
 }
 
 impl Feeder {
-    /// Has the cells at the addresses `parked`, and no others, stand
-    /// in for a desk no cell runs at: each is parked on this machine,
-    /// and the node wakes it for the question that starts its turn.
-    /// Of a desk's several, the one named first is fed.
+    /// Has the cells whose sessions are `parked`, and no others,
+    /// stand in for a desk no cell runs at: each is parked on this
+    /// machine, and the node wakes it for the question that starts
+    /// its turn. Of a desk's several, the one named first is fed.
     pub fn wakes(&mut self, parked: Vec<String>) {
         self.woken = parked;
     }
@@ -1174,7 +1177,7 @@ impl Feeder {
         (self.woken.iter())
             .find_map(|parked| {
                 (claimants.iter())
-                    .filter(|each| !each.live && each.address == *parked)
+                    .filter(|each| !each.live && each.session == *parked)
                     .find(sits)
             })
             .into_iter()
@@ -1450,6 +1453,7 @@ impl Feeder {
                         item: item.clone(),
                         at: now,
                     },
+                    session: cell.session.clone(),
                     claimed_by: claimed_by.cloned(),
                     starts: false,
                 });
@@ -3253,6 +3257,7 @@ mod tests {
                 item: item("jsama/tern", 12),
                 at: at(NOW),
             },
+            session: "s-kestrl".to_owned(),
             claimed_by: quest.map(str::to_owned),
             starts: true,
         }
