@@ -19998,6 +19998,75 @@ mod tests {
         );
     }
 
+    // KP0L6A's hub row, 8 December 2026: a node says with its machine
+    // how much each cell of its own that declares a subject talked,
+    // for a room to order a subject's hubs by. A worker is told no
+    // subject of a session on a quest kept home, so it is told no
+    // count of that session's talk either: an end hears a cell's
+    // count only where this end sent it the subjects that cell says.
+    #[tokio::test(start_paused = true)]
+    async fn a_worker_is_told_how_much_a_cell_talked_only_where_it_was_sent_its_subjects() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        skiff.start_here("kept", row_on("kept", KEPT_HOME, "A Title Kept Home"), true);
+        skiff.start_here("open", row_on("open", KEPT_OPEN, "An Open Title"), true);
+        let measure: starts::Measure = Arc::new(|| {
+            let measured = facts::measure("skiff", &facts::Sources::nowhere());
+            let mut said = serde_json::to_value(measured).expect("its facts write");
+            said["talked"] = json!({"KEPT": 3.0, "OPEN": 1.5});
+            serde_json::from_value(said).expect("a machine")
+        });
+        let starting = Starting {
+            measure: Some(measure),
+            ..starting_in(&dir.path().join("node"))
+        };
+        let places = places_keeping_home(dir.path());
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let (reading, writing) = tokio::io::split(near);
+        let store = skiff.clone();
+        tokio::spawn(async move {
+            let to_a_worker = Connection {
+                worker: true,
+                ..connection(reading, writing)
+            };
+            run(
+                store,
+                &realm("skiff"),
+                to_a_worker,
+                Some(places),
+                Some(starting),
+            )
+            .await
+        });
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        says(&mut far_writing, &opening("tern")).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        heard_until(&mut lines, |frame| presence_of(frame, "open")).await;
+        // The link's minutes begin once it has said what it opens
+        // with, which this end can't see: so a minute is let by, and
+        // another, until skiff says its machine in one.
+        let mut again = None;
+        for _ in 0..300 {
+            tokio::time::advance(KEEP_EVERY).await;
+            let brief = Duration::from_millis(100);
+            let Ok(line) = tokio::time::timeout(brief, lines.next_line()).await else {
+                continue;
+            };
+            let line = line.expect("the pipe reads").expect("the link stands");
+            if let Frame::Machine(machine) = serde_json::from_str(&line).expect("a frame") {
+                again = Some(machine);
+                break;
+            }
+        }
+        let machine = again.expect("skiff says its machine again each minute");
+        let said = serde_json::to_value(&machine).expect("its facts write");
+        assert_eq!(
+            said["talked"],
+            json!({"OPEN": 1.5}),
+            "the count of the cell whose subjects tern was sent, and not of the one kept home"
+        );
+    }
+
     /// What tern, a worker, says of a session of its own that works on
     /// `quest`.
     fn lane_on(quest: &str) -> Frame {

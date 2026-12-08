@@ -2686,6 +2686,55 @@ mod tests {
         );
     }
 
+    // A room counts a cell elsewhere by the part of its talk the room's
+    // own store holds, so a need asked on a room found another hub than
+    // home's (8 December 2026). A machine says how much its own cells
+    // talked, and a record keeps it as it keeps the rest.
+    #[test]
+    fn a_machine_keeps_how_much_its_cells_talked_and_drops_what_is_no_cells_count() {
+        let said = |machine: &Machine| serde_json::to_value(machine).expect("its facts write");
+        let mut heard = said(&measure("kestrel", &Sources::nowhere()));
+        assert_eq!(
+            heard.get("talked"),
+            None,
+            "measuring says none: only a node counts its cells' talk"
+        );
+        heard["talked"] = serde_json::json!({
+            "KELP01": 2.5, "TERN01": 0, "kelp02": 1, "NO CELL": 1, "": 1,
+            "GULL01": -1, "REED01": "much", "A".repeat(33): 1,
+        });
+        let kept: Machine = serde_json::from_value(heard.clone()).expect("a machine");
+        assert_eq!(
+            said(&kept)["talked"],
+            serde_json::json!({"KELP01": 2.5, "TERN01": 0.0}),
+            "a count of a cell named in capitals is kept and said on, and nothing else"
+        );
+        for no_count in [
+            serde_json::json!("much"),
+            serde_json::json!([1]),
+            serde_json::json!(7),
+        ] {
+            heard["talked"] = no_count.clone();
+            let kept: Machine =
+                serde_json::from_value(heard.clone()).expect("it costs the record only the word");
+            assert_eq!(
+                said(&kept).get("talked"),
+                None,
+                "{no_count}: a word that counts no cell says none"
+            );
+        }
+        let many: serde_json::Map<String, serde_json::Value> = (0..300)
+            .map(|nth| (format!("CELL{nth:03}"), serde_json::json!(1)))
+            .collect();
+        heard["talked"] = many.into();
+        let kept: Machine = serde_json::from_value(heard).expect("a machine");
+        assert_eq!(
+            said(&kept)["talked"].as_object().map(serde_json::Map::len),
+            Some(256),
+            "no more cells than a machine may say of"
+        );
+    }
+
     #[test]
     fn a_machine_heard_this_run_says_so_as_true_and_one_unheard_leaves_it_out() {
         let heard = Machine {

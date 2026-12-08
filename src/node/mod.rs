@@ -72679,6 +72679,49 @@ esac
         );
     }
 
+    // KP0L6A's hub row, 8 December 2026: a room counts a cell elsewhere
+    // by the messages its own store holds, a part of that cell's talk,
+    // so a need asked on a room found another hub than home's. A node
+    // says, with its machine, how much each cell of its own that
+    // declares a subject talked lately, for a room to order it by.
+    #[tokio::test]
+    async fn a_node_says_with_its_machine_how_much_its_own_cells_holding_a_subject_talked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let hubs = json!({"subjects": ["mycelium:hubs"]});
+        let present = [
+            ("s-kelp", "KELP01", hubs.clone(), true),
+            ("s-tern", "TERN01", json!({}), true),
+            ("s-gull", "GULL01", hubs.clone(), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let reed = json!({"session": "s-reed", "addresses": ["REED01"], "groups": [],
+               "busy": true, "state": "working", "subjects": ["mycelium:hubs"],
+               "at": jiff::Timestamp::now().to_string()});
+        store.start_elsewhere("s-reed", "tern", reed);
+        shared.read_sessions();
+        let Ok(Response::Machine(machine)) = shared.answer(Request::Machine) else {
+            panic!("the node says its machine");
+        };
+        let said = serde_json::to_value(&machine).expect("its facts write");
+        let once = 1.0 + 1.0 / 24.0;
+        assert!(
+            said["talked"]["KELP01"]
+                .as_f64()
+                .is_some_and(|talked| (talked - once).abs() < 1e-9),
+            "KELP01 asked once this hour, and is counted as the hubs count it: {said}"
+        );
+        assert_eq!(
+            said["talked"]["GULL01"],
+            json!(0.0),
+            "one that said nothing is said so, as a room would else count what it heard"
+        );
+        assert_eq!(
+            said["talked"].as_object().map(serde_json::Map::len),
+            Some(2),
+            "and none that declares no subject, nor one of another machine: {said}"
+        );
+    }
+
     // K205V7's read of home's node, 7 December: a fifth of it made
     // records, and each ask for the ties or the hubs folded the day's
     // messages again, though none had come since the ask before.
