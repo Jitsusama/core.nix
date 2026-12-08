@@ -105,8 +105,8 @@ doesn't build its own checks (`nix-offload/builds-itself`), which is
 met before any other, so on such a machine none is said; or it kept no
 pass of its own with the names of what it built. What `ready` says
 after either is as it was. The others are said, in the order they are
-met: a run `ready` started at the head didn't pass, was stopped, goes
-from another tree or can't be asked after; git didn't say
+met: a gate goes in the tree asked from, or a run `ready` started at
+the head goes on, didn't pass or can't be asked after; git didn't say
 what main moved; main has moved a `Cargo.toml` or `Cargo.lock` since
 the pass, or the change took a path away, which a file main moved may
 name, so the head's run names a check no pass named; the run named a
@@ -115,15 +115,19 @@ named a VM test that nix didn't answer for, or one the merge builds
 otherwise than the head does whose pass at the head doesn't stand, so
 no machine switches onto a main whose VM test never ran as merged.
 
-A full run that goes where the ask can see it end isn't said either:
-`ready` waits for it. Before it reads main, it asks whether a gate goes
-in the tree asked from, or the run of changed-checks it started there at
-the head does. Where one does it says so once, waits for the run to end,
-45 minutes at the longest, and then answers as an ask made after the run
-would be: a run that passed is the head's own pass, and one that didn't
-is said as it was. A run that outlasts the wait ends the ask with no
-yes. The run an ask starts itself isn't waited for by that ask; the next
-one from that tree waits (`tools/merge-net/src/ready/turn.rs`).
+The run `ready` started at the head, while it goes in the tree asked
+from, isn't said: `ready` waits for it. Before it reads main it asks
+whether that run goes, of a head whose run it started and that hasn't
+ended. Where it does, `ready` says so, and each five minutes that it
+still waits, until the run ends, 45 minutes by the clock at the
+longest, and then answers as an ask made after the run would be: a run
+that passed is the head's own pass, and one that didn't is said as it
+was. A run that outlasts the wait ends the ask with no yes. A gate in
+the tree, a run from another tree and one that was stopped aren't
+waited for and are said as before: a gate names no head, so waiting
+for one would hold every ask made from its tree. The run an ask starts
+itself isn't waited for by that ask; the next one from that tree waits
+(`tools/merge-net/src/ready/turn.rs`).
 
 Where a nix file is among those
 main moved that left the pass stale, `ready` asks nix for the names of

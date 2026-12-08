@@ -134,7 +134,11 @@ it the ask
 holds it and minutes where it doesn't, stopped at fifteen, and only in a checkout
 whose origin is the repository merge-net watches. Where no `needs` line kept names what
 a head runs, it asks `merge-net needs` of the head itself, stopped at a minute
-(`tools/merge-net/src/ready/own/asks.rs`). On a machine that builds its own checks it
+(`tools/merge-net/src/ready/own/asks.rs`). Asked of a head whose run of changed-checks
+it started itself, from the tree that run goes in, it builds nothing and waits for the
+run to end before it answers, 45 minutes at the longest, saying so as it begins and
+each five minutes (`tools/merge-net/src/ready/turn.rs`): a caller that bounds the ask
+shorter stops only the wait. On a machine that builds its own checks it
 builds more for a head whose pass main's moves left stale: each check that
 pass named, VM tests apart, which takes minutes where main's moves reach them
 (`tools/merge-net/src/ready/overlap.rs`), and where main moved a nix file among

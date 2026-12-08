@@ -49,20 +49,32 @@ fn mains_head() -> Result<String, String> {
 /// What `weigh` answers of `commit` against origin's main, its yes said
 /// through [`yes`], so only where main still stood. The commit is named
 /// once: `HEAD`, asked of a tree that commits meanwhile, would have a
-/// later round weigh another head. A full run that goes at it is
-/// waited for first (`turn.rs`), before main is read, so the head is
-/// weighed against the main that is once that run has ended.
+/// later round weigh another head. The run `ready` started at it,
+/// where it goes, is waited for first (`turn.rs`), before main is
+/// read, so the head is weighed against the main that is once that
+/// run has ended.
 pub fn asked(
     commit: &str,
     weigh: &dyn Fn(&str, &str) -> Result<ExitCode, String>,
 ) -> Result<ExitCode, String> {
     let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
-    if super::turn::here(&commit) == super::turn::Waited::Still {
-        return Ok(ExitCode::FAILURE);
-    }
-    asked_with(&|main| weigh(&commit, main), &mains_head, &|line| {
-        eprintln!("merge-net: {line}");
+    after(super::turn::here(&commit), &|| {
+        asked_with(&|main| weigh(&commit, main), &mains_head, &|line| {
+            eprintln!("merge-net: {line}");
+        })
     })
+}
+
+/// What `weigh` answers once the head's own run was `waited` for, or
+/// no yes, unweighed, where that run still goes: the wait said so.
+fn after(
+    waited: super::turn::Waited,
+    weigh: &dyn Fn() -> Result<ExitCode, String>,
+) -> Result<ExitCode, String> {
+    match waited {
+        super::turn::Waited::Still => Ok(ExitCode::FAILURE),
+        super::turn::Waited::Nothing | super::turn::Waited::Ended => weigh(),
+    }
 }
 
 /// [`asked`], reading main with `now` and saying its own lines with `say`.
@@ -163,6 +175,33 @@ mod tests {
             said.contains("merge it now"),
             "what its owner does next: {said}"
         );
+    }
+
+    // Council 000057, F9: the lines that wire the wait in could be
+    // taken out or turned about with every case green. A run that
+    // outlasts the wait ends the ask with no yes and nothing weighed,
+    // and any other wait goes on to what the weighing answers.
+    #[test]
+    fn a_head_is_weighed_after_its_wait_unless_its_run_still_goes() {
+        use super::super::turn::Waited;
+        for (waited, weighs) in [
+            (Waited::Nothing, true),
+            (Waited::Ended, true),
+            (Waited::Still, false),
+        ] {
+            let weighed = std::cell::Cell::new(false);
+            let answer = after(waited, &|| {
+                weighed.set(true);
+                Ok(ExitCode::SUCCESS)
+            });
+            let yes = [ExitCode::FAILURE, ExitCode::SUCCESS][usize::from(weighs)];
+            assert_eq!(
+                (answer, weighed.get()),
+                (Ok(yes), weighs),
+                "{waited:?}: a head whose run still goes was weighed or told yes, or one \
+                 whose wait was over wasn't weighed or lost its answer"
+            );
+        }
     }
 
     /// What an ask came to: its answer, the mains weighed against, the
