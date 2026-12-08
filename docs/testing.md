@@ -282,8 +282,9 @@ at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is
 taken in. A weighing that passes is kept with the checks it built, and for a
 day it is a pass made at its main: at a later main that has since moved
-nothing that reaches the change, as any pass is judged, nor a nix file or a
-lock no crate holds, those checks aren't built again, only the ones that
+nothing that reaches the change, as any pass is judged, nor a nix file, a
+lock or a file no crate holds but Markdown, those checks aren't built again,
+only the ones that
 judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`). A head whose pass went stale takes
 main in and is gated again
