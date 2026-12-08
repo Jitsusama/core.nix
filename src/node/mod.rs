@@ -6640,6 +6640,50 @@ struct Judgements {
     ended: watch::Sender<u64>,
 }
 
+/// How many sessions the judgements run on this thread made from their
+/// presences, and how many they gave the state to compare with what it
+/// holds: what a test reads to hold that a judgement makes and compares
+/// only the sessions that moved. Each test runs on a thread of its own,
+/// so one counts no other's.
+#[cfg(test)]
+mod judged_tally {
+    use std::cell::Cell;
+
+    thread_local! {
+        static TALLY: Cell<(usize, usize)> = const { Cell::new((0, 0)) };
+    }
+
+    /// Counts one session made from its presence.
+    pub(super) fn made() {
+        TALLY.with(|tally| tally.set((tally.get().0 + 1, tally.get().1)));
+    }
+
+    /// Counts `sessions` given to the state to compare.
+    pub(super) fn compared(sessions: usize) {
+        TALLY.with(|tally| tally.set((tally.get().0, tally.get().1 + sessions)));
+    }
+
+    /// The counts since they were last taken: those made, then those
+    /// compared.
+    pub(super) fn taken() -> (usize, usize) {
+        TALLY.with(Cell::take)
+    }
+
+    thread_local! {
+        static KEPT: Cell<usize> = const { Cell::new(0) };
+    }
+
+    /// Says a judgement keeps what it made of `presences`.
+    pub(super) fn keeps(presences: usize) {
+        KEPT.with(|kept| kept.set(presences));
+    }
+
+    /// Of how many presences the last judgement keeps what it made.
+    pub(super) fn kept() -> usize {
+        KEPT.with(Cell::get)
+    }
+}
+
 /// The longest an orphan's end waits for a judgement of the sessions
 /// begun once its lane's jobs were read
 /// ([`Shared::orphan_barred_here`]). A node relaying such an end waits
@@ -8275,6 +8319,8 @@ impl<S: Store> Shared<S> {
         let mut sessions: Vec<_> = (reading.presences.iter())
             .filter_map(|presence| {
                 let mut session = session_held(presence, &self.machine, &held)?;
+                #[cfg(test)]
+                judged_tally::made();
                 session.attach = self.attach(&session);
                 Some(session)
             })
@@ -8294,6 +8340,11 @@ impl<S: Store> Shared<S> {
             );
         }
         named_by_book(&mut sessions, &self.starts);
+        // A judgement keeps nothing of what it made.
+        #[cfg(test)]
+        judged_tally::keeps(0);
+        #[cfg(test)]
+        judged_tally::compared(sessions.len());
         let mut inner = self.lock();
         let events = inner.state.set_sessions(sessions);
         self.ends.heard(reading.whole && !reading.left_out);
@@ -23966,6 +24017,8 @@ mod tests {
     mod said_held;
     // And what the kinds a watch is sent are made of, read once.
     mod shared_once;
+    // And that a judgement makes again only the sessions that moved.
+    mod moved_alone;
     // And every session a node saw end for good, kept past its life.
     mod every_end;
     // And what that record can't know, held where a fault lived.
