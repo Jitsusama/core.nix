@@ -12,6 +12,7 @@ use crate::replaced::Uses;
 use crate::trees;
 use crate::units::Size;
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The roots a survey has walked for targets and installs, by root and
@@ -26,9 +27,9 @@ impl Walks {
     }
 
     /// What a walk of `root` found, walking it only the first time asked.
-    /// None when the root is on no device or won't read. The targets a
-    /// walk that finished found are kept in `world` for the marks, which
-    /// then needn't walk the root again while it's unchanged.
+    /// None when the root is on no device or won't read. What a walk that
+    /// finished found is kept in `world` for the next, a survey's or the
+    /// marks', which then goes only into the folders that changed.
     pub(super) fn under(
         &mut self,
         root: &Path,
@@ -39,50 +40,65 @@ impl Walks {
         let walked = self.0.entry((root.clone(), depth)).or_insert_with(|| {
             let device = device(&root)?;
             world.walked += 1;
-            if let Some(only) = world.only {
-                let spared = |tree: &Path| {
-                    !only
-                        .iter()
-                        .any(|folder| folder.starts_with(tree) || tree.starts_with(folder))
-                };
-                // A root lying inside a folder is walked whole.
-                let enclosed = only.iter().any(|folder| root.starts_with(folder));
-                let found = discover::walk_sparing(
-                    &root,
-                    depth.map(|depth| depth as usize),
-                    world.home,
-                    world.stop,
-                    &mut |tree| !enclosed && spared(tree),
-                )
-                .ok()?;
-                return Some((device, found));
-            }
-            // Read before the walk, so a root written while it walks is
-            // stamped otherwise by the next look, which walks it again.
-            let stamp = crate::sizes::stamp(&root);
-            // Each folder straight under the root is stamped as the walk
-            // goes into it, so the marks can spare it while it holds.
-            let mut trees = Vec::new();
-            let found = discover::walk_sparing(
-                &root,
-                depth.map(|depth| depth as usize),
-                world.home,
-                world.stop,
-                &mut |tree| {
-                    trees.push((tree.to_owned(), crate::sizes::stamp(tree)));
-                    false
-                },
-            )
-            .ok()?;
-            world
-                .marks
-                .keep_walk((&root, depth), (stamp, world.now), &found, &trees);
-            Some((device, found))
+            let began = crate::disk_reads::so_far();
+            let found = walk(&root, depth, world);
+            let read = crate::disk_reads::read_between(began, crate::disk_reads::so_far());
+            world.reads.walks += read.unwrap_or(0);
+            Some((device, found?))
         });
         walked
             .as_ref()
             .map(|(device, found)| (root, *device, found.clone()))
     }
+}
+
+/// Every target and install under `root`, walked to `depth`: within
+/// `world.only` alone where that is given, and otherwise only into the
+/// folders straight under the root that changed since a walk kept what
+/// they held, as the marks walk it. What a spared folder held is offered
+/// only where a walk would find it still. On 8 December 17 surveys each
+/// walked about 1,700 work trees whole, reading 170 GB, while the marks
+/// between them went into the 23 at work.
+fn walk(root: &Path, depth: Option<u32>, world: &mut World) -> Option<Vec<discover::Found>> {
+    if let Some(only) = world.only {
+        let spared = |tree: &Path| {
+            !only
+                .iter()
+                .any(|folder| folder.starts_with(tree) || tree.starts_with(folder))
+        };
+        // A root lying inside a folder is walked whole.
+        let enclosed = only.iter().any(|folder| root.starts_with(folder));
+        return discover::walk_sparing(
+            root,
+            depth.map(|depth| depth as usize),
+            world.home,
+            (world.stop, &mut Vec::new()),
+            &mut |tree| !enclosed && spared(tree),
+        )
+        .ok();
+    }
+    // Read before the walk, so a root written while it walks is stamped
+    // otherwise by the next look, which walks it again.
+    let stamp = crate::sizes::stamp(root);
+    let rewalked = world
+        .marks
+        .walk(
+            (root, depth),
+            world.home,
+            world.stop,
+            (stamp, world.now, world.pressed),
+        )
+        .ok()?;
+    world.spared += rewalked.spared;
+    let mut found = rewalked.found;
+    // The walk names the root as it lies, every link resolved, and what
+    // it kept beneath it so.
+    let root = fs::canonicalize(root).ok()?;
+    let kept = rewalked.kept.into_iter();
+    found.extend(
+        kept.filter_map(|(path, kind)| discover::found_again(&root, &path, kind, world.home)),
+    );
+    Some(found)
 }
 
 /// What reclaiming a target would free. It's emptied in place, keeping its

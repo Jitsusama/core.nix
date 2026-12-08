@@ -2,21 +2,8 @@
 //! reading and writing off the disk while its owner is using it.
 
 use super::Guard;
-use crate::calls::{Heard, UNSURE};
+use crate::calls::{Heard, LONGEST};
 use std::fs;
-
-/// Whether a call is on, given what the accounts' files say now, at the
-/// monotonic time `now`, and when one was `last` heard on: one heard on
-/// goes on through [`UNSURE`] of no file saying anything,
-/// and ends at once when one says none is on. Answers with when a call
-/// was last heard on, for the next look.
-fn call_goes_on(heard: &Heard, last: Option<f64>, now: f64) -> Option<f64> {
-    match heard {
-        Heard::On(_) => Some(now),
-        Heard::Off => None,
-        Heard::Nothing => last.filter(|at| (0.0..UNSURE).contains(&(now - at))),
-    }
-}
 
 impl Guard {
     /// Notes whether a writers' hold stands, and says so in the log as one
@@ -34,56 +21,31 @@ impl Guard {
             .config
             .calls_heard
             .as_ref()
-            .map_or(Heard::Nothing, |runtimes| {
+            .map_or_else(Heard::default, |runtimes| {
                 crate::calls::heard(runtimes, std::time::SystemTime::now())
             });
-        self.call_heard = call_goes_on(&heard, self.call_heard, now);
-        let held = mark.is_some() || self.call_heard.is_some();
+        self.call.look(&heard, now);
+        let held = mark.is_some() || self.call.holds(now);
         if held != self.writers_held {
-            let holds = "so no pass, listing, collection, measure or marks start short of \
-                         nearly full";
-            match (mark, heard) {
+            let holds = "so no pass, listing, collection, measure or walk for the marks \
+                         starts short of nearly full";
+            match (mark, self.call.file(now)) {
                 (Some(mark), _) => say!("disk-guard: {} stands, {holds}", mark.display()),
-                (None, Heard::On(file)) => {
+                (None, Some(file)) if held => {
                     say!(
                         "disk-guard: a call is on, as {} says, {holds}",
                         file.display()
                     );
                 }
-                _ => say!("disk-guard: the writers' hold is over"),
+                (None, Some(file)) => say!(
+                    "disk-guard: {} has said a call is on for {} hours, so the writers' hold \
+                     is over until it has said otherwise",
+                    file.display(),
+                    LONGEST / 3600.0
+                ),
+                (None, None) => say!("disk-guard: the writers' hold is over"),
             }
         }
         self.writers_held = held;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Heard, call_goes_on};
-
-    #[test]
-    fn a_call_goes_on_a_minute_through_silence_and_ends_at_a_word() {
-        let on = Heard::On(std::path::PathBuf::from("/run/user/1000/calls-heard"));
-        assert_eq!(call_goes_on(&on, None, 100.0), Some(100.0));
-        assert_eq!(
-            call_goes_on(&Heard::Nothing, Some(100.0), 159.0),
-            Some(100.0),
-            "a call ended the moment its account said nothing"
-        );
-        assert_eq!(
-            call_goes_on(&Heard::Nothing, Some(100.0), 160.0),
-            None,
-            "a call went on past a minute of nothing said"
-        );
-        assert_eq!(
-            call_goes_on(&Heard::Off, Some(100.0), 101.0),
-            None,
-            "a call went on though its account said it ended"
-        );
-        assert_eq!(
-            call_goes_on(&Heard::Nothing, None, 100.0),
-            None,
-            "silence began a call"
-        );
     }
 }

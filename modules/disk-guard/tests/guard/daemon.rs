@@ -388,8 +388,22 @@ fn a_call_stops_a_pass_until_it_ends_or_the_disk_is_nearly_full() {
         true,
         "a disk held for a call didn't say its clearing waits"
     );
+    // calls-heard started again mid-call, as it is whenever PipeWire is,
+    // says `off` until it has listened two seconds.
     calls_heard(&runtimes, "off", 0);
-    guard.step(&tick_at(60.0), &CALM).unwrap();
+    guard.step(&tick_at(5.0), &CALM).unwrap();
+    calls_heard(&runtimes, "on", 0);
+    guard.step(&tick_at(10.0), &CALM).unwrap();
+    assert!(cold.exists(), "one `off` in the middle of a call ended it");
+    calls_heard(&runtimes, "off", 0);
+    for at in [15.0, 20.0, 25.0] {
+        guard.step(&tick_at(at), &CALM).unwrap();
+    }
+    assert!(
+        cold.exists(),
+        "a call ended before its account had said so for fifteen seconds"
+    );
+    guard.step(&tick_at(30.0), &CALM).unwrap();
     assert!(!cold.exists(), "no pass came once the call ended");
 
     calls_heard(&runtimes, "on", 0);
@@ -407,6 +421,14 @@ fn a_call_s_word_holds_nothing_once_stale_or_where_it_is_not_the_account_s_own()
     // runtime folder is the account's to point anywhere.
     let home = Home::new();
     let runtimes = home.root.join("run-user");
+    // The same file fresh, which does hold one, so what follows shows
+    // what its age and its kind change.
+    calls_heard(&runtimes, "on", 0);
+    let cold = home.cold_scratch("run-0");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    assert!(cold.exists(), "a call's fresh word in a file held no pass");
+
     calls_heard(&runtimes, "on", 60);
     let cold = home.cold_scratch("run-1");
     let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
@@ -466,6 +488,16 @@ fn a_call_stops_a_measure_of_what_holds_the_disks_until_it_ends() {
     assert!(
         walked.is_empty(),
         "what holds the disks was measured while a call was on: {walked:?}"
+    );
+    // A walk's line is written only as its measure ends; one begun is
+    // kept in memory at once.
+    let kept = fs::read_to_string(home.root.join("state/memory.json"))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+    assert!(
+        kept.as_ref()
+            .is_none_or(|memory| memory["holders_measured"].is_null()),
+        "a measure of what holds the disks began while a call was on: {kept:?}"
     );
     calls_heard(&runtimes, "off", 0);
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
@@ -2308,6 +2340,35 @@ fn a_guard_started_within_an_emptied_disk_s_hour_rests_it_for_what_is_left() {
     // found nothing left on a filling disk, and the new guard walked every
     // source again, reading 40 GB in ten minutes to find the same.
     rests_for_what_is_left(false, filling);
+}
+
+#[test]
+fn a_nearly_full_disk_s_pass_follows_its_rest_whatever_a_survey_spaced() {
+    // A survey's spacing holds off no pass of a disk worse than filling,
+    // so it moves none of when that pass could first go: one begun hours
+    // after its rest ended, as a guard started again then begins it,
+    // judges what those hours built and rests the disk no six hours.
+    let home = Home::new();
+    let (begun, at) = emptied_in_a_band_by_a_first_guard(&home, nearly_full);
+    let rested = rests(&home).len();
+    // A survey that walked five minutes, its spacing ended ten seconds
+    // before the next guard's second step.
+    let mut kept = home.memory();
+    kept["surveyed"] = serde_json::json!([begun + 21_000.0, 300.0]);
+    fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
+    let mut next = home.guard(nearly_full(&home));
+    // Inside the rest, which the next guard keeps for what is left of
+    // it, and then not again until hours after its end.
+    next.step(&at(21_100.0, 24_700.0), &CALM).unwrap();
+    assert_eq!(passes(&home), 2, "the next guard didn't keep the rest");
+    next.step(&at(24_610.0, 28_210.0), &CALM).unwrap();
+    assert_eq!(passes(&home), 3, "the next guard's pass didn't come");
+    assert_eq!(
+        rests(&home).len(),
+        rested,
+        "a nearly full disk's pass hours after its rest followed it in a row, for a \
+         spacing that never held it off"
+    );
 }
 
 #[test]

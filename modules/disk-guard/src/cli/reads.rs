@@ -426,10 +426,13 @@ pub(super) fn journal(
                 let mut row = vec![
                     format!("{} ago", span(now - began)),
                     whose.to_owned(),
-                    // A walk is of no one disk, so it has no band to say.
+                    // A walk or a survey is of no one disk, so it has no
+                    // band to say.
                     match entry["band"].as_str() {
                         Some(band) => band.to_owned(),
-                        None if entry["event"] == "walk" => String::new(),
+                        None if entry["event"] == "walk" || entry["event"] == "survey" => {
+                            String::new()
+                        }
                         None => "?".to_owned(),
                     },
                 ];
