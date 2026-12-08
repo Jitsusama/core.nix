@@ -28,9 +28,15 @@
 //! The keeps of every machine's link fall within one minute, so the
 //! listing one makes of the hour serves those of the [`SHARED_FOR`]
 //! after it ([`Keeps::hour`]). One that old names fewer as not held
-//! and never more: a message come since is answered as held back, to
-//! be judged again, as a link's opening judges all that new anyway.
-//! A read shares none: it lists what the store holds as it reads.
+//! and never more. A read shares none: it lists what the store holds
+//! as it reads.
+//!
+//! A record speaks of the messages sent up to its listing and of
+//! none sent after, which the next link's reach takes in: a link
+//! writes its record only as what it holds moves, so one may stand
+//! for days, and would else answer as held back all the store came
+//! by in them. One sent before the listing that the store came by
+//! after it is answered as held back, to be judged again.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -76,12 +82,14 @@ pub(super) struct Hour {
     at: i64,
     /// The messages the store held of the hour that weren't held
     /// back, where they were fewer than those that were: every other
-    /// the store holds of it is held back. None where what was held
-    /// back was the fewer, and `and` names all of it.
+    /// the store holds of it, sent no later than `at`, is held back.
+    /// None where what was held back was the fewer, and `and` names
+    /// all of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     but: Option<Vec<String>>,
-    /// The messages held back that the listing lacked, or all held
-    /// back where `but` says nothing.
+    /// The messages held back that the listing lacked or that say
+    /// they were sent after `at`, as a clock a little ahead stamps
+    /// one, or all held back where `but` says nothing.
     and: Vec<String>,
 }
 
@@ -101,10 +109,10 @@ impl Hour {
         let (hours, older): (Vec<&String>, Vec<&String>) = (held.iter())
             .filter(|id| sent_since(id, since))
             .partition(|id| sent_since(id, turned));
-        let unlisted = |id: &&&String| !listed.contains(**id);
+        let unlisted = |id: &&&String| !listed.contains(**id) || sent_after(id, at);
         let and: Vec<String> = (hours.iter()).filter(unlisted).copied().cloned().collect();
         let but: Vec<String> = (listed.iter())
-            .filter(|id| !held.contains(*id))
+            .filter(|id| !held.contains(*id) && !sent_after(id, at))
             .cloned()
             .collect();
         let hour = if but.len() + and.len() < hours.len() {
@@ -124,15 +132,16 @@ impl Hour {
     }
 
     /// What it says was held back: where it is kept by what wasn't,
-    /// the messages sent since its hour began as `listed` answers
-    /// them now, less those, and in either case those it names.
+    /// the messages sent in its hour, up to when it was listed, as
+    /// `listed` answers them now, less those, and in either case
+    /// those it names.
     pub(super) fn held(self, listed: impl FnOnce(i64) -> Vec<String>) -> BTreeSet<String> {
         let mut held: BTreeSet<String> = match &self.but {
             Some(but) => {
                 let but: HashSet<&String> = but.iter().collect();
                 let listed = listed(self.at.saturating_sub(HOUR));
                 (listed.into_iter())
-                    .filter(|id| !but.contains(id))
+                    .filter(|id| !but.contains(id) && !sent_after(id, self.at))
                     .collect()
             }
             None => BTreeSet::new(),
@@ -140,6 +149,11 @@ impl Hour {
         held.extend(self.and);
         held
     }
+}
+
+/// Whether message `id` says it was sent after `at`.
+fn sent_after(id: &str, at: i64) -> bool {
+    sent_since(id, at.saturating_add(1))
 }
 
 /// What the keeps of what was held back share, by every copy of

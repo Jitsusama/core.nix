@@ -1534,9 +1534,10 @@ The lines are:
    so it is taken as empty and none of it is judged again:` with
    why. The record says when it listed the hour's messages and
    which of them aren't held back, or which are where those are
-   the fewer, and what is older lies in a file beside it, written
-   as the tens of minutes turn; a build from before 8 December
-   2026 takes such a record as one it can't read. The machine a
+   the fewer, and answers for none sent after that listing; what
+   is older lies in a file beside it, written as the tens of
+   minutes turn; a build from before 8 December 2026 takes such
+   a record as one it can't read. The machine a
    person works at
    keeps each such word as any of that worker's and sends it on
    where it can be used, to the room its peer lives on among them
