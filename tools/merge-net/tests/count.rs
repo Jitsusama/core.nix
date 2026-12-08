@@ -85,7 +85,7 @@ fn a_watch_whose_count_it_cant_keep_goes_on_and_says_why_first() {
     // said nothing.
     for (name, count, why, runs) in [
         ("under", "2", "MERGE_NET_AT_ONCE is 2, under the 3", 3),
-        ("over", "120", "MERGE_NET_AT_ONCE is 120, over the 24", 24),
+        ("over", "120", "MERGE_NET_AT_ONCE is 120, over the 48", 48),
         (
             "word",
             "six",

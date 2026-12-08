@@ -487,19 +487,21 @@ The rest run after the merge, on the net: `merge-net watch`, which
 `modules/merge-net` runs as a daemon, follows main and runs each check
 a head changed since the last head it passed, on the builders, twelve at
 once: the checks other than VM tests first, since they take seconds, then
-the VM tests. A machine with less room sets `MERGE_NET_AT_ONCE` in the
-service's environment to another count, from 3 to 24. The count is a
-round's. The quick look beside it runs as many again. Each search for what
-broke a test tries up to the count of merges a step, two runs to a merge,
-and searches that start one after another each keep what they took. A few
-runs more settle beside them, and up to four tests that run long go on
-behind their rounds. So a machine sizing against a limit allows the most
-the net may run at once, which is 24 at three, 44 at six and 92 at
-twelve. The net reads the count as it starts and says it, with that
+the VM tests. A machine with less room, or with more, sets
+`MERGE_NET_AT_ONCE` in the service's environment to another count, from 3
+to 48. The count is a round's. The quick look beside it runs as many
+again. Each search for what broke a test tries up to the count of merges a
+step, 24 at most, two runs to a merge, and searches that start one after
+another each keep what they took. A few runs more settle beside them, and
+up to four tests that run long go on behind their rounds. So a machine
+sizing against a limit allows the most the net may run at once, which is
+24 at three, 44 at six, 92 at twelve, 202 at 24, 218 at 32 and 250 at 48,
+under the 256 callers a sandbox's door to the nix store takes. The net
+reads the count as it starts and says it, with that
 most, in its log, and `merge-net status` says the count after. A count the
 net can't keep doesn't stop it: one under 3 runs three, which is more than
 was said, since a count never means none (the `pause` file below stops a
-net); one over 24 runs 24; what is no number runs three; and a count set
+net); one over 48 runs 48; what is no number runs three; and a count set
 to nothing runs twelve. The log and status say which and why. A switch
 leaves a running net be, so a changed count takes a restart of the unit,
 which loses the runs under way; the round starts again.
