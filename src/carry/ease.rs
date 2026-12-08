@@ -670,14 +670,12 @@ fn carry(
     }
     // A carry to one where no carried session starts is refused as it
     // is asked, so none is chosen for it. Easing is there to move load
-    // into the cloud, so while one with room is set aside, none goes to
-    // a machine of the person's own in its place.
-    let (silent, peers): (Vec<Machine>, Vec<Machine>) = peers(here, reading, history, now)
+    // into the cloud, so while any is set aside, none goes to a machine
+    // of the person's own in its place.
+    let aside = starts_nowhere(here);
+    let peers: Vec<Machine> = peers(here, reading, history, now)
         .into_iter()
-        .partition(ground::starts_no_carried);
-    let aside = (!silent.is_empty()).then_some(STARTS_NOWHERE);
-    let peers: Vec<Machine> = peers
-        .into_iter()
+        .filter(|machine| !ground::starts_no_carried(machine))
         .filter(|machine| aside.is_none() || ground::kept_as_lent(machine))
         .collect();
     if peers.is_empty() && aside.is_none() {
@@ -687,17 +685,39 @@ fn carry(
                 .to_owned(),
         );
     }
-    carried(here, cells, reading, history, &peers, aside, now)
+    carried(here, cells, reading, history, &peers, aside.as_deref(), now)
 }
 
-/// Why nothing is carried where a room or a worker with room was set
-/// aside: a carry is refused where no carried session starts
-/// ([`ground::starts_no_carried`]). It names none and counts none, so
-/// its words stand while rooms gain and lose room, and a look that says
-/// a reason once says this one once.
-const STARTS_NOWHERE: &str = "a room or a worker with room doesn't start a carried session yet, so \
-                              nothing is carried there, nor to the person's own machines while \
-                              that is so";
+/// Why nothing is carried to the machines lent to `here`'s realm that
+/// say nothing of starting a carried session, nor to the person's own
+/// while any says so, or none where each says one starts there: a carry
+/// is refused where no carried session starts
+/// ([`ground::starts_no_carried`]). Each machine the node keeps that
+/// would take one from here ([`takes_from`]) counts, whatever its room,
+/// its reach or the age of its facts, so the hold on the person's own
+/// machines lifts once each says it, or the node lets the last silent
+/// one go, and never by one look; a worker that takes no carry from
+/// here would never say it, so it holds nothing. It names the first by
+/// name and counts the rest, so what holds it is found from one line,
+/// and its words change only as such machines come and go.
+fn starts_nowhere(here: &Here) -> Option<String> {
+    let mut silent: Vec<&str> = here
+        .machines
+        .iter()
+        .filter(|machine| takes_from(here, machine) && ground::starts_no_carried(machine))
+        .map(|machine| machine.name.as_str())
+        .collect();
+    silent.sort_unstable();
+    let (first, more) = silent.split_first()?;
+    let these = match more.len() {
+        0 => format!("{first} is a room or a worker that doesn't"),
+        more => format!("{first} and {more} more are rooms or workers that don't"),
+    };
+    Some(format!(
+        "{these} start a carried session yet, so nothing is carried there, nor to the \
+         person's own machines while that is so"
+    ))
+}
 
 /// Whether `reading` says `here` is over by its own pressure, whether or
 /// not another machine has room: it takes work, and its queue says it is
@@ -803,23 +823,31 @@ fn peers(here: &Here, reading: &Reading, history: &History, now: Timestamp) -> V
                 && cool(&reading.flags, &machine.name)
                 && !stale(&machine.name)
         })
-        .filter(|machine| {
-            machine.declared.is_some()
-                && match ground::Lent::of(machine) {
-                    ground::Lent::Not => true,
-                    ground::Lent::TakesCarries => here.workers.contains(&machine.name),
-                    ground::Lent::TakesNone => false,
-                }
-        })
+        .filter(|machine| takes_from(here, machine))
         .filter(|machine| !history.came_from(here.name, &machine.name, now))
         .cloned()
         .collect()
 }
 
+/// Whether `machine` takes a session carried from `here` by what stands
+/// of it whatever a look reads: it says what it is, and is one of the
+/// person's own, a room included, or a worker that says it takes
+/// carries and that `here`'s node names to ease onto. A worker's word is
+/// only its own, so one unnamed takes none.
+fn takes_from(here: &Here, machine: &Machine) -> bool {
+    machine.name != here.name
+        && machine.declared.is_some()
+        && match ground::Lent::of(machine) {
+            ground::Lent::Not => true,
+            ground::Lent::TakesCarries => here.workers.contains(&machine.name),
+            ground::Lent::TakesNone => false,
+        }
+}
+
 /// The first of `cells` that may go to one of `peers`, placed as any work
 /// is and onto ground as firm, or why none may. The smallest go first,
 /// since they take least to carry; those whose size can't be told go
-/// last. Where machines with room were set aside before `peers`, `aside`
+/// last. Where machines were set aside before `peers`, `aside`
 /// says why, which is said once after each session's own reason.
 fn carried(
     here: &Here,
@@ -2471,6 +2499,35 @@ pub(super) mod tests {
         );
     }
 
+    // #1678's council (8 December): nothing held either edge of a
+    // session saying it would refuse a room, so the stop could move to
+    // where it also kept a session awake and no test would say.
+    #[test]
+    fn one_that_would_refuse_a_room_still_sleeps_and_goes_to_none_of_the_persons_own() {
+        let refusing = |asleep| Cell {
+            asleep,
+            rooms: Rooms::Refused("it holds a tree".to_owned()),
+            ..cell("s1")
+        };
+        let short = short_realm();
+        assert_eq!(
+            chose(&short, &[refusing(false)], &minutely(&[&short[..]; 11])),
+            sleeps(&["s1"], None),
+            "a sleep moves no tree, so it is put to sleep as any is"
+        );
+        let own = vec![machine("skiff", 86.0), machine("wren", 20.0)];
+        assert_eq!(
+            carries(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
+            Some(("s1", "wren")),
+            "one saying nothing goes to a machine of the person's own"
+        );
+        assert_eq!(
+            why_not(&chose(&own, &[refusing(true)], &hot_for(&own, 11))),
+            "S1 says it would refuse a room: \"it holds a tree\"",
+            "a look carries it nowhere, to none of the person's own either"
+        );
+    }
+
     #[test]
     fn a_session_put_to_sleep_goes_though_its_process_has_ended() {
         let realm = realm();
@@ -2863,11 +2920,18 @@ pub(super) mod tests {
         room
     }
 
-    /// What a look says where a room or a worker with room was set
-    /// aside for starting no carried session.
-    const NOWHERE: &str = "a room or a worker with room doesn't start a carried session yet, so \
-                           nothing is carried there, nor to the person's own machines while \
-                           that is so";
+    /// What a look says where `first` and `more` others, lent machines,
+    /// say nothing of starting a carried session.
+    fn nowhere(first: &str, more: usize) -> String {
+        let these = match more {
+            0 => format!("{first} is a room or a worker that doesn't"),
+            more => format!("{first} and {more} more are rooms or workers that don't"),
+        };
+        format!(
+            "{these} start a carried session yet, so nothing is carried there, nor to the \
+             person's own machines while that is so"
+        )
+    }
 
     /// `machine` saying nothing of a carried session starting there, as
     /// one of a build before the word.
@@ -2881,7 +2945,7 @@ pub(super) mod tests {
         let silent = vec![machine("skiff", 86.0), wordless(a_room("tern", 4.6))];
         assert_eq!(
             why_not(&chose(&silent, &[cell("s1")], &hot_for(&silent, 11))),
-            NOWHERE,
+            nowhere("tern", 0),
             "a carry to a room that says nothing of starting one is refused as it is \
              asked, so none is chosen for it"
         );
@@ -2911,10 +2975,9 @@ pub(super) mod tests {
         );
         assert_eq!(
             why_not(&chosen),
-            NOWHERE,
-            "a worker named here that takes carries starts none unsaid either, and \
-             however many are set aside the words are the same, so a look that says a \
-             reason once says this one once"
+            nowhere("osprey", 2),
+            "a worker named here that takes carries starts none unsaid either; the \
+             first by name is named and the rest counted"
         );
         let one_starts = vec![
             machine("skiff", 86.0),
@@ -2938,7 +3001,7 @@ pub(super) mod tests {
         ];
         assert_eq!(
             why_not(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
-            NOWHERE,
+            nowhere("tern", 0),
             "easing moves load into the cloud, so while a room with room is set aside \
              none goes to one of the person's own instead"
         );
@@ -2966,12 +3029,12 @@ pub(super) mod tests {
         busy.session.state = State::Busy;
         assert_eq!(
             why_not(&chose(&silent, std::slice::from_ref(&busy), &history)),
-            format!("S2 is in a turn; {NOWHERE}"),
+            format!("S2 is in a turn; {}", nowhere("tern", 0)),
             "a session's own stop is said first"
         );
         assert_eq!(
             why_not(&chose(&silent, &[busy, cell("s1")], &history)),
-            format!("S2 is in a turn; {NOWHERE}"),
+            format!("S2 is in a turn; {}", nowhere("tern", 0)),
             "one that every stop lets through adds nothing, and the rooms are said once"
         );
         assert_eq!(
@@ -2992,8 +3055,96 @@ pub(super) mod tests {
             "the machine weighed says why it refused: {why}"
         );
         assert!(
-            why.ends_with(&format!("; {NOWHERE}")),
+            why.ends_with(&format!("; {}", nowhere("tern", 0))),
             "and the rooms set aside are still said: {why}"
+        );
+    }
+
+    // KP0L6A ruled on 8 December, on #1678's council: the hold on the
+    // person's own machines lapsed for any look where the silent room
+    // was full, stale or cooling, and that look carried a session to one
+    // of them. It stands while any lent machine the node keeps says
+    // nothing of starting a carried session, so it lifts once each says
+    // it and never by a look; and the look names one that holds it and
+    // counts the rest, so a hold that outlives its reason is found from
+    // one line.
+    #[test]
+    fn any_lent_machine_saying_no_start_holds_the_persons_own_and_is_named() {
+        let choosing = |silent: Vec<Machine>| {
+            let mut realm = vec![machine("skiff", 86.0), machine("wren", 20.0)];
+            realm.extend(silent);
+            let history = hot_for(&realm, 11);
+            chose(&realm, &[cell("s1")], &history)
+        };
+        let held_by = |silent: Vec<Machine>| why_not(&choosing(silent)).to_owned();
+        assert_eq!(
+            held_by(vec![wordless(a_room("tern", 86.0))]),
+            nowhere("tern", 0),
+            "a room with no room holds them as one with room does"
+        );
+        let mut unheard = wordless(a_room("tern", 4.6));
+        unheard.state = Readiness::Unreachable;
+        unheard.room = None;
+        assert_eq!(
+            held_by(vec![unheard]),
+            nowhere("tern", 0),
+            "as does one out of reach, while the node keeps it"
+        );
+        let mut worker = machine("tern", 86.0);
+        worker.worker = true;
+        assert_eq!(
+            carries(&choosing(vec![worker.clone()])),
+            Some(("s1", "wren")),
+            "a worker that takes no carries would never say it, so it holds nothing"
+        );
+        worker.declared.as_mut().expect("declared").takes_carries = true;
+        assert_eq!(
+            held_by(vec![worker.clone()]),
+            nowhere("tern", 0),
+            "one that takes them and is named here holds them, though it is no room"
+        );
+        worker.name = "kestrel".to_owned();
+        assert_eq!(
+            carries(&choosing(vec![worker])),
+            Some(("s1", "wren")),
+            "and one this node isn't told to ease onto holds nothing"
+        );
+        assert_eq!(
+            held_by(vec![
+                wordless(a_room("tern", 4.6)),
+                wordless(a_room("osprey", 86.0)),
+                wordless(a_room("kestrel", 4.6)),
+            ]),
+            nowhere("kestrel", 2),
+            "the first by name is named, whatever its room, and the rest counted"
+        );
+        let mut realm = vec![
+            machine("skiff", 86.0),
+            machine("wren", 20.0),
+            a_room("tern", 86.0),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "once each lent machine says a carried session starts there, his own take one"
+        );
+        realm.pop();
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "as they do where the node keeps no lent machine at all"
+        );
+    }
+
+    // A room easing itself is no machine it would carry to, so what it
+    // says of starting a carried session holds nothing of its own look.
+    #[test]
+    fn a_machine_easing_itself_holds_nothing_by_its_own_silence() {
+        let realm = vec![wordless(a_room("skiff", 86.0)), machine("wren", 20.0)];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "only the machines it could carry to are asked"
         );
     }
 

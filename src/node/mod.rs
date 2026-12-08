@@ -14567,6 +14567,7 @@ impl<S: Store> Shared<S> {
         if target.state == SessionState::Busy {
             return Err(format!("{address} is in a turn, so it isn't carried"));
         }
+        self.kept_parked(target, &address)?;
         let quest = self.quest_holding(session, &address)?;
         // The look judged whether its quest runs only here by the quest it
         // claims, so it is carried only where it claims the record's quest.
@@ -14613,6 +14614,35 @@ impl<S: Store> Shared<S> {
         });
         self.carry_from_here(target, &address, &said, (&by, ForWhom::Itself), extra)
             .await
+    }
+
+    /// Refuses a carry to ease this machine of `target`, standing here
+    /// by `address`, where it is parked in no host and its holder
+    /// doesn't keep it parked now, as its record says: a look chose it
+    /// as off the person's screen by its park, which a key or a focus in
+    /// its window ends at once, its presence saying parked until its pi
+    /// names itself; and one no holder keeps would be told into an inbox
+    /// nothing wakes it to read. One parked in a host is its host's to
+    /// wake, and one running is judged as before.
+    fn kept_parked(&self, target: &Session, address: &str) -> Result<(), String> {
+        if !parked_presence(target) || target.host.is_some() {
+            return Ok(());
+        }
+        let held = hold::held(&self.held);
+        let holder = target
+            .held
+            .as_deref()
+            .and_then(|id| held.iter().find(|one| one.id == id));
+        match holder {
+            Some(one) if one.pid == 0 => Ok(()),
+            Some(_) => Err(format!(
+                "{address} has woken since it parked, so it isn't carried"
+            )),
+            None => Err(format!(
+                "{address} is parked where no holder or host would wake it, so it isn't \
+                 carried"
+            )),
+        }
     }
 
     /// The one open quest the quests' record this node serves holds
@@ -29944,6 +29974,66 @@ esac
             carry_kept(&socket).get("held"),
             None,
             "a machine a person works on names no hold in its carry's line"
+        );
+    }
+
+    // #1663's council (8 December): a session parked in no host reads as
+    // off the person's screen, so a look may choose it. A key or a focus
+    // in its window starts it again at once, its presence saying parked
+    // until its pi names itself, and nothing looked again as the carry
+    // was told: the session the person had just brought in front of them
+    // left for another machine. One whose holder had gone was told into
+    // an inbox nothing reads.
+    #[tokio::test]
+    async fn a_node_carries_a_parked_session_only_while_its_holder_keeps_it_parked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        let mut carried = Vec::new();
+        for (case, wakes, parked) in [
+            ("parked", true, true),
+            ("woken", true, false),
+            ("unkept", false, false),
+        ] {
+            let socket = dir.path().join(case).join("work.sock");
+            let held = held_of(&socket);
+            let mut presence = json!({"state": "parked"});
+            if wakes {
+                let (holder, program) = holds_for_real(&held, "5e551011");
+                stand_ins.0.extend([holder, program]);
+                presence["wake"] = json!(hold::wake(&held, "5e551011"));
+            }
+            if parked {
+                records(&held, "5e551011", None);
+            }
+            let shared =
+                easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+            let done = shared
+                .carry_to_ease(&chose("s-harbour", "tern"), None)
+                .await;
+            let kept = socket.with_file_name("carries.jsonl").exists();
+            carried.push((case, done, kept));
+        }
+        assert_eq!(
+            carried,
+            [
+                ("parked", Ok(()), true),
+                (
+                    "woken",
+                    Err("HARBOR has woken since it parked, so it isn't carried".to_owned()),
+                    false
+                ),
+                (
+                    "unkept",
+                    Err(
+                        "HARBOR is parked where no holder or host would wake it, so it isn't \
+                         carried"
+                            .to_owned()
+                    ),
+                    false
+                ),
+            ],
+            "one its holder keeps parked is told to go as it wakes; one whose holder runs \
+             its program again, or that no holder keeps, stays, and nothing is kept of it"
         );
     }
 
