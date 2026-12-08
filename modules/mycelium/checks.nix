@@ -6067,9 +6067,27 @@ onLinux {
           # a305ba31. Of that reading these lines hold its last
           # step as it is written: the word a link tells the lender
           # is one value, `name_booked`, which src/link/mod.rs says
-          # in the ten lines of `toldBooked` and no other, the
+          # in the eleven lines of `toldBooked` and no other, the
           # first of them the one that sets it, from a name a make
-          # booked that the way's pin held ahead. A line could hand
+          # booked that the way's pin held ahead. Ten of them carry
+          # it to the lender. The third as the file has them, which
+          # the lock at 18b1dd1a brought, hands it to no lender: it
+          # keeps the word in what a link's end holds of carries
+          # back, under a second name, `carrying_back.booked`. The
+          # file says that name in two lines and no other, both
+          # held below, so a line more that reads it fails here. At
+          # 18b1dd1a each is in a run that weighs a carry back and
+          # reaches no lender: `asks_no_carry_back`, which asks no
+          # carry back of a worker where the word is false, and
+          # `carried_back`, which lets a worker's start as a carry's
+          # arrival only where it is true. What those two runs do
+          # with it is held by no line: it was read at 18b1dd1a,
+          # and is to be read again at a lock that changes either
+          # run. A line that took the lender's word from that name
+          # would be a line more that says it, or a call of the
+          # lender more, and both are read. One that reads it
+          # through another name for what the end holds of carries
+          # back is not caught. A line could hand
           # the word as true and never say that name, so what
           # carries it is read too, above that file's tests and
           # comments apart: the three functions it passes through,
@@ -6109,7 +6127,22 @@ onLinux {
           # src/link/dial.rs is unchanged, and `pinned` of
           # src/link/mod.rs, the one run outside that file and the
           # tests that fills a way's pin, is the same line for
-          # line. What else is held is which calls hand the
+          # line. The lock after it, 18b1dd1a, changes neither
+          # again, and it was read there for more than that rule
+          # asks, since it changes src/link/mod.rs, where the word
+          # is set. Held beside 05ee3dd0's: src/link/dial.rs,
+          # src/link/hands.rs and every file of src/lend are
+          # unchanged; `pinned` is the same line for line;
+          # `run_paced`, which takes `booked`, `worker`,
+          # `releases` and the way's pin from the dial's connection
+          # and sets the word, is the same from its first line to
+          # its call of `lends_to` but for one line more, `filed:
+          # 0,`, a count beside that call; `lend_beside` is the same
+          # line for line; and `dialled` of src/node/mod.rs, the
+          # one run outside src/link/dial.rs and the tests that
+          # fills `booked` with a name, is the same line for line.
+          # What calls `dialled` was not read again there. What
+          # else is held is which calls hand the
           # word as true unasked: the test's answer below and the
           # two read after it, each from the last line of the
           # comment over it.
@@ -6125,6 +6158,7 @@ onLinux {
           toldBooked = [
             "    let name_booked = booked.is_some() && pinned_ahead == booked;"
             "        lender: lends_to(starting.as_ref(), worker || releases, name_booked),"
+            "            booked: name_booked,"
             "    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {"
             "            (end.other.clone(), name_booked),"
             "        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),"
@@ -6507,6 +6541,14 @@ onLinux {
                 "    pub(super) fn start("
                 "        Self::start_paced("
                 "    pub(super) fn start_paced("
+              ]
+            )
+            # The second name the word is kept under, for carries
+            # back: read in these two lines and no other.
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "carrying_back.booked" [
+                "        let booked = self.carrying_back.booked;"
+                "            && self.carrying_back.booked"
               ]
             )
             && reading (
@@ -8546,7 +8588,7 @@ onLinux {
         # second and the third; that none is sent over a key a way
         # pinned came in between the last two. Read again at
         # 05ee3dd0, the lock core took after a305ba31: who is
-        # answered is as it was, `stood` of src/link/mod.rs the
+        # answered is as it was, `stood` of src/link/stood.rs the
         # same line for line; what the answer holds was not read
         # again there. One asker more came in between, in
         # src/link/moved.rs: each time the address its own machine
@@ -8558,7 +8600,24 @@ onLinux {
         # is ended, to be dialled again, and an ask refused counts
         # as said. To count those seconds a link tells the asker in
         # its own node when the ask is written, which says nothing
-        # to the other machine.
+        # to the other machine. Read again at 18b1dd1a, the lock
+        # core took after 05ee3dd0: who is answered is as it was,
+        # src/link/stood.rs and src/link/brake.rs, which hands it
+        # the ask, both unchanged; what the answer holds was not
+        # read again there. No asker more came in: `stood` and
+        # `word` of src/link/starts.rs put the ask, and nothing
+        # else outside the tests, as it was. The asker of
+        # src/link/moved.rs changed in two things, read in
+        # src/link/moved/minding.rs and src/link/starts.rs. It
+        # asks over the link its own node keeps to the machine,
+        # the last still standing where it keeps two, though a
+        # link that machine dialled has taken the node's other
+        # asks of it. And a link asked and not judged says why in
+        # its node's log, once for each reason until it is judged
+        # again; an ask refused before its link said it was
+        # written is one such, and ends no link. It still asks at most
+        # twice a move, and still ends a link that says nothing
+        # within ten seconds of its ask being written.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
@@ -8599,6 +8658,9 @@ onLinux {
         # and what the node judges before it lays or lifts a mark,
         # in src/node/braked.rs, both files unchanged. What the
         # mark holds off while it stands was not read again there.
+        # At 18b1dd1a, the lock core took after 05ee3dd0, both
+        # files are unchanged again, and nothing else said here
+        # was read again.
         "frame Stays"
         # Another machine asking this node to take a build. A node told no
         # key by its unit refuses every take of mycelium before nix runs.
@@ -8657,6 +8719,16 @@ onLinux {
         # a305ba31, src/link/membership.rs is unchanged. Nothing
         # else said here was read again there; the lender's lines
         # are held at every lock by the check of them in this file.
+        # At 18b1dd1a, the lock core took after 05ee3dd0,
+        # src/link/membership.rs gains one word a hello says,
+        # `homes`, by which an end says it starts what a room its
+        # machine made carries back to it, and lines of a test;
+        # nothing in it that says what pinned a key changes. The
+        # ten lines of src/link outside it and the tests that say
+        # `Pinned::` or `.pinned()` are the same ten, each the
+        # same. What
+        # `homes` lets was not read for this frame; nothing else
+        # said here was read again there.
         "frame Ways"
         # Another machine, a worker of this one or a machine this node
         # made, whose name the key its link came in by or the way it was
