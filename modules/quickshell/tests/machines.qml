@@ -144,6 +144,25 @@ QtObject {
             JSON.stringify(here) === JSON.stringify([{ said: "this machine", keep: 3 },
                 { said: "XPS 14 DA14260", keep: 2 }, { said: "NixOS 26.11 (Zokor)", keep: 1 }]),
             JSON.stringify(here));
+        // A drawer is worked out as it's first asked for, and once: a
+        // record that counts each reading of what it measured is read by
+        // none until then, and by none again.
+        let measuredRead = 0;
+        const counting = Object.assign({}, byName("skiff"));
+        Object.defineProperty(counting, "measured_at", { enumerable: true, get: () => {
+                measuredRead += 1;
+                return byName("skiff").measured_at;
+            } });
+        const later = Machines.drawerLater(counting, one);
+        const unasked = measuredRead;
+        const firstDrawn = later();
+        const askedOnce = measuredRead;
+        const again = later();
+        expect("a drawer is worked out as it's first asked for, once, and is the machine's",
+            unasked === 0 && askedOnce > 0 && measuredRead === askedOnce && again === firstDrawn
+            && JSON.stringify(firstDrawn) === JSON.stringify(Machines.drawer(byName("skiff"), one)),
+            JSON.stringify([unasked, askedOnce, measuredRead, again === firstDrawn]));
+
         const hereDrawn = Machines.drawer(byName("anchor"), one);
         const hereFacts = hereDrawn.facts.map(fact => `${fact.label}: ${fact.value}`);
         expect("this machine's drawer is every machine's",

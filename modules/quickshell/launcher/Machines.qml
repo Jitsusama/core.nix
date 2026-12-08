@@ -168,7 +168,8 @@ Provider {
     onAllChanged: changedTo(all)
 
     // This machine: Return opens the Machine place, one place per thing,
-    // and its drawer is every machine's, one component per thing. Its side
+    // and its drawer is every machine's, one component per thing, worked
+    // out as it's asked for (RealmMachines.js's drawerLater). Its side
     // leads with what tells it apart, what it is giving way first.
     function hereRow(record, place) {
         const items = Listed.hereItems(record, place);
@@ -178,7 +179,7 @@ Provider {
             name: record.name,
             side: items.map(item => item.said).join(" \u00b7 "),
             sideItems: items,
-            drawer: Listed.drawer(record, place),
+            drawer: Listed.drawerLater(record, place),
             glyph: Words.glyph("machines"),
             hue: "machine",
             verb: "go to",
@@ -192,9 +193,10 @@ Provider {
     }
 
     // Another machine: its drawer, and Return stepping into its figures,
-    // then Copy the Name. Out of reach, it dims and offers no act.
+    // then Copy the Name. Out of reach, it dims and offers no act. Its
+    // drawer is worked out as it's asked for, or as he steps in.
     function made(record, place) {
-        const drawn = Listed.drawer(record, place);
+        const drawn = Listed.drawerLater(record, place);
         const reached = Listed.reached(record);
         const row = thingRow({
             key: Listed.rowKey(record.name),
@@ -204,7 +206,7 @@ Provider {
             glyph: Words.glyph("machines"),
             gone: !reached,
             drawer: drawn
-        }, () => provider.inside(record, drawn));
+        }, () => provider.inside(record, drawn()));
         let also = null;
         Object.defineProperty(row, "also", {
             enumerable: true,
