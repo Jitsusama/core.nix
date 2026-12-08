@@ -108,7 +108,8 @@ fn each_session_named_is_said_as_it_stands_in_the_order_asked() {
     assert_eq!(
         lines,
         [
-            "0e54 ended here for good, as this node has seen since 2026-12-08T06:00:00Z",
+            "0e54 ended here for good, as this node has seen since 2026-12-08T06:00:00Z, \
+             noted by a node that says no rule it judged by",
             "0e51 runs here",
             "0e53 was carried to kestrel\\u{1b}[2J, which started it",
             "0e52 is parked here, to be woken",

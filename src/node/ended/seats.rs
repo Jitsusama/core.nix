@@ -68,6 +68,20 @@
 //! another machine says anything of it. A command naming a session
 //! thus keeps an end back, and makes none.
 //!
+//! A hold may outlive the session it was for: the program goes,
+//! carried to another machine, and the holder waits, the node
+//! keeping the seat's presence standing past a hang-up while the
+//! hold lives, or parked where its last word was that it parked, as
+//! a session leaves on a carry. Until 8 December 2026 such a hold's
+//! end was read as its seat saying something here then, so a seat
+//! carried away whose hold ended later than one leaving could still
+//! speak here was noted ended while it ran where it went (our round
+//! 000016 F16). So the node keeps what each session last said in
+//! its seat, its presence's own word and not the node's keeping of
+//! it, and a hold's end is no word of its seat later than that
+//! ([`Seats::spoke_of`]): one that said nothing there since it left
+//! is kept as having left.
+//!
 //! What this does not close: a session of another machine that a
 //! held program says within [`FRESH_WITHIN`] of its beginning, and a
 //! start asked of this node that names a session and runs another
@@ -122,6 +136,12 @@ struct Seat {
     /// a host runs: the hold's end is no end of such a one.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     hosted: bool,
+    /// What it last said in its seat, as its presence there said
+    /// when the node last read it: kept at each look, and written
+    /// once a look finds its presence there no more. None where no
+    /// node read one since it kept this.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    spoke: Option<jiff::Timestamp>,
 }
 
 /// A hold whose program named the command it starts next, as the
@@ -146,6 +166,9 @@ pub struct Found<'a> {
     /// Whether the record of every end keeps it as having left for
     /// another machine: the first look of all takes no such one.
     pub left: bool,
+    /// When it last said anything, as its presence says, where that
+    /// reads as a time.
+    pub spoke: Option<jiff::Timestamp>,
 }
 
 /// A hold living here, as its holder keeps it.
@@ -174,6 +197,9 @@ struct Kept {
     /// names the session, and while it is neither living nor kept
     /// as ended, as one the holder's list leaves out for a while.
     claims: BTreeMap<String, String>,
+    /// The sessions whose presence the last look found in their
+    /// seats.
+    present: BTreeSet<String>,
     /// Whether no node here kept seats before this one looked.
     first: bool,
     /// Whether what was kept here couldn't be read, so which holds
@@ -233,6 +259,7 @@ impl Seats {
             named: BTreeMap::new(),
             live: BTreeSet::new(),
             claims: BTreeMap::new(),
+            present: BTreeSet::new(),
             first,
             blind: false,
             unwritten: false,
@@ -291,6 +318,7 @@ impl Seats {
             named,
             live: BTreeSet::new(),
             claims: BTreeMap::new(),
+            present: BTreeSet::new(),
             first: false,
             blind: false,
             unwritten: false,
@@ -378,6 +406,21 @@ impl Seats {
                     }
                 }
             }
+            // What each seat last said is its presence's own word,
+            // read wherever that presence is in its seat, its hold
+            // living or over, so no reading of one look takes
+            // another time for it.
+            let mut present = BTreeSet::new();
+            for one in found {
+                let seat = kept.seats.get_mut(one.session);
+                if let Some(seat) = seat.filter(|seat| seat.hold == one.hold) {
+                    seat.spoke = one.spoke.or(seat.spoke);
+                    present.insert(one.session.to_owned());
+                }
+            }
+            // One seen there no more: what it last said is written.
+            moved |= kept.present.difference(&present).next().is_some();
+            kept.present = present;
             for one in found {
                 let Some(hold) = live.iter().find(|hold| hold.id == one.hold) else {
                     continue;
@@ -399,7 +442,9 @@ impl Seats {
                         since: now,
                         seen: now,
                         hosted: one.hosted,
+                        spoke: one.spoke,
                     };
+                    kept.present.insert(seat.session.clone());
                     kept.seats.insert(seat.session.clone(), seat);
                     moved = true;
                 }
@@ -427,6 +472,16 @@ impl Seats {
             kept.claim(live, over);
         }
         self.write()
+    }
+
+    /// What `session` last said in its seat, as the node last read
+    /// its presence there, or, where none kept that, when it was
+    /// taken as its hold's; none of a session with no seat. A
+    /// hold's end is no word of its seat later than this
+    /// ([`super::every::Gone::spoke`]).
+    #[must_use]
+    pub fn spoke_of(&self, session: &str) -> Option<jiff::Timestamp> {
+        (self.lock().seats.get(session)).map(|seat| seat.spoke.unwrap_or(seat.since))
     }
 
     /// Whether `hold` is the seat of `session`.

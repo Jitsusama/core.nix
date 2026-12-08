@@ -22,6 +22,17 @@ helpers:
   held as it started meets a seat that ran across the start or a
   line that landed as it was read, where its watch lost a line,
   and where a look can't list the folder of holds.
+- `outlived.rs`: a hold that outlives the session it was for. Its
+  end is no word of that session later than the session last said
+  anything in its seat, so one carried away whose hold ended hours
+  after is kept as having left: one that hung up in a living hold,
+  one that left its hold parked, one a program of another hold
+  says, and by a node started since. What a seat last said is
+  written once its presence is gone, and an end keeps the rules it
+  was judged by. One that spoke on past its carry's hour, or with
+  no word of leaving, is ended by its hold's end as before, a seat
+  is taken to have spoken no later than its hold ended, and a
+  claimed seat is read one way in one look.
 - `rouse.rs`: a room's parked seat woken by its node for a line
   that lands. Only a line that gives it a turn as a worker's link
   judges, only through the wake of the hold the node's own mark

@@ -100,7 +100,7 @@ async fn a_session_that_ended_here_is_kept_whatever_its_quest_and_past_the_nodes
     };
     assert_eq!(kept_of(now), None, "nor is it ended to one who asks of it");
     assert!(
-        matches!(kept_of(later), Some(ended::every::Stood::Ended(_))),
+        matches!(kept_of(later), Some(ended::every::Stood::Ended(..))),
         "and is ten minutes on"
     );
     let stood = |_: &str, _: &str| false;

@@ -21,6 +21,7 @@ mod asked;
 mod drawn;
 mod filed;
 mod kept;
+mod outlived;
 mod raced;
 mod rouse;
 mod roused;
