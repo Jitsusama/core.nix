@@ -23,7 +23,8 @@
 # id, which its help can't show, is refused here as a run is. A source
 # is any name to it, so receptor-say's spelling of each is held to
 # sources.nix where the check is evaluated. Each line's fields are
-# parted by tabs: the source, the state, then the words.
+# parted by tabs: the source, the state, then the words. A last line
+# that ends in no newline is asked as any other.
 #
 #   takes-each-receptor-s-say.sh MYCELIUM TABLE
 set -euo pipefail
@@ -39,7 +40,7 @@ failed=
 # program in this tree says.
 by_address=
 
-while IFS=$'\t' read -r source state words; do
+while IFS=$'\t' read -r source state words || [ -n "$source" ]; do
   IFS=$'\t' read -r -a words <<<"$words"
   asked=$((asked + 1))
   line=
