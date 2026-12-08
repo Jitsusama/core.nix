@@ -667,8 +667,8 @@ async fn a_sprout_beside_under_a_name_another_cell_said_begins_its_own_lane() {
     assert_ne!(first.once, second.once, "each under a name of its own");
 }
 
-// A name out of a start's own bounds, or one for a lane that begins
-// here, is refused at this node and no machine is asked.
+// A name out of a start's own bounds is refused at this node and no
+// machine is asked.
 #[tokio::test]
 async fn a_sprout_beside_under_no_name_a_start_takes_asks_nothing() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -682,9 +682,6 @@ async fn a_sprout_beside_under_no_name_a_start_takes_asks_nothing() {
         let refused = sprouts(&room, asked).await.expect_err(why);
         assert!(refused.contains("1 to 64 bytes"), "{why}: {refused}");
     }
-    let here = json!({"words": ["hello"], "once": "01J-mine"});
-    let refused = sprouts(&room, here).await.expect_err("a name, here");
-    assert!(refused.contains("only on a room beside"), "{refused}");
     assert!(
         tern.lock().expect("what tern was asked").is_empty(),
         "tern is asked nothing"

@@ -764,6 +764,12 @@ pub fn reads_as_a_prompt(text: &str) -> bool {
 /// as the last two words of its command.
 const MODEL_FLAG: &str = "--model";
 
+/// Has `command`, a sprout's, end with the `model` it names, as
+/// [`is_a_sprouts`] reads one.
+pub fn runs_on(command: &mut Vec<String>, model: &Model) {
+    command.extend([MODEL_FLAG.to_owned(), model.as_str().to_owned()]);
+}
+
 /// Whether `asked` is a sprout's own command, as [`command`] makes it,
 /// word for word: the guard, then pi told first words that read as a
 /// prompt, and its seed where there is one; and after pi, at most the
@@ -868,10 +874,7 @@ pub fn starting(
     here.clone_into(&mut sprouted.here);
     placed_by_needs(&mut sprouted.start.work, asked);
     if let Some(model) = &asked.model {
-        sprouted
-            .start
-            .command
-            .extend([MODEL_FLAG.to_owned(), model.as_str().to_owned()]);
+        runs_on(&mut sprouted.start.command, model);
     }
     Ok(sprouted)
 }

@@ -746,8 +746,10 @@ enum Action {
     /// a lane on its own machine below its own hold, in its tree or a
     /// folder within it, or with --on a lane on a room beside its own,
     /// in a tree that room cuts for the zone --in names; strict, or at
-    /// the fence level where it begins on a room. It takes its words,
-    /// --in and --on alone.
+    /// the fence level where it begins on a room. A model, a need, a
+    /// cell it comes from and a name for its start go with it, counted
+    /// toward its own cell whatever cell it names; --join starts it
+    /// and joins nothing from there yet.
     #[command(after_help = "Example:\n  mycelium sprout --in ~/src/repo make the launcher faster")]
     Sprout(Sprouting),
     /// Forks a session of this machine into a new one.
@@ -2312,12 +2314,11 @@ struct Sprouting {
     /// the map.
     #[arg(long)]
     from: Option<String>,
-    /// From a worker's session, with `--on`: a name for this one
-    /// start, given again when asking again after no answer came, so
-    /// the lane already beginning on that room is joined, not begun
-    /// twice. If none, it is asked under a fresh name, said where the
-    /// ask fails.
-    #[arg(long, requires = "on")]
+    /// From a worker's session: a name for this one start, given
+    /// again when asking again after no answer came, so the lane
+    /// already beginning is joined, not begun twice. With `--on` and
+    /// none, it is asked under a fresh name, said where the ask fails.
+    #[arg(long)]
     once: Option<String>,
     /// Joins it from this terminal once it starts, rather than leaving it
     /// running in no window for Go To to open when it is wanted.
@@ -7437,7 +7438,8 @@ fn sprout(socket: &Path, below: Option<&Path>, asked: Sprouting) -> io::Result<(
         return sprout_below(worker, asked);
     }
     if asked.once.is_some() {
-        let why = "--once names a sprout a worker's session asks of a room beside its own";
+        let why = "--once names a sprout a worker's session asks, which the node's own socket \
+                   takes no name for";
         return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
     }
     let cwd = std::env::current_dir()?;
@@ -9083,32 +9085,29 @@ fn print_reply(socket: &Path, request: &Request) -> io::Result<()> {
     print_line(&Client::connect(socket)?.ask(request)?)
 }
 
-/// Asks the node whose worker socket this command was told to end the
-/// hold the command runs in, and prints its answer, failing where it
-/// refuses. The node judges the ask by the process the kernel names alone.
 /// Sprouts `asked` through the worker socket at `worker`, below the hold
-/// this process runs in: only its words and folder go, so needs, a
-/// cell, a model or a join named is refused here rather than dropped.
-/// A folder named is made whole here, where its asker stands. Where a
+/// this process runs in: its words and folder go, and with them a
+/// model, needs, the cell it comes from and a name for its start where
+/// each is named, for the node to judge. A join named starts the lane
+/// and says that nothing joins it from here, since the worker socket
+/// answers no words to join one by. A folder named is made whole
+/// here, where its asker stands. Where a
 /// machine is named, a room beside this one as the node judges it,
 /// `--in` names the zone that room cuts a tree for, as `places` names
 /// one or bare, and goes as said: no folder here is one there. Such a
 /// start goes under a name, the one `--once` gives or a fresh one, and
 /// an ask that fails or hears no answer says it, so asking again under
-/// it joins the lane that began rather than beginning a second.
+/// it joins the lane that began rather than beginning a second; one
+/// below its own hold goes under a name only where `--once` gives one.
 fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     use std::io::BufRead as _;
-    let more = !asked.needs.is_empty() || asked.from.is_some();
-    if more || asked.model.is_some() || asked.join {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            "a worker's session sprouts below its own hold, or on a room beside its own, \
-             from its own cell, on the model its machine chooses: name its words, --in and \
-             --on alone",
-        ));
-    }
     let fresh = mycelium::sprout::sprout_id;
-    let once = (asked.on.as_ref()).map(|_| asked.once.clone().unwrap_or_else(fresh));
+    let once = match (&asked.on, &asked.once) {
+        (_, Some(name)) => Some(name.clone()),
+        (Some(_), None) => Some(fresh()),
+        (None, None) => None,
+    };
+    let more = named_too(&asked, once.as_deref())?;
     // What an ask that came to nothing says of its name.
     let again = |why: &dyn std::fmt::Display| match &once {
         Some(name) => io::Error::other(format!(
@@ -9116,7 +9115,7 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         )),
         None => io::Error::other(why.to_string()),
     };
-    let ask = if let Some(on) = asked.on {
+    let mut ask = if let Some(on) = asked.on {
         // A zone is plain words, so one that isn't text is refused here
         // rather than sent as what it isn't.
         let zone = match asked.folder.as_deref().map(Path::to_str) {
@@ -9129,11 +9128,14 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
             }
             None => None,
         };
-        serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone, "once": once}})
+        serde_json::json!({"Sprout": {"words": asked.words, "on": on, "zone": zone}})
     } else {
         let folder = asked.folder.map(std::path::absolute).transpose()?;
         serde_json::json!({"Sprout": {"words": asked.words, "folder": folder}})
     };
+    if let Some(sprout) = ask["Sprout"].as_object_mut() {
+        sprout.extend(more);
+    }
     // A name of this command's own making is said before it asks, since
     // a caller that gives up on the command first hears nothing after.
     if let (Some(name), None) = (&once, &asked.once) {
@@ -9154,6 +9156,12 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
         return Err(again(&"the node hung up with no answer"));
     }
     let answer: serde_json::Value = serde_json::from_str(&answer).map_err(|error| again(&error))?;
+    if asked.join && answer.get("Err").is_none() {
+        tell!(
+            "mycelium sprout: it started, held in no window: --join joins nothing from a \
+             worker's session yet, whose socket answers no words to join a lane by"
+        );
+    }
     match answer.get("Err").and_then(serde_json::Value::as_str) {
         Some(why) if !asked.output.json() => Err(again(&why)),
         Some(_) => {
@@ -9168,6 +9176,34 @@ fn sprout_below(worker: &Path, asked: Sprouting) -> io::Result<()> {
     }
 }
 
+/// What the sprout `asked` names beside its words and where it
+/// begins, as the worker socket takes each: the name it goes under,
+/// `once`, its model, what its machine must be and the cell it comes
+/// from, each only where it is named, so a node from before it took
+/// one refuses the ask naming the field rather than dropping it.
+fn named_too(
+    asked: &Sprouting,
+    once: Option<&str>,
+) -> io::Result<serde_json::Map<String, serde_json::Value>> {
+    let mut more = serde_json::Map::new();
+    if let Some(once) = once {
+        more.insert("once".to_owned(), once.into());
+    }
+    if let Some(model) = &asked.model {
+        more.insert("model".to_owned(), model.as_str().into());
+    }
+    if !asked.needs.is_empty() {
+        more.insert("needs".to_owned(), serde_json::to_value(&asked.needs)?);
+    }
+    if let Some(from) = &asked.from {
+        more.insert("from".to_owned(), from.as_str().into());
+    }
+    Ok(more)
+}
+
+/// Asks the node whose worker socket this command was told to end the
+/// hold the command runs in, and prints its answer, failing where it
+/// refuses. The node judges the ask by the process the kernel names alone.
 fn end_own() -> io::Result<()> {
     let ask = serde_json::json!({"EndOwn": {}});
     asked_of_own(&ask, "no hold ends itself; use holds ID end")

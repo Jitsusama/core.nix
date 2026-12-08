@@ -330,8 +330,7 @@ fn a_sprout_asks_the_socket_it_names_not_the_worker_socket_it_was_told() {
 /// On a room a seat names a room beside its own with `--on` and the
 /// zone that room cuts a tree for with `--in`: both go to the worker
 /// socket its shell was told, which judges them, and no folder of
-/// this machine's goes with them. A need, a cell, a model or a join
-/// named is still refused here and asks nothing.
+/// this machine's goes with them.
 #[test]
 fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
     let (home, rows) = checkout_on_tern();
@@ -395,19 +394,6 @@ fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
         "the room and its zone as named, a zone's `//` taken off, and no folder"
     );
 
-    for more in [
-        &["--need", "cloud"][..],
-        &["--from", "4UHC5Q"],
-        &["--model", "anthropic/claude-fable-5-2"],
-        &["--join"],
-    ] {
-        let named = [&["--on", "wren", "--in", "areas/rows"], more].concat();
-        let (ran, said) = sprout(&named);
-        assert!(
-            !ran && said.contains("--on alone"),
-            "{more:?} is refused here: {said}"
-        );
-    }
     // A zone is plain words, so one that isn't text is refused here
     // rather than sent as a name the room would cut nothing for.
     let no_text = std::ffi::OsStr::from_bytes(b"areas/\xffrows");
@@ -520,6 +506,8 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
     let asked = node_answering(&worker, answers);
     let worker = Some(worker.as_path());
     let beside = ["--on", "wren", "--in", "areas/rows"];
+    // A lane below its own hold goes under a name only where one is
+    // given, which `sprouted_named.rs` holds.
     let mine = [&beside[..], &["--once", "01J-mine"]].concat();
     let (ran, said) = worker_sprouts(home.path(), &rows, worker, &mine);
     assert!(
@@ -557,17 +545,6 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
     assert!(
         where_refused(&first, one) && where_refused(&second, another),
         "each said where its ask failed: {first} {second}"
-    );
-    // A lane below its own hold begins here at once, under no name.
-    let (ran, said) = worker_sprouts(home.path(), &rows, worker, &["--once", "01J-mine"]);
-    assert!(
-        !ran && said.contains("--on <"),
-        "a name with no room beside is refused here: {said}"
-    );
-    assert_eq!(
-        asked.lock().expect("the asks kept").len(),
-        3,
-        "and asks nothing"
     );
     // Pinned by hand, not red before the name: a refusal printed as
     // JSON says the name beside it all the same, and the person's own
