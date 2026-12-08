@@ -163,8 +163,9 @@ filled them was runs that told nobody anything new.
   passes what its asker set on only to a run that builds: one that
   builds nothing waits for nothing, so it carries none of it, and a
   session that set `0` still has `merge-net needs` answered from a
-  free turn. Where the word dropped was `1` it says so, and a run that
-  builds with `1` is told it waits. A base kept ahead is sent `1` whatever was set. The
+  free turn. On a machine that builds for itself it says so where the
+  word dropped was `1`, and a run that builds with `1` is told it
+  waits. A base kept ahead is sent `1` whatever was set. The
   variable set to no word asks nothing and is handed to no run, and
   a gate so started waits behind as one that set none does. A
   waiting gate ends

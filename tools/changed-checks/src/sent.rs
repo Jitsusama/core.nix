@@ -137,10 +137,11 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
     let waits_behind =
         waits == Some(WAITS_BEHIND) || (behind && waits.is_none() && inherited && !unasked);
     // Council 000059, F7 and F13: an asker's own `1` has a run that
-    // builds wait with those kept to the machine, which every
-    // nix-offload takes, and that run was told nothing of the wait; on
-    // one that builds nothing the word was dropped unsaid.
-    let kept = asked.is_some_and(|value| value == WAITS_HERE.1);
+    // builds wait with those kept to the machine, and that run was told
+    // nothing of the wait; on one that builds nothing the word was
+    // dropped unsaid. Council 000061, F3: only where this machine builds
+    // for itself, since sent to a lent builder the word meant no wait.
+    let kept = itself && asked.is_some_and(|value| value == WAITS_HERE.1);
     if named && kept {
         eprintln!(
             "changed-checks: this run builds nothing and waits for no turn, so {}={} isn't \
@@ -148,6 +149,8 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
             WAITS_HERE.0, WAITS_HERE.1
         );
     }
+    // A base kept ahead waits with the kept as well, and is told nothing:
+    // its asker reads no words of it.
     if itself && (waits_behind || (kept && options.build && !options.keep_base)) {
         eprintln!(
             "changed-checks: this machine builds for itself, so nix-offload runs it here in \

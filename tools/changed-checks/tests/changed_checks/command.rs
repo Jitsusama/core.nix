@@ -389,7 +389,6 @@ fn a_word_about_waiting_reaches_only_a_run_it_can_mean_something_to() {
     stand_in.checks("base", BASE);
     fs::create_dir_all(stand_in.path("repo")).expect("the repository");
     fs::write(stand_in.path("clean"), "").expect("written");
-    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
     fs::write(stand_in.path("takes-never-ask"), "").expect("written");
     let dropped = std::cell::Cell::new(false);
     let told = |more: &[&str], value: &str| {
@@ -404,11 +403,26 @@ fn a_word_about_waiting_reaches_only_a_run_it_can_mean_something_to() {
         let sent = fs::read_to_string(stand_in.path("changed-waits")).expect("it was sent");
         (sent, said.contains("which it waits for"))
     };
+    let lent = ((told(&["--name-only"], "1"), dropped.get()), told(&[], "1"));
     assert_eq!(
-        (told(&[], "after"), told(&[], "")),
-        (("after\n".to_owned(), false), ("unset\n".to_owned(), false)),
+        lent,
+        (
+            (("unset\n".to_owned(), false), false),
+            ("1\n".to_owned(), false)
+        ),
+        "sent to a lent builder, a run was told of a wait here its asker's `1` never meant"
+    );
+    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
+    assert_eq!(
+        (told(&[], "after"), told(&[], ""), told(&[], "1")),
+        (
+            ("after\n".to_owned(), false),
+            ("unset\n".to_owned(), false),
+            ("1\n".to_owned(), true)
+        ),
         "beside a nix-offload that turns such a run away, one given a wait behind lost \
-         it or was told it waits, or one given no word was sent the variable"
+         it or was told it waits, one given no word was sent the variable, or one whose \
+         asker has it wait with the kept wasn't told it waits"
     );
     fs::write(stand_in.path("takes-waits-behind"), "").expect("written");
     for (value, built) in [
@@ -433,10 +447,10 @@ fn a_word_about_waiting_reaches_only_a_run_it_can_mean_something_to() {
              word to wait was dropped"
         );
         assert_eq!(
-            told(&["--keep-base"], value),
-            ("1\n".to_owned(), false),
+            (told(&["--keep-base"], value), dropped.get()),
+            (("1\n".to_owned(), false), false),
             "{value:?}: a base kept ahead didn't ask to wait with the kept, whatever its \
-             asker set, or was told it waits behind"
+             asker set, or was told it waits or that its word isn't passed on"
         );
     }
 }
