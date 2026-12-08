@@ -6174,24 +6174,37 @@ onLinux {
           # this machine's node kept on disk of the carries it
           # asked back. That arm is read as the rest is. Of
           # src/share/exchange.rs: `asked_back_lets` and
-          # `takes_home`, each whole as one run, and the six
-          # hours a handover marked as taken home opens for. Of
+          # `takes_home`, each whole as one run, the six
+          # hours a handover marked as taken home opens for,
+          # and what the two lean on there, `carry_from`,
+          # which says the folder, `asked_back` and
+          # `may_be_machine`. Of src/share/ledger.rs: `clock`
+          # and `is_quest`, which `takes_home` calls. Of
           # src/share/asked_back.rs: `lets`, `stands`, `apart`,
-          # by which `stands` weighs the hour, and `named_here`,
-          # each whole, and the hour an ask kept stands for.
-          # Each run is found by its first line in
-          # its file, read with its tests, and each line of
-          # either file that opens a run of one of those names
-          # is read, so a twin under a name is a line more. The
-          # line that holds the link's hour to the kept ask's
-          # as the package is built is read among those that say
-          # the link's hour. Held by no line: `read`,
-          # `since_epoch`, `millis` and `run` of
-          # src/share/asked_back.rs, `carry_from`, `asked_back`
-          # and `may_be_machine` of src/share/exchange.rs, each
-          # read once at 1a6767d9; `clock` and `is_quest`, which
-          # `takes_home` calls and were not read; and all that
-          # writes the file or the mark. The arm stands behind
+          # by which `stands` weighs the hour, `named_here`,
+          # `run`, `read`, `millis` and `since_epoch`, which
+          # set the unit the hour is weighed in, and the
+          # second `stands`, of one ask kept, each whole, and
+          # the hour an ask kept stands for. Each run is found
+          # by its first line in its file, read with its
+          # tests, and each line of its file that opens a run
+          # of one of those names is read, and each that says
+          # either hour, so a twin under a name is a line
+          # more. Which run a name means where another file
+          # says it rests on that file's `use` lines, read
+          # once at 1a6767d9 in exchange.rs alone, and is held
+          # by no line. The line that holds the link's hour to
+          # the kept ask's is read as a run with the
+          # `const _: () =` that opens it, so as one weighed
+          # while the package is built, and among the lines
+          # that say the link's hour. What keeps an arrival's
+          # name with a listing is read whole too,
+          # `let_asked_back_under` of exchange.rs, `let_under`
+          # of asked_back.rs and `answer_back` of the link,
+          # which calls the first: the record over
+          # `frame Start` says what they do. Held by no line:
+          # all else that writes the file or the mark. The
+          # arm stands behind
           # `carried_back`'s own read of the word and the name
           # the start gives, as the rest of that run does, so
           # what is kept on disk lets no start at an end the
@@ -6292,7 +6305,8 @@ onLinux {
           # `dialled` are the same line for line; `run_paced`,
           # from its first line to its call of `lends_to`,
           # differs in six places, and no line of them sets
-          # `booked`, `worker`, `releases` or the way's pin: what
+          # `booked`, `worker`, `releases`, the way's pin or
+          # `starting`, which the call reads first: what
           # the other end asked of is read with its machine's
           # name and the membership's word that it keeps copies
           # (`keeps_copies`), which the record over `frame Ways`
@@ -6878,6 +6892,68 @@ onLinux {
             && shareRuns "exchange.rs" [
               "const TAKEN_HOME_FOR: Duration = Duration::from_secs(6 * 60 * 60);"
             ]
+            && shareRuns "exchange.rs" [
+              "    fn carry_from(&self, machine: &str, id: &str) -> PathBuf {"
+              "        self.state.join(\"siblings\").join(machine).join(id)"
+              "    }"
+            ]
+            && shareRuns "exchange.rs" [
+              "fn may_be_machine(name: &str) -> bool {"
+              "    name.bytes()"
+              "        .next()"
+              "        .is_some_and(|first| first.is_ascii_alphanumeric())"
+              "        && name"
+              "            .bytes()"
+              "            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.' || byte == b'-')"
+              "}"
+            ]
+            && shareRuns "exchange.rs" [
+              "    pub fn let_asked_back_under("
+              "        &self,"
+              "        from: &str,"
+              "        id: &str,"
+              "        (session, once): (&str, &str),"
+              "    ) -> io::Result<()> {"
+              "        let Ok(file) = self.asked_back(from, id) else {"
+              "            return Ok(());"
+              "        };"
+              "        asked_back::let_under(&file, (session, once), std::time::SystemTime::now())"
+              "    }"
+            ]
+            && shareRuns "exchange.rs" [
+              "    fn asked_back(&self, from: &str, id: &str) -> io::Result<PathBuf> {"
+              "        if !is_quest(id) || !may_be_machine(from) {"
+              "            return Err(io::Error::new("
+              "                io::ErrorKind::InvalidInput,"
+              "                format!("
+              "                    \"what a carry of {id:?} asked back of {from:?} listed is kept nowhere: \\"
+              "                     name a quest and a machine\""
+              "                ),"
+              "            ));"
+              "        }"
+              "        Ok(self.carry_from(from, id).join(asked_back::FILE))"
+              "    }"
+            ]
+            && shareRuns "ledger.rs" [
+              "pub fn clock() -> u128 {"
+              "    SystemTime::now()"
+              "        .duration_since(UNIX_EPOCH)"
+              "        .map_or(0, |since| since.as_nanos())"
+              "}"
+            ]
+            && shareRuns "ledger.rs" [
+              "pub fn is_quest(id: &str) -> bool {"
+              "    let parts: Vec<&str> = id.split('-').collect();"
+              "    matches!("
+              "        parts.as_slice(),"
+              "        [\"QEST\", date, short]"
+              "            if date.len() == 8"
+              "                && date.bytes().all(|byte| byte.is_ascii_digit())"
+              "                && short.len() == 6"
+              "                && short.bytes().all(|byte| byte.is_ascii_digit() || byte.is_ascii_uppercase())"
+              "    )"
+              "}"
+            ]
             && shareRuns "asked_back.rs" [
               "pub fn lets(file: &Path, (session, once): (&str, &str), now: SystemTime) -> io::Result<bool> {"
               "    let now = since_epoch(now);"
@@ -6908,6 +6984,84 @@ onLinux {
             ]
             && shareRuns "asked_back.rs" [
               "pub const STANDS_FOR: Duration = Duration::from_secs(60 * 60);"
+            ]
+            && shareRuns "asked_back.rs" [
+              "fn run() -> u64 {"
+              "    *RUN.get_or_init(|| {"
+              "        let born = since_epoch(SystemTime::now()) << 22;"
+              "        born | u64::from(std::process::id() & 0x003f_ffff) | 1"
+              "    })"
+              "}"
+            ]
+            && shareRuns "asked_back.rs" [
+              "fn millis(span: Duration) -> u64 {"
+              "    u64::try_from(span.as_millis()).unwrap_or(u64::MAX)"
+              "}"
+            ]
+            && shareRuns "asked_back.rs" [
+              "fn since_epoch(at: SystemTime) -> u64 {"
+              "    at.duration_since(UNIX_EPOCH).map_or(0, millis)"
+              "}"
+            ]
+            && shareRuns "asked_back.rs" [
+              "fn read(file: &Path) -> io::Result<Kept> {"
+              "    match fs::read(file) {"
+              "        Ok(kept) => serde_json::from_slice(&kept).map_err(|error| {"
+              "            // Where it stops reading as one and in which way, and"
+              "            // no word of the reader's own, which can quote what the"
+              "            // file holds."
+              "            let how = match error.classify() {"
+              "                serde_json::error::Category::Eof => \"it ends early\","
+              "                serde_json::error::Category::Syntax => \"it is no JSON\","
+              "                _ => \"it holds another thing\","
+              "            };"
+              "            let (line, column) = (error.line(), error.column());"
+              "            let stops = format!(\"{how}, read to line {line} column {column}\");"
+              "            let error = io::Error::new(io::ErrorKind::InvalidData, stops);"
+              "            of(file, \"read as what a carry asked back listed\", &error)"
+              "        }),"
+              "        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Kept::default()),"
+              "        Err(error) => Err(of(file, \"read\", &error)),"
+              "    }"
+              "}"
+            ]
+            && shareRuns "asked_back.rs" [
+              "pub fn let_under(file: &Path, (session, once): (&str, &str), now: SystemTime) -> io::Result<()> {"
+              "    let _changing = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);"
+              "    let now = since_epoch(now);"
+              "    let mut kept = read(file)?;"
+              "    let mut standing = kept.asks.iter().rev().filter(|ask| ask.stands(now));"
+              "    let held = standing.find_map(|ask| ask.lets.get(session));"
+              "    if let Some(Some(under)) = held.filter(|under| under.as_deref() != Some(once)) {"
+              "        return Err(io::Error::new("
+              "            io::ErrorKind::AlreadyExists,"
+              "            format!(\"its arrival was let under the name {under} already\"),"
+              "        ));"
+              "    }"
+              "    let mut changed = false;"
+              "    for ask in kept.asks.iter_mut().filter(|ask| !ask.apart(now)) {"
+              "        let Some(under) = ask.lets.get_mut(session) else {"
+              "            continue;"
+              "        };"
+              "        if under.as_deref() != Some(once) {"
+              "            *under = Some(once.to_owned());"
+              "            if ask.by != run() {"
+              "                ask.named.insert(session.to_owned(), run());"
+              "            }"
+              "            changed = true;"
+              "        }"
+              "    }"
+              "    if changed {"
+              "        write(file, &kept)?;"
+              "    }"
+              "    Ok(())"
+              "}"
+            ]
+            && shareRuns "asked_back.rs" [
+              "pub fn stands(file: &Path, ask: u64, now: SystemTime) -> bool {"
+              "    let now = since_epoch(now);"
+              "    read(file).is_ok_and(|kept| kept.asks.iter().any(|one| one.id == ask && one.stands(now)))"
+              "}"
             ]
             &&
               lib.all
@@ -6957,9 +7111,141 @@ onLinux {
                     says = "fn named_here(";
                     lines = [ "    fn named_here(&self, session: &str) -> bool {" ];
                   }
+                  {
+                    file = "asked_back.rs";
+                    says = "fn run(";
+                    lines = [ "fn run() -> u64 {" ];
+                  }
+                  {
+                    file = "asked_back.rs";
+                    says = "fn millis(";
+                    lines = [ "fn millis(span: Duration) -> u64 {" ];
+                  }
+                  {
+                    file = "asked_back.rs";
+                    says = "fn since_epoch(";
+                    lines = [ "fn since_epoch(at: SystemTime) -> u64 {" ];
+                  }
+                  {
+                    file = "asked_back.rs";
+                    says = "fn read(";
+                    lines = [ "fn read(file: &Path) -> io::Result<Kept> {" ];
+                  }
+                  {
+                    file = "asked_back.rs";
+                    says = "fn let_under(";
+                    lines = [
+                      "pub fn let_under(file: &Path, (session, once): (&str, &str), now: SystemTime) -> io::Result<()> {"
+                    ];
+                  }
+                  {
+                    file = "asked_back.rs";
+                    says = "STANDS_FOR";
+                    lines = [
+                      "pub const STANDS_FOR: Duration = Duration::from_secs(60 * 60);"
+                      "        now.abs_diff(self.at) > millis(STANDS_FOR)"
+                    ];
+                  }
+                  {
+                    file = "exchange.rs";
+                    says = "TAKEN_HOME_FOR";
+                    lines = [
+                      "        made.is_some_and(|made| clock().saturating_sub(made) <= TAKEN_HOME_FOR.as_nanos())"
+                      "const TAKEN_HOME_FOR: Duration = Duration::from_secs(6 * 60 * 60);"
+                    ];
+                  }
+                  {
+                    file = "exchange.rs";
+                    says = "fn carry_from(";
+                    lines = [ "    fn carry_from(&self, machine: &str, id: &str) -> PathBuf {" ];
+                  }
+                  {
+                    file = "exchange.rs";
+                    says = "fn may_be_machine(";
+                    lines = [ "fn may_be_machine(name: &str) -> bool {" ];
+                  }
+                  {
+                    file = "exchange.rs";
+                    says = "fn let_asked_back_under(";
+                    lines = [ "    pub fn let_asked_back_under(" ];
+                  }
+                  {
+                    file = "exchange.rs";
+                    says = "fn asked_back(";
+                    lines = [
+                      "    fn asked_back(&self, from: &str, id: &str) -> io::Result<PathBuf> {"
+                      "    fn asked_back(home: &Machine, room: &str) {"
+                    ];
+                  }
+                  {
+                    file = "ledger.rs";
+                    says = "fn clock(";
+                    lines = [ "pub fn clock() -> u128 {" ];
+                  }
+                  {
+                    file = "ledger.rs";
+                    says = "fn is_quest(";
+                    lines = [ "pub fn is_quest(id: &str) -> bool {" ];
+                  }
                 ]
             && linkRuns [
               "const CARRIES_BACK_WITHIN: Duration = Duration::from_secs(60 * 60);"
+            ]
+            && linkRuns [
+              "const _: () ="
+              "    assert!(CARRIES_BACK_WITHIN.as_secs() == crate::share::asked_back::STANDS_FOR.as_secs());"
+            ]
+            && linkRuns [
+              "    fn answer_back(&mut self, ask: u64, mut start: Start) {"
+              "        let room = &self.other;"
+              "        let arrival = crate::carry::unordered_arrival(&start.command);"
+              "        let (session, quest) = arrival.map_or((\"\", \"\"), |one| (one.session, one.quest));"
+              "        let own = session == quest;"
+              "        let what = if own {"
+              "            format!(\"{quest}'s own trees\")"
+              "        } else {"
+              "            format!(\"{session} in {quest}\")"
+              "        };"
+              "        let kept = (self.places.as_ref())"
+              "            .zip(start.once.as_deref())"
+              "            .map_or(Ok(()), |(places, once)| {"
+              "                places.let_asked_back_under(room, quest, (session, once))"
+              "            });"
+              "        if let Err(error) = kept {"
+              "            let opens = if self.said.seats {"
+              "                crate::wire::NOTHING_STARTED"
+              "            } else {"
+              "                \"\""
+              "            };"
+              "            let here = &self.here;"
+              "            let why = format!("
+              "                \"the name it was asked under can't be kept with the carry back {here} \\"
+              "                 asked: {error}\""
+              "            );"
+              "            said!(\"carry: refused the arrival of {what} that {room} asked for a carry back: {why}\");"
+              "            let refused = Err(format!(\"{opens}{here} starts no arrival for {room}: {why}\"));"
+              "            // A link that dropped meanwhile has nobody to answer."
+              "            let _ = self.answering.send((ask, refused));"
+              "            return;"
+              "        }"
+              "        if let Some(once) = start.once.as_deref() {"
+              "            let now = tokio::time::Instant::now();"
+              "            self.carrying_back.let_under((quest, session), once, now);"
+              "        }"
+              "        said!("
+              "            \"carry: let {room}, a room this machine asked to carry {quest} back for the \\"
+              "             person, ask the arrival of {what}\""
+              "        );"
+              "        start.carries &= !own;"
+              "        start"
+              "            .work"
+              "            .fence"
+              "            .get_or_insert(crate::placement::DeclaredFence {"
+              "                kind: crate::placement::FenceKind::Fence,"
+              "                from: crate::placement::FenceFrom::Default,"
+              "            });"
+              "        self.hand_on(ask, start);"
+              "    }"
             ]
             && linkRuns [
               "    fn stands(&self, quest: &str, now: tokio::time::Instant) -> bool {"
@@ -7106,6 +7392,10 @@ onLinux {
                       "    assert!(CARRIES_BACK_WITHIN.as_secs() == crate::share::asked_back::STANDS_FOR.as_secs());"
                       "        self.quest == quest && now.saturating_duration_since(self.at) <= CARRIES_BACK_WITHIN"
                     ];
+                  }
+                  {
+                    says = "fn answer_back(";
+                    lines = [ "    fn answer_back(&mut self, ask: u64, mut start: Start) {" ];
                   }
                 ]
             && reading (ofLink (countScan "src/link/mod.rs" linked "/*" 0))
@@ -9245,23 +9535,28 @@ onLinux {
         # runs in a process SSH started was not read, nor what
         # such a read shows as: the one log line named here is
         # the first such line of each name. At 1a6767d9, the
-        # lock core took after 2e5b12ae, that is mended (#1808
-        # there), read in `hear_ended`: it lets the names go
+        # lock core took after 2e5b12ae, `hear_ended` changes
+        # for that (#1808 there), read in its lines: it lets
+        # the names go
         # only where the store's count of what moved in
         # presence differs across its `remove_presence`, and by
         # the comment over that count in src/store/mod.rs a
         # call that finds no presence to let go leaves it where
         # it was. What moves the count in the folders was not
-        # read. So a word that a session ended that the link
-        # never kept has the names read anew no more, and one
-        # that lets a presence go still does. Before that, in
+        # read, nor what else moves it between the two reads.
+        # So, where that comment holds, a word that a session
+        # ended that the link never kept has the names read
+        # anew no more, and one that lets a presence go still
+        # does. Before that, in
         # four lines more, what the end told for a list alone
         # forgets the session (`tells_shown`, of
         # src/link/shown.rs, which that lock brings and which
         # was not read). The other five
         # runs named above are the same line for line at
         # 1a6767d9, src/link/last_words.rs changes in comment
-        # lines alone, and the comment of `Housed` is the same.
+        # lines alone, which add one sentence and leave the
+        # words leaned on above as they were, and the comment
+        # of `Housed` is the same.
         # Not read: how
         # long the store keeps a session as gone, a
         # week by that comment, and how many; what writes a
@@ -9278,8 +9573,9 @@ onLinux {
         # which changes again at 1a6767d9, with the runs of
         # src/link/mod.rs that say such lines again. When an
         # end takes this turns on where it runs. By the comment
-        # of `Housed` in src/link/mod.rs, the same at both
-        # locks, an end of a link another machine dialled runs
+        # of `Housed` in src/link/mod.rs, the same at
+        # 2e5b12ae, the lock before it and 1a6767d9, an end
+        # of a link another machine dialled runs
         # in a process SSH started, apart from its node: the
         # key's line names the lock's build (`system.nix`), so
         # a link dialled after the switch that brings the lock
@@ -9384,30 +9680,45 @@ onLinux {
         # comments alone, as it did. At 1a6767d9, the lock core
         # took after 2e5b12ae, `carried_back` has one let more,
         # which mycelium-lends-from-the-store holds line for
-        # line with what it leans on in src/share. Where no
-        # carry this end holds in hand lists the session, it
-        # lets the arrival that a carry this machine's node
-        # asked back listed on disk. Read in the runs that
-        # check names: the quest's handover is marked as taken
-        # from that machine by a mark made within six hours;
-        # and of the asks kept beside the mark that stand,
-        # asked within the hour and no later than now, the
-        # newest that lists the session holds no name for its
-        # arrival, or holds the name asked as this run of the
-        # node kept it. A listing that can't be read lets
-        # nothing, and the log says why. The rest of
-        # `carried_back` stands over it
-        # as it was: the worker booked, the name that machine's
-        # own, the arrival one nobody ordered. So an end of a
-        # link made again between the ask and the arrival lets
-        # what the first end would have, which that lock was
-        # taken for. The mark and the listing are files under
-        # this node's state (`siblings`, by `carry_from` of
-        # src/share/exchange.rs), so a hand that can write
-        # there can list a session: what it gains is that a
-        # booked worker's start of that session, as an arrival
-        # nobody ordered under a name of that worker's own, is
-        # let, and no start of any other end. Read once in
+        # line with the runs of src/share that check names.
+        # Where no carry this end holds in hand lists the
+        # session, it lets the arrival that a carry this
+        # machine's node asked back listed on disk. Read in
+        # those runs: the quest's handover is marked as taken
+        # from that machine by a mark whose stamp is no more
+        # than six hours behind this machine's clock, so one
+        # stamped ahead of the clock opens until the clock is
+        # six hours past it; and of the asks kept beside the
+        # mark that stand, asked within the hour and no later
+        # than now, the newest that lists the session holds no
+        # name for its arrival, or holds the name asked as
+        # this run of the node kept it. A listing that can't
+        # be read lets nothing, and the log says why. The rest
+        # of `carried_back` stands over it as it was: the
+        # worker booked, the name that machine's own, the
+        # arrival one nobody ordered. So an end of a link made
+        # again between the ask and the arrival lets it where
+        # the mark stands, the listing still stands and the
+        # newest ask that lists the session allows the name.
+        # That is not what the first end would have let, read
+        # in the lines held: an ask in hand is weighed with
+        # every ask in hand that stands and lists the session,
+        # and with no mark; and where a dropped ask comes back
+        # as an answer, as is said below of a link the other
+        # machine dialled, the listing is gone before an end
+        # made again reads it. The mark and the listing are
+        # files under this node's state (`siblings`, by
+        # `carry_from` of src/share/exchange.rs, the one line
+        # of src above each file's tests that names that
+        # folder), so a hand that can write there can list a
+        # session: what it gains is that a booked worker's
+        # start of that session, as an arrival nobody ordered
+        # under a name of that worker's own, is let, and no
+        # start of any other end. Seventeen lines of
+        # exchange.rs above its tests call `carry_from`; they
+        # were not each read, so whether anything a worker
+        # sends is written under that folder was not read.
+        # Read once in
         # `carry_back` of src/node/mod.rs and in
         # src/share/asked_back.rs above its tests, and held by
         # no check: the node keeps the listing after its call
@@ -9424,10 +9735,28 @@ onLinux {
         # written over at the next ask, and until then, or
         # until a hand removes it, lets no arrival of that
         # quest from that machine by this arm. `answer_back`
-        # changes too: it keeps the name the arrival was asked
-        # under with the listing before it lets the start, and
-        # refuses the arrival where that name can't be kept or
-        # another was kept already. `asks_no_carry_back`, its
+        # changes too, and mycelium-lends-from-the-store now
+        # holds it line for line with the two runs it keeps a
+        # name by: before it lets a start, whichever let the
+        # arrival, it keeps the name the arrival was asked
+        # under with each ask kept on disk that lists the
+        # session and is within its hour. Where the listing
+        # can't be read or written, or the newest ask that
+        # stands and lists the session holds another name, it
+        # refuses the arrival, says so in the log and answers
+        # the asking machine so; where there is no listing it
+        # keeps nothing and refuses nothing. So a listing
+        # that can't be read refuses an arrival an ask in
+        # hand lets too. The keep is a read and a later write
+        # that one process makes one at a time; nothing read
+        # holds two processes apart, so two ends of one
+        # worker, each in a process SSH started, could each
+        # read no name before either kept one. The comments
+        # the words above came from are the same at 1a6767d9
+        # but for lines that say of the disk: fifteen more
+        # over `carried_back`, four where three were over
+        # `asks_no_carry_back` and eight where one was over
+        # `answer_back`. `asks_no_carry_back`, its
         # comment apart, `starts_nowhere_back`,
         # `names_its_own`, `sibling_arrival` and
         # `unordered_arrival` are the same line for line, as
@@ -9438,9 +9767,17 @@ onLinux {
         # what makes and takes away the
         # mark; what the node's `keeps_asked_back`,
         # `asked_back_over` and `homing` do past their
-        # comments; `clock` and `is_quest`, which the mark's
-        # read calls; the tests; and the rest of what that
-        # lock changes in the node and the carry.
+        # comments; whether the build of 2e5b12ae, where
+        # this lock is taken back, reads or removes the mark
+        # and the listing; the tests; and the rest of what
+        # that lock changes in the node and the carry. By
+        # the lines held, what a lock taken back leaves on
+        # disk lets nothing once its asks are an hour old or
+        # its mark six hours behind the clock, and a name
+        # kept there counts only for the run of the node
+        # that kept it. A node on Linux runs the lock's build
+        # until it next starts, as the record over
+        # `frame Message` says, and writes them until then.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -9588,11 +9925,14 @@ onLinux {
         # src/link/starts.rs, are the same line for line.
         # src/link/carried.rs changes, for a carry and for the
         # word that a machine keeps copies, read in what it
-        # changes above its tests: no line of it that says
-        # `Stood` changes, and one comes in, in a run that
-        # reads which words a carry's ask says. The same
-        # search finds the lines it found at 2e5b12ae and two
-        # more, neither an asker: each says the `word` of what
+        # changes above its tests: neither line of it that
+        # names the ask changes, and the one line that comes
+        # in and says `Stood` names not the ask but the word
+        # a carry's ask says of it, in a run that reads which
+        # such words an ask says. The same search, which
+        # takes each line that calls a `word` too, finds the
+        # lines it found at 2e5b12ae and two more, neither an
+        # asker: each calls the `word` of what
         # a machine was said to rest as, stopped or gone
         # (`Rests`, of src/link/refused.rs), one as that file
         # writes its record and one in a line of the node's
@@ -9723,7 +10063,11 @@ onLinux {
         # changes above its tests. A hello gains a word,
         # `lists`, by which an end says it takes a worker's
         # word of a session living on a machine that worker
-        # links. A membership gains a word, `keeps_copies`,
+        # links. mycelium-link-key-reaches-what-core-names
+        # passes at 1a6767d9 with this list as it was, so
+        # that word of a worker's rides an act named here;
+        # which, and what this machine does on it, was not
+        # read. A membership gains a word, `keeps_copies`,
         # that its far end's machine keeps copies of the
         # quests shared with it: false but where a wrapper
         # that comes in with it, `KeepsCopies`, says it, and

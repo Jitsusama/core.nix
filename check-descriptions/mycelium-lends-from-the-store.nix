@@ -54,7 +54,12 @@
   holder one of them keeps it in for carries back made in one run, named in the lines of
   that file's code this check reads and in no code of another file of the link's, each read
   by the line, its word said in nine lines and read in two, the two runs that weigh it and
-  the five of the holder's they lean on each read whole, no file of the link's mounting
+  the five of the holder's they lean on each read whole, what the second asks of the disk
+  where no ask in hand lists a session read whole too, the runs of three files of the share's
+  that weigh a mark and a listing kept there, with the two hours they weigh by and each line
+  that opens a run of one of their names, the line that holds the link's hour to the disk's
+  read with what opens it, and the three runs that keep an arrival's name with a listing, no
+  file of the link's mounting
   another by a path or an include, that file calling the lender's answer in one line,
   with that word, and the file that
   hands a machine its look calling the look in one, what carries the word between them read above
@@ -123,7 +128,8 @@
   word made with no bracket under a name of its own, a second call in a line that
   holds one, a string that runs over lines in a file read by its lines, what a line does with
   whether a make booked a name once it holds that under
-  another name, which
+  another name, what else writes the disk's mark and listing, which run a name means where
+  another file says it, which
   file its callers make the lender of, who calls the two functions that have a handed lender
   made, a lender made or its source set in words that say neither that field nor that maker,
   how
