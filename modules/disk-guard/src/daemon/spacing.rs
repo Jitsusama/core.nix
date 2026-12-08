@@ -37,8 +37,9 @@ pub(super) fn survey_spacing(seconds: f64) -> f64 {
     (SURVEY_SPACING * seconds).min(SURVEY_SPACING_LONGEST)
 }
 
-/// The spacing after a whole survey, from the survey's end to its own,
-/// on the monotonic clock.
+/// The spacing after a whole survey, from when the survey began, since
+/// it holds every other pass off from then, to the spacing's end, on the
+/// monotonic clock.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Spaced {
     pub from: f64,
@@ -56,7 +57,7 @@ pub(super) fn spacing_ended(surveyed: Option<(f64, f64)>, tick: &Tick) -> Option
     let since = tick.wall - ended - spacing;
     let until = tick.monotonic - since;
     (spacing > 0.0 && tick.wall >= ended && since >= 0.0).then_some(Spaced {
-        from: until - spacing,
+        from: until - spacing - seconds,
         until,
     })
 }
@@ -64,10 +65,11 @@ pub(super) fn spacing_ended(surveyed: Option<(f64, f64)>, tick: &Tick) -> Option
 /// Whether a pass begun at `now` follows in a row the one whose rest ended
 /// at `rested`: within `longest` of when it could first go, which is the
 /// rest's end, or the end of the survey's spacing that `held` it past
-/// that. Only a spacing that stood as the rest ended held the pass: one
-/// whose survey came later, another disk's that went while a writers'
-/// hold kept this one waiting, began after hours this pass must judge
-/// afresh. All on the monotonic clock.
+/// that. Only a spacing whose survey had begun as the rest ended held
+/// the pass, one still walking then as much as one walked: a survey that
+/// came later, another disk's that went while a writers' hold kept this
+/// one waiting, began after hours this pass must judge afresh. All on
+/// the monotonic clock.
 ///
 /// On 8 December a filling disk's surveys walked about five minutes
 /// each, so each spaced the next an hour off, four times the quarter hour
@@ -184,8 +186,8 @@ mod tests {
             [
                 None,
                 None,
-                Some((46_400.0, 50_000.0)),
-                Some((46_300.0, 49_900.0))
+                Some((46_100.0, 50_000.0)),
+                Some((46_000.0, 49_900.0))
             ],
             "a spacing ran other than twelve walks from a survey behind the clock"
         );
@@ -195,5 +197,29 @@ mod tests {
             "a survey too short to space any held a pass off"
         );
         assert_eq!(spacing_ended(None, &tick(13_700.0)), None);
+    }
+
+    #[test]
+    fn a_survey_still_walking_as_a_rest_ended_held_the_pass_that_followed() {
+        // Two disks whose rests fall out of step: the other's survey
+        // walked from 900 s to 1,200 s, across this one's rest ending at
+        // 1,000 s, and spaced every pass to 4,800 s.
+        let tick = crate::clock::Tick {
+            wall: 4900.0,
+            monotonic: 4900.0,
+            suspended: 0.0,
+            boot: String::new(),
+        };
+        let spaced = spacing_ended(Some((1200.0, 300.0)), &tick);
+        assert_eq!(
+            spaced.map(|spaced| (spaced.from, spaced.until)),
+            Some((900.0, 4800.0)),
+            "a spacing wasn't counted from its survey's start to its own end"
+        );
+        assert!(
+            in_a_row(1000.0, spaced, 4900.0, 900.0),
+            "a pass held off by a survey that was walking as its rest ended didn't \
+             follow in a row"
+        );
     }
 }
