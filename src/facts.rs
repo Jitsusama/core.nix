@@ -1634,21 +1634,24 @@ mod here {
     }
 
     /// What `program` says, asked with `args`, as [`said`] asks it, but
-    /// where it failed lately ([`macos::Asked`]), nothing without
-    /// asking: one that failed isn't asked again for
-    /// [`macos::ASKED_AGAIN_AFTER`], so a loaded Mac waits out its
-    /// deadline once in that while rather than at every measuring.
-    fn said_lately(program: &'static str, args: &[&str]) -> Option<String> {
+    /// without asking where what was heard of that asking last still
+    /// stands ([`macos::Asked`]): its answer for [`macos::SAID_FOR`],
+    /// so measurings that follow close run it once; or nothing, where
+    /// it failed, for [`macos::ASKED_AGAIN_AFTER`], so a loaded Mac
+    /// waits out its deadline once in that while rather than at every
+    /// measuring.
+    fn said_lately(program: &str, args: &[&str]) -> Option<String> {
         static ASKED: Mutex<macos::Asked> = Mutex::new(macos::Asked::new());
+        let asking = format!("{program} {}", args.join(" "));
         let known = ASKED.lock().map_or(macos::Known::Unasked, |asked| {
-            asked.known(program, Instant::now())
+            asked.known(&asking, Instant::now())
         });
         if let macos::Known::Said(answer) = known {
             return answer;
         }
         let answer = said(program, args);
         if let Ok(mut asked) = ASKED.lock() {
-            asked.heard(program, Instant::now(), answer.as_deref());
+            asked.heard(&asking, Instant::now(), answer.as_deref());
         }
         answer
     }
@@ -1718,7 +1721,7 @@ mod here {
         }
     }
 
-    /// What it runs on now, as `pmset` says.
+    /// What it runs on, as `pmset` said within [`macos::SAID_FOR`].
     pub(super) fn power() -> Option<Power> {
         said_lately("/usr/bin/pmset", &["-g", "batt"]).and_then(|said| macos::power(&said))
     }
@@ -1838,7 +1841,7 @@ mod here {
 
     pub(super) fn read() -> Read {
         // Neither changes while the node runs, so each is asked until it
-        // answers once, and only `pmset` is asked each time.
+        // answers once, and only `pmset` is asked again after that.
         static SYSCTL: OnceLock<String> = OnceLock::new();
         static VERSION: OnceLock<String> = OnceLock::new();
         let sysctl = said_once(
@@ -2025,71 +2028,67 @@ mod macos {
     use std::collections::BTreeMap;
     use std::time::{Duration, Instant};
 
-    /// How long a fact that failed to be said is left unasked.
-    #[cfg_attr(
-        all(test, not(target_os = "macos")),
-        expect(dead_code, reason = "read on macOS only, and no test holds it yet")
-    )]
+    /// How long a program that failed to answer is left unasked.
     pub(super) const ASKED_AGAIN_AFTER: Duration = Duration::from_secs(600);
 
-    /// What is known of what a program says, without asking it.
-    #[cfg_attr(
-        all(test, not(target_os = "macos")),
-        expect(dead_code, reason = "read on macOS only, and no test holds it yet")
-    )]
+    /// How long what a program answered is taken as what it would
+    /// answer again. A node measures at each minute of its own clock,
+    /// so a clock that passes many of those in this while, as a test's
+    /// does, runs the program once in it rather than once a minute.
+    pub(super) const SAID_FOR: Duration = Duration::from_secs(5);
+
+    /// What is known of what an asking says, without asking it.
     #[derive(Debug, PartialEq, Eq)]
     pub(super) enum Known {
-        /// Nothing: it is to be asked.
+        /// Nothing that still stands: it is to be asked.
         Unasked,
-        /// What it said when last asked, lately enough that it isn't
-        /// to be asked. Only a failure is kept so, for
-        /// [`ASKED_AGAIN_AFTER`]: nothing.
+        /// What was heard of it last, lately enough that it isn't to
+        /// be asked: its answer for [`SAID_FOR`], or nothing, where it
+        /// failed, for [`ASKED_AGAIN_AFTER`].
         Said(Option<String>),
     }
 
-    /// Which of the programs asked what this Mac is failed to answer
-    /// lately, each by its path. One path is one program, whatever it
-    /// was asked with.
-    #[cfg_attr(
-        all(test, not(target_os = "macos")),
-        expect(dead_code, reason = "read on macOS only, and no test holds it yet")
-    )]
+    /// What was heard last of each asking of the programs that say
+    /// what this Mac is. An asking is named by one line, which its
+    /// caller makes of the program's path and the words it is asked
+    /// with, so a program asked two things is kept twice.
     pub(super) struct Asked {
-        /// When each last failed to answer.
-        failed: BTreeMap<&'static str, Instant>,
+        /// When each was last heard of, and what it said then.
+        last: BTreeMap<String, (Instant, Option<String>)>,
     }
 
-    #[cfg_attr(
-        all(test, not(target_os = "macos")),
-        expect(dead_code, reason = "read on macOS only, and no test holds it yet")
-    )]
     impl Asked {
-        /// Nothing asked yet.
+        /// Nothing heard yet.
         pub(super) const fn new() -> Self {
             Self {
-                failed: BTreeMap::new(),
+                last: BTreeMap::new(),
             }
         }
 
-        /// What is known at `now` of what `program` says, without
+        /// What is known at `now` of what `asking` says, without
         /// asking it.
-        pub(super) fn known(&self, program: &str, now: Instant) -> Known {
-            let lately =
-                |failed: &Instant| now.saturating_duration_since(*failed) < ASKED_AGAIN_AFTER;
-            if self.failed.get(program).is_some_and(lately) {
-                Known::Said(None)
+        pub(super) fn known(&self, asking: &str, now: Instant) -> Known {
+            let Some((heard, said)) = self.last.get(asking) else {
+                return Known::Unasked;
+            };
+            let stands_for = if said.is_some() {
+                SAID_FOR
+            } else {
+                ASKED_AGAIN_AFTER
+            };
+            if now.saturating_duration_since(*heard) < stands_for {
+                Known::Said(said.clone())
             } else {
                 Known::Unasked
             }
         }
 
-        /// Takes in what `program` said when asked at `now`: `answer`,
-        /// or nothing where it failed. Only a failure is kept; an
-        /// answer leaves an earlier failure as it stood.
-        pub(super) fn heard(&mut self, program: &'static str, now: Instant, answer: Option<&str>) {
-            if answer.is_none() {
-                self.failed.insert(program, now);
-            }
+        /// Takes in what was heard of `asking` at `now`: `answer`, or
+        /// nothing where it failed. It takes the place of whatever
+        /// was heard of that asking before.
+        pub(super) fn heard(&mut self, asking: &str, now: Instant, answer: Option<&str>) {
+            self.last
+                .insert(asking.to_owned(), (now, answer.map(str::to_owned)));
         }
     }
 
@@ -3029,6 +3028,91 @@ mod tests {
             macos::sysctl(said, "hw.cpu"),
             None,
             "a key not said is unknown"
+        );
+    }
+
+    #[test]
+    fn a_probe_that_failed_is_known_to_say_nothing_until_it_is_asked_again() {
+        use std::time::{Duration, Instant};
+
+        let pmset = "/usr/bin/pmset -g batt";
+        let mut asked = macos::Asked::new();
+        let failed = Instant::now();
+        assert_eq!(
+            asked.known(pmset, failed),
+            macos::Known::Unasked,
+            "nothing was heard of it yet"
+        );
+        asked.heard(pmset, failed, None);
+        let last = failed + macos::ASKED_AGAIN_AFTER.saturating_sub(Duration::from_secs(1));
+        assert_eq!(
+            asked.known(pmset, last),
+            macos::Known::Said(None),
+            "a second short of the while it is left unasked"
+        );
+        assert_eq!(
+            asked.known("/usr/bin/sw_vers -productVersion", last),
+            macos::Known::Unasked,
+            "its failing says nothing of another"
+        );
+        assert_eq!(
+            asked.known(pmset, failed + macos::ASKED_AGAIN_AFTER),
+            macos::Known::Unasked,
+            "the while is over"
+        );
+    }
+
+    #[test]
+    fn a_probe_that_answered_is_known_by_its_answer_for_seconds() {
+        use std::time::{Duration, Instant};
+
+        let pmset = "/usr/bin/pmset -g batt";
+        let mut asked = macos::Asked::new();
+        let answered = Instant::now();
+        asked.heard(pmset, answered, Some("on its battery"));
+        assert_eq!(
+            asked.known(pmset, answered + Duration::from_secs(4)),
+            macos::Known::Said(Some("on its battery".to_owned())),
+            "four seconds on, what it said stands"
+        );
+        assert_eq!(
+            asked.known("/usr/bin/pmset -g ps", answered + Duration::from_secs(4)),
+            macos::Known::Unasked,
+            "the same program asked another thing is still to be asked"
+        );
+        assert_eq!(
+            asked.known(pmset, answered + Duration::from_secs(5)),
+            macos::Known::Unasked,
+            "five seconds on, it is asked again"
+        );
+    }
+
+    #[test]
+    fn a_probe_is_known_by_what_was_heard_of_it_last() {
+        use std::time::{Duration, Instant};
+
+        let pmset = "/usr/bin/pmset -g batt";
+        let mut asked = macos::Asked::new();
+        let failed = Instant::now();
+        asked.heard(pmset, failed, None);
+        let answered = failed + Duration::from_secs(1);
+        asked.heard(pmset, answered, Some("on its battery"));
+        assert_eq!(
+            asked.known(pmset, answered + Duration::from_secs(1)),
+            macos::Known::Said(Some("on its battery".to_owned())),
+            "an answer heard after a failure is what stands"
+        );
+        assert_eq!(
+            asked.known(pmset, answered + Duration::from_secs(5)),
+            macos::Known::Unasked,
+            "and the failure before it is no longer waited out"
+        );
+        let failed_again = answered + Duration::from_secs(5);
+        asked.heard(pmset, failed_again, None);
+        assert_eq!(
+            asked.known(pmset, failed_again + Duration::from_secs(6)),
+            macos::Known::Said(None),
+            "a failure heard after an answer is what stands"
         );
     }
 
