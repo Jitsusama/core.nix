@@ -3,7 +3,7 @@
 //! and a lane that went on to stand on another machine, this one
 //! among them.
 
-use super::told_lost::{booked, lane_on, looks_in, runs_here, started, told_lost};
+use super::told_lost::{booked, ended_here, lane_on, looks_in, runs_here, started, told_lost};
 use super::*;
 
 /// Has `skiff` take this process, which asks it, for a shell in the
@@ -164,6 +164,65 @@ async fn a_stub_or_an_older_word_elsewhere_is_no_move_on() {
             .iter()
             .all(|lane| told[0].contains(lane)),
         "each is told as lost on tern once it stands nowhere: {told:?}"
+    );
+}
+
+// A hand mutant of 8 December 2026 lived: nothing held that a lane
+// standing again on the machine it went from is no move on, though
+// its word there is written after it went.
+#[tokio::test]
+async fn a_lane_back_on_the_machine_it_went_from_is_no_move_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "r1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0r01", "LANE01"), ("tern", "r1"), 30);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0r01", "tern").expect("let go");
+    lane_on(&store, ("0r01", "LANE01"), ("tern", "r1"), 0);
+    looks_in(&skiff, 1);
+    assert!(!keeps_a_move_on(dir.path()), "it went nowhere else");
+}
+
+// Our council 000129 asked who is told of a lane that moved to this
+// machine and is then killed here, its going from the room it left
+// being told of no more. Its end here is judged as any lane's here
+// is: where this machine's book names a cell for the hold it landed
+// in, that cell is told once, of this machine. (An arrival the book
+// charges to no cell and names no owner for is told to nobody, as
+// any such hold here is.)
+#[tokio::test]
+async fn a_lane_that_moved_here_and_is_killed_here_is_told_of_this_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "k1", &json!({}));
+    booked(dir.path(), "skiff", "k2", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0k01", "LANE01"), ("tern", "k1"), 30);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0k01", "tern").expect("let go");
+    let here = |lives: bool| {
+        let says = json!({"session": "0k01", "addresses": ["LANE01"], "groups": [],
+                          "state": "idle", "owner": {"pid": 4242},
+                          "at": jiff::Timestamp::now().to_string()});
+        store.start_here("0k01", says, lives);
+    };
+    here(true);
+    looks_in(&skiff, 1);
+    assert!(keeps_a_move_on(dir.path()), "it moved on to skiff");
+    assert_eq!(told_lost(&store).len(), 0, "it stands here");
+
+    // Killed here, as the holder of the hold it landed in keeps.
+    ended_here(dir.path(), "k2", 0, &json!({"signal": 9, "pid": 4242}));
+    here(false);
+    skiff.read_sessions();
+    skiff.tell_idle();
+    looks_in(&skiff, 14);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its starter is told once: {told:?}");
+    assert!(
+        told[0].contains("LANE01 on skiff, held k2,") && !told[0].contains("on tern"),
+        "of this machine, where it was lost, and not of tern: {told:?}"
     );
 }
 
