@@ -25630,6 +25630,8 @@ mod tests {
     // And a session a room tells of the room it links itself.
     mod shown_alone;
     mod shown_weighed;
+    // And what a node says it has on each machine it links itself.
+    mod business;
     // And which machine a node says made its own.
     mod says_its_maker;
     // And a claim kept while its session is woken.

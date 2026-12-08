@@ -6,11 +6,13 @@
 
 use super::*;
 
-/// A dial of a room the test plays, reached as a worker is: each dial
-/// hands the test the far half of its pipe.
+/// A dial of a machine the test plays, reached as a worker is or as
+/// one that is none: each dial hands the test the far half of its
+/// pipe.
 #[derive(Clone)]
 struct PlayedRoom {
     name: &'static str,
+    worker: bool,
     dialled: mpsc::UnboundedSender<tokio::io::DuplexStream>,
 }
 
@@ -23,7 +25,7 @@ impl Dial for PlayedRoom {
         let (near, far) = tokio::io::duplex(1 << 16);
         let _ = self.dialled.send(far);
         std::future::ready(Ok(Connection {
-            worker: true,
+            worker: self.worker,
             ..piped(near)
         }))
     }
@@ -103,20 +105,37 @@ pub(super) fn home(
     rooms: &[&'static str],
     book: &[&str],
 ) -> (Home, Vec<Room>) {
+    let rooms: Vec<_> = rooms.iter().map(|&name| (name, true)).collect();
+    home_of(dir, store, &rooms, book)
+}
+
+/// Skiff's node as [`home`] runs it, dialling each of `machines` as a
+/// worker or as one that is none, as each says.
+pub(super) fn home_of(
+    dir: &Path,
+    store: &Memory,
+    machines: &[(&'static str, bool)],
+    book: &[&str],
+) -> (Home, Vec<Room>) {
     for worker in book {
         store.mark_worker(worker, true);
     }
     let socket = dir.join("skiff").join("work.sock");
-    let (dials, rooms): (Vec<_>, Vec<_>) = rooms
+    let (dials, rooms): (Vec<_>, Vec<_>) = machines
         .iter()
-        .map(|&name| {
+        .map(|&(name, worker)| {
             let (dialled, dials) = mpsc::unbounded_channel();
             let room = Room {
                 name,
                 dials,
                 writing: None,
             };
-            (PlayedRoom { name, dialled }, room)
+            let played = PlayedRoom {
+                name,
+                worker,
+                dialled,
+            };
+            (played, room)
         })
         .unzip();
     let node = node(store, "skiff", dials, None, &socket);
@@ -138,6 +157,15 @@ impl Home {
     pub(super) async fn holds(&self) -> Vec<Session> {
         let socket = self.socket.clone();
         let asked = tokio::task::spawn_blocking(move || held_at(&socket));
+        asked.await.expect("the client asks")
+    }
+
+    /// What the node answers `line`, a client's line written as its
+    /// text, so a word a node from before it never took is refused
+    /// here as that node refuses it.
+    pub(super) async fn answers(&self, line: &'static str) -> Value {
+        let socket = self.socket.clone();
+        let asked = tokio::task::spawn_blocking(move || answered_at(&socket, line));
         asked.await.expect("the client asks")
     }
 
@@ -194,6 +222,19 @@ fn held_at(socket: &Path) -> Vec<Session> {
         panic!("the node says the sessions it holds");
     };
     all
+}
+
+/// What the node at `socket` answers `line`, a client's line.
+fn answered_at(socket: &Path, line: &str) -> Value {
+    use std::io::{BufRead, Write};
+    let mut node = std::os::unix::net::UnixStream::connect(socket).expect("the client connects");
+    node.write_all(format!("{line}\n").as_bytes())
+        .expect("the client asks");
+    let mut answer = String::new();
+    io::BufReader::new(&node)
+        .read_line(&mut answer)
+        .expect("the node answers");
+    serde_json::from_str(&answer).expect("its answer is a reply")
 }
 
 /// Every session a list holds of the node at `socket`: those the node
@@ -558,6 +599,7 @@ async fn a_carry_to_a_room_isnt_judged_arrived_by_what_another_room_tells() {
     };
     let dial = PlayedRoom {
         name: "tern",
+        worker: true,
         dialled,
     };
     let given = given_beside(&socket, None, None);

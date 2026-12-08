@@ -243,6 +243,13 @@ areas sharing one would hide one from a reader:
   held goes by, id or address, in either case; by its room's newest
   word alone; said once in the log where it is let go; and answered
   apart from the node's one thread.
+- `business.rs`: what a node says it has on each machine it links
+  itself. How many sessions it holds there, none whose end was heard;
+  how many parked ones, said apart, so their room is none with
+  nothing; that it is no worker of the node's, with a session or
+  with none; what it weighed; only machines a link of its own process
+  carries, in the order of their names; and answered apart from the
+  node's one thread.
 - `says_its_maker.rs`: which machine a node says made its own. The
   one it reads for itself from the record laid as the machine was
   made, whoever works there; none where the record was kept on an
