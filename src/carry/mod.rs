@@ -2856,6 +2856,9 @@ mod tests {
         /// Whether the words an earlier failure left were taken away
         /// before `pi-carry` ran, once they were.
         forgot_before_rest: Option<bool>,
+        /// Each time words were taken away, the sessions whose
+        /// alone were, or none where every word was.
+        forgot_of: Vec<Option<Vec<String>>>,
         /// The done files in the handover, each with whether it was
         /// marked started.
         handover: Vec<(Done, bool)>,
@@ -7208,7 +7211,7 @@ mod tests {
         );
     }
 
-    // PPXNM0, 8 December 2026: the word a failed carry leaves for the
+    // 8 December 2026: the word a failed carry leaves for the
     // harness answers a done file by the time that file says, and a
     // later carry pushes a done file at rest again as it stands.
     #[test]
@@ -7220,6 +7223,35 @@ mod tests {
             realm.forgot_before_rest,
             Some(true),
             "taken away, and before `pi-carry` pushed"
+        );
+    }
+    /// As [`gathered_of`], of a carry that starts only what it told
+    /// and carries nothing more.
+    fn gathered_own_of(realm: &mut Realm, addresses: &[&str]) -> Result<usize, String> {
+        gathered_of(realm, addresses, false)
+    }
+
+    // A carry of one session took away the word a sibling's failed
+    // carry had just left, as that failure was bringing the sibling
+    // back by it, so its join saw none and nothing started (council
+    // 000004 of 8 December 2026).
+    #[test]
+    fn a_carry_that_starts_only_what_it_told_takes_away_only_their_words() {
+        let mut own = realm();
+        own.write("s-busy01");
+        gathered_own_of(&mut own, &["BUSY01"]).expect("it gathers");
+        assert_eq!(
+            own.forgot_of,
+            [Some(vec!["s-busy01".to_owned()])],
+            "the word of the one it told, and no other session's"
+        );
+        let mut all = realm();
+        all.write("s-busy01");
+        gathered_of(&mut all, &["BUSY01"], true).expect("it gathers");
+        assert_eq!(
+            all.forgot_of,
+            [None],
+            "one that starts all that rests takes every word away"
         );
     }
 }

@@ -33700,6 +33700,13 @@ esac
     /// unfenced there, carried to a tern that says `tern` of itself, and
     /// the fence its carry is kept by, where one is kept.
     async fn harbour_carried_to(tern: &Value) -> (Reply, Option<Value>) {
+        let (answered, line) = harbour_carried_line(tern).await;
+        (answered, line.map(|line| line["fence"].clone()))
+    }
+
+    /// As [`harbour_carried_to`], with the whole line its carry is
+    /// kept by, where one is kept.
+    async fn harbour_carried_line(tern: &Value) -> (Reply, Option<Value>) {
         let none = ("none", UNFENCED);
         let dir = tempfile::tempdir().expect("a temporary folder");
         let socket = dir.path().join("skiff").join("work.sock");
@@ -33721,8 +33728,7 @@ esac
             .ok()
             .and_then(|kept| {
                 let line = kept.lines().last()?;
-                let line: Value = serde_json::from_str(line).expect("a carry's line");
-                Some(line["fence"].clone())
+                Some(serde_json::from_str::<Value>(line).expect("a carry's line"))
             });
         (answered, kept)
     }

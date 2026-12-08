@@ -8028,7 +8028,7 @@ mod tests {
         super::Hands::forget_failed(hands);
     }
 
-    // PPXNM0, 8 December 2026: a second carry pushes again the done
+    // 8 December 2026: a second carry pushes again the done
     // file of a session at rest, whose `at` is unchanged, so the word
     // its failed carry left would still answer it once the second went
     // through and the session ran where it went.
@@ -8064,6 +8064,40 @@ mod tests {
                 "s-rested.started"
             ],
             "each word is gone, its done file and all else stay"
+        );
+    }
+    /// Has `hands` take away the words an earlier carry that failed
+    /// left for the sessions `told`, as a carry that starts only what
+    /// it told does before it pushes.
+    fn words_forgotten_of(hands: &mut super::Through, told: &[&str]) {
+        let _ = (hands, told);
+    }
+
+    #[test]
+    fn a_carry_that_starts_only_what_it_told_leaves_every_other_sessions_word() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let mut hands = hands_over(&places, quest);
+        let handover = hands.handover.clone();
+        fs::create_dir_all(&handover).expect("its handover");
+        for name in [
+            "s-told.carry-failed.json",
+            "s-sibling.carry-failed.json",
+            "s-sibling.done.json",
+        ] {
+            fs::write(handover.join(name), "{}").expect("a file");
+        }
+        words_forgotten_of(&mut hands, &["s-told"]);
+        let mut left: Vec<String> = fs::read_dir(&handover)
+            .expect("it lists")
+            .flatten()
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .collect();
+        left.sort();
+        assert_eq!(
+            left,
+            ["s-sibling.carry-failed.json", "s-sibling.done.json"],
+            "the word of the one it told is gone, a sibling's stays"
         );
     }
 }
