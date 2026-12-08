@@ -1886,9 +1886,9 @@ struct Holds {
     /// this command runs in: through the worker socket where one is
     /// named to it, as a fenced session that isn't told its hold's id
     /// may, and else as `ID end` ends the hold its holder named it.
-    /// `self again` names that hold's next program through the worker
-    /// socket, and `self park` marks it parked just before its program
-    /// quits to park, by its node there or in the file its holder named.
+    /// `self again` names that hold's next program, and `self park`
+    /// marks it parked just before its program quits to park, each by
+    /// its node at that worker socket or in the file its holder named.
     #[arg(requires = "id")]
     act: Option<HoldAct>,
     /// For `self again`: starts it at once when the program running
@@ -9250,15 +9250,26 @@ fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
 }
 
 /// Names `command` as what the hold this command runs in starts with
-/// next, at once as its program next parks where `at_once`, by asking
-/// the worker socket its node named to it: on a room the held folder is
-/// the node's alone, so a session there can't write the file itself.
+/// next, at once as its program next parks where `at_once`. Where a
+/// worker socket is named to it, as on a room, the node there is
+/// asked: the held folder is the node's alone, so a session there
+/// can't write the file itself. Where none is, the folder is this
+/// account's own and the holder named the file to what it holds, so
+/// the command writes it as the program would ([`hold::name_own`]); a
+/// terminal in no hold is told so, and what names one from outside.
 fn again_own(command: &[String], at_once: bool) -> io::Result<()> {
-    let ask = serde_json::json!({"AgainOwn": {"command": command, "at_once": at_once}});
-    asked_of_own(
-        &ask,
-        "no hold names its own next program; use holds ID again",
-    )
+    if let Some(worker) = std::env::var_os(hold::start::WORKER_SOCKET_SAID) {
+        let ask = serde_json::json!({"AgainOwn": {"command": command, "at_once": at_once}});
+        return asked_of_worker(Path::new(&worker), &ask);
+    }
+    if hold::name_own(command, at_once)? {
+        let held = std::env::var(hold::HELD_SAID).unwrap_or_default();
+        return print_line(&serde_json::json!({"Ok": {"Named": {"held": held}}}));
+    }
+    Err(io::Error::other(
+        "this terminal runs in no hold, so none names its next program here: holds ID \
+         again names one for a hold from outside it",
+    ))
 }
 
 /// Has the node mark the hold this command runs in as parked, by
