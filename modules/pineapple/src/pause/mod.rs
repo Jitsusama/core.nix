@@ -219,14 +219,21 @@ pub fn stop(
         "undone": Value::Null,
         "retry_at": Value::Null,
     });
-    // Written at once, so a second stop finds this one standing.
+    // Written at once, so a second stop finds this one standing, and as
+    // having listed neither agents' work nor their timers yet, so a stop
+    // cut off here leaves a record that doesn't read as having.
+    paused[standing::UNLISTED] = json!(["timers", "work"]);
     write_paused(state, id, &paused)?;
     let mut failed = Vec::new();
     let (timers, work, unlisted) = listed(plan, runs, &mut failed);
     let machines = reach::others(plan, host, runs, &mut failed);
     paused["timers"] = json!(timers);
     paused["froze"] = json!(work);
-    if !unlisted.is_empty() {
+    if unlisted.is_empty() {
+        paused
+            .as_object_mut()
+            .map(|record| record.remove(standing::UNLISTED));
+    } else {
         paused[standing::UNLISTED] = json!(unlisted);
     }
     // Kept as asked before each is asked, so a stop cut off part way

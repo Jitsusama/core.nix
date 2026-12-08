@@ -4,9 +4,9 @@
 //! listed them whole and written that down.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use pineapple::pause::{self, Tending};
+use pineapple::pause::{self, Runs, Tending};
 use serde_json::{Value, json as value};
 
 use super::standing::{tended, whys};
@@ -20,7 +20,7 @@ fn unlisted(state: &Path) -> Value {
 
 /// A stop on [`machine`] while it refuses whatever `refusing` names,
 /// which it takes again once the stop is done.
-fn stopped_refusing(name: &str, refusing: &'static str) -> (std::path::PathBuf, Machine) {
+fn stopped_refusing(name: &str, refusing: &'static str) -> (PathBuf, Machine) {
     let state = scratch(name);
     let mut here = machine();
     here.refusing = Some(refusing);
@@ -217,6 +217,150 @@ fn a_look_with_nothing_new_to_note_tells_nothing_where_it_cant_write_the_record(
         (&look.missed, &look.froze),
         (&Vec::new(), &vec!["pain-hear.timer".to_owned()]),
         "so a timer found after did start since"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+/// A machine that keeps what the stop's record held when the first
+/// thing was asked of it.
+struct Early {
+    machine: Machine,
+    record: PathBuf,
+    held: Option<String>,
+}
+
+impl Runs for Early {
+    fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
+        if self.held.is_none() {
+            self.held = fs::read_to_string(&self.record).ok();
+        }
+        self.machine.run(program, args)
+    }
+}
+
+#[test]
+fn a_stop_cut_off_before_it_lists_leaves_a_record_that_says_it_listed_neither() {
+    let state = scratch("missed-cut-off");
+    let record = state.join("paused/stop-all-1.json");
+    let mut early = Early {
+        machine: machine(),
+        record: record.clone(),
+        held: None,
+    };
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut early).expect("stops");
+    assert_eq!(
+        unlisted(&state),
+        Value::Null,
+        "a stop that went on to list both says neither went unlisted"
+    );
+    let first = early.held.expect("the record as written before any ask");
+    fs::write(&record, first).expect("the record as a stop cut off there leaves it");
+    assert_eq!(
+        unlisted(&state),
+        value!(["timers", "work"]),
+        "the record a stop writes before it lists anything says it listed neither"
+    );
+    let mut here = machine();
+    let look = tended(&plan(), &state, 2, &mut here);
+    let mut all = work();
+    all.extend(["cadence.timer".to_owned(), "cadence-day.timer".to_owned()]);
+    assert_eq!(
+        (&look.missed, &look.froze, unlisted(&state)),
+        (&all, &Vec::new(), Value::Null),
+        "so the look after a stop cut off there names all it pauses as what the stop \
+         couldn't list, and none as started since"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_failed_note_is_worded_by_whether_any_of_whats_new_may_have_run_at_the_stop() {
+    let state = scratch("missed-note-worded");
+    let mut here = machine();
+    here.timers.clear();
+    here.refusing = Some("--type=timer");
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusing = None;
+    let way = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&way).expect("a folder in the record's way");
+    here.units.push(running("work-9-9.scope", "jobs.slice"));
+    let look = tended(&plan(), &state, 2, &mut here);
+    let told = whys(&look);
+    assert!(
+        told.len() == 1
+            && told[0].starts_with(
+                "couldn't note agents' work or timers started since the stop, so they run on"
+            ),
+        "work new to a stop that listed agents' work did start since, though the stop \
+         couldn't list their timers: {told:?}"
+    );
+    here.timers.push("pain-hear.timer".to_owned());
+    let look = tended(&plan(), &state, 3, &mut here);
+    let told = whys(&look);
+    assert!(
+        told.len() == 1
+            && told[0].starts_with(
+                "couldn't note agents' work or timers the stop couldn't list, or started \
+                 since it, so they run on"
+            ),
+        "with a timer among what is new, some of it may have run at the stop: {told:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_cant_list_work_says_what_the_stop_couldnt_list_runs_on_too() {
+    for (name, refusal, and) in [
+        ("refused", None, ""),
+        (
+            "unanswered",
+            Some("no answer in 6 s"),
+            ", and what the stop froze isn't frozen again while systemd doesn't answer",
+        ),
+    ] {
+        let state = scratch(&format!("missed-unlisted-again-{name}"));
+        let mut here = machine();
+        here.refusing = Some("--user show");
+        pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+        here.refusing = None;
+        // A look shown only a part notes the work in it: the record
+        // then names some, and says still that work went unlisted.
+        let mut noted = json(&state.join("paused/stop-all-1.json"));
+        noted["froze"] = value!(["jobs.service"]);
+        fs::write(state.join("paused/stop-all-1.json"), noted.to_string()).expect("noted");
+        here.refusal = refusal;
+        here.refusing = Some("--type=service,scope");
+        let look = tended(&plan(), &state, 2, &mut here);
+        let told = whys(&look);
+        let so = format!(
+            ", so any the stop couldn't list, or started since it, runs on{and}; it is \
+             listed again at each look"
+        );
+        assert!(
+            told.len() == 1
+                && told[0].starts_with("couldn't list agents' work: ")
+                && told[0].ends_with(&so),
+            "a look that can't list agents' work, under a record that names some and \
+             says the stop couldn't list it whole, says that what the stop couldn't \
+             list runs on, not only what started since: {told:?}"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
+#[test]
+fn a_look_that_cant_list_timers_the_stop_listed_says_only_those_started_since_run_on() {
+    let (state, mut here) = stopped_refusing("missed-timers-listed", "--user show");
+    here.refusing = Some("--type=timer");
+    let look = tended(&plan(), &state, 2, &mut here);
+    assert_eq!(
+        whys(&look),
+        [
+            "couldn't list agents' timers: refused here, so any started since the stop \
+          runs on; they are listed again at each look"
+        ],
+        "the stop listed agents' timers, though not their work, so a look that can't \
+         list them leaves running only those started since"
     );
     let _ = fs::remove_dir_all(&state);
 }

@@ -92,7 +92,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         }
         Err(why) => {
             let unasked = (!why.answered()).then_some("what the stop froze isn't frozen again");
-            let (again, told) = unlisted(WORK_LISTED, "work", &froze, why.why(), unasked);
+            let (again, told) = unlisted(WORK_LISTED, "work", &froze, &unsure, why.why(), unasked);
             unheld.push(told);
             (again, Vec::new())
         }
@@ -104,7 +104,7 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         }
         Err(why) => {
             let unasked = unanswered(&why).then_some("those the stop stopped aren't stopped again");
-            let (again, told) = unlisted(TIMERS_LISTED, "timers", &stopped, &why, unasked);
+            let (again, told) = unlisted(TIMERS_LISTED, "timers", &stopped, &unsure, &why, unasked);
             unheld.push(told);
             (again, Vec::new())
         }
@@ -275,15 +275,23 @@ pub(super) fn unlisted_at_stop(things: &str, why: &str) -> String {
 /// or none of them, told as `unasked`, where it gave the list no answer.
 /// Where the record names none, as that of a stop that couldn't list
 /// them either, nothing of theirs is held at all, and that is told in
-/// place of either: whatever there is of them runs on.
+/// place of either: whatever there is of them runs on. Where it names
+/// some and says among `unsure` that the stop couldn't list them whole,
+/// those it couldn't run on with any started since, and are told so.
 fn unlisted(
     what: &str,
     things: &str,
     named: &[String],
+    unsure: &[String],
     why: &str,
     unasked: Option<&str>,
 ) -> (Vec<String>, Unheld) {
     let work = things == "work";
+    let new = if unsure.iter().any(|thing| thing == things) {
+        "the stop couldn't list, or started since it,"
+    } else {
+        "started since the stop"
+    };
     let (again, so) = match unasked {
         _ if named.is_empty() => {
             let (run, held) = if work {
@@ -298,16 +306,10 @@ fn unlisted(
             (Vec::new(), so)
         }
         Some(unasked) => {
-            let so = format!(
-                "so any started since the stop runs on, and {unasked} while systemd \
-                 doesn't answer"
-            );
+            let so = format!("so any {new} runs on, and {unasked} while systemd doesn't answer");
             (Vec::new(), so)
         }
-        None => (
-            named.to_vec(),
-            "so any started since the stop runs on".to_owned(),
-        ),
+        None => (named.to_vec(), format!("so any {new} runs on")),
     };
     let told = couldnt(&format!("list agents' {things}"), why);
     let are = if work { "it is" } else { "they are" };
