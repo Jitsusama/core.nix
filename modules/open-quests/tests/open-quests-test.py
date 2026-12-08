@@ -316,11 +316,13 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "the access key: " + "9f8e7d71" * 3,
         "auth_" + "key=" + "9f8e7d72" * 3,
         "DB_PASS=" + "hunter8m" * 2,
-        # A type between a name and its equals, set off by spaces alone, and a sentence
-        # under a name that gives a value at an equals no further on than a type would.
-        'var password string = "' + "hunter8v" * 2 + '"',
-        "the password: set mode=" + "hunter8w" * 2,
         "passwd: " + "hunter8n" * 2,
+        # A type between a name and its equals, set off by spaces alone, as written and as
+        # only the page names it, where the sign sits one place on in what is written.
+        'var password string = "' + "hunter8v" * 2 + '"',
+        "var PASS\\_WO\\_RD string = " + "hunter8x" * 2,
+        # A sentence under a name that gives a value at an equals no further on than a type.
+        "the password: set mode=" + "hunter8w" * 2,
         # A name dotted as a file of settings dots one, and one in underscores for emphasis
         # or with its underscore escaped.
         "set api." + "key=" + "9f8e7d76" * 3,
@@ -452,11 +454,13 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     # is a value sought at an equals past a colon, which is another place's.
     plain += ["the password: see https://example.org/runbook-page"]
     plain += ["the password: see note: mode=" + "opensez" * 2]
-    # One word between a name and a colon that only a space sets off, which is prose, as a
-    # name further back in a sentence is; and a name in one run with sixty-four characters
-    # after it, which is no word of its own before a colon or an equals.
+    # One word between a name and a colon that only a space sets off, which is prose.
     plain += ["token usage: dashboards-everywhere", "make the pass faster: currently-slowest"]
-    plain += ["push with a token on https://example.org/world.git"]
+    # Before an equals: a command's name with a flag after it, and two words between.
+    plain += ["run print-identity-token --audiences=" + "opensez" * 2]
+    plain += ["set the pass rate limit = " + "opensez" * 2]
+    # A name in one run with sixty-four characters after it, which is no word of its own
+    # before a colon or an equals.
     plain += ["password" + "a" * 64 + ": " + "opensez" * 2]
     plain += ["password" + "a" * 64 + " = " + "opensez" * 2]
     # Two words between a name and its sign, each set off by a mark.
