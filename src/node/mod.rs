@@ -62658,6 +62658,165 @@ esac
         );
     }
 
+    // Our council on a start that finds its machine up (2026-12-08):
+    // riding whatever asking stands, it rode one not yet answered too,
+    // which is the asking begun between another start's read and its
+    // lock, of a machine up by then, that its provider refuses. So
+    // each start judged stopped meanwhile waited on that program and
+    // shared its refusal, going on to a make with the machine up. A
+    // start that finds the machine up rides only an asking that ended
+    // well, which is the one to let go of at the link; beside one not
+    // yet answered it is answered for at once, and that asking stands.
+    #[tokio::test]
+    async fn a_machine_up_beside_an_asking_not_yet_answered_is_answered_for_at_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let (_answers, asked) = watch::channel(None);
+        (skiff.lock().starting_again).insert("osprey".to_owned(), asked.clone());
+        osprey_links_lacking(&skiff, &[]);
+        let provider = skiff.providers[0].clone();
+        let going = skiff.started_again(&made, provider, "unknown".to_owned());
+        let answered = going.borrow().as_ref().map(|(answer, _)| answer.clone());
+        assert_eq!(
+            answered,
+            Some(Ok(())),
+            "the start is told at once that it was started, and goes on to its link"
+        );
+        let kept = skiff.lock().starting_again.get("osprey").cloned();
+        assert!(
+            !going.same_channel(&asked) && kept.is_some_and(|kept| kept.same_channel(&asked)),
+            "it rides no asking, and the one not yet answered stands"
+        );
+        assert!(
+            told("osprey was judged stopped for a start asked now and reads up since, so")
+                && told("isn't asked to start it again for unknown"),
+            "the log says the machine reads up and that nobody is asked: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // And a start that rode an asking ended already left no line in
+    // the log: where the machine was stopped again since that asking's
+    // link, the start waited its five minutes for a link nothing
+    // brings, its provider never asked, and nothing said which asking
+    // it had waited on nor how old. The log is told, of a machine
+    // stopped and of one up.
+    #[tokio::test]
+    async fn the_log_is_told_of_an_asking_ridden_once_it_ended_well() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let ended = Some((Ok(()), tokio::time::Instant::now()));
+        let (_answers, stood) = watch::channel(ended);
+        (skiff.lock().starting_again).insert("osprey".to_owned(), stood.clone());
+        let provider = skiff.providers[0].clone();
+        let going = skiff.started_again(&made, provider.clone(), "unknown".to_owned());
+        assert!(
+            going.same_channel(&stood)
+                && told("osprey is stopped and would take a start asked now, which rides for")
+                && told("unknown the asking to start it again that ended well 0s ago, so")
+                && told("isn't asked again"),
+            "stopped, it rides the asking that ended well, and the log says which: {:?}",
+            crate::lines::said()
+        );
+        osprey_links_lacking(&skiff, &[]);
+        let going = skiff.started_again(&made, provider, "another".to_owned());
+        assert!(
+            going.same_channel(&stood)
+                && told("osprey was judged stopped for a start asked now and reads up since, so")
+                && told("isn't asked to start it again for another, which rides the asking")
+                && told("that ended well 0s ago and lets go of it as the machine links"),
+            "up, it rides that asking too, and the log says so: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // Our council on the asking a start rides (2026-12-08): the look a
+    // wait takes once more as its time runs out kept a stop and a
+    // leaving and dropped a feeding, so a room that stopped saying
+    // what it lacks since the wait's last wake, the node told nothing,
+    // was said in the log to have been out of reach as its time ran
+    // out, of a machine in reach and fed. What that look sees is what
+    // the wait ends by, whichever it is.
+    #[tokio::test]
+    async fn a_room_fed_untold_as_its_time_ran_out_is_not_said_to_be_out_of_reach() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut placed, &mut dials).await;
+        tokio::time::pause();
+        osprey_links_lacking(&skiff, &["delta"]);
+        let waited = turn(&mut placed).await;
+        assert!(
+            waited.is_none(),
+            "it waits while the room lacks: {waited:?}"
+        );
+        osprey_kept_untold(&skiff, |osprey| {
+            osprey.room.as_mut().expect("a room").lacks = None;
+        });
+        let asked = tokio::time::timeout(PATIENCE, &mut placed)
+            .await
+            .expect("a room that says nothing of what it lacks takes the start");
+        let said = asked.expect_err("no link reaches osprey in this test");
+        assert!(said.contains(ASKED_OF_OSPREY), "it was asked there: {said}");
+        assert!(
+            told("osprey's room no longer says a session there would lack delta, 1s on")
+                && !told("out of reach")
+                && skiff.lock().unfed.is_empty(),
+            "the log says what the room no longer says, and nothing is kept of it: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // And the wait woke for a leaving only as its whole time ran out:
+    // a leaving comes due by the clock and moves no record, so on a
+    // realm where nothing else moved a start sat out a quarter of an
+    // hour on a machine that left a minute in, and the log dated the
+    // leaving to the end of the wait. The time a record says its
+    // machine leaves at is read at each wake, and the wait wakes as it
+    // comes due.
+    #[tokio::test]
+    async fn a_wait_to_be_fed_ends_as_its_machines_leaving_comes_due() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(PATIENCE * 4);
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut placed, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        let waited = turn(&mut placed).await;
+        assert!(
+            waited.is_none(),
+            "it waits while the room lacks: {waited:?}"
+        );
+        // It says it leaves in a moment, which the node is told of; the
+        // leaving itself, as it comes due, it is told nothing of.
+        osprey_reads(&skiff, |osprey| {
+            let leaves = jiff::Timestamp::now() + jiff::SignedDuration::from_millis(300);
+            osprey.declared.as_mut().expect("declared").leaves_at = Some(leaves);
+        });
+        let refused = tokio::time::timeout(PATIENCE, &mut placed)
+            .await
+            .expect("it waits no longer than until the machine leaves")
+            .expect_err("a machine that left takes no start");
+        assert_eq!(
+            refused,
+            "osprey was started again, but left the realm as its room waited to be handed \
+             what it lacks",
+            "the refusal says it left"
+        );
+        assert!(
+            told("osprey left the realm ") && !told("record can't be read"),
+            "and so does the log, as the leaving came due: {:?}",
+            crate::lines::said()
+        );
+    }
+
     // And the wait is judged as the start will be placed: by what the
     // node alone knows too, as that a room takes no more sessions,
     // which no feed mends.
