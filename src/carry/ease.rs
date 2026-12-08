@@ -1372,6 +1372,7 @@ pub(super) mod tests {
             in_hand: None,
             lent: None,
             store_main_age: None,
+            lacks: None,
         });
         machine
     }
@@ -1987,6 +1988,34 @@ pub(super) mod tests {
             carries(&chose(&beside, &[cell("s1")], &hot_for(&beside, 11))),
             Some(("s1", "tern")),
             "beside one with room, the machine past its ceiling is passed over"
+        );
+    }
+
+    // Our council on what a room lacks (2026-12-07): a run is kept off
+    // by nothing a room says a session there would lack, and nothing
+    // held that a session eased off a machine still is.
+    #[test]
+    fn a_room_that_says_a_session_there_would_lack_a_thing_takes_no_eased_session() {
+        let roomy = machine("kestrel", 4.6);
+        let mut lacking = roomy.clone();
+        lacking.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        let fed = [machine("skiff", 86.0), roomy];
+        assert_eq!(
+            carries(&chose(&fed, &[cell("s1")], &hot_for(&fed, 11))),
+            Some(("s1", "kestrel")),
+            "a room that lacks nothing takes the session"
+        );
+        let alone = [machine("skiff", 86.0), lacking.clone()];
+        assert_eq!(
+            carries(&chose(&alone, &[cell("s1")], &hot_for(&alone, 11))),
+            None,
+            "one that says a session there would lack a token takes none"
+        );
+        let beside = [machine("skiff", 86.0), lacking, machine("tern", 4.6)];
+        assert_eq!(
+            carries(&chose(&beside, &[cell("s1")], &hot_for(&beside, 11))),
+            Some(("s1", "tern")),
+            "and is passed over for the next with room"
         );
     }
 

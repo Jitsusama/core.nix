@@ -1061,6 +1061,7 @@ mod tests {
             in_hand: None,
             lent: None,
             store_main_age: None,
+            lacks: None,
         }
     }
 

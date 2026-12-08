@@ -168,7 +168,13 @@ The harness mesh's messages and presence, carried between machines:
   key, three at most and the rest counted, with why where they
   share one, and no sentence offers it as a place for new work,
   though a flag in `-o json` still names it where it has room
-  beside a machine that is over.
+  beside a machine that is over. Where all that refuses is what
+  its room says a session there would lack, the sentences say it
+  takes runs, and of sessions only those that tolerate the key,
+  apart from a machine that declares the same key and takes none:
+  a run starts no session, so none is kept off; the pack still
+  names it in `refusing`, since no session of a machine to go
+  would land there.
   Work that tolerates `cordoned` weighs a cordoned machine as any
   other too. A machine that is over while others have room is one
   sentence `hot while cool`, however many they are: how many have
@@ -176,7 +182,9 @@ The harness mesh's messages and presence, carried between machines:
   should go to, the least loaded of those not cordoned, or of the
   cordoned still where no machine that isn't cordoned is within
   its limits, since a cordoned machine goes before one that is
-  over. The sentence `imbalanced` leans new work
+  over. Where each with room refuses it says that, and that runs
+  still go to them, or to how many, where they do. The sentence
+  `imbalanced` leans new work
   to the least loaded machine that doesn't refuse, and says so
   where that one is cordoned. In `pack`, `cordoned`, `refuses` and
   `would move` alone, a name that couldn't be a machine's, or
@@ -187,7 +195,9 @@ The harness mesh's messages and presence, carried between machines:
   cost money carry as its `paid`, why new work is kept off a machine
   as that machine's `cordoned`, left out where it isn't, why a
   machine refuses as its `refuses` and by which key as its
-  `refuses_by`, both left out where it doesn't, what a machine's
+  `refuses_by`, both left out where it doesn't, that runs go there
+  still as its `takes_runs`, said only where all that refuses is
+  what its room says a session there would lack, what a machine's
   way in said where that says it is stopped as its `stopped`, left
   out where it isn't, what a machine over would move as its
   `would_move`, the `session` by its address and the machine `to`,

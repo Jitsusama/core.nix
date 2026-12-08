@@ -184,6 +184,45 @@ pub struct Reading {
     pub held: Option<Vec<Flag>>,
 }
 
+/// Whether runs go still to a machine that refuses, as its row says
+/// it. It is said as `true`, and nothing is said of one they don't go
+/// to or that refuses nothing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "bool", into = "bool")]
+pub enum Runs {
+    /// None is said of it, as a row kept before any was says none.
+    #[default]
+    Unsaid,
+    /// They go there still.
+    Still,
+}
+
+impl Runs {
+    /// Whether runs go there still.
+    #[must_use]
+    pub fn is_still(&self) -> bool {
+        *self == Self::Still
+    }
+
+    /// Whether nothing is said of it, so its row leaves it out.
+    #[must_use]
+    pub fn is_unsaid(&self) -> bool {
+        *self == Self::Unsaid
+    }
+}
+
+impl From<bool> for Runs {
+    fn from(still: bool) -> Self {
+        if still { Self::Still } else { Self::Unsaid }
+    }
+}
+
+impl From<Runs> for bool {
+    fn from(runs: Runs) -> Self {
+        runs.is_still()
+    }
+}
+
 /// One machine's load.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct Load {
@@ -253,7 +292,9 @@ pub struct Load {
     /// holds it to ([`placement::taints`]): those its configuration
     /// declares, its maker or the node asked gives it, and its
     /// conditions set. Placement sends such a machine no work that
-    /// doesn't tolerate the key, so the sentences offer it as no place
+    /// doesn't tolerate the key, but for the runs
+    /// [`takes_runs`](Self::takes_runs) says of, so the sentences
+    /// offer it as no place
     /// for new work, though a flag still names it where it has room
     /// beside one that is over: what reads the flags, a carry among
     /// them, tries it and says its refusal.
@@ -264,6 +305,15 @@ pub struct Load {
     /// said, where it is the cordon's.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refuses_by: Option<String>,
+    /// Whether runs go there still: all that refuses is what its room
+    /// says a session started there would lack, which keeps no run
+    /// off ([`placement::refuses_by_its_lacks_alone`]), so the key
+    /// [`refuses_by`](Self::refuses_by) says is one a start, a carry
+    /// or an eased session meets and a run never does. Left out where
+    /// it refuses nothing or for any other reason too, and in a row
+    /// kept before it was said.
+    #[serde(default, skip_serializing_if = "Runs::is_unsaid")]
+    pub takes_runs: Runs,
     /// Whether it has room for more: not over, stalling under
     /// [`ROOM_STALL`] and using under [`ROOM_MEMORY`] of its memory.
     pub room: bool,
@@ -410,7 +460,9 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
     let refuses = refusal.map(|taint| why_kept(&taint.why));
     let refuses_by = refusal.map(|taint| why_kept(&taint.key));
     // One that refuses is said as that, whatever it would rather not:
-    // only work that tolerates the key goes there.
+    // only work that tolerates the key goes there, and the runs kept
+    // off by nothing a room lacks.
+    let takes_runs = Runs::from(placement::refuses_by_its_lacks_alone(machine));
     let cordoned = first(crate::declared::Effect::PreferNot, true)
         .filter(|_| refusal.is_none())
         .map(|taint| why_kept(&taint.why));
@@ -453,6 +505,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         cordoned,
         refuses,
         refuses_by,
+        takes_runs,
         room: has_room,
         busy,
         idle: count(State::Idle),
@@ -670,6 +723,7 @@ mod tests {
             in_hand: None,
             lent: None,
             store_main_age: None,
+            lacks: None,
         });
         machine
     }
@@ -902,6 +956,116 @@ mod tests {
         assert_eq!(kept("\u{17d2}".repeat(121)), Some(String::new()));
         let buried = format!("{}its person is at it", "\u{fdd0}".repeat(5000));
         assert_eq!(kept(buried), Some(String::new()));
+    }
+
+    // Our council on what a room lacks (2026-12-07): a room that says
+    // a session there would lack a thing refuses sessions and takes
+    // runs, and its row said neither: the why was cut before it said
+    // no run is kept off, and nothing told a reader of the row that
+    // runs still go there.
+    #[test]
+    fn a_room_that_lacks_a_thing_keeps_its_why_whole_and_says_it_takes_runs() {
+        use crate::declared::{Effect, Taint};
+        let lacking = |names: &[&str]| {
+            let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+            own.room.as_mut().expect("a room").lacks =
+                Some(names.iter().map(|&name| name.to_owned()).collect());
+            own
+        };
+        let row = |own: Machine| {
+            serde_json::to_value(of(&read(&[own], &[], now()), "tern")).expect("a row")
+        };
+        let said = row(lacking(&["delta"]));
+        assert_eq!(
+            (&said["refuses"], &said["refuses_by"], &said["takes_runs"]),
+            (
+                &json!(
+                    "its room says a session there would lack delta (key lacks-delta); \
+                     no run is kept off"
+                ),
+                &json!("lacks-delta"),
+                &json!(true)
+            ),
+            "the why is kept whole, and the row says runs still go there"
+        );
+        let longest: Vec<String> = (0..8).map(|at| format!("{at}{}", "x".repeat(23))).collect();
+        let longest: Vec<&str> = longest.iter().map(String::as_str).collect();
+        let said = row(lacking(&longest));
+        assert!(
+            said["refuses"]
+                .as_str()
+                .is_some_and(|why| why.ends_with("no run is kept off")),
+            "eight names of twenty-four letters are kept whole too: {said}"
+        );
+        // One that refuses for another reason too takes no run.
+        let taint = |key: &str| Taint {
+            key: key.to_owned(),
+            effect: Effect::Never,
+            why: "its keeper keeps work off it".to_owned(),
+        };
+        let mut held = lacking(&["delta"]);
+        held.declared.get_or_insert_with(Default::default).taints = vec![taint("key-held")];
+        let said = row(held);
+        assert_eq!(
+            (&said["refuses_by"], said.get("takes_runs")),
+            (&json!("key-held"), None),
+            "a refusal of another source keeps runs off, so the row says none go there"
+        );
+        // Nor one that declares a room's key itself, which is no
+        // room's word: what is set aside for a run is by its source.
+        let mut declares = machine("tern", 16, 64, 40, 4.6, 20);
+        declares
+            .declared
+            .get_or_insert_with(Default::default)
+            .taints = vec![taint("lacks-delta")];
+        let said = row(declares);
+        assert_eq!(
+            (&said["refuses_by"], said.get("takes_runs")),
+            (&json!("lacks-delta"), None),
+            "a taint declared under a room's key keeps runs off as any does"
+        );
+        assert!(
+            row(machine("tern", 16, 64, 40, 4.6, 20))
+                .get("takes_runs")
+                .is_none(),
+            "and a machine that refuses nothing says none of it"
+        );
+    }
+
+    // What a row says of runs is what one read back says: a row kept
+    // and read again, as a replay reads a ledger's, loses neither that
+    // runs go there still nor that none was said to.
+    #[test]
+    fn a_row_read_back_says_of_runs_what_it_said() {
+        let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+        own.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        let reading = read(&[own, machine("gull", 16, 64, 40, 4.6, 20)], &[], now());
+        let kept = serde_json::to_string(&reading).expect("a reading kept");
+        let back: Reading = serde_json::from_str(&kept).expect("a reading read back");
+        assert_eq!(back, reading, "the reading read back is the reading kept");
+        let said = |name: &str| serde_json::to_value(of(&back, name)).expect("a row");
+        assert_eq!(
+            (
+                said("tern").get("takes_runs"),
+                said("gull").get("takes_runs")
+            ),
+            (Some(&json!(true)), None),
+            "runs still go to the room that lacks a thing, and the other says none of it"
+        );
+        // A row kept before any said it reads as one that says none.
+        let mut older = serde_json::to_value(of(&back, "tern")).expect("a row");
+        older
+            .as_object_mut()
+            .expect("a row's parts")
+            .remove("takes_runs");
+        let older: Load = serde_json::from_value(older).expect("an older row read");
+        assert_eq!(
+            serde_json::to_value(&older)
+                .expect("a row")
+                .get("takes_runs"),
+            None,
+            "a row with no word of runs says none when it is said again"
+        );
     }
 
     // Council 000120: a machine that refuses by the cordon's key takes

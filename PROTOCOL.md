@@ -8973,9 +8973,36 @@ from the record's `storeMainAge`: a tree cut from a store long
 behind waits on all that came since, so whoever seats work on a
 room reads it first. It is said as written and judged by nothing
 here, and left out where the harness read none or what it wrote is
-no whole count. Each is left out as `in_hand` is: by a machine
+no whole count. Its `lacks` is what a session started there would
+lack in its first minute, a list of names, as `tool-gateway` where
+the account its sessions run as lost that token at a restart: read
+from the record's `lacks`, one text of the names with a space between
+each, and an empty list where the text is empty, so a room that says
+it lacks nothing is told from one that says none. Each name is
+lowercase letters, digits and `-` from a letter or digit on,
+twenty-four at most, eight names at most and none twice, since they
+are a session's word shown to people, and never `folder`, whose key
+would be the node's own `lacks-folder`; where any isn't, where the part
+is no text or is named twice, none is said, and a node holds a
+`lacks` it hears from another node to the same names; one it hears
+that is no list of texts is none said too, and the rest of that room
+stands. A `lacks` said and not read lays no taint, so the room takes
+sessions as one that says none of it, and the node's log is told how
+it was unread, never the words: too many names, a name twice, one too
+long and one the node keeps are each told apart from names that
+aren't plain, each way once an hour and each with a line of its
+own, sixteen ways in all, kept apart from the eight lines an hour a
+machine's unknown state is told by. A machine whose
+room lacks anything carries a taint for each, below. Each is left
+out as `in_hand` is: by a machine
 within another, whose host says its own, by a node too old to pass
-it on, and where no record is told or found.
+it on, and where no record is told or found; but the `lacks` a
+machine within another says is its own queue's, where its own login
+keeps a record, since a session started within is fed there, and
+never its host's. It says none where it is told of a record another
+account keeps, which it reads no more than its own login's then, or
+where its host's word says no room: it says no room of its own
+there, so nothing of what a session within would lack.
 Where no queue's record is written at all, as on a room made in the
 cloud, which runs no
 harness, the room is the one its own kernel feels: `memory_available`
@@ -9018,10 +9045,16 @@ hand, and with that where runs needing cores are sent: on a room its
 worker, and on a person's own machine the account whose login's record
 says its room already.
 Where it is told of one or finds one, the room
-is still its kernel's and only `takes`, `in_hand`, `lent` and
-`store_main_age` are the record's, `takes` of none and the rest left
+is still its kernel's and only `takes`, `in_hand`, `lent`,
+`store_main_age` and `lacks` are the record's, `takes` of none and
+the rest left
 out where nobody keeps it: the record is a session's
-word, so its memory, pressure and limits are never read. Such a record
+word, so its memory, pressure and limits are never read, and of what
+is read only `lacks` places a start, which it can only keep off the
+machine the record is written on: a start, a carry or an eased
+session, and never a run. A start so refused everywhere it could go
+is a start refused, so it may have a stopped machine started or, where
+the start may cost, a machine made, as any refusal may. Such a record
 is read only as a
 plain file of 64 KiB or less, never through a link or a pipe, and is
 kept by nobody once its heartbeat is two minutes from the node's clock
@@ -9602,10 +9635,35 @@ and `disk-filling` (its `disk_band` past `healthy`; work tolerating
 `disk-pressure`, its key before, tolerates it too, and a node older
 than the new key knows only the old one), each
 `prefer_not`, and `low-battery` (on its battery below 20%, when it is
-let sleep) and `disk-full` (its `disk_band`
-`critically_full`, where what it starts would fail to write), each
+let sleep), `disk-full` (its `disk_band`
+`critically_full`, where what it starts would fail to write) and
+one for each thing its `room` `lacks`, its key `lacks-` and the
+thing's name, as `lacks-tool-gateway` (a session started there would
+fail in its first minute),
+each
 `never`. Work may tolerate `disk-full` by its key, as a cleanup run on
-a full machine would; tolerating `disk-filling` doesn't lift it. The
+a full machine would; tolerating `disk-filling` doesn't lift it. A
+start that needs none of a thing a room lacks may tolerate that taint
+by its key. A run is kept off by no `lacks-` taint a room's word
+laid, tolerating nothing: it starts no session, and a run asked of a
+room beside may name no toleration. What is set aside is the room's
+own word and never the key, so a `lacks-` taint a machine declares,
+or is given, keeps a run off as any taint does; and what a node
+keeps of a run's placement says no room's `lacks`, as the run was
+judged, so deciding it again answers as the node did. An ask of
+where is answered as a run only where its work names cores or
+memory, as below; one that names neither is answered as a start is,
+and so is refused a room that lacks a thing. A machine stopped or out of reach
+carries none of them, whatever its room last said: it says nothing of
+the machine once it is back, so it is no reason beside its being
+away. Where a room lacks several things each taint's `why` says how
+many more, since what shows one refusal of a machine shows the first,
+and each `why` says that no run is kept off, within the 120
+characters a row keeps of it for eight names of 24 letters. A lone
+lack's `why` names its key, as `(key lacks-delta)`, and urges
+nothing, since a start told to tolerate a thing it needs would fail
+in its first minute; the name is said twice there, so it is whole
+to 23 letters. The
 person's work is held to it as an agent's is, so where every machine's
 disk is critically full a start goes to a machine made for it, or is
 refused with each disk named, rather than starting where it couldn't
@@ -10153,15 +10211,89 @@ whom it serves, and ends with a failure otherwise, saying why on its
 standard error. Once it ends well the node dials the machine again
 and the start waits for its link as one waits for a machine just
 made, so a room that kept its lanes is used before another is made
-beside it. One that costs is started only for a start that says it
-`may_cost`. Where none is started the start goes on to a make, and a
+beside it. Linked, a machine made or started again is given 15
+minutes more to be handed what its room says a session there would
+lack, where that alone keeps the start off it: a room's tokens come
+to it from elsewhere, by a timer of ten minutes where this was seen,
+so minutes after it is up, and a start judged on its first word
+would be refused with the room standing empty. A start that
+tolerates the lack waits for nothing, and neither does one that
+something else keeps off the machine too, whose refusal no feed
+would mend. The wait goes on through a link
+that drops and through a record of the machine that can't be read,
+neither of which says whether the room was fed, and the start goes
+on the moment the room no longer says it lacks a thing the start
+minds. It ends at once where the machine is stopped or its own
+record says it left the realm, which no feed reaches, and the
+refusal says that alone: `osprey was started again, but was stopped
+as its room waited to be handed what it lacks, and is kept as it
+stands`, or that it `left the realm as its room waited to be handed
+what it lacks`. The wait wakes for a leaving as the time the
+machine's record names comes due, and looks once more as its own
+time runs out: a stop, a leaving or a feeding the node was told
+nothing of since the wait last woke ends it as any does, and is said
+so too. One stopped so, or at
+any time after a start that waited on it saw it link, is started
+again for the next start it would take, however lately its provider
+was asked. The node's
+log is told as the wait begins, with what the room lacks, and as it
+ends: `osprey's room no longer says a session there would lack
+delta, 70s on`, `osprey wasn't handed what its room lacks within
+900s`, that it was stopped or left, or that it was out of reach or
+its record couldn't be read as its time ran out; and once where
+the wait goes on with no record of the machine, `osprey's record
+can't be read 40s into the wait`. Whoever asked is told nothing
+meanwhile and has most often stopped waiting for an answer by then.
+A refusal after the time ran out says `its room was given 900s to be
+handed what it lacks`, and where the machine was out of reach then,
+`and it was out of reach as they ran out`, or where its record
+couldn't be read, `its record can't be read` and `nothing says
+whether it was`: nothing is kept of either, which may have been
+fed since. A room given its time and left
+unfed is not waited for again within the hour while it lacks all it
+lacked then, in whatever order it says them and whatever it lacks
+beside: the next start it links for that minds a thing it lacked
+then is judged at once, and its refusal
+says `its room was given 900s before to be handed what it lacks, and
+lacks the same still`, naming the time it was given, or of one that
+lacks more beside, `and lacks delta still`, naming what it was
+given that time for. A start that minds only what the room lacks
+beside waits, since no time was given for that. The hour ends
+sooner where the room, up still, is seen to say no longer a thing
+it lacked: handed any of it, its feed works and was late, so the
+next start it links for waits again. One that lacks more beside was
+handed nothing, and is kept as it was. Only what a room says
+between links shows that, since its first word at a link is always
+that it lacks what it has not yet been handed. It is kept by the
+machine's name and only while the node runs, so a machine made under
+a name of its own is always given its time. Two things are not
+waited for. A room whose node links
+before its harness has said anything of what it lacks is taken at
+that word. And only the start a machine was made or woken for waits:
+one asked after the room linked is judged on the room's word as it
+stands, so while a room is unfed a start asked under another name is
+refused it, or has another machine made (one asked again under the
+same name joins the first). One that costs is started only for a
+start that says it `may_cost`. Where none is started the start goes
+on to a make, and a
 refusal then says too why the stopped machine wasn't started: what
 it costs, that its provider is no longer asked, or its provider's
 words. Starts the machine would take meanwhile share the one asking:
 its provider is asked once, apart from the start that began it, so an
 asker that gives up ends nothing, each start waits for the one answer
-and then for the link, and none has it asked again until the time a
-link is waited for has passed since it ended well. A machine started
+and then for the link, and none has it asked again until a start
+that waited on it has seen the machine link, after which one stopped
+is asked for anew; or, where every asker gave up before the link,
+until the time a link is waited for has passed since it ended well.
+A machine that reads up by the time a start would ask, started for
+another since that start was judged, is asked for by none: its
+start rides the asking that ended well, where one stands, and so
+lets go of it at the link; where none does, or one stands not yet
+answered, it is answered for at once and goes on to its link. The
+log is told which, and told of a stopped machine's start that rides
+an asking ended already. The read and the beginning of an asking are two
+steps: a machine that comes up between them is asked for once more,
+its provider refuses, and that start goes on to a make. A machine started
 so that a start then doesn't begin on is not let go for want of that
 start: it stands as any machine the node keeps does, let go once it
 stands empty or its time is up.

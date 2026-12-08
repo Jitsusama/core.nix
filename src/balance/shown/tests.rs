@@ -3,7 +3,7 @@
 //! Long because each sentence under the table is said in cases of its
 //! own, and they share the readings and the widths its helpers make.
 
-use super::super::{Flag, Pack, Verdict, VerdictHeld};
+use super::super::{Flag, Pack, Runs, Verdict, VerdictHeld};
 use super::*;
 
 #[test]
@@ -31,6 +31,7 @@ fn machine(name: &str, load: f64, busy: usize, per_core: f64) -> Load {
         cordoned: None,
         refuses: None,
         refuses_by: None,
+        takes_runs: Runs::Unsaid,
         room: false,
         busy,
         idle: 3,
@@ -1074,6 +1075,105 @@ fn machines_that_refuse_by_any_key_stand_as_refusing_and_share_a_sentence() {
     ] {
         assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
     }
+}
+
+// Our council on what a room lacks (2026-12-07): a room that says a
+// session there would lack a thing was said to take only work that
+// tolerates its key, though every run still goes there.
+#[test]
+fn a_room_that_lacks_a_thing_is_said_to_take_runs_and_refuse_sessions() {
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let flags = vec![
+        Flag::HotWhileCool {
+            hot: "kestrel".to_owned(),
+            cool: "osprey".to_owned(),
+        },
+        Flag::Imbalanced,
+    ];
+    let shown = whole(vec![hot, lacking("osprey")], flags);
+    for sentence in [
+        "refuses: osprey takes runs, and of sessions only those that tolerate `lacks-delta`, \
+         since its room says a session there would lack delta (key lacks-delta); no run is \
+         kept off\n",
+        "hot while cool: kestrel is over while osprey has room, but osprey takes runs, and of \
+         sessions only those that tolerate `lacks-delta`\n",
+        "place weighs headroom, which would lean new work to osprey, but it takes runs, and \
+         of sessions only those that tolerate `lacks-delta`\n",
+    ] {
+        assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
+    }
+    // Two that take runs are said together.
+    let shown = whole(vec![lacking("osprey"), lacking("tern")], vec![]);
+    let both = "refuses: osprey and tern take runs, and of sessions only those that tolerate \
+                `lacks-delta`, since";
+    assert!(shown.contains(both), "{shown}");
+}
+
+/// A machine with room whose room says a session there would lack
+/// Delta's token, as a line kept of it says it: runs still go there.
+fn lacking(name: &str) -> Load {
+    let why = "its room says a session there would lack delta (key lacks-delta); no run is \
+               kept off";
+    let mut one = refusing_by(&cool(name, 0.4), "lacks-delta", why);
+    one.takes_runs = Runs::Still;
+    one
+}
+
+// Our council on what a room lacks (2026-12-07): a room that takes
+// runs and a machine that declares the same key, and takes none, were
+// one sentence, which said the room takes no run. In the same answer
+// the room's own row and its other sentences said it does.
+#[test]
+fn a_room_that_takes_runs_is_said_apart_from_one_under_its_key_that_takes_none() {
+    let declares = refusing_by(&cool("wren", 0.4), "lacks-delta", "its keeper's word");
+    let shown = whole(vec![lacking("osprey"), declares, lacking("tern")], vec![]);
+    for sentence in [
+        "refuses: osprey and tern take runs, and of sessions only those that tolerate \
+         `lacks-delta`, since its room says",
+        "refuses: wren takes only work that tolerates `lacks-delta`, since its keeper's word\n",
+    ] {
+        assert!(shown.contains(sentence), "it says {sentence:?}:\n{shown}");
+    }
+    assert!(
+        !shown.contains("osprey, wren") && !shown.contains("wren and"),
+        "and no sentence says the three as one:\n{shown}"
+    );
+}
+
+// Our council on what a room lacks (2026-12-07): several rooms that
+// lost one token together, each with room beside a machine that is
+// over, is what a room's lack looks like, and that sentence and the
+// flags held still said each takes only work that tolerates its key.
+#[test]
+fn rooms_that_lack_a_thing_beside_a_hot_machine_are_said_to_take_runs() {
+    let mut hot = machine("kestrel", 0.9, 28, 1.75);
+    hot.over = true;
+    let flags = hot_while("kestrel", &["osprey", "tern"]);
+    let rows = vec![hot.clone(), lacking("osprey"), lacking("tern")];
+    let shown = whole(rows.clone(), flags.clone());
+    let each = "hot while cool: kestrel is over while 2 machines have room, but each takes \
+                runs, and of sessions only those that tolerate what it refuses by\n";
+    assert!(shown.contains(each), "{shown}");
+    let mut read = reading(rows, None, vec![]);
+    read.held = Some(flags.clone());
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    let held = "held: kestrel hot while each with room refuses sessions, in most of";
+    assert!(shown.contains(held), "{shown}");
+    // Beside one that takes no run, how many still take runs is said,
+    // and the flags held say no more than that each refuses.
+    let stepping = refusing_by(&cool("tern", 0.1), "stepping", "not yet keyed");
+    let rows = vec![hot, lacking("osprey"), stepping];
+    let shown = whole(rows.clone(), flags.clone());
+    let some = "hot while cool: kestrel is over while 2 machines have room, but each takes \
+                only work that tolerates what it refuses by, though runs still go to 1 of \
+                them\n";
+    assert!(shown.contains(some), "{shown}");
+    let mut read = reading(rows, None, vec![]);
+    read.held = Some(flags);
+    let shown = said(&read, "work", crate::swarm::WHOLE, false);
+    let held = "held: kestrel hot while each with room refuses, in most of";
+    assert!(shown.contains(held), "{shown}");
 }
 
 // Council 000124: a key is a machine's own word, and between

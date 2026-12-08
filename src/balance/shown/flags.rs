@@ -48,6 +48,9 @@ pub(super) fn flagged(reading: &Reading) -> Vec<(&'static str, String)> {
 /// before those that are, the least loaded first. One that refuses is
 /// no place for new work, so it is neither counted nor named; nor is
 /// one the reading holds no row of, which nothing shows takes work.
+/// Where each refuses, runs that still go to them are said
+/// ([`Load::takes_runs`]), so rooms that lost one token together
+/// aren't read as closed to builds.
 fn hot_while(hot: &str, cools: &[&str], reading: &Reading) -> (&'static str, String) {
     let load = |name: &str| reading.machines.iter().find(|one| one.machine == name);
     let is_cordoned = |name: &str| load(name).is_some_and(|one| one.cordoned.is_some());
@@ -65,10 +68,20 @@ fn hot_while(hot: &str, cools: &[&str], reading: &Reading) -> (&'static str, Str
     let hot = unmarked(hot);
     let count = takers.len();
     if count == 0 {
-        let but = if cools.iter().all(|name| load(name).is_some()) {
-            "each takes only work that tolerates what it refuses by"
+        let known = cools.iter().all(|name| load(name).is_some());
+        let runs = (cools.iter())
+            .filter(|name| load(name).is_some_and(|one| one.takes_runs.is_still()))
+            .count();
+        let only = "each takes only work that tolerates what it refuses by";
+        let but = if !known {
+            "nothing here shows any of them takes new work".to_owned()
+        } else if runs == 0 {
+            only.to_owned()
+        } else if runs == cools.len() {
+            "each takes runs, and of sessions only those that tolerate what it refuses by"
+                .to_owned()
         } else {
-            "nothing here shows any of them takes new work"
+            format!("{only}, though runs still go to {runs} of them")
         };
         let said = format!(
             "{hot} is over while {} machines have room, but {but}",
@@ -137,7 +150,9 @@ fn hot_while(hot: &str, cools: &[&str], reading: &Reading) -> (&'static str, Str
 /// the keys are first met: those that take work alone, since one that
 /// isn't ready is said as that; [`MOST_NAMED`] of them named and the
 /// rest counted; and why, where they share one. A row kept before
-/// its key was said refuses by the cordon's.
+/// its key was said refuses by the cordon's. Those runs still go to
+/// ([`Load::takes_runs`]) are said apart from those under the same
+/// key that take none, since one sentence for both is untrue of one.
 pub(super) fn refusing(reading: &Reading) -> Vec<(&'static str, String)> {
     let refusers: Vec<(&Load, String, String)> = (reading.machines.iter())
         .filter(|one| one.ready)
@@ -146,19 +161,19 @@ pub(super) fn refusing(reading: &Reading) -> Vec<(&'static str, String)> {
             Some((one, key_of(one), why))
         })
         .collect();
-    let mut keys: Vec<&str> = Vec::new();
-    for (_, key, _) in &refusers {
-        if !keys.contains(&key.as_str()) {
-            keys.push(key);
+    let mut keys: Vec<(&str, bool)> = Vec::new();
+    for (one, key, _) in &refusers {
+        if !keys.contains(&(key.as_str(), one.takes_runs.is_still())) {
+            keys.push((key, one.takes_runs.is_still()));
         }
     }
-    let said_of = |key: &str| {
-        let of_key: Vec<&(&Load, String, String)> =
-            (refusers.iter()).filter(|one| one.1 == key).collect();
+    let said_of = |(key, runs): (&str, bool)| {
+        let of_key: Vec<&(&Load, String, String)> = (refusers.iter())
+            .filter(|one| one.1 == key && one.0.takes_runs.is_still() == runs)
+            .collect();
         let machines: Vec<&str> = (of_key.iter()).map(|one| one.0.machine.as_str()).collect();
         let who = listed(&machines);
-        let takes = if of_key.len() == 1 { "takes" } else { "take" };
-        let mut said = format!("{who} {takes} only work that tolerates {key}");
+        let mut said = format!("{who} {}", takes(runs, of_key.len() != 1, key));
         let why = of_key.first().map_or("", |one| one.2.as_str());
         if !why.is_empty() && of_key.iter().all(|one| one.2 == why) {
             let _ = write!(said, ", since {why}");
@@ -203,11 +218,18 @@ fn key_of(one: &Load) -> String {
 /// The flags held, each in a few words, but a machine that is over
 /// said once, with how many have room beside it where more than one
 /// does. One that refuses by `reading`'s rows is counted out, as its
-/// sentence leaves it out.
+/// sentence leaves it out; where none is left and runs still go to
+/// each ([`Load::takes_runs`]), what they refuse is said as sessions.
 pub(super) fn shorts(held: &[Flag], reading: &Reading) -> Vec<String> {
-    let refuses = |name: &str| {
-        let named = |one: &&Load| one.machine == name;
-        (reading.machines.iter().find(named)).is_some_and(|one| one.refuses.is_some())
+    let load = |name: &str| reading.machines.iter().find(|one| one.machine == name);
+    let refuses = |name: &str| load(name).is_some_and(|one| one.refuses.is_some());
+    let only_sessions = |hot: &str| {
+        (held.iter()).all(|other| match other {
+            Flag::HotWhileCool { hot: theirs, cool } if theirs == hot => {
+                load(cool).is_some_and(|one| one.takes_runs.is_still())
+            }
+            _ => true,
+        })
     };
     let mut said: Vec<&str> = Vec::new();
     let mut shorts = Vec::new();
@@ -227,6 +249,12 @@ pub(super) fn shorts(held: &[Flag], reading: &Reading) -> Vec<String> {
             })
             .collect();
         shorts.push(match cools.as_slice() {
+            [] if only_sessions(hot) => {
+                format!(
+                    "{} hot while each with room refuses sessions",
+                    unmarked(hot)
+                )
+            }
             [] => format!("{} hot while each with room refuses", unmarked(hot)),
             [one] => short(one),
             many => format!("{} hot while {} cool", unmarked(hot), many.len()),
@@ -338,7 +366,20 @@ const ONLY_WHERE: &str = "new work goes there only where no other machine fits a
 /// What a machine that refuses does, after its name: the key it
 /// refuses by is said as a start names it (`--tolerate`).
 fn tolerating(one: &Load) -> String {
-    format!("takes only work that tolerates {}", key_of(one))
+    takes(one.takes_runs.is_still(), false, &key_of(one))
+}
+
+/// What one machine that refuses by `key` does, or `many` of them:
+/// where `runs` go there still ([`Load::takes_runs`]) it is said, so
+/// no reader takes a room that lacks a token for one closed to
+/// builds.
+fn takes(runs: bool, many: bool, key: &str) -> String {
+    let takes = if many { "take" } else { "takes" };
+    if runs {
+        format!("{takes} runs, and of sessions only those that tolerate {key}")
+    } else {
+        format!("{takes} only work that tolerates {key}")
+    }
 }
 
 /// Why new work still goes to a cordoned machine with room: no

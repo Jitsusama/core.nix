@@ -771,6 +771,15 @@ const UNKNOWN_STATES_SAID: usize = 8;
 /// reads a row it keeps once, as the row changes.
 const UNKNOWN_STATES_SAID_FOR: std::time::Duration = std::time::Duration::from_secs(3600);
 
+/// How many ways a thing is said that this build doesn't read are
+/// told in the log within [`UNKNOWN_STATES_SAID_FOR`] ([`unread`]):
+/// as many as the ways there are, ten of a queue's record and six
+/// heard from another node (`room`'s `lacks_unread`), so each has its
+/// line whatever others were told first. A way is this build's own
+/// word for a shape and never the words unread, so nothing a session
+/// writes makes a seventeenth.
+const UNREAD_WAYS_SAID: usize = room::LACKS_UNREAD_WAYS;
+
 /// The states unknown to this build that it said of late.
 #[derive(Debug)]
 struct UnknownStates {
@@ -778,28 +787,30 @@ struct UnknownStates {
     said: Vec<String>,
     /// When the first of them was said.
     since: Option<std::time::Instant>,
+    /// How many are said before the rest wait for the hour to turn.
+    most: usize,
 }
 
 impl UnknownStates {
-    /// None said yet.
-    const fn new() -> Self {
+    /// None said yet, and `most` to be said in an hour.
+    const fn new(most: usize) -> Self {
         Self {
             said: Vec::new(),
             since: None,
+            most,
         }
     }
 
     /// Whether `shown` is to be said at `now`: it wasn't within
     /// [`UNKNOWN_STATES_SAID_FOR`] of the first said, and fewer than
-    /// [`UNKNOWN_STATES_SAID`] others were.
+    /// the list's most others were.
     fn says(&mut self, shown: &str, now: std::time::Instant) -> bool {
         let lapsed = |since| now.duration_since(since) >= UNKNOWN_STATES_SAID_FOR;
         if self.since.is_none_or(lapsed) {
             self.said.clear();
             self.since = Some(now);
         }
-        let says =
-            self.said.len() < UNKNOWN_STATES_SAID && !self.said.iter().any(|one| one == shown);
+        let says = self.said.len() < self.most && !self.said.iter().any(|one| one == shown);
         if says {
             self.said.push(shown.to_owned());
         }
@@ -807,26 +818,61 @@ impl UnknownStates {
     }
 }
 
-/// Whether the log is to be told now of a state `shown` so
-/// ([`UnknownStates::says`]). A process keeps one list; a test's
-/// thread keeps its own, as it does its lines, so no test spends
-/// what another counts on.
+/// A list of what was said of late, as a process keeps it.
 #[cfg(not(test))]
-fn says_unknown(shown: &str) -> bool {
-    static SAID: std::sync::Mutex<UnknownStates> = std::sync::Mutex::new(UnknownStates::new());
-    SAID.lock()
+type SaidOfLate = std::sync::Mutex<UnknownStates>;
+
+/// As a process's, kept by a test's thread for itself, as it keeps
+/// its lines, so no test spends what another counts on.
+#[cfg(test)]
+type SaidOfLate = std::thread::LocalKey<std::cell::RefCell<UnknownStates>>;
+
+/// Whether the log is to be told now of `shown`, by `list`
+/// ([`UnknownStates::says`]).
+#[cfg(not(test))]
+fn says_by(list: &'static SaidOfLate, shown: &str) -> bool {
+    list.lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
         .says(shown, std::time::Instant::now())
 }
 
 /// As a process's, of this thread's own list.
 #[cfg(test)]
+fn says_by(list: &'static SaidOfLate, shown: &str) -> bool {
+    list.with_borrow_mut(|said| said.says(shown, std::time::Instant::now()))
+}
+
+/// A list of what was said of late, none yet and `$most` to be said
+/// in an hour: a process's one, or each test thread's own.
+macro_rules! said_of_late {
+    ($name:ident, $most:expr) => {
+        #[cfg(not(test))]
+        static $name: SaidOfLate = std::sync::Mutex::new(UnknownStates::new($most));
+        #[cfg(test)]
+        thread_local! {
+            static $name: std::cell::RefCell<UnknownStates> =
+                const { std::cell::RefCell::new(UnknownStates::new($most)) };
+        }
+    };
+}
+
+/// Whether the log is to be told now of a state `shown` so, or of
+/// another word a machine says that this build doesn't know.
 fn says_unknown(shown: &str) -> bool {
-    thread_local! {
-        static SAID: std::cell::RefCell<UnknownStates> =
-            const { std::cell::RefCell::new(UnknownStates::new()) };
-    }
-    SAID.with_borrow_mut(|said| said.says(shown, std::time::Instant::now()))
+    said_of_late!(UNKNOWN, UNKNOWN_STATES_SAID);
+    says_by(&UNKNOWN, shown)
+}
+
+/// Whether the log is to be told now of a thing said in a way this
+/// build doesn't read, `shown` so. It has a list of its own, and so
+/// its own lines an hour, [`UNREAD_WAYS_SAID`] of them: what goes
+/// unread is a session's to write, as its queue's record is, and one
+/// that cycled its ways would otherwise spend the lines a machine's
+/// unknown state is told by ([`says_unknown`]), which is how a node
+/// behind a build is seen.
+fn says_unread(shown: &str) -> bool {
+    said_of_late!(UNREAD, UNREAD_WAYS_SAID);
+    says_by(&UNREAD, shown)
 }
 
 /// A state this build doesn't know, as the log shows it. A word is
@@ -879,6 +925,17 @@ where
         passed_over("a machine's state", &state, "reads as out of reach");
         Readiness::Unreachable
     }))
+}
+
+/// Tells the log that `what` was said in a way this build doesn't
+/// read, and so `reads` as it says: `how` names the way and never the
+/// words, which are a session's to write. Once for each way of each
+/// thing in an hour, and each way there is has its line
+/// ([`says_unread`], [`UNREAD_WAYS_SAID`]).
+pub(crate) fn unread(what: &str, how: &str, reads: &str) {
+    if says_unread(&format!("{what} {how}")) {
+        said!("{what} {how}, which this build doesn't read, {reads}");
+    }
 }
 
 /// Tells the log that `what` was said as `word`, which this build
@@ -1082,10 +1139,12 @@ pub fn measure_in(name: &str, realm: &str, sources: &Sources) -> Machine {
 /// and its own login's is left unread for it, kept, stale or not there, so
 /// neither a stale one nor one that can't be looked for says no room
 /// any longer. The told record is a session's word rather than the
-/// node's own: it says only what its queue would start now and the
-/// heavy runs it has in hand, which nothing places or eases by (a run's
-/// need of cores reads them; no start does), and nothing where nobody
-/// keeps it or it can't be read
+/// node's own: it says only what its queue would start now, the heavy
+/// runs it has in hand, which nothing places or eases by (a run's
+/// need of cores reads them; no start does), and what a session
+/// started there would lack, which keeps starts, carries and eased
+/// sessions off that machine alone ([`Room::lacks`]), and nothing
+/// where nobody keeps it or it can't be read
 /// ([`Sources::told_fault`]),
 /// while the memory free, the pressure and the limits it is past stay
 /// its kernel's, so no session's file makes a room look empty or full to
@@ -1122,6 +1181,7 @@ fn room_of(declared: Option<&Declared>, sources: &Sources, now: jiff::Timestamp)
             in_hand: said.in_hand,
             lent: said.lent,
             store_main_age: said.store_main_age,
+            lacks: said.lacks,
             ..felt
         },
         None => Room {
@@ -1221,15 +1281,19 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         .and_then(|within| within::told(&within.file, now));
     // The runs in hand stay its host's to say, whose queue has them:
     // said by both, whatever sums them would count them twice. Who
-    // borrowed the host and how old its store is stay the host's too.
+    // borrowed the host and how old its store is stay the host's too,
+    // as does what a session on the host would lack: one started within
+    // is fed by the machine within, so what it would lack there is what
+    // this machine's own queue says, where its own login keeps one.
     let (power, room) = match host {
         Some(host) => (
             host.power,
-            host.room.map(|room| Room {
+            host.room.map(|hosts| Room {
                 in_hand: None,
                 lent: None,
                 store_main_age: None,
-                ..room
+                lacks: room.as_ref().and_then(|own| own.lacks.clone()),
+                ..hosts
             }),
         ),
         None => (read.power, room),
@@ -2238,7 +2302,7 @@ mod tests {
 
     #[test]
     fn states_unknown_here_are_said_once_each_eight_an_hour_and_again_the_next() {
-        let mut said = UnknownStates::new();
+        let mut said = UnknownStates::new(UNKNOWN_STATES_SAID);
         let began = std::time::Instant::now();
         let within = began + std::time::Duration::from_secs(3599);
         let shown: Vec<String> = (0..=UNKNOWN_STATES_SAID)
@@ -2264,6 +2328,40 @@ mod tests {
         let next = began + UNKNOWN_STATES_SAID_FOR;
         assert!(said.says(&shown[8], next), "an hour on the ninth is said");
         assert!(said.says(&shown[0], next), "and the first again");
+    }
+
+    // Our council on what a room lacks (2026-12-07): what a session
+    // writes in its queue's record can go unread in more ways than
+    // the hour's eight lines, and it spent them from the list a
+    // machine's unknown state is told by, so a record cycling its
+    // shapes left none for the line that list is for. Its own list
+    // then held eight lines for sixteen ways, so the ninth way went
+    // unsaid: it holds as many as the ways there are.
+    #[test]
+    fn what_is_said_unread_spends_none_of_the_lines_an_unknown_state_has() {
+        for way in 0..UNREAD_WAYS_SAID + 2 {
+            unread(
+                "what a room lacks",
+                &format!("was said as way {way}"),
+                "so none is said",
+            );
+        }
+        passed_over(
+            "a machine's state",
+            &serde_json::json!("resting"),
+            "reads as out of reach",
+        );
+        let said = crate::lines::said();
+        let of = |what: &str| said.iter().filter(|line| line.starts_with(what)).count();
+        assert_eq!(
+            (
+                of("what a room lacks"),
+                of("a machine's state was said as `resting`")
+            ),
+            (UNREAD_WAYS_SAID, 1),
+            "what is unread has sixteen lines an hour of its own, and a state unknown \
+             here is still told: {said:?}"
+        );
     }
 
     // A map that names a state this build knows over nothing reads as
@@ -4120,6 +4218,7 @@ mod tests {
             }),
             lent: None,
             store_main_age: None,
+            lacks: None,
             ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
         };
         let said = within::Said {
@@ -4134,6 +4233,7 @@ mod tests {
                 in_hand: None,
                 lent: None,
                 store_main_age: None,
+                lacks: None,
                 ..hosts
             }),
             "its room is its host's, and the runs in hand stay the host's to say, \
@@ -4178,10 +4278,148 @@ mod tests {
             Some(Room {
                 lent: None,
                 store_main_age: None,
+                lacks: None,
                 ..hosts
             }),
             "its room is its host's, and who borrowed the host and how old the host's \
              store is stay the host's to say, as its runs in hand do"
+        );
+    }
+
+    #[test]
+    fn a_told_record_s_lacks_are_said_beside_its_kernel_s_room() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let told = home.path().join("told.json");
+        let sources = Sources {
+            told_queue: Some(told.clone()),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let now = jiff::Timestamp::now();
+        let record = |heartbeat: i64| {
+            serde_json::json!({
+                "v": 1,
+                "at": "2026-11-26T07:30:00.000Z",
+                "heartbeat": heartbeat,
+                "room": {"vms": 0, "builds": 0,
+                    "running": {"run": 1}, "waiting": 0,
+                    "runningCores": {"said": 96, "unsaid": 0},
+                    "lacks": "tool-gateway github"}
+            })
+            .to_string()
+        };
+        std::fs::write(&told, record(now.as_second())).expect("kept");
+        assert_eq!(
+            measure("tern", &sources).room.and_then(|room| room.lacks),
+            Some(vec!["tool-gateway".to_owned(), "github".to_owned()]),
+            "what a session started there would lack, as its queue's record says"
+        );
+        std::fs::write(&told, record(now.as_second() - 3600)).expect("kept");
+        assert_eq!(
+            measure("tern", &sources).room.map(|room| room.lacks),
+            Some(None),
+            "and none of it from a record nobody keeps, which says what was"
+        );
+    }
+
+    #[test]
+    fn a_machine_within_another_says_nothing_of_what_its_host_lacks() {
+        let home = tempfile::tempdir().expect("a temporary folder");
+        let host_says = home.path().join("osprey.json");
+        let declared = home.path().join("declared.json");
+        std::fs::write(
+            &declared,
+            serde_json::json!({
+                "reach": [], "outlives": [], "costs_money": false, "taints": [],
+                "within": {"machine": "osprey", "file": host_says}
+            })
+            .to_string(),
+        )
+        .expect("declared");
+        let sources = Sources {
+            declared: Some(declared),
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        let hosts = Room {
+            lacks: Some(vec!["delta".to_owned()]),
+            ..room::felt(&sources.procs, "2026-11-26T07:30:00Z").expect("a room felt")
+        };
+        let said = within::Said {
+            at: jiff::Timestamp::now(),
+            power: None,
+            room: Some(hosts.clone()),
+        };
+        within::tell(&host_says, &said).expect("told");
+        assert_eq!(
+            measure("osprey-linux", &sources).room,
+            Some(Room {
+                lacks: None,
+                ..hosts.clone()
+            }),
+            "its room is its host's, and what a session on the host would lack stays \
+             the host's to say: a session within is fed by the machine within"
+        );
+        // Its own queue's record is where its own harness says what a
+        // session within would lack, which no word of its host's says.
+        let queue = home.path().join("queue.json");
+        std::fs::write(
+            &queue,
+            serde_json::json!({
+                "v": 1,
+                "at": "2026-11-26T07:30:00.000Z",
+                "heartbeat": jiff::Timestamp::now().as_second(),
+                "machine": {"cores": 16, "availableGib": 23.5,
+                    "pressure": {"cpu": 4.0, "memory": 0.0, "io": 0.0}, "vms": 0},
+                "room": {"vms": 1, "builds": 8, "lacks": "tool-gateway"},
+                "quiet": null,
+                "jobs": []
+            })
+            .to_string(),
+        )
+        .expect("kept");
+        let sources = Sources {
+            queue: Some(queue),
+            ..sources
+        };
+        assert_eq!(
+            measure("osprey-linux", &sources).room,
+            Some(Room {
+                lacks: Some(vec!["tool-gateway".to_owned()]),
+                ..hosts.clone()
+            }),
+            "and what a session within would lack is its own record's to say, beside \
+             its host's room"
+        );
+        // Told of a record another account keeps, a machine within
+        // another reads neither that one nor its own login's: it says
+        // no room of its own once told, so nothing of what it lacks.
+        let told = home.path().join("told.json");
+        std::fs::copy(home.path().join("queue.json"), &told).expect("kept");
+        let within_told = |told: Option<PathBuf>| Sources {
+            declared: Some(home.path().join("declared.json")),
+            queue: Some(home.path().join("queue.json")),
+            told_queue: told,
+            ..a_kernel_feeling_its_room(home.path())
+        };
+        assert_eq!(
+            measure("osprey-linux", &within_told(Some(told))).room,
+            Some(Room {
+                lacks: None,
+                ..hosts.clone()
+            }),
+            "told of a record, it says none of what a session within would lack"
+        );
+        // And where its host's word says no room, it says none, and
+        // with it nothing of what it lacks.
+        let roomless = within::Said {
+            at: jiff::Timestamp::now(),
+            power: None,
+            room: None,
+        };
+        within::tell(&host_says, &roomless).expect("told");
+        assert_eq!(
+            measure("osprey-linux", &within_told(None)).room,
+            None,
+            "its host saying no room, it says no room, whatever its own record lacks"
         );
     }
 
