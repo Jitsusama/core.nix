@@ -718,6 +718,21 @@ fn look_waited(
     waiting
 }
 
+/// Each sense a gathering judged a cell of `cells` to want, by its
+/// session and its want's id: those taken and those that wait on a
+/// look that tells the cell's fence. A sense among them that no cell
+/// comes to hold, lowered while it waits, keeps its record set aside
+/// ([`Tray::stand_asked`](super::sensed::Tray::stand_asked)).
+fn judged_wanted(cells: &BTreeMap<String, Cell>) -> BTreeSet<(String, String)> {
+    let wanted = |(session, cell): (&String, &Cell)| {
+        let taken = cell.taken.iter().map(|wanted| &wanted.id);
+        let unshown = cell.unshown.iter().map(|refused| &refused.id);
+        let keyed = |id: &String| (session.clone(), id.clone());
+        taken.chain(unshown).map(keyed).collect::<Vec<_>>()
+    };
+    cells.iter().flat_map(wanted).collect()
+}
+
 /// The lines saying what moved of one cell's senses.
 #[derive(Default)]
 struct Moved {
@@ -888,8 +903,9 @@ impl Sensing {
     /// While any waits, a gathering is made again.
     pub(super) fn keep(&self, mut cells: BTreeMap<String, Cell>, now: i64) -> Vec<String> {
         let mut held = self.lock();
+        let asked = judged_wanted(&cells);
         let on_look = look_waited(&mut cells, &mut held.looks, now);
-        let (mut lines, changed, counted) = self.keep_settled(&mut held, cells, now);
+        let (mut lines, changed, counted) = self.keep_settled(&mut held, cells, &asked, now);
         held.behind |= !on_look.is_empty();
         lines.extend(held.look_said(&on_look, self.pace, now));
         drop(held);
@@ -905,6 +921,7 @@ impl Sensing {
         &self,
         held: &mut Held,
         mut cells: BTreeMap<String, Cell>,
+        asked: &BTreeSet<(String, String)>,
         now: i64,
     ) -> (Vec<String>, bool, bool) {
         let pace = self.pace;
@@ -1013,7 +1030,7 @@ impl Sensing {
         let changed = covered != *cover;
         *cover = covered;
         *was = cells;
-        lines.extend(self.tray.stand(was, now));
+        lines.extend(self.tray.stand_asked(was, asked, now));
         (lines, changed, changed || first)
     }
 
