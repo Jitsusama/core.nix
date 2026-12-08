@@ -954,6 +954,14 @@ ShellRoot {
             expect("with a step held below one, they're said again", sayings > 0,
                 `${sayings} sayings`);
             theLauncher.held = [];
+            const held = sayings;
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
+            const stepped = sayings;
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
+            expect("once more as the step is let go, and then no more",
+                stepped > held && sayings === stepped, JSON.stringify([held, stepped, sayings]));
             heardShutNext();
         } catch (error) {
             fail(error.message);

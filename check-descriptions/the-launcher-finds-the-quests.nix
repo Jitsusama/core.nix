@@ -15,5 +15,6 @@
   title into the pieces A to Z reads once, again only when it changes; and a quest that moved is
   its own row with its counts, asked again with nothing told the row it was, none made, and made anew once its side would
   say another day; and slept and woken with nothing told it says no row again, though it does
-  with a step held below one, and a row told among as many is said and the launcher told
+  with a step held below one and once more as that step is let go, and a row told among as
+  many is said and the launcher told
 ''
