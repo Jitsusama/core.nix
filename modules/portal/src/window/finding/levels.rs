@@ -1,0 +1,108 @@
+//! The levels of the finder's tree: what each list holds as the node
+//! now says it, and the way out of one and in to another, as `-` and
+//! Return go through the folders of his file buffer.
+
+use std::io::Write;
+
+use super::super::Window;
+use crate::cells::{self, Cell, Standing};
+use crate::finder::{self, Found, Lists};
+use crate::modes::Step;
+use crate::quests::{self, Quest};
+
+impl<Out: Write> Window<Out> {
+    /// Finds again over what's typed and what the node now holds, in
+    /// the order the list was last laid in.
+    pub(super) fn find(&mut self) {
+        let Some(typed) = self.sought() else {
+            return;
+        };
+        let all = cells::sessions(&self.held);
+        let needs = |cell: &Cell| cell.standing == Standing::NeedsYou;
+        let ordered = |typed: &str| finder::matching(&all, typed, &self.finding.order);
+        // A quest stands where the worst of its cells does in the list
+        // of every cell, so the first row is the quest of that list's.
+        let grouped = || quests::among(&ordered(""));
+        let within = |quest: &Quest| quests::answers(quest, typed);
+        let quest = self.finding.quest.as_ref().map(|(id, _)| id);
+        let works = |cell: &Cell| Some(&cell.quest) == quest;
+        let holds = |lists: Lists| match lists {
+            Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
+            Lists::Cells => all.len(),
+            Lists::Quests => grouped().len(),
+            Lists::Quest => all.iter().filter(|cell| works(cell)).count(),
+            Lists::All => Lists::WITHIN.len(),
+        };
+        let lists = self.finding.lists;
+        let cells = || ordered(typed).into_iter();
+        let found = match lists {
+            Lists::All => finder::lists(typed, holds),
+            Lists::Cells => cells().map(Found::Cell).collect(),
+            // In the order the list of every cell has them at its
+            // head, so the first row is the same cell in both.
+            Lists::Needing => cells().filter(needs).map(Found::Cell).collect(),
+            Lists::Quests => {
+                let answering = grouped().into_iter().filter(within);
+                answering.map(Found::Quest).collect()
+            }
+            Lists::Quest => cells().filter(works).map(Found::Cell).collect(),
+        };
+        // A quest's name follows its cells, so the title over them
+        // does; one whose last cell has gone keeps the name it had.
+        let named = |held: &Quest| Some(&held.id) == quest;
+        let renamed = match lists {
+            Lists::Quest => grouped().into_iter().find(named),
+            _ => None,
+        };
+        self.finding.all = holds(lists);
+        self.finding.found = found;
+        if let (Some(now), Some((_, name))) = (renamed, self.finding.quest.as_mut()) {
+            *name = now.name;
+        }
+    }
+
+    /// Goes out a level from the finder's list, as `-` goes up to the
+    /// folder that holds the one his file buffer shows: to the list
+    /// that holds the one he is in, the choice on the row he came out
+    /// of, with what he typed there. From the list that names every
+    /// other there's no further out, which it says, changing nothing.
+    pub(in crate::window) fn out(&mut self) {
+        if !self.floats() {
+            return;
+        }
+        let from = self.finding.lists;
+        let Some(to) = from.parent() else {
+            self.modes.note = Some(vec!["nothing is further out".to_owned()]);
+            return;
+        };
+        // A quest's row is known by the quest's id, a list's by its
+        // title.
+        let quest = self.finding.quest.take().filter(|_| from == Lists::Quest);
+        let left = quest.map_or_else(|| from.title().to_owned(), |(id, _)| id);
+        let mut outer = std::mem::take(&mut self.finding.outer);
+        let typed = outer.pop().unwrap_or_default();
+        self.forgets();
+        self.finding.outer = outer;
+        self.modes.relisted(typed);
+        self.finding.lists = to;
+        self.finding.order.clone_from(&self.order);
+        self.find();
+        let choice = &mut self.finding.choice;
+        choice.rest_on(&left, &self.finding.found);
+    }
+
+    /// Goes in to a list from the one that names it, as Return goes
+    /// into a folder: nothing is typed over it, the choice is on its
+    /// first row, and the keys stay the prompt's or the list's. Where
+    /// it's a quest's cells he goes in to, `quest` is its id and name.
+    pub(super) fn goes_in(&mut self, lists: Lists, quest: Option<(String, String)>) {
+        let mut outer = std::mem::take(&mut self.finding.outer);
+        outer.push(self.sought().unwrap_or_default().to_owned());
+        self.forgets();
+        self.finding.outer = outer;
+        self.finding.lists = lists;
+        self.finding.quest = quest;
+        self.modes.relisted(String::new());
+        self.choose(Step::First);
+    }
+}

@@ -17,14 +17,20 @@ use crate::frame::{Caret, Frame};
 use crate::modes::{Mode, Move, Step};
 use crate::reach::{Answered, Asked};
 
+mod levels;
+
 /// What a window holds while its finder floats.
 #[derive(Debug, Default)]
 pub(super) struct Finding {
     /// Which list it shows: every cell as it floats, and another once
     /// he has gone out a level and in to it.
     lists: Lists,
-    /// What was typed a level out as he went in, which `-` goes out to.
-    outer: String,
+    /// The quest whose cells it lists, by id and name, where it lists
+    /// one's.
+    quest: Option<(String, String)>,
+    /// What was typed at each level out as he went in from it, the
+    /// nearest last, which `-` goes out to.
+    outer: Vec<String>,
     /// The rows that answer what's typed, and how many the list holds
     /// with nothing typed.
     found: Vec<Found>,
@@ -81,72 +87,10 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Finds again over what's typed and what the node now holds, in
-    /// the order the list was last laid in.
-    fn find(&mut self) {
-        let Some(typed) = self.sought() else {
-            return;
-        };
-        let all = cells::sessions(&self.held);
-        let needs = |cell: &Cell| cell.standing == Standing::NeedsYou;
-        let within = |lists: Lists| match lists {
-            Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
-            Lists::Cells => all.len(),
-            Lists::All => Lists::WITHIN.len(),
-        };
-        let lists = self.finding.lists;
-        let cells = || finder::matching(&all, typed, &self.finding.order).into_iter();
-        let found = match lists {
-            Lists::All => finder::lists(typed, within),
-            Lists::Cells => cells().map(Found::Cell).collect(),
-            // In the order the list of every cell has them at its
-            // head, so the first row is the same cell in both.
-            Lists::Needing => cells().filter(needs).map(Found::Cell).collect(),
-        };
-        self.finding.all = within(lists);
-        self.finding.found = found;
-    }
-
     /// The cell the finder's choice rests on, where it rests on one.
     fn chosen(&self) -> Option<&Cell> {
         let chosen = self.finding.choice.row(&self.finding.found);
         chosen.and_then(Found::cell)
-    }
-
-    /// Goes out a level from the finder's list, as `-` goes up to the
-    /// folder that holds the one his file buffer shows: to the list
-    /// that names each thing the finder lists, the choice on the one
-    /// he came out of, with what he typed there. From that list
-    /// there's no further out, which it says, changing nothing.
-    pub(super) fn out(&mut self) {
-        if !self.floats() {
-            return;
-        }
-        let from = self.finding.lists;
-        if from == Lists::All {
-            self.modes.note = Some(vec!["nothing is further out".to_owned()]);
-            return;
-        }
-        let typed = std::mem::take(&mut self.finding.outer);
-        self.forgets();
-        self.modes.relisted(typed);
-        self.finding.lists = Lists::All;
-        self.finding.order.clone_from(&self.order);
-        self.find();
-        let choice = &mut self.finding.choice;
-        choice.rest_on(from.title(), &self.finding.found);
-    }
-
-    /// Goes in to a list from the one that names it, as Return goes
-    /// into a folder: nothing is typed over it, the choice is on its
-    /// first row, and the keys stay the prompt's or the list's.
-    fn goes_in(&mut self, lists: Lists) {
-        let outer = self.sought().unwrap_or_default().to_owned();
-        self.forgets();
-        self.finding.lists = lists;
-        self.finding.outer = outer;
-        self.modes.relisted(String::new());
-        self.choose(Step::First);
     }
 
     /// Moves the finder's choice, over what's now typed. A window with
@@ -329,7 +273,11 @@ impl<Out: Write> Window<Out> {
         let cell = match chosen.cloned() {
             Some(Found::Cell(cell)) => cell,
             Some(Found::List(lists, _)) => {
-                self.goes_in(lists);
+                self.goes_in(lists, None);
+                return;
+            }
+            Some(Found::Quest(quest)) => {
+                self.goes_in(Lists::Quest, Some((quest.id, quest.name)));
                 return;
             }
             None => return,
@@ -779,6 +727,7 @@ impl<Out: Write> Window<Out> {
         };
         let shows = Shows {
             lists: self.finding.lists,
+            quest: self.finding.quest.as_ref().map(|(_, name)| name.as_str()),
             typed,
             found: &self.finding.found,
             all: self.finding.all,

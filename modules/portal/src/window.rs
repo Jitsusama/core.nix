@@ -1481,6 +1481,21 @@ mod tests {
             (0..frame.rows).map(|row| frame.row_text(row)).collect()
         }
 
+        /// The first of the window's rows that starts with `starts`,
+        /// without the shade about it; nothing where none does.
+        fn starting(&self, starts: &str) -> String {
+            let rows = self.rows();
+            let found = rows.iter().find(|row| row.trim().starts_with(starts));
+            found.map(|row| row.trim().to_owned()).unwrap_or_default()
+        }
+
+        /// The row the caret is on, which in a finder is the row its
+        /// choice rests on.
+        fn rested_on(&self) -> String {
+            let caret = self.window.frame().caret.expect("a caret");
+            self.rows()[usize::from(caret.row)].trim().to_owned()
+        }
+
         /// Stops the typing in a finder and closes it, as his editor
         /// closes a window.
         fn closes_the_finder(&mut self) {
@@ -1803,22 +1818,15 @@ mod tests {
         opened.type_in("ga");
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         assert_eq!(opened.asked(), ["look MIRROR", "look GATE01"]);
-        let row = |opened: &Opened, starts: &str| {
-            let rows = opened.rows();
-            let found = rows.iter().find(|row| row.trim().starts_with(starts));
-            found.map(|row| row.trim().to_owned()).unwrap_or_default()
-        };
-        let chosen = |opened: &Opened| {
-            let caret = opened.window.frame().caret.expect("a caret");
-            opened.rows()[usize::from(caret.row)].trim().to_owned()
-        };
+        let row = Opened::starting;
+        let chosen = Opened::rested_on;
         // Out a level is the list of what it lists, each with how many
         // rows it holds, the choice on the one he left, nothing typed
         // over it and no session watched.
         opened.type_in("-");
         assert_eq!(opened.asked(), ["look away"]);
         let (titled, needing) = (row(&opened, "Portal  "), row(&opened, "Needs you  "));
-        assert!(titled.ends_with("  2 of 2"), "two lists: {titled}");
+        assert!(titled.ends_with("  3 of 3"), "three lists: {titled}");
         assert!(needing.ends_with("  1"), "one needs him: {needing}");
         assert!(
             chosen(&opened).starts_with("Cells  "),
@@ -1865,6 +1873,123 @@ mod tests {
         assert_eq!(opened.asked(), [""; 0], "Return held opened a cell");
         opened.returns(went + Duration::from_secs(2));
         assert_eq!(opened.asked(), ["look away", "join MIRROR"]);
+    }
+
+    #[test]
+    fn return_on_a_quest_goes_in_to_its_cells_and_minus_comes_out_onto_its_row() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        let works = |opened: &mut Opened, cell: &str, quest: &str| {
+            let changed = json!({"key": format!("cell:{cell}"), "quest": quest});
+            let heard = Told::Node(Heard::Answer(json!({"changed": [changed]})));
+            opened.window.hear(heard).expect("it hears");
+        };
+        works(&mut opened, "GATE01", "QEST-GATE");
+        works(&mut opened, "MIRROR", "QEST-MIRROR");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        // Out a level and in to the quests: a row for each quest a
+        // cell works on, the one whose cell needs him first, each
+        // ending in how many cells it has.
+        opened.type_in("-/que");
+        let went = Instant::now();
+        opened.returns(went);
+        let titled = opened.starting("Quests  ");
+        assert!(titled.ends_with("  2 of 2"), "two quests: {titled}");
+        assert_eq!(opened.window.modes.mode, Mode::Find(String::new()));
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let first = opened.rested_on();
+        assert!(
+            first.starts_with("W The Mirror Builds  ") && first.ends_with("  1"),
+            "the quest that needs him isn't first, or its count is off: {first}"
+        );
+        // What's typed narrows the quests by name, and Return goes in
+        // to the one chosen: its cells and no other's, under its name.
+        opened.type_in("/gat");
+        opened.asked();
+        opened.returns(went + Duration::from_secs(2));
+        assert_eq!(opened.asked(), ["look GATE01"]);
+        let titled = opened.starting("Gate on a Room  ");
+        assert!(titled.ends_with("  1 of 1"), "one cell: {titled}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let within = opened.rested_on();
+        assert!(within.ends_with("  GATE01"), "its cell: {within}");
+        let rows = opened.rows();
+        let other = rows[..23]
+            .iter()
+            .any(|row| row.contains("The Mirror Builds"));
+        assert!(!other, "another quest's cell is listed: {rows:#?}");
+        // - comes out onto the quest's row with what he typed there,
+        // and again onto the row of the quests with what he typed
+        // there, and from there no further.
+        opened.type_in("-");
+        assert_eq!(opened.asked(), ["look away"]);
+        assert_eq!(opened.starting(">"), "> gat", "his find of the quest");
+        let left = opened.rested_on();
+        assert!(
+            left.starts_with("Gate on a Room  ") && left.ends_with("  1"),
+            "the choice isn't on the quest he came out of: {left}"
+        );
+        let titled = opened.starting("Quests  ");
+        assert!(titled.ends_with("  1 of 2"), "one of two answers: {titled}");
+        opened.type_in("-");
+        assert_eq!(opened.starting(">"), "> que", "his find of the list");
+        let left = opened.rested_on();
+        assert!(
+            left.starts_with("Quests  ") && left.ends_with("  2"),
+            "the choice isn't on the list he came out of: {left}"
+        );
+        opened.type_in("-");
+        let rows = opened.rows();
+        assert!(
+            rows[23].ends_with("nothing is further out"),
+            "{:?}",
+            rows[23]
+        );
+        // With nothing typed over the quests, - from the second one's
+        // cells comes out onto the second row, not the first.
+        opened.returns(went + Duration::from_secs(4));
+        opened.type_in("j");
+        opened.returns(went + Duration::from_secs(6));
+        // A quest is called what its cells are, as the node now says
+        // them: over its cells and on its row a level out.
+        let retitled = json!({"key": "cell:GATE01", "title": "π - Gate Rebuilt - core.nix"});
+        let heard = Told::Node(Heard::Answer(json!({"changed": [retitled]})));
+        opened.window.hear(heard).expect("it hears");
+        let titled = opened.starting("Gate Rebuilt  ");
+        assert!(
+            titled.ends_with("  1 of 1"),
+            "titled by the name it had: {titled}"
+        );
+        opened.type_in("-");
+        let left = opened.rested_on();
+        assert!(
+            left.starts_with("Gate Rebuilt  "),
+            "the choice isn't on the quest he came out of: {left}"
+        );
+        let titled = opened.starting("Quests  ");
+        assert!(titled.ends_with("  2 of 2"), "both quests: {titled}");
+        // A quest's cells follow the node: one that takes up another
+        // quest leaves the list, which says so in its own words, and
+        // out a level its quest has gone with its last cell.
+        opened.type_in("k");
+        opened.returns(went + Duration::from_secs(8));
+        let within = opened.rested_on();
+        assert!(within.ends_with("  MIRROR"), "the first quest's: {within}");
+        works(&mut opened, "MIRROR", "QEST-GATE");
+        let rows = opened.rows();
+        let said = rows
+            .iter()
+            .any(|row| row.trim() == "no cell works on it now");
+        assert!(said, "a cell of another quest is listed: {rows:#?}");
+        opened.type_in("-");
+        let titled = opened.starting("Quests  ");
+        assert!(titled.ends_with("  1 of 1"), "one quest is left: {titled}");
+        let both = opened.rested_on();
+        assert!(
+            both.starts_with("W The Mirror Builds  ") && both.ends_with("  2"),
+            "the quest lacks a cell, or isn't called what its worst is: {both}"
+        );
     }
 
     #[test]

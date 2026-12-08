@@ -19,6 +19,7 @@
 //! - `last`: the cell he was in last, kept for the next bare portal.
 //! - `line`: the one line under the cell.
 //! - `finder`: the float that finds a cell, and what it lists.
+//! - `quests`: the quests those cells work on, as the finder lists them.
 //! - `reach`: what the window asks the node of a cell while it's open.
 //! - `seek`: what Vim's search finds on a cell's screen, and lights.
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
@@ -42,6 +43,7 @@ pub mod node;
 #[cfg(test)]
 mod pressed;
 mod pty;
+pub mod quests;
 pub mod reach;
 #[cfg(test)]
 mod read_back;
