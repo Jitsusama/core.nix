@@ -6356,21 +6356,10 @@ fn keep_forages(
     to_read
 }
 
-/// Whether nothing is carried to `machine`: one a provider's link lent,
-/// a room included, that doesn't say a carried session starts there
-/// ([`ground::starts_carried`]). A session carried to one ended where
-/// it ran and started nowhere (4 December): its start there ended at
-/// once, since no launcher made its arrival a session. So it is
-/// refused before any session is told to carry, by the ask a carry
-/// makes of its starts ([`Shared::would_take`]) and by the node's own
-/// carries ([`Shared::carry_from_here`]), for as long as the machine
-/// says nothing of starting one.
-fn starts_no_carried(machine: &facts::Machine) -> bool {
-    ground::kept_as_lent(machine) && !ground::starts_carried(machine)
-}
-
-/// What a carry to `to` is refused with where [`starts_no_carried`]
-/// says it starts none.
+/// What a carry to `to` is refused with where
+/// [`ground::starts_no_carried`] says it starts none: by the ask a
+/// carry makes of its starts ([`Shared::would_take`]) and by the node's
+/// own carries ([`Shared::carry_from_here`]).
 fn carried_starts_nowhere(to: &str) -> String {
     format!(
         "{to} is a room or a worker, where a carried session doesn't start yet, so nothing \
@@ -14090,7 +14079,7 @@ impl<S: Store> Shared<S> {
             .as_carried(self.others())
             .into_iter()
             .find(|machine| machine.name == to);
-        if there.as_ref().is_some_and(starts_no_carried) {
+        if there.as_ref().is_some_and(ground::starts_no_carried) {
             return Err(carried_starts_nowhere(to));
         }
         // An unfenced one bound where its node says no person works
@@ -17056,7 +17045,7 @@ impl<S: Store> Shared<S> {
         }
         self.as_carried(self.others())
             .iter()
-            .find(|one| arriving.contains(&one.name.as_str()) && starts_no_carried(one))
+            .find(|one| arriving.contains(&one.name.as_str()) && ground::starts_no_carried(one))
             .map(|one| carried_starts_nowhere(&one.name))
     }
 
