@@ -13,9 +13,9 @@
 //! cell's turn, each source keeping its own ten minutes. A desk's
 //! cell parked here, its park marked since the machine started with
 //! a wake file a holder that still runs reads, or one of the shape
-//! a host of the harness's own keeps for its session, is fed the
-//! same and then woken by that mark, as a sender here wakes a parked
-//! peer it questions. Nothing else is started or woken for a desk,
+//! a host of the harness's own keeps for its session where a host
+//! of that key still runs, is fed the same and then woken by that
+//! mark, as a sender here wakes a parked peer it questions. Nothing else is started or woken for a desk,
 //! and while
 //! any running cell's quest is still unread no desk is fed, since what
 //! that quest claims isn't known; the wait ends once the quest was
@@ -30,7 +30,7 @@ use std::time::Duration;
 
 use jiff::Timestamp;
 
-use super::Shared;
+use super::{Shared, asker};
 use crate::feed::{self, Claimant, Desked, Item};
 use crate::mesh;
 use crate::receptor::{self, Source};
@@ -136,7 +136,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// parked, so a table naming none, or a machine where no such
     /// session is parked, reads no marker, and a marker of any other
     /// session is let go. So is one whose wake file is neither a
-    /// running holder's nor a host's for its own session
+    /// running holder's nor a running host's for its own session
     /// ([`may_be_woken`]): its cell would be said a question no turn
     /// starts for, in the place of one that can be woken. The one
     /// whose presence was written last leads, as the
@@ -160,10 +160,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         }
         at_a_desk.sort_by(|one, other| other.0.cmp(&one.0).then_with(|| one.1.cmp(&other.1)));
         let (folder, booted, held) = (self.parked.clone(), self.boot.began, self.held.clone());
+        let (hosts, processes) = (self.hosts.clone(), self.processes.clone());
         let sat: BTreeSet<String> = at_a_desk.iter().map(|(_, id)| id.clone()).collect();
         let marked = tokio::task::spawn_blocking(move || {
+            let runs = |key: &str| asker::host_runs(&hosts, &processes, key);
             let mut marked = crate::wake::parked(&folder, booted);
-            marked.retain(|park| sat.contains(&park.session) && may_be_woken(park, &held));
+            marked.retain(|park| sat.contains(&park.session) && may_be_woken(park, &held, runs));
             marked
         })
         .await
@@ -511,32 +513,43 @@ async fn read_items(
 /// ([`crate::steer::its_holder`]): that the holder is the one
 /// holding the mark's session isn't looked at, nor whether its
 /// program is parked, since one that runs reads the file when it
-/// next parks. Or a host's ([`a_hosts`]), which is taken by its
-/// shape alone: whether that host still runs isn't looked at, the
-/// node reading none of the harness's records of its hosts for it,
-/// so a cell whose host is gone is asked a question no turn starts
-/// for. A mark that names any other file, or a holder's whose
-/// holder is gone, wakes nothing.
-fn may_be_woken(park: &Parked, held: &Path) -> bool {
+/// next parks. Or a host's ([`a_hosts`]), where `runs` says of the
+/// key its shape gives that a host so keyed runs now
+/// ([`asker::host_runs`]), or can't say, as on a machine whose
+/// processes can't be read, where the shape alone is taken. That
+/// the host is the one holding the mark's session isn't looked at:
+/// any host of that key that runs stands for it, as the harness
+/// itself takes one. A mark that names any other file, or a
+/// holder's or a host's whose holder or host is gone, wakes
+/// nothing.
+fn may_be_woken(park: &Parked, held: &Path, runs: impl Fn(&str) -> Option<bool>) -> bool {
     let read = match crate::steer::holder_of(&park.wake, held) {
         Some(_) => crate::steer::its_holder(&park.wake, held).is_some(),
-        None => a_hosts(park),
+        None => a_hosts(park).is_some_and(|key| runs(key) != Some(false)),
     };
     read && crate::wake::may_wake(park)
 }
 
-/// Whether `park`'s wake file has the shape of the one a host of
-/// the harness's own keeps for a session it holds parked: named
-/// `wake`, in a folder named letter for letter for the mark's own
-/// session. Those two names are all that is read of where the file
-/// lies: any folder so named fits, wherever it is, and so does a
-/// link so named, which is written through to the folder it leads
-/// to. [`crate::wake::may_wake`] then holds the folder reached to
-/// this account's alone.
-fn a_hosts(park: &Parked) -> bool {
-    let folder = park.wake.parent().and_then(Path::file_name);
-    park.wake.file_name().is_some_and(|name| name == "wake")
-        && folder.is_some_and(|folder| folder == park.session.as_str())
+/// The key of the host `park`'s wake file is one of, where the
+/// file has the shape of the one a host of the harness's own keeps
+/// for a session it holds parked: named `wake`, in a folder named
+/// letter for letter for the mark's own session, in a folder whose
+/// name is taken as the host's key, as the harness lays them
+/// (`host-engine/<key>/<session>/wake`). Those three names are all
+/// that is read of the path itself: nothing above them is held to
+/// a name, and a link named for the session fits, the wake then
+/// written through it to the folder it leads to.
+/// [`crate::wake::may_wake`] holds the folder reached to this
+/// account's alone and refuses a way to it on which another
+/// account could put something else, as the store opens any
+/// folder; a link named `wake` itself is replaced by the write,
+/// never written through.
+fn a_hosts(park: &Parked) -> Option<&str> {
+    let folder = park.wake.parent()?;
+    let fits = park.wake.file_name().is_some_and(|name| name == "wake")
+        && folder.file_name()? == park.session.as_str();
+    let key = folder.parent().and_then(Path::file_name)?.to_str()?;
+    fits.then_some(key)
 }
 
 /// The marks parked cells among `claimants` are woken by, in the

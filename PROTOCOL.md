@@ -17866,18 +17866,33 @@ holder's, in a holders' folder beside the node's own, whose holder
 still runs: that the holder is the one holding that session isn't
 looked at, nor whether its program is parked, since one that runs
 reads the file when its program next parks. Or one of the shape a
-host of the harness's own keeps for a session it holds parked: a
-file named `wake` in a folder named letter for letter for the
-marker's own session. The node takes that one by its shape alone.
-Those two names are all it reads of where the file lies, so any
-folder so named fits, and a link so named is written through to
+host of the harness's own keeps for a session it holds parked,
+where a host of its key runs: a file named `wake` in a folder
+named letter for letter for the marker's own session, in a folder
+whose name is taken as the host's key. Those three names are all
+the node reads of the path itself, so nothing above them is held
+to a name, and a link named for the session is written through to
 the folder it leads to, the one then held to this account's alone.
-Whether its host still runs isn't looked at, so a cell whose host
+The way to that folder is refused where another account could put
+something else on it, and a link named `wake` is replaced by the
+write, never written through. A host of that key runs where some
+record in the harness's hosts' folder, named `<pid>-<ticks>.json`
+and this account's alone to read and write, says that key and
+that process and start as its owner's, and the process is still
+the one started then. The boot isn't asked, so a record an earlier
+boot left counts where a process now has its id and start. That
+the host is the one holding the session
+isn't looked at: any host of the key that runs stands for it, as
+the harness itself takes one, and which sessions a record lists
+isn't read. No more than 65536 names of that folder are looked
+through, so past that many a host that runs may go unfound. Where
+the machine's processes can't be read, as on a Mac, no host is
+looked for and the shape alone is taken: there a cell whose host
 is gone is asked a question no turn starts for, and stands in the
 way of the desk's next. A marker naming any other file, or a
-holder's
-whose holder is gone, is none: its cell is passed over, nothing is
-said to it or of it, and the desk's next stands in. Of a
+holder's or a host's whose holder or host is gone, is none: its
+cell is passed over, nothing is said to it or of it, and the
+desk's next stands in. Of a
 desk's several the one whose presence was written last is taken,
 then the least by its session's id, and no other is fed. The wake is
 written by the marker of the session taken, so of the sessions

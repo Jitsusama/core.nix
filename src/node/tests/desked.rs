@@ -39,8 +39,13 @@ struct Machine {
 /// A node of `skiff` in realm `work` over the receptors' folder
 /// `receptors`, holding nothing: a store of its own, and no session.
 /// Its parks are marked in the folder `parked` beside the receptors',
-/// and its holders' folder is `own.held` there.
+/// and its holders' folder is `own.held` there. The harness's hosts
+/// keep their records in `hosts` there and the machine tells of its
+/// processes in `proc`, neither there until a test makes it.
 fn node_over(receptors: &Path) -> Shared<Memory> {
+    let beside = receptors.parent().expect("a folder");
+    // By its real path, as a host's record is read by no other.
+    let beside = fs::canonicalize(beside).expect("it is there");
     let (to_dial, _) = mpsc::unbounded_channel();
     let membership = Realm {
         name: "work".to_owned(),
@@ -53,6 +58,8 @@ fn node_over(receptors: &Path) -> Shared<Memory> {
             receptors: Some(receptors.to_owned()),
             parked: receptors.with_file_name("parked"),
             held: receptors.with_file_name("own.held"),
+            hosts: beside.join("hosts"),
+            processes: Processes::Folder(beside.join("proc")),
             ..bare("/nowhere/steer".into(), None)
         },
         to_dial,
