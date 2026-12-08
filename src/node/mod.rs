@@ -1571,7 +1571,8 @@ fn unjoined(session: &Session) -> Session {
     }
 }
 
-/// The hold `session` is in by a holder's own word: none where its
+/// The hold `session` is in as [`mesh::held_by`] finds it, by the
+/// process or the wake file its presence names: none where its
 /// presence says it is hosted, since what the node saw hold such a one
 /// is a join the session names of itself ([`mesh::joined_by`]).
 fn own_hold(session: &Session) -> Option<&str> {
@@ -12527,10 +12528,11 @@ impl<S: Store> Shared<S> {
     /// Proves `address`, asking from its session `asking`, orchestrates the
     /// session held here as `held`, by its ordered carry or the quests it
     /// ended, so an agent ends only a hold it orchestrates. The session
-    /// is the one the hold's own word names ([`own_hold`]), never one
-    /// that says of itself it is joined there: the proof then rests on
-    /// nothing a session says of itself, so no session's word ends
-    /// another's program.
+    /// is the one found in the hold as [`mesh::held_by`] finds it
+    /// ([`own_hold`]), never one that says of itself it is joined
+    /// there, so no join a session names ends another's program. What
+    /// its presence says of its process, and of its wake file where it
+    /// says parked, is still the session's word, and finds its hold.
     async fn orchestrates_held(
         &self,
         held: &str,
