@@ -108,16 +108,34 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         }
     };
     let itself = said_builds_itself(&takes);
-    let asked = env::var_os(WAITS_HERE.0);
+    // Council 000053, F2: set to no word, as a wrapper's `"${WAIT:-}"`
+    // sets it, the variable asks nothing, which is how nix-offload reads
+    // it. Read here as asked, a gate so started was sent with no wait
+    // and took a free turn ahead of every gate waiting behind.
+    let set = env::var_os(WAITS_HERE.0);
+    let asked = set.as_deref().filter(|value| !value.is_empty());
     let behind = itself && takes.lines().any(|line| line == TAKES_BEHIND);
     let waits = waits(options, behind, first, asked.is_some());
     let inherited = asked.is_some_and(|value| value == WAITS_BEHIND.1);
     // Council 000046, F20: a gate's own value reaches whatever the gate
     // starts, and a run among those that builds nothing would wait up to
     // an hour behind, where its asker reads its answer within a minute.
-    let unasked = !options.build && !options.keep_base && inherited;
-    // Said of the value that reaches nix-offload, whoever set it.
-    let waits_behind = waits == Some(WAITS_BEHIND) || (waits.is_none() && inherited && !unasked);
+    // Council 000053, F1: nor does such a run carry a word that declines
+    // the wait, since it waits for nothing: with `0` set by a session, as
+    // a gate's own line tells one to, `merge-net needs` was turned away
+    // for a gate's mark with a turn free. Council 000058, F1: nor the
+    // word that has a run wait with those kept to the machine, which
+    // would hold it up to an hour, turning other runs away meanwhile,
+    // for an answer read within a minute. So it carries none, and the
+    // variable set to no word is taken off any run, so what it asks
+    // rests on no other program's reading of it (000058, F9).
+    let named = !options.build && !options.keep_base;
+    let unasked = set.is_some() && (named || asked.is_none());
+    // Said of the value that reaches nix-offload, whoever set it, where
+    // nix-offload takes it: an older one turns away a run that inherits
+    // the word as it does one sent it (`TAKES_BEHIND`).
+    let waits_behind =
+        waits == Some(WAITS_BEHIND) || (behind && waits.is_none() && inherited && !unasked);
     if itself && waits_behind {
         eprintln!(
             "changed-checks: this machine builds for itself, so nix-offload runs it here in \
@@ -134,6 +152,11 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         eprintln!("changed-checks: sending the run elsewhere; --here runs it on this machine");
     }
     let mut offload = Command::new("nix-offload");
+    // Before what this run sets is given: a base kept ahead waits
+    // whatever its asker set.
+    if unasked {
+        offload.env_remove(WAITS_HERE.0);
+    }
     offload
         .arg("there")
         .args(options.keep_base.then_some("--never-ask"))
@@ -142,9 +165,6 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
         .args(given(options, base, system))
         .envs(waits)
         .current_dir(root);
-    if unasked {
-        offload.env_remove(WAITS_HERE.0);
-    }
     let status = offload
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
@@ -160,7 +180,8 @@ pub fn elsewhere(options: &Options, root: &str, base: &str, system: &str) -> Res
 }
 
 /// How the run is told to wait for a turn where it runs, or none where
-/// it is left as its asker set it (`asked`) or is turned away at once: a
+/// it is left as its asker set it (`asked`, a word and not an empty
+/// value) or is turned away at once: a
 /// base kept ahead waits with the runs a turn is kept for; a run that
 /// builds, on a machine that builds for itself and has such a run wait
 /// (`behind`), waits behind them. One sent `first` is left as it was

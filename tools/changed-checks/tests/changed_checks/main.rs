@@ -421,7 +421,8 @@ esac
 /// this machine builds for itself, and `takes-waits-behind` that it has
 /// a run told to wait behind do so. A run
 /// sent so is recorded with the folder it started in, and whether it
-/// asked to wait for its turn in `changed-waits`, and exits with
+/// asked to wait for its turn in `changed-waits`, which reads `unset`
+/// where the variable wasn't handed to it at all, and exits with
 /// `changed-exit`'s number, or 0. Once a test writes `sends-once`, no
 /// builder takes a build after the first it was sent. The flake of each
 /// build sent is kept in `sent-each`, and once one is sent the tree's
@@ -442,7 +443,7 @@ if [ "$2" = --takes ]; then
 fi
 if [ "$2" = --changed ] || [ "$3" = --changed ] || [ "$4" = --changed ]; then
   { pwd; printf '%s\n' "$@"; } > "$STAND_IN/changed"
-  printf '%s\n' "${NIX_OFFLOAD_WAITS_HERE-}" > "$STAND_IN/changed-waits"
+  printf '%s\n' "${NIX_OFFLOAD_WAITS_HERE-unset}" > "$STAND_IN/changed-waits"
   exit "$(cat "$STAND_IN/changed-exit" 2>/dev/null || echo 0)"
 fi
 [ -f "$STAND_IN/sends-once" ] && [ -f "$STAND_IN/sent" ] && exit 75
