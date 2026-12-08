@@ -226,7 +226,10 @@ pub mod tests {
             .collect();
         let own: std::collections::HashSet<&Path> = held.iter().map(|folder| &**folder).collect();
         assert_eq!(own.len(), held.len(), "two askers were given one folder");
-        assert!(held.iter().all(|folder| folder.is_dir()));
+        assert!(
+            held.iter().all(|folder| folder.is_dir()),
+            "a folder given out isn't there"
+        );
     }
 
     /// A USB camera as sysfs shows one, with its control interface (which
