@@ -10,7 +10,8 @@ Nothing on it acts on the network.
 
 - **Cells stand by cells.** Two things place a cell and no third: which
   cell made it, and which cells it talks with. A cell stands by the cell
-  that made it, where the node says which did; else by the cell it talks
+  that asked for it, where its start names one the map draws; else by
+  the cell that made it, where the node says which did; else by the cell it talks
   with most, where that one carries more talk than it does, and
   otherwise by none. A cell others stand by has a thin ring round it, with them seeded round it
   like the seeds of a sunflower inside the ground they share; one of
@@ -55,7 +56,8 @@ Nothing on it acts on the network.
   with the machines (`m`), and a builder's drawer says how it stands,
   why, and what it builds for.
 - **Two kinds of line join the cells, each with its own look.** Made is
-  solid, in the strongest ink: from a cell to one it made. To one that
+  solid, in the strongest ink: from a cell to one it made or asked
+  for, and the drawer says which, an asking being the asker's word. To one that
   only says it split from it the same line runs in long dashes, since
   that is the cell's word and not the node's. Talk is an arc in the
   voice ink between two cells that messaged each other in the last day.

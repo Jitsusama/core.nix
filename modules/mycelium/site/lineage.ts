@@ -129,13 +129,48 @@ function startedOf(cells: readonly Fields[], forages: Held | undefined): Started
   return [...by].map(([cell, starter]) => ({ cell, by: starter }));
 }
 
-/** Where the node's book says a start was read, which alone names the cell that asked for it. */
+/** Where the node's book says a start was read, which alone names the cell whose hand started it. */
 const BOOK = "book";
 
 /**
- * The cell that made each cell, as far as the node knows it: the one its
- * book says asked for the cell's start, read off the cell's own record,
- * else its forage's, and the cell its purpose split from. A starter read
+ * The cell each cell's record says asked for it, its `made_by`, by the
+ * name that cell is drawn under: the node says the asker's address in
+ * capitals and a cell's name as written, so the two are read without
+ * regard to case. One said to be asked for by a person, by itself or by
+ * a cell no record here is of names nobody, as does anything but the
+ * shape the node says.
+ */
+function askedOf(cells: readonly Fields[]): Map<string, string> {
+  const drawn = new Map<string, string>();
+  for (const record of cells) {
+    const name = text(record, "name");
+    if (name && !drawn.has(name.toUpperCase())) {
+      drawn.set(name.toUpperCase(), name);
+    }
+  }
+  const by = new Map<string, string>();
+  for (const record of cells) {
+    const cell = text(record, "name");
+    const asker = text(object(record, "made_by") ?? {}, "cell");
+    const named = asker === undefined ? undefined : drawn.get(asker.toUpperCase());
+    if (cell && named && named !== cell) {
+      by.set(cell, named);
+    }
+  }
+  return by;
+}
+
+/**
+ * The cell that made each cell, as far as the node knows it: the one the
+ * cell's record says asked for it, where that names a cell drawn, else
+ * the one its book says started it, read off the cell's own record, else
+ * its forage's, and the cell its purpose split from. Who asked comes
+ * first because the node says the two apart for that: a cell that starts
+ * cells for others is the hand of each and the maker of none, so a seat
+ * a hub asked for hangs from the hub. It is the asker's word, which the
+ * node keeps and proves nothing of, so it is said `asked` and the page
+ * says it as that; a cell asked for by a person draws to no cell, and
+ * hangs from its book's starter where it has one. A starter read
  * from a cell's presence is left out, since that names the orchestrator
  * its quest hangs under, which made nothing: it is where the quest sits,
  * and the map lays nothing out by that. So is a starter a node says
@@ -166,10 +201,14 @@ function madeOf(cells: readonly Fields[], forages: Held | undefined): Made[] {
   // Only of a cell drawn: a forage can outlast its cell, and a making
   // counted of a cell the map doesn't draw would be one it can't show.
   const drawn = new Set(oneCopyEach(cells).map((record) => text(record, "name")));
+  const asked = askedOf(oneCopyEach(cells));
+  const started = [...by].filter(([cell]) => !asked.has(cell));
+  const maker = (cell: string): string | undefined => asked.get(cell) ?? by.get(cell);
   const said = [...saidSplitFrom(forages).from].map(([cell, from]) => ({ cell, from }));
-  const split = said.filter((each) => by.get(each.cell) !== each.from);
+  const split = said.filter((each) => maker(each.cell) !== each.from);
   return [
-    ...[...by].map(([cell, maker]) => ({ cell, by: maker })),
+    ...[...asked].map(([cell, asker]) => ({ cell, by: asker, asked: true as const })),
+    ...started.map(([cell, starter]) => ({ cell, by: starter })),
     ...split.map((each) => ({ cell: each.cell, by: each.from, split: true as const })),
   ].filter((each) => drawn.has(each.cell));
 }

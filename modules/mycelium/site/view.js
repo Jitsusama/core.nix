@@ -338,8 +338,8 @@ import {
   // Why a cell stands by another, as its drawer says it after the name.
   // A cell kept where it stood, so the map holds still, may by now talk
   // more with another (weave.ts), and its drawer never says it doesn't.
-  const BY_WORDS = { made: "which made it", split: "which it split from", talks: "the cell it talks with most", kept: "a cell it talks with, where it has stood since it talked with that one most" };
-  const byWords = (stem) => BY_WORDS[stem.by === "talks" && !stem.most ? "kept" : stem.by];
+  const BY_WORDS = { made: "which made it", asked: "which asked for it", split: "which it split from", talks: "the cell it talks with most", kept: "a cell it talks with, where it has stood since it talked with that one most" };
+  const byWords = (stem) => BY_WORDS[stem.by === "talks" && !stem.most ? "kept" : stem.by === "made" && stem.asked ? "asked" : stem.by];
   const ALONE = { key: "#alone", name: "Alone", said: "cells standing alone", carries: "cells that made no cell, were made by none the map draws and talked with none in the last day" };
   // What the cells alone are where the node says nothing of who talks
   // with whom: the map can't say they talked with none, only that it
@@ -765,10 +765,13 @@ import {
     const foraged = new Set(now.foraged || []);
     // Laid out by who made whom, the machines place nothing (layout.ts).
     // The cells the node's book names a maker for, and apart from them
-    // those that only say themselves which cell they split from: the
-    // first is the node's knowledge and the second a cell's word.
-    const inBook = new Set((now.made || []).filter((x) => !x.split).map((x) => x.cell));
-    return { at: now.at, aside: !BY_QUESTS, weave, said: saidOf(now), madeKnown: inBook.size, splitOnly: new Set((now.made || []).filter((x) => x.split && !inBook.has(x.cell)).map((x) => x.cell)).size, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, foragesHeard: Array.isArray(now.foraged), shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
+    // those a cell is only said to have asked for and those that only
+    // say themselves which cell they split from: the first is the
+    // node's knowledge, the second an asker's word and the third a
+    // cell's.
+    const askedBy = new Map((now.made || []).filter((x) => x.asked).map((x) => [x.cell, x.by]));
+    const inBook = new Set((now.made || []).filter((x) => !x.split && !x.asked).map((x) => x.cell));
+    return { at: now.at, aside: !BY_QUESTS, weave, said: saidOf(now), madeKnown: inBook.size, askedBy, splitOnly: new Set((now.made || []).filter((x) => x.split && !inBook.has(x.cell) && !askedBy.has(x.cell)).map((x) => x.cell)).size, hubs, cells, byAddress, byId, startedBy, splitFrom, foraged, foragesHeard: Array.isArray(now.foraged), shared, machines, builders: now.builders || [], standOf, messages: now.messages || [], messagesHeard: Array.isArray(now.messages), unread: now.unread || null, judged: Array.isArray(now.waits), balance: now.balance || null, ties: Array.isArray(now.ties) ? now.ties : null, fed, repositories };
   };
 
   // ---- Places that never move. ----
@@ -3566,16 +3569,18 @@ import {
   // the ring, the line of a making and the arc a cell stands by.
   const WEAVE_LEGEND =
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><g class="hub family"><circle class="m-hub" r="12"/></g><circle class="m-membrane" r="7"/><circle class="m-quiet" r="3.5"/></svg></dt><dd>A cell others stand by: a thin ring round it, and round them the ground they share, which a click opens</dd></div>` +
-    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made" d="M-13,0H13"/></svg></dt><dd>Made: a solid line in the strongest ink, from a cell to one it made</dd></div>` +
+    `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made" d="M-13,0H13"/></svg></dt><dd>Made: a solid line in the strongest ink, from a cell to one it made or asked for</dd></div>` +
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-cord m-made m-split" d="M-13,0H13"/></svg></dt><dd>Split: the same line in long dashes, to a cell that says its purpose split from that one, which is the cell's word</dd></div>` +
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk warm0" d="M-12,6Q0,-12 12,6"/></svg></dt><dd>A dashed arc: talk gone nearly quiet, still drawn where a cell stands by a cell it talks with</dd></div>` +
     `<div><dt><svg viewBox="-14 -14 28 28" aria-hidden="true"><path class="m-talk m-strand warm2" d="M-13,0H13"/></svg></dt><dd>A strand: the talk between the cells of two rings as one line from ring to ring, wider the more it carries, beside the arc a ring stands by; choosing it draws each two cells that talk</dd></div>`;
   // How the cells stand, counted: by the cell that made them, by the one
   // they talk with most, by no other, and alone; and of how many the node
   // says who made them, since a maker the node doesn't say is not the
-  // map's to guess from a cell's quest. A cell that only says itself
-  // which cell it split from is counted apart: that is its word, which
-  // the node passes on and doesn't check.
+  // map's to guess from a cell's quest. A cell whose start names the
+  // cell that asked for it is counted apart: that is the asker's word,
+  // which the node keeps and proves nothing of. So is one that only says
+  // itself which cell it split from: that is its word, which the node
+  // passes on and doesn't check.
   const standsWords = (m) => {
     const sessions = m.cells.filter((s) => s.kind === "session");
     const count = (is) => NUMBER.format(sessions.filter(is).length);
@@ -3586,7 +3591,7 @@ import {
     // By a cell they talk with, not the one they talk with most: a cell
     // kept where it stood may talk more with another by now.
     const byTalk = m.ties ? `${talks} by a cell they talk with` : `none by a cell it talks with, since ${NOT_TOLD_OF_TALK}`;
-    return `${made} stand by the cell that made them, ${byTalk}, ${heads} by no other and ${alone} alone. The node says which cell made ${NUMBER.format(m.madeKnown)} of the ${NUMBER.format(sessions.length)}${m.splitOnly ? `, ${NUMBER.format(m.splitOnly)} more say which cell they split from` : ""}, and the map guesses at none of the rest.`;
+    return `${made} stand by the cell that made ${m.askedBy.size ? "or asked for " : ""}them, ${byTalk}, ${heads} by no other and ${alone} alone. The node says which cell made ${NUMBER.format(m.madeKnown)} of the ${NUMBER.format(sessions.length)}${m.askedBy.size ? `, ${NUMBER.format(m.askedBy.size)} more name the cell that asked for them` : ""}${m.splitOnly ? `, ${NUMBER.format(m.splitOnly)} more say which cell they split from` : ""}, and the map guesses at none of the rest.`;
   };
   const overview = () => {
     const m = current;
@@ -3794,6 +3799,9 @@ import {
       ["Quest", BY_QUESTS || s.kind === "receptor" ? "" : s.quest],
       // Who started it, as its record or forage says, by name where it is drawn.
       ["Started", [s.since ? atWords(s.since) : "", m.startedBy.has(s.address) ? `by ${m.byAddress.get(m.startedBy.get(s.address))?.short || m.startedBy.get(s.address)}` : ""].filter(Boolean).join(", ")],
+      // Which cell asked for it, as its start said, by name: the asker's
+      // word, which the node keeps and proves nothing of.
+      ["Asked for by", m.askedBy.has(s.address) ? m.byAddress.get(m.askedBy.get(s.address))?.short || m.askedBy.get(s.address) : ""],
       // What its purpose split from, as its forage says, where it names a
       // cell its start doesn't or says it once the start is let go: a split
       // from the cell that started it is said once, as the network's drawer does.
