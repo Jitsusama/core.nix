@@ -18,10 +18,11 @@
 //! that didn't pass at the head is its writer's to read first. Each is
 //! left as it is and its writer told to take main in, as before, with
 //! which of these it was. A merge by hand writes over a file git
-//! ignores as the merge made here would, so where such a tree is at
-//! the commit asked of, what stands in the merge's way is read for it
-//! all the same, and said with why it was left, as the last thing
-//! said (`left`).
+//! ignores as the merge made here would, so what stands in the way of
+//! merging main into such a tree's own head is read for it all the
+//! same, and said with why it was left, as the last thing said
+//! (`left`): its writer moves or commits what is named and asks
+//! again, and is told to take main in once nothing stands there.
 //!
 //! The merge is weighed before the tree is touched (`brought/way.rs`).
 //! One that clashes is made by no one here, and neither is one that
@@ -67,8 +68,9 @@
 //! merge's way: one that has git verify what it merges, since the
 //! check would land on the merge made here, which the writer's own
 //! key signs, and main would go in unverified; one set to take only
-//! fast-forwards, where a merge of main by hand is refused; one that
-//! names another strategy for a merge of two heads; and one whose
+//! fast-forwards, where a merge of main by hand is refused, unless
+//! its branch's own options say how it goes forward; one that names
+//! another strategy first for a merge of two heads; and one whose
 //! branch sets merge options other than how a merge is told and
 //! whether it may fast-forward (`heeded`). A hook the tree runs after
 //! a merge runs as after one by hand.
@@ -253,7 +255,7 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
     };
     let branch = match held(&tree) {
         Ok(branch) => branch,
-        Err(why) => return left(asked, tree.head == tree.asked, why),
+        Err(why) => return left(asked, &head, why),
     };
     let merge = match weighed(asked.folder, asked.commit, asked.main) {
         Ok(merge) => merge,
@@ -283,28 +285,30 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
 
 /// A tree `ready` doesn't move, for `why`, where its writer is told.
 /// They are then told to take main in by hand, and git writes over a
-/// file it ignores without a word, by hand as here. So where the tree
-/// is `at` the commit asked of, what stands in that merge's way is
-/// read from the tree's top all the same, and said after why, as the
-/// last thing said, with the step that follows. A way that can't be
-/// read leaves why to stand alone, as it did before this was read.
-fn left(asked: &Asked, at: bool, why: Option<String>) -> Brought {
+/// file it ignores without a word, by hand as here. So what stands in
+/// the way of merging main into the tree's own `head`, which is the
+/// merge its writer would make there, is read from the tree's top all
+/// the same, and said after why, as the last thing said: they move or
+/// commit it and ask again, since a line names only so many files. A
+/// way that can't be read is said after why as that, and main is
+/// still theirs to take in.
+fn left(asked: &Asked, head: &str, why: Option<String>) -> Brought {
     let Some(why) = why else {
         return Brought::Left(None);
     };
-    if !at {
-        return Brought::Left(Some(why));
-    }
     let top = crate::git_at(asked.folder, &["rev-parse", "--show-toplevel"]);
     let stands = top.and_then(|top| {
         let top = Path::new(&top);
         let git = |arguments: &[&str]| crate::git_at(top, arguments);
-        let merge = weighed(top, asked.commit, asked.main)?;
+        let merge = weighed(top, head, asked.main)?;
         clear(&git, top, &merge.writes)
     });
     match stands {
-        Ok(way) if !way.is_empty() => Brought::Stuck(format!("{why}; {}", stands_too(&way))),
-        Ok(_) | Err(_) => Brought::Left(Some(why)),
+        Ok(way) if way.is_empty() => Brought::Left(Some(why)),
+        Ok(way) => Brought::Stuck(format!("{why}; {}", stands_too(&way))),
+        Err(unread) => Brought::Left(Some(format!(
+            "{why}; {unread}, so whether a merge by hand writes over a file here isn't known"
+        ))),
     }
 }
 
@@ -351,15 +355,22 @@ fn heeded(option: &str) -> bool {
 /// The strategies git names for the plain merge of two heads.
 const PLAIN: [&str; 2] = ["ort", "recursive"];
 
+/// The merge options by which a branch says itself whether a merge
+/// may fast-forward, which git heeds over the tree's own setting.
+const FORWARDS: [&str; 2] = ["--ff", "--no-ff"];
+
 /// Why the tree `git` reads, on `branch`, is left for a setting of its
 /// own, if it is. One has git verify the signature of what it merges:
 /// the move made here would be checked in main's place, and passes
 /// wherever the writer's own key signs, so main would go in with the
 /// check its writer set never made of it. One takes only
 /// fast-forwards: git refuses a merge of main there by hand, and the
-/// merge made here would land one all the same. The others ask for
-/// another merge than the plain one, by the strategy the tree names
-/// for a merge of two heads or by a merge option of the branch's, or
+/// merge made here would land one all the same, unless the branch's
+/// own options say how it goes forward, which git heeds first. The
+/// others ask for another merge than the plain one, by the strategy
+/// the tree names first for a merge of two heads, which git tries
+/// first and keeps where it merges with no clash, as the one made
+/// here does, or by a merge option of the branch's, or
 /// for a check or a stop before it lands: the move heeds none of
 /// them, so what its writer set would be passed over without a word.
 fn set_otherwise(git: &Git, branch: &str) -> Option<String> {
@@ -391,37 +402,31 @@ fn set_otherwise(git: &Git, branch: &str) -> Option<String> {
         Err(why) => return unread(&why),
     }
     let set = |key: &str| git(&["config", "--default", "", "--get", key]);
-    match set("merge.ff") {
-        Ok(only) if only == "only" => {
-            return Some(
-                "merge-net takes origin's main in itself only by a merge, and merge.ff \
-                 is set to only in this tree, where git takes main in by no merge"
-                    .to_owned(),
-            );
-        }
-        Ok(_) => {}
-        Err(why) => return unread(&why),
-    }
-    let strategy = match set("pull.twohead") {
-        Ok(strategy) => strategy,
-        Err(why) => return unread(&why),
+    let key = format!("branch.{branch}.mergeoptions");
+    let (options, forward, strategy) = match (set(&key), set("merge.ff"), set("pull.twohead")) {
+        (Ok(options), Ok(forward), Ok(strategy)) => (options, forward, strategy),
+        (Err(why), _, _) | (_, Err(why), _) | (_, _, Err(why)) => return unread(&why),
     };
-    if strategy
+    let says = options
         .split_whitespace()
-        .any(|name| !PLAIN.contains(&name))
-    {
+        .any(|option| FORWARDS.contains(&option));
+    if forward == "only" && !says {
+        return Some(
+            "merge-net takes origin's main in itself only by a merge, and merge.ff is \
+             set to only in this tree, where git refuses a merge of main, so it is \
+             taken in there by a rebase"
+                .to_owned(),
+        );
+    }
+    let first = strategy.split_whitespace().next();
+    if first.is_some_and(|first| !PLAIN.contains(&first)) {
         return Some(format!(
             "merge-net takes origin's main in itself only by the plain merge, and this \
-             tree names another strategy for a merge of two heads (pull.twohead is {}), \
-             which the merge made here wouldn't heed",
+             tree names another strategy first for a merge of two heads (pull.twohead \
+             is {}), which the merge made here wouldn't heed",
             plainly(&strategy)
         ));
     }
-    let key = format!("branch.{branch}.mergeoptions");
-    let options = match set(&key) {
-        Ok(options) => options,
-        Err(why) => return unread(&why),
-    };
     let other: Vec<&str> = options
         .split_whitespace()
         .filter(|option| !heeded(option))

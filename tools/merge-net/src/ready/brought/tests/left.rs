@@ -13,9 +13,9 @@ const ONLY: &str = "merge-net takes origin's main in itself only in a tree at th
 /// What is said after why, of a file `theirs` in the way.
 const THEIRS: &str = "; and the merge of origin's main would write over theirs in this \
                       tree, which isn't committed, as a merge by hand does without a word \
-                      where git ignores the file: move what is named away or commit it \
-                      first, then take origin's main in, by a merge or a rebase, push, and \
-                      ask merge-net ready of that head";
+                      where git ignores the file: move what is named away or commit it, \
+                      then ask merge-net ready again, which names any other that stands \
+                      there, before main is taken in by hand";
 
 /// A tree named `name` whose merge of main writes `theirs`, where a
 /// file git ignores stands.
@@ -80,32 +80,68 @@ fn a_tree_left_is_told_of_no_file_where_none_is_its_to_lose_here() {
     let (repo, head, main) = tree("brought-hand-clear", "ours", "theirs");
     let (clear, _) = brought(&repo, &head, &main, [true, false]);
     let _ = fs::remove_dir_all(&repo);
-    // A tree at another commit: the merge its writer makes isn't one
-    // of this tree as it stands.
-    let (repo, head, main) = in_the_way_of("brought-hand-elsewhere");
-    git_in(&repo, &["reset", "-q", "--hard", "HEAD~1"]);
-    let back = git_in(&repo, &["rev-parse", "HEAD"]);
-    let (elsewhere, _) = brought(&repo, &head, &main, [false, false]);
+    // A merge that can't be weighed, as of a main git doesn't hold:
+    // why is said with that, and main is still theirs to take in.
+    let (repo, head, _) = in_the_way_of("brought-hand-unweighed");
+    let (unweighed, _) = brought(&repo, &head, &"1".repeat(40), [true, false]);
     let _ = fs::remove_dir_all(&repo);
     // An asker that moves nothing on a writer's word is told nothing.
     let (repo, at, onto) = in_the_way_of("brought-hand-leaves");
     let (quiet, _) = brought(&repo, &at, &onto, [false, true]);
     let _ = fs::remove_dir_all(&repo);
     assert_eq!(
-        [clear, elsewhere, quiet],
+        [clear, quiet],
         [
             Brought::Left(Some(format!(
                 "{ONLY}a run goes in this tree, or merge-net's own run at this head \
                  goes on or didn't pass"
             ))),
-            Brought::Left(Some(format!(
-                "{ONLY}this tree is at {}, not {}",
-                short(&back),
-                short(&head)
-            ))),
             Brought::Left(None),
         ],
-        "a tree left with nothing in the merge's way, one at another commit, or one \
-         whose asker is told nothing, was told of a file in the way"
+        "a tree left with nothing in the merge's way, or one whose asker is told \
+         nothing, was told of a file in the way"
+    );
+    let Brought::Left(Some(said)) = unweighed else {
+        panic!("a tree left whose merge couldn't be weighed wasn't left: {unweighed:?}");
+    };
+    let begins = format!(
+        "{ONLY}a run goes in this tree, or merge-net's own run at this head goes on or \
+         didn't pass; merge-net couldn't weigh the merge of origin's main here, so it \
+         takes main in for no one here: "
+    );
+    assert!(
+        said.starts_with(&begins)
+            && said.ends_with(", so whether a merge by hand writes over a file here isn't known"),
+        "a way that couldn't be read under a tree left wasn't said after why: {said}"
+    );
+}
+
+#[test]
+fn a_tree_at_another_commit_is_read_for_the_merge_of_its_own_head() {
+    // Main adds what the commit asked of holds too, so merging main
+    // into that commit writes `theirs` alone, and into the tree's own
+    // head, a commit back, `ours` as well, where an ignored file is.
+    let (repo, head, _) = tree("brought-hand-elsewhere", "ours", "theirs");
+    let main = main_gains(&repo, &[], &[("ours", "ours\n")]);
+    git_in(&repo, &["reset", "-q", "--hard", "HEAD~1"]);
+    let back = git_in(&repo, &["rev-parse", "HEAD"]);
+    write(&repo, "ours", "nobody's\n");
+    ignore(&repo, "ours\n");
+    let (did, _) = brought(&repo, &head, &main, [false, false]);
+    let kept = fs::read_to_string(repo.join("ours")).unwrap_or_default();
+    let _ = fs::remove_dir_all(&repo);
+    assert_eq!(
+        (did, kept.as_str()),
+        (
+            Brought::Stuck(format!(
+                "{ONLY}this tree is at {}, not {}{}",
+                short(&back),
+                short(&head),
+                THEIRS.replace("theirs", "ours")
+            )),
+            "nobody's\n"
+        ),
+        "a tree at another commit wasn't read for the merge of its own head, which \
+         is the one its writer makes there by hand"
     );
 }

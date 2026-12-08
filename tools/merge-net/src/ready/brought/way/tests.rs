@@ -354,3 +354,55 @@ fn only_what_git_names_as_committed_is_clear_where_something_stands() {
          every file there it doesn't track, ignored or not"
     );
 }
+
+#[test]
+fn a_file_git_tracks_under_another_case_of_the_name_is_clear_where_it_is_the_same_file() {
+    // A filesystem that folds case finds the tracked file under the
+    // name main gives it, and git names it neither way by that name.
+    // A link stands in for the folding: one file under both names.
+    let folder = std::env::temp_dir().join(format!("merge-net-folded-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    write(&folder, "Readme", "ours\n");
+    write(&folder, "Other", "nobody's\n");
+    fs::hard_link(folder.join("Readme"), folder.join("README")).unwrap();
+    let asks = RefCell::new(Vec::new());
+    let folds = |arguments: &[&str]| {
+        let any_case = arguments.iter().any(|said| said.starts_with(":("));
+        if any_case {
+            asks.borrow_mut().push(arguments.join(" "));
+            return Ok("Readme\0".to_owned());
+        }
+        Ok(String::new())
+    };
+    let cant = |arguments: &[&str]| {
+        if arguments.iter().any(|said| said.starts_with(":(")) {
+            return Err("git is gone".to_owned());
+        }
+        Ok(String::new())
+    };
+    let at = |file: &str| [std::path::PathBuf::from(file)];
+    let came = [
+        clear(&folds, &folder, &at("README")),
+        clear(&folds, &folder, &at("Other")),
+        clear(&cant, &folder, &at("README")),
+    ];
+    let _ = fs::remove_dir_all(&folder);
+    assert_eq!(
+        came,
+        [
+            Ok(Vec::new()),
+            Ok(vec!["Other".to_owned()]),
+            Ok(vec!["README".to_owned()]),
+        ],
+        "the file git tracks under another case of the name was in the way, or \
+         another file, or one git couldn't say of, was clear"
+    );
+    assert_eq!(
+        asks.into_inner(),
+        [
+            "ls-files -z -- :(icase,literal)README",
+            "ls-files -z -- :(icase,literal)Other"
+        ],
+        "git wasn't asked for the name in any case, taken letter for letter"
+    );
+}

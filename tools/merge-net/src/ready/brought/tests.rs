@@ -28,6 +28,8 @@ pub(in crate::ready::brought) fn tree(
         ["commit.gpgsign", "false"],
         ["core.hooksPath", "/dev/null"],
         ["merge.verifySignatures", "false"],
+        ["merge.ff", "true"],
+        ["pull.twohead", "ort"],
     ] {
         git_in(&repo, &["config", key, value]);
     }
