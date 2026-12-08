@@ -319,6 +319,14 @@ ShellRoot {
             Expect.expect("ended, an answer to what was typed inside a row is let go, unsaid",
                 borrower.typing.words === null && borrower.typedAsking === "" && dropped === 0,
                 JSON.stringify([borrower.typing.words, borrower.typedAsking, dropped]));
+            // The words last listed stand through the search's end (typedListed), so listed
+            // first thing after it they read as the same words again: asked all the same,
+            // nothing being asked then.
+            const relisted = link.asked;
+            borrower.typedIn(move, "lunch");
+            Expect.expect("words last listed before the search ended are asked once listed after",
+                link.asked === relisted + 1 && borrower.typedAsking === `${move}\nlunch`,
+                JSON.stringify([link.asked - relisted, borrower.typedAsking]));
             // What's typed inside a row says whether it waits on the daemon,
             // asking it as typedIn does, so a place can have the launcher
             // hold a key's list for the answer, as Emoji does in a group.
@@ -416,20 +424,39 @@ ShellRoot {
             borrower.typedIn(move, "teapot");
             borrower.typedAwaits(move, "teapots");
             const teapots = `find-${link.asked}`;
+            // The key's time is set to a moment no clock gives, so a stamp is told from none.
+            borrower.typedAt = 1;
             borrower.typedIn(move, "teapot");
             const askedOver = borrower.typedAsking;
+            const timedOver = borrower.typedAt;
             link.awaited[teapots]({ id: teapots, keys: [], rows: {} });
             Expect.expect("words never answered, listed again, ask nothing over the next key's",
                 askedOver === `${move}\nteapots` && toldOf === 3
                     && borrower.typing.words === "teapots" && link.asked === awaitedFrom + 9,
                 JSON.stringify([askedOver, toldOf, borrower.typing.words,
                     link.asked - awaitedFrom]));
+            Expect.expect("nor stamp that key's time over", timedOver === 1, timedOver);
             borrower.typedIn(move, "teapot");
             Expect.expect("and are asked once listed again with nothing asked",
                 borrower.typedAsking === `${move}\nteapot` && link.asked === awaitedFrom + 10,
                 JSON.stringify([borrower.typedAsking, link.asked - awaitedFrom]));
             const teapot = `find-${link.asked}`;
             link.awaited[teapot]({ id: teapot, keys: [], rows: {} });
+            // A key's listing of other words, unweighed as Code's keys are and one Return
+            // follows is, asks over an ask that still stands: held back till that ask was
+            // answered, such a key was asked a round trip behind.
+            borrower.typedIn(move, "kettle");
+            const kettle = `find-${link.asked}`;
+            borrower.typedIn(move, "kettles");
+            const kettles = `find-${link.asked}`;
+            const askedOn = borrower.typedAsking;
+            link.awaited[kettle]({ id: kettle, keys: [], rows: {} });
+            link.awaited[kettles]({ id: kettles, keys: [], rows: {} });
+            Expect.expect("a key's listing of other words asks over an ask that still stands",
+                askedOn === `${move}\nkettles` && borrower.typing.words === "kettles"
+                    && link.asked === awaitedFrom + 12 && toldOf === 5 && dropped === 3,
+                JSON.stringify([askedOn, borrower.typing.words, link.asked - awaitedFrom, toldOf,
+                    dropped]));
             // Words the daemon refused aren't answered: typed back to, the ask typed over
             // stands, and its answer coming is what has them asked again.
             borrower.typedAwaits(move, "soon");
@@ -442,11 +469,11 @@ ShellRoot {
             link.awaited[sooner]({ id: sooner, keys: [], rows: {} });
             Expect.expect("typed back to words refused, the ask typed over stands and is taken",
                 askKept === `${move}\nsooner` && borrower.typing.words === "sooner"
-                    && !borrower.typing.refused && link.asked === awaitedFrom + 12
+                    && !borrower.typing.refused && link.asked === awaitedFrom + 14
                     && dropped === 3,
                 JSON.stringify([askKept, borrower.typing, link.asked - awaitedFrom, dropped]));
             Expect.expect("and the words refused are asked again once listed",
-                borrower.typedIn(move, "soon") !== null && link.asked === awaitedFrom + 13
+                borrower.typedIn(move, "soon") !== null && link.asked === awaitedFrom + 15
                     && borrower.typedAsking === `${move}\nsoon`,
                 JSON.stringify([borrower.typedAsking, link.asked - awaitedFrom]));
             // An ask let go that the daemon went from, as its going answers each with
@@ -456,7 +483,7 @@ ShellRoot {
             borrower.typedAwaits(move, "sooner");
             link.awaited[soonest](null);
             Expect.expect("an ask let go that the daemon went from is said as not come",
-                dropped === 4 && cameLast === false && link.asked === awaitedFrom + 14,
+                dropped === 4 && cameLast === false && link.asked === awaitedFrom + 16,
                 JSON.stringify([dropped, cameLast, link.asked - awaitedFrom]));
             borrower.typedDropped.disconnect(gone);
             borrower.ended();
@@ -469,7 +496,7 @@ ShellRoot {
                 !borrower.typedAwaits(move, "lunches"), borrower.typedAsking);
             borrower.searched.disconnect(counted);
             Expect.expect("and weighing them asks nothing and tells of no rows changed",
-                link.asked === awaitedFrom + 14 && toldOf === 0 && borrower.typedAsking === "",
+                link.asked === awaitedFrom + 16 && toldOf === 0 && borrower.typedAsking === "",
                 JSON.stringify([link.asked - awaitedFrom, toldOf, borrower.typedAsking]));
             // One the daemon couldn't answer, gone or not yet there, is
             // asked again once it says hello, since nothing else asks it

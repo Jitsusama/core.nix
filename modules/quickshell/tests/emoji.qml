@@ -152,7 +152,14 @@ ShellRoot {
             // their key a tenth of a second ago, and read as their key's own. What's typed in
             // the group, listed again, asks nothing: unanswered, it stands as answered with
             // nothing till its hello.
+            const refreshed = link.asked;
+            const keyedAt = served.askedAt;
             theEmoji.search("turt");
+            Expect.expect("the history gone, words searched again are lost again, their time kept",
+                link.asked === refreshed + 1 && served.lost?.words === "turt"
+                    && served.asking === "" && served.askedAt === keyedAt,
+                JSON.stringify([link.asked - refreshed, served.lost, served.asking,
+                    served.askedAt - keyedAt]));
             const unasked = link.asked;
             theEmoji.typedInGroup(root.group, "smil");
             Expect.expect("the history still gone, what's typed in a group isn't asked again",
