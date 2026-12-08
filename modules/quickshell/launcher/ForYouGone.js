@@ -322,9 +322,12 @@ function heldUntaken(gone, key, was, took) {
 // and it is the caller's to leave out a source that can't tell having
 // read nothing from having nothing: a daemon that blinks must bring no
 // cleared row back. A kind's row left keeping nothing is kept no more.
+// A name kept before names were stamped takes the stamp its thing is
+// listed with, so it's unlisted only once its thing is.
 function heldEnded(gone, listed, absent, now) {
     const starts = Object.keys(listed ?? {});
     const lists = starts.map(start => Asks.among(listed[start]));
+    const all = [].concat(...starts.map(start => listed[start]));
     const unlisted = name => {
         const at = name.startsWith(WANT_LOOK) ? -1
             : starts.findIndex(start => name.startsWith(start));
@@ -333,14 +336,15 @@ function heldEnded(gone, listed, absent, now) {
     const since = Object.create(null);
     let next = gone ?? {};
     for (const key of Object.keys(next).filter(partly)) {
-        const then = heldThen(next, key) ?? [];
+        const kept = heldThen(next, key) ?? [];
+        const then = Asks.restamped(kept, all);
         const out = then.filter(unlisted);
         const ended = out.filter(name => now - (absent?.[name] ?? now) >= ENDED_AFTER);
         for (const name of out.filter(one => !ended.includes(one))) {
             since[name] = absent?.[name] ?? now;
         }
         const left = then.filter(name => !ended.includes(name));
-        if (ended.length > 0) {
+        if (ended.length > 0 || then !== kept) {
             next = left.length === 0 ? putBack(next, { key }) : heldKept(next, key, left);
         }
     }
@@ -355,10 +359,11 @@ function endedAfter() {
 
 // Those taken out with `name` no longer among what the row `key` keeps,
 // and the row itself where it kept nothing else; the same where it never
-// kept it.
+// kept it. The thing is asked for by its name whatever it says, so
+// whichever stamp it was kept with goes.
 function heldBack(gone, key, name) {
     const then = holdsRows(key) ? heldThen(gone, key) : null;
-    const left = (then ?? []).filter(kept => kept !== name);
+    const left = (then ?? []).filter(kept => Asks.unstamped(kept) !== Asks.unstamped(name));
     if (then === null || left.length === then.length) {
         return gone ?? {};
     }

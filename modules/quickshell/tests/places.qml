@@ -2164,6 +2164,22 @@ QtObject {
         // whatever it holds, and what resumes a session with it.
         expect("no pi named starts pi by its name",
             [undefined, null, ""].map(named => SessionStarts.program(named)), ["pi", "pi", "pi"]);
+        expect("a start is kept by its realm's holder, or run as it is where there's none",
+            [SessionStarts.kept("harbour", "pi"), SessionStarts.kept("", "'/a=b/pi' -- \"$0\"")],
+            ["exec mycelium --realm harbour holds add -- pi",
+                "exec env -u MYCELIUM_APP_ID sh -c 'exec \"$@\"' sh '/a=b/pi' -- \"$0\""]);
+        expect("a pi named is tried as a file the account may run, never a folder",
+            SessionStarts.trying("/a b/pi"),
+            ["sh", "-c", "[ -f \"$1\" ] && [ -x \"$1\" ]", "tried", "/a b/pi"]);
+        expect("the journal says which pi the sessions start, and one named that can't be run",
+            [SessionStarts.said("", null), SessionStarts.said(undefined, false),
+                SessionStarts.said("/a b/pi", null), SessionStarts.said("/a b/pi", true),
+                SessionStarts.said("/a b/pi", false)],
+            ["sessions: each starts pi by its name, no path being told",
+                "sessions: each starts pi by its name, no path being told",
+                "sessions: each starts /a b/pi", "sessions: each starts /a b/pi",
+                "sessions: the pi this machine names, /a b/pi, is no file this account can "
+                + "run, so each start that runs it will fail"]);
         expect("a named pi is one word to a shell, whatever it holds",
             ["/run/sw/bin/pi", "/a/machine's own/$pi"].map(named => SessionStarts.program(named)),
             ["'/run/sw/bin/pi'", "'/a/machine'\\''s own/$pi'"]);

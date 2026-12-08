@@ -44,6 +44,10 @@ pub fn sshopts(given: Option<&str>) -> String {
     }
 }
 
+/// The names [`never_ask`] sets, for what is started with only the names
+/// this was: a door's daemon (`door.rs`).
+pub const SET: [&str; 3] = ["SSH_ASKPASS", "SSH_ASKPASS_REQUIRE", "NIX_SSHOPTS"];
+
 /// Sets this process's environment so that nothing it starts asks anyone:
 /// no askpass for any ssh, and [`sshopts_of`] for every ssh under Nix.
 /// `SSH_ASKPASS` is set empty rather than removed,

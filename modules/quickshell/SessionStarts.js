@@ -16,6 +16,40 @@ function program(named) {
     return path === "" ? "pi" : `'${path.split("'").join("'\\''")}'`;
 }
 
+// What a start's login shell runs: `command` kept by `realm`'s
+// mycelium holder, or, on a machine in no realm, run as it is, untold its
+// window's app id. There env runs a plain shell that runs the command's
+// words as they stand: given them itself, env read a path holding an
+// `=` as a variable to set and ran what came after it, and the login
+// shell's own `exec` would run a function of its startup files' by the
+// program's name where env looks on the PATH alone.
+function kept(realm, command) {
+    return realm === "" ? `exec env -u MYCELIUM_APP_ID sh -c 'exec "$@"' sh ${command}`
+        : `exec mycelium --realm ${realm} holds add -- ${command}`;
+}
+
+// What tries whether the pi at `path` can be run: a file there this
+// account may run, and no folder, which the same test alone would pass.
+function trying(path) {
+    return ["sh", "-c", '[ -f "$1" ] && [ -x "$1" ]', "tried", String(path ?? "")];
+}
+
+// What the shell's journal says of the pi its sessions start: as it
+// starts, which one, and, once the path named was tried (`runs` false),
+// that it can't be run, so each start that runs it will fail. It never
+// starts pi by name in a named one's place: that pi is whichever the
+// folder's PATH leads with, the fault a name mends.
+function said(named, runs) {
+    const path = String(named ?? "");
+    if (path === "") {
+        return "sessions: each starts pi by its name, no path being told";
+    }
+    return runs === false
+        ? `sessions: the pi this machine names, ${path}, is no file this account can run, `
+            + "so each start that runs it will fail"
+        : `sessions: each starts ${path}`;
+}
+
 // What starts the session `id` again with `pi`, the word above: where
 // it left off, or under its own id where it was never saved (`fresh`),
 // on `model` where its record says one.

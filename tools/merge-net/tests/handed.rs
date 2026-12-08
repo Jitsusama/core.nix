@@ -3,7 +3,8 @@
 //! was built from (`src/ready/handed.rs`), it builds main's and hands
 //! it the ask, only in a checkout of the repository it watches, and
 //! never where it was handed the ask itself. Asked of a head main
-//! already holds, it says so. The cases take turns ([`ONE`]), since
+//! already holds, it says so, and a head that changes no file passes by
+//! its own run (`src/ready/unchanged.rs`). The cases take turns ([`ONE`]), since
 //! one writes a stand-in nix that is run by its name, and another
 //! starting a program meanwhile would leave it busy.
 
@@ -254,6 +255,90 @@ fn a_head_main_already_holds_is_said_as_merged_and_one_it_lacks_is_not() {
             .any(|line| line.contains("no changed-checks run that built what it named passed"))
             && !lines.iter().any(|line| line.contains("already holds")),
         "a head main lacks isn't judged as before, by the run it lacks: {lines:?}"
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+/// The commit `tree` is at.
+fn head_of(tree: &Path) -> String {
+    let said = plain_git()
+        .arg("-C")
+        .arg(tree)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .expect("git ran");
+    String::from_utf8_lossy(&said.stdout).trim().to_owned()
+}
+
+#[test]
+fn a_head_that_changes_no_file_comes_to_its_own_steps_and_brings_no_branch() {
+    let _turn = ONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let folder = std::env::temp_dir().join(format!("merge-net-unchanged-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    let (origin, tree) = (folder.join("origin"), folder.join("tree"));
+    fs::create_dir_all(&origin).expect("the origin's folder");
+    fs::create_dir_all(folder.join("bin")).expect("the folder first on the path");
+    // GitHub is never asked: no pull request is open for any head.
+    let gh = folder.join("bin/gh");
+    fs::write(&gh, "#!/bin/sh\necho '[]'\n").expect("the stand-in gh");
+    fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).expect("it runs");
+    fs::write(origin.join("w"), "main's\n").expect("main's file");
+    git(&origin, &["init", "-q", "-b", "main"]);
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-qm", "main"]);
+    git(&folder, &["clone", "-q", "origin", "tree"]);
+    fs::write(origin.join("m"), "main's next\n").expect("main's next file");
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-qm", "next"]);
+    // The line a run that named nothing left on 8 December.
+    let ran_at = |head: &str| {
+        let brought = folder.join("state/passed-elsewhere");
+        fs::create_dir_all(&brought).expect("the folder of records brought");
+        let line = "{\"dir\":null,\"printed\":\"\",\"run\":[\"--system\",\"x86_64-linux\"]}\n";
+        fs::write(brought.join(head), line).expect("the record");
+    };
+    let asked = |what: &str, lacks: &str, says: &str| {
+        let ran = ready(&folder, &tree, &origin, false);
+        let lines = said(&ran);
+        assert!(
+            ran.status.code() == Some(1)
+                && lines.iter().any(|line| line.contains(says))
+                && !lines.iter().any(|line| line.contains(lacks)),
+            "{what}: {lines:?}"
+        );
+    };
+    let (ungated, unasked) = (
+        "no changed-checks run that built what it named passed",
+        "merge-net needs wasn't asked at",
+    );
+
+    git(&tree, &["commit", "-q", "--allow-empty", "-m", "nothing"]);
+    asked(
+        "with no run, it isn't refused as never gated",
+        unasked,
+        ungated,
+    );
+    ran_at(&head_of(&tree));
+    // Past the gate, its own steps are asked of it as of any head.
+    asked(
+        "with its run, it didn't come to its own steps",
+        ungated,
+        unasked,
+    );
+
+    git(&tree, &["checkout", "-q", "-b", "theirs", "HEAD~1"]);
+    fs::write(tree.join("t"), "theirs\n").expect("their file");
+    git(&tree, &["add", "."]);
+    git(&tree, &["commit", "-qm", "theirs"]);
+    git(&tree, &["checkout", "-q", "main"]);
+    git(&tree, &["merge", "-q", "-s", "ours", "--no-edit", "theirs"]);
+    ran_at(&head_of(&tree));
+    asked(
+        "a branch merged and kept none of isn't refused for that",
+        unasked,
+        "commits whose changes main lacks",
     );
     let _ = fs::remove_dir_all(&folder);
 }

@@ -1,7 +1,8 @@
 //! A node standing in for the tests: it answers the hello, a watch of
 //! cells with the records it holds when asked and then each change
-//! handed to it, and a get with the session it was given, or with why
-//! not where that session's record says it's refused.
+//! handed to it, a get with the session it was given, or with why
+//! not where that session's record says it's refused, and a list of
+//! its sessions with since when each wants its person.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -69,11 +70,7 @@ fn answer(
             // a list of them is each of the node's sessions.
             Some("get") => {
                 let asked = asked["keys"].as_array().cloned().unwrap_or_default();
-                let all = match session {
-                    Value::Array(all) => all.clone(),
-                    one => vec![one.clone()],
-                };
-                let held: Vec<Value> = all
+                let held: Vec<Value> = sessions(session)
                     .into_iter()
                     .filter(|session| session.get("key").is_none_or(|key| asked.contains(key)))
                     .collect();
@@ -86,6 +83,22 @@ fn answer(
                 match refused {
                     Some(why) => daemon_serve::asks::error(&id, "refused", why),
                     None => json!({"id": id, "records": held}),
+                }
+            }
+            // Sessions are listed as a node lists them: each that has
+            // a key, cut to the fields asked for and whole where none
+            // are. One given as unlisted has the node answer with no
+            // list at all.
+            Some("list") if asked["kind"] == "session" => {
+                let held = sessions(session);
+                let listed: Vec<Value> = held
+                    .iter()
+                    .filter_map(|session| cut(session, asked["fields"].as_array()))
+                    .collect();
+                if held.iter().any(|session| session["unlisted"] == true) {
+                    json!({ "id": id })
+                } else {
+                    json!({"id": id, "records": listed})
                 }
             }
             _ => json!({"id": id, "error": "not here"}),
@@ -110,6 +123,37 @@ fn answer(
         if writeln!(stream, "{change}").is_err() {
             break;
         }
+    }
+}
+
+/// A session's record as a list gives it: with its key and kind
+/// always, and of the rest only what the paths in `fields` name, each
+/// a path of keys joined by dots, or all of it where no fields are
+/// asked for (mycelium's PROTOCOL.md, The Daemon Interface). None for
+/// one that has no key.
+fn cut(session: &Value, fields: Option<&Vec<Value>>) -> Option<Value> {
+    let mut listed = json!({"key": session.get("key")?, "kind": "session"});
+    let Some(fields) = fields else {
+        let mut whole = session.clone();
+        whole["kind"] = json!("session");
+        return Some(whole);
+    };
+    for path in fields.iter().filter_map(Value::as_str) {
+        let keys: Vec<&str> = path.split('.').collect();
+        let found = keys.iter().try_fold(session, |at, key| at.get(key));
+        if let Some(found) = found {
+            let into = keys.iter().fold(&mut listed, |at, key| &mut at[*key]);
+            *into = found.clone();
+        }
+    }
+    Some(listed)
+}
+
+/// The sessions a stand-in was given: several, or the one.
+fn sessions(session: &Value) -> Vec<Value> {
+    match session {
+        Value::Array(all) => all.clone(),
+        one => vec![one.clone()],
     }
 }
 

@@ -1,7 +1,8 @@
-# The checks of how the shell's own Qt is built, which the folder's checks.nix
-# gathers with every other place's; its opening comment says why each place
-# keeps its own. They change with Qt and the patches it carries, and with
-# nothing of the shell's.
+# The checks of how the shell's own Qt is built, and of what the shell may
+# not ask of it until a patch mends it, which the folder's checks.nix gathers
+# with every other place's; its opening comment says why each place keeps its
+# own. They change with Qt and the patches it carries; the last reads the
+# shell's files too, being a rule the engine sets them.
 {
   graphical,
   lib,
@@ -111,6 +112,27 @@ in
       cp ${../tests/qt-qml-waits-test.py} qt-qml-waits-test.py
       PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
         -p no:cacheprovider --import-mode=importlib --quiet qt-qml-waits-test.py
+      touch $out
+    '';
+
+  # The shell keeps nothing by a weak key: Qt 6.12's engine falls over once
+  # a WeakMap's or a WeakSet's key is collected, its table still comparing
+  # each key asked for against the one freed, which took the shell down
+  # from Pacing.js's rows (2026-11-11) and would have from a Slack notice's
+  # record (2026-12-08). Read over every module's QML and JavaScript but
+  # the tests', which hold the keys they give one (tests/no-weak-keys.sh),
+  # its cases shown refused first (tests/no-weak-keys-cases.sh). It goes
+  # with the patch that mends the engine's tables.
+  the-shell-keeps-nothing-by-a-weak-key =
+    let
+      sources = lib.fileset.toSource {
+        root = ../../.;
+        fileset = lib.fileset.fileFilter (file: file.hasExt "qml" || file.hasExt "js") ../../.;
+      };
+    in
+    pkgs.runCommandLocal "the-shell-keeps-nothing-by-a-weak-key" { } ''
+      ${lib.getExe pkgs.bash} ${../tests/no-weak-keys-cases.sh} ${../tests/no-weak-keys.sh} \
+        ${sources}
       touch $out
     '';
 }
