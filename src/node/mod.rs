@@ -2554,7 +2554,7 @@ impl<S: Store> Shared<S> {
 
 /// The kinds the node holds itself in the daemon interface, which no
 /// served file may take.
-pub const HOLDS: [&str; 22] = [
+pub const HOLDS: [&str; 23] = [
     "session",
     "machine",
     "message",
@@ -2577,6 +2577,7 @@ pub const HOLDS: [&str; 22] = [
     woven::KIND,
     sensing::KIND,
     hyphae::KIND,
+    ended::every::KIND,
 ];
 
 /// The kind of record that is one thing a session did, as its presence's
@@ -5123,6 +5124,9 @@ struct Shared<S> {
     /// The lanes whose starters and owners were told they were lost
     /// ([`ended::lost`]).
     lost: Arc<ended::lost::Telling>,
+    /// Every session this node saw end for good, kept past its life
+    /// ([`ended::every`]).
+    ends: Arc<ended::every::Ends>,
     /// The harness's job notes the log was told are unread, so it says
     /// each as it is first found so ([`Shared::waiting_here`]).
     notes_unread: Arc<idle::Unreads>,
@@ -5374,6 +5378,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             woven,
             wanted,
             hyphae,
+            ends,
         ] = HOLDS.map(str::to_owned);
         BTreeMap::from([
             (
@@ -5434,6 +5439,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // gone.
             (wanted, Vec::new()),
             (hyphae, hyphae::LIVE.to_vec()),
+            (ends, ended::every::LIVE.to_vec()),
         ])
         .into_iter()
         .chain(served)
@@ -5515,6 +5521,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             murmur::KIND => Some(self.murmur_records()),
             tie::KIND => return Some(self.tie_records()),
             ended::KIND => Some(self.ended_records()),
+            ended::every::KIND => Some(self.end_records()),
             feed::KIND => Some(self.fed_records()),
             hub::KIND => return Some(self.hub_records()),
             woven::KIND => return Some(self.woven_records()),
@@ -5573,7 +5580,7 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             woven::KIND => Some(self.said.woven.subscribe()),
             // An end is told as the sessions or the quests change, and as
             // a minute settles it or its day ends.
-            ended::KIND => Some(self.said.ended.subscribe()),
+            ended::KIND | ended::every::KIND => Some(self.said.ended.subscribe()),
             // A receptor's record changes with its file, with the table's
             // reading, and with what cells want of its source.
             receptor::KIND => Some(self.said.served.subscribe()),
@@ -7256,6 +7263,10 @@ impl<S: Store> Shared<S> {
         let starts = Arc::new(starts::Starts::at(starts::beside(&runs.journal)));
         let idle_told = Arc::new(idle_told_beside(&runs.journal, &hello.realm));
         let lost_told = lost_told_beside(&runs.journal, &hello.realm);
+        let ends = runs
+            .journal
+            .with_file_name(format!("ends-{}.jsonl", hello.realm));
+        let ends = Arc::new(ended::every::kept_in(&ends));
         let (judged, judgements) = mpsc::unbounded_channel();
         let to_read = sharing
             .as_ref()
@@ -7383,6 +7394,7 @@ impl<S: Store> Shared<S> {
             refused: Arc::default(),
             idle_told,
             lost: Arc::new(lost_told),
+            ends,
             notes_unread: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
@@ -7938,6 +7950,7 @@ impl<S: Store> Shared<S> {
         // Told whatever the harness's notes read as: a lane lost has no
         // job out.
         self.tell_lost(&sessions, now);
+        self.note_ends(&sessions, now);
         // A notes folder there but unread could hide any lane's jobs, so
         // none is told this minute.
         let Some(waiting) = self.waiting_here(now) else {
@@ -7984,6 +7997,177 @@ impl<S: Store> Shared<S> {
                 ),
             }
         }
+    }
+
+    /// Notes each session here this node sees ended for good, and
+    /// each that left for another machine, in the record of every end
+    /// ([`ended::every`]): one whose presence here says its process
+    /// went, unparked or parked with nothing left to wake it, and one
+    /// last seen running in a hold here whose holder kept how it
+    /// ended, of which a room's node keeps no presence. One that
+    /// stands here, running, parked to be woken or waiting its turn,
+    /// is forgotten. Nothing is noted while the carries or the park
+    /// markers can't be read, since which session is away on a carry,
+    /// or parked to be woken, can't be told then; the log says which,
+    /// once.
+    fn note_ends(&self, sessions: &[Session], now: jiff::Timestamp) {
+        use ended::every;
+        let unread = |what: String, error: &io::Error| {
+            let why = format!("no session is noted as ended for good, as {what}: {error}");
+            if self.unreadable.first(&why) {
+                said!("{why}");
+            }
+        };
+        if let Err(error) = fs::read_dir(&self.parked)
+            && error.kind() != io::ErrorKind::NotFound
+        {
+            let what = format!(
+                "the park markers in {} can't be read",
+                self.parked.display()
+            );
+            return unread(what, &error);
+        }
+        let carries = match kept::read(&self.carries, jiff::Timestamp::MIN) {
+            Ok(carries) => carries,
+            Err(error) => return unread(self.carries_unread(), &error),
+        };
+        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        let stands = |session: &Session| {
+            let here = session.machine == self.machine;
+            standing::standing(session, here, &parked, &self.boot)
+        };
+        let here = || sessions.iter().filter(|one| one.machine == self.machine);
+        let mut stand: HashSet<String> = here()
+            .filter(|one| matches!(stands(one), Some("running" | "parked")))
+            .map(|one| one.id.clone())
+            .collect();
+        stand.extend(self.lock().turns.waiting().map(str::to_owned));
+        let mut gone: Vec<every::Gone> = here()
+            .filter(|one| one.state == SessionState::Ended && !stand.contains(&one.id))
+            .map(|one| {
+                let parked = one
+                    .presence
+                    .get("state")
+                    .and_then(serde_json::Value::as_str)
+                    == Some("parked");
+                every::Gone {
+                    session: one.id.clone(),
+                    at: one.at.clone(),
+                    why: if parked {
+                        every::PARKED_UNWAKEABLE
+                    } else {
+                        every::ENDED
+                    },
+                }
+            })
+            .collect();
+        // A room's node lets a seat's presence go as its hold ends, so
+        // what its holder kept of the end names the session there.
+        let over = hold::outcome::kept(&self.held);
+        let ran_in = self.lost.seen_in(sessions, &self.machine, &over);
+        for outcome in &over {
+            let Some((session, _)) = ran_in.get(&outcome.id) else {
+                continue;
+            };
+            if !stand.contains(session) && !gone.iter().any(|one| one.session == *session) {
+                gone.push(every::Gone {
+                    session: session.clone(),
+                    at: outcome.at.clone(),
+                    why: every::ENDED,
+                });
+            }
+        }
+        let left = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
+            self.left_for((one, refused), &carries, sessions, &stands)
+        };
+        match self.ends.look(&stand, &gone, &left, now) {
+            Ok(true) => self.said.ended_moved(),
+            Ok(false) => {}
+            Err(error) => {
+                let why = format!(
+                    "the sessions this node saw end for good can't be kept, so one started \
+                     again knows of fewer: {error}"
+                );
+                if self.unreadable.first(&why) {
+                    said!("{why}");
+                }
+            }
+        }
+    }
+
+    /// What says `one`, a session seen ended here, left for another
+    /// machine, the latest of it: the newest carry this node kept of
+    /// it, unless it refused that one; the done file it wrote in its
+    /// quest's handover as it left; the mark there that the machine
+    /// it went to started it, which alone names that machine; and
+    /// another machine's own word of it standing there, as `stands`
+    /// says.
+    fn left_for(
+        &self,
+        (one, kept_refused): (&ended::every::Gone, Option<jiff::Timestamp>),
+        carries: &[kept::Kept],
+        sessions: &[Session],
+        stands: &dyn Fn(&Session) -> Option<&'static str>,
+    ) -> ended::every::Leaving {
+        use ended::every::{Leaving, Left};
+        let session = one.session.as_str();
+        let mut said: Vec<Left> = Vec::new();
+        let elsewhere = sessions.iter().find(|other| {
+            other.id == session
+                && other.machine != self.machine
+                && other.presence.get(link::stubs::RELAYED_FROM).is_none()
+                && stands(other).is_some()
+        });
+        if let Some(other) = elsewhere {
+            let at = other.at.parse().unwrap_or_else(|_| jiff::Timestamp::now());
+            said.push(Left { at, to: None });
+        }
+        let carry = carries
+            .iter()
+            .find(|carry| carry.said("session") == session);
+        // A carry it refused says no leaving, though its refusal is
+        // cleared away with its quest's scratch later.
+        let mut refused = None;
+        if let Some(carry) = carry {
+            if kept_refused == Some(carry.at) || self.handed(carry).refused.is_some() {
+                refused = Some(carry.at);
+            } else {
+                said.push(Left {
+                    at: carry.at,
+                    to: None,
+                });
+            }
+        }
+        let here = sessions
+            .iter()
+            .find(|other| other.id == session && other.machine == self.machine);
+        // Read only for a session whose id one file can be named for.
+        let named = Path::new(session).file_name() == Some(std::ffi::OsStr::new(session));
+        let quests = (carry.map(|carry| carry.said("quest")).into_iter())
+            .chain(here.and_then(|here| here.quest.as_deref()))
+            .filter(|quest| named && forage::is_quest_id(quest));
+        for quest in quests {
+            let Some(scratch) = &self.scratch else {
+                break;
+            };
+            let handover = through::handover(scratch, quest, &self.hostname);
+            if let Some(at) = through::left_at(&handover, session) {
+                said.push(Left { at, to: None });
+            }
+            if let Some((to, at)) = through::started_on(&handover, session) {
+                said.push(Left { at, to });
+            }
+        }
+        let to = said.iter().find_map(|left| left.to.clone());
+        let left = (said.iter().map(|left| left.at).max()).map(|at| Left { at, to });
+        Leaving { left, refused }
+    }
+
+    /// The sessions this node saw end for good, as its record of
+    /// every end keeps them ([`ended::every`]).
+    fn end_records(&self) -> BTreeMap<String, serde_json::Value> {
+        let now = jiff::Timestamp::now();
+        ended::every::records(self.ends.ended(now, ENDS_SETTLE))
     }
 
     /// Tells the cell that started each lane lost, and the owner its
@@ -21713,6 +21897,8 @@ mod tests {
     mod told_lost;
     // And a lane that is no loss: ended as asked, or gone on.
     mod lost_moved;
+    // And every session a node saw end for good, kept past its life.
+    mod every_end;
     // And a machine that holds this one off for a while.
     mod held_off;
     // Kept apart for the same reason: a machine that keeps which one

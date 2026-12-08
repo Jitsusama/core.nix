@@ -76,6 +76,12 @@ module of its `tests` that shares its helpers:
   it for one. An end is noted of the hold asked, whatever its
   machine answers, and a lane that went on to stand on another
   machine, this one among them, is not told where it left.
+- `every_end.rs`: every session a node saw end for good. One that
+  ended here is kept whatever its quest, as first seen, past the
+  node's own life and for thirty days; on a room, the session a hold
+  that is over ran. One that stands here again is one no more, one
+  that left for another machine never is, though its handover goes,
+  and none is noted while the carries can't be read.
 - `seated.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
