@@ -3376,6 +3376,44 @@ fn a_host_whose_api_gives_another_file_is_fetched_from() {
     assert!(world.checkout_has(&head), "main wasn't fetched");
 }
 
+/// 7 December: the Mac's checkout held main's commit but not every file in
+/// its folder, so each update failed at git's archive with "invalid
+/// object". What root's copy lacks of the folder is read from the host, each
+/// file checked against its tree, and main is built.
+#[test]
+fn a_folder_the_checkout_holds_in_part_is_filled_from_the_host() {
+    let world = with_api();
+    let checkout = world.config.hosted.as_ref().unwrap().checkout.clone();
+    let head = world.hosted_commit("one", None);
+    world.answer();
+    git(
+        &checkout,
+        &[
+            "fetch",
+            "--quiet",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+        ],
+    );
+    let file = git(&checkout, &["rev-parse", &format!("{head}:machine/file")]);
+    let loose = checkout
+        .join(".git/objects")
+        .join(&file[..2])
+        .join(&file[2..]);
+    fs::remove_file(&loose).unwrap();
+    assert!(
+        world.checkout_has(&head),
+        "the checkout lost main's commit too"
+    );
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    assert_eq!(world.read("seen"), "one");
+    assert!(
+        !loose.exists(),
+        "the file was written to the checkout, not root's copy"
+    );
+}
+
 /// The host's API answering for another commit than the head `ls-remote`
 /// named is never read from.
 #[test]
