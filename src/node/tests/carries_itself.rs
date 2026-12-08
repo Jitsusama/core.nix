@@ -171,6 +171,52 @@ async fn a_rooms_seat_asks_its_own_node_to_carry_it_to_the_room_beside() {
         .store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+// Until 8 December 2026 the node told a seat to carry itself and end
+// without weighing the taints of the room it named. The start that
+// brings a seat back tolerates no taint, and placement refuses a
+// machine carrying one of effect `never` whoever names it, so that
+// start was refused once the seat had ended on skiff, and it started
+// nowhere. Read from the code that day, while the room a carry was to
+// be tried on still declared such a taint; no seat was lost to it.
+#[tokio::test]
+async fn a_seat_isnt_told_to_end_for_a_room_whose_taint_refuses_its_arrival() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_seated(dir.path(), &store);
+    let mut tern = room
+        .others()
+        .into_iter()
+        .find(|one| one.name == "tern")
+        .expect("tern stands in skiff's realm");
+    tern.declared.as_mut().expect("it declares").taints = vec![crate::declared::Taint {
+        key: "stepping".to_owned(),
+        effect: crate::declared::Effect::Never,
+        why: "not yet keyed".to_owned(),
+    }];
+    store.put_machine(&tern).expect("what it said is kept");
+    let said = asks(&room, carry_to("tern")).await;
+    // Stopped before anything is weighed: a carry wrongly told is
+    // carried on in the background for up to an hour, and a failed
+    // assertion would wait on it.
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(
+        said,
+        json!({"Err": "7WRKR1 isn't carried to tern, as the start that brings it back there \
+                       would be refused: tern refuses: not yet keyed"}),
+        "refused in one line that names why the room would refuse its start"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "its seat is told nothing, so it stays on skiff"
+    );
+    assert!(
+        !dir.path().join("carries.jsonl").exists(),
+        "and nothing refused is kept as carried"
+    );
+}
+
 // A seat's start on the room beside is let by that room's own end, on
 // the word of the machine that made it. A carry that room would
 // refuse is refused here, before the seat is told and ends: it would
