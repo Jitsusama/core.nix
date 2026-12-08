@@ -2641,14 +2641,15 @@ Provider {
             .concat([putOffWant(address, key, known)]);
     }
 
-    // Put It Off, on what a session asks Joel, until it asks anew: it
-    // leaves For You and rings for nothing while the ask it names stands
-    // (Sessions.putOffWant), and comes back only on a new one, since
-    // every row that stands in what needs him must be one he can take
-    // out, and stay out until the thing itself changes (Joel,
+    // Put It Off, on what a session asks Joel, until it asks something
+    // new: it leaves For You and rings for nothing while the ask it names
+    // stands or is raised again (Sessions.putOffWant), and comes back on
+    // an ask of another kind, or the next one after he has been to the
+    // session, since every row that stands in what needs him must be one
+    // he can take out, and stay out until the thing itself changes (Joel,
     // 2026-12-06); before, it came back after an hour if it still stood.
-    // It names the ask the row showed (`known`), so one the session asks
-    // meanwhile still needs him. It's the row's ending, so d on the row
+    // It names the ask the row showed (`known`), so one of another kind
+    // asked meanwhile still needs him. It's the row's ending, so d on the row
     // does it (Operators.js's endingOf). It stays open, as a to-do's Put
     // It Off does, as its row leaves.
     function putOffWant(address, key, known) {
@@ -2661,8 +2662,19 @@ Provider {
             side: (Words.of("on:waiting").said ?? {}).untilAnew ?? "",
             gap: true,
             stays: true,
-            run: () => Sessions.putOffWant(address, known)
+            run: () => provider.wantPutOff(address, known)
         }, Words.ending("verb:on:waiting:notNow")));
+    }
+    // Joel puts off what the session at `address` asks. Where the keys
+    // are in that session's own window, the stay there begins again, as
+    // it does at a d on Agents (keysRestart): the window he put it off
+    // from counts as being there only if he stays on after.
+    function wantPutOff(address, known) {
+        Sessions.putOffWant(address, known);
+        const there = ForYouKeys.windowsOwner(Sessions.running.concat(Sessions.parked),
+            keysAt.window);
+        if (there !== "" && there === String(address).toUpperCase())
+            keysAt = ForYouKeys.keysCleared(keysAt, keysClock());
     }
 
     // A session asking Joel one question with its answers given, answered
@@ -3136,7 +3148,9 @@ Provider {
     // (keysRestart), so the window he pressed d from counts only if he
     // stays on after; another row's d, or Agents' holding only another
     // session's ask, clears none of it and leaves a stay as it stood.
-    // Only the sessions he cleared and hasn't been to are looked for.
+    // Only the sessions he cleared and hasn't been to are looked for, and
+    // those whose ask he put off (Sessions.wantsUnvisited), which are told
+    // the same way.
     property var keysAt: ForYouKeys.keysNowhere()
     // The time the keys are followed by: now, but for a case that says
     // its own times.
@@ -3163,12 +3177,15 @@ Provider {
             const moved = provider.keysFollowed();
             const cells = moved.left === null ? []
                 : ForYouGone.unvisited(provider.givenGone, ForYouGone.agentsKey());
-            if (cells.length === 0)
+            const putOff = moved.left === null ? [] : Sessions.wantsUnvisited;
+            if (cells.length === 0 && putOff.length === 0)
                 return;
             const there = ForYouKeys.windowsOwner(
                 Sessions.running.concat(Sessions.parked), moved.left);
             if (cells.includes(there))
                 provider.cellVisited(there, moved.at);
+            if (putOff.includes(there))
+                Sessions.wantSeen(there, moved.at);
         }
     }
     // How many things the tray counts sit inside rows he took out, which
