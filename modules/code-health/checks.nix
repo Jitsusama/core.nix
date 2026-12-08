@@ -92,9 +92,13 @@
       "code-health isn't handed every folder a repository is given."
       (handed "some=apps/web" && handed "some=infra/web" && handed "one=apps/one");
   # cadence's hourly read holds each measure against the target and owner
-  # a machine sets, so code-health reads each hour and is handed both: a
-  # repository's owner, a measure's own owner, and each target, with the
-  # day it was set and the note saying why, its % and $ doubled, as
+  # a machine sets, so code-health is handed both, and reads once a day,
+  # as its figures are held to targets a week of days sets: at the first
+  # of three starts with no call on at the machine and the day's figures
+  # unwritten, a start either stops ending unfailed, and past a mark of
+  # memory the kernel takes its pages first, with no limit that would
+  # kill it. It's handed a repository's owner, a measure's own owner, and
+  # each target, with the day it was set and the note saying why, its % and $ doubled, as
   # systemd expands them in ExecStart. A note holding a backslash, a line
   # feed or a carriage return is refused when the machine is built, as
   # systemd would unescape the one and end the line at the others, and
@@ -102,7 +106,7 @@
   # on the calendar or names a measure with no target, which code-health
   # would refuse. The file a repository says its own figures in is handed
   # too, so the hour holds it where the ref read does.
-  code-health-reads-hourly-against-targets =
+  code-health-reads-once-a-day-against-targets =
     let
       judgedBy =
         { note, setOn }:
@@ -143,20 +147,40 @@
           pkgs.lib.toList home.systemd.user.services.code-health.Service.ExecStart
         );
       home = noted "held at 50% of $HOME's = three";
+      service = home.systemd.user.services.code-health.Service;
+      # What a start is stopped by: a shell asked for the reverse of
+      # a-call-is-on's answer about this machine, then of whether the
+      # day's figures stand in the account's state folder, the $ and %
+      # systemd would take doubled. Each program is the machine's own
+      # build, so it's told by its name, not its path.
+      shell = "/nix/store/[^ ]+/bin/(ba)?sh -c ";
+      stoppedBy = [
+        "${shell}'! /nix/store/[^ /]+-a-call-is-on-[^ /]+/bin/a-call-is-on --here'"
+        "${shell}'! \\[ -e %S/code-health/[$][$][(]/nix/store/[^ /]+/bin/date [+]%%F[)][.]json ]'"
+      ];
+      stops =
+        builtins.length service.ExecCondition == 2
+        && pkgs.lib.all (stop: stop) (
+          pkgs.lib.zipListsWith (
+            pattern: condition: builtins.match pattern condition != null
+          ) stoppedBy service.ExecCondition
+        );
       started = startedBy home;
       handed = pair: pkgs.lib.hasInfix (pkgs.lib.escapeShellArgs pair) started;
       refusedFrom = home: !(builtins.tryEval (builtins.deepSeq (startedBy home) true)).success;
       refused = note: refusedFrom (noted note);
       refusedDay = setOn: refusedFrom (dayed setOn);
     in
-    holds "code-health-reads-hourly-against-targets"
-      "code-health doesn't read each hour at three past to the second, on at most one core and at half the weight of other background work, or a read that hangs isn't ended in twenty minutes, or it isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
+    holds "code-health-reads-once-a-day-against-targets"
+      "code-health doesn't start three times a day at forty past, or a start isn't stopped unfailed while a call is on at the machine or once the day's figures are written, or it isn't on at most one core at half the weight of other background work with its pages taken first past 2G and no limit that kills it, or a read that hangs isn't ended in twenty minutes, or it isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
       (
-        home.systemd.user.timers.code-health.Timer.OnCalendar == "*-*-* *:03:00"
-        && home.systemd.user.timers.code-health.Timer.AccuracySec == "1s"
-        && home.systemd.user.services.code-health.Service.CPUQuota == "100%"
-        && home.systemd.user.services.code-health.Service.CPUWeight == 50
-        && home.systemd.user.services.code-health.Service.TimeoutStartSec == "20min"
+        home.systemd.user.timers.code-health.Timer.OnCalendar == "*-*-* 05,11,17:40:00"
+        && stops
+        && service.MemoryHigh == "2G"
+        && !(service ? MemoryMax)
+        && service.CPUQuota == "100%"
+        && service.CPUWeight == 50
+        && service.TimeoutStartSec == "20min"
         && handed [
           "--target"
           "some/long-files=3"

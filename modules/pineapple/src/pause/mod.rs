@@ -577,10 +577,24 @@ fn step(
     }
 }
 
-/// The pause folder held, waiting for whoever holds it, so a stop, a
-/// resume and serve's tending never write what a stop paused at once.
+/// The pause folder held for a resume's undo, waiting for whoever
+/// holds it, so a stop, a resume and serve's tending never write what
+/// a stop paused at once.
 fn lock(state: &Path) -> io::Result<File> {
     let file = lock_file(state)?;
+    file.lock()?;
+    Ok(file)
+}
+
+/// The pause folder held for a stop, as [`lock`] holds it, but only by
+/// a lock that opens for writing, as a stop took it before a look
+/// could read it: where the lock can't be written a stop fails here,
+/// with nothing kept or asked. It is the lock's own writing that is
+/// asked, not its folder's: where the folder is shut around a lock
+/// that still opens for writing, a stop keeps its own record and is
+/// answered as standing with nothing held ([`stood`]), as it ever was.
+fn lock_written(state: &Path) -> io::Result<File> {
+    let file = written_lock(state)?;
     file.lock()?;
     Ok(file)
 }
@@ -595,7 +609,9 @@ fn try_lock(state: &Path) -> io::Result<Option<File>> {
     }
 }
 
-fn lock_file(state: &Path) -> io::Result<File> {
+/// The pause folder's lock opened for writing, made where there is
+/// none.
+fn written_lock(state: &Path) -> io::Result<File> {
     let folder = state.join(PAUSED);
     fs::create_dir_all(&folder)?;
     File::options()
@@ -603,6 +619,31 @@ fn lock_file(state: &Path) -> io::Result<File> {
         .truncate(false)
         .write(true)
         .open(folder.join(".lock"))
+}
+
+/// The pause folder's lock for a look or a resume's undo. Where it
+/// can't be opened for writing, whatever the refusal, as a disk gone
+/// read-only gives one of its own, it is opened for reading as it
+/// stands. On a local disk that holds it against the same holders, the
+/// lock being the file's however each opened it; where a lock wants a
+/// handle that writes, as over NFS, taking it fails, and the lock's
+/// refusal is the answer in place of the open's. A look then goes on
+/// to freeze again the work its record names, which needs nothing
+/// written, where it used to fail whole and leave work the jobs
+/// sorter thawed running. What it can't write it
+/// tells, as it does of a record that can't be put in place, so work
+/// started since the stop still runs on. A stop resumed and not yet
+/// undone is undone there, at a look or by a resume typed where no
+/// newer stop stands, and then answered as failed, its mark unwritten,
+/// as wherever its record can't be written: it is undone again at
+/// each look. Where two are, a resume typed undoes the first by its
+/// record's name, and a look the first whose retry isn't still to
+/// come; the mark that failed ends the look or the resume there, so
+/// the other waits. Where no lock was made before and none can be,
+/// why it couldn't be made is the answer.
+fn lock_file(state: &Path) -> io::Result<File> {
+    written_lock(state)
+        .or_else(|unwritten| File::open(state.join(PAUSED).join(".lock")).map_err(|_| unwritten))
 }
 
 /// Why a stop failed once its own record was kept, and what that leaves:

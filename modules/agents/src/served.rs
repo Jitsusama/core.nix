@@ -409,6 +409,7 @@ mod tests {
             leaves: String::new(),
             talk: None,
             on_map: None,
+            carries_home: None,
             ranked: Ranked {
                 note: String::new(),
                 side: side.to_owned(),
