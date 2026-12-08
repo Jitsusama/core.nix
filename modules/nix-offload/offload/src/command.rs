@@ -202,9 +202,13 @@ pub fn command(checkout: &str, asked: &Asked, run: &str) -> String {
          [ -z \"$leaves\" ] || rm -rf \"$leaves\"",
         words.join(" ")
     );
+    // The run's files are made by `true`, never `:`: a shell that keeps
+    // to POSIX, as dash does, ends itself where a special builtin's file
+    // can't be opened, before the words after `||` are said.
     format!(
         "leaves=; {checkout}set +e; {RUN_DIR} \
-         mkdir -p \"$run\" && : > \"$run/out\" && : > \"$run/err\" && : > \"$run/beat\" \
+         mkdir -p \"$run\" && true > \"$run/out\" && true > \"$run/err\" \
+         && true > \"$run/beat\" \
          || {{ echo \"nix-offload: the builder can't keep the run's files\" >&2; exit 254; }}; \
          setsid sh -c {} nix-offload-run \"$run\" \"$leaves\" \
          </dev/null >\"$run/out\" 2>\"$run/err\" & \
@@ -688,6 +692,33 @@ mod tests {
             began.elapsed() < Duration::from_secs(10),
             "its clock held the shell open"
         );
+    }
+
+    #[test]
+    fn a_run_whose_files_cant_be_kept_says_so_under_dash() {
+        // The round on the claim's mend of 8 December (F2, F7, F11, F15):
+        // the files were made by `:`, so a dash that couldn't make one
+        // ended 2 with its own words, never reaching these or the 254 a
+        // caller reads as the builder's fault. A folder where the
+        // output's file belongs is one it can't make.
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(folder.path().join("nix-offload-runs/a-run/out")).unwrap();
+        let asked = shell(60, "echo ran".to_owned());
+        let said = Command::new("dash")
+            .args(["-c", &command("", &asked, "a-run")])
+            .current_dir(folder.path())
+            .env("TMPDIR", folder.path())
+            .env_remove(crate::changed::itself::CHECKOUTS)
+            .process_group(0)
+            .output()
+            .unwrap();
+        assert_eq!(said.status.code(), Some(254), "{said:?}");
+        assert!(
+            String::from_utf8_lossy(&said.stderr)
+                .contains("the builder can't keep the run's files"),
+            "dash ended before saying why: {said:?}"
+        );
+        assert_eq!(String::from_utf8_lossy(&said.stdout), "", "{said:?}");
     }
 
     #[test]

@@ -269,6 +269,8 @@ impl<Out: Write> Window<Out> {
     /// keys would be sent. Where the choice rests on a list a level
     /// in, Return goes in to it. A receptor has no window to open and
     /// nothing a level in, which Return on one says, changing nothing.
+    /// On something he said, Return opens the cell it went to, or
+    /// says that the node holds that cell no more.
     pub(super) fn open_chosen(&mut self) {
         let chosen = self.finding.choice.row(&self.finding.found);
         let cell = match chosen.cloned() {
@@ -287,6 +289,14 @@ impl<Out: Write> Window<Out> {
                 let named = cut(&receptor.name, NAMED);
                 self.modes.note = Some(vec![format!("nothing to open: {named} is a receptor")]);
                 return;
+            }
+            Some(Found::Said(talk)) => {
+                let Some(cell) = cells::at(&self.held, &talk.address) else {
+                    let gone = cut(&talk.address, NAMED);
+                    self.modes.note = Some(vec![format!("nothing to open: {gone} is gone")]);
+                    return;
+                };
+                cell
             }
             None => return,
         };

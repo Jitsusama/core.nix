@@ -137,7 +137,7 @@ pub type Turns = HashMap<String, String>;
 /// `Z` or nothing, both taken as no offset. Anything else is as none
 /// said, an offset among them: ordering one wrongly would say more
 /// than leaving it out does.
-fn instant(said: &str) -> Option<String> {
+pub fn instant(said: &str) -> Option<String> {
     let whole = said.strip_suffix('Z').unwrap_or(said);
     let (second, parts) = whole.split_once('.').unwrap_or((whole, ""));
     let shaped = second.len() == SECOND.len()

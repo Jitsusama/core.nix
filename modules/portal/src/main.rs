@@ -292,6 +292,10 @@ fn open(
         // A window that has closed hears nothing more.
         let _ = watch.send(Told::Node(heard));
     })?;
+    let says = tell.clone();
+    node::talks(&node, move |heard| {
+        let _ = says.send(Told::Node(heard));
+    });
     let reach = Reach { node, socket };
     let (cell, words, came, shut, waits) = if let Some(named) = &asked.cell {
         let cell = cells::found(&held, named)?;

@@ -236,14 +236,15 @@ fn looks_passed_over_are_counted_through_a_clock_that_steps() {
     );
     let mut nudged = Tending::default();
     assert!(
-        passed_each(&mut nudged, 0, 4 * MINUTE).is_empty()
-            && nudged.lines(&passed(), 4 * MINUTE - 1000).is_empty()
-            && passed_each(&mut nudged, 4 * MINUTE, 5 * MINUTE - 30_000).is_empty()
-            && nudged.lines(&passed(), 5 * MINUTE - 1).is_empty(),
-        "a clock stepped back by less than was counted keeps the count"
+        passed_each(&mut nudged, MINUTE, 5 * MINUTE).is_empty()
+            && nudged.lines(&passed(), 5 * MINUTE - 1000).is_empty()
+            && passed_each(&mut nudged, 5 * MINUTE, 6 * MINUTE - 30_000).is_empty()
+            && nudged.lines(&passed(), 6 * MINUTE - 1).is_empty(),
+        "a clock stepped back by less than was counted keeps the count, and the \
+         first of them where it was, not moved back by the step"
     );
     assert_eq!(
-        nudged.lines(&passed(), 5 * MINUTE),
+        nudged.lines(&passed(), 6 * MINUTE),
         vec![rationed(UNLOOKED, 1)],
         "so they are told five minutes from the first, not from each nudge"
     );

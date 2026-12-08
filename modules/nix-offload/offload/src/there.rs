@@ -4001,9 +4001,16 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
     } else {
         (RUNNING_ON, RAN_ON)
     };
+    // A run that can't be named would be read as none by the lender,
+    // which then gives back the builder under it: so it doesn't start,
+    // and says why. Written by `true`, as the claim below is, so every
+    // shell reaches the words: dash ended 2 with its own, and zsh ran
+    // on unnamed.
     let (named, unnamed) = if far == Far::Outlives {
         (
-            "outliving=\"${TMPDIR:-/tmp}/nix-offload-outliving-$$\"; : > \"$outliving\"; ",
+            "outliving=\"${TMPDIR:-/tmp}/nix-offload-outliving-$$\"; true > \"$outliving\" || \
+             { echo \"nix-offload: the run couldn't be named as outliving its callers, at \
+             $outliving, so it doesn't start\" >&2; exit 2; }; ",
             "rm -f \"$outliving\"; ",
         )
     } else {
@@ -4011,8 +4018,10 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
     };
     // A run ending as another sends it again can take the folder between
     // the new one's mkdir and its claim, so a claim that finds no folder
-    // is made once more.
-    let claim = "mkdir -p \"$claims\" && : > \"$claims/$PPID\"";
+    // is made once more. Written by `true`, never `:`: a shell that
+    // keeps to POSIX, as dash does, ends itself where a special
+    // builtin's file can't be opened, so the second was never tried.
+    let claim = "mkdir -p \"$claims\" && true > \"$claims/$PPID\"";
     // What says the builder is full holds the shell's stderr, and reads a
     // shell its caller hasn't reaped yet as still there, so a caller
     // reading to the end before it reaps would wait on it for ever: the
@@ -9587,6 +9596,75 @@ mod tests {
                 .map(|entry| entry.unwrap().file_name())
                 .collect();
             assert!(left.is_empty(), "{shell} left {left:?}");
+        }
+    }
+
+    #[test]
+    fn a_claim_that_finds_no_folder_is_made_again_in_dash_and_zsh() {
+        // On 8 December a gate's run of the case above ended 2 for 1 in
+        // dash, saying nothing: the run before it took the folder between
+        // this one's mkdir and its claim, and dash ends a shell whose
+        // `:` can't be redirected, so the second claim was never tried.
+        // A mkdir that makes nothing the first time leaves the same: a
+        // function of the shell's, so no PATH a shell sets itself as
+        // it starts decides which mkdir runs.
+        let beside = tempfile::tempdir().unwrap();
+        let missed = beside.path().join("missed");
+        let once_nothing = "mkdir() { if [ -e \"$MISSED\" ]; then command mkdir \"$@\"; \
+                            else true > \"$MISSED\"; fi; }; ";
+        // The command says who holds a claim on it as it runs: its
+        // shell's caller, this process, where the second claim was made.
+        let claimed = "ls \"$TMPDIR\"/nix-offload-run-*/; exit 3";
+        for shell in ["dash", "zsh"] {
+            let folder = tempfile::tempdir().unwrap();
+            let _ = fs::remove_file(&missed);
+            let sent = format!("{once_nothing}{}", far(claimed));
+            let ran = Command::new(shell)
+                .args(["-c", &sent])
+                .env("TMPDIR", folder.path())
+                .env("MISSED", &missed)
+                .process_group(0)
+                .output()
+                .unwrap();
+            assert!(missed.exists(), "{shell}'s first mkdir made its folder");
+            assert_eq!(
+                ran.status.code(),
+                Some(3),
+                "{shell} lost its command's status: {ran:?}"
+            );
+            assert_eq!(
+                String::from_utf8_lossy(&ran.stdout),
+                format!("{}\n", std::process::id()),
+                "{shell} ran its command with no claim of its caller's: {ran:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_run_that_cant_be_named_as_outliving_says_so_and_doesnt_start() {
+        // The round on the change above (F1, F8, F10, F16): the name was
+        // still written by `:`, so where it couldn't be, dash ended 2
+        // with its own words and zsh ran the command unnamed, for the
+        // lender to give back the builder under it.
+        let folder = tempfile::tempdir().unwrap();
+        let nowhere = folder.path().join("nowhere");
+        for shell in ["dash", "zsh"] {
+            let ran = Command::new(shell)
+                .args(["-c", &outliving("echo ran")])
+                .env("TMPDIR", &nowhere)
+                .process_group(0)
+                .output()
+                .unwrap();
+            assert_eq!(ran.status.code(), Some(2), "{shell} went on: {ran:?}");
+            assert_eq!(
+                String::from_utf8_lossy(&ran.stdout),
+                "",
+                "{shell} ran the command unnamed: {ran:?}"
+            );
+            assert!(
+                String::from_utf8_lossy(&ran.stderr).contains("couldn't be named as outliving"),
+                "{shell} didn't say why it ended: {ran:?}"
+            );
         }
     }
 
