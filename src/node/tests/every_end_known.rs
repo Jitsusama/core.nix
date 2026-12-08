@@ -469,3 +469,144 @@ async fn a_park_a_held_program_says_of_another_session_is_no_end() {
         "and nothing is kept of it"
     );
 }
+
+// The other side of the cases above, each as the fleet runs it: a
+// hold's end is still the end of the session the hold is for. One
+// pi began in the hold; one a start named, as a room's seat is
+// started again after its room was (`--session`), as a fork is
+// (`--session-id`) and as a carry arrives; none by a line laid in
+// the book of starts, which a room's node writes for none of them.
+#[tokio::test]
+async fn a_holds_end_is_the_end_of_the_session_it_is_for_on_a_room() {
+    const QUEST: &str = "QEST-20261115-HARBOR";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 9);
+    let old = jiff::SignedDuration::from_hours(72);
+    let began_here = minted(jiff::SignedDuration::from_secs(5), 6);
+    let (reopened, forked, arrived) = (minted(old, 7), minted(old, 8), minted(old, 9));
+    let arrival = crate::carry::arriving(
+        QUEST,
+        "kestrel",
+        "skiff",
+        &crate::carry::Done {
+            session: arrived.clone(),
+            started_before: None,
+        },
+        None,
+    )
+    .command;
+    let arrival: Vec<&str> = arrival.iter().map(String::as_str).collect();
+    let again = [
+        "bash",
+        "pi-session-reap",
+        "/home/seat",
+        "fence",
+        "--session",
+        reopened.as_str(),
+        "carry on",
+    ];
+    let fork = ["pi", "--fork", "/copy", "--session-id", forked.as_str()];
+    let seats: [(&str, &[&str], &String); 4] = [
+        ("5e551085", &["pi"], &began_here),
+        ("5e551086", &again, &reopened),
+        ("5e551087", &fork, &forked),
+        ("5e551088", &arrival, &arrived),
+    ];
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let skiff = room(dir.path(), &store);
+    for (hold, command, session) in seats {
+        let said = (session.as_str(), &json!({}));
+        said_in((&store, &held), (hold, command), said, &mut let_go);
+    }
+    looks(&skiff);
+    assert!(ended(&skiff).is_empty(), "each runs");
+    for (hold, command, session) in seats {
+        over(dir.path(), &store, (hold, command), session);
+    }
+    looks(&skiff);
+    let mut told = ended(&skiff);
+    told.sort();
+    let mut all = [&began_here, &reopened, &forked, &arrived].map(String::clone);
+    all.sort();
+    assert_eq!(told, all, "each hold's own session ended with it");
+}
+
+// A seat carried away from its own hold on a room: the hold's end
+// comes first and the mark that kestrel started it comes later. Each
+// look after judges that same end again, which is how the record
+// learns where the seat went. And a carry that brings it back, by a
+// start that names it, is what forgets that line: it stands here
+// again, and the end of the hold it came back into is noted of it,
+// as a leaving still within the hour of the carry ordered.
+#[tokio::test]
+async fn a_seat_carried_from_a_room_is_kept_as_left_until_a_start_brings_it_back() {
+    const QUEST: &str = "QEST-20261115-HARBOR";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 9);
+    let seat = minted(jiff::SignedDuration::from_secs(5), 10);
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let mut skiff = room(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let scratch = dir.path().join("scratch");
+    skiff.scratch = Some(scratch.clone());
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    fs::create_dir_all(&handover).expect("the handover");
+    let said = (seat.as_str(), &json!({}));
+    said_in((&store, &held), ("5e551089", &["pi"]), said, &mut let_go);
+    looks(&skiff);
+    let ordered = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(10);
+    let carry = json!({"at": ordered.to_string(), "by": "person", "session": seat,
+                       "address": "0E98", "quest": QUEST, "from": "skiff", "to": "kestrel"});
+    ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+    over(dir.path(), &store, ("5e551089", &["pi"]), &seat);
+    looks(&skiff);
+    let kept = line_of(dir.path(), &seat).expect("the seat is kept");
+    assert_eq!(
+        (
+            kept["until"].is_string(),
+            &kept["to"],
+            kept["why"].is_null()
+        ),
+        (true, &Value::Null, true),
+        "as having left, for no machine yet: {kept}"
+    );
+    fs::write(
+        handover.join(format!("{seat}.started")),
+        format!("{seat}\nkestrel\nabc\n"),
+    )
+    .expect("a mark");
+    looks(&skiff);
+    let kept = line_of(dir.path(), &seat).expect("the seat is kept");
+    assert_eq!(
+        (&kept["to"], kept["why"].is_null()),
+        (&json!("kestrel"), true),
+        "for kestrel, once its start there is marked: {kept}"
+    );
+    assert!(ended(&skiff).is_empty(), "and no end is told of it");
+
+    let back = crate::carry::arriving(
+        QUEST,
+        "kestrel",
+        "skiff",
+        &crate::carry::Done {
+            session: seat.clone(),
+            started_before: None,
+        },
+        None,
+    )
+    .command;
+    let back: Vec<&str> = back.iter().map(String::as_str).collect();
+    said_in((&store, &held), ("5e55108a", &back), said, &mut let_go);
+    looks(&skiff);
+    assert_eq!(line_of(dir.path(), &seat), None, "it stands here again");
+    over(dir.path(), &store, ("5e55108a", &back), &seat);
+    looks(&skiff);
+    assert!(
+        line_of(dir.path(), &seat).is_some(),
+        "and the end of the hold it came back into is noted of it"
+    );
+}
