@@ -85,12 +85,15 @@ onLinux {
       );
 
   # A record lays as a page that shows its words as text, each character
-  # escaped, loading and running nothing, without what shows as nothing,
-  # and says when the record came; a page nobody changed isn't written
-  # again; a record that is a link, no plain file or too large leaves the
-  # last page standing; a link laid where the page goes is replaced; and
-  # no record or no folder fails saying why (tests/open-work-page-test.py),
-  # as the command itself, built.
+  # escaped, loading and running nothing, without control and format
+  # characters, and says when the record came and, once that is two
+  # hours past, that none has come since; a page nobody changed isn't
+  # written again; a record caught half-written or empty, one that is a
+  # link, no plain file or too large, and one whose time no clock tells
+  # each leave the last page standing; a link laid where the page goes,
+  # or left by a pass that was stopped, is replaced and never written
+  # through; and no record or no folder fails saying why
+  # (tests/open-work-page-test.py), as the command itself, built.
   open-work-page-shows-the-record-as-text =
     pkgs.runCommandLocal "open-work-page-shows-the-record-as-text"
       { nativeBuildInputs = [ pkgs.python3 ]; }
@@ -102,8 +105,10 @@ onLinux {
   # An account that names the folder and serves local sites lays the
   # record that comes back into it as their open-work page every quarter
   # of an hour, in the background, under a bound on its memory and its
-  # time, able to write the page's folder alone and reaching no network,
-  # only once a record has come, into a folder made for it; one that
+  # time, by the program the other check runs, seeing of the account's
+  # only the record's folder, which it reads, and the page's, which it
+  # writes, and reaching no network, only once a record has come, into a
+  # folder made for it; one that
   # serves no sites, or names no folder, lays neither the unit nor the
   # timer.
   open-work-is-laid-as-a-page-as-it-comes =
@@ -117,24 +122,35 @@ onLinux {
           };
         }
       ]);
-      unnamed = (account workstation).systemd.user;
+      # One that serves the sites and names no folder, which no other
+      # machine here is.
+      unnamed =
+        (account (bareNixos [
+          self.nixosModules.workstation
+          { home-manager.users.someone.imports = [ self.homeModules.local-sites ]; }
+        ])).systemd.user;
       inherit (served.systemd.user) services timers tmpfiles;
       page = "${served.xdg.dataHome}/jitsusama/sites/open-work";
       line = toString services.open-work-page.Service.ExecStart;
+      program = "${pkgs.callPackage ./page.nix { }}/bin/open-work-page";
     in
     holds "open-work-is-laid-as-a-page-as-it-comes"
-      "An account that names a folder for the list of open quests and serves local sites doesn't lay the record that comes back into it as their open-work page every quarter of an hour, fails before a record has come, lays it outside background.slice or with no bound on its memory or its time, can write more of the account's than the page's folder, reaches a network, misses a quarter slept through, has a timer nothing starts or a folder nothing makes, or an account that serves no sites or names no folder lays the unit or its timer."
+      "An account that names a folder for the list of open quests and serves local sites doesn't lay the record that comes back into it as their open-work page every quarter of an hour, fails before a record has come, lays it by another program, outside background.slice or with no bound on its memory or its time, sees more of the account's than the record's folder to read and the page's to write, reaches a network, misses a quarter slept through, has a timer nothing starts or a folder nothing makes, or an account that serves no sites or names no folder lays the unit or its timer."
       (
         served.jitsusama.local-sites.documents == "${served.xdg.dataHome}/jitsusama/sites"
         && services.open-work-page.Service.Slice == "background.slice"
         && services.open-work-page.Service.MemoryHigh == "64M"
         && services.open-work-page.Service.RuntimeMaxSec == "1min"
         && services.open-work-page.Unit.ConditionPathExists == "/kept/ledger/open-work.txt"
-        && services.open-work-page.Service.ProtectHome == "read-only"
-        && services.open-work-page.Service.ReadWritePaths == [ "-${page}" ]
+        && services.open-work-page.Service.ProtectSystem == "strict"
+        && services.open-work-page.Service.ProtectHome == "tmpfs"
+        && services.open-work-page.Service.PrivateTmp
+        && services.open-work-page.Service.BindReadOnlyPaths == [ "/kept/ledger" ]
+        && services.open-work-page.Service.BindPaths == [ "-${page}" ]
+        && !(services.open-work-page.Service ? ReadWritePaths)
         && services.open-work-page.Service.PrivateNetwork
         && services.open-work-page.Service.PrivateUsers
-        && lib.hasSuffix " lay --from /kept/ledger/open-work.txt --into ${page}" line
+        && line == "${program} lay --from /kept/ledger/open-work.txt --into ${page}"
         && timers.open-work-page.Timer.OnCalendar == "*:07/15"
         && timers.open-work-page.Timer.Persistent
         && timers.open-work-page.Install.WantedBy == [ "timers.target" ]

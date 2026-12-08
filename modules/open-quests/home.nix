@@ -24,7 +24,10 @@
 # lays it as their open-work page (open-work-page.py says how), so the
 # page follows the record with no hand. The text is another machine's, so
 # the page is made here from it, every character escaped, and the unit
-# that makes it can write the page's folder alone.
+# that makes it sees the record's folder and the page's and nothing else
+# of the account's. The page is this unit's alone to write: a row for it
+# among the sites' must ask for no strip, which the home would write into
+# it and the next pass take out again.
 {
   config,
   lib,
@@ -124,12 +127,19 @@ let
           page
         ];
         Slice = "background.slice";
-        # It reads the record and writes the page, and nothing else of
-        # the account's: the record is another machine's words.
-        ProtectHome = "read-only";
+        # The record is another machine's words, so what reads it is held
+        # to the two folders it is for. The whole tree is read-only to it
+        # and its temporary folder is its own; the home and the account's
+        # runtime folder, its sockets with it, are empty to it but for
+        # the record's folder, which it reads, and the page's, which it
+        # writes.
+        ProtectSystem = "strict";
+        ProtectHome = "tmpfs";
+        PrivateTmp = true;
+        BindReadOnlyPaths = [ into ];
         # A folder that isn't there is left out, and the pass fails saying
         # the page can't be written.
-        ReadWritePaths = [ "-${page}" ];
+        BindPaths = [ "-${page}" ];
         PrivateNetwork = true;
         PrivateUsers = true;
         MemoryHigh = "64M";
@@ -169,7 +179,8 @@ in
 
       The record kept on the other machine comes back into this folder
       as `open-work.txt`, and an account that serves local sites lays it
-      as their page `open-work/` every quarter of an hour.
+      as their page `open-work/` every quarter of an hour. Set and then
+      unset, the last page stays too, saying when its record came.
     '';
   };
 
