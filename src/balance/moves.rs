@@ -49,8 +49,10 @@ pub(super) fn say(loads: &mut [Load], sessions: &[Session]) {
     let mut turn = 0;
     for load in over {
         let session = longest_idle(&load.machine, sessions);
-        let to = (!roomy.is_empty()).then(|| roomy[turn % roomy.len()].clone());
-        // One with nothing to move takes the lightest from no other.
+        // One with nothing to move names the lightest, wherever its
+        // name stands, and takes it from no other.
+        let next = if session.is_some() { turn } else { 0 };
+        let to = (!roomy.is_empty()).then(|| roomy[next % roomy.len()].clone());
         turn += usize::from(session.is_some());
         load.would_move = Some(WouldMove { session, to });
     }
