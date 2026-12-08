@@ -1964,6 +1964,51 @@ mod tests {
         );
     }
 
+    /// The session `id` of skiff's put to sleep, its process ended and
+    /// its presence saying it is parked, in the host named if one is,
+    /// saying `screen` of its window if it says anything.
+    fn asleep_in(id: &str, host: Option<&str>, screen: Option<&Value>) -> Session {
+        let mut presence = json!({"session": id, "state": "parked"});
+        if let Some(screen) = screen {
+            presence["screen"] = screen.clone();
+        }
+        let mut more = json!({"state": "ended", "presence": presence});
+        if let Some(host) = host {
+            more["host"] = host.into();
+        }
+        session(id, "skiff", &more)
+    }
+
+    #[test]
+    fn a_parked_session_in_a_host_or_saying_its_screen_is_told_as_one_running() {
+        let sessions = [
+            asleep_in("s1", Some("work"), None),
+            asleep_in("s2", Some("work"), Some(&Value::Null)),
+            asleep_in("s3", Some("work-background"), None),
+            asleep_in("s4", None, Some(&json!({"focused": true}))),
+            asleep_in("s5", None, Some(&lost(9))),
+            asleep_in("s6", None, Some(&lost(10))),
+            asleep_in("s7", None, Some(&json!("hidden"))),
+            asleep_in("s8", None, Some(&json!({"focused": false}))),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [
+                None,
+                None,
+                Some(false),
+                Some(true),
+                Some(true),
+                Some(false),
+                None,
+                None
+            ],
+            "a host keeps a parked conversation's window, which may be in front of the \
+             person, so one saying nothing there can't be told; and what a parked \
+             session says of its screen is read as any session's is"
+        );
+    }
+
     #[test]
     fn the_nodes_record_and_the_quests_each_name_orchestrators() {
         let claim = |quests: &[&str]| chain::Claim {
