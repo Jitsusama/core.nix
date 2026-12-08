@@ -678,11 +678,30 @@ const PRESENT_WITHIN: Duration = Duration::from_secs(300);
 /// that merely can't see a lane must never end one that may live. An
 /// ask again under its name joins the start and waits again, and the
 /// cell ends it by the end the refusal names ([`ended`]).
+///
+/// What a room answers as its hold is that room's word, and that
+/// refusal says it twice, once in a command it tells the cell to
+/// run. So one that is no id is refused at once, named to its cell by
+/// no character of it, where until 8 December 2026 it was waited on
+/// and then said whole: no session is ever read as held so, and no
+/// end here names it ([`end_started`]).
 pub(super) async fn present<S: Store>(
     shared: &Shared<S>,
     address: &str,
     started: Started,
 ) -> Result<Started, String> {
+    if !super::is_an_id(&started.held) {
+        let room = &started.machine;
+        said!(
+            "{address} sprouted on {room} what it holds as no id, refused: {}",
+            crate::node::stood::plain(&started.held)
+        );
+        return Err(format!(
+            "{room} answered its start as a hold that is no id, so this node names it \
+             by none and ends it by none: what {room} said is in this node's log, and \
+             whatever began there is its person's to end"
+        ));
+    }
     let of_it = |one: &Session| {
         matches!(one.state, State::Busy | State::Idle)
             && one.machine == started.machine
