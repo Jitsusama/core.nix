@@ -12,12 +12,13 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use serde_json::{Value, json};
 
 use super::super::presence;
-use super::{client_of, room};
+use super::{answered, client_of, room};
 use crate::daemon::Holds as _;
 use crate::facts;
 use crate::node::Shared;
 use crate::store::Store as _;
 use crate::store::memory::Memory;
+use crate::wire::Request;
 
 /// Stands a cell on `room`'s machine that declares a subject, and has
 /// a peer elsewhere put a question to the lane beside the reading one.
@@ -289,4 +290,22 @@ async fn a_room_orders_a_subjects_fits_by_what_each_cells_own_machine_says_it_ta
     })
     .await
     .expect("the reader's run");
+}
+
+// What a machine says its cells talked orders this node's hubs and is
+// served to nobody: a hold that reads the machines here reads no count.
+#[tokio::test]
+async fn a_room_serves_no_machines_count_of_its_cells_talk() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    kestrel_says(&room, &json!({"KELP01": 0.5}));
+    let known = answered(&room, Request::Machines);
+    let kestrel = (known["Ok"]["Machines"].as_array().into_iter().flatten())
+        .find(|one| one["name"] == "kestrel")
+        .expect("the node knows of kestrel");
+    assert_eq!(
+        kestrel.get("talked"),
+        None,
+        "its count orders the hubs and is said on to nobody: {kestrel}"
+    );
 }

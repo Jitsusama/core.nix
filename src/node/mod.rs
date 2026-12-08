@@ -72783,6 +72783,40 @@ esac
         );
     }
 
+    // A node that is nobody's worker holds its realm's talk, so it
+    // counts every cell by that and reads no machine's word of it.
+    #[tokio::test]
+    async fn a_node_that_is_nobodys_worker_orders_its_hubs_by_its_own_count_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let hubs = json!({"subjects": ["mycelium:hubs"]});
+        let present = [
+            ("s-kelp", "KELP01", hubs.clone(), true),
+            ("s-tern", "TERN01", json!({}), true),
+        ];
+        let (shared, store) = skiff_woven(dir.path(), &present);
+        let reed = json!({"session": "s-reed", "addresses": ["REED01"], "groups": [],
+               "busy": true, "state": "working", "subjects": ["mycelium:hubs"],
+               "at": jiff::Timestamp::now().to_string()});
+        store.start_elsewhere("s-reed", "tern", reed);
+        shared.read_sessions();
+        let ordered = || serde_json::to_string(&shared.hub_records()).expect("the hubs");
+        let by_itself = ordered();
+        assert!(
+            by_itself.contains(r#""fits":["REED01","KELP01"]"#),
+            "REED01, of whom skiff heard nothing, comes first: {by_itself}"
+        );
+        let mut tern = serde_json::to_value(facts::measure("tern", &facts::Sources::nowhere()))
+            .expect("its facts write");
+        tern["talked"] = json!({"REED01": 9.0});
+        let tern: facts::Machine = serde_json::from_value(tern).expect("a machine");
+        store.put_machine(&tern).expect("what tern says is kept");
+        assert_eq!(
+            ordered(),
+            by_itself,
+            "tern says REED01 talked most, and skiff orders it as before"
+        );
+    }
+
     // K205V7's read of home's node, 7 December: a fifth of it made
     // records, and each ask for the ties or the hubs folded the day's
     // messages again, though none had come since the ask before.
