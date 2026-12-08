@@ -2493,14 +2493,27 @@ const STARTED_AGAIN: Awaited = Awaited {
 type StartedAgain = watch::Receiver<Option<(Result<(), String>, tokio::time::Instant)>>;
 
 /// The asking to start `machine` again that stands among `asked`: one
-/// not yet answered, or one that ended well within [`LINKED_WITHIN`].
-fn standing(asked: &HashMap<String, StartedAgain>, machine: &str) -> Option<StartedAgain> {
+/// not yet answered, or one that ended well within [`LINKED_WITHIN`],
+/// with how long ago it did. Its answer is read once, so what is said
+/// of its end is what made it stand: read again, an asking refused
+/// since would be said to have ended well.
+fn standing(
+    asked: &HashMap<String, StartedAgain>,
+    machine: &str,
+) -> Option<(StartedAgain, Option<Duration>)> {
     let going = asked.get(machine)?;
-    let stands = match &*going.borrow() {
-        None => true,
-        Some((answer, at)) => answer.is_ok() && at.elapsed() < LINKED_WITHIN,
+    let ended = match &*going.borrow() {
+        None => None,
+        Some((Ok(()), at)) => {
+            let ago = at.elapsed();
+            if ago >= LINKED_WITHIN {
+                return None;
+            }
+            Some(ago)
+        }
+        Some((Err(_), _)) => return None,
     };
-    stands.then(|| going.clone())
+    Some((going.clone(), ended))
 }
 
 /// How long a start on a machine just made is given to answer: the first
@@ -17349,40 +17362,50 @@ impl<S: Store> Shared<S> {
     /// on to a make. It runs apart from the start that began it, so an
     /// asker that gives up neither ends the program as it starts the
     /// machine nor leaves one started undialled: once it ends well the
-    /// node's loop is told to dial `made`, once. An asking stands until
-    /// a start that rode it sees the machine link ([`Self::spent`]): one
-    /// stopped after that is asked for anew, however lately. One nobody
-    /// waited on, each asker having given up, stands its
-    /// [`LINKED_WITHIN`]. A machine that reads up by now, started for
-    /// another start since this one was judged, is asked for by none.
-    /// Its start rides the asking that ended well, where one stands,
-    /// so it lets go of that asking at the link as any that rode it
-    /// does. Where none does, or one stands not yet answered, which is
-    /// another start's of a machine up already that its provider
-    /// refuses, what it is answered at once is that the machine was
-    /// started, and it goes on to its link. The log is told which, and
-    /// told too of a stopped machine's start that rides an asking
-    /// ended already, which waits for a link its provider isn't asked
-    /// for anew. The read and the lock that begins an asking are
+    /// node's loop is told to dial `made`, once. An asking that ended
+    /// well stands until its machine links, whoever waited on it and
+    /// though none did ([`Self::let_go_once_linked`]): one stopped
+    /// after that is asked for anew, however lately. A machine that
+    /// reads up by now, started for another start since this one was
+    /// judged, is asked for by none. Its start rides the asking that
+    /// ended well, where one stands still, so it lets go of that
+    /// asking at the link as any that rode it does. Where none does,
+    /// or one stands not yet answered, which is another start's of a
+    /// machine up already that its provider refuses or that is let go
+    /// as it ends well, what it is answered at once is that the
+    /// machine was started, and it goes on to its link. The log is
+    /// told which of the three, and told too of a stopped machine's
+    /// start that rides an asking ended already, which waits for a
+    /// link its provider isn't asked for anew. The asking's task
+    /// holds the node until its machine links, [`LINKED_WITHIN`] at
+    /// the most, or its first turn once the node stopped. The read
+    /// and the lock that begins an asking are
     /// two steps, and the read is of the store, which the lock is
     /// never held across: a machine that comes up between them is
     /// asked for once more, which its provider refuses, and that start
     /// goes on to a make.
     fn started_again(&self, made: &Made, provider: String, asker: String) -> StartedAgain {
         let machine = &made.machine;
-        // How long ago an asking ended, where it has.
-        let ended = |going: &StartedAgain| going.borrow().as_ref().map(|(_, at)| at.elapsed());
         let up = |one: &facts::Machine| one.name == *machine && one.state == Readiness::Ready;
         if self.others().iter().any(up) {
             let stood = standing(&self.lock().starting_again, machine);
-            let rode = stood.and_then(|going| ended(&going).map(|ago| (going, ago)));
-            let Some((going, ago)) = rode else {
-                said!(
-                    "{machine} was judged stopped for a start asked now and reads up since, \
-                     so {provider} isn't asked to start it again for {asker}"
-                );
-                let now = tokio::time::Instant::now();
-                return watch::channel(Some((Ok(()), now))).1;
+            let (going, ago) = match stood {
+                Some((going, Some(ago))) => (going, ago),
+                other => {
+                    let left = match other {
+                        Some(_) => {
+                            ", and the asking to start it again not yet answered is left to \
+                             stand"
+                        }
+                        None => "",
+                    };
+                    said!(
+                        "{machine} was judged stopped for a start asked now and reads up \
+                         since, so {provider} isn't asked to start it again for {asker}{left}"
+                    );
+                    let now = tokio::time::Instant::now();
+                    return watch::channel(Some((Ok(()), now))).1;
+                }
             };
             said!(
                 "{machine} was judged stopped for a start asked now and reads up since, so \
@@ -17393,9 +17416,9 @@ impl<S: Store> Shared<S> {
             return going;
         }
         let mut inner = self.lock();
-        if let Some(going) = standing(&inner.starting_again, machine) {
+        if let Some((going, ended)) = standing(&inner.starting_again, machine) {
             drop(inner);
-            if let Some(ago) = ended(&going) {
+            if let Some(ago) = ended {
                 said!(
                     "{machine} is stopped and would take a start asked now, which rides for \
                      {asker} the asking to start it again that ended well {}s ago, so \
@@ -17410,6 +17433,7 @@ impl<S: Store> Shared<S> {
             .starting_again
             .insert(made.machine.clone(), going.clone());
         let (to_dial, mut made) = (self.to_dial.clone(), made.clone());
+        let (node, its) = (self.clone(), going.clone());
         tokio::spawn(async move {
             let machine = made.machine.clone();
             said!(
@@ -17430,9 +17454,39 @@ impl<S: Store> Shared<S> {
                     said!("{machine} wasn't started again: {}", refused.escape_debug());
                 }
             }
+            let started = answer.is_ok();
             answered.send_replace(Some((answer, tokio::time::Instant::now())));
+            if started {
+                node.let_go_once_linked(&machine, &its).await;
+            }
         });
         going
+    }
+
+    /// Lets go of `asked`, the asking that started `machine` again and
+    /// ended well, as the machine reads up ([`Self::spent`]), whoever
+    /// waited on it: each asker may have given up, and a start that
+    /// finds the machine up beside an asking not yet answered rides
+    /// none, so left to a start that rode it the asking stood its
+    /// [`LINKED_WITHIN`] past the link, and a machine stopped again
+    /// within that was asked for by none. It waits that long at the
+    /// most, past which the asking stands for no start, and ends on
+    /// its first turn once the node stopped.
+    async fn let_go_once_linked(&self, machine: &str, asked: &StartedAgain) {
+        let mut changed = self.said.machines.subscribe();
+        let linked = async {
+            loop {
+                let up = (self.others().iter())
+                    .any(|one| one.name == machine && one.state == Readiness::Ready);
+                if up || self.stopped.load(std::sync::atomic::Ordering::Relaxed) {
+                    return;
+                }
+                // The node holds the sender for as long as this runs.
+                let _ = changed.changed().await;
+            }
+        };
+        let _ = tokio::time::timeout(LINKED_WITHIN, linked).await;
+        self.spent(machine, asked);
     }
 
     /// Starts `asked`, asked at `at`, on `machine`, where placement chose
@@ -18008,7 +18062,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Lets go of `rode`, the asking that started `machine` again, now
-    /// that a start waiting on it saw the machine link: what it
+    /// that the machine linked, as the asking's own task saw or a
+    /// start waiting on it did, whichever is first: what it
     /// answered is spent, so where the machine is stopped after this
     /// the next start it would take asks its provider anew, and none
     /// shares an answer whose link came and went, to wait five minutes
@@ -62252,6 +62307,9 @@ esac
         tokio::time::resume();
         watched().await;
         let refused = refused_as_unfed_still(&skiff, &mut dials, &both).await;
+        // A turn for whatever the asking that woke it began, which
+        // is no task of the room's watch and is not counted as one.
+        watched().await;
         assert!(
             refused.is_some() && tasks() == before + 1,
             "past the first's hour and short of its own, it is kept as unfed and \
@@ -62893,9 +62951,13 @@ esac
     // link, the start waited its five minutes for a link nothing
     // brings, its provider never asked, and nothing said which asking
     // it had waited on nor how old. The log is told, of a machine
-    // stopped and of one up.
+    // stopped and of one up. The age it says is read on a clock that
+    // stands still (our council, 2026-12-08): on one that runs, a
+    // builder's stall between the asking's end and the look at it
+    // said another second than the one these words hold.
     #[tokio::test]
     async fn the_log_is_told_of_an_asking_ridden_once_it_ended_well() {
+        tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let made = osprey_as_made(&skiff);
@@ -62920,6 +62982,194 @@ esac
                 && told("isn't asked to start it again for another, which rides the asking")
                 && told("that ended well 0s ago and lets go of it as the machine links"),
             "up, it rides that asking too, and the log says so: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // Our council on the asking ridden (2026-12-08): nothing put an
+    // asking its provider refused beside a machine that reads up, so
+    // that a start rides only one that ended well was held by no test
+    // of its own. It rides none and is answered for at once; beside a
+    // machine stopped still, its provider is asked anew. Nor did
+    // anything ask that the log says of no asking, where none stands,
+    // that one is not yet answered, nor that nothing an asking began
+    // outlives the node's stop. All held; these pin them.
+    #[tokio::test]
+    async fn a_machine_up_beside_an_asking_its_provider_refused_rides_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let refused = Some((Err("no".to_owned()), tokio::time::Instant::now()));
+        let (_answers, asked) = watch::channel(refused);
+        (skiff.lock().starting_again).insert("osprey".to_owned(), asked.clone());
+        osprey_links_lacking(&skiff, &[]);
+        let provider = skiff.providers[0].clone();
+        let going = skiff.started_again(&made, provider, "unknown".to_owned());
+        let answered = going.borrow().as_ref().map(|(answer, _)| answer.clone());
+        assert_eq!(
+            answered,
+            Some(Ok(())),
+            "the start is told at once that it was started, and goes on to its link"
+        );
+        assert!(
+            !going.same_channel(&asked)
+                && !dir.path().join("asked").exists()
+                && dials.try_recv().is_err(),
+            "it rides no asking, its provider isn't asked, and nothing is dialled"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stopped_machine_beside_an_asking_its_provider_refused_is_asked_for_anew() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let refused = Some((Err("no".to_owned()), tokio::time::Instant::now()));
+        let (_answers, asked) = watch::channel(refused);
+        (skiff.lock().starting_again).insert("osprey".to_owned(), asked.clone());
+        let provider = skiff.providers[0].clone();
+        let mut going = skiff.started_again(&made, provider, "unknown".to_owned());
+        let answer = {
+            let answered = tokio::time::timeout(PATIENCE, going.wait_for(Option::is_some))
+                .await
+                .expect("it is answered within the test's patience")
+                .expect("the answer is read");
+            answered.as_ref().map(|(answer, _)| answer.clone())
+        };
+        let dialled = tokio::time::timeout(PATIENCE, dials.recv()).await;
+        assert!(
+            !going.same_channel(&asked)
+                && answer == Some(Ok(()))
+                && dialled.is_ok_and(|dialled| dialled.is_some()),
+            "it rides no asking refused: its provider is asked anew, and the machine dialled"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_log_says_of_no_asking_that_one_is_not_yet_answered() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        osprey_links_lacking(&skiff, &[]);
+        let provider = skiff.providers[0].clone();
+        let _going = skiff.started_again(&made, provider, "unknown".to_owned());
+        assert!(
+            told("isn't asked to start it again for unknown") && !told("not yet answered"),
+            "where no asking stands the log says of none that it is not yet answered: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn nothing_an_asking_began_outlives_the_nodes_stop() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let before = tasks();
+        let provider = skiff.providers[0].clone();
+        let mut going = skiff.started_again(&made, provider, "unknown".to_owned());
+        let answered = tokio::time::timeout(PATIENCE, going.wait_for(Option::is_some)).await;
+        assert!(
+            answered.is_ok_and(|answered| answered.is_ok()) && dials.try_recv().is_ok(),
+            "its provider started osprey, and the node's loop is told to dial it"
+        );
+        skiff
+            .stopped
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        skiff.said.machines.send_modify(|moved| *moved += 1);
+        watched().await;
+        assert_eq!(
+            tasks(),
+            before,
+            "on its first turn once the node stopped, nothing the asking began runs still"
+        );
+    }
+
+    // Our council on the asking ridden (2026-12-08), and the reading
+    // of it: an asking that ended well was let go only by a start
+    // that rode it and saw the machine link. One nobody waited on,
+    // each asker having given up, stood its five minutes past the
+    // link; so did one answered after its machine read up, which the
+    // start that found it up no longer rides. A machine stopped again
+    // within that time was then asked for by none: the next start
+    // shared the old answer and waited for a link nothing brought.
+    // The asking is let go as its machine links, whoever waited.
+    #[tokio::test]
+    async fn an_asking_nobody_waits_on_is_let_go_as_its_machine_links() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let provider = skiff.providers[0].clone();
+        let mut going = skiff.started_again(&made, provider, "unknown".to_owned());
+        let answered = tokio::time::timeout(PATIENCE, going.wait_for(Option::is_some)).await;
+        assert!(
+            answered.is_ok_and(|answered| answered
+                .is_ok_and(|answer| { answer.as_ref().is_some_and(|(answer, _)| answer.is_ok()) })),
+            "its provider started osprey"
+        );
+        drop(going);
+        watched().await;
+        assert!(
+            skiff.lock().starting_again.contains_key("osprey"),
+            "ended well, it stands while its machine has yet to link"
+        );
+        osprey_links_lacking(&skiff, &[]);
+        watched().await;
+        assert!(
+            skiff.lock().starting_again.is_empty(),
+            "its machine linked, so it is let go though no start waited on it"
+        );
+    }
+
+    #[tokio::test]
+    async fn an_asking_answered_once_its_machine_reads_up_is_let_go_at_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let go = dir.path().join("go");
+        let waits = format!(
+            "while [ ! -e '{}' ]; do sleep 0.05; done\nexit 0",
+            go.display()
+        );
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), &waits);
+        let made = osprey_as_made(&skiff);
+        let provider = skiff.providers[0].clone();
+        let mut asked = skiff.started_again(&made, provider.clone(), "unknown".to_owned());
+        osprey_links_lacking(&skiff, &[]);
+        let going = skiff.started_again(&made, provider, "another".to_owned());
+        assert!(
+            !going.same_channel(&asked) && asked.borrow().is_none(),
+            "up beside an asking not yet answered, the second start rides none"
+        );
+        fs::write(&go, "").expect("its provider is let answer");
+        let answered = tokio::time::timeout(PATIENCE, asked.wait_for(Option::is_some)).await;
+        assert!(
+            answered.is_ok_and(|answered| answered
+                .is_ok_and(|answer| { answer.as_ref().is_some_and(|(answer, _)| answer.is_ok()) })),
+            "its provider started osprey"
+        );
+        watched().await;
+        assert!(
+            skiff.lock().starting_again.is_empty(),
+            "its machine reads up already, so it is let go as it ends well"
+        );
+    }
+
+    // And the log said the same line of a machine up whether no
+    // asking stood or one stood not yet answered, which is the case
+    // to tell apart where the start is refused later. It says which.
+    #[tokio::test]
+    async fn the_log_is_told_of_an_asking_not_yet_answered_left_to_stand() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let (_answers, asked) = watch::channel(None);
+        (skiff.lock().starting_again).insert("osprey".to_owned(), asked);
+        osprey_links_lacking(&skiff, &[]);
+        let provider = skiff.providers[0].clone();
+        let _going = skiff.started_again(&made, provider, "unknown".to_owned());
+        assert!(
+            told("isn't asked to start it again for unknown, and the asking to start it")
+                && told("again not yet answered is left to stand"),
+            "the log says an asking not yet answered stands: {:?}",
             crate::lines::said()
         );
     }
