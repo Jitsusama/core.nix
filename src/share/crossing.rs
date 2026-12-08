@@ -16,7 +16,7 @@ use std::io;
 use std::sync::{LazyLock, Mutex, MutexGuard, PoisonError};
 use std::time::Instant;
 
-use super::exchange::Places;
+use super::exchange::{HANDOVER, Places};
 use super::ledger::shared_of;
 use super::reached::lacking;
 use super::settle::State;
@@ -222,6 +222,49 @@ pub fn owed(places: &Places, quest: &str, to: &str) -> io::Result<Option<Uncross
     Ok(Some(owed))
 }
 
+/// The sessions among `read` whose done file, under `here`'s own
+/// folder of `quest`'s handover, `to` hasn't said it holds as a
+/// carry read it on this disk, each given with the hash of what the
+/// carry read, or none where it read none; or `None` where `to` has
+/// said nothing of the quest yet. Read from the ledger as last kept,
+/// as [`owed`] is, and no file from the disk: the carry reads each
+/// as it reads one to start from, so nothing left at a done file's
+/// name holds this. One the carry read nothing of is owed, and so is
+/// one this machine's ledger has yet to look at, or last looked at
+/// before it was written again, whatever `to` says, so the done file
+/// of an earlier carry that `to` holds never stands for one written
+/// since.
+///
+/// # Errors
+///
+/// When `quest` isn't a quest's id, or its ledger can't be read.
+pub fn done_owed(
+    places: &Places,
+    quest: &str,
+    (here, to): (&str, &str),
+    read: &[(&str, Option<&str>)],
+) -> io::Result<Option<Vec<String>>> {
+    let ledger = places.ledgers().look(quest)?;
+    let Some(theirs) = ledger.theirs.get(to).or_else(|| ledger.read.get(to)) else {
+        return Ok(None);
+    };
+    let short = crate::carry::through::short_host(here);
+    let held = |session: &str, stands: Option<&str>| {
+        let name = format!("{session}{}", crate::carry::through::DONE);
+        let key = format!("scratch/{HANDOVER}/{short}/{name}");
+        let kept = ledger.files.get(&key)?;
+        let looked = stands.is_some() && kept.hash.as_deref() == stands;
+        let here = BTreeMap::from([(key, kept.state())]);
+        Some(looked && lacking(&here, theirs).is_empty())
+    };
+    let owed = read
+        .iter()
+        .filter(|(session, stands)| held(session, *stands) != Some(true));
+    Ok(Some(
+        owed.map(|(session, _)| (*session).to_owned()).collect(),
+    ))
+}
+
 /// How long the file at `key` lies on this disk, following no link, or
 /// nothing where it can't be told: a file written within the ledger's
 /// grain of its last scan has no length kept, as a carry's handover
@@ -238,7 +281,9 @@ mod tests {
     use std::path::Path;
     use std::time::{Duration, Instant};
 
-    use super::{Crossing, KEPT_AT_MOST, Kept, Places, Uncrossed, asked, crossing, owed};
+    use super::{
+        Crossing, KEPT_AT_MOST, Kept, Places, Uncrossed, asked, crossing, done_owed, owed,
+    };
 
     const QUEST: &str = "QEST-20261115-HARBOR";
 
@@ -523,6 +568,70 @@ mod tests {
         places
     }
 
+    /// The sessions among `sessions` whose done file skiff owes `to`.
+    fn done_owed_of(
+        places: &Places,
+        quest: &str,
+        to: &str,
+        sessions: &[&str],
+    ) -> Option<Vec<String>> {
+        // Each as a carry would read it: whole, from skiff's folder.
+        let folder = places.scratch.join(quest).join("handover/skiff");
+        let hash = |session: &&str| {
+            let read = fs::read(folder.join(format!("{session}.done.json"))).ok()?;
+            Some(crate::share::tree::content(&read).hash)
+        };
+        let read: Vec<(&str, Option<String>)> =
+            sessions.iter().map(|one| (*one, hash(one))).collect();
+        let read: Vec<(&str, Option<&str>)> = read
+            .iter()
+            .map(|(session, hash)| (*session, hash.as_deref()))
+            .collect();
+        done_owed(places, quest, ("skiff", to), &read).expect("read")
+    }
+
+    // KP0L6A's 262fc126, 8 December 2026: a carry asks no start until
+    // the machine it goes to says it holds each done file as it
+    // stands here.
+    #[test]
+    fn a_done_file_is_owed_a_machine_until_it_says_it_holds_it_as_it_stands_here() {
+        let quest = "QEST-20261115-OWED02";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = skiff(dir.path(), quest);
+        assert_eq!(
+            done_owed_of(&places, quest, "tern", &["one"]),
+            None,
+            "nothing can be told of a machine that said nothing of the quest"
+        );
+        let says_tern_holds = |files| {
+            let mut held = places.ledgers().hold(quest).expect("held");
+            held.ledger.theirs.insert("tern".to_owned(), files);
+            held.keep().expect("kept");
+        };
+        says_tern_holds(std::collections::BTreeMap::new());
+        assert_eq!(
+            done_owed_of(&places, quest, "tern", &["one", "two"]),
+            Some(vec!["one".to_owned(), "two".to_owned()]),
+            "one it doesn't hold, and one this machine's ledger never saw"
+        );
+        let all = places.ledgers().look(quest).expect("looked").states();
+        says_tern_holds(all);
+        assert_eq!(
+            done_owed_of(&places, quest, "tern", &["one"]),
+            Some(Vec::new()),
+            "none once it says it holds it as it stands here"
+        );
+        // Written again since this machine's ledger last looked, as a
+        // second carry's is: what tern holds is the older one.
+        let handover = places.scratch.join(quest).join("handover/skiff");
+        put(&handover.join("one.done.json"), "{\"again\": true}\n");
+        assert_eq!(
+            done_owed_of(&places, quest, "tern", &["one"]),
+            Some(vec!["one".to_owned()]),
+            "one written again since the ledger looked is owed whatever tern holds"
+        );
+    }
+
     #[test]
     fn what_a_machine_hasnt_said_it_holds_is_owed_it_with_how_far_it_was_asked() {
         // A name of its own, as every test in this process shares what
@@ -569,6 +678,53 @@ mod tests {
             owed(&places, quest, "tern").expect("read"),
             Some(Uncrossed::default()),
             "nothing once it says it holds each as it stands here"
+        );
+    }
+
+    /// The sessions among `read`, each with the hash of its done file
+    /// as a carry read it, or none where it read none, that skiff
+    /// owes `to`.
+    fn done_owed_as_read(
+        places: &Places,
+        quest: &str,
+        to: &str,
+        read: &[(&str, Option<&str>)],
+    ) -> Option<Vec<String>> {
+        done_owed(places, quest, ("skiff", to), read).expect("read")
+    }
+
+    // The council on the wait for done files (000112), 8 December
+    // 2026: what a machine holds was judged against each done file
+    // as a bare read of it here found it, at every look, and a pipe
+    // left at a done file's name holds such a read for good. The
+    // carry reads each as it reads one to start from, and says here
+    // what it read.
+    #[test]
+    fn a_done_file_is_held_only_as_the_carry_read_it() {
+        use crate::share::tree::content;
+        let quest = "QEST-20261115-OWED03";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = skiff(dir.path(), quest);
+        let all = places.ledgers().look(quest).expect("looked").states();
+        let mut held = places.ledgers().hold(quest).expect("held");
+        held.ledger.theirs.insert("tern".to_owned(), all);
+        held.keep().expect("kept");
+        let stands = content(b"{}\n").hash;
+        assert_eq!(
+            done_owed_as_read(&places, quest, "tern", &[("one", Some(&stands))]),
+            Some(Vec::new()),
+            "held as the carry read it"
+        );
+        assert_eq!(
+            done_owed_as_read(&places, quest, "tern", &[("one", None)]),
+            Some(vec!["one".to_owned()]),
+            "one the carry read nothing of is owed, whatever stands at its name"
+        );
+        let other = content(b"{\"other\": true}\n").hash;
+        assert_eq!(
+            done_owed_as_read(&places, quest, "tern", &[("one", Some(&other))]),
+            Some(vec!["one".to_owned()]),
+            "and so is one it read otherwise than this machine's ledger last saw it"
         );
     }
 }

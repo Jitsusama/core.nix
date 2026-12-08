@@ -50,6 +50,32 @@ const ANSWERED_WITHIN: Duration = Duration::from_secs(5 * 60);
 /// the wait open for as long.
 const ANSWERED_AT_MOST: Duration = Duration::from_secs(4 * 60 * 60);
 
+/// How long a carry waits, once its quest is shared, for the machine
+/// it goes to to say it holds each done file, where that machine's
+/// link serves what it was shared at once: the share step's own
+/// ([`Hands::hold_wait`]), begun again while the quest is seen to
+/// cross. It counts toward neither [`PATIENCE`] nor the wait for the
+/// starts to run, but for what each look itself takes. Ten minutes,
+/// as long as an arrival waits for its done file by G2E0EI's reading
+/// of the harness: a start asked the moment the quest was shared
+/// found its done file if it came within those, so no carry that
+/// went through so fails here for a done file slow to cross. A
+/// command's own carry sees files land whole only, so one behind a
+/// file longer in crossing than this fails with nothing started.
+const HELD_WITHIN: Duration = Duration::from_secs(10 * 60);
+
+/// The longest a carry waits in all for its done files to be held,
+/// from when it first waits for them, however its quest moves
+/// meanwhile: half an hour. A machine asked to carry a quest back
+/// has its starts let in for an hour from the ask, by the link's
+/// `CARRIES_BACK_WITHIN`, and the sessions have [`PATIENCE`] to
+/// carry before this wait, so the two together stay inside that
+/// hour; four hours here, as [`ANSWERED_AT_MOST`] gives the wait for
+/// the starts, asked them past it, each session ended and none let
+/// in. It keeps a carry's longest inside the six hours the mark of
+/// a handover taken home stands too.
+const HELD_AT_MOST: Duration = Duration::from_secs(30 * 60);
+
 /// How a carry's hands put a request to the node from within it, rather
 /// than over its socket: answered as the asker the node vouched for.
 pub type Asking = Box<dyn Fn(&Request) -> Reply + Send>;
@@ -73,6 +99,14 @@ pub struct Through {
     /// When no wait begun afresh ends later than: [`ANSWERED_AT_MOST`]
     /// from the first, and none until then.
     afresh_by: Option<Instant>,
+    /// When the share step's own wait ends ([`Hands::hold_wait`]),
+    /// and when none of it begun afresh ends later than
+    /// ([`HELD_AT_MOST`] from the first): none until it first waits.
+    held: Option<(Instant, Instant)>,
+    /// The machine these hands last shared the quest with, where it
+    /// is asked each start before it holds a done file
+    /// ([`started_first`]), as that share read the two machines.
+    first: Option<String>,
     /// Whether these hands say of the tell and the takes they put to
     /// the node that a link proved them ([`Self::proven`]).
     proven: bool,
@@ -120,6 +154,8 @@ impl Through {
             handover,
             until: Instant::now() + patience,
             afresh_by: None,
+            held: None,
+            first: None,
             proven: false,
             began: jiff::Timestamp::now(),
             read: BTreeMap::new(),
@@ -240,13 +276,40 @@ fn workers_beside(
     far: Option<&crate::facts::Machine>,
 ) -> bool {
     type Machine = crate::facts::Machine;
-    let works = |one: &Machine| {
+    let made = |one: &Machine, by: &Machine| one.made_by.as_deref() == Some(by.name.as_str());
+    both_work(here, far) && here.zip(far).is_some_and(|(here, far)| !made(here, far))
+}
+
+/// Whether `here` and `far` each declare itself a worker.
+fn both_work(here: Option<&crate::facts::Machine>, far: Option<&crate::facts::Machine>) -> bool {
+    let works = |one: &crate::facts::Machine| {
         let declared = one.declared.as_ref();
         declared.is_some_and(crate::declared::Declared::is_worker)
     };
-    let made = |one: &Machine, by: &Machine| one.made_by.as_deref() == Some(by.name.as_str());
     here.zip(far)
-        .is_some_and(|(here, far)| works(here) && works(far) && !made(here, far))
+        .is_some_and(|(here, far)| works(here) && works(far))
+}
+
+/// Whether `far` is asked each start of a carry from `here`, this
+/// machine, before it holds a done file: each declares itself a
+/// worker and no provider's link reaches `far`, whichever made the
+/// other. By reading the link, the end of such a machine that this
+/// one didn't make takes a quest's handover only once it has let an
+/// arrival of the carry, the worker that made this one as a room
+/// beside it, so waiting for it to hold a done file first would
+/// wait on what only a start brings. One this machine made by a
+/// key's link takes what it is given at once, and could be waited
+/// for; it is started first all the same, as it was before any
+/// carry waited, since nothing here has traced that this machine's
+/// end keeps what such a machine says it holds. This is no rule of
+/// who is given a quest, which [`workers_beside`] is: it leaves the
+/// worker that made this machine out of the gift, and that worker
+/// is started first here.
+fn started_first(
+    here: Option<&crate::facts::Machine>,
+    far: Option<&crate::facts::Machine>,
+) -> bool {
+    both_work(here, far) && !far.is_some_and(|one| one.worker)
 }
 
 /// Whether `linked`, as [`Through::linked`] gives it, is out of reach with
@@ -944,6 +1007,10 @@ impl Hands for Through {
         }
         let beside = workers_beside(here.as_ref(), linked.as_ref());
         let by_way = linked.as_ref().is_some_and(|one| one.worker);
+        // Kept as this look read the two, so the carry's steps ask
+        // the node no second time which it is.
+        let first = started_first(here.as_ref(), linked.as_ref());
+        self.first = first.then(|| to.to_owned());
         let shared = match linked.as_ref().map_or(Lent::Not, Lent::of) {
             // A room is one of the person's own to a carry, but its link is
             // a worker's, which serves only what it was given. A worker
@@ -1074,6 +1141,67 @@ impl Hands for Through {
         crate::share::crossing::owed(&self.shares, quest, to)
             .ok()
             .flatten()
+    }
+
+    fn hold_wait(&mut self) -> bool {
+        if self.held.is_none() {
+            self.hold_afresh();
+        }
+        let ended = self.held.is_none_or(|(until, _)| Instant::now() >= until);
+        if ended || self.stopped() {
+            return false;
+        }
+        thread::sleep(LOOK_EVERY);
+        // What the other machine took to hold them is none of the
+        // time the sessions here have to carry and to end.
+        self.until += LOOK_EVERY;
+        true
+    }
+
+    fn hold_afresh(&mut self) {
+        let now = Instant::now();
+        let most = self.held.map_or(now + HELD_AT_MOST, |(_, most)| most);
+        self.held = Some(((now + HELD_WITHIN).min(most), most));
+    }
+
+    /// As the last [`Hands::share`] with `to` read it
+    /// ([`started_first`]), and none where these hands shared with
+    /// no such machine, so its done files are waited for.
+    fn started_first(&mut self, to: &str) -> bool {
+        self.first.as_deref() == Some(to)
+    }
+
+    /// Read from the quest's ledger as last kept, as [`Self::owed`]
+    /// is, and each done file from this disk as a carry reads one to
+    /// start from ([`plain`], [`Plain::whole`]), so nothing left at a
+    /// done file's name holds a look or floods it: one that can't be
+    /// read so is owed.
+    fn done_owed(&mut self, quest: &str, to: &str, done: &[Done]) -> Result<Vec<String>, String> {
+        let here = self.handover.file_name().and_then(OsStr::to_str);
+        let here = here.ok_or_else(|| format!("{quest}'s handover here has no name"))?;
+        let hash = |one: &Done| {
+            let path = self.handover.join(format!("{}{DONE}", one.session));
+            let read = plain(&path).ok()?.whole().ok()?;
+            Some(content(&read).hash)
+        };
+        let read: Vec<(&str, Option<String>)> = done
+            .iter()
+            .map(|one| (one.session.as_str(), hash(one)))
+            .collect();
+        let read: Vec<(&str, Option<&str>)> = read
+            .iter()
+            .map(|(session, hash)| (*session, hash.as_deref()))
+            .collect();
+        match crate::share::crossing::done_owed(&self.shares, quest, (here, to), &read) {
+            Ok(Some(owed)) => Ok(owed),
+            // One that has said nothing of the quest holds none of it.
+            Ok(None) => Ok(done.iter().map(|one| one.session.clone()).collect()),
+            Err(error) => Err(format!("{quest}'s ledger can't be read: {error}")),
+        }
+    }
+
+    fn note(&mut self, line: &str) {
+        said!("mycelium: {line}");
     }
 
     fn clock(&self) -> crate::timings::Clock {
@@ -6890,5 +7018,328 @@ mod tests {
             "an answer that is neither is said as it came"
         );
         node.join().expect("the stand-in ended");
+    }
+
+    /// Whether `hands`, which shared a quest with `to`, ask each
+    /// start there before `to` says it holds a done file.
+    fn started_first(hands: &mut super::Through, to: &str) -> bool {
+        super::Hands::started_first(hands, to)
+    }
+
+    // The council on the wait for done files (000112), 8 December
+    // 2026: whether a machine is started first was asked of the node
+    // again once the share had read its machines, and a node too
+    // busy to answer the second ask read as a machine to wait for.
+    // Such a machine takes a handover only once it let an arrival,
+    // so the wait couldn't end, and a carry that went through before
+    // failed with nothing started. It read the gift's rule too,
+    // which leaves out the worker that made this one: that worker's
+    // end takes a handover no sooner than a room beside does.
+    #[test]
+    fn a_carry_tells_which_machine_is_started_first_by_what_its_share_read() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        let notes = places.scratch.join(quest).join("handover").join("skiff");
+        fs::create_dir_all(&notes).expect("a handover");
+        fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
+        let paid = |name: &str, made_by: Option<&str>| facts::Machine {
+            declared: Some(Declared {
+                costs_money: true,
+                ..Declared::default()
+            }),
+            made_by: made_by.map(str::to_owned),
+            ..facts::measure(name, &facts::Sources::nowhere())
+        };
+        // Lent by a provider's link for agents, as a room is.
+        let lent = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..paid("wren", None)
+        };
+        let lasting = |name: &str| facts::measure(name, &facts::Sources::nowhere());
+        // This machine, the one it carries to, and whether that one
+        // is started first.
+        let cases = vec![
+            (
+                paid("skiff", None),
+                paid("tern", None),
+                true,
+                "a room beside",
+            ),
+            (
+                paid("skiff", Some("kestrel")),
+                paid("kestrel", None),
+                true,
+                "the worker that made this one, whose end takes as a room beside does",
+            ),
+            (
+                paid("kestrel", None),
+                paid("tern", Some("kestrel")),
+                true,
+                "a worker this one made that no provider's link reaches, as before",
+            ),
+            (
+                paid("skiff", None),
+                lent,
+                false,
+                "a room by a provider's link",
+            ),
+            (
+                paid("skiff", None),
+                lasting("osprey"),
+                false,
+                "one of the person's own",
+            ),
+            (
+                lasting("osprey"),
+                paid("tern", None),
+                false,
+                "a worker, from a machine of the person's own",
+            ),
+        ];
+        for (here, far, first, what) in cases {
+            let to = far.name.clone();
+            let asked = Arc::new(AtomicUsize::new(0));
+            let machines = vec![here, far];
+            let mut hands = Through::new(
+                dir.path().join("work.sock"),
+                places.clone(),
+                quest,
+                Duration::from_secs(1),
+            )
+            .asking(Box::new(move |request| match request {
+                Request::Machines if asked.fetch_add(1, Ordering::Relaxed) == 0 => {
+                    Ok(Response::Machines(machines.clone()))
+                }
+                other => Err(format!("asked {other:?} once the share had read them")),
+            }));
+            hands.share(quest, &to).expect(what);
+            assert_eq!(
+                started_first(&mut hands, &to),
+                first,
+                "{what}, though the node answers no second ask"
+            );
+        }
+    }
+
+    /// The sessions among `sessions` whose done file `hands` find
+    /// `to` yet to say it holds, or why they can't tell.
+    fn owed_through(
+        hands: &mut super::Through,
+        quest: &str,
+        to: &str,
+        sessions: &[&str],
+    ) -> Result<Vec<String>, String> {
+        let done = |session: &&str| super::Done {
+            session: (*session).to_owned(),
+            started_before: None,
+        };
+        let done: Vec<super::Done> = sessions.iter().map(done).collect();
+        super::Hands::done_owed(hands, quest, to, &done)
+    }
+
+    // The same round: nothing ran what the hands read of a done
+    // file's holding over a real share; each done file was read by a
+    // bare read at every look, which a pipe left at its name holds
+    // for good; and a ledger that couldn't be read told as little as
+    // a machine that had said nothing.
+    #[test]
+    fn the_hands_read_what_a_machine_holds_of_each_done_file_as_a_carry_reads_one() {
+        let quest = "QEST-20261208-HELD01";
+        let (dir, at, mut hands) = hands_at(quest);
+        let host = at
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("the handover's folder")
+            .to_owned();
+        let places = super::Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        fs::write(places.record(quest).join("README.md"), "# Held\n").expect("a README");
+        write_done(&at, "s-first");
+        places.offer(quest, &[]).expect("shared");
+        let looked = || {
+            let mut held = places.ledgers().hold(quest).expect("held");
+            let shared = places.quest(quest, &held.ledger);
+            held.ledger.scan(&shared, &host).expect("scanned");
+            held.keep().expect("kept");
+            held.ledger.states()
+        };
+        let says_tern_holds = |files| {
+            let mut held = places.ledgers().hold(quest).expect("held");
+            held.ledger.theirs.insert("tern".to_owned(), files);
+            held.keep().expect("kept");
+        };
+        let first = looked();
+        let owed = |hands: &mut super::Through| owed_through(hands, quest, "tern", &["s-first"]);
+        assert_eq!(
+            owed(&mut hands),
+            Ok(vec!["s-first".to_owned()]),
+            "a machine that has said nothing of the quest holds none of it"
+        );
+        says_tern_holds(first.clone());
+        assert_eq!(owed(&mut hands), Ok(Vec::new()), "held as it stands here");
+        fs::write(at.join("s-first.done.json"), "{\"session\": \"s-first\"}")
+            .expect("written again");
+        let second = looked();
+        assert_eq!(
+            owed(&mut hands),
+            Ok(vec!["s-first".to_owned()]),
+            "the one it holds is older than the one this machine's ledger saw last"
+        );
+        says_tern_holds(second);
+        assert_eq!(
+            owed(&mut hands),
+            Ok(Vec::new()),
+            "and held once it has that one"
+        );
+        let unread = owed_through(&mut hands, "no quest's id", "tern", &["s-first"])
+            .expect_err("no ledger is read for what is no quest");
+        assert!(
+            unread.starts_with("no quest's id's ledger can't be read: "),
+            "why it can't be told is said: {unread}"
+        );
+        // A ledger that is there and holds no ledger, as one cut
+        // short is.
+        let ledger = places.state.join("shared").join(format!("{quest}.json"));
+        let kept = fs::read(&ledger).expect("the ledger as kept");
+        fs::write(&ledger, "{ no ledger").expect("spoilt");
+        let unread = owed(&mut hands).expect_err("a ledger that can't be read");
+        assert!(
+            unread.starts_with(&format!("{quest}'s ledger can't be read: ")),
+            "it is said as unread, with why, and not as a machine holding none: {unread}"
+        );
+        fs::write(&ledger, kept).expect("put back");
+        let made = std::process::Command::new("mkfifo")
+            .arg(at.join("s-pipe.done.json"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe");
+        let (tell, told) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let both = ["s-first", "s-pipe"];
+            let _ = tell.send(owed_through(&mut hands, quest, "tern", &both));
+        });
+        let owed = told
+            .recv_timeout(Duration::from_secs(10))
+            .expect("a pipe at a done file's name holds no look");
+        assert_eq!(
+            owed,
+            Ok(vec!["s-pipe".to_owned()]),
+            "and what can't be read as a done file is owed"
+        );
+    }
+
+    /// How long the share step's own wait lasts before it begins
+    /// afresh, and at most.
+    fn held_spans() -> (Duration, Duration) {
+        (super::HELD_WITHIN, super::HELD_AT_MOST)
+    }
+
+    /// When the share step's own wait of `hands` ends, and when none
+    /// of it begun afresh ends later than.
+    fn held_of(hands: &super::Through) -> Option<(std::time::Instant, std::time::Instant)> {
+        hands.held
+    }
+
+    /// Begins the share step's own wait of `hands` afresh.
+    fn hold_afresh(hands: &mut super::Through) {
+        super::Hands::hold_afresh(hands);
+    }
+
+    /// Waits a look of the share step's own wait of `hands`, where it
+    /// has more, and says whether it had.
+    fn hold_wait(hands: &mut super::Through) -> bool {
+        super::Hands::hold_wait(hands)
+    }
+
+    /// Ends the share step's own wait of `hands` at `until`, none of
+    /// it begun afresh ending later than `most`.
+    fn held_set(hands: &mut super::Through, until: std::time::Instant, most: std::time::Instant) {
+        hands.held = Some((until, most));
+    }
+
+    // The second council on the wait for done files (000002 of 8
+    // December 2026): nothing ran the hands' own wait, where its
+    // bounds and what it gives back to the carry's live. It found
+    // too that four hours of it could put a carry back's starts past
+    // the hour the machine that asked lets them in, by the link's
+    // `CARRIES_BACK_WITHIN`, read there and tied to it by this test
+    // alone; and that five minutes of it failed a carry whose done
+    // file an arrival would have waited ten for.
+    #[test]
+    fn the_wait_for_done_files_is_bounded_and_gives_back_what_it_slept() {
+        use std::time::Instant;
+        let (within, most) = held_spans();
+        assert_eq!(
+            within,
+            Duration::from_secs(10 * 60),
+            "as long as an arrival waits for its done file"
+        );
+        assert!(
+            most > within && super::PATIENCE + most < Duration::from_secs(60 * 60),
+            "with the sessions' time to carry, inside the hour a carry back's starts \
+             are let in: {most:?}"
+        );
+        let (_dir, _at, mut hands) = hands_at("QEST-20261208-HELD02");
+        assert_eq!(held_of(&hands), None, "no wait until it first waits");
+        let before = Instant::now();
+        hold_afresh(&mut hands);
+        let after = Instant::now();
+        let (until, by) = held_of(&hands).expect("begun");
+        assert!(
+            until >= before + within && until <= after + within,
+            "it lasts its span from when it began"
+        );
+        assert!(
+            by >= before + most && by <= after + most,
+            "and none begun afresh ends later than its most from the first"
+        );
+        let near = Instant::now() + Duration::from_secs(1);
+        held_set(&mut hands, near, near);
+        hold_afresh(&mut hands);
+        assert_eq!(
+            held_of(&hands),
+            Some((near, near)),
+            "one begun afresh near its most ends at it, and the most stays"
+        );
+        let carrys = hands.until;
+        let slept = Instant::now();
+        assert!(hold_wait(&mut hands), "a look within the wait");
+        assert!(slept.elapsed() >= super::LOOK_EVERY, "which waits a look");
+        assert_eq!(
+            hands.until,
+            carrys + super::LOOK_EVERY,
+            "and gives the carry's own wait back what it slept"
+        );
+        let past = Instant::now();
+        held_set(&mut hands, past, past);
+        let asked = Instant::now();
+        assert!(!hold_wait(&mut hands), "none once it has ended");
+        assert!(asked.elapsed() < super::LOOK_EVERY, "nor is a look slept");
+
+        let (_dir, _at, hands) = hands_at("QEST-20261208-HELD03");
+        let stopped = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let mut hands = hands.stopping(stopped);
+        let asked = Instant::now();
+        assert!(
+            !hold_wait(&mut hands) && asked.elapsed() < super::LOOK_EVERY,
+            "and none, slept for no look, once whoever carries has stopped"
+        );
     }
 }

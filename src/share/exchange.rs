@@ -38699,4 +38699,55 @@ mod tests {
         let refused = named("coot").expect_err("a link on the way");
         assert!(refused.to_string().contains("is a link"), "{refused}");
     }
+
+    /// Whether `here`'s ledger says `to` holds the done file of
+    /// session `session` in `here`'s own folder of [`QUEST`]'s
+    /// handover, as a carry that read `read` of it would find.
+    fn done_held(here: &Machine, to: &str, session: &str, read: &[u8]) -> bool {
+        let hash = content(read).hash;
+        let read = [(session, Some(hash.as_str()))];
+        crate::share::crossing::done_owed(&here.places, QUEST, (here.name, to), &read)
+            .expect("the ledger read")
+            .is_some_and(|owed| owed.is_empty())
+    }
+
+    // The second council on a carry's wait for done files (000002 of
+    // 8 December 2026): each test of that wait wrote the other
+    // machine's word into the ledger itself, so nothing said that a
+    // machine which took a done file over a link leaves its carry
+    // able to tell. Held here for the two machines a carry waits
+    // for: a room this machine made, given the quest to write, and
+    // the machine that made a room, asked to carry back.
+    #[test]
+    fn a_done_file_another_machine_took_over_its_link_is_told_as_held_there() {
+        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        left_in_scratch(&skiff, QUEST, "handover/skiff/s-harbour.done.json", b"{}\n");
+        assert!(
+            !done_held(&skiff, "tern", "s-harbour", b"{}\n"),
+            "a done file the room has yet to take is owed it"
+        );
+        talk(&mut near, &mut far);
+        assert_eq!(
+            in_scratch(&tern, QUEST, "handover/skiff/s-harbour.done.json").as_deref(),
+            Some(&b"{}\n"[..]),
+            "the room takes it"
+        );
+        assert!(
+            done_held(&skiff, "tern", "s-harbour", b"{}\n"),
+            "and its word that it holds it ends the wait of a carry to it"
+        );
+
+        handed_back(&tern, b"its talk there\n");
+        asked_back(&skiff, "tern");
+        assert!(
+            !done_held(&tern, "skiff", "s-harbour", b"{}\n"),
+            "nor is one of a carry back held before the two have talked"
+        );
+        talk(&mut near, &mut far);
+        assert!(
+            done_held(&tern, "skiff", "s-harbour", b"{}\n"),
+            "the room is told the machine that made it holds the done file of a carry \
+             back, so its carry's wait for that ends too"
+        );
+    }
 }

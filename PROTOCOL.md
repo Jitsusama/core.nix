@@ -7255,11 +7255,48 @@ in order and says each step:
    of since its node began (`heard_this_run`), as after a restart, is
    refused, saying its sessions wait in the handover here; one whose
    link dropped after it spoke this run is shared as its link said, and
-   its start waits for the link's redial, as any start does. A node too
-   old to say `heard_this_run` refuses every machine out of reach. One
-   gone from the node's machines since the find is shared as one of the
-   person's own, unscreened, but given nothing; a worker's link serves
-   only the quests given to it, so a worker there is served none of it.
+   what follows waits for the link's redial: its done files to be held,
+   where the step waits for them, which fails with nothing started where
+   the redial takes longer than that wait, and its start where that is
+   asked first, as any start does. A node too old to say
+   `heard_this_run` refuses every machine out of reach. One gone from
+   the node's machines since the find is shared as one of the person's
+   own, unscreened, but given nothing; a worker's link serves only the
+   quests given to it, so a worker there is served none of it, says it
+   holds no done file, and the step fails once its wait for them ends,
+   with nothing started.
+   Shared, the step waits until the machine says it holds the done file
+   of each session, and of the quest's own work, as it stands here, and
+   fails where it never does, with nothing started: its line names each
+   done file owed, says the sessions wait in the handover here, that a
+   carry made again goes on from what the machine holds by then, and how
+   a person takes up here again a session that has ended here, in the
+   harness's words. Where what the machine holds can't be told, as with
+   a ledger that can't be read, the step waits likewise, and its failure
+   says that and why, not that the machine holds none; where this
+   machine's node stops meanwhile, it says that, and to carry again once
+   the node is back. The wait is ten minutes, as long as an arrival
+   waits for its done file, begun again while the quest's files are seen
+   to cross, half an hour at most, so that a carry asked back still asks
+   its starts within the hour they are let in. It is the step's own: but
+   for what its looks take, it counts toward neither the time the
+   sessions have to carry and to end nor the last step's five minutes
+   and four hours. A machine that has said nothing of the quest holds
+   none of it; a done file written again since this machine's ledger
+   last looked at it is owed, and so is one the carry can't read as it
+   reads one to start from. A machine isn't waited for where it and this
+   one each declare themselves a worker and no provider's link reaches
+   it, whichever made the other: by reading the link, such a machine
+   that this one didn't make takes a handover only once it has let an
+   arrival, and one this machine made is asked first as it was before
+   any carry waited. Which a machine is, the step reads once, as it
+   shares. Its starts are asked first, and where the last step's wait
+   fails, or this machine's node stopping cuts it short, its failure
+   names each done file the machine never said it holds among those of
+   the starts not seen to run and the quest's own, as files an arrival
+   there may lack, and so does a log line of the process that carries,
+   the node's where the node does; where what it holds can't be told,
+   both say that instead.
 4. `start`: each carried session starts again on the machine, held:
    those told to carry first, then the quest's own, then those the find
    couldn't ask of, so a refusal the ask couldn't foresee meets no
