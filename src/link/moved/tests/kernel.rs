@@ -256,14 +256,14 @@ fn a_kind_never_answered_that_cant_be_asked_reads_as_none_of_that_kind() {
 // first address after as a move.
 #[tokio::test(start_paused = true)]
 async fn a_first_asking_that_fails_reads_as_no_address_and_the_answer_after_as_a_move() {
-    let asked = Arc::new(Mutex::new(None));
-    let (_watching, moves) = watched_while(&asked);
+    let older = Arc::new(Mutex::new(None));
+    let (_watching, moves) = watched_while(&older);
     tokio::time::sleep(Duration::from_millis(2_500)).await;
     assert_eq!(
         said_watched(),
         ["this machine's own addresses are watched: it sends from no address"]
     );
-    *asked.lock().expect("what it answers") = Some(9);
+    *older.lock().expect("what it answers") = Some(9);
     tokio::time::sleep(Duration::from_secs(2)).await;
     assert_eq!(
         said_moved(),

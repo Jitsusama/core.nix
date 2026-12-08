@@ -443,12 +443,9 @@ fn dialled_at(way: &mut Undialled, since: tokio::time::Instant) -> Vec<u64> {
 
 /// Moves skiff's addresses once `millis` have passed since `since`.
 /// Each test moves them half a second past a whole one, to be
-/// counted at the look half a second on. All but two have that
-/// three seconds into a wait of sixteen or more, clear of the
-/// wait's start, of the two seconds no hurry cuts into, and of its
-/// end: the flap each three seconds, which counts dials and holds
-/// no times, and the ten in ten minutes, whose moves are counted a
-/// second after a dial on purpose.
+/// counted at the look half a second on, so none is made at an
+/// instant a dial falls. Where in a wait a move is counted is each
+/// test's own to choose, and to say where it turns on it.
 async fn moves_at(way: &Undialled, since: tokio::time::Instant, millis: u64) {
     tokio::time::sleep_until(since + Duration::from_millis(millis)).await;
     let mut sends = way.sends.lock().expect("what it sends from");
@@ -566,7 +563,7 @@ async fn an_address_that_flaps_on_has_a_way_dialled_little_more_than_its_waits_l
 
 // The twenty-two the protocol gives for moves seventeen seconds
 // apart was counted by no test of a flap that goes on: the one
-// test at that pace makes four moves and stops.
+// test that lists dials at that pace makes four moves and stops.
 #[tokio::test(start_paused = true)]
 async fn an_address_that_flaps_each_seventeen_seconds_has_a_way_dialled_twenty_two_times() {
     let began = tokio::time::Instant::now();
