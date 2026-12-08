@@ -616,12 +616,15 @@ mod tests {
             );
         }
         let resumed = json!({"id": "slack:C1:1.0", "resumed": {"at": 2}});
-        let again = crate::record::keep(&folder, "slack:C1:1.0", &resumed);
+        let (again, synced) = refusing(None, || {
+            crate::record::keep(&folder, "slack:C1:1.0", &resumed)
+        });
         assert!(
             again.as_ref().is_ok_and(|kept| !*kept)
-                && read(&folder.join("slack-C1-1.0.json")) == said,
-            "and a record that reads is left as it stands, the stop said again being \
-             the same stop: {again:?}"
+                && read(&folder.join("slack-C1-1.0.json")) == said
+                && synced.is_empty(),
+            "and a record that reads is left as it stands, with nothing synced, the \
+             stop said again being the same stop: {again:?} {synced:?}"
         );
         let _ = fs::remove_dir_all(&folder);
     }
