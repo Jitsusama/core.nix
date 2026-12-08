@@ -26,20 +26,23 @@ onLinux {
   # The test call's run is told the minute its timer ticks at, in UTC as
   # the timer counts it, so it skips the tick systemd makes as a timer
   # stopped over its minute starts: on 7 December two switches each began
-  # a test call that way.
+  # a test call that way. The timer is held a minute accurate, which the
+  # run's two minutes of leave for a late tick lean on.
   call-under-load-knows-its-timer-s-minute =
     let
       home = account graphical;
       named = "CALL_UNDER_LOAD_MINUTE=";
       told = home.systemd.user.services.call-under-load.Service.Environment or [ ];
       minute = lib.removePrefix named (lib.findFirst (lib.hasPrefix named) named told);
-      ticks = home.systemd.user.timers.call-under-load.Timer.OnCalendar or null;
+      timer = home.systemd.user.timers.call-under-load.Timer;
+      ticks = timer.OnCalendar or null;
+      accurate = timer.AccuracySec or null;
       # The run reads it by the name the unit gives it under.
       read = lib.hasInfix "\"${lib.removeSuffix "=" named}\"" (builtins.readFile ./src/main.rs);
     in
     holds "call-under-load-knows-its-timer-s-minute"
-      "call-under-load's run isn't told the minute its timer ticks at, in UTC."
-      (minute != "" && ticks == "*:${minute} UTC" && read);
+      "call-under-load's run isn't told its timer's minute, in UTC, or the timer isn't a minute accurate."
+      (minute != "" && ticks == "*:${minute} UTC" && accurate == "1min" && read);
 
   # Only the test call, whose Chromes must get what his apps get, sits in
   # Joel's apps' slice; every other unit of call-under-load's, which only

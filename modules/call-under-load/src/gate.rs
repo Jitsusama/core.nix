@@ -174,8 +174,8 @@ pub const AT_THE_KEYS: u64 = 15 * 60;
 pub const HOUR: u64 = 60 * 60;
 
 /// How far past its minute the timer's tick may be stamped and still be
-/// the hour's own, in seconds: the timer is a minute accurate, and a
-/// wake-up under the heaviest load comes seconds late.
+/// the hour's own, in seconds: the timer's unit holds it a minute
+/// accurate, and a wake-up under the heaviest load comes seconds late.
 const ON_ITS_MINUTE: u64 = 2 * 60;
 
 /// Why a run its timer started isn't the hour's, if it isn't. The timer
@@ -185,18 +185,30 @@ const ON_ITS_MINUTE: u64 = 2 * 60;
 /// from its last, and finds it already past when the timer was stopped
 /// over its minute. A switch starts a timer it finds stopped, so on
 /// 7 December two switches each began a whole test call in their own
-/// minute, after the timer had been stopped by hand.
+/// minute, after the timer had been stopped by hand. A machine that
+/// slept over the minute ticks as it wakes, off its minute too, and
+/// that hour is skipped the same: its line names both.
 pub fn off_its_minute(ticked: u64, minute: u64) -> Option<String> {
     let past_the_hour = (ticked / 1_000_000) % HOUR;
     let late = (past_the_hour + HOUR - (minute % 60) * 60) % HOUR;
     (late >= ON_ITS_MINUTE).then(|| {
         format!(
-            "its timer ticked at :{:02}, not at :{:02}, as one started after its minute \
-             passed does at once",
+            "its timer ticked at :{:02}, not at :{:02}, as one does at once when it starts \
+             after its minute passed, or when the machine slept over it",
             past_the_hour / 60,
             minute % 60
         )
     })
+}
+
+/// Why a run isn't the hour's, from what its unit's environment says:
+/// `ticked`, when systemd says the timer that started it ticked, and
+/// `minute`, the minute the unit names ([`off_its_minute`]). A run
+/// told neither is one started by hand, and runs; so does one told
+/// either in words that are no number, which says nothing of its tick.
+pub fn off_the_tick(ticked: Option<&str>, minute: Option<&str>) -> Option<String> {
+    let number = |said: Option<&str>| -> Option<u64> { said?.trim().parse().ok() };
+    off_its_minute(number(ticked)?, number(minute)?)
 }
 
 /// How old the last hour measured may be while Joel is at the keys and
@@ -338,8 +350,8 @@ mod tests {
         assert_eq!(
             off_its_minute(at(48, 18), 35).as_deref(),
             Some(
-                "its timer ticked at :48, not at :35, as one started after its minute passed \
-                 does at once"
+                "its timer ticked at :48, not at :35, as one does at once when it starts \
+                 after its minute passed, or when the machine slept over it"
             ),
             "a tick thirteen minutes late was taken for the hour's"
         );
@@ -356,6 +368,36 @@ mod tests {
             None,
             "a tick that ran into the next hour wasn't counted from its own minute"
         );
+    }
+
+    // 17:48:18 UTC on 7 December 2026, in microseconds, as systemd
+    // tells a run its timer started.
+    #[test]
+    fn a_run_told_no_tick_or_no_minute_runs_and_one_told_both_is_judged() {
+        let late = "1796665698000000";
+        assert!(
+            off_the_tick(Some(late), Some("35")).is_some(),
+            "a run told its tick was thirteen minutes off its minute ran"
+        );
+        assert_eq!(
+            off_the_tick(Some(" 1796665698000000\n"), Some("48")),
+            None,
+            "a run told a tick on its minute, with space about it, was skipped"
+        );
+        for (ticked, minute) in [
+            (None, Some("35")),
+            (Some(late), None),
+            (None, None),
+            (Some("soon"), Some("35")),
+            (Some(late), Some("")),
+            (Some("-1"), Some("35")),
+        ] {
+            assert_eq!(
+                off_the_tick(ticked, minute),
+                None,
+                "a run told {ticked:?} and {minute:?}, as one started by hand is, was skipped"
+            );
+        }
     }
 
     fn meeting(title: &str, start: u64, end: u64) -> Value {

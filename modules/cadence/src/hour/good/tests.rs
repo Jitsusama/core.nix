@@ -98,7 +98,7 @@ const AT_MOST: &[(&str, f64)] = &[
 /// The test call's timer as it reads while it runs, so the target it
 /// really carries is held to good.md.
 fn timer_running() -> Option<Measure> {
-    measures::apps::timer::timer("LoadState=loaded\nActiveState=active\n", NOW)
+    measures::apps::timer::timer("LoadState=loaded\nActiveState=active\n", "", NOW)
 }
 
 /// Both of the drives' measures judged, so the targets they really carry
