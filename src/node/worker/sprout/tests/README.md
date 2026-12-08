@@ -46,3 +46,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   through the worker socket from the hold it sprouted it from, which
   ends no hold here, no other cell's start, none sprouted from
   another hold and nothing the book never kept.
+- `words.rs`: what a sprout may name beside its words and where it
+  begins, below its own hold and beside. A model named ends the
+  lane's command, and one that reads as a flag or a path is refused
+  before anything starts; what its machine must be is judged beside
+  the machine it begins on, which a need never chooses; the cell its
+  work comes from is told to the lane alone, the start counted toward
+  the cell that asked and said made by it; and a name for its start
+  is taken below its own hold too, so an ask again begins no second
+  lane.
