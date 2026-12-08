@@ -8,15 +8,16 @@
 //! correction or asks where things stand. The text is never written,
 //! logged or sent, and nothing kept counts its length or its words: the
 //! day file and the reading state hold times, flags and counts of
-//! messages. Tool calls, their results and what the agents wrote are never
-//! decoded: a tool result gives only the time and tool name at its line's
-//! head, and an assistant entry's content is skipped unread. Each line is
-//! dropped as soon as it's read.
+//! messages, and the id each session's log opens with, so a go that
+//! lost him time names the session it was in. Tool calls, their results
+//! and what the agents wrote are never decoded: a tool result gives only
+//! the time and tool name at its line's head, and an assistant entry's
+//! content is skipped unread. Each line is dropped as soon as it's read.
 
 mod lost;
 
 use crate::words::{ALIKE, alike, asking_status, correcting, heard, nudging};
-pub use lost::painful;
+pub use lost::{painful, painful_in};
 use serde::{Deserialize, Serialize};
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 
@@ -28,6 +29,9 @@ const HIS: [&str; 1] = ["ask"];
 /// How far into a line its role is looked for. pi writes an entry's type,
 /// ids and time before its message's role, about 130 bytes in.
 const HEAD: usize = 400;
+/// The longest a session's id is taken as one. pi names a session by 36
+/// letters, digits and dashes.
+const ID_AT_MOST: usize = 64;
 /// How soon after a compaction's ask the call it cuts ends. pi's own cut
 /// lands a tenth of a second after the ask; five seconds leaves room for
 /// a loaded machine, and an abort later than that is his.
@@ -149,6 +153,10 @@ pub struct Log {
     /// The entry of the call that errored, which pi's retry edits out.
     #[serde(default)]
     pub error: Option<String>,
+    /// The session's id, as the log's first line names it; none where
+    /// it opens with no such line.
+    #[serde(default)]
+    pub session: Option<String>,
 }
 
 impl Log {
@@ -189,7 +197,11 @@ pub fn follow<F: Read + Seek>(file: &mut F, log: &mut Log) -> io::Result<()> {
         }
         let offset = log.end;
         log.end += u64::try_from(read).unwrap_or(u64::MAX);
-        if begins_with_role(&line, "user") {
+        if offset == 0 && head_has(&line, r#""type":"session""#) {
+            log.session = head_str(&line, "id")
+                .filter(|id| names(id))
+                .map(str::to_owned);
+        } else if begins_with_role(&line, "user") {
             let Some(message) = user(&line) else {
                 continue;
             };
@@ -267,15 +279,22 @@ pub fn follow<F: Read + Seek>(file: &mut F, log: &mut Log) -> io::Result<()> {
                 head_str(&line, "timestamp").and_then(iso_ms),
             )
         {
-            let took = (at - turn.tool_mark).max(0);
-            if head_str(&line, "toolName").is_some_and(|name| HIS.contains(&name)) {
-                turn.his_ms += took;
-            } else {
-                turn.tools_ms += took;
-            }
-            turn.tool_mark = turn.tool_mark.max(at);
+            tool_took(turn, &line, at);
         }
     }
+}
+
+/// Counts in his `turn` the time a tool took that ended at `at`, as its
+/// result's `line` names it: his own where the tool is one he answers,
+/// else the tools'.
+fn tool_took(turn: &mut Turn, line: &[u8], at: i64) {
+    let took = (at - turn.tool_mark).max(0);
+    if head_str(line, "toolName").is_some_and(|name| HIS.contains(&name)) {
+        turn.his_ms += took;
+    } else {
+        turn.tools_ms += took;
+    }
+    turn.tool_mark = turn.tool_mark.max(at);
 }
 
 /// A user entry: when he pressed Enter and when it reached the session,
@@ -433,6 +452,14 @@ struct Ask {
 fn asked_at(line: &[u8]) -> Option<i64> {
     let entry: AskLine = serde_json::from_slice(line).ok()?;
     Some(entry.data.at)
+}
+
+/// Whether `id` reads as a session's id and nothing else: letters,
+/// digits, dashes and underscores, at most [`ID_AT_MOST`] of them, so
+/// no words can ride into the day file as one.
+fn names(id: &str) -> bool {
+    let plain = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
+    !id.is_empty() && id.len() <= ID_AT_MOST && id.bytes().all(plain)
 }
 
 /// Whether a line is a message in this role, from the head of the line

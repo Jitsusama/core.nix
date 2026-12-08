@@ -38,6 +38,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing watches his apps, so a call or a window going slow under load goes
   unseen until he finds it himself.
 
+## The Test Call's Timer Off
+
+- Measures: `apps-under-load-timer`
+- Target: 10 minutes stopped or masked.
+- Joel, 19 Nov: "have everything be very quick to respond ... run insanely high quality video
+  and audio while the machine is totally under all the pressures"
+- Over costs him: no hour of his apps is measured while the timer is off, and nothing else says
+  so for two hours. On 7 December it lay stopped for most of seven.
+
 ## Joel Slowed
 
 - Measures: `joel-slowed`
@@ -106,7 +115,9 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 25 Nov: "i want this laptop to be less loaded overall."
 - Over costs him: the drive wears out sooner than five years, and a writer that starts today
   shows on the card today, where the share used moves a percent in about two and a half weeks at
-  that rate.
+  that rate. A day past the target says who the kernel charged its writes to: the share charged
+  to no slice first, then the slices that wrote most, since on 8 December the units running
+  accounted for under a third of a day's 2 TB.
 
 ## Sessions Here
 
@@ -463,7 +474,9 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: 0 sessions idle with work they could do, or parked on finished quests, and 0 moving
   quests with no cell, with their cells ended, or parked past a step's start. A parent's
   children that no cell took up count once, as one line to the parent's cell, which starts,
-  benches or closes each.
+  benches or closes each. A quest whose cell is listed nowhere an hour after one sat on it
+  waits one read, since a machine starting again drops its cells from the list until each is
+  back.
 - Joel, 23 Oct: "i need for them to all run autonomously ... make as much progress as possible
   ... without stopping unless they literally have nothing left to do"
 - Over costs him: work he expects done overnight that nobody is doing.

@@ -173,6 +173,7 @@ mod changed;
 mod cloud;
 mod command;
 mod decide;
+mod door;
 mod ended;
 mod finishing;
 mod freeing;
@@ -520,6 +521,7 @@ fn ran(arguments: &[String]) -> Result<(), Failure> {
         Some("outside") => return outside::outside(&arguments[1..]),
         Some("scoped") => return gate::fence::scoped(&arguments[1..]),
         Some("busy") => return busy::busy(&arguments[1..]),
+        Some("door") => return door::door(&arguments[1..]),
         Some("cargo") => {
             let dir =
                 env::var_os("NIX_OFFLOAD_DIR").map_or_else(|| PathBuf::from(DIR), PathBuf::from);

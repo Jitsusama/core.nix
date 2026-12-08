@@ -27,6 +27,10 @@
     "Mending.js"
   ];
   "Devices.js" = [ "Crossing.js" ];
+  "Drafts.qml" = [
+    "Kept.js"
+    "launcher/Drafts.js"
+  ];
   "DrawerPage.js" = [ "Search.js" ];
   "DrawerValue.js" = [
     "Identifier.js"
@@ -87,13 +91,16 @@
   "ScreenPicture.qml" = [ "Wallpaper.js" ];
   "Sessions.qml" = [
     "GivingBack.js"
+    "Kept.js"
     "PiSource.js"
     "Places.js"
     "Reopening.js"
     "SessionLines.js"
+    "SessionStarts.js"
     "SessionWindows.js"
     "Viewers.js"
     "Waiting.js"
+    "WantsLeft.js"
     "launcher/Order.js"
   ];
   "SessionLines.js" = [ "Viewers.js" ];
@@ -218,6 +225,7 @@
   "launcher/Firmware.qml" = [ "launcher/Seen.js" ];
   "launcher/ForYou.js" = [ "launcher/Order.js" ];
   "launcher/ForYouFilter.js" = [ "launcher/Order.js" ];
+  "launcher/ForYouGone.js" = [ "launcher/ForYouAsks.js" ];
   "launcher/Headings.js" = [ "Operators.js" ];
   "launcher/Heat.qml" = [ "launcher/Seen.js" ];
   "launcher/Held.js" = [ "launcher/Thrown.js" ];
@@ -281,15 +289,18 @@
   "launcher/Now.qml" = [
     "Fuzzy.js"
     "Hearing.js"
+    "Kept.js"
     "Marks.js"
     "When.js"
     "launcher/ActsSaid.js"
     "launcher/Ago.js"
     "launcher/ForYou.js"
+    "launcher/ForYouAsks.js"
     "launcher/ForYouCells.js"
     "launcher/ForYouDrawers.js"
     "launcher/ForYouFilter.js"
     "launcher/ForYouGone.js"
+    "launcher/ForYouKeys.js"
     "launcher/Here.js"
     "launcher/Keeping.js"
     "launcher/Lately.js"

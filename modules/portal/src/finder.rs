@@ -1,6 +1,9 @@
 //! The finder: a float over the cell that lists the node's cells as Joel
 //! types, the chosen one's standing and its three lines beside it, and
-//! says which he chose. It is laid as his Neovim's finder is
+//! says which he chose. It lists other things than every cell, each a
+//! level in from the list that names them (`Lists`), as a folder is in
+//! from the one that holds it in his file buffer, where `-` goes out a
+//! level and Return goes in. It is laid as his Neovim's finder is
 //! (docs/design.md, Neovim's finder is a float like the rest): on the
 //! floats' shade with a step of it round the list and the preview, never
 //! a line round it and nothing dimmed behind it, the prompt's mark in the
@@ -20,7 +23,7 @@ use serde_json::Value;
 use terminal_kit::layout::{cut, one_line, width};
 use terminal_kit::{Exit, Failure};
 
-use crate::cells::{self, Cell, Standing, Turns};
+use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::line::{marked, standing_mark};
 use crate::theme::Theme;
@@ -50,6 +53,110 @@ const UNDER: u16 = PREVIEW + 1;
 const LISTED: u16 = 3;
 /// The fewest squares a name is cut to before its address gives way.
 const NAME: usize = 12;
+/// The most squares of a cell's name a row keeps beside what the cell
+/// asks, and the fewest of what it asks worth saying beside the name.
+const ASKING: (usize, usize) = (24, 8);
+
+/// What the finder lists: every cell, which it floats on, or another
+/// thing a level in from the list that names them all.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Lists {
+    /// Each thing the finder lists, a level out from every other.
+    All,
+    #[default]
+    Cells,
+    /// The cells that need Joel, each with what it asks.
+    Needing,
+}
+
+impl Lists {
+    /// The lists a level in from the one that names them, in the order
+    /// it names them.
+    pub const WITHIN: [Self; 2] = [Self::Cells, Self::Needing];
+
+    /// What the float's title calls it, which is its row a level out.
+    pub fn title(self) -> &'static str {
+        match self {
+            Self::All => "Portal",
+            Self::Cells => "Cells",
+            Self::Needing => "Needs you",
+        }
+    }
+
+    /// What the preview says it holds, a level out.
+    fn holds(self) -> &'static str {
+        match self {
+            Self::All => "what the finder lists",
+            Self::Cells => "every cell, by how it stands",
+            Self::Needing => "the cells that wait on you, and what each asks",
+        }
+    }
+
+    /// What the float says where nothing is listed: that nothing
+    /// answers what's typed, or that the list is empty with nothing
+    /// typed, where an empty list says something of itself.
+    fn none(self, typed: &str) -> &'static str {
+        match self {
+            Self::Needing if typed.trim().is_empty() => "no cell needs you",
+            Self::Cells | Self::Needing => "no cell answers that",
+            Self::All => "nothing answers that",
+        }
+    }
+}
+
+/// One row the finder found.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Found {
+    Cell(Cell),
+    /// A list a level in, and how many rows it holds.
+    List(Lists, usize),
+}
+
+impl Found {
+    /// The cell the row is, where it's one.
+    pub fn cell(&self) -> Option<&Cell> {
+        match self {
+            Self::Cell(cell) => Some(cell),
+            Self::List(..) => None,
+        }
+    }
+}
+
+/// A row a choice can follow as its list changes, by what tells it
+/// from every other row of that list.
+pub trait Keyed {
+    fn key(&self) -> &str;
+}
+
+impl Keyed for Cell {
+    fn key(&self) -> &str {
+        &self.address
+    }
+}
+
+impl Keyed for Found {
+    fn key(&self) -> &str {
+        match self {
+            Self::Cell(cell) => cell.key(),
+            Self::List(lists, _) => lists.title(),
+        }
+    }
+}
+
+/// The lists a level in that answer what's typed: each whose title
+/// holds every word of it, whatever the case, in the order they're
+/// named in, with how many rows `holds` says each has.
+pub fn lists(typed: &str, holds: impl Fn(Lists) -> usize) -> Vec<Found> {
+    let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
+    Lists::WITHIN
+        .into_iter()
+        .filter(|lists| {
+            let title = lists.title().to_lowercase();
+            words.iter().all(|word| title.contains(word))
+        })
+        .map(|lists| Found::List(lists, holds(lists)))
+        .collect()
+}
 
 /// The three lines a cell keeps above its prompt, as its presence says
 /// them (the harness's `strip`), each by what the preview calls it.
@@ -75,8 +182,9 @@ fn rank(standing: Standing) -> u8 {
 /// The cells that answer what's typed: each whose name or address holds
 /// every word of it, whatever the case, in the order the list shows:
 /// by how each stands, and among those that stand alike by `place`,
-/// with `turns` saying when each last took a turn.
-pub fn matching(all: &[Cell], typed: &str, turns: &Turns) -> Vec<Cell> {
+/// with `order` saying when each last took a turn and since when each
+/// that needs Joel has.
+pub fn matching(all: &[Cell], typed: &str, order: &Order) -> Vec<Cell> {
     let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
     let mut found: Vec<Cell> = all
         .iter()
@@ -89,19 +197,89 @@ pub fn matching(all: &[Cell], typed: &str, turns: &Turns) -> Vec<Cell> {
     found.sort_by(|one, other| {
         rank(one.standing)
             .cmp(&rank(other.standing))
-            .then_with(|| place(one, turns).cmp(&place(other, turns)))
+            .then_with(|| place(one, order).cmp(&place(other, order)))
     });
     found
 }
 
-/// A cell's place among those that stand as it does: the one that took
-/// a turn last is first, since the work Joel was at last is the work
-/// he most often comes back for (Joel's steward, 2026-12-07: "newest
-/// turn first"), and one that has said no turn comes after all that
-/// have. Two that say the same are placed by name.
-pub fn place<'a>(cell: &'a Cell, turns: &'a Turns) -> (Reverse<&'a str>, (String, &'a str)) {
-    let turned = turns.get(&cell.address).map_or("", String::as_str);
-    (Reverse(turned), by_name(cell))
+/// The cells Tab offers where a line names one: every cell by its
+/// address, which is one word whatever its name holds, with its name
+/// as what it is, in the order the list shows them with nothing typed,
+/// so the first offered is the one the finder would rest on.
+pub fn offered(all: &[Cell], order: &Order) -> Vec<(String, String)> {
+    matching(all, "", order)
+        .into_iter()
+        .map(|cell| (cell.address, cell.name))
+        .collect()
+}
+
+/// Where a cell is placed among those that stand as it does: whether
+/// it has no wait, since when it has waited, when it last took a
+/// turn, newest first, and its name.
+pub type Place<'a> = (bool, &'a str, Reverse<&'a str>, (String, &'a str));
+
+/// A cell's place among those that stand as it does. Of the cells
+/// that need Joel the one that has waited on him longest is first,
+/// and two that began to wait together are placed by name, so the
+/// list's first row, Tab's first offer, the cell a bare portal opens
+/// and the cell next goes to are one cell, and no turn taken moves it
+/// (the design's word and Joel's steward's, 2026-12-08: "one order").
+/// One whose session says no time comes after all that do. Those,
+/// and every cell that stands otherwise, go by the turn each took
+/// last, the newest first, since the work Joel was at last is the
+/// work he most often comes back for (Joel's steward, 2026-12-07:
+/// "newest turn first"), and one that has said no turn comes after
+/// all that have. Two that say the same are placed by name.
+pub fn place<'a>(cell: &'a Cell, order: &'a Order) -> Place<'a> {
+    let since = Some(cell)
+        .filter(|cell| cell.standing == Standing::NeedsYou)
+        .and_then(|cell| order.waits.get(&cell.address));
+    let turned = match since {
+        Some(_) => "",
+        None => order.turns.get(&cell.address).map_or("", String::as_str),
+    };
+    (
+        since.is_none(),
+        since.map_or("", String::as_str),
+        Reverse(turned),
+        by_name(cell),
+    )
+}
+
+/// What the preview says in place of a cell's three lines until the
+/// node has said its session, and again once the node gives it no
+/// more: lines that were read are shown as they are now or not at
+/// all, and room left blank would read as a cell that says none.
+const UNSEEN: &str = "its lines aren't read yet";
+
+/// What a row says of a wait that hasn't been read from the node yet,
+/// so a cell that needs him never stands with nothing said of how
+/// long.
+const UNREAD: &str = "not read yet";
+
+/// What each row of the list says of how long its cell has waited on
+/// Joel, by the cell's address, so the order they are in explains
+/// itself: how long, as of `now`, for each that needs him and whose
+/// wait is read, and while they are `unread` that it isn't yet for
+/// each whose wait isn't held. A cell that doesn't need him says
+/// nothing, nor one whose session says no time once it's read.
+pub fn waited<'a>(
+    found: impl IntoIterator<Item = &'a Cell>,
+    waits: &Waits,
+    unread: bool,
+    now: i64,
+) -> Vec<(String, String)> {
+    found
+        .into_iter()
+        .filter(|cell| cell.standing == Standing::NeedsYou)
+        .filter_map(|cell| {
+            let since = waits.get(&cell.address);
+            let said = since
+                .and_then(|since| cells::waited(since, now))
+                .or_else(|| unread.then(|| UNREAD.to_owned()))?;
+            Some((cell.address.clone(), said))
+        })
+        .collect()
 }
 
 /// A cell's place by its name, whatever its case, and then its
@@ -110,16 +288,32 @@ pub fn by_name(cell: &Cell) -> (String, &str) {
     (cell.name.to_lowercase(), &cell.address)
 }
 
-/// The cells that need Joel, by name. Next goes through them in this
-/// order and the line counts the cell shown's place and their number
-/// from it, so neither can say another order or another set than the
-/// other. It isn't the order the list shows them in: a cell he answers
-/// takes a turn, and by turns that one would then be first, so Next
-/// would start over at each answer and two cells that kept asking
-/// could keep him from a third. By name it is a ring that holds still.
-pub fn needing(held: &Held) -> Vec<Cell> {
+/// A cell's place in the ring next goes round: among the cells that
+/// need Joel, as the list places it (`place`), the one that has
+/// waited longest first, but that those whose sessions say no time
+/// go by name and not by the turns they took. A cell he answers takes
+/// a turn, and by turns that one would then be first, so next would
+/// start over at each answer and two cells that kept asking could
+/// keep him from a third; a wait has no such trouble, since a cell
+/// answered stops waiting and one that asks again has waited least.
+/// A cell that doesn't need him has no wait read for it, so it is
+/// placed as one that says no time.
+pub fn round<'a>(cell: &'a Cell, waits: &'a Waits) -> (bool, &'a str, (String, &'a str)) {
+    let since = waits.get(&cell.address);
+    (
+        since.is_none(),
+        since.map_or("", String::as_str),
+        by_name(cell),
+    )
+}
+
+/// The cells that need Joel, in the ring's order (`round`). Next goes
+/// through them in this order and the line counts the cell shown's
+/// place and their number from it, so neither can say another order
+/// or another set than the other.
+pub fn needing(held: &Held, waits: &Waits) -> Vec<Cell> {
     let mut needing = cells::needing(held);
-    needing.sort_by(|one, other| by_name(one).cmp(&by_name(other)));
+    needing.sort_by(|one, other| round(one, waits).cmp(&round(other, waits)));
     needing
 }
 
@@ -129,7 +323,8 @@ pub struct Opening<Joins> {
     pub cell: Cell,
     /// What `joins` gave to join it.
     pub joins: Joins,
-    /// Whether the finder floats over it, for him to choose from.
+    /// Whether the finder floats over it, for him to choose from: it
+    /// does over a cell that neither needs him nor is where he was.
     pub chooses: bool,
     /// The addresses of the cells passed over for it, which couldn't
     /// be joined: the window's line names no key to those.
@@ -138,9 +333,12 @@ pub struct Opening<Joins> {
 
 /// The cell a window opens on where none was asked for, with what
 /// `joins` gave to join it, and whether the finder floats over it. That
-/// is the first cell that needs Joel, in the order the list shows, and
-/// where none does the first of any standing with the finder over it,
-/// since nothing says that one is the cell he came for. A cell `joins`
+/// is the first cell that needs Joel, in the order the list shows.
+/// Where none does it's the cell at `last`, the one he was in last,
+/// with no finder over it, since he left from there; and where that
+/// one is gone or none was kept, the first of any standing with the
+/// finder over it, since nothing says that one is the cell he came
+/// for. A cell `joins`
 /// says can't be joined is passed over for the next, so a machine the
 /// node says is out of reach keeps him from none of the cells listed
 /// after its own. That is as far as it looks: a join the node gave
@@ -156,29 +354,48 @@ pub struct Opening<Joins> {
 /// was refused with, saying what was said of it.
 pub fn opening<Joins>(
     all: &[Cell],
-    turns: &Turns,
+    order: &Order,
+    last: Option<&str>,
     joins: impl Fn(&Cell) -> Result<Result<Joins, Failure>, Failure>,
 ) -> Result<Opening<Joins>, Failure> {
-    let listed = matching(all, "", turns);
-    let mut refused = None;
+    let listed = matching(all, "", order);
+    let mut refused = Vec::new();
     let mut shut = Vec::new();
-    for cell in &listed {
+    // The list has the cells that need him first. Among the rest the
+    // one he was in last is tried before any other.
+    let was = |cell: &&Cell| last == Some(cell.address.as_str());
+    let needs = listed
+        .iter()
+        .take_while(|cell| cell.standing == Standing::NeedsYou)
+        .count();
+    let (needing, rest) = listed.split_at(needs);
+    let tried = needing
+        .iter()
+        .chain(rest.iter().filter(was))
+        .chain(rest.iter().filter(|cell| !was(cell)));
+    for cell in tried {
         match joins(cell)? {
             Ok(joins) => {
                 return Ok(Opening {
                     cell: cell.clone(),
                     joins,
-                    chooses: cell.standing != Standing::NeedsYou,
+                    chooses: cell.standing != Standing::NeedsYou && !was(&cell),
                     shut,
                 });
             }
             Err(why) => {
-                refused = refused.or(Some(why));
+                refused.push(why);
                 shut.push(cell.address.clone());
             }
         }
     }
-    let Some(first) = refused else {
+    // Every cell was refused, the first listed among them whenever it
+    // was tried: its refusal is the one said, as the list would show.
+    let first = listed
+        .first()
+        .and_then(|first| shut.iter().position(|shut| *shut == first.address))
+        .map(|first| refused.swap_remove(first));
+    let Some(first) = first else {
         return Err(
             Failure::new(Exit::NotFound, "the node holds no cell to open")
                 .because("with no cell named, portal opens the first that needs you")
@@ -201,24 +418,29 @@ pub fn opening<Joins>(
     .try_this("mycelium cells"))
 }
 
-/// Which of the cells found is chosen. It follows its cell as the node's
+/// Which of the rows found is chosen. It follows its row as the node's
 /// changes move the list, so nothing moves from under Joel's hand.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Choice {
     at: usize,
-    address: Option<String>,
+    key: Option<String>,
 }
 
 impl Choice {
+    /// The key of the row the choice is at.
+    fn keyed(&self, found: &[impl Keyed]) -> Option<String> {
+        found.get(self.at).map(|row| row.key().to_owned())
+    }
+
     /// Chooses the first found, as a list just typed into starts.
-    pub fn first(&mut self, found: &[Cell]) {
+    pub fn first(&mut self, found: &[impl Keyed]) {
         self.at = 0;
-        self.address = found.first().map(|cell| cell.address.clone());
+        self.key = self.keyed(found);
     }
 
     /// Moves the choice by some rows, on where it's more than none, and
     /// stops at the list's ends.
-    pub fn by(&mut self, rows: i32, found: &[Cell]) {
+    pub fn by(&mut self, rows: i32, found: &[impl Keyed]) {
         let last = found.len().saturating_sub(1);
         let moved = if rows < 0 {
             self.at
@@ -228,12 +450,12 @@ impl Choice {
                 .saturating_add(usize::try_from(rows).unwrap_or(usize::MAX))
         };
         self.at = moved.min(last);
-        self.address = found.get(self.at).map(|cell| cell.address.clone());
+        self.key = self.keyed(found);
     }
 
     /// Moves the choice by some rows round the list's ends, as `n`
     /// goes round a buffer's, and says whether it went round one.
-    pub fn round(&mut self, rows: i32, found: &[Cell]) -> bool {
+    pub fn round(&mut self, rows: i32, found: &[impl Keyed]) -> bool {
         let (Ok(all), Ok(at)) = (i64::try_from(found.len()), i64::try_from(self.at)) else {
             return false;
         };
@@ -242,28 +464,28 @@ impl Choice {
         }
         let to = at + i64::from(rows);
         self.at = usize::try_from(to.rem_euclid(all)).unwrap_or(0);
-        self.address = found.get(self.at).map(|cell| cell.address.clone());
+        self.key = self.keyed(found);
         !(0..all).contains(&to)
     }
 
-    /// Rests the choice on the cell of an address, as a finder floated
-    /// over a cell starts on that cell, and on the first found where the
-    /// list holds no such cell.
-    pub fn rest_on(&mut self, address: &str, found: &[Cell]) {
+    /// Rests the choice on the row of a key, as a finder floated over
+    /// a cell starts on that cell's address, and on the first found
+    /// where the list holds no such row.
+    pub fn rest_on(&mut self, key: &str, found: &[impl Keyed]) {
         self.at = 0;
-        self.address = Some(address.to_owned());
+        self.key = Some(key.to_owned());
         self.settle(found);
     }
 
-    /// Keeps the choice on its cell where the list changed under it, and
-    /// on the row it stood at where its cell has gone.
-    pub fn settle(&mut self, found: &[Cell]) {
+    /// Keeps the choice on its row where the list changed under it, and
+    /// on the row it stood at where its own has gone.
+    pub fn settle(&mut self, found: &[impl Keyed]) {
         let kept = self
-            .address
+            .key
             .as_ref()
-            .and_then(|address| found.iter().position(|cell| cell.address == *address));
+            .and_then(|key| found.iter().position(|row| row.key() == key));
         self.at = kept.unwrap_or_else(|| self.at.min(found.len().saturating_sub(1)));
-        self.address = found.get(self.at).map(|cell| cell.address.clone());
+        self.key = self.keyed(found);
     }
 
     /// The row chosen.
@@ -271,22 +493,30 @@ impl Choice {
         self.at
     }
 
-    /// The cell chosen, where any was found.
-    pub fn cell<'a>(&self, found: &'a [Cell]) -> Option<&'a Cell> {
+    /// What is chosen, where anything was found.
+    pub fn row<'a, Row>(&self, found: &'a [Row]) -> Option<&'a Row> {
         found.get(self.at)
     }
 }
 
 /// What the finder shows.
 pub struct Shows<'a> {
+    /// Which list it is, by which the float is titled.
+    pub lists: Lists,
     pub typed: &'a str,
-    /// The cells that answer what's typed, in the list's order.
-    pub found: &'a [Cell],
-    /// How many cells the node holds.
+    /// The rows that answer what's typed, in the list's order.
+    pub found: &'a [Found],
+    /// How many rows the list holds with nothing typed.
     pub all: usize,
     pub chosen: usize,
     /// The chosen cell's session as the node holds it, once it has said.
     pub seen: Option<&'a Value>,
+    /// What each row says of how long its cell has waited on Joel, by
+    /// the cell's address (`waited`).
+    pub waited: &'a [(String, String)],
+    /// What each cell that needs him asks, by the cell's address,
+    /// where the rows say it: in the list of those that do.
+    pub asks: &'a [(String, String)],
     /// Whether the keys move the choice rather than type: the caret is
     /// then a block at the chosen row, as his editor's is on a line.
     pub moving: bool,
@@ -431,10 +661,10 @@ pub fn draw(frame: &mut Frame, rows: u16, shows: &Shows, theme: &Theme) -> Optio
     let first = laid.float.left + STEP.0;
     let title = laid.float.top + STEP.1;
     let (across, listed) = laid.list;
-    frame.write(first, title, "Cells", inks.strong, across);
+    let titled = frame.write(first, title, shows.lists.title(), inks.strong, across);
     let count = format!("{} of {}", counted(shows.found.len()), counted(shows.all));
     let counted = u16::try_from(width(&count)).unwrap_or(u16::MAX);
-    if counted + 7 <= across {
+    if counted + titled + 2 <= across {
         frame.write(first + across - counted, title, &count, inks.muted, counted);
     }
     let prompt = title + 1;
@@ -501,8 +731,59 @@ fn tail(words: &str, room: usize) -> &str {
     &words[from..]
 }
 
+/// What a row of the list says.
+struct Row<'a> {
+    /// How it stands, where it's a cell, which its mark says.
+    standing: Option<Standing>,
+    name: &'a str,
+    /// What the row's end says of it: a cell's address, and how many
+    /// rows a list holds.
+    hint: String,
+    /// How long it has waited on Joel and what it asks, where the
+    /// float was given them for it.
+    waited: Option<&'a str>,
+    asks: Option<&'a str>,
+}
+
+/// What the row of something found says.
+fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
+    let said = |of: &'a [(String, String)], address: &str| {
+        of.iter()
+            .find(|(at, _)| at == address)
+            .map(|(_, said)| said.as_str())
+    };
+    match found {
+        Found::Cell(cell) => Row {
+            standing: Some(cell.standing),
+            name: &cell.name,
+            // An address is a word from outside, as a name is.
+            hint: one_line(&cell.address).into_owned(),
+            waited: said(shows.waited, &cell.address),
+            asks: said(shows.asks, &cell.address),
+        },
+        Found::List(lists, holds) => Row {
+            standing: None,
+            name: lists.title(),
+            hint: counted(*holds),
+            waited: None,
+            asks: None,
+        },
+    }
+}
+
 /// Draws the page of the list the chosen row is on: each cell's mark in
-/// its standing's colour, its name, and its address at the row's end.
+/// its standing's colour, its name, and at the row's end how long it
+/// has waited on Joel, where it needs him, and its address. A row too
+/// narrow for all of them gives up its address first, which the
+/// preview says too, and then the wait: so words of a wait too wide
+/// to leave the name twelve squares are left out and the address
+/// stands, where it fits, as "not read yet" is in a list of thirty
+/// squares, which the window's line still says. Where the float was
+/// given what the cells ask, each name is cut to make room and what
+/// its cell asks follows it, every row's from one column, the address
+/// standing only where the whole of it is said; a row with no room
+/// for eight squares of it says the name alone. A list a level in is
+/// a row of its title and how many rows it holds.
 fn list(
     frame: &mut Frame,
     (first, top): (u16, u16),
@@ -512,12 +793,16 @@ fn list(
     inks: &Inks,
 ) {
     if shows.found.is_empty() {
-        frame.write(first, top, "no cell answers that", inks.muted, across);
+        let none = shows.lists.none(shows.typed);
+        frame.write(first, top, none, inks.muted, across);
         return;
     }
     let page = usize::from(rows.max(1));
     let from = shows.chosen / page * page;
-    for (row, (at, cell)) in (top..top + rows).zip(shows.found.iter().enumerate().skip(from)) {
+    let cells = shows.found.iter().filter_map(Found::cell);
+    let longest = cells.map(|cell| width(&cell.name)).max();
+    let brief = longest.unwrap_or(0).min(ASKING.0);
+    for (row, (at, found)) in (top..top + rows).zip(shows.found.iter().enumerate().skip(from)) {
         let chosen = at == shows.chosen;
         let (name, hint, ground) = if chosen {
             (inks.chosen_name, inks.chosen, inks.chosen)
@@ -529,9 +814,13 @@ fn list(
             // each side, inside the step of shade.
             frame.fill(first - 1, row, across + 2, ground);
         }
-        let (marks, role) = standing_mark(cell.standing);
+        let said = self::row(found, shows);
+        let mark = said
+            .standing
+            .map(standing_mark)
+            .and_then(|(marks, role)| marked(theme, marks, role));
         let mut at = first;
-        if let Some((mark, style)) = marked(theme, marks, role) {
+        if let Some((mark, style)) = mark {
             // A mark keeps its colour on the chosen row's ground.
             let style = Style {
                 ground: ground.ground,
@@ -541,29 +830,44 @@ fn list(
             at += frame.write(at, row, &mark, style, across);
         }
         let room = usize::from(first + across - at);
-        // An address is a word from outside, as a name is.
-        let address = one_line(&cell.address);
-        let wide = width(&address);
-        let named = if room >= NAME + 2 + wide {
-            let from = first + across - u16::try_from(wide).unwrap_or(across);
-            frame.write(from, row, &address, hint, across);
-            room - wide - 2
-        } else {
-            room
-        };
-        frame.write(
-            at,
-            row,
-            &cut(&cell.name, named),
-            name,
-            u16::try_from(named).unwrap_or(across),
-        );
+        let wide = width(&said.hint);
+        let waited = said
+            .waited
+            .filter(|waited| room >= NAME + 2 + width(waited));
+        let mut named = room - waited.map_or(0, |waited| 2 + width(waited));
+        // What a cell asks is a word from outside, as its name is.
+        let asks = said.asks.map(one_line);
+        let asks = asks.filter(|asks| !asks.trim().is_empty() && named >= brief + 2 + ASKING.1);
+        // A row that says what its cell asks says the whole of it
+        // before its address, which the preview says too.
+        let least = asks.as_ref().map_or(NAME, |asks| brief + 2 + width(asks));
+        let mut end = first + across;
+        if named >= least + 2 + wide {
+            end -= u16::try_from(wide).unwrap_or(across);
+            frame.write(end, row, &said.hint, hint, across);
+            named -= wide + 2;
+            end -= 2;
+        }
+        if let Some(waited) = waited {
+            let from = end - u16::try_from(width(waited)).unwrap_or(0);
+            frame.write(from, row, waited, hint, across);
+        }
+        let kept = if asks.is_some() { brief } else { named };
+        let squares = |room: usize| u16::try_from(room).unwrap_or(across);
+        frame.write(at, row, &cut(said.name, kept), name, squares(kept));
+        if let Some(asks) = asks {
+            let room = named - brief - 2;
+            let from = at + squares(brief + 2);
+            frame.write(from, row, &cut(&asks, room), hint, squares(room));
+        }
     }
 }
 
 /// Draws the chosen cell beside the list or under it: its name, how it
 /// stands and its address, then the three lines it keeps above its
-/// prompt, each where its session says one.
+/// prompt, each where its session says one, or that they aren't read
+/// where the node hasn't said its session. A list a level in is said
+/// by its title and what it holds.
 fn preview(
     frame: &mut Frame,
     (first, top): (u16, u16),
@@ -572,10 +876,17 @@ fn preview(
     theme: &Theme,
     inks: &Inks,
 ) {
-    let Some(cell) = shows.found.get(shows.chosen) else {
-        return;
-    };
     let room = usize::from(across);
+    let cell = match shows.found.get(shows.chosen) {
+        Some(Found::Cell(cell)) => cell,
+        Some(Found::List(lists, _)) => {
+            frame.write(first, top, lists.title(), inks.strong, across);
+            let holds = cut(lists.holds(), room);
+            frame.write(first, top + 1, &holds, inks.muted, across);
+            return;
+        }
+        None => return,
+    };
     frame.write(first, top, &cut(&cell.name, room), inks.strong, across);
     let stands = top + 1;
     let (names, role) = standing_mark(cell.standing);
@@ -591,14 +902,17 @@ fn preview(
     }
     let address = one_line(&cell.address);
     frame.write(at, stands, &address, inks.muted, first + across - at);
-    let said = shows.seen.map(|seen| &seen["presence"]["strip"]);
+    let mut row = top + 3;
+    let Some(said) = shows.seen.map(|seen| &seen["presence"]["strip"]) else {
+        frame.write(first, row, &cut(UNSEEN, room), inks.muted, across);
+        return;
+    };
     // Each line's words start at one column, a gap past the longest of
     // their names.
     let names = LINES.iter().map(|(_, name)| width(name)).max().unwrap_or(0);
     let from = first + u16::try_from(names).unwrap_or(0) + 2;
-    let mut row = top + 3;
     for (field, name) in LINES {
-        let Some(words) = said.and_then(|said| said[field]["text"].as_str()) else {
+        let Some(words) = said[field]["text"].as_str() else {
             continue;
         };
         frame.write(first, row, name, inks.muted, across);
@@ -613,6 +927,7 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+    use crate::cells::Turns;
 
     fn cell(address: &str, name: &str, standing: Standing) -> Cell {
         Cell {
@@ -636,17 +951,51 @@ mod tests {
     /// The cells of `some` that answer what's typed, none of them
     /// having said a turn.
     fn answering(typed: &str) -> Vec<Cell> {
-        matching(&some(), typed, &Turns::new())
+        matching(&some(), typed, &Order::default())
+    }
+
+    /// Those cells as the rows of the list of every cell.
+    fn rows(typed: &str) -> Vec<Found> {
+        answering(typed).into_iter().map(Found::Cell).collect()
     }
 
     fn addresses(found: &[Cell]) -> Vec<&str> {
         found.iter().map(|cell| cell.address.as_str()).collect()
     }
 
+    #[test]
+    fn tab_is_offered_each_cell_by_its_address_in_the_list_s_order() {
+        let offered = offered(&some(), &Order::default());
+        let said: Vec<(&str, &str)> = offered
+            .iter()
+            .map(|(address, name)| (address.as_str(), name.as_str()))
+            .collect();
+        assert_eq!(
+            said,
+            [
+                ("ROOMS2", "Keys for Rooms"),
+                ("MIRROR", "The Mirror Builds"),
+                ("ROOMS1", "Rooms Link to Rooms"),
+                ("GATE01", "Gate on a Room"),
+                ("OLDONE", "An Old Room"),
+            ],
+            "what needs him first, then what's stuck, each with its name"
+        );
+    }
+
     /// What a window with no cell asked for opens on, where `joins`
     /// says which cells can be joined.
     fn opening_on(all: &[Cell], joins: impl Fn(&str) -> bool) -> Result<Opening<()>, Failure> {
-        opening(all, &Turns::new(), |cell| {
+        opening_after(all, None, joins)
+    }
+
+    /// That, where the cell he was in last was kept as `last`.
+    fn opening_after(
+        all: &[Cell],
+        last: Option<&str>,
+        joins: impl Fn(&str) -> bool,
+    ) -> Result<Opening<()>, Failure> {
+        opening(all, &Order::default(), last, |cell| {
             Ok(if joins(&cell.address) {
                 Ok(())
             } else {
@@ -692,6 +1041,64 @@ mod tests {
     }
 
     #[test]
+    fn where_none_needs_him_the_cell_he_was_in_last_opens_with_no_finder_over_it() {
+        let quiet: Vec<Cell> = some()
+            .into_iter()
+            .filter(|cell| cell.standing != Standing::NeedsYou)
+            .collect();
+        let after = |all: &[Cell], last: &str, joins: fn(&str) -> bool| {
+            opening_after(all, Some(last), joins)
+                .map(|opening| (opening.cell.address, opening.chooses, opening.shut))
+                .map_err(|why| why.what)
+        };
+        // The gate is listed after the stuck one, and is where he was.
+        assert_eq!(
+            after(&quiet, "GATE01", |_| true),
+            Ok(("GATE01".to_owned(), false, vec![]))
+        );
+        // A cell that needs him goes before where he was, as ever.
+        assert_eq!(
+            after(&some(), "GATE01", |_| true),
+            Ok(("ROOMS2".to_owned(), false, vec![]))
+        );
+        // One the node no longer holds is no cell to open: the portal
+        // guesses as it did, and floats the finder over its guess.
+        assert_eq!(
+            after(&quiet, "LONGGONE", |_| true),
+            Ok(("ROOMS1".to_owned(), true, vec![]))
+        );
+        // So does one that can't be joined, which is passed over once.
+        assert_eq!(
+            after(&quiet, "GATE01", |address| address != "GATE01"),
+            Ok(("ROOMS1".to_owned(), true, vec!["GATE01".to_owned()]))
+        );
+        // Where none that needs him can be joined, where he was goes
+        // before the rest, the cells passed over said.
+        assert_eq!(
+            after(&some(), "GATE01", |address| {
+                !matches!(address, "ROOMS2" | "MIRROR")
+            }),
+            Ok((
+                "GATE01".to_owned(),
+                false,
+                vec!["ROOMS2".to_owned(), "MIRROR".to_owned()]
+            ))
+        );
+        // Where he was needs him and can't be joined: it's tried in its
+        // turn among those that do and not again after them.
+        assert_eq!(
+            after(&some(), "MIRROR", |address| {
+                !matches!(address, "ROOMS2" | "MIRROR")
+            }),
+            Ok((
+                "ROOMS1".to_owned(),
+                true,
+                vec!["ROOMS2".to_owned(), "MIRROR".to_owned()]
+            ))
+        );
+    }
+
+    #[test]
     fn where_no_cell_needs_him_the_first_listed_opens_under_the_finder() {
         let quiet: Vec<Cell> = some()
             .into_iter()
@@ -722,7 +1129,7 @@ mod tests {
 
     #[test]
     fn none_that_joins_ends_with_the_code_the_first_was_refused_with() {
-        let out_of_reach = opening(&some(), &Turns::new(), |_| {
+        let out_of_reach = opening(&some(), &Order::default(), None, |_| {
             Ok(Err::<(), _>(Failure::new(
                 Exit::Unavailable,
                 "out of reach",
@@ -732,12 +1139,29 @@ mod tests {
             out_of_reach.map(|_| ()).map_err(|why| why.exit),
             Err(Exit::Unavailable)
         );
+        // The cell he was in last is tried before the first listed of
+        // those that don't need him, and it's still the first listed
+        // whose refusal is said to be that.
+        let quiet = [
+            cell("GATE01", "Gate on a Room", Standing::Moving),
+            cell("ROOMS1", "Rooms Link to Rooms", Standing::Stuck),
+        ];
+        let none = opening(&quiet, &Order::default(), Some("GATE01"), |cell| {
+            let what = format!("{} has nothing to join", cell.address);
+            Ok(Err::<(), _>(Failure::new(Exit::NotFound, what)))
+        });
+        assert_eq!(
+            none.map(|_| ()).map_err(|why| why.why),
+            Err(Some(
+                "the first listed says why: ROOMS1 has nothing to join".to_owned()
+            ))
+        );
     }
 
     #[test]
     fn a_node_that_stops_answering_ends_the_search_at_the_cell_it_was_asked_of() {
         let asked = std::cell::Cell::new(0);
-        let opened = opening(&some(), &Turns::new(), |_| {
+        let opened = opening(&some(), &Order::default(), None, |_| {
             asked.set(asked.get() + 1);
             Err::<Result<(), _>, _>(Failure::new(Exit::Unavailable, "the node isn't answering"))
         });
@@ -752,7 +1176,7 @@ mod tests {
         let mut choice = Choice::default();
         choice.rest_on("ROOMS1", &found);
         assert_eq!(
-            choice.cell(&found).map(|cell| cell.address.as_str()),
+            choice.row(&found).map(|cell| cell.address.as_str()),
             Some("ROOMS1")
         );
         assert_eq!(choice.at(), 2);
@@ -786,13 +1210,16 @@ mod tests {
     }
 
     /// What a finder over `found` shows at rest on its second cell.
-    fn resting<'a>(found: &'a [Cell], seen: Option<&'a Value>) -> Shows<'a> {
+    fn resting<'a>(found: &'a [Found], seen: Option<&'a Value>) -> Shows<'a> {
         Shows {
+            lists: Lists::Cells,
+            asks: &[],
             typed: "",
             found,
             all: 5,
             chosen: 1,
             seen,
+            waited: &[],
             moving: false,
         }
     }
@@ -808,7 +1235,7 @@ mod tests {
 
     /// Whether a finder in a window of this size shows its preview.
     fn previews(columns: u16, rows: u16) -> bool {
-        let found = answering("");
+        let found = self::rows("");
         let shows = resting(&found, None);
         let (rows, _) = drawn(columns, rows, &shows);
         rows.iter()
@@ -830,7 +1257,7 @@ mod tests {
 
     #[test]
     fn a_wide_window_too_short_for_the_preview_keeps_its_lines_off_the_cell() {
-        let found = answering("");
+        let found = rows("");
         let seen = said();
         let shows = resting(&found, Some(&seen));
         for cell_rows in [8, 9] {
@@ -859,7 +1286,7 @@ mod tests {
 
     #[test]
     fn the_float_covers_what_the_cell_shows_under_it_and_nothing_beside_it() {
-        let found = answering("");
+        let found = rows("");
         let shows = resting(&found, None);
         let mut frame = Frame::new(80, 25);
         for row in 0..24 {
@@ -887,7 +1314,7 @@ mod tests {
 
     #[test]
     fn the_chosen_row_alone_is_drawn_as_chosen_in_the_selection_s_colour() {
-        let found = answering("");
+        let found = rows("");
         let shows = resting(&found, None);
         let selection = Color::AnsiValue(8);
         let themed = Theme::of(&[("selection", selection)], &[("waitsOnJoel", "W")]);
@@ -919,6 +1346,112 @@ mod tests {
         );
     }
 
+    /// Noon on 8 December 2026, in seconds since 1970.
+    const NOON: i64 = 20_795 * 86_400 + 12 * 3600;
+
+    fn at(address: &str, instant: &str) -> (String, String) {
+        (
+            address.to_owned(),
+            format!("2026-12-08T{instant}.000000000"),
+        )
+    }
+
+    #[test]
+    fn cells_that_need_him_are_listed_longest_wait_first_and_one_that_says_no_time_after() {
+        let mut all = some();
+        all.push(cell("LANES1", "Lanes Are Woven", Standing::NeedsYou));
+        all.push(cell(
+            "ASKING",
+            "A Cell That Says No Time",
+            Standing::NeedsYou,
+        ));
+        all.push(cell("BEGUN1", "Begun With the Mirror", Standing::NeedsYou));
+        let order = Order {
+            // The turns say another order at every step, and place
+            // only the two whose sessions say no time.
+            turns: Turns::from([
+                at("ROOMS2", "11:30:00"),
+                at("MIRROR", "11:00:00"),
+                at("LANES1", "10:00:00"),
+                at("ASKING", "09:00:00"),
+            ]),
+            waits: Waits::from([
+                at("MIRROR", "09:30:00"),
+                at("BEGUN1", "09:30:00"),
+                at("ROOMS2", "10:00:00"),
+                // A wait still held for a cell that needs him no more
+                // places nothing.
+                at("GATE01", "01:00:00"),
+            ]),
+        };
+        let listed = matching(&all, "", &order);
+        assert_eq!(
+            addresses(&listed),
+            [
+                "BEGUN1", "MIRROR", "ROOMS2", "LANES1", "ASKING", "ROOMS1", "GATE01", "OLDONE"
+            ],
+            "two that began together go by name, and one with no time by its turn"
+        );
+        // The first row is Tab's first offer and the cell a bare
+        // portal opens on, with no finder over it.
+        assert_eq!(offered(&all, &order)[0].0, "BEGUN1");
+        let opened = opening(&all, &order, None, |_| Ok(Ok(()))).expect("each joins");
+        assert_eq!(
+            (opened.cell.address.as_str(), opened.chooses),
+            ("BEGUN1", false)
+        );
+        // Next goes round them in the same order, but that the two
+        // with no time go by name, which no turn taken moves.
+        let mut ring: Vec<Cell> = listed[..5].to_vec();
+        ring.sort_by(|one, other| round(one, &order.waits).cmp(&round(other, &order.waits)));
+        assert_eq!(
+            addresses(&ring),
+            ["BEGUN1", "MIRROR", "ROOMS2", "ASKING", "LANES1"]
+        );
+    }
+
+    #[test]
+    fn a_row_says_how_long_its_cell_has_waited_or_that_it_isn_t_read_yet() {
+        let found = answering("");
+        let waits = Waits::from([at("MIRROR", "09:30:00"), at("GATE01", "08:00:00")]);
+        let said = |unread: bool| -> Vec<(String, String)> { waited(&found, &waits, unread, NOON) };
+        let pair = |address: &str, said: &str| (address.to_owned(), said.to_owned());
+        // Once read, a cell whose session says no time says nothing,
+        // and a cell that doesn't need him never says a wait.
+        assert_eq!(said(false), [pair("MIRROR", "2 h")]);
+        assert_eq!(
+            said(true),
+            [pair("ROOMS2", "not read yet"), pair("MIRROR", "2 h")]
+        );
+        let unread = said(true);
+        let listed = rows("");
+        let shows = Shows {
+            waited: &unread,
+            ..resting(&listed, None)
+        };
+        let row = |rows: &[String], name: &str| {
+            let row = rows.iter().find(|row| row.contains(name));
+            row.map(|row| row.trim().to_owned()).unwrap_or_default()
+        };
+        // Eighty columns float a list sixty across: the wait stands
+        // two squares before the address, at the row's end.
+        let (rows, _) = drawn(80, 14, &shows);
+        assert_eq!(
+            row(&rows, "The Mirror"),
+            format!("W The Mirror Builds{}2 h  MIRROR", " ".repeat(30))
+        );
+        assert_eq!(
+            row(&rows, "Keys for"),
+            format!("W Keys for Rooms{}not read yet  ROOMS2", " ".repeat(24))
+        );
+        // A row too narrow for both gives up its address for the wait,
+        // and its wait where the name would be cut under twelve, where
+        // the address may fit again.
+        let (rows, _) = drawn(34, 11, &shows);
+        assert_eq!(row(&rows, "The Mirror"), "W The Mirror Builds    2 h");
+        assert_eq!(row(&rows, "Keys for"), "W Keys for Rooms    ROOMS2");
+    }
+
     #[test]
     fn cells_that_stand_alike_are_listed_newest_turn_first_and_one_that_said_none_last() {
         let mut all = some();
@@ -933,6 +1466,10 @@ mod tests {
             // How a cell stands still goes before when it took a turn.
             turned("OLDONE", "2026-12-07T04:30:00.000Z"),
         ]);
+        let turns = Order {
+            turns,
+            waits: Waits::new(),
+        };
         assert_eq!(
             addresses(&matching(&all, "", &turns)),
             [
@@ -942,7 +1479,7 @@ mod tests {
         // Where none needs him, the window opens on the first of them.
         let moving = matching(&all, "a", &turns);
         assert_eq!(addresses(&moving), ["MAPSIT", "GATE01", "LAUNCH", "OLDONE"]);
-        let opened = opening(&moving, &turns, |_| Ok(Ok(())))
+        let opened = opening(&moving, &turns, None, |_| Ok(Ok(())))
             .map(|opening| (opening.cell.address, opening.chooses))
             .map_err(|why| why.what);
         assert_eq!(opened, Ok(("MAPSIT".to_owned(), true)));
@@ -967,29 +1504,29 @@ mod tests {
         choice.first(&found);
         choice.by(-1, &found);
         assert_eq!(
-            choice.cell(&found).map(|cell| cell.address.as_str()),
+            choice.row(&found).map(|cell| cell.address.as_str()),
             Some("ROOMS2")
         );
         choice.by(2, &found);
         assert_eq!(
-            choice.cell(&found).map(|cell| cell.address.as_str()),
+            choice.row(&found).map(|cell| cell.address.as_str()),
             Some("ROOMS1")
         );
         // The cell above it stops needing Joel, and so is listed after.
         let mut moved = some();
         moved[1].standing = Standing::Quiet;
-        let found = matching(&moved, "", &Turns::new());
+        let found = matching(&moved, "", &Order::default());
         choice.settle(&found);
         assert_eq!(
             (
                 choice.at(),
-                choice.cell(&found).map(|cell| cell.address.as_str())
+                choice.row(&found).map(|cell| cell.address.as_str())
             ),
             (1, Some("ROOMS1")),
             "the choice stayed on its row and not on its cell"
         );
         // Its own cell goes, and the choice stays on the row it had.
-        let found = matching(&moved[..2], "", &Turns::new());
+        let found = matching(&moved[..2], "", &Order::default());
         choice.settle(&found);
         assert_eq!(choice.at(), 1);
         choice.by(40, &found);
@@ -1000,25 +1537,29 @@ mod tests {
         assert!(!choice.round(1, &found), "a row on was said to go round");
         assert!(choice.round(-2, &found), "round the top went unsaid");
         assert_eq!(choice.at(), 1);
-        assert!(!choice.round(1, &[]), "a list of none was gone round");
-        choice.settle(&[]);
-        assert_eq!(choice.cell(&[]), None);
+        let none: [Cell; 0] = [];
+        assert!(!choice.round(1, &none), "a list of none was gone round");
+        choice.settle(&none);
+        assert_eq!(choice.row(&none), None);
     }
 
     #[test]
     fn a_wide_window_holds_the_preview_beside_the_list_with_the_cell_on_every_side() {
-        let found = answering("");
+        let found = rows("");
         let seen = json!({"presence": {"strip": {
             "landed": {"text": "The keys check is merged"},
             "now": {"text": "Cutting the rooms' keys"},
             "waitingOn": {"text": "Joel, to say which rooms"},
         }}});
         let shows = Shows {
+            lists: Lists::Cells,
+            asks: &[],
             typed: "ro",
             found: &found,
             all: 1012,
             chosen: 0,
             seen: Some(&seen),
+            waited: &[],
             moving: false,
         };
         let (rows, caret) = drawn(140, 30, &shows);
@@ -1076,11 +1617,32 @@ mod tests {
             beside(&rows[11]),
             both(&listed("#", "An Old Room", "OLDONE"), "")
         );
+        // A session the node hasn't said yet says so where its lines
+        // go, and one it has said that keeps no lines says nothing
+        // there: the two aren't shown alike.
+        let unread = Shows {
+            seen: None,
+            ..shows
+        };
+        let (rows, _) = drawn(140, 30, &unread);
+        let first = listed("W", "Keys for Rooms", "ROOMS2");
+        assert_eq!(beside(&rows[7]), both(&first, "its lines aren't read yet"));
+        let keeps_none = json!({"held": "h1"});
+        let read = Shows {
+            seen: Some(&keeps_none),
+            ..unread
+        };
+        let (rows, _) = drawn(140, 30, &read);
+        assert_eq!(beside(&rows[7]), both(&first, ""));
+        assert!(
+            !rows.iter().any(|row| row.contains("read yet")),
+            "a session that was read and keeps no lines is said unread"
+        );
     }
 
     #[test]
     fn a_narrow_window_holds_the_preview_under_the_list_and_a_short_one_gives_it_up() {
-        let found = answering("");
+        let found = rows("");
         let seen = said();
         let shows = resting(&found, Some(&seen));
         let (rows, _) = drawn(80, 24, &shows);
@@ -1123,11 +1685,14 @@ mod tests {
         assert!(fits(34, 8), "the least window that floats one");
         assert!(!fits(33, 8) && !fits(34, 7), "a smaller one floated one");
         let shows = Shows {
+            lists: Lists::Cells,
+            asks: &[],
             typed: "",
             found: &[],
             all: 0,
             chosen: 0,
             seen: None,
+            waited: &[],
             moving: false,
         };
         let (rows, caret) = drawn(33, 8, &shows);
@@ -1136,21 +1701,24 @@ mod tests {
 
     #[test]
     fn a_list_longer_than_its_rows_shows_the_page_the_choice_is_on() {
-        let many: Vec<Cell> = (0..40)
+        let many: Vec<Found> = (0..40)
             .map(|at| {
-                cell(
+                Found::Cell(cell(
                     &format!("CELL{at:02}"),
                     &format!("Cell {at:02}"),
                     Standing::Quiet,
-                )
+                ))
             })
             .collect();
         let shows = Shows {
+            lists: Lists::Cells,
+            asks: &[],
             typed: "",
             found: &many,
             all: 40,
             chosen: 17,
             seen: None,
+            waited: &[],
             moving: false,
         };
         // Thirty-four columns by eleven rows of cell hold three of list.
@@ -1177,17 +1745,145 @@ mod tests {
     fn nothing_found_is_said_and_what_s_typed_past_the_prompt_shows_its_end() {
         let typed = "a very long line of words typed into a narrow prompt";
         let shows = Shows {
+            lists: Lists::Cells,
+            asks: &[],
             typed,
             found: &[],
             all: 5,
             chosen: 0,
             seen: None,
+            waited: &[],
             moving: false,
         };
         let (rows, caret) = drawn(34, 9, &shows);
         assert_eq!(rows[3].trim(), "> ed into a narrow prompt");
         assert_eq!(rows[5].trim(), "no cell answers that");
         assert_eq!(caret.map(|caret| caret.row), Some(3));
+    }
+
+    #[test]
+    fn the_list_a_level_out_names_each_list_a_level_in_with_how_many_rows_it_holds() {
+        let holds = |lists: Lists| if lists == Lists::Needing { 2 } else { 1012 };
+        let both = [
+            Found::List(Lists::Cells, 1012),
+            Found::List(Lists::Needing, 2),
+        ];
+        assert_eq!(lists("", holds), both);
+        assert_eq!(lists("NEED  you", holds), both[1..]);
+        assert_eq!(lists("cells lanes", holds), [], "a word no title holds");
+        let shows = Shows {
+            lists: Lists::All,
+            all: 2,
+            ..resting(&both, None)
+        };
+        let (rows, _) = drawn(80, 24, &shows);
+        // Sixty across: its title and count, then a row for each list
+        // with no mark, and under them what the chosen one holds.
+        let across = |words: &str, end: &str| {
+            let gap = " ".repeat(60 - words.len() - end.len());
+            format!("{words}{gap}{end}")
+        };
+        assert_eq!(rows[3].trim(), across("Portal", "2 of 2"));
+        assert_eq!(rows[6].trim(), across("Cells", "1,012"));
+        assert_eq!(rows[7].trim(), across("Needs you", "2"));
+        assert_eq!(rows[14].trim(), "Needs you");
+        assert_eq!(
+            rows[15].trim(),
+            "the cells that wait on you, and what each asks"
+        );
+        let none = Shows {
+            typed: "lanes",
+            found: &[],
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &none);
+        assert_eq!(rows[6].trim(), "nothing answers that");
+    }
+
+    /// What a finder shows of cells that need him, each asking what
+    /// `asks` says, at rest on the first.
+    fn wanting<'a>(found: &'a [Found], asks: &'a [(String, String)]) -> Shows<'a> {
+        Shows {
+            lists: Lists::Needing,
+            asks,
+            all: found.len(),
+            chosen: 0,
+            ..resting(found, None)
+        }
+    }
+
+    #[test]
+    fn a_cell_that_needs_him_says_what_it_asks_after_its_name_where_there_s_room() {
+        let found: Vec<Found> = rows("").into_iter().take(2).collect();
+        let pair = |address: &str, said: &str| (address.to_owned(), said.to_owned());
+        let asks = [
+            pair("ROOMS2", "Say which rooms"),
+            pair(
+                "MIRROR",
+                "Which mirror do I build first:\nthe left one or the right one?",
+            ),
+        ];
+        let waited = [pair("MIRROR", "2 h")];
+        let shows = Shows {
+            waited: &waited,
+            ..wanting(&found, &asks)
+        };
+        let (rows, _) = drawn(80, 24, &shows);
+        assert_eq!(rows[3].trim(), format!("Needs you{}2 of 2", " ".repeat(45)));
+        // Each ask starts at one column, two squares past the longer
+        // name, and is cut at a whole word short of the wait.
+        assert_eq!(
+            rows[6].trim(),
+            format!(
+                "W Keys for Rooms     Say which rooms{}ROOMS2",
+                " ".repeat(18)
+            )
+        );
+        assert_eq!(
+            rows[7].trim(),
+            "W The Mirror Builds  Which mirror do I build first:\u{2026}     2 h",
+            "a cut ask kept its row's address, which the preview says"
+        );
+        // A row with no room for eight squares of it says the name
+        // alone, as the list of every cell does.
+        let (rows, _) = drawn(34, 11, &shows);
+        assert_eq!(rows[5].trim(), "W Keys for Rooms    ROOMS2");
+        assert_eq!(rows[6].trim(), "W The Mirror Builds    2 h");
+        // A name longer than twenty-four squares is cut to them, so
+        // what its cell asks is still said.
+        let long = cell(
+            "LONG01",
+            "A Cell Whose Name Runs On and On Past Its Room",
+            Standing::NeedsYou,
+        );
+        let found = [Found::Cell(long)];
+        let asks = [pair("LONG01", "Merge it?")];
+        let (rows, _) = drawn(80, 24, &wanting(&found, &asks));
+        assert_eq!(
+            rows[6].trim(),
+            format!(
+                "W A Cell Whose Name Runs\u{2026}   Merge it?{}LONG01",
+                " ".repeat(17)
+            )
+        );
+        // An ask of nothing but blanks is no ask: the name is whole.
+        let asks = [pair("LONG01", " \n")];
+        let (rows, _) = drawn(80, 24, &wanting(&found, &asks));
+        let whole = "W A Cell Whose Name Runs On and On Past Its Room  ";
+        assert!(rows[6].trim().starts_with(whole), "{:?}", rows[6]);
+    }
+
+    #[test]
+    fn a_list_of_what_needs_him_with_nothing_in_it_says_so_until_he_types() {
+        let none = wanting(&[], &[]);
+        let (rows, _) = drawn(80, 24, &none);
+        assert_eq!(rows[6].trim(), "no cell needs you");
+        let typed = Shows {
+            typed: "mirror",
+            ..none
+        };
+        let (rows, _) = drawn(80, 24, &typed);
+        assert_eq!(rows[6].trim(), "no cell answers that");
     }
 
     #[test]

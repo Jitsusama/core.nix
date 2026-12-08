@@ -322,7 +322,7 @@ fn hour(
     let (asking, owners) = switches(&home, &mut measures);
     // The queue's record is this machine's own, so its heavy runs are
     // counted though no realm is named to lay each to a cell.
-    let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept.cell_less);
+    let sessions = read_realms(&mut measures, realms, to, &state_home, &mut kept);
     let heavy_through = heavy_runs(&mut measures, &outcomes, &sessions, kept.heavy_through, to);
     read_apart(&mut measures, &state_home, counts, to, now, now_ms() / 1000);
     // Once every measure is read, a miss whose check names one stays open
@@ -478,18 +478,19 @@ fn after_card(
 /// Reads what the nodes of `realms` say into `measures`: how crowded their
 /// machines are, their cells and where each runs, the map, the looks and
 /// the spend, with `to` the owner where no cell is named. A realm whose
-/// node doesn't answer says nothing of its machines. `cell_less` holds
-/// the quests no cell ran at the last read and is left holding those
-/// none runs at this one (see `measures::cells_since`), unless a pi host
-/// is resuming, whose cells the node hasn't all listed again. Gives each
-/// realm's answer naming its sessions, by the realm's name; with no
-/// realm named it reads nothing and gives none.
+/// node doesn't answer says nothing of its machines. `kept` holds the
+/// quests no cell ran at the last read, and those a cell of their own
+/// ran or was parked on, and is left holding this read's of each (see
+/// `measures::cells_since`), unless a pi host is resuming, whose cells
+/// the node hasn't all listed again. Gives each realm's answer naming
+/// its sessions, by the realm's name; with no realm named it reads
+/// nothing and gives none.
 fn read_realms(
     measures: &mut Vec<Measure>,
     realms: &[String],
     to: Option<&str>,
     state_home: &Path,
-    cell_less: &mut Vec<String>,
+    kept: &mut Kept,
 ) -> Vec<(String, String)> {
     if realms.is_empty() {
         return Vec::new();
@@ -515,7 +516,7 @@ fn read_realms(
     let here = terminal_kit::environment::machine();
     measures.push(measures::carried(&sessions, &answers, &here));
     measures.push(measures::world_here(&sessions, &answers, &here));
-    let mut less = cell_less.clone();
+    let (mut less, mut with) = (kept.cell_less.clone(), kept.with_cells.clone());
     measures.extend(measures::cells_since(
         &sessions,
         quests.as_deref(),
@@ -523,12 +524,13 @@ fn read_realms(
         &TimeZone::system(),
         now,
         fallback,
-        &mut less,
+        (&mut less, &mut with),
     ));
     // A host just started still has cells the node hasn't listed again.
     let hosts = measures::hosts_started(now);
     if !measures::resuming(hosts.as_deref(), now) {
-        *cell_less = less;
+        kept.cell_less = less;
+        kept.with_cells = with;
     }
     measures::mid_resume(measures, hosts.as_deref(), now);
     let (exit, out) = exit_and_out("mycelium-map-check", &["--json"]);
@@ -1169,6 +1171,7 @@ fn gather(
     all.extend(measures::commit_to_merge(&card_text, NET_RULES));
     all.extend(measures::clean(&text(&state_home.join(CODE_HEALTH))));
     all.extend(measures::apps::read(state_home));
+    all.extend(measures::apps::timer::read());
     all.extend(measures::load::hour(state_home, now));
     all.extend(measures::wear::hour(folder, now, keeps));
     all.extend(met::met(state_home, now));

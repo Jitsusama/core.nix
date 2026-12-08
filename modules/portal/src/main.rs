@@ -3,9 +3,11 @@
 //! Opens one cell of the mycelium in this terminal: the cell's own
 //! terminal the full width, and one line under it (lib.rs says what the
 //! window is). CELL is a cell's address, or words only its name holds.
-//! With no cell named it opens the first that needs Joel, and where
-//! none does the first the finder lists, with the finder over it, so
-//! the launcher's row for it (home.nix) opens on something to do.
+//! With no cell named it opens the first that needs Joel; where none
+//! does, the cell he was in last (`last`), the keys its own; and
+//! where that one is gone or none was kept, the first the finder
+//! lists, with the finder over it. So the launcher's row for it
+//! (home.nix) opens on something to do.
 //! The node is asked which cell that is and what joins it, over its
 //! socket, and watched for as long as the window is open, so the line's
 //! counts are the node's own and nothing is polled.
@@ -21,6 +23,10 @@
 //! stays on the screen until Return, or Ctrl+C or Ctrl+D as end any
 //! program there. An end he asked for isn't held: closing the window,
 //! or a signal sent to the portal, which asks it to go.
+//!
+//! Tab completes it in zsh, asked of the portal by the terminal kit's
+//! script: its options, and where a cell is named each cell the node
+//! holds, by its address beside its name (`cells_offered`).
 
 use std::cell::RefCell;
 use std::ffi::OsString;
@@ -32,12 +38,13 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::terminal;
-use portal::cells;
+use portal::cells::{self, Order, Standing};
 use portal::chords;
 use portal::finder;
 use portal::keys;
+use portal::last::Last;
 use portal::node::{self, Named};
-use portal::reach::Reach;
+use portal::reach::{self, Reach};
 use portal::theme::Theme;
 use portal::window::{self, Came, Ended, Opens, Told};
 use terminal_kit::failure::shell_word;
@@ -56,7 +63,7 @@ fn help() -> Help {
     Help::new("portal", "opens one cell of the mycelium in this terminal")
         .example(
             "portal",
-            "the first cell that needs you, or the finder where none does",
+            "the first cell that needs you, else the one you were in last",
         )
         .example("portal U30BT9", "the cell of that address")
         .example(
@@ -95,6 +102,48 @@ fn help() -> Help {
         .exit(Exit::Refused, "the node wouldn't say the cell's session")
         .exit(Exit::Config, "nothing says which realm's node to ask")
         .exit(Exit::Interrupted, "a signal stopped it; the cell runs on")
+        .completes_itself_with(cells_offered)
+}
+
+/// The cells Tab offers where the line names one (`finder::offered`),
+/// as the node the line itself names holds them now. None once a word
+/// is given: an address is the whole of a name, and the words of a
+/// cell's name are Joel's to type, where one offered would narrow to
+/// nothing he chose. None either where the node isn't answering or the
+/// line can't be read, when the line entered says why.
+fn cells_offered(stood: &terminal_kit::Asked) -> Vec<(String, String)> {
+    if !stood.given.is_empty() {
+        return Vec::new();
+    }
+    let line: Vec<String> = std::env::args().skip(1).collect();
+    let Some(named) = node_tabbed_at(&line) else {
+        return Vec::new();
+    };
+    let Ok(node) = named.node() else {
+        return Vec::new();
+    };
+    // Why there are none is the entered line's to say, not Tab's.
+    node::cells(&node, |_| {}).map_or_else(
+        |_| Vec::new(),
+        |held| {
+            let order = Order::of(&held, reach::waits(&node, &held));
+            finder::offered(&cells::sessions(&held), &order)
+        },
+    )
+}
+
+/// What names the node on a line half typed, where `line` is what the
+/// kit's script ran the portal with: its asking word, `--`, and the
+/// line's words, the last being the one typed, which names nothing
+/// yet. The kit says where the line stands and not its options, and a
+/// `--realm` or `--socket` before the name says whose cells are meant.
+/// None where the words before the one typed can't be read.
+fn node_tabbed_at(line: &[String]) -> Option<Named> {
+    let (before, _typed) = terminal_kit::tab_line(line)?;
+    // A line entered reaches the portal with the kit's shared flags
+    // taken out, so one before the name comes out here too.
+    let (_shared, before) = flags::take(before.to_vec(), &[]).ok()?;
+    asked(&before).ok().map(|asked| asked.named)
 }
 
 /// What the line asks for.
@@ -231,27 +280,42 @@ fn open(
             .try_this("mycelium cells"));
     }
     let socket = asked.named.socket.clone();
+    let state = asked.named.state.clone();
     let node = asked.named.node()?;
+    // A socket named outright isn't known to be the realm's node,
+    // whatever realm the account is in, so nothing is kept of its
+    // cells among the realm's, and nothing read.
+    let realm = node.realm.as_deref().filter(|_| socket.is_none());
+    let last = Last::of(state.as_deref(), realm);
     let watch = tell.clone();
     let held = node::cells(&node, move |heard| {
         // A window that has closed hears nothing more.
         let _ = watch.send(Told::Node(heard));
     })?;
     let reach = Reach { node, socket };
-    let (cell, words, came, shut) = if let Some(named) = &asked.cell {
+    let (cell, words, came, shut, waits) = if let Some(named) = &asked.cell {
         let cell = cells::found(&held, named)?;
         let words = reach.words(&cell)?;
-        (cell, words, Came::Named, Vec::new())
+        // A cell he named is shown without the waits, which the
+        // window reads once it's open.
+        (cell, words, Came::Named, Vec::new(), None)
     } else {
+        // The cell that has waited on him longest is the one to open,
+        // so the waits are read before any is; where none waits, the
+        // one he was in last.
         let all = cells::sessions(&held);
-        let turns = cells::turns(&held);
-        let opening = finder::opening(&all, &turns, |cell| reach.joins(cell))?;
+        let waits = reach::waits(&reach.node, &held);
+        let order = Order::of(&held, waits.clone());
+        let was = last.read();
+        let opening = finder::opening(&all, &order, was.as_deref(), |cell| reach.joins(cell))?;
         let came = if opening.chooses {
             Came::Listed
-        } else {
+        } else if opening.cell.standing == Standing::NeedsYou {
             Came::Needing
+        } else {
+            Came::Back
         };
-        (opening.cell, opening.joins, came, opening.shut)
+        (opening.cell, opening.joins, came, opening.shut, waits)
     };
     let opens = Opens {
         cell,
@@ -262,6 +326,8 @@ fn open(
         came,
         shut,
         leaves: chords::leaving(keys::tells_shift_escape(context.environment.var("TERM"))),
+        waits,
+        last,
     };
     // The cell the window showed last is the one its end is said of.
     let (address, ended) = window::run(opens, tell, told);
@@ -450,6 +516,33 @@ mod tests {
 
     fn code(ended: Ended) -> u8 {
         ended_as(ended, "GATE01").map_or_else(|failure| failure.code(), |_| Exit::Done.code())
+    }
+
+    #[test]
+    fn a_line_half_typed_names_its_node_by_the_words_before_the_one_typed() {
+        let named = |line: &str| {
+            let line: Vec<String> = line.split(' ').map(str::to_owned).collect();
+            node_tabbed_at(&line).map(|named| (named.socket, named.realm))
+        };
+        let socket = Some("/run/node.sock".to_owned());
+        assert_eq!(
+            named("__complete -- --hold --socket /run/node.sock --realm work "),
+            Some((socket.clone(), Some("work".to_owned())))
+        );
+        // The word being typed names nothing, whatever it looks like.
+        assert_eq!(
+            named("__complete -- --socket /run/node.sock --re").map(|(socket, _)| socket),
+            Some(socket.clone())
+        );
+        // A flag every command shares is no word of the portal's.
+        assert_eq!(
+            named("__complete -- -v --color never --socket /run/node.sock ")
+                .map(|(socket, _)| socket),
+            Some(socket)
+        );
+        // A line the portal would refuse names no node to ask.
+        assert_eq!(named("__complete -- --sideways "), None);
+        assert_eq!(named("__complete"), None);
     }
 
     #[test]

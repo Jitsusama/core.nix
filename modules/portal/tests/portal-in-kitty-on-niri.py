@@ -1,0 +1,349 @@
+"""Type into the portal in the account's kitty on niri, and hold it to what the keys did.
+
+    portal-in-kitty-on-niri.py NODE PICTURES MARK COMMAND...
+
+Starts NODE, the stand-in node, on the socket of a realm under the runtime
+folder, as his own node's is, with COMMAND, the words that join a cell, and
+a kitty running `portal --hold` in that realm on the niri in
+NIRI_SOCKET, twice over. First it types with wtype, Shift+Escape with Shift held as a
+keyboard sends it and the rest as text, and fails unless each of these holds
+by its deadline:
+
+- the window is titled MARK, the theme's mark for the portal, and then the
+  title of the one cell that needs Joel, and kitty's screen holds what that
+  cell printed;
+- after Shift+Escape the portal's line says Normal, which takes kitty
+  sending the chord as the portal reads it;
+- after a search, V and y the desktop's clipboard holds the line searched
+  for, which takes the portal reading Vim's keys and kitty passing on what
+  was copied;
+- after Space and f the finder's preview says what the cell that needs Joel
+  does now, and then, no key pressed, what the node says it does next, which
+  takes the portal watching that cell's session;
+- after Escape and - the finder names each thing it lists, and after j and
+  Return it lists the cell that needs Joel with what that cell asks him,
+  and `:q` and Return put the finder away;
+- after Space and f again, the name of a cell that doesn't need him and
+  Return, the window is titled by that cell and the keys are its own;
+- Shift+Escape, `:q` and Return close the window, and the portal and kitty
+  end well.
+
+Then the stand-in node is told Joel answered the cell that needed him, and a
+second kitty runs the portal as the first did, with no cell named. It fails
+unless the window is titled by the cell he chose in the first, the keys that
+cell's and no finder over it, which takes the portal keeping where he was;
+and unless Shift+Escape, `:q` and Return close that window as well.
+
+What is on the screen is read as kitty tells it over its own socket, which
+is text and what a step waits on before the next key goes. After each step
+the screen is written to PICTURES as a PNG once it holds still, for a person
+to look at: no step is held to what a picture shows. A step that fails says what niri,
+the clipboard and kitty's screen held, since a failed build keeps no
+picture.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+# How long, in seconds, each step has, and each program asked something has
+# to answer: kitty draws in software here, on a builder that may be running
+# many builds beside this one.
+DEADLINE = 120
+# How long, in seconds, between looks at what a step waits for.
+LOOK = 0.2
+# How long, in seconds, the screen has to stay the same to count as still.
+STILL = 0.5
+# How long, in seconds, a program told to end has before it's killed.
+PATIENCE = 10
+# The scale Joel's laptop runs its screen at, so the pictures are as he sees it.
+SCALE = "1.5"
+# The title the stand-in node gives its one cell that needs Joel.
+NAMED = "\u03c0 - The Mirror Builds Every Hour - core.nix"
+# A line the stand-in cell prints, with the end of line a yank of whole
+# lines takes with it as Vim's does, and words only that line holds.
+YANKED = "waits on  rooms link to rooms\n"
+SOUGHT = "waits on"
+# What the portal's line opens with in Normal, and while whole lines are
+# selected.
+NORMAL = "NOR"
+LINES = "V-L"
+# What the stand-in node says the cell that needs Joel does now: the first
+# when the finder comes to rest on it, and the second a few seconds on.
+DOES = ("Reading what the build said", "Cutting the next build")
+# What is typed in the finder to choose a cell that doesn't need Joel, and
+# the title the stand-in node gives that cell.
+CHOSEN = "steward"
+LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
+# What the portal's line opens with while the keys are the cell's, and the
+# word that heads the finder's list.
+CELL = "Shift+Esc"
+FINDER = "Cells"
+# The list a level out names the list of what needs Joel by this, and in
+# that list the stand-in node's one cell that needs him asks this.
+NEEDING = "Needs you"
+ASKS = "Which room does it run in?"
+# The key of - as wtype names it, since - alone means what it is piped.
+MINUS = ("-k", "minus")
+# The realm the portal is told it's in, by which it finds the node's socket
+# and keeps where he was.
+REALM = "check"
+# What kitty runs in place of a command: the words after the file named,
+# and then how they ended written to that file, since kitty's own end says
+# nothing of how its child's went.
+ENDING = ("sh", "-c", '"$@"; echo "$?" > "$0"')
+# Shift held around Escape, as wtype is told it.
+SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
+
+
+@dataclass(frozen=True)
+class Desk:
+    """What a run started and types at: the node, the kitty, and where that kitty listens."""
+
+    node: subprocess.Popen[bytes]
+    kitty: subprocess.Popen[bytes]
+    listening: str
+
+    def held(self, holds: Callable[[], bool], wrong: str, *, closing: bool = False) -> None:
+        """Wait for a step to hold, saying what was there to read where it doesn't."""
+        running = {"node": self.node} if closing else {"node": self.node, "kitty": self.kitty}
+        until(
+            holds,
+            lambda: (
+                f"{wrong}: niri's windows were titled {titles()}, the clipboard held "
+                f"{clipboard()!r}, and kitty's screen read:\n{screen(self.listening)}"
+            ),
+            **running,
+        )
+
+    def opens(self, word: str) -> bool:
+        """Say whether the portal's line opens with a word."""
+        return line(self.listening).split()[:1] == [word]
+
+    def shows(self, words: str) -> bool:
+        """Say whether kitty's screen holds some words."""
+        return words in screen(self.listening)
+
+    def closed(self) -> None:
+        """Take the keys from the cell, type `:q` and Return, and hold the window to going."""
+        press(*SHIFT_ESCAPE)
+        self.held(lambda: self.opens(NORMAL), "Shift+Escape hadn't given Normal")
+        press(":q")
+        self.held(lambda: ":q" in line(self.listening), "the line didn't hold the command typed")
+        press("-k", "Return")
+        self.held(lambda: not titles(), "the window stayed open after :q", closing=True)
+
+
+def asked(*words: str) -> subprocess.CompletedProcess[bytes]:
+    """Run a program to its end, or fail where it hasn't ended by the deadline."""
+    try:
+        return subprocess.run(words, capture_output=True, check=False, timeout=DEADLINE)
+    except subprocess.TimeoutExpired:
+        sys.exit(f"after {DEADLINE} s, {words[0]} hadn't answered {' '.join(words[1:])}")
+
+
+def niri(*words: str) -> str:
+    """Give what niri printed when asked or told these words."""
+    said = asked("niri", "msg", *words)
+    if said.returncode != 0:
+        sys.exit(f"niri refused {' '.join(words)}: {said.stderr.decode()}")
+    return said.stdout.decode()
+
+
+def titles() -> list[str]:
+    """Give the title of each window niri has open."""
+    return [window.get("title") or "" for window in json.loads(niri("--json", "windows"))]
+
+
+def clipboard() -> str:
+    """Give the text on the desktop's clipboard, or none where it holds none."""
+    said = asked("wl-paste", "--no-newline")
+    return said.stdout.decode() if said.returncode == 0 else ""
+
+
+def screen(listening: str) -> str:
+    """Give the text on kitty's screen as kitty tells it, or none where it tells none."""
+    said = asked("kitty", "@", "--to", listening, "get-text", "--extent", "screen")
+    return said.stdout.decode() if said.returncode == 0 else ""
+
+
+def line(listening: str) -> str:
+    """Give the last row of kitty's screen that holds anything, which is the portal's line."""
+    rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
+    return rows[-1] if rows else ""
+
+
+def until(
+    holds: Callable[[], bool],
+    wrong: Callable[[], str],
+    **running: subprocess.Popen[bytes],
+) -> None:
+    """Wait for something to hold, failing at the deadline or once a program it needs ended."""
+    deadline = time.monotonic() + DEADLINE
+    while not holds():
+        for name, program in running.items():
+            if program.poll() is not None:
+                sys.exit(f"{name} ended with {program.returncode}, and {wrong()}")
+        if time.monotonic() > deadline:
+            sys.exit(f"after {DEADLINE} s, {wrong()}")
+        time.sleep(LOOK)
+
+
+def press(*keys: str) -> None:
+    """Type what wtype is told, which reaches the window holding the keyboard."""
+    said = asked("wtype", *keys)
+    if said.returncode != 0:
+        sys.exit(f"wtype refused {' '.join(keys)}: {said.stderr.decode()}")
+
+
+def shot(pictures: Path, name: str) -> None:
+    """Write the screen to a picture, once two looks at it, one after the other, are the same."""
+    deadline = time.monotonic() + DEADLINE
+    last = b""
+    while True:
+        seen = asked("grim", "-")
+        if seen.returncode != 0:
+            sys.exit(f"grim couldn't picture the screen as {name}: {seen.stderr.decode()}")
+        if seen.stdout == last:
+            break
+        if time.monotonic() > deadline:
+            sys.exit(f"after {DEADLINE} s, the screen hadn't held still to be pictured as {name}")
+        last = seen.stdout
+        time.sleep(STILL)
+    (pictures / f"{name}.png").write_bytes(last)
+
+
+def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
+    """Type into the portal's window, holding it to each step and picturing each."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    held(lambda: titles() == [title], f"no window was titled by the cell opened, {title!r}")
+    held(lambda: SOUGHT in screen(desk.listening), "the cell hadn't drawn what it printed")
+    niri("action", "maximize-column")
+    shot(pictures, "1-opened")
+    press(*SHIFT_ESCAPE)
+    held(lambda: opens(NORMAL), "Shift+Escape hadn't given Normal")
+    shot(pictures, "2-shift-escape")
+    press(f"/{SOUGHT}")
+    held(lambda: f"/{SOUGHT}" in line(desk.listening), "the line didn't hold the search typed")
+    press("-k", "Return")
+    held(lambda: opens(NORMAL), "Return hadn't ended the search")
+    shot(pictures, "3-slash-a-pattern-return")
+    press("V")
+    held(lambda: opens(LINES), "V hadn't selected whole lines")
+    shot(pictures, "4-capital-v")
+    press("y")
+    held(lambda: clipboard() == YANKED, f"the line yanked, {YANKED!r}, wasn't on the clipboard")
+    held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
+    shot(pictures, "5-y")
+    press(" ")
+    press("f")
+    held(lambda: shows(DOES[0]), "the finder hadn't said what its chosen cell does now")
+    shot(pictures, "6-space-f")
+    held(lambda: shows(DOES[1]), "the finder hadn't followed its chosen cell with no key pressed")
+    shot(pictures, "7-no-key-pressed")
+    press("-k", "Escape")
+    press(*MINUS)
+    held(lambda: shows(NEEDING), "- in the finder's list hadn't gone out to what it lists")
+    shot(pictures, "8-minus")
+    press("j")
+    press("-k", "Return")
+    held(lambda: shows(ASKS), "Return hadn't gone in to the cells that need him and what each asks")
+    shot(pictures, "9-j-return")
+    press(":q")
+    press("-k", "Return")
+    held(lambda: not shows(ASKS), ":q and Return hadn't put the finder away")
+    held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
+    press(" ")
+    press("f")
+    held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
+    press(CHOSEN)
+    press("-k", "Return")
+    held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
+    held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
+    shot(pictures, "10-a-cell-chosen")
+    desk.closed()
+
+
+def back_in(desk: Desk, pictures: Path, left: str) -> None:
+    """Hold a portal given no name, with no cell needing Joel, to the cell he was in last."""
+    desk.held(lambda: titles() == [left], f"no window was titled by the cell he left, {left!r}")
+    desk.held(lambda: desk.shows(SOUGHT), "the cell he left hadn't drawn what it printed")
+    desk.held(lambda: desk.opens(CELL), "the keys weren't the cell's he left")
+    if desk.shows(FINDER):
+        sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
+    niri("action", "maximize-column")
+    shot(pictures, "11-bare-again")
+    desk.closed()
+
+
+def ended(program: subprocess.Popen[bytes]) -> None:
+    """End a program, killing it where it hasn't gone by itself in time."""
+    program.terminate()
+    try:
+        program.wait(timeout=PATIENCE)
+    except subprocess.TimeoutExpired:
+        program.kill()
+        program.wait()
+
+
+def windowed(serving: subprocess.Popen[bytes], socket: Path, typed: Callable[[Desk], None]) -> None:
+    """Run the portal with no cell named in a kitty of its own, and hold both to ending well."""
+    listening = f"unix:{socket.with_name('kitty.sock')}"
+    ending = socket.with_name("portal-ended")
+    ending.unlink(missing_ok=True)
+    # Only the account's kitty.conf lets this socket be asked anything, so
+    # a kitty that hadn't read it fails the first step to read its screen.
+    kitty = subprocess.Popen(
+        [
+            *("kitty", "--listen-on", listening),
+            *(*ENDING, str(ending)),
+            *("portal", "--realm", REALM, "--hold"),
+        ],
+    )
+    try:
+        typed(Desk(serving, kitty, listening))
+        # No window is left whether the portal left at `:q`, died at it
+        # or kitty fell over, and only the first ends both well.
+        try:
+            left = kitty.wait(timeout=DEADLINE)
+        except subprocess.TimeoutExpired:
+            sys.exit(f"{DEADLINE} s after its window closed, kitty hadn't ended")
+        if left != 0:
+            sys.exit(f"kitty ended with {left} once its window closed")
+        went = ending.read_text().strip() if ending.exists() else "nothing said of how"
+        if went != "0":
+            sys.exit(f"the portal ended with {went} once :q was typed")
+    finally:
+        ended(kitty)
+
+
+def main() -> None:
+    """Start the stand-in node, type into the portal's kitty twice over, and end all."""
+    node, pictures, mark, command = sys.argv[1], Path(sys.argv[2]), sys.argv[3], sys.argv[4:]
+    socket = Path(os.environ["XDG_RUNTIME_DIR"]) / "mycelium" / f"{REALM}.sock"
+    socket.parent.mkdir()
+    output = next(iter(json.loads(niri("--json", "outputs"))))
+    niri("output", output, "scale", SCALE)
+    serving = subprocess.Popen([sys.executable, node, str(socket), *command])
+    try:
+        until(socket.exists, lambda: "the stand-in node hadn't opened its socket", node=serving)
+        named, left = f"{mark} {NAMED}", f"{mark} {LEFT}"
+        windowed(serving, socket, lambda desk: typed_into(desk, pictures, named, left))
+        # Joel answered the cell that needed him, as the stand-in reads it,
+        # so the next portal has no cell to open but the one he was in.
+        socket.with_suffix(".answered").touch()
+        windowed(serving, socket, lambda desk: back_in(desk, pictures, left))
+    finally:
+        ended(serving)
+
+
+if __name__ == "__main__":
+    main()

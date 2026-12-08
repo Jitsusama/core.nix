@@ -306,7 +306,13 @@ or launchd, and [`home.nix`][2] the account's.
   told of none adds to the row too, as answers that alternate would
   else buy a survey between each two spared passes, eleven in a row. A
   pass that fell short otherwise neither adds to the row nor begins it
-  again. Its status
+  again. A pass a listing spares is journalled and told `relisting`, not
+  `exhausted`: the status doesn't say the disk has cleared all it may,
+  and a nearly full disk's notice says its store is to be listed again
+  and asks nothing of its owner, though a critically full one's still
+  asks. Only a reach says so: any other pass that runs out says
+  `exhausted`, a collect the system daemon answers `relisting` too, as
+  no row ends that word for it. An emptied disk's status
   says it has cleared all it may for that rest, and the journal a `rest`
   line saying how long and whether it waits for what ripens. A worse band
   ends any rest. A restart forgets every rest but that one, which the
@@ -1061,9 +1067,9 @@ or launchd, and [`home.nix`][2] the account's.
   a backslash and a `!` in such a name go as their `\xNN` too, so
   pasted into a shell with no `$'...'` the line names a folder nobody
   keeps and runs nothing of the name. A name that is UTF-8 is said
-  so too when it holds a backslash, which fish reads as an escape
-  inside single quotes, or two blanks together, a tab or a line
-  break, with which the kit draws no line to type. `disk-guard
+  so too when it holds what the kit draws no line to type with, two
+  blanks together, a tab or a line break among them; one holding a
+  backslash keeps the kit's quoting, which fish reads as well. `disk-guard
   keeps` lists every keep, and `disk-guard keeps FOLDER` names the one
   covering it. The words before, `keep FOLDER REASON...` and `unkeep
   FOLDER`, still answer, offered nowhere. They live in the state folder's

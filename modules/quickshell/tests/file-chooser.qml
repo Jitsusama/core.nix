@@ -3,7 +3,10 @@
 // folders the check makes, with the launcher stood in and a socket standing
 // in for open-with's. Asked to open, it opens in the folder asked for, every
 // folder on the way held above it and each saying the one held deepest, so
-// the path is one folder; it lists the files opened lately
+// the path is one folder, said as the folders on the way are whatever
+// slashes the program wrote, and the folder of the file it saves over,
+// else home, where the path is longer than the kernel takes or deeper
+// than the chooser reads; it lists the files opened lately
 // elsewhere first, then its folders, then the files the filter passes, by
 // name, then the program's filters, each group apart; a file is one row,
 // though it was opened lately too, and the hidden ones show once a "." is
@@ -545,6 +548,7 @@ ShellRoot {
 
     function opening() {
         expect("it opens in its collection", theLauncher.into_ === "fileChooser", theLauncher.into_);
+        saidAsOnTheWay();
         const way = theChooser.onTheWay(notes).map(path => `folder:${path}`).join(" ");
         expect("every folder on the way is held above the one asked for", heldPaths() === way,
             `${heldPaths()}, not ${way}`);
@@ -601,6 +605,37 @@ ShellRoot {
         // Picked once a.md's plate, drawn above, is previewed.
         picking = a;
         previewing = "a.md";
+    }
+
+    // The folder a program asks for, and a path typed, are said as the
+    // folders on the way to one are, each run of slashes one and none
+    // ending it, so the folder the ask opens in is one of them (Asked.js,
+    // whose own check holds its edges). A path longer than the kernel
+    // takes, or more folders deep than the chooser reads, is none it
+    // stands in: the ask starts in the folder of the file it saves over,
+    // else at home. The long one here is one folder deep and the deep
+    // one short, so each bar is held apart from the other; and a folder
+    // it stands in is taken before the saved file's.
+    function saidAsOnTheWay() {
+        const far = `/${"a".repeat(4096)}`;
+        const deep = `/${"a/".repeat(129)}`;
+        const starts = [{ folder: "/srv//notes///" }, { folder: "///" },
+            { folder: far, current: "/srv/notes//a.md" }, { folder: far, current: `${far}/a.md` },
+            { folder: deep }, { folder: deep, current: `${deep}a.md` }, { folder: "notes" },
+            { folder: "/srv//notes/", current: "/tmp/a.md" }]
+            .map(one => theChooser.startOf(one)).join(" ");
+        expect("an ask starts in the folder asked for as it's said on the way, or the saved"
+            + " file's, or home",
+            starts === `/srv/notes / /srv/notes ${home} ${home} ${home} ${home} /srv/notes`,
+            starts);
+        const start = theChooser.startOf({ folder: "/srv//notes/" });
+        const way = theChooser.onTheWay(start);
+        expect("the folder it starts in is the last on the way to it",
+            way[way.length - 1] === start, `${start} of ${way.join(" ")}`);
+        const typed = ["sub//deep/", "/srv//notes/", "//", "~/"]
+            .map(path => theChooser.resolved("/srv", path)).join(" ");
+        expect("a path typed is read the same, slashes alone the root",
+            typed === `/srv/sub/deep /srv/notes / ${home}`, typed);
     }
 
     // A file kept in the Nix store goes by its own name past its hash when
@@ -986,7 +1021,10 @@ ShellRoot {
             mode: "open",
             title: "Upload Notes",
             accept: "_Upload",
-            folder: notes,
+            // Written as a program may, its slashes in runs and more
+            // ending it: the chooser opens in notes all the same, the
+            // files opened lately listed there.
+            folder: `${notes.split("/").join("//")}///`,
             filters: [
                 { name: "Markdown", globs: [], kinds: ["text/plain"] },
                 { name: "All Files", globs: ["*"], kinds: [] }

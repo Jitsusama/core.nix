@@ -1,14 +1,21 @@
 // pi's sessions, for the launcher's Now (tests/now-moment.qml): where an
 // item is done names its session, and For You lists the sessions wanting
-// Joel, those parked, and those to reopen, each as the case gives;
+// Joel, those parked, and those to reopen, each as the case gives, the
+// last boot's and those apart, with the boot they're restored from, a
+// put-off of the last boot's only counted, since the real one only asks
+// the agents daemon, which offers them until it has answered;
 // Go To says the session it went to, as it was handed it, and each steer
 // is kept as it was sent, and said put or not as the case sets (puts),
 // a node's answer given with it, a refusal where not put, and sent or
 // not as the case sets (reaches), as Sessions.qml's steer says them,
 // or, while the case holds them (holds), kept unanswered (held) for it
 // to answer later, as a node slow to say comes back after other keys;
+// a going there of Joel's is said as the real one says it (visit), by
+// Go To and by each steer as there;
 // and each Put It Off asked is kept as its session's address and the
-// ask it names, which the case sets by address (knowns).
+// ask it names, which the case sets by address (knowns); the sessions
+// whose put-off ask he hasn't been to since are the case's
+// (wantsUnvisited), and each told been to is kept with until when (seen).
 pragma Singleton
 import Quickshell
 import QtQuick
@@ -18,6 +25,10 @@ Singleton {
     property var parked: []
     property var wanting: []
     property var toReopen: []
+    property var lastBoot: []
+    property var apart: []
+    property var restoring: ({ boot: "the-last" })
+    property int lastBootPutOff: 0
     property var wentTo: null
     // Whether Go To goes, false as the real one says where it told why it couldn't.
     property bool goes: true
@@ -32,9 +43,23 @@ Singleton {
     // putOff says them; the case sets it.
     property var putOff: ({})
     property var knowns: ({})
+    property var wantsUnvisited: []
+    property var seen: []
+    function wantSeen(address, at) {
+        seen = seen.concat([[address, at]]);
+    }
+
+    signal visited(string address)
+    function visit(address) {
+        visited(String(address).toUpperCase());
+    }
 
     function putOffWant(address, known) {
         putOffAsked = putOffAsked.concat([`${address} ${known}`]);
+    }
+
+    function putOffLastBoot() {
+        lastBootPutOff += 1;
     }
 
     function wantKnown(address) {
@@ -42,6 +67,7 @@ Singleton {
     }
 
     function steer(address, fields, then) {
+        visit(address);
         steered = steered.concat([{ address: address, fields: fields }]);
         if (then && holds)
             held = held.concat([then]);
@@ -55,6 +81,7 @@ Singleton {
     }
 
     function goTo(session) {
+        visit(session.address);
         wentTo = session;
         return goes;
     }

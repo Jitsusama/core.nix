@@ -48,6 +48,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "Reopening.js" as Reopening
+import "WantsLeft.js" as WantsLeft
 
 ShellRoot {
     id: root
@@ -78,8 +79,13 @@ ShellRoot {
     property var retold: ({ parked: 0, closed: 0 })
     property var retoldBefore: null
 
+    // Each session Sessions said Joel was at, in order.
+    property var visits: []
     Connections {
         target: Sessions
+        function onVisited(address) {
+            root.visits = root.visits.concat([address]);
+        }
         function onRunningChanged() {
             Qt.callLater(root.check);
         }
@@ -151,6 +157,8 @@ ShellRoot {
                 reopening();
             else if (stage === "forgetting")
                 forgetting();
+            else if (stage === "unheard")
+                unheard();
             else if (stage === "forgotten")
                 forgotten();
             else if (stage === "differing")
@@ -235,9 +243,21 @@ ShellRoot {
         // which what waits on him leaves out, and rung for no more. An ask
         // of another name there is held by nothing, and each comes back as
         // it's let go.
+        const clockWas = Sessions.wantsClock;
+        const putAt = Date.now();
+        Sessions.wantsClock = () => putAt;
         Sessions.putOffWant("live01", Sessions.wantKnown("LIVE01"));
+        expect("an ask put off is kept with the kind the daemon says it is and when",
+            JSON.stringify(Sessions.wantsLeft.LIVE01) === JSON.stringify({
+                known: "LIVE01 question-1", kind: "question", visited: false, at: putAt }),
+            JSON.stringify(Sessions.wantsLeft.LIVE01));
         const leftOff = [Sessions.putOff.LIVE01 === true,
             Sessions.stopped.some(session => session.address === "LIVE01")];
+        // Asked of the daemon just now, so the shell asks it nothing more
+        // of that ask until it has said it's put off (WantsLeft.js's again).
+        expect("an ask just put off is held as asked of the daemon, so it's asked once",
+            Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
+            JSON.stringify(Sessions.wantsAgain));
         Sessions.wantsLeave({ LIVE01: "LIVE01 question-0" });
         const otherAsk = [Sessions.putOff.LIVE01 === true,
             Sessions.stopped.some(session => session.address === "LIVE01")];
@@ -246,11 +266,57 @@ ShellRoot {
             JSON.stringify([leftOff, otherAsk]) === "[[true,false],[false,true]]"
                 && Sessions.ringing === live,
             JSON.stringify([leftOff, otherAsk, Sessions.ringing?.address ?? null]));
+        // One of its kind that its session raised anew since, so named
+        // otherwise, is the ask he put off until he has been to the
+        // session: by a going there the one standing becomes the one put
+        // off, staying out, and what it raises after needs him.
+        const earlier = been => ({ LIVE01: { known: "LIVE01 question-0", kind: "question",
+            visited: been, at: putAt } });
+        Sessions.wantsLeave(earlier(false));
+        const raisedAnew = [Sessions.putOff.LIVE01 === true, Sessions.rang(live) === null,
+            Sessions.wantsUnvisited];
+        Sessions.visit("live01");
+        const beenTo = [Sessions.putOff.LIVE01 === true, Sessions.wantsLeft.LIVE01,
+            Sessions.wantsUnvisited];
+        Sessions.wantsLeave(earlier(true));
+        const raisedAfter = [Sessions.putOff.LIVE01 === true, Sessions.rang(live) === null];
+        // Where he was there only until before the ask standing began,
+        // it is none he saw: the name he put off is kept, and it needs him.
+        Sessions.wantsLeave(earlier(false));
+        Sessions.wantSeen("live01", 1);
+        const leftBefore = [Sessions.wantsLeft.LIVE01.known, Sessions.putOff.LIVE01 === true];
+        Sessions.wantsLeave({});
+        // Put off by the name of an ask its row showed, which the session
+        // has since left for another: held to that name alone, the kind
+        // standing now being none of its, so the one standing needs him.
+        Sessions.putOffWant("live01", "LIVE01 question-0");
+        const namedEarlier = [Sessions.wantsLeft.LIVE01, Sessions.putOff.LIVE01 === true];
+        Sessions.wantsLeave({});
+        Sessions.wantsClock = clockWas;
+        expect("an ask put off by a name its session no longer stands on keeps no kind, "
+            + "and the one standing needs him",
+            JSON.stringify(namedEarlier) === JSON.stringify([
+                { known: "LIVE01 question-0", kind: "", visited: false, at: putAt }, false]),
+            JSON.stringify(namedEarlier));
+        expect("an ask put off stays out as its session raises it anew, and through his going "
+            + "there, and the next it raises after that needs him",
+            JSON.stringify([raisedAnew, beenTo, raisedAfter, leftBefore]) === JSON.stringify([
+                [true, true, ["LIVE01"]],
+                [true, { known: "LIVE01 question-1", kind: "question", visited: true,
+                    at: putAt }, []],
+                [false, false], ["LIVE01 question-0", false]]),
+            JSON.stringify([raisedAnew, beenTo, raisedAfter, leftBefore]));
+        putOffAgain();
         expect("its label shown, cut at its folder",
             live.title === "Live One" && live.folder === "core.nix", `${live.title} ${live.folder}`);
         expect("its quest's title and its folder as its record says them, not its label",
             other.title === "Lighthouse - Keep It Lit" && other.folder === "lamp",
             `${other.title} ${other.folder}`);
+        // A record's folder is named at once however many slashes run
+        // inside its path: walked from its end (Viewers.js's unslashed).
+        const slashed = Sessions.named({ cwd: `/tmp${"/".repeat(2000000)}lamp//` });
+        expect("a folder is named past a long run of slashes inside its path",
+            slashed.folder === "lamp", slashed.folder);
         expect("of a kitty's several windows, the one opened with its app id",
             other.window.id === 21, other.window.id);
         expect("its kitty from its record's terminal",
@@ -279,6 +345,9 @@ ShellRoot {
         Sessions.goTo(other);
         expect("Go To focuses its window", JSON.stringify(Niri.acted) === '{"FocusWindow":{"id":21}}',
             JSON.stringify(Niri.acted));
+        expect("and says Joel was at it, for what he took out of For You for it",
+            root.visits[root.visits.length - 1] === String(other.address).toUpperCase(),
+            root.visits.join(" "));
         const unseen = find("NOWIN6");
         expect("with no window niri shows, none", unseen.window === null,
             JSON.stringify(unseen.window));
@@ -341,6 +410,8 @@ ShellRoot {
         Sessions.steer("farawy", { act: "pause" }, (put, answer, sent) => {
             root.farawyTold = [put, answer?.error?.message ?? null, sent];
         });
+        expect("an act of his steered to a session says he was at it, refused or not",
+            root.visits[root.visits.length - 1] === "FARAWY", root.visits.join(" "));
     }
     // What the refused steer's caller was told: not put, the node's
     // refusal, and sent, so a caller tells it from one never sent.
@@ -1268,7 +1339,72 @@ ShellRoot {
         // Forgetting one, the daemon is asked, which keeps it, by pi's id
         // for it, since the ask's own id is the interface's.
         stage = "forgetting";
+        // As a shell started past the daemon's hour stands: LIVE01's ask
+        // held as its file is read, which asks nothing, and which this
+        // daemon never says is put off. Only the daemon's records moving
+        // asks it, as at an hour's end, when nothing else moves: its next
+        // words, of the one forgotten, do, and those of the last boot's
+        // ask nothing more.
+        Sessions.wantsAgain = {};
+        Sessions.wantsLeft = { LIVE01: { known: Sessions.wantKnown("LIVE01"), kind: "question",
+            visited: false, at: Date.now() } };
         Sessions.forgetReopen({ id: "s-ferried" });
+    }
+
+    // Past the daemon's hour for an ask he put off, it says the ask is put
+    // off no longer, and Agents' own row for it needed him again while For
+    // You stayed quiet: the shell asks the daemon to put that ask off
+    // again, once for each time it's let go (WantsLeft.js's again). What
+    // the shell itself then asks is read as the daemon's records next move
+    // (forgetting).
+    function putOffAgain() {
+        const asks = (left, records, asked) =>
+            JSON.stringify(WantsLeft.again(left, records, asked));
+        const stands = { A: { known: "A ask-1", wants: "question" } };
+        const held = { A: { known: "A ask-1", putOff: true } };
+        const left = { A: { known: "A ask-1", kind: "question", visited: false, at: 1 } };
+        const named = { A: "A ask-1" };
+        expect("an ask put off that the daemon says isn't is asked of it again, once",
+            JSON.stringify([asks(left, stands, {}), asks(left, stands, named)])
+                === JSON.stringify([
+                    '{"ask":[{"address":"A","known":"A ask-1"}],"asked":{"A":"A ask-1"}}',
+                    '{"ask":[],"asked":{"A":"A ask-1"}}']),
+            JSON.stringify([asks(left, stands, {}), asks(left, stands, named)]));
+        // One of its kind raised anew stays out of For You until he has
+        // been to its session, yet is asked of nothing, as the one
+        // standing once he has been there is, and one kept as a bare
+        // name, which says no "not been to": Agents shows each.
+        const none = '{"ask":[],"asked":{}}';
+        const anew = { A: { known: "A ask-2", wants: "question", since: "1970-01-01T00:00:00Z" } };
+        const been = { A: Object.assign({}, left.A, { visited: true }) };
+        // Each session's ask is its own: one asked for already stays so
+        // as another comes due, and both due are both asked for.
+        const both = { A: left.A,
+            B: { known: "B ask-1", kind: "question", visited: false, at: 1 } };
+        const others = Object.assign({ B: { known: "B ask-1", wants: "question" } }, stands);
+        expect("an ask due is asked for and one of another session asked already is not again",
+            JSON.stringify([asks(both, others, { B: "B ask-1" }), asks(both, others, {})])
+                === JSON.stringify([
+                    '{"ask":[{"address":"A","known":"A ask-1"}],'
+                        + '"asked":{"A":"A ask-1","B":"B ask-1"}}',
+                    '{"ask":[{"address":"A","known":"A ask-1"},{"address":"B","known":"B ask-1"}],'
+                        + '"asked":{"A":"A ask-1","B":"B ask-1"}}']),
+            JSON.stringify([asks(both, others, { B: "B ask-1" }), asks(both, others, {})]));
+        // One the daemon wasn't there to hear is held as asked no longer,
+        // by its session in either case and by that name alone.
+        const unheard = [WantsLeft.unheard({ A: "A ask-1", B: "B ask-1" }, "a", "A ask-1"),
+            WantsLeft.unheard({ A: "A ask-2" }, "A", "A ask-1"), WantsLeft.unheard(null, "A", "")];
+        expect("an ask unheard is held as asked no longer, and one of another name still is",
+            JSON.stringify(unheard) === '[{"B":"B ask-1"},{"A":"A ask-2"},{}]',
+            JSON.stringify(unheard));
+        const quiet = [asks(left, held, named), asks(left, anew, {}),
+            asks(left, {}, named), asks({}, stands, named),
+            WantsLeft.isLeft(left, "A", anew.A) ? none : "not held",
+            asks(been, stands, {}), asks(named, stands, {})];
+        expect("one the daemon says is put off, one whose session asks something else or "
+            + "nothing, one he didn't put off, one raised anew, one whose session he has "
+            + "been to and one kept by name alone are asked of nothing, and forgotten",
+            quiet.every(each => each === none), JSON.stringify(quiet));
     }
 
     // Forgotten, one carried is offered no more, as the daemon says; put
@@ -1276,8 +1412,11 @@ ShellRoot {
     function forgetting() {
         const asked = agentsAsked;
         const ids = Sessions.toReopen.map(one => one.id).join(" ");
-        if (asked.length === 1 && ids === "s-before s-fresh s-given-back s-hosted s-far "
-            + "s-ferry s-freed") {
+        if (asked.length === 1 && !lastBootAsked && ids === "s-before s-fresh s-given-back "
+            + "s-hosted s-far s-ferry s-freed") {
+            // Once: a check that comes before the daemon has read the ask
+            // below, as one does at each not-now it reads, asks no second.
+            lastBootAsked = true;
             expect("forgetting asks the daemon, naming the session",
                 asked[0].session === "s-ferried" && asked[0].id.startsWith("ask-"),
                 JSON.stringify(asked[0]));
@@ -1291,15 +1430,55 @@ ShellRoot {
             expect("Not Now asks the daemon to put the last boot off",
                 asked[1].ask === "put-off" && Sessions.lastBoot.length === 0,
                 JSON.stringify(asked[1]));
-            stage = "forgotten";
-            tell({ gone: ["session:s-LIVE01"] });
+            // Asked before that on the same socket, so heard by now: his
+            // own two, then the one the shell asked again as the daemon's
+            // records moved, and no second for their moving twice.
+            expect("the shell asks the daemon to put off again the ask he put off, once",
+                JSON.stringify(notNowAsked) === JSON.stringify(["live01 LIVE01 question-1",
+                    "live01 LIVE01 question-0", "LIVE01 LIVE01 question-1"])
+                    && Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
+                JSON.stringify([notNowAsked, Sessions.wantsAgain]));
+            // Had the daemon not been there to hear that, as it isn't
+            // while it starts again, the ask is held as asked no longer
+            // and nothing asks until the daemon says something: here its
+            // answer to an ask of nobody's, which moves no record.
+            Sessions.wantsHeard("LIVE01", "LIVE01 question-1", null);
+            Sessions.wantsRenew();
+            expect("an ask the daemon wasn't there to hear is held as asked no longer, and "
+                + "nothing asks it until the daemon speaks",
+                JSON.stringify(Sessions.wantsAgain) === "{}" && Sessions.wantsUnheard,
+                JSON.stringify([Sessions.wantsAgain, Sessions.wantsUnheard]));
+            stage = "unheard";
+            Sessions.wantsAsk("nobody", "NOBODY ask");
         }
+    }
+
+    // The daemon's next words have the ask it didn't hear asked again.
+    function unheard() {
+        if (notNowAsked.length < 5)
+            return;
+        expect("the daemon speaking again is asked what it wasn't there to hear, once",
+            JSON.stringify(notNowAsked.slice(3)) === JSON.stringify(["nobody NOBODY ask",
+                "LIVE01 LIVE01 question-1"]) && !Sessions.wantsUnheard
+                && Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
+            JSON.stringify([notNowAsked, Sessions.wantsAgain, Sessions.wantsUnheard]));
+        Sessions.wantsLeave({});
+        stage = "forgotten";
+        tell({ gone: ["session:s-LIVE01"] });
     }
 
     // One the node says is gone goes.
     function forgotten() {
         if (addresses() !== "FARAWY NOWIN6 OTHER2 OUTRCH")
             return;
+        // The daemon's records moved again while the ask he put off stood,
+        // and by now it has heard whatever each move asked of it; and with
+        // that ask let go since, what was asked of the daemon is forgotten,
+        // so the next he puts off there is asked of it anew.
+        expect("the daemon's records moving again asks nothing more of an ask asked again, "
+            + "and one let go is held as asked no longer",
+            notNowAsked.length === 5 && JSON.stringify(Sessions.wantsAgain) === "{}",
+            JSON.stringify([notNowAsked, Sessions.wantsAgain]));
         // Told only that it's working now, it keeps the rest of what the
         // node said of it: running here, now in kitty 600's first window,
         // which nothing named.
@@ -3546,6 +3725,12 @@ ShellRoot {
     // What the shell asked of the agents daemon, past its hello and watch,
     // each ask whole.
     property var agentsAsked: []
+    // Each ask the shell asked it to put off, its session's address and
+    // the ask's name.
+    property var notNowAsked: []
+    onNotNowAskedChanged: Qt.callLater(check)
+    // Whether forgetting has asked for the last boot's to be put off.
+    property bool lastBootAsked: false
     // What the shell told the daemon of the places kept, apart from what
     // Joel says of the sessions to reopen.
     property var placesAsked: []
@@ -3590,7 +3775,8 @@ ShellRoot {
             // one stopped on his keys since now, which rings, and one whose
             // run is stuck, which For You lists but never rings for.
             { key: "want:agents:LIVE01", kind: "want", address: "LIVE01",
-                since: new Date().toISOString(), rings: true, known: "LIVE01 question-1" },
+                since: new Date().toISOString(), rings: true, known: "LIVE01 question-1",
+                wants: "question" },
             { key: "want:agents:OTHER2", kind: "want", address: "OTHER2",
                 since: new Date().toISOString(), rings: false, known: "OTHER2 blocked",
                 answers: { offers: [{ label: "Try Again" }] } },
@@ -3646,6 +3832,8 @@ ShellRoot {
                     // An ask Joel puts off, answered as the daemon does and
                     // told of in no record: Sessions keeps it itself.
                     if (ask.ask === "not-now") {
+                        root.notNowAsked = root.notNowAsked
+                            .concat([`${ask.address} ${ask.known}`]);
                         said([{ id: ask.id, "not-now": ask.known }]);
                         return;
                     }

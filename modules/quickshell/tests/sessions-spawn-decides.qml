@@ -61,9 +61,14 @@ ShellRoot {
     readonly property int unsaidFor: 10000
     readonly property string folder: Quickshell.env("HOME")
 
+    // The pi the check's environment names (MACHINES_PI), as a login
+    // shell is given it: every start here runs it, read as the shell's
+    // unit would tell it.
+    readonly property string pi: "'/a/machine'\\''s own/pi'"
+    // Whatever program it runs, so a start under a bare pi is seen too.
     function spawned(id) {
-        return Niri.spawns.filter(command => command.includes(` pi --session-id ${id}`)
-            || command.includes(` pi --session ${id}`));
+        return Niri.spawns.filter(command => command.includes(` --session-id ${id}`)
+            || `${command} `.includes(` --session ${id} `));
     }
 
     // Each window the shell spawns opens, as niri would say it, so the
@@ -263,7 +268,7 @@ ShellRoot {
             Niri.spawns.join("\n"));
         Expect.expect("a model that's a name is said to pi as it was written",
             spawned("s-named").length === 1 && spawned("s-named")[0].includes(
-                " pi --session s-named --model anthropic/m-1:high"), Niri.spawns.join("\n"));
+                ` ${pi} --session s-named --model anthropic/m-1:high`), Niri.spawns.join("\n"));
         Expect.expect("and one that's a flag or a shell's words is never said",
             ["s-flagged", "s-shelled"].every(id => spawned(id).length === 1
                 && !spawned(id)[0].includes("--model"))
@@ -402,6 +407,36 @@ ShellRoot {
         decided.reload();
         Expect.expect("and its decider is never asked", !decided.text().includes("QEST-QUIET"),
             decided.text());
+        // The machine's pi is named in the shell's environment, so every
+        // start of a session here runs that path, quoted for the shell
+        // that reads it, and none the bare name: a window's first start,
+        // one told words as the Ask row carries a question on, with no
+        // program of its own or an empty one, and one resumed with a
+        // window or without. A start told words under a program of its
+        // own runs that.
+        const before = Niri.spawns.length;
+        Sessions.start("QEST-NAMED", root.folder, false);
+        Sessions.tell("say hi", root.folder, undefined);
+        Sessions.reopened({ id: "s-by-path" }, root.folder);
+        Sessions.reopenedHeld({ id: "s-by-path-held", fresh: true }, root.folder);
+        Sessions.tell("say hi", root.folder, "");
+        const byPath = Niri.spawns.slice(before);
+        Expect.expect("each start of a session here runs the pi the machine names, none a "
+            + "bare pi",
+            byPath.length === 5 && byPath.every(one => `${one} `.includes(` ${pi} `)
+                && !`${one} `.includes(" pi "))
+            && byPath[2].endsWith(` ${pi} --session s-by-path`)
+            && byPath[3].includes(` ${pi} --session-id s-by-path-held `),
+            byPath.join("\n"));
+        Sessions.tell("say hi", root.folder, "another-pi");
+        Sessions.machinesPi = "";
+        Sessions.start("QEST-UNNAMED", root.folder, false);
+        const byName = Niri.spawns.slice(before + 5);
+        Expect.expect("a start told words under a program of its own runs that, and with no "
+            + "pi named a start runs pi by name",
+            byName.length === 2 && byName[0].includes(" another-pi -- ")
+                && !byName[0].includes(pi) && byName[1].endsWith(" pi"), byName.join("\n"));
+        Sessions.machinesPi = Quickshell.env("MACHINES_PI");
         stage = "skipping";
         node.active = true;
     }
@@ -443,8 +478,12 @@ ShellRoot {
     // session ended before anything else here moved, nothing could reopen
     // it for five minutes (the rooms' round on #8055).
     function passing() {
-        if (!root.ranWalked || Sessions.reopening !== null)
+        if (!root.ranWalked || Sessions.reopening !== null || Sessions.piRuns === null)
             return;
+        // The pi this check names is no file, which the shell found as it
+        // started and says, rather than each start failing unsaid.
+        Expect.expect("a pi named that can't be run is found so as the shell starts",
+            Sessions.piRuns === false, JSON.stringify(Sessions.piRuns));
         Expect.expect("one its pi runs is given back to the walk under a mark", root.ranHanded,
             JSON.stringify(Sessions.handedBack));
         Expect.expect("and is never begun, as its pi runs here", spawned("s-ran").length === 0,

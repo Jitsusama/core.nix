@@ -45,6 +45,7 @@ use std::sync::Once;
 
 use serde_json::{Value, json};
 
+pub use completing::{tab_asking, tab_line};
 pub use environment::Environment;
 pub use failure::{Exit, Failure};
 pub use flags::{Colour, Format, Shared};

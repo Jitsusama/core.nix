@@ -59,7 +59,7 @@ struct Running {
     node: StandIn,
     /// Its home, which holds no theme unless the test gave it one, so
     /// it draws by what terminals agree on.
-    _home: Folder,
+    home: Folder,
 }
 
 /// Runs `portal gate room` against a node whose one session's cell is
@@ -115,8 +115,27 @@ fn asked_in(
     session: serde_json::Value,
     theme: Option<&serde_json::Value>,
 ) -> Running {
+    let (node, home) = at_home(cells, session, theme);
+    let socket = node.socket.display().to_string();
+    let words = [&["--socket", &socket][..], named].concat();
+    started(term, &words, node, home)
+}
+
+/// A node that holds `cells` and says `session` of each one's session,
+/// and a home for the portal to run in: it holds the stand-in for
+/// `mycelium`, a theme where the test gave one, and a runtime folder
+/// with the node's socket in it as the harbour realm's.
+fn at_home(
+    cells: serde_json::Value,
+    session: serde_json::Value,
+    theme: Option<&serde_json::Value>,
+) -> (StandIn, Folder) {
     let node = start(cells, session);
     let home = Folder::new();
+    let realms = home.0.join("run/mycelium");
+    std::fs::create_dir_all(&realms).expect("a folder for the realm's socket");
+    std::os::unix::fs::symlink(&node.socket, realms.join("harbour.sock"))
+        .expect("the realm's socket");
     if let Some(theme) = theme {
         let account = home.0.join(".config/jitsusama");
         std::fs::create_dir_all(&account).expect("a folder for the theme");
@@ -138,6 +157,15 @@ fn asked_in(
         .status()
         .expect("a shell to write the stand-in");
     assert!(written.success(), "the stand-in wasn't written");
+    (node, home)
+}
+
+/// Runs `portal` with `named` in a home `at_home` made, in the harbour
+/// realm, whose node it reaches by the realm where the words name no
+/// socket.
+fn started(term: &str, named: &[&str], node: StandIn, home: Folder) -> Running {
+    let runtime = home.0.join("run");
+    let tools = home.0.join("bin");
     let path = std::env::var("PATH").expect("a path to find a shell on");
     // The shell the portal runs under titles the terminal first. Once
     // the portal has gone, it says whether the terminal reads a line at
@@ -158,10 +186,13 @@ fn asked_in(
         &format!("SOCKET_GIVEN={}", node.socket.display()),
         "MYCELIUM_REALM=harbour",
         "XDG_CONFIG_HOME=",
+        // What the portal keeps is kept under the test's own home, and
+        // the realm's socket is looked for there.
+        "XDG_STATE_HOME=",
+        "AGENTS_RUNTIME_DIR=",
+        &format!("XDG_RUNTIME_DIR={}", runtime.display()),
         &format!("TERM={term}"),
         PORTAL,
-        "--socket",
-        &node.socket.display().to_string(),
     ]
     .into_iter()
     .chain(named.iter().copied())
@@ -180,11 +211,27 @@ fn asked_in(
         went: Cell::new(false),
         closed: Cell::new(false),
         node,
-        _home: home,
+        home,
     }
 }
 
 impl Running {
+    /// Runs `portal` again with `words`, in the home and against the
+    /// node of this run, which has ended.
+    fn again(self, words: &[&str]) -> Self {
+        started("xterm-kitty", words, self.node, self.home)
+    }
+
+    /// Takes the keys from the cell and closes the window by `:q`.
+    fn closes(&self) {
+        self.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        self.until("normal mode named", |rows| names_normal(&rows[23]));
+        self.type_in(":q");
+        self.until("the command typed", |rows| rows[23].starts_with(" CMD :q"));
+        self.press(KeyCode::Enter, KeyModifiers::NONE);
+        assert_eq!(self.ended(), Some(0), "closing it isn't a failure");
+    }
+
     /// What the terminal says next, where it says anything within a
     /// moment, with the title it's left with kept, and how the portal
     /// ended, whichever wait hears of it.
@@ -224,6 +271,23 @@ impl Running {
             );
             // What the portal asks of its terminal is answered, as a
             // terminal answers it.
+            if let Some(Said::PtyWrite(answer)) = self.hears(Duration::from_millis(50)) {
+                self.terminal.write(answer.into_bytes());
+            }
+        }
+    }
+
+    /// Waits until the node standing in counts `open` watches of a
+    /// session, answering what the portal asks of its terminal
+    /// meanwhile.
+    fn watches(&self, open: usize, what: &str) {
+        let started = Timed::start();
+        while self.node.watches().1 != open {
+            assert!(
+                started.within(PATIENCE),
+                "{what}: it {}",
+                started.said(PATIENCE)
+            );
             if let Some(Said::PtyWrite(answer)) = self.hears(Duration::from_millis(50)) {
                 self.terminal.write(answer.into_bytes());
             }
@@ -559,13 +623,28 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
             .any(|row| row.trim_start().starts_with("Cells "))
     });
     running.type_in("mirror");
-    // The node is asked for the session of the cell the choice rests
-    // on, and what it says is shown under the list.
+    // The node is asked to watch the session of the cell the choice
+    // rests on, and what it says is shown under the list.
     let rows = running.until("the chosen cell's own line", |rows| {
         rows.iter()
             .any(|row| row.trim() == "now       Polishing the glass")
     });
     assert_eq!(rows[0], "ready", "the cell doesn't show over the float");
+    // One session is watched, whatever cells the choice rested on as
+    // he typed. It moves on under the finder, and the preview with
+    // it, no key pressed.
+    running.watches(1, "the cells typed past are watched still");
+    let strip = json!({"strip": {"now": {"text": "The glass is clear"}}});
+    let change = json!({"changed": [{"key": "session:id-MIRROR", "presence": strip}]});
+    running
+        .node
+        .say
+        .send(json!({ "tells": change }))
+        .expect("the stand-in hears");
+    let rows = running.until("the line the session says now", |rows| {
+        rows.iter()
+            .any(|row| row.trim() == "now       The glass is clear")
+    });
     assert!(
         !names_normal(&rows[23]) && !rows[23].contains("Shift+Esc"),
         "the line names a mode under the finder, or a chord that is the finder's: {:?}",
@@ -575,6 +654,8 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     running.until("the cell chosen, in the window", |rows| {
         rows[0] == "the mirror"
     });
+    // With the finder gone the node is left no session to watch.
+    running.watches(0, "a session is watched with no finder");
     // The keys are the new cell's, and its join's end is the window's,
     // said of the cell it was showing and not the one it was run on.
     running.type_in("glass");
@@ -594,6 +675,54 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
         assert!(said.contains(part), "{part:?} wasn't said: {said}");
     }
     assert!(!said.contains("GATE01"), "the cell left was named: {said}");
+}
+
+#[test]
+fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_needs_him() {
+    let mut mirror = cell("MIRROR", "π - The Mirror Builds - world", "needs-you");
+    mirror["asks"] = json!("Merge it?");
+    let gate = cell("GATE01", "π - Gate on a Room - core.nix", "moving");
+    let running = asked(
+        &["gate", "room"],
+        json!([gate, mirror]),
+        two_sessions_and_one_gone(),
+        None,
+    );
+    running.until("the cell", |rows| rows[0] == "the gate");
+    running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+    running.until("normal mode named", |rows| names_normal(&rows[23]));
+    running.type_in(" f");
+    let lists = |title: &'static str| {
+        move |rows: &[String]| rows.iter().any(|row| row.trim_start().starts_with(title))
+    };
+    running.until("the finder over the cell", lists("Cells  "));
+    // From its list - goes out a level, to the list that names each
+    // thing the finder lists, and Return goes in to the one chosen.
+    running.press(KeyCode::Esc, KeyModifiers::NONE);
+    running.type_in("-");
+    let rows = running.until("the list a level out", lists("Portal  "));
+    assert!(
+        lists("Needs you  ")(&rows) && lists("Cells  ")(&rows),
+        "a list the finder holds isn't named: {rows:#?}"
+    );
+    running.type_in("j");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    let rows = running.until("what the mirror asks", |rows| {
+        rows.iter()
+            .any(|row| row.contains("The Mirror Builds  Merge it?"))
+    });
+    let gate = rows[..23].iter().any(|row| row.contains("Gate on a Room"));
+    assert!(
+        lists("Needs you  ")(&rows) && !gate,
+        "the list of what needs him holds a cell that doesn't: {rows:#?}"
+    );
+    // Typed into, it narrows as the list of every cell does, and
+    // Return opens the cell chosen in the window.
+    running.type_in("/mir");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("the cell chosen, in the window", |rows| {
+        rows[0] == "the mirror"
+    });
 }
 
 /// The sessions a node says of its cells: two joined by a shell that
@@ -683,6 +812,118 @@ fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first_j
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the cell chosen, in the window", |rows| {
         rows[0] == "the gate"
+    });
+}
+
+#[test]
+fn with_no_cell_named_and_none_that_needs_him_it_opens_the_cell_he_was_in_last() {
+    let (node, home) = at_home(
+        a_quiet_gate_and_a_moving_mirror(),
+        a_gate_that_hears(),
+        None,
+    );
+    // He names the gate, which the list has after the mirror, in the
+    // realm's own node as the launcher's row reaches it, is given its
+    // keys and closes the window.
+    let named = started("xterm-kitty", &["gate"], node, home);
+    named.until("the gate he named", |rows| rows[0] == "the gate");
+    named.closes();
+    // The next window, with no cell named, is on the gate again and
+    // not on the first listed: no finder over it, and the keys the
+    // gate's once he could have read it, not as the window starts.
+    let bare = named.again(&[]);
+    bare.type_in("no");
+    bare.press(KeyCode::Enter, KeyModifiers::NONE);
+    let rows = bare.until("the cell he was in last", |rows| {
+        rows[0] == "the gate" && rows[23] == " Shift+Esc normal"
+    });
+    assert!(
+        !rows
+            .iter()
+            .any(|row| row.trim_start().starts_with("Cells ")),
+        "a finder floats over the cell he left from: {rows:?}"
+    );
+    assert!(!bare.read(), "the portal ended");
+    bare.type_in("yes");
+    bare.press(KeyCode::Enter, KeyModifiers::NONE);
+    let rows = bare.until("what the cell heard", |rows| {
+        rows.iter().any(|row| row.starts_with("heard "))
+    });
+    assert_eq!(
+        rows[1..3],
+        ["yes", "heard yes"],
+        "what was typed before he could read the cell reached it, or what was typed after didn't"
+    );
+}
+
+/// Two cells, neither needing him, the mirror listed before the gate
+/// by how each stands.
+fn a_quiet_gate_and_a_moving_mirror() -> serde_json::Value {
+    json!([
+        cell("GATE01", "π - Gate on a Room - core.nix", "quiet"),
+        cell("MIRROR", "π - The Mirror Builds - world", "moving"),
+    ])
+}
+
+/// Their sessions, the gate's saying back the first line it's sent.
+fn a_gate_that_hears() -> serde_json::Value {
+    json!([
+        {"key": "session:id-GATE01", "held": "h1", "here": true,
+            "attach": ["sh", "-c", "echo the gate; read -r said; echo heard $said; sleep 300"]},
+        {"key": "session:id-MIRROR", "held": "h2", "here": true,
+            "attach": ["sh", "-c", "echo the mirror; sleep 300"]},
+    ])
+}
+
+#[test]
+fn a_cell_opened_through_a_socket_named_outright_is_where_he_was_in_no_realm() {
+    // The same node, named by its socket: nothing says it's the
+    // realm's, so the gate he opens there is kept for no realm.
+    let cells = a_quiet_gate_and_a_moving_mirror();
+    let named = asked(&["gate"], cells, a_gate_that_hears(), None);
+    named.until("the gate he named", |rows| rows[0] == "the gate");
+    named.closes();
+    // So the realm's next window guesses, the finder over its guess.
+    let bare = named.again(&[]);
+    bare.until("the finder over the first cell listed", |rows| {
+        rows[0] == "the mirror"
+            && rows
+                .iter()
+                .any(|row| row.trim_start().starts_with("Cells "))
+    });
+}
+
+#[test]
+fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
+    let turned = |address: &str, title: &str, at: &str| {
+        let mut said = cell(address, title, "needs-you");
+        said["usage"] = json!({ "last_turn": at });
+        said
+    };
+    // By name the gate would be first, and by the turn each took last
+    // too; the mirror has waited on him the longer.
+    let cells = json!([
+        turned(
+            "GATE01",
+            "π - Gate on a Room - core.nix",
+            "2026-12-08T11:00:00Z"
+        ),
+        turned(
+            "MIRROR",
+            "π - The Mirror Builds - world",
+            "2026-12-08T10:00:00Z"
+        ),
+    ]);
+    let mut sessions = two_sessions_and_one_gone();
+    sessions[0]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:30:00Z"});
+    sessions[1]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:29:59.900Z"});
+    let running = asked(&[], cells, sessions, None);
+    // The line counts it first of the two, in the order next goes by,
+    // and the waits were read before the window opened: it says none
+    // is unread.
+    running.until("the cell that has waited longest", |rows| {
+        rows[0] == "the mirror"
+            && rows[23].ends_with("  \u{25cf} 1 of 2 need you \u{b7} Alt+n next")
     });
 }
 

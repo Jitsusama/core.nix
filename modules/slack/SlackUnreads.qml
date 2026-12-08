@@ -10,6 +10,8 @@ pragma Singleton
 import qs
 import Quickshell
 import QtQuick
+import "Hearing.js" as Hearing
+import "SlackReadThere.js" as ReadThere
 import "SlackUnreads.js" as Unreads
 
 Singleton {
@@ -43,18 +45,22 @@ Singleton {
         }
     }
 
+    // Each part is set as Slack's line is told (Daemon.qml's telling), so
+    // a reader it runs, as readThere below, says what it took of the line.
     function took(keys) {
         const moved = Unreads.keep(kept, slack.held, keys);
-        if (moved.account)
-            account = kept.account;
-        if (moved.conversations)
-            conversationsHeld = Unreads.conversationsOf(kept);
-        if (moved.recent)
-            recentHeld = Unreads.recentOf(kept);
-        if (moved.messages)
-            messagesHeld = Unreads.messagesOf(kept);
-        if (moved.seen)
-            seenHeld = Unreads.seenOf(kept);
+        slack.telling(() => {
+            if (moved.account)
+                account = kept.account;
+            if (moved.conversations)
+                conversationsHeld = Unreads.conversationsOf(kept);
+            if (moved.recent)
+                recentHeld = Unreads.recentOf(kept);
+            if (moved.messages)
+                messagesHeld = Unreads.messagesOf(kept);
+            if (moved.seen)
+                seenHeld = Unreads.seenOf(kept);
+        });
     }
 
     // What the daemon holds, { state, conversations, recent, messages,
@@ -108,11 +114,15 @@ Singleton {
     // mention him among them, which no message held stands for. It's a
     // stopgap in QML: the notices daemon is to hear Slack's marks and read
     // them itself.
-    readonly property var readThere: {
-        const held = Unreads.readInSlack(Notices.history, messages);
+    // Run as the notices' history is set, or what Slack's daemon holds,
+    // while an opening listens, it says what it took, so a stall keeping a
+    // line from either names it (Hearing.js's telling) rather than leaving
+    // it in that line's own.
+    readonly property var readThere: Hearing.reader("Slack's reading there after", () => {
+        const held = ReadThere.readInSlack(Notices.history, messages);
         return held.concat(Unreads.seenRead(Notices.history, seenHeld)
             .filter(id => !held.includes(id)));
-    }
+    })
     onReadThereChanged: {
         if (readThere.length > 0)
             Qt.callLater(readReadThere);

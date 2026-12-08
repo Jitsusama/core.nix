@@ -1501,6 +1501,11 @@ def draws_nothing_held_still(desktop: Desktop, who: str, on: str) -> None:
     )
 
 
+def once_d_is_read(desktop: Desktop, scale: str) -> Json:
+    """Give what's shown once the foot holds d's word, read a frame late; at 2 it has no room."""
+    return desktop.launcher_until(lambda shown: scale == "2" or "d clear" in shown["hints"])
+
+
 def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desktop) -> None:
     """In For You, To Look At holds a look and :filter look steps into it, shot at 1.5 and 2.
 
@@ -1528,10 +1533,10 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
         # over the launcher in the shots, so it's left to rest first, ten seconds on.
         with desktop.told("rests Answer the ask", timeout=dt.timedelta(seconds=60)):
             kept(desktop, f"{MISSION}/waiting/QUEST2.json", asked)
-        # Closed, the launcher lists no looks, so the tray counts the look as the to-do
-        # daemon's stream tells it, beside the to-do.
-        tray_counts(desktop, 2)
         for_you_counts_its_bands(desktop)
+        # The tray says how many need him now, the to-do alone: the look only waits, so it
+        # counts in For You's row, as the bands just read say, and lights nothing.
+        tray_counts(desktop, 1)
         for scale in (*JOELS_SCALES, "1"):
             named = at_scale_shooting_now(desktop, scale)
             waiting_opened(desktop)
@@ -1570,7 +1575,8 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
             desktop.machine.send_chars("-")
             desktop.launcher_until(lambda shown: shown["path"][-1:] == ["For You"])
             desktop.normal()
-            whole = desktop.showing()["hints"]
+            # Short of room the colon gives way before the d that clears (Y2YBTS, 2026-12-07).
+            whole = once_d_is_read(desktop, scale)["hints"]
             desktop.machine.send_chars(":filter ")
             desktop.launcher_until(lambda shown: (shown["command"] or {}).get("line") == "filter ")
             if scale != "1":
@@ -1582,15 +1588,15 @@ def test_for_yous_filter_lists_what_is_there_and_steps_into_a_kind(desktop: Desk
                     and shown["rows"] == ["Read the plan"]
                 )
             )
-            # - is the one way back out of a filter, so its foot keeps - up and : wherever
-            # For You's own does, the look's d and y giving way first (VKCF3Z, 2026-11-08): at 1.5
-            # those are - up and : commands, which the six keys' 505 against 413 of room
-            # had cut; at 2 the test's screen, 636 across, leaves room for neither, there
-            # or in For You.
-            hints = desktop.showing()["hints"]
+            # - is the one way back out of a filter, so its foot keeps - up wherever For You's
+            # own does, the look's y giving way first (VKCF3Z, 2026-11-08), then the colon, and
+            # the d that clears it last: at 1.5 those are - up and d clear, six keys' 505 against
+            # 413 of room; at 2 the screen, 636 across, has room for neither, there or in For You.
+            hints = once_d_is_read(desktop, scale)["hints"]
             assert {"- up", ": commands"} & set(whole) <= set(hints), (scale, whole, hints)
-            if scale == "1.5":
-                assert {"- up", ": commands"} <= set(hints), (scale, hints)
+            # At 1.5 the colon gave way and d did not, in For You and in its filter alike.
+            for foot in (whole, hints) if scale == "1.5" else ():
+                assert {"- up", "d clear", ": commands"} & set(foot) == {"- up", "d clear"}
             if scale != "1":
                 desktop.shoot(f"launcher-for-you-filtered-at-{named}")
             else:

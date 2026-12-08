@@ -193,8 +193,18 @@ function viewerPlace(place, workspaces) {
     return own && !own.is_focused ? { workspace: own.id, column: place.column } : null;
 }
 
-// The slashes a folder's path may end in, which name no folder.
-const TRAILING_SLASHES = /\/+$/;
+// A folder's path without the slashes it may end in, which name no
+// folder, walked from its end. A pattern for them is tried from every
+// slash of a run that doesn't end the path, so it took a time that grew
+// with the square of the run, on the shell's thread, and the path is one
+// a session's own record says (a review round's finding, 2026-12-06).
+function unslashed(path) {
+    let to = path.length;
+    while (to > 0 && path.charAt(to - 1) === "/") {
+        to -= 1;
+    }
+    return path.slice(0, to);
+}
 
 // The title a viewer's window opens with: the one pi's host gives it once
 // its conversation shows, as the session's record says it (`said`), else
@@ -208,7 +218,7 @@ function viewerTitle(said, title, cwd) {
     if (typeof said === "string" && said.startsWith("\u03c0 - ")) {
         return said;
     }
-    const trimmed = typeof cwd === "string" ? cwd.replace(TRAILING_SLASHES, "") : "";
+    const trimmed = typeof cwd === "string" ? unslashed(cwd) : "";
     const folder = trimmed.slice(trimmed.lastIndexOf("/") + 1);
     const name = typeof title === "string" && title !== folder ? title : "";
     return ["\u03c0", name, folder].filter(part => part !== "").join(" - ");

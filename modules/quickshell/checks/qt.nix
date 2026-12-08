@@ -1,7 +1,8 @@
-# The checks of how the shell's own Qt is built, which the folder's checks.nix
-# gathers with every other place's; its opening comment says why each place
-# keeps its own. They change with Qt and the patches it carries, and with
-# nothing of the shell's.
+# The checks of how the shell's own Qt is built, and of what the shell may
+# not ask of it until a patch mends it, which the folder's checks.nix gathers
+# with every other place's; its opening comment says why each place keeps its
+# own. They change with Qt and the patches it carries; the last reads the
+# shell's files too, being a rule the engine sets them.
 {
   graphical,
   lib,
@@ -41,6 +42,10 @@ let
       dontFixup = true;
     });
   shells = graphical.pkgs.quickshell.qt6.qtdeclarative;
+  bash = lib.getExe pkgs.bash;
+  # What holds Qt as it comes to the patch's waits
+  # (modules/quickshell/tests/qt-as-it-comes.sh).
+  held = ../tests/qt-as-it-comes.sh;
 in
 {
   # The shell's own Qt compiles each of its QML files ahead of time only once
@@ -64,26 +69,32 @@ in
   # written by hand, so this is where the reader is seen to refuse a graph
   # Qt wrote, and for all of it: a reader that lost sight of some waits
   # would pass the patched graph, which names more than it then asks for.
-  # A wait the patch names that this no longer finds lacked is one Qt gives
-  # itself now or one the reader stopped seeing, which the failure says and
-  # can't tell apart. The script is first seen to end each way it can
+  # A wait the patch names that this no longer finds lacked is one Qt needs
+  # no longer or gives itself now, one whose target Qt no longer has or
+  # one the reader stopped seeing, which the failure says and can't tell
+  # apart.
+  qt-as-it-comes-is-refused-for-its-waits = configured "qt-as-it-comes-is-refused-for-its-waits" (
+    shells.overrideAttrs
+      (old: {
+        patches =
+          assert lib.assertMsg (lib.elem mend old.patches) "the shell's Qt no longer carries ${mend}";
+          lib.remove mend old.patches;
+      })
+  ) "${bash} ${held} ${mend} ${reader}";
+
+  # The script holding Qt as it comes, seen to end each way it can over
+  # readers and patches planted for it
   # (modules/quickshell/tests/qt-as-it-comes-planted.sh), since over Qt it
-  # only ever passes, and before Qt is unpacked, since that needs none of
-  # Qt.
-  qt-as-it-comes-is-refused-for-its-waits =
-    let
-      bash = lib.getExe pkgs.bash;
-      held = ../tests/qt-as-it-comes.sh;
-    in
-    configured "qt-as-it-comes-is-refused-for-its-waits" (shells.overrideAttrs (old: {
-      patches =
-        assert lib.assertMsg (lib.elem mend old.patches) "the shell's Qt no longer carries ${mend}";
-        lib.remove mend old.patches;
-      preUnpack = ''
+  # only ever passes: a word of the reader's it looks for could change, or
+  # one of its refusals stop refusing, with nothing to show it. It is a
+  # check of its own since it needs none of Qt, and one run from a hook of
+  # Qt's unpacking would pass unrun were that hook ever skipped.
+  qt-as-it-comes-refuses-each-reader-planted-wrong =
+    pkgs.runCommandLocal "qt-as-it-comes-refuses-each-reader-planted-wrong" { }
+      ''
         ${bash} ${../tests/qt-as-it-comes-planted.sh} ${held}
-        ${old.preUnpack or ""}
+        touch $out
       '';
-    })) "${bash} ${held} ${mend} ${reader}";
 
   # What qt-compiles-qml-after-what-it-imports reads Qt's graph by, held to
   # graphs written by hand that each lack one thing, since that check runs
@@ -101,6 +112,27 @@ in
       cp ${../tests/qt-qml-waits-test.py} qt-qml-waits-test.py
       PYTHONPATH=. PYTHONDONTWRITEBYTECODE=1 ${python}/bin/python -m pytest \
         -p no:cacheprovider --import-mode=importlib --quiet qt-qml-waits-test.py
+      touch $out
+    '';
+
+  # The shell keeps nothing by a weak key: Qt 6.12's engine falls over once
+  # a WeakMap's or a WeakSet's key is collected, its table still comparing
+  # each key asked for against the one freed, which took the shell down
+  # from Pacing.js's rows (2026-11-11) and would have from a Slack notice's
+  # record (2026-12-08). Read over every module's QML and JavaScript but
+  # the tests', which hold the keys they give one (tests/no-weak-keys.sh),
+  # its cases shown refused first (tests/no-weak-keys-cases.sh). It goes
+  # with the patch that mends the engine's tables.
+  the-shell-keeps-nothing-by-a-weak-key =
+    let
+      sources = lib.fileset.toSource {
+        root = ../../.;
+        fileset = lib.fileset.fileFilter (file: file.hasExt "qml" || file.hasExt "js") ../../.;
+      };
+    in
+    pkgs.runCommandLocal "the-shell-keeps-nothing-by-a-weak-key" { } ''
+      ${lib.getExe pkgs.bash} ${../tests/no-weak-keys-cases.sh} ${../tests/no-weak-keys.sh} \
+        ${sources}
       touch $out
     '';
 }

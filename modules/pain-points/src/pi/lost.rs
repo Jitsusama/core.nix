@@ -5,8 +5,9 @@
 //! model's thinking or writing, nor tools at the work he asked for, nor
 //! what a session he only set going again did after its first reply.
 
-use super::{Stop, Turn};
+use super::{Log, Stop, Turn};
 use crate::pain::{Painful, PiSigns, Signs, tenths};
+use std::collections::{BTreeMap, HashMap};
 
 /// Past a second of waiting for the first reply, in pi's queue or its
 /// preparing of the call, his flow is broken; that second is the spec,
@@ -22,16 +23,39 @@ pub const MOST_MS: i64 = 120_000;
 /// the work he asked for.
 pub const HANDED_MS: i64 = 60_000;
 
+/// [`painful`] of every log's turns, in the logs' order, which is that
+/// they were begun in, each go naming the session it was typed in by
+/// the id its log opens with. A go a later log copied from the one it
+/// carries on is the later session's, which carries it on; a log that
+/// opens with no id names none, and leaves a go it copied as the
+/// earlier log named it.
+pub fn painful_in(logs: &BTreeMap<String, Log>, since: i64, until: i64) -> Vec<Painful> {
+    let each: Vec<(&[Turn], Option<&str>)> = logs
+        .values()
+        .map(|log| (log.turns.as_slice(), log.session.as_deref()))
+        .collect();
+    of_sessions(&each, since, until)
+}
+
 /// The day's turns that lost him at least a second, as the day file says
 /// them: each a turn, or turns in a row where each said the last again.
 /// `logs` are each session's turns, in order; only goes begun in
-/// [since, until) count.
+/// [since, until) count. None names a session.
 pub fn painful(logs: &[&[Turn]], since: i64, until: i64) -> Vec<Painful> {
-    let mut named = Vec::new();
+    let each: Vec<(&[Turn], Option<&str>)> = logs.iter().map(|turns| (*turns, None)).collect();
+    of_sessions(&each, since, until)
+}
+
+/// [`painful`] of `logs`, each its turns and the session it names, if
+/// it names one.
+fn of_sessions(logs: &[(&[Turn], Option<&str>)], since: i64, until: i64) -> Vec<Painful> {
+    let mut named: Vec<Painful> = Vec::new();
     // A session carried on in a new log copies the old one's messages
-    // into it, and a message typed once was typed at one millisecond.
-    let mut seen = std::collections::HashSet::new();
-    for turns in logs {
+    // into it, and a message typed once was typed at one millisecond:
+    // where the go begun at each stands among those named, if it lost
+    // him enough to be there.
+    let mut seen: HashMap<i64, Option<usize>> = HashMap::new();
+    for (turns, session) in logs {
         let mut goes: Vec<Vec<&Turn>> = Vec::new();
         for turn in *turns {
             match goes.last_mut() {
@@ -39,13 +63,29 @@ pub fn painful(logs: &[&[Turn]], since: i64, until: i64) -> Vec<Painful> {
                 _ => goes.push(vec![turn]),
             }
         }
-        named.extend(
-            goes.iter()
-                .filter(|go| (since..until).contains(&go[0].enter))
-                .filter(|go| seen.insert(go[0].enter))
-                .map(|go| interaction(go))
-                .filter(|p| p.lost_seconds >= 1.0),
-        );
+        let today = goes
+            .iter()
+            .filter(|go| (since..until).contains(&go[0].enter));
+        for go in today {
+            let began = go[0].enter;
+            match (seen.get(&began).copied(), session) {
+                (None, _) => {
+                    let pain = Painful {
+                        session: session.map(str::to_owned),
+                        ..interaction(go)
+                    };
+                    let kept = pain.lost_seconds >= 1.0;
+                    seen.insert(began, kept.then_some(named.len()));
+                    if kept {
+                        named.push(pain);
+                    }
+                }
+                (Some(Some(at)), Some(carries_on)) => {
+                    named[at].session = Some((*carries_on).to_owned());
+                }
+                (Some(_), _) => {}
+            }
+        }
     }
     named
 }
@@ -145,6 +185,7 @@ fn interaction(go: &[&Turn]) -> Painful {
         part,
         openings: go.len(),
         signs: Signs::Pi(signs),
+        session: None,
     }
 }
 

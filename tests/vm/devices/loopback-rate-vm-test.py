@@ -11,7 +11,7 @@ import shlex
 from typing import TYPE_CHECKING, Any
 
 import pytest
-from vm_helpers import as_account
+from vm_helpers import as_account, journal_cursor
 
 if TYPE_CHECKING:
     from test_driver.machine import BaseMachine
@@ -27,6 +27,8 @@ GONE_WITHIN = 10
 NO_FALLBACK = "stream-properties=props,node.dont-fallback=(string)true"
 WARNING = "is not this system's"
 CHECK = "v4l2loopback-is-current.service"
+# The id systemd gives a unit's "Failed with result" line, which cadence counts failures by.
+FAILED = "d9b373ed55a64feb8242e02dbe79a49c"
 
 
 def source(node: str) -> str:
@@ -163,6 +165,34 @@ def test_a_driver_loaded_from_another_build_is_warned_of(
         as_account(machine, "systemctl --user start pipewire.service wireplumber.service")
     ran_again(machine, before)
     assert not warned(machine), f"the check warned of its own build again: {warned(machine)}"
+
+
+@pytest.mark.usefixtures("camera")
+def test_a_check_restarted_as_it_runs_is_not_said_failed(machine: BaseMachine) -> None:
+    """A run a restart stops, as a switch and a camera's start both ask, isn't a failure.
+
+    A run that never ends stands in for the check, so the restart can only land while it goes.
+    That the unit has no start limit is v4l2loopback-is-current-starts-whenever-asked's.
+    """
+    held = f"/run/systemd/system/{CHECK}.d/held.conf"
+    stand_in = "'[Service]\\nExecStart=\\nExecStart=%s infinity\\n' $(command -v sleep)"
+    since = journal_cursor(machine.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
+    # is-active ends 3 while it starts, which the driver's pipefail reads as a failure.
+    running = f"systemctl show -P ActiveState {CHECK} | grep -qx activating"
+    try:
+        machine.succeed(f"mkdir -p $(dirname {held}) && printf {stand_in} > {held}")
+        machine.succeed("systemctl daemon-reload", f"systemctl restart --no-block {CHECK}")
+        machine.wait_until_succeeds(running, WITHIN)
+        first = run_of(machine)
+        machine.succeed(f"systemctl restart --no-block {CHECK}")
+        again = f'test "$(systemctl show -P InvocationID {CHECK})" != {first} && {running}'
+        machine.wait_until_succeeds(again, WITHIN)
+        read = f"journalctl --sync; journalctl -u {CHECK} --after-cursor={shlex.quote(since)}"
+        # health counts a unit's lines by priority, and cadence the same failure line by its id.
+        loud = machine.succeed(f"{read} -o cat -p warning; {read} -o cat MESSAGE_ID={FAILED}")
+        assert not loud.strip(), f"a check a restart stopped was warned of: {loud}"
+    finally:
+        machine.succeed(f"rm -f {held}", "systemctl daemon-reload", f"systemctl restart {CHECK}")
 
 
 @pytest.mark.usefixtures("camera")

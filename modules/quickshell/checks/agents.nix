@@ -215,7 +215,8 @@
   # does, and go only once his talk says they were delivered, never on Return
   # (Joel, 2026-11-12 16:00, through QCXZEB's e23364f8), as
   # modules/quickshell/tests/drafts.qml holds launcher/Drafts.js to it in Qt's
-  # own engine.
+  # own engine, and two shells over one state folder hold Drafts.qml to
+  # writing words sent while a write goes (tests/drafts-kept.qml).
   a-talks-words-outlive-the-shell =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -223,11 +224,13 @@
     pkgs.runCommandLocal "a-talks-words-outlive-the-shell" { } ''
       cp ${../tests/drafts.qml} drafts.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
-      ${copied [ "launcher/Drafts.js" ]}
+      ${copied [ "Drafts.qml" ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml drafts.qml
+      cp ${../tests/drafts-kept.qml} shell.qml
+      ${lib.getExe pkgs.bash} ${../tests/kept-twice.sh} ${qs}
       touch $out
     '';
 
@@ -678,7 +681,8 @@
       sessions = singleton "Sessions.qml" ''
         readonly property string home: Quickshell.env("HOME")
         property var running: []
-        function tell(words, folder, program) {}
+        property var told: []
+        function tell(words, folder, program) { told = told.concat([[words, folder, program]]); }
         function talk(address, words) { return true; }
       '';
     in

@@ -1284,6 +1284,31 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_landing_still_in_its_sessions_presence_waits_for_its_switch_too() {
+        // As the harness says one there: no repository, no session.
+        let said = json!([{"ref": "core.nix#4178", "at": "2026-11-11T11:00:00Z",
+            "what": "Land core.nix#4178", "person": "Open Machine \u{203a} Heat."}]);
+        let here = session("s-here", "HERE01", &said);
+        let sessions = [Session(&here)];
+        let (mut records, _) = landed([].iter(), &sessions, &Reading::default(), now());
+        assert_eq!(
+            records[0]["landed"]["tries"],
+            json!(true),
+            "it asks to be tried until what runs is weighed"
+        );
+        waiting_for_switch(&mut records, &Carried::of(&[4177]));
+        assert_eq!(
+            records[0]["landed"]["tries"],
+            json!(false),
+            "one of core's no switch brought waits, though it says no repository"
+        );
+        assert!(
+            records.iter().all(|one| one["kind"] != TRY),
+            "and To Try holds it not even as coming"
+        );
+    }
+
     /// The drawer the `at`th landing names, served apart from it.
     fn drawer_of(records: &[Value], at: usize) -> &Value {
         let key = &records[at]["landed"]["drawer"];

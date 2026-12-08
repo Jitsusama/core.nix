@@ -82,6 +82,7 @@ pub fn help() -> Help {
     .subcommand(lines())
     .subcommand(prove_standing())
     .subcommand(keep())
+    .subcommand(door())
     .subcommand(busy())
 }
 
@@ -593,6 +594,22 @@ fn keep() -> Help {
     .option("--folder DIR", "where the passes are kept")
 }
 
+fn door() -> Help {
+    Help::new(
+        "door",
+        "runs a door's Nix daemon for one connection, a caller's leaving ending it clean",
+    )
+    .argument("-- COMMAND WORD...", "the daemon and its words")
+    .example(
+        "nix-offload door -- nix daemon --stdio",
+        "as a door's unit runs it",
+    )
+    .exit(
+        Exit::Failed,
+        "the daemon failed, or couldn't be run; its own code passes through",
+    )
+}
+
 fn busy() -> Help {
     Help::new(
         "busy",
@@ -705,6 +722,7 @@ mod tests {
             "lines",
             "prove-standing",
             "keep",
+            "door",
             "busy",
         ] {
             assert!(

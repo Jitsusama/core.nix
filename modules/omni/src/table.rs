@@ -6,12 +6,15 @@
 use serde_json::Value;
 
 /// The whole table: what bare `omni` runs and what that shows, and the
-/// parts.
+/// parts. `completes` names the programs that answer Tab themselves,
+/// asked as the terminal kit's script asks, so Tab past a route to one
+/// is that program's to answer and not omni's (resolve.rs).
 #[derive(Debug)]
 pub struct Table {
     pub system: Vec<String>,
     pub about: String,
     pub parts: Vec<Part>,
+    pub completes: Vec<String>,
 }
 
 /// A part of Omnipotus, as mycelium or solum, and the nouns it holds.
@@ -74,9 +77,29 @@ impl Table {
             system,
             about,
             parts,
+            completes: words(&value, "completes", "the table")?,
         };
         table.clashes()?;
+        table.unrouted()?;
         Ok(table)
+    }
+
+    /// Refuses a program said to complete that no route runs, since
+    /// Tab never reaches it: a route that moved to another program
+    /// leaves its name here to mean nothing.
+    fn unrouted(&self) -> Result<(), String> {
+        let nouns = || self.parts.iter().flat_map(|part| &part.nouns);
+        let whole = nouns().filter_map(|noun| noun.whole.as_ref());
+        let acted = nouns().flat_map(|noun| noun.actions.iter().map(|action| &action.runs));
+        let programs: Vec<&String> = whole.chain(acted).filter_map(|runs| runs.first()).collect();
+        match self
+            .completes
+            .iter()
+            .find(|named| !programs.contains(named))
+        {
+            Some(named) => Err(format!("{named} completes, and no route runs it")),
+            None => Ok(()),
+        }
     }
 
     /// The part a word names.

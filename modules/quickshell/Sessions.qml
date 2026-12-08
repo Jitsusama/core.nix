@@ -35,12 +35,15 @@ import Quickshell.Io
 import QtQuick
 import "PiSource.js" as Pi
 import "GivingBack.js" as GivingBack
+import "Kept.js" as Kept
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
 import "SessionWindows.js" as SessionWindows
+import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
+import "WantsLeft.js" as WantsLeft
 import "launcher/Order.js" as Order
 
 Singleton {
@@ -183,21 +186,49 @@ Singleton {
         }
         startWindow(quest, folder, orchestrates);
     }
+    // The pi every session started on this machine runs, as a shell's
+    // word (SessionStarts.js's program): the one its account names, which
+    // the shell's unit says in MACHINES_PI, so no start of the shell's
+    // runs whichever `pi` a folder's PATH leads with.
+    property string machinesPi: Quickshell.env("MACHINES_PI") || ""
+    readonly property string piWord: SessionStarts.program(machinesPi)
+    // Said as the shell starts, so its journal tells which pi its sessions
+    // run: a shell its unit didn't start hears no path, and would start
+    // pi by name with nothing said. A path named is tried once then, since
+    // one a switch or a collection took fails every start with a window
+    // that opens and goes, and nothing else said: whether it can be run,
+    // null until tried or where none is named.
+    property var piRuns: null
+    Component.onCompleted: {
+        console.info(SessionStarts.said(machinesPi, null));
+        piTried.running = machinesPi !== "";
+    }
+    Process {
+        id: piTried
+        command: SessionStarts.trying(root.machinesPi)
+        onExited: code => {
+            root.piRuns = code === 0;
+            if (!root.piRuns)
+                console.warn(SessionStarts.said(root.machinesPi, false));
+        }
+    }
     function startWindow(quest, folder, orchestrates) {
         const told = orchestrates ? ["QUEST_WORKFLOW_ORCHESTRATE=1"] : [];
         root.inSessions("pi-session", ["--directory", folder,
             "env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`].concat(told,
-            ["zsh", "-lic", held("pi")]));
+            ["zsh", "-lic", held(piWord)]));
         Report.say(`started a session ${orchestrates ? "orchestrating" : "on"} ${quest}`);
     }
 
     // Starts a session told `words` as it opens, as Google's sign-in is
-    // "/google-auth" and Ask's carried question its own, in `folder`,
-    // through a login shell for the same reason. The words go as the
-    // shell's $0, so nothing in them is read as the shell's own.
+    // "/google-auth", Slack's "/slack-auth" and Ask's carried question its
+    // own, in `folder`, through a login shell for the same reason. Each
+    // runs the machine's pi unless told a `program` of its own, one said
+    // empty being none. The words go as the shell's $0, so nothing in
+    // them is read as the shell's own.
     function tell(words, folder, program) {
         root.inSessions("pi-session", ["--directory", folder,
-            "zsh", "-lic", held(`${program ?? "pi"} -- "$0"`), words]);
+            "zsh", "-lic", held(`${program || piWord} -- "$0"`), words]);
     }
 
     // Opens a window of the sessions' own kitty, running `rest`, and
@@ -298,8 +329,7 @@ Singleton {
     // it starts would inherit, as a session it spawns would, and say as
     // its own window's; the holder keeps it from its program likewise.
     function held(command) {
-        return holds ? `exec mycelium --realm ${realm} holds add -- ${command}`
-            : `exec env -u MYCELIUM_APP_ID ${command}`;
+        return SessionStarts.kept(holds ? realm : "", command);
     }
     // What a hosted session's viewer runs: the node's words, kept by the
     // realm's holder as a start is, so the node knows the window it's in
@@ -515,9 +545,8 @@ Singleton {
             ? [`QUEST_WORKFLOW_SPAWN_STAYED=${one.stayed}`] : [];
         const assigned = quest.concat(root.startedWith(one), stayed);
         const named = root.modelSaid(one);
-        const model = named === "" ? "" : ` --model ${named}`;
         return { env: assigned.length > 0 ? ["env"].concat(assigned) : [],
-            pi: (fresh ? `pi --session-id ${one.id}` : `pi --session ${one.id}`) + model };
+            pi: SessionStarts.resuming(piWord, one.id, fresh, named) };
     }
     // Starts `one` again where it left off, held as every start is but
     // detached, so no window opens for it and Go To joins it, as Reopen
@@ -637,6 +666,8 @@ Singleton {
         kind: ["reopen", "restoring", "to-reopen", "arrangement", "kept-places", "want"]
         watching: ({ place: "agents" })
         answersWhole: true
+        // Answering again, it hears the asks it wasn't there for.
+        onTold: root.wantsHeardAgain()
     }
     readonly property var offered: {
         void reopenKind.revision;
@@ -876,33 +907,139 @@ Singleton {
 
     // Joel puts off what a session asks him, until it asks anew. The
     // daemon holds it an hour (wants.rs's PutOff), and the ask he saw, by
-    // its name (`known`), is kept here beside that (wantsLeft), so it
-    // stays out of For You, the tray and the bell while the same ask
-    // stands, however long, and a new one needs him at once: what he took
-    // out of what needs him came back each hour unchanged (Joel,
-    // 2026-12-06). A newer ask the session makes meanwhile is refused by
-    // the daemon and never held here, being named otherwise.
+    // its name (`known`) and kind, is kept here beside that (wantsLeft),
+    // so it stays out of For You, the tray and the bell while the same ask
+    // stands, however long and however often its session raises it again,
+    // and a new one needs him at once: what he took out of what needs him
+    // came back each hour unchanged (Joel, 2026-12-06). A newer ask the
+    // session makes meanwhile is refused by the daemon; its kind is kept
+    // only where the ask he names is the one standing, so one named
+    // otherwise is held to that name alone.
     function putOffWant(address, known) {
-        reopenKind.ask({ ask: "not-now", address: String(address), known: String(known ?? "") });
-        wantsLeave(Waiting.wantLeft(wantsLeft, address, known));
+        // Asked just now, so not again until the daemon has said it's put
+        // off: held before the ask is kept, which looks for what to ask,
+        // and before it's asked, which says at once where nothing heard.
+        if (String(known ?? "") !== "")
+            wantsAgain = Object.assign({}, wantsAgain,
+                { [String(address).toUpperCase()]: String(known) });
+        wantsAsk(String(address), String(known ?? ""));
+        const stands = wantRecords[String(address).toUpperCase()];
+        wantsLeave(WantsLeft.left(wantsLeft, address, { known: known,
+            wants: String(stands?.known ?? "") === String(known ?? "") ? stands?.wants : "" },
+            wantsClock()));
     }
-    // The asks Joel put off, the name of each by its session's address in
-    // capitals (Waiting.js's wantIsLeft), kept through the shell's restarts
-    // and let go as a session asks something else.
+    // The asks he put off that the daemon was asked to put off and hasn't
+    // yet said are, a name by address: once its hour for one is over it
+    // says so, and is asked again, so Agents' own row for that ask stays
+    // as quiet as For You is (WantsLeft.js's again says why). Looked for
+    // as the daemon's records move and as the asks put off do, though
+    // not while it's away with one unheard, which its next words ask.
+    property var wantsAgain: ({})
+    function wantsRenew() {
+        if (wantsUnheard)
+            return;
+        const due = WantsLeft.again(wantsLeft, wantRecords, wantsAgain);
+        wantsAgain = due.asked;
+        for (const one of due.ask) {
+            // Said as it's asked: whether the daemon heard isn't known yet.
+            console.info(`sessions: asking the agents daemon to put off again the ask he `
+                + `put off of ${Viewers.idSaid(one.address, wordsShown)}`);
+            wantsAsk(one.address, one.known);
+        }
+    }
+    // Asks the daemon to put an ask off. One it wasn't there to hear is
+    // held as asked no longer, and asked again as it next says anything
+    // (WantsLeft.js's unheard says why).
+    property bool wantsUnheard: false
+    function wantsAsk(address, known) {
+        reopenKind.ask({ ask: "not-now", address: address, known: known },
+            answer => root.wantsHeard(address, known, answer));
+    }
+    function wantsHeard(address, known, answer) {
+        if (answer !== null)
+            return;
+        wantsAgain = WantsLeft.unheard(wantsAgain, address, known);
+        wantsUnheard = true;
+    }
+    function wantsHeardAgain() {
+        if (!wantsUnheard)
+            return;
+        wantsUnheard = false;
+        wantsRenew();
+    }
+    // The time an ask is put off at: now, but for a case that says its own.
+    property var wantsClock: () => Date.now()
+    // The asks Joel put off, each by its session's address in capitals
+    // (WantsLeft.js says what one holds), kept through the shell's
+    // restarts and let go as a session asks something else.
     property var wantsLeft: ({})
+    // The addresses of those whose session he hasn't been to since, which
+    // what follows the keys looks for (launcher/Now.qml).
+    readonly property var wantsUnvisited: WantsLeft.unvisited(wantsLeft)
+    // Joel was at the session `address`, until `at` where that is known:
+    // the ask it stands on then is the one put off from here on, and what
+    // it asks after needs him (WantsLeft.js's visited).
+    function wantSeen(address, at) {
+        const upper = String(address ?? "").toUpperCase();
+        wantsLeave(WantsLeft.visited(wantsLeft, upper, wantRecords[upper], at));
+    }
     function wantsLeave(left) {
         if (JSON.stringify(left) === JSON.stringify(wantsLeft))
             return;
         wantsLeft = left;
-        wantsLeftFile.setText(JSON.stringify(left));
+        wantsKeep();
+        wantsRenew();
     }
-    onWantRecordsChanged: wantsLeave(Waiting.wantsStanding(wantsLeft, wantRecords))
+    onWantRecordsChanged: {
+        wantsLeave(WantsLeft.standing(wantsLeft, wantRecords));
+        wantsRenew();
+    }
+    // Written one at a time, so no key waits on the disk, the last asked
+    // for landing last, and a write that fails said once a shell (Kept.js
+    // says why).
+    property var wantsKeeping: Kept.idle()
+    property bool wantsFailSaid: false
+    function wantsKeep() {
+        const text = JSON.stringify(wantsLeft);
+        const asked = Kept.asked(wantsKeeping, text, wantsLeftFile.text());
+        wantsKeeping = asked.state;
+        if (asked.write)
+            wantsLeftFile.setText(text);
+    }
+    // A write ended, `failed` saying why where it wasn't saved.
+    function wantsKept(failed) {
+        if (failed !== "" && !wantsFailSaid) {
+            wantsFailSaid = true;
+            console.warn(`sessions: ${Kept.failedSaid("the asks put off", failed)}`);
+        }
+        const ended = Kept.ended(wantsKeeping);
+        wantsKeeping = ended.state;
+        if (ended.again)
+            Qt.callLater(() => root.wantsKeep());
+    }
     FileView {
         id: wantsLeftFile
         path: Quickshell.statePath("wants-put-off.json")
+        // Read once, below, and never behind the shell's back.
+        preload: false
         blockLoading: true
+        blockWrites: false
         printErrors: false
-        onLoaded: root.wantsLeft = Waiting.wantsRead(wantsLeftFile.text())
+        onSaved: root.wantsKept("")
+        onSaveFailed: error => root.wantsKept(FileViewError.toString(error))
+        // Read before anything asks what was put off, waiting on the file
+        // this once: read behind the shell's back, every ask put off needed
+        // him again until it landed, and one put off before then was
+        // written over what the file held.
+        Component.onCompleted: root.wantsLeft = WantsLeft.read(wantsLeftFile.text())
+        // As the shell stops, a write still going or owed is written
+        // before it goes.
+        Component.onDestruction: {
+            if (!Kept.owedAtStop(root.wantsKeeping))
+                return;
+            wantsLeftFile.blockWrites = true;
+            wantsLeftFile.setText(JSON.stringify(root.wantsLeft));
+        }
     }
     // Who the daemon says the want of the session at `address` is, or "".
     function wantKnown(address) {
@@ -925,7 +1062,7 @@ Singleton {
         const by = {};
         for (const address of Object.keys(wantRecords)) {
             const one = wantRecords[address];
-            if (one.putOff === true || Waiting.wantIsLeft(wantsLeft, address, one.known))
+            if (one.putOff === true || WantsLeft.isLeft(wantsLeft, address, one))
                 by[address] = true;
         }
         return by;
@@ -2388,7 +2525,8 @@ Singleton {
             { wants: wanting.some(session => session.presence?.session === one.id) }));
         const due = Reopening.carryOnsDue(asked, told, machineQueue.text(), now / 1000);
         for (const one of due) {
-            steer(runs(one.id).address, { text: carryOn, id: `carry-on-${now}-${one.id}` });
+            steerUnasked(runs(one.id).address,
+                { text: carryOn, id: `carry-on-${now}-${one.id}` });
             carryingOn.told.push({ id: one.id, at: now / 1000 });
         }
         const telling = due.map(one => one.id);
@@ -3146,7 +3284,8 @@ Singleton {
         console.info(`sessions: waking ${id}, parked here, kept at ${root.keptSaid(at)}`);
         const telling = next.told === root.carryOn;
         if (telling && !wokenByViewing(session) && carryOnNow(next.one, next.kept)) {
-            steer(session.address, { text: carryOn, id: `carry-on-${Date.now()}-${id}` });
+            steerUnasked(session.address,
+                { text: carryOn, id: `carry-on-${Date.now()}-${id}` });
             return;
         }
         wake(session, true);
@@ -3587,6 +3726,7 @@ Singleton {
     // (#6519's tenth round).
     function goTo(session, pressed, byPortal) {
         root.goneTo = pressed ?? { address: String(session.address ?? ""), at: Date.now() };
+        visit(session.address);
         readKittyPid();
         if (session.presence?.hosted)
             raisedOwn(viewerOf(session.presence));
@@ -4772,6 +4912,9 @@ Singleton {
     // the machine it starts on, or that machine's home. With `quest` empty
     // it starts on none, as Machines' Start a Session Here does; `among`
     // names the realm whose node is asked, this machine's when left out.
+    // One the node starts runs `pi` by its name, through the login shell
+    // of the machine it lands on: the pi this machine's account names is
+    // this machine's, and the node may place one asked of no machine here.
     function startOn(on, quest, folder, among) {
         if (on === machine) {
             start(quest, folder);
@@ -4829,6 +4972,12 @@ Singleton {
     // it, and one unsent never left the shell, both apart from a refusal.
     signal unsteered(var session, string why, string act)
     function steer(address, fields, then) {
+        visit(address);
+        steerUnasked(address, fields, then);
+    }
+    // The same of the shell's own, which is no going there of Joel's: a
+    // session reopened told to carry on.
+    function steerUnasked(address, fields, then) {
         const upper = String(address).toUpperCase();
         const sent = PiSource.reaches();
         PiSource.steer(upper, fields, answer => {
@@ -4918,7 +5067,7 @@ Singleton {
             // One Joel put off rings for nothing while its ask stands,
             // past the daemon's hour too (putOffWant).
             if (one.kind === "want" && one.rings === true
-                && !Waiting.wantIsLeft(wantsLeft, one.address, one.known))
+                && !WantsLeft.isLeft(wantsLeft, one.address, one))
                 by[String(one.address).toUpperCase()] = one;
         }
         return by;
@@ -5061,7 +5210,7 @@ Singleton {
     function named(presence) {
         const label = labelled(typeof presence.title === "string" ? presence.title : "");
         const title = presence.questInfo?.title;
-        const cwd = typeof presence.cwd === "string" ? presence.cwd.replace(/\/+$/, "") : "";
+        const cwd = typeof presence.cwd === "string" ? Viewers.unslashed(presence.cwd) : "";
         return {
             title: typeof title === "string" && title !== "" ? title : label.cut,
             folder: cwd !== "" ? cwd.slice(cwd.lastIndexOf("/") + 1) : label.folder
@@ -5646,6 +5795,19 @@ Singleton {
     // The session Go To was last asked for, and when, so a refusal can tell one Joel just
     // pressed for from one that came of no press, a walk's or a start's (Agents' refusedGoing).
     property var goneTo: ({ address: "", at: 0 })
+    // Joel was at the session `address` from here: he went to it, or said
+    // or answered something to it. What he took out of For You for it is
+    // held to the ask that stood then, and no longer to any it raises
+    // (Now.qml's cellVisited), and so is an ask of its he put off
+    // (wantSeen).
+    signal visited(string address)
+    function visit(address) {
+        const upper = String(address ?? "").toUpperCase();
+        if (upper === "")
+            return;
+        wantSeen(upper);
+        visited(upper);
+    }
     // Whether `session` sleeps in pi's host with no window, which only
     // viewing it wakes.
     // A window only the windows daemon's index names, which niri, its list

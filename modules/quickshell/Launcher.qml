@@ -3770,15 +3770,16 @@ Scope {
     // drawn furthest, then the operators' d and y, which Space ? lists,
     // so - up and : outlast them: in a step such as a filter of For You,
     // - is the one way back (VKCF3Z, 2026-11-08, on a look's foot at 2
-    // saying only "Space ? keys \u00b7 \u21b5 open"). Other modes give way
-    // furthest from Return first.
+    // saying only "Space ? keys \u00b7 \u21b5 open"). A d marked as lasting
+    // gives way after the colon instead (Standing.restYielding). Other
+    // modes give way furthest from Return first.
     readonly property var footYielding: {
         const hints = Words.field.hints ?? {};
         if (prompt.mode === "find")
             return [hints.complete, hints.enough, hints.nextTime].filter(word => !!word);
         if (prompt.modal && prompt.mode === "normal" && !visual)
-            return [hints.in, ...(selected ? operatorKeys(selected) : []).map(key => key[1])]
-                .filter(word => !!word);
+            return Standing.restYielding(hints.in, selected ? operatorKeys(selected) : [],
+                hints.commands);
         return [];
     }
 
@@ -3861,9 +3862,11 @@ Scope {
         const keys = [];
         // d says what it ends by, as the pending operator's room does
         // (pendingSaid): a window's close, a notice's read or forget, never
-        // the verb a row's own action may lack.
+        // the verb a row's own action may lack. Marked where it lasts on a
+        // foot short of room (Standing.endingKey).
         if (ending !== null && ending !== choice)
-            keys.push([keyOf("ending"), ending.ends || verbOf(ending)]);
+            keys.push(Standing.endingKey(keyOf("ending"), ending.ends || verbOf(ending),
+                ending));
         // A row whose own act is the copy says y only where Return goes in
         // instead, as an answer holding parts does, since there y is the one
         // way to copy it.
@@ -6185,9 +6188,11 @@ Scope {
         // A step into a place opens it as an opening does, the place made
         // then too: its frame is the opening's while one is awaited, and
         // otherwise taken as now, a step drawing in the frame after.
-        if (row.from)
-            placeOpened = Steady.opened(prompt.keysTaken, row.from.settings.name,
-                openAsked >= 0 ? null : KeyTimes.now());
+        if (row.from) {
+            const steppedAt = Steady.unawaited(openAsked, KeyTimes.now());
+            placeOpened = Steady.opened(prompt.keysTaken, steppedAt, row.from.settings.name,
+                steppedAt);
+        }
         // A row that marks what it holds once Joel's looked inside, as
         // For You's notices count as seen, says so only on a step in,
         // never when `:` lists its acts (Now.qml's noticesRow).
@@ -6761,8 +6766,6 @@ Scope {
             && Steady.making(placeOpened, source.settings.name, {
                 catches: source.catchesUp === true, now: KeyTimes.now(),
                 keys: prompt.keysTaken, within: makingSet() }));
-        if (open)
-            placeOpened = Steady.heardSince(placeOpened, due.map(source => source.settings.name));
         // When each began, by the shell's clock, which the pacing goes by:
         // a report said as one ends is moved by its own work.
         if (open)
@@ -12468,8 +12471,10 @@ Scope {
         }
         // Every place is opened with the launcher, for a source catching
         // up with what went on while it was shut (Steady.making); one a
-        // step opened as it was asked for keeps its own.
-        placeOpened = open ? placeOpened ?? Steady.opened(prompt.keysTaken) : null;
+        // step opened as it was asked for keeps its own. Its time is its
+        // frame's where one is awaited, and now where none is.
+        placeOpened = open ? placeOpened ?? Steady.opened(prompt.keysTaken,
+            Steady.unawaited(openAsked, KeyTimes.now())) : null;
         tallyMarked();
         // An opening's selection rests anew, never on the last opening's.
         restsOn = null;
@@ -14661,7 +14666,7 @@ Scope {
         const sized = swappedAt ?? KeyTimes.now();
         // A source catching up with this opening is making its place only
         // soon after this frame (Steady.making).
-        placeOpened = Steady.drawnAt(placeOpened ?? Steady.opened(prompt.keysTaken), sized);
+        placeOpened = Steady.drawnAt(placeOpened ?? Steady.opened(prompt.keysTaken, sized), sized);
         const drawn = openFirstDrawn < 0 ? sized : openFirstDrawn;
         const took = Math.round(sized - asked);
         // Joel's wait runs from his chord to the frame niri shows at the
@@ -16850,7 +16855,6 @@ Scope {
                                             hue: Theme[commandRow.modelData?.hue
                                                 || (commandRow.act?.hue ?? "")] ?? Theme.text
                                             name: commandRow.named
-                                            plainName: commandRow.named
                                             count: commandRow.modelData?.title ?? ""
                                             side: commandRow.modelData?.key ?? ""
                                         }
@@ -17772,10 +17776,9 @@ Scope {
                                         && root.askedOver.includes(entry.index)
                                     // A flashed row's name is plain in the
                                     // flash's ink, as a selected one is.
-                                    name: selected || quiet || flashed || covered
-                                        ? entry.modelData.name
-                                        : root.marked(entry.modelData, matched)
-                                    plainName: entry.modelData.name
+                                    name: entry.modelData.name
+                                    markedName: selected || quiet || flashed || covered
+                                        ? "" : root.marked(entry.modelData, matched)
                                     finds: covered ? [] : Fuzzy.runs(matched)
                                     chord: entry.modelData.chord
                                     side: typeof entry.modelData.counts === "function"

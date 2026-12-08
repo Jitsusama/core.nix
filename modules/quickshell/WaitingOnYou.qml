@@ -91,6 +91,11 @@ Singleton {
     // Whether the node has answered for every kind, so all of it is known.
     readonly property bool heardAll: waitingKind?.answered === true
         && verdictKind?.answered === true && questKind?.answered === true
+    // Whether the items held (asked) are a whole answer of the watch now
+    // running, so one they lack has ended rather than not been read.
+    // What's held through a gap in the node's answering is the watch
+    // before's.
+    readonly property bool heardNow: waitingKind?.answeredThisWatch === true
 
     // What each of the node's kinds last said, kept while it's told again
     // saying the same (Waiting.js's kept), so nothing below is weighed
@@ -211,6 +216,12 @@ Singleton {
     // Who an item is, across every file: its quest and its id.
     function identity(item) {
         return Waiting.identity(item);
+    }
+
+    // What an item says to him, which one he took out is back by saying
+    // anew (Waiting.js's said).
+    function said(item) {
+        return Waiting.said(item);
     }
 
     // The session an item is from, running or parked (Waiting.js), or null.
