@@ -708,7 +708,8 @@ pub enum Ending {
 /// only over a link a pinned key `proven` to be that end's
 /// ([`Membership::proves`]), since any end that dials in can say the
 /// word. `there` is the other end's hello as this end takes it
-/// ([`taken`]), so an end this node dialled made nobody by it.
+/// ([`taken`], [`unkeyed`]), so an end this node dialled made nobody
+/// by it, nor did one no key proved.
 ///
 /// The end that made a machine also says which of the other machines
 /// it made reach each quest, and who was given a quest that machine
@@ -870,7 +871,9 @@ struct Homed {
     /// Whether the other end said in its hello that it releases this
     /// machine, as the end that made it does, and any other whose way
     /// in is a provider's program, as that word is weighed against
-    /// the record of which machine made this one ([`weighed`]).
+    /// the record of which machine made this one ([`weighed`]), and
+    /// heard only over a link a key pinned to that end's name let in
+    /// ([`unkeyed`]).
     made: bool,
     /// What the way in makes of the other end.
     reached: Reached,
@@ -1586,6 +1589,7 @@ async fn run_paced(
     pinned(&store, named.as_deref(), way.as_deref(), &other.machine).map_err(turned_away)?;
     let other = taken(other, starting.as_ref());
     let (other, from_a_way) = over_a_way(other, membership);
+    let other = unkeyed(other, membership);
 
     // Whether the other end's name is more than its hello's word: a
     // key its link came in by proved it, or this node's dial pins the
@@ -3807,6 +3811,40 @@ fn weighed(
     (exchange, other, true)
 }
 
+/// The other end's hello as taken over a link no key pinned to its
+/// name let in ([`Membership::proves`]). Any end that dials in can
+/// say `releases`, under whatever name it chooses, the name this
+/// machine's record holds among them. So its `releases` reads as
+/// unsaid to all that reads the hello after, as one said over a
+/// link this node dialled does ([`taken`]), whatever the record
+/// names and whether it reads: it made nobody here, is weighed by
+/// what it declares and is told of no handover, and what the end
+/// that made this machine told is left as it stands, since no end
+/// that made it spoke ([`Arrivals::Neither`]). The log says so in a
+/// line that is the same whatever the record holds, so that it
+/// tells the end nothing of it, and says what that costs an end
+/// that did make this machine and how its way in is keyed: a
+/// provider's program that starts this end as plain `mycelium link`
+/// is such an end (council 000012, F27 and F31).
+fn unkeyed(other: Hello, membership: &impl Membership) -> Hello {
+    if membership.proves() || !other.releases {
+        return other;
+    }
+    said!(
+        "{} says its way in releases this machine, over a link no key pinned to its name let \
+         in, so the name is its own word alone: that word is taken as unsaid, so it made \
+         nobody here, is weighed by what it declares and is told of no handover, so a \
+         machine it did make stands past its work's handing over; a key is pinned to a \
+         name where this end is started as `mycelium ssh --from` that name, as a line of \
+         this machine's key file does and a program that carries the link itself may",
+        other.machine
+    );
+    Hello {
+        releases: false,
+        ..other
+    }
+}
+
 /// What this node's dial says of its far end, which said it is
 /// `said` ([`Dialled`]): a dial that pins a name, over no way a
 /// program keeps, of a machine it doesn't release, is a line of the
@@ -4265,7 +4303,8 @@ enum Arrivals {
     /// is the end kept as having made this machine, and refused
     /// where it isn't; and what was kept of it is let go as the link
     /// opens, whichever end is kept as that. An end the record names
-    /// another against is not this: its word reads as unsaid.
+    /// another against is not this, nor one no key proved
+    /// ([`unkeyed`]): its word reads as unsaid.
     Keeps,
     /// The other end said it releases this machine and the record
     /// names another against it ([`weighed`]): what it tells is kept
@@ -5568,7 +5607,8 @@ impl<S: Store> End<S> {
         // it says nothing. It is let go whether or not this is the end
         // kept as having made this machine: nothing an end that
         // releases it told is kept unless it is, and the file of which
-        // is may not read as the link opens. An end the record names
+        // is may not read as the link opens. Only an end a key proved
+        // is either, so none other lets it go. An end the record names
         // another against tells the same way, so what it told is let
         // go here too, though what it tells is kept as a peer's.
         if matches!(self.arrivals, Arrivals::Keeps | Arrivals::Unsaid) {
@@ -5692,11 +5732,13 @@ impl<S: Store> End<S> {
     /// before is let go, so no end's word reads as that maker's.
     /// What the end that made this machine
     /// tells ([`Arrivals::Keeps`]) is kept with that mark, each of them,
-    /// where that end is the one kept as having made it, the first
-    /// that said so ([`Exchange::made_by_the_other`]), and
+    /// where that end is the one kept as having made it, over a link
+    /// a key pinned to its name let in
+    /// ([`Exchange::made_by_the_other`]), and
     /// every one names this machine as where it goes; one that
     /// names another is refused with all told beside it, and what was
-    /// kept stays.
+    /// kept stays. Nothing an end no key proved tells lets go or
+    /// takes the place of what that end told ([`Self::put_told`]).
     fn keep_carries(&self, carries: &[Value]) {
         let record = format!("{}'s carries", self.other);
         let marked = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
@@ -5707,7 +5749,7 @@ impl<S: Store> End<S> {
                 self.other
             );
             self.kept(&record, Err(refusal(why)));
-            self.kept(&record, self.store.put_told_carries(&self.other, &[]));
+            self.kept(&record, self.put_told(&[]));
             return;
         }
         if self.arrivals == Arrivals::Keeps && self.made_by_other() {
@@ -5746,7 +5788,25 @@ impl<S: Store> End<S> {
             self.kept(&record, Err(refusal(why)));
             return;
         }
-        self.kept(&record, self.store.put_told_carries(&self.other, carries));
+        self.kept(&record, self.put_told(carries));
+    }
+
+    /// Keeps `told` as what the other end's machine tells of its
+    /// carries, unless no key proved that end and what is kept under
+    /// its name bears the mark of the end that made this machine
+    /// ([`crate::carry::MAKERS`]). That was told over a link a key
+    /// pinned to the name let in, and any end that dials in says a
+    /// name, so no word of an end no key proved lets it go or takes
+    /// its place. It is left with no line of its own, and every
+    /// refusal said of what such an end tells is said before this,
+    /// so the end reads nothing of what is kept under the name it
+    /// said.
+    fn put_told(&self, told: &[Value]) -> io::Result<()> {
+        let makers = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
+        if !self.proven && self.store.told_carries_of(&self.other)?.iter().any(makers) {
+            return Ok(());
+        }
+        self.store.put_told_carries(&self.other, told)
     }
 
     /// Keeps a message the other end sent, unless its body names another
@@ -14383,6 +14443,16 @@ mod tests {
             name: "work".to_owned(),
             machine: machine.to_owned(),
         })
+    }
+
+    /// `by` over a link a key pinned to `far`'s name let in, as a
+    /// room's link with the machine that made it is: only such an
+    /// end's word that it made a machine is heard.
+    fn keyed<M>(by: M, far: &str) -> Proven<M> {
+        Proven {
+            by,
+            far: far.to_owned(),
+        }
     }
 
     /// `machine` of the work realm as a node runs it, taking patches.
@@ -26283,7 +26353,10 @@ mod tests {
                     worker,
                     ..connection(reading, writing)
                 };
-                run(store, &realm("skiff"), connection, None, None).await
+                // By kestrel's own key, as only such an end's word
+                // that its way in releases this machine is heard.
+                let by = keyed(realm("skiff"), "kestrel");
+                run(store, &by, connection, None, None).await
             });
             let (far_reading, mut far_writing) = tokio::io::split(far);
             let hello = Hello {
@@ -39406,7 +39479,7 @@ mod tests {
         let _skiff_end = tokio::spawn(async move {
             Box::pin(run_paced(
                 store,
-                &realm("skiff"),
+                &keyed(realm("skiff"), "tern"),
                 connection(reading, writing),
                 (Some(home), Some(Arc::new(pace))),
                 starting,
@@ -40156,7 +40229,7 @@ mod tests {
             let skiff = connection(reading, writing);
             run(
                 Memory::default(),
-                &realm("skiff"),
+                &keyed(realm("skiff"), "tern"),
                 skiff,
                 Some(home),
                 Some(starting),
@@ -41134,16 +41207,14 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let asked = || vec![want_readme(CHILD)];
         let as_a_workers = |why: &str| why.contains("takes no steers from");
-        // Where the record names it, whatever let its link in; where
-        // the record names none, its link let in by no key, the gap
-        // PROTOCOL.md says stays open until a machine's making writes
-        // the record, or by its own key, which writes it as the
-        // record; and where the record can't be read, a folder here.
+        // Its link let in by its own key each time, as only such an
+        // end's word is heard: where the record names it; where the
+        // record names none, which writes it as the record; and where
+        // the record can't be read, a folder here.
         let legs = [
-            ("named", (Some("tern"), false)),
-            ("unnamed", (None, false)),
+            ("named", (Some("tern"), true)),
             ("first", (None, true)),
-            ("unread", (None, false)),
+            ("unread", (None, true)),
         ];
         for (leg, record) in legs {
             let kept = dir.path().join(leg);
@@ -41169,7 +41240,7 @@ mod tests {
             let skiff = connection(reading, writing);
             run(
                 Memory::default(),
-                &realm("skiff"),
+                &keyed(realm("skiff"), "tern"),
                 skiff,
                 None,
                 Some(starting),
@@ -41203,9 +41274,9 @@ mod tests {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let legs = ["another", "marked", "unread", "none"];
         let opened = || said_times(AGAINST_ITS_RECORD);
-        for (leg, keyed) in legs.into_iter().flat_map(|leg| [(leg, false), (leg, true)]) {
-            let kept = dir.path().join(format!("{leg}-{keyed}"));
-            let (record, before) = ((Some("kestrel"), keyed), opened());
+        for leg in legs {
+            let kept = dir.path().join(leg);
+            let (record, before) = ((Some("kestrel"), true), opened());
             let (mut lines, mut far, mut ended) =
                 skiff_kept_by(&Memory::default(), &kept, &declares(true), record);
             let opening = a_room_saying_it_made_skiff();
@@ -41226,14 +41297,14 @@ mod tests {
             let within = KEEP_EVERY + Duration::from_secs(1);
             assert!(
                 tokio::time::timeout(within, &mut ended).await.is_err(),
-                "{leg}, keyed {keyed}: its link stands through a keep"
+                "{leg}: its link stands through a keep"
             );
             // Each leg's own line: the first leg's would stand for
             // every leg after it (F3, F7, F19).
             assert_eq!(
                 opened(),
                 before + 1,
-                "{leg}, keyed {keyed}: and it opened against the record"
+                "{leg}: and it opened against the record"
             );
         }
     }
@@ -41247,36 +41318,33 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_link_that_opened_against_the_record_ends_once_a_hand_mends_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        // Over a link nothing proved, and over one a key did, which
-        // is the link a maker's is (council
-        // 20261207T221151961-000004, F4, F8).
-        for keyed in [false, true] {
-            let kept = dir.path().join(format!("keyed-{keyed}"));
-            let record = (Some("kestrel"), keyed);
-            let (mut lines, mut far, mut ended) =
-                skiff_kept_by(&Memory::default(), &kept, &declares(true), record);
-            let opening = a_room_saying_it_made_skiff();
-            let _ = heard_and_refused(&mut lines, &mut far, opening, Vec::new()).await;
-            let within = KEEP_EVERY + Duration::from_secs(1);
-            assert!(
-                tokio::time::timeout(within, &mut ended).await.is_err(),
-                "keyed {keyed}: the record names kestrel, so tern's link stands, its word unsaid"
-            );
-            std::fs::write(kept.join("state").join("made-by"), "tern\n").expect("mended");
-            let why = tokio::time::timeout(within, &mut ended)
-                .await
-                .expect("the link ends at its next keep")
-                .expect("skiff's end ran")
-                .expect_err("and says why")
-                .to_string();
-            assert!(
-                why.contains("named another as this link opened")
-                    && why.contains("this link ends, for the next to be weighed by it")
-                    && !why.contains("kestrel"),
-                "keyed {keyed}: it says the record reads as tern's now, naming no machine \
-                 it held: {why}"
-            );
-        }
+        // Over a link a key proved, which is the link a maker's is
+        // (council 20261207T221151961-000004, F4, F8): only such an
+        // end's word is weighed against the record.
+        let kept = dir.path();
+        let record = (Some("kestrel"), true);
+        let (mut lines, mut far, mut ended) =
+            skiff_kept_by(&Memory::default(), kept, &declares(true), record);
+        let opening = a_room_saying_it_made_skiff();
+        let _ = heard_and_refused(&mut lines, &mut far, opening, Vec::new()).await;
+        let within = KEEP_EVERY + Duration::from_secs(1);
+        assert!(
+            tokio::time::timeout(within, &mut ended).await.is_err(),
+            "the record names kestrel, so tern's link stands, its word unsaid"
+        );
+        std::fs::write(kept.join("state").join("made-by"), "tern\n").expect("mended");
+        let why = tokio::time::timeout(within, &mut ended)
+            .await
+            .expect("the link ends at its next keep")
+            .expect("skiff's end ran")
+            .expect_err("and says why")
+            .to_string();
+        assert!(
+            why.contains("named another as this link opened")
+                && why.contains("this link ends, for the next to be weighed by it")
+                && !why.contains("kestrel"),
+            "it says the record reads as tern's now, naming no machine it held: {why}"
+        );
     }
 
     // Council 20261207T221151961-000004 (F2, F9), 7 December 2026,
@@ -41360,7 +41428,7 @@ mod tests {
             &Memory::default(),
             dir.path(),
             &declares(true),
-            (None, false),
+            (None, true),
         );
         let (asked, opening) = (vec![want_readme(CHILD)], a_room_saying_it_made_skiff());
         let (heard, _) = heard_and_refused(&mut lines, &mut far, opening, asked).await;
@@ -41404,7 +41472,7 @@ mod tests {
         for (leg, holds) in legs {
             let kept = dir.path().join(leg);
             let (mut lines, mut far, mut ended) =
-                skiff_kept_by(&Memory::default(), &kept, &declares(true), (None, false));
+                skiff_kept_by(&Memory::default(), &kept, &declares(true), (None, true));
             let opening = a_room_saying_it_made_skiff();
             let (_, refused) = heard_and_refused(&mut lines, &mut far, opening, Vec::new()).await;
             assert!(
@@ -41413,11 +41481,13 @@ mod tests {
                     .is_some_and(|why| why.contains("takes no steers from")),
                 "{leg}: tern's word stands as the link opens: {refused:?}"
             );
+            // Its own key let it in, so its first word was kept as
+            // the record, which each leg writes over.
             let record = kept.join("state").join("made-by");
             if let Some(holds) = holds {
-                std::fs::create_dir_all(kept.join("state")).expect("its state");
                 std::fs::write(&record, holds).expect("the record written since");
             } else {
+                std::fs::remove_file(&record).expect("the record kept on its word removed");
                 std::fs::create_dir_all(&record).expect("no record to read");
             }
             let within = KEEP_EVERY + Duration::from_secs(1);
@@ -44179,11 +44249,14 @@ mod tests {
         // tern, no worker, is told every one, those held back while it
         // had yet to say what it is among them.
         until(&tern, |store| living_on(store, "skiff") == tides).await;
-        // So is osprey, the machine that made skiff, though it declares
-        // a cost: the end that made a worker is its home.
+        // So is osprey, the machine that made skiff, let in by its
+        // own key, though it declares a cost: the end that made a
+        // worker is its home.
         let osprey = Memory::default();
         let (near, far) = tokio::io::duplex(1 << 16);
-        let _to_osprey = declaring_end((&skiff, "skiff"), near, (&kept("skiff"), true), quests);
+        let by = keyed(member("skiff"), "osprey");
+        let shares = (quests, |end| end);
+        let _to_osprey = end_admitting((&skiff, by), near, (&kept("skiff"), true), shares);
         let _osprey_end = end_declaring(
             (&osprey, "osprey"),
             far,
@@ -46360,9 +46433,16 @@ mod tests {
             "an end that went on to declare itself no worker steers a worker's sessions"
         );
 
-        // The end that made this machine says so in its hello, and is
-        // asked of whatever it has yet to declare.
-        let (_end, mut lines, mut far_writing) = skiff_hearing("made", &Memory::default());
+        // The end that made this machine says so in its hello, over
+        // a link its own key let in, and is asked of whatever it has
+        // yet to declare.
+        let made = dir.path().join("made");
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let by = keyed(member("skiff"), "tern");
+        let shares = (places_in(&made), |end| end);
+        let _end = end_admitting((&Memory::default(), by), near, (&made, true), shares);
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut lines = BufReader::new(far_reading).lines();
         let hello = Hello {
             facts: true,
             releases: true,
@@ -49471,8 +49551,9 @@ mod tests {
     // kept as the machine that made this one: its told carries were
     // kept as the maker's, by which a room beside is let arrive. A
     // name is no maker's without a key pinned to it: what such an
-    // end tells of its carries is refused as any unkeyed end's is,
-    // and the log says why as its link opens.
+    // end tells of its carries is kept as any machine's that made
+    // nobody here, with no maker's mark, and the log says why as
+    // its link opens.
     #[tokio::test(start_paused = true)]
     async fn an_end_no_key_let_in_made_nobody_here_by_the_name_the_record_holds() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -49485,7 +49566,7 @@ mod tests {
             says_it_made_skiff_let_in(&skiff, dir.path(), said, false).await;
         let mut plain = told_to_skiff(jiff::SignedDuration::from_mins(5));
         plain.as_object_mut().expect("a line").remove("maker");
-        let carries = vec![plain];
+        let carries = vec![plain.clone()];
         says(
             &mut far_writing,
             &[Frame::Carries { carries }, present("walgit")],
@@ -49497,12 +49578,12 @@ mod tests {
         .await;
         assert_eq!(
             skiff.told_carries().get("kestrel"),
-            None,
+            Some(&vec![plain]),
             "what it tells is kept as no maker's: {:?}",
             skiff.told_carries()
         );
         let said = crate::lines::said();
-        let why = "no key pinned to its name let its link in, so the name is its own word alone";
+        let why = "over a link no key pinned to its name let in, so the name is its own word alone";
         let whys = said.iter().filter(|line| line.contains(why)).count();
         assert_eq!(whys, 1, "and the log says why, once: {said:?}");
         assert_eq!(
@@ -49888,19 +49969,19 @@ mod tests {
         );
         assert_eq!(
             skiff.told_carries().get("osprey"),
-            None,
-            "nor is what it tells kept as a maker's"
+            Some(&vec![plain.clone()]),
+            "and what it tells is kept with no maker's mark"
         );
         // The one line that tells why such a machine keeps nothing
         // its maker says (our council 000079).
         let said = crate::lines::said();
         let said: Vec<&String> = said[before..]
             .iter()
-            .filter(|line| line.contains("no key pinned to its name let its link in"))
+            .filter(|line| line.contains("over a link no key pinned to its name let in"))
             .collect();
         assert!(
-            said.len() == 1 && said[0].starts_with("osprey says it made this machine"),
-            "the log says once why osprey's word isn't kept: {said:?}"
+            said.len() == 1 && said[0].starts_with("osprey says its way in releases this machine"),
+            "the log says once why osprey's word isn't heard: {said:?}"
         );
 
         // Kestrel, which did make skiff, dials in by its pinned key.
@@ -49919,10 +50000,8 @@ mod tests {
 
         // Kept, kestrel is the maker only over a link its pinned key
         // let in: one that says its name by no such key is no
-        // maker's, whatever the record holds.
-        skiff
-            .put_told_carries("kestrel", &[])
-            .expect("what it told let go");
+        // maker's, whatever the record holds, and what it tells
+        // takes the place of nothing kestrel told.
         let (_again_reading, mut again, _) =
             says_it_made_skiff_let_in(&skiff, dir.path(), ("kestrel", "merlin"), false).await;
         says(&mut again, &[carries(), present("merlin")]).await;
@@ -49930,11 +50009,9 @@ mod tests {
             store.presences().iter().any(|p| p.session == "merlin")
         })
         .await;
-        assert!(
-            skiff
-                .told_carries()
-                .get("kestrel")
-                .is_none_or(Vec::is_empty),
+        assert_eq!(
+            skiff.told_carries().get("kestrel"),
+            Some(&vec![makers]),
             "what the name tells by no pinned key is kept as no maker's: {:?}",
             skiff.told_carries()
         );
@@ -52265,27 +52342,37 @@ mod tests {
     }
 
     /// Tern, the home that made skiff: no worker, by what it declares,
-    /// and a machine a person works at.
+    /// a machine a person works at, and proved by the key its link
+    /// came in by, as only such an end's word that it made a machine
+    /// is heard.
     const HOME: Far = Far {
         machine: "tern",
         made: true,
         reached_as_a_worker: false,
-        proved: false,
+        proved: true,
         costs: Some(false),
         attended: Some(true),
     };
 
     /// Tern as the key its link came in by proved it, as a room's
     /// link with its home does.
-    const MAKER: Far = Far {
-        proved: true,
+    const MAKER: Far = HOME;
+
+    /// Tern saying all its home says over a link no key pinned to
+    /// its name let in.
+    const BY_NO_KEY: Far = Far {
+        proved: false,
         ..HOME
     };
 
-    /// Osprey as a machine a person works at that made nobody here.
+    /// Osprey as a machine a person works at that made nobody here,
+    /// let in by no key pinned to its name: it says no `releases`, so
+    /// nothing turns on a key, and what a room sends such a desk is
+    /// held for the end the less is known of (council 000012, F12).
     const DESK: Far = Far {
         machine: "osprey",
         made: false,
+        proved: false,
         ..HOME
     };
 
@@ -53122,7 +53209,7 @@ mod tests {
         for (name, skiff, far, laid) in [
             ("never", skiff_never_linked(), MAKER, true),
             ("its word alone", skiff_among_rooms(), MAKER, false),
-            ("no key proved it", skiff_among_rooms(), HOME, true),
+            ("no key proved it", skiff_among_rooms(), BY_NO_KEY, true),
             ("a desk", skiff_among_rooms(), DESK, true),
         ] {
             let room = dir.path().join(name);
@@ -54519,8 +54606,12 @@ mod tests {
     ) {
         let kept = dir.join(name);
         let (near, far) = tokio::io::duplex(1 << 20);
-        let shares = (places_in(&kept), releases);
-        let end = end_declaring((store, "skiff"), near, (&kept, true), shares);
+        let shaped = move |connection| Connection {
+            releases,
+            ..connection
+        };
+        let by = keyed(member("skiff"), "tern");
+        let end = end_admitting((store, by), near, (&kept, true), (places_in(&kept), shaped));
         let (far_reading, far_writing) = tokio::io::split(far);
         (end, far_reading, far_writing)
     }
@@ -57666,7 +57757,9 @@ mod tests {
     // Council 000197 (F11), 7 December 2026: an end no key proved
     // is handed no take whatever its hello says, and nothing is
     // read for it: its refusal is the one every such end reads,
-    // with no word of a record after it.
+    // with no word of a record after it. Its word that it made this
+    // machine is unsaid from the opening, so it is refused as what
+    // it declares, a room beside this one nothing proved.
     #[tokio::test]
     async fn an_end_no_key_proved_reads_nothing_of_the_record_whatever_it_says() {
         let mut opening = tern_opening(Some(declares(true)));
@@ -57686,8 +57779,8 @@ mod tests {
         assert_eq!(
             answers.remove(&2),
             Some(Err(
-                "skiff takes a build only when asked over a link its key proved, which this \
-                 one isn't"
+                "skiff takes no build for tern: nothing proved it is tern, neither the key \
+                 this link came in by nor this node's dial of a line of its SSH file"
                     .to_owned()
             )),
             "refused as any end no key proved"

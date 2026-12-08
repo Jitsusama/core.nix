@@ -137,7 +137,10 @@ const FREE: &str = "0.000";
 /// A provider's program at `root`, offering one shape of machine that
 /// reaches `lent-net` at `hourly` an hour, making it as `lent` at `lent`'s
 /// folders until `until`, linking it there, saying in `linked` which node
-/// asked each time, and saying what it released.
+/// asked each time, and saying what it released. Its way in lets
+/// skiff in as a key pinned to skiff's name does, running what such a
+/// key's line of lent's key file would: the word that a way in
+/// releases a machine is heard only over a link so let in.
 fn provider(root: &Path, lent: &Path, until: jiff::Timestamp, hourly: &str) -> PathBuf {
     let offer = format!(
         r#"{{"shape": "small", "facts": {{"declared": {{"reach": ["lent-net"], "outlives": [], "costs_money": true, "taints": [], "fence": {OFFERED}}}}}, "costs": {{"hourly": "{hourly}", "currency": "USD"}}, "lasts": 3600}}"#
@@ -150,8 +153,9 @@ fn provider(root: &Path, lent: &Path, until: jiff::Timestamp, hourly: &str) -> P
          offers) echo '{offer}' ;;\n\
          make) echo \"$@\" > {asked}; echo '{made}' ;;\n\
          link) echo $PPID >> {linked}; export HOME={home} XDG_RUNTIME_DIR={r} XDG_CONFIG_HOME={c} \
-         XDG_STATE_HOME={s} XDG_DATA_HOME={d} XDG_CACHE_HOME={k} PATH={bin}:$PATH; \
-         exec {mycelium} --realm \"$3\" link --machine lent ;;\n\
+         XDG_STATE_HOME={s} XDG_DATA_HOME={d} XDG_CACHE_HOME={k} PATH={bin}:$PATH \
+         SSH_ORIGINAL_COMMAND=\"mycelium link --realm $3\"; \
+         exec {mycelium} --realm \"$3\" ssh --machine lent --from skiff ;;\n\
          release) echo \"$2\" > {released} ;;\n\
          esac\n",
         asked = root.join("asked").display(),
