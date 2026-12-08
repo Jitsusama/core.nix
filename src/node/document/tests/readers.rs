@@ -173,3 +173,19 @@ fn a_closing_line_cut_short_by_what_is_read_closes_nothing() {
         );
     }
 }
+
+// Five white spaces are line ends only some readers keep: after the
+// dashes of a closing line, a reader that ends a line there closes
+// the front matter and one that draws them may not, so a mark below
+// such a line stays kept.
+#[test]
+fn a_wider_line_end_after_the_closing_dashes_leaves_a_mark_below_kept() {
+    for end in ['\u{b}', '\u{c}', '\u{85}', '\u{2028}', '\u{2029}'] {
+        let readme = format!("---\nid: a\n---{end}\ndocuments: home\n---\n");
+        assert_eq!(
+            read(&readme),
+            ("Ok(Marked)".to_owned(), true, false),
+            "a README that begins {readme:?}"
+        );
+    }
+}
