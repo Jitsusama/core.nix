@@ -5163,6 +5163,14 @@ thread_local! {
     /// the cells' records are made of, for the tests that hold both
     /// kinds to one making while nothing it is made of moves.
     static MODELS_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many times this thread made the teams' records, for the
+    /// test that holds every kind built at one telling to one making
+    /// of them.
+    static TEAMS_MADE: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// How many times this thread read the sessions that model is
+    /// made of, for the test that holds the cells and the networks
+    /// to one reading at one telling.
+    static MODEL_READ: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 /// What the node's loop and every client share.
@@ -9866,6 +9874,8 @@ impl<S: Store> Shared<S> {
     /// The swarm's teams as the daemon interface holds them, titled and
     /// named by the quests it serves, where it serves them.
     fn team_records(&self) -> BTreeMap<String, serde_json::Value> {
+        #[cfg(test)]
+        TEAMS_MADE.set(TEAMS_MADE.get() + 1);
         let quests: BTreeMap<String, serde_json::Value> = self
             .served
             .records("quest")
@@ -10118,6 +10128,8 @@ impl<S: Store> Shared<S> {
     /// the networks of ties `weave` wove, each session standing as
     /// `standing` says.
     fn made_of(&self, weave: &Arc<woven::Weave>, standing: &Standing<'_>) -> MadeOf {
+        #[cfg(test)]
+        MODEL_READ.set(MODEL_READ.get() + 1);
         let records = [
             self.team_records(),
             self.machine_records(),
@@ -23706,6 +23718,8 @@ mod tests {
     mod lost_clock;
     // And what a session says of its hold, which proves nothing.
     mod said_held;
+    // And what the kinds a watch is sent are made of, read once.
+    mod shared_once;
     // And every session a node saw end for good, kept past its life.
     mod every_end;
     // And what that record can't know, held where a fault lived.
