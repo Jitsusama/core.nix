@@ -5,7 +5,7 @@
 use super::*;
 
 /// What skiff's log says of wren's link left unjudged.
-fn said_unjudged() -> Vec<String> {
+pub(super) fn said_unjudged() -> Vec<String> {
     crate::lines::said()
         .into_iter()
         .filter(|line| line.starts_with("the link to wren is not judged "))

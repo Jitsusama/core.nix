@@ -59967,6 +59967,46 @@ mod tests {
         assert_eq!(crossed, Ok(()), "and tern is asked");
     }
 
+    // Both pins of a real link's signal asked over the only link
+    // there was, so they passed with nothing keeping the link's own
+    // asks: that a node's own link is asked, though another took its
+    // machine's asks, was held by a stand-in alone.
+    #[tokio::test]
+    async fn a_word_goes_over_the_link_a_node_keeps_though_another_took_its_asks() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let placed = |connection| Connection {
+            way: Some("lender tern".to_owned()),
+            ..dialled_by_a_program(connection)
+        };
+        let (mut lines, _far, asks) =
+            skiff_a_room_asking_tern(&dir.path().join("room"), placed).await;
+        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut carried, _carrying) = asks.reach("tern", there);
+        let (written, _answered) = asks.word("tern").expect("a link reaches tern");
+        let told = tokio::time::timeout(PATIENCE, written).await;
+        assert_eq!(
+            told,
+            Ok(Ok(())),
+            "the link skiff keeps says the ask is written"
+        );
+        assert!(
+            carried.try_recv().is_err(),
+            "and the link that took tern's other asks is asked for no word"
+        );
+        let crossed = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let frame: Value =
+                    serde_json::from_str(&line.expect("skiff says on")).expect("a frame");
+                if frame.pointer("/Stood/ask").is_some() {
+                    return;
+                }
+            }
+        })
+        .await;
+        assert_eq!(crossed, Ok(()), "and tern is asked over it");
+    }
+
     #[tokio::test]
     async fn a_word_a_link_refuses_is_answered_and_never_told_written() {
         let dir = tempfile::tempdir().expect("a temporary folder");

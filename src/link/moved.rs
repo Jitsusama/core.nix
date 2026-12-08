@@ -177,6 +177,7 @@ mod tests {
     use crate::link::dial::Connection;
     use crate::link::starts::{Ask, Asks};
 
+    mod asked;
     mod unjudged;
 
     fn at(v4: [u8; 4]) -> Sends {

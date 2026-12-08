@@ -1,0 +1,77 @@
+//! The tests of which link a word is asked over, and of what becomes
+//! of an ask its link never says is written. Kept apart from
+//! `../../moved.rs` so that file stays under eight hundred lines.
+
+use super::unjudged::said_unjudged;
+use super::*;
+use crate::link::starts::{Keeping, Reaching};
+
+/// What a link left unjudged says, up to its reason.
+const UNJUDGED: &str = "the link to wren is not judged at this move of this machine's own \
+                        addresses, and ends only as any link does: ";
+
+/// A link skiff's node keeps to wren in its own process, by `asks`:
+/// what it is asked, and what holds it reached and kept.
+fn kept_link(asks: &Asks) -> (mpsc::UnboundedReceiver<Ask>, (Reaching, Keeping)) {
+    let (asked, reaching) = asks.reach("wren", there());
+    (asked, (reaching, asks.keep("wren")))
+}
+
+// How the link asked for a word ends, and what it is kept from, was
+// held by nothing: each line of it could go with every test green.
+#[tokio::test(start_paused = true)]
+async fn a_kept_link_that_ended_is_asked_for_no_word() {
+    let link = minded(true);
+    let (mut asked, kept) = kept_link(&link.asks);
+    let (mut carried, _carrying) = link.asks.reach("wren", there());
+    drop(kept);
+    link.moves(Duration::from_secs(2)).await;
+    assert!(
+        asked.try_recv().is_err() && carried.try_recv().is_ok(),
+        "the link skiff kept is gone, so the word goes by the one wren dialled"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_link_kept_last_to_a_machine_is_the_one_asked() {
+    let link = minded(true);
+    let (mut first, _kept_first) = kept_link(&link.asks);
+    let (mut last, _kept_last) = kept_link(&link.asks);
+    let (mut carried, _carrying) = link.asks.reach("wren", there());
+    link.moves(Duration::from_secs(2)).await;
+    assert!(
+        first.try_recv().is_err() && carried.try_recv().is_err() && last.try_recv().is_ok(),
+        "of two links skiff keeps to wren, the word goes over the last"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_older_kept_link_that_ends_leaves_the_newer_one_asked() {
+    let link = minded(true);
+    let (_first, kept_first) = kept_link(&link.asks);
+    let (mut last, _kept_last) = kept_link(&link.asks);
+    let (mut carried, _carrying) = link.asks.reach("wren", there());
+    drop(kept_first);
+    link.moves(Duration::from_secs(2)).await;
+    assert!(
+        carried.try_recv().is_err() && last.try_recv().is_ok(),
+        "the older link's end lets go of its own alone"
+    );
+}
+
+// The line was held for one of its reasons: this one could say
+// nothing, or the wrong thing, with every test green.
+#[tokio::test(start_paused = true)]
+async fn an_ask_kept_unwritten_says_that_it_waits() {
+    let link = minded(true);
+    let (mut asked, _reaching) = link.asks.reach("wren", there());
+    link.moves(Duration::from_secs(2)).await;
+    let Ask { answer: _held, .. } = asked.try_recv().expect("wren is asked for a word");
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    assert_eq!(
+        said_unjudged(),
+        [format!(
+            "{UNJUDGED}its ask waits where nothing says when it is written"
+        )]
+    );
+}
