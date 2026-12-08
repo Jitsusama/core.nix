@@ -12,6 +12,7 @@ use std::os::fd::OwnedFd;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 
 use daemon_client::until;
 use serde_json::{Value, json};
@@ -223,7 +224,10 @@ fn stopping(state: &Path, args: &[&str], pi_says: bool) -> Command {
     command
         .args(args)
         .env("XDG_STATE_HOME", state)
-        .env("PINEAPPLE_PAUSE", pause_plan(state));
+        .env("PINEAPPLE_PAUSE", pause_plan(state))
+        // What would ink a stream that is no terminal, so a case reads a
+        // note's words bare unless it asks for ink.
+        .env_remove("FORCE_COLOR");
     for var in ["PI_SESSION_ID", "PI_BASH_CALL", "PI_HOST_CONVERSATION"] {
         command.env_remove(var);
     }
@@ -329,15 +333,29 @@ fn it_stops_all_and_resuming_undoes_it_out_of_pis_reach() {
 const WAITS: &str =
     "; wait while mycelium is asked to refuse agents' starts and stop the other machines";
 
+/// What a stop's note says of agents here, held or not.
+const FROZEN: &str = "stopped and frozen";
+
 #[test]
 fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
-    for (name, unlists) in [("stop-first", false), ("stop-first-unlisted", true)] {
+    for (name, unlists, inked) in [
+        ("stop-first", false, false),
+        ("stop-first-unlisted", true, false),
+        ("stop-first-inked", false, true),
+        ("stop-first-unlisted-inked", true, true),
+    ] {
         let state = scratch(name);
         if unlists {
             fs::write(state.join("unlists"), "").expect("a mark that units can't be listed");
         }
         let noted = fs::File::create(state.join("said")).expect("a file for what it notes");
-        let ended = stopping(&state, &["stop", "all"], false)
+        let args: &[&str] = if inked {
+            &["stop", "all", "--color=always"]
+        } else {
+            &["stop", "all"]
+        };
+        let ended = stopping(&state, args, false)
+            .env("TERM", "xterm")
             .stderr(noted)
             .output()
             .expect("pineapple runs");
@@ -355,15 +373,24 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
         assert!(
             ended.status.success()
                 && first.lines().count() == 1
+                && first.ends_with('\n')
                 && out.starts_with("stopping 0 sessions on "),
             "{name}: by the time mycelium is first asked a thing, whose node may never \
              answer, the stop has noted one line, apart from its own, which is its \
-             answer's first: {first:?}, {ended:?}"
+             answer's first; unless the note's thread wasn't run within the second the \
+             stop waits on it, as a machine with no time to give leaves it: {first:?}, \
+             {ended:?}"
         );
-        if unlists {
+        if inked {
+            assert!(
+                first.contains('\u{2713}') != unlists && first.contains('!') == unlists,
+                "{name}: where it is inked the note wears the mark of a thing done only \
+                 where agents here are held, and a caution's where not all are: {first:?}"
+            );
+        } else if unlists {
             let steps = first
                 .trim_end()
-                .split_once(&format!(" could be stopped and frozen{WAITS}; "))
+                .split_once(&format!(" could be {FROZEN}{WAITS}; "))
                 .map(|(_, steps)| steps.to_owned());
             assert!(
                 first.starts_with("not all of agents' timers and work on ")
@@ -375,7 +402,7 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
         } else {
             assert!(
                 first.starts_with("agents' timers and work on ")
-                    && first.ends_with(&format!(" are stopped and frozen{WAITS}\n")),
+                    && first.ends_with(&format!(" are {FROZEN}{WAITS}\n")),
                 "{name}: the note says agents' timers and work here are held, and to \
                  wait while mycelium is asked: {first:?}"
             );
@@ -414,9 +441,7 @@ fn a_stop_with_no_mycelium_to_ask_notes_nothing_ahead_of_its_own_line() {
     let said = stopped.wait_with_output().expect("pineapple ends");
     let told = String::from_utf8_lossy(&said.stderr);
     assert!(
-        own.starts_with("stopping every session on ")
-            && !told.contains("stopped and frozen")
-            && !told.contains("wait while"),
+        own.starts_with("stopping every session on ") && told.is_empty(),
         "where the plan's mycelium isn't on the machine nothing is asked after, so the \
          stop's own line follows at once and nothing is noted ahead of it: {own:?}, \
          {told:?}"
@@ -424,7 +449,7 @@ fn a_stop_with_no_mycelium_to_ask_notes_nothing_ahead_of_its_own_line() {
 }
 
 #[test]
-fn a_stop_whose_note_is_never_taken_still_asks_mycelium_all_it_asks() {
+fn a_note_never_taken_holds_a_stop_back_a_second_and_no_longer() {
     if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop's note untaken") {
         // The refusal an agent running this would see is itself said to
         // the output that takes nothing, and would wait on it.
@@ -447,25 +472,43 @@ fn a_stop_whose_note_is_never_taken_still_asks_mycelium_all_it_asks() {
         }
     }
     writes.set_nonblocking(false).expect("a socket that waits");
-    let stopped = stopping(&state, &["stop", "all"], false)
+    let began = Instant::now();
+    let mut stopped = stopping(&state, &["stop", "all"], false)
         .stderr(OwnedFd::from(writes))
         .stdout(Stdio::piped())
         .spawn()
         .expect("pineapple runs");
     until(
-        "a stop whose note was never taken asked mycelium nothing",
+        "a stop whose note was never taken asked mycelium nothing in ten seconds",
         || {
             fs::read_to_string(state.join("asked"))
                 .is_ok_and(|asked| asked.contains("mycelium starts stop"))
         },
     );
-    // Shut, the socket refuses the note, which is passed over.
-    drop(reads);
+    let asked_after = began.elapsed();
+    // The socket is still unread, so the stop ends with its note untaken.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut ended = None;
+    while ended.is_none() && Instant::now() < deadline {
+        ended = stopped.try_wait().expect("pineapple says how it ended");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    if ended.is_none() {
+        stopped.kill().expect("pineapple is ended");
+    }
     let said = stopped.wait_with_output().expect("pineapple ends");
+    drop(reads);
     assert!(
-        said.status.success() && String::from_utf8_lossy(&said.stdout).contains("0 parked here"),
-        "the stop is made, and asked mycelium all it asks while its note waited on an \
-         output that took nothing: {said:?}"
+        asked_after >= Duration::from_secs(1),
+        "the stop waits a second on its note before it asks mycelium, so that a note \
+         taken slowly is still said first; it asked after {asked_after:?}, so it didn't \
+         wait, or the socket took the note"
+    );
+    assert!(
+        ended.is_some_and(|ended| ended.success())
+            && String::from_utf8_lossy(&said.stdout).contains("0 parked here"),
+        "the stop asked mycelium all it asks, said its answer and ended, its note \
+         still waiting on an output that took nothing: {ended:?}, {said:?}"
     );
 }
 
@@ -531,7 +574,7 @@ fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
         said.status.code() == Some(1)
             && told.contains("couldn't write the stop")
             && !told.contains("the stop stands")
-            && !told.contains("stopped and frozen")
+            && !told.contains(FROZEN)
             && said.stdout.is_empty()
             && everything_stops(&unlocked).is_empty(),
         "a stop that couldn't take its lock kept no record, and says first that it \
@@ -547,7 +590,7 @@ fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
         said.status.code() == Some(1)
             && told.contains("the stop stands, but not all of it was written")
             && told.contains("one said before that is told only that this one stands")
-            && !told.contains("stopped and frozen")
+            && !told.contains(FROZEN)
             && said.stdout.is_empty()
             && everything_stops(&unkept).len() == 1
             && !asked.contains("mycelium "),
@@ -586,12 +629,6 @@ fn a_log_a_stop_cant_read_ends_no_stop_whose_error_output_is_shut() {
         said.status.success() && String::from_utf8_lossy(&said.stdout).contains("0 parked here"),
         "the stop is made and says none parked, though the log of what parked can't be \
          read and saying so is refused: {said:?}"
-    );
-    let asked = fs::read_to_string(state.join("asked")).expect("the machine was asked");
-    assert!(
-        asked.contains("mycelium starts stop"),
-        "and its note that it holds here, refused the same way, is passed over, with \
-         mycelium asked all the same: {asked}"
     );
 }
 

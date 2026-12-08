@@ -16,14 +16,13 @@
 //! `pineapple stop all` is Joel's own stop on everything, for a time no
 //! agent may run, as through a demo, and is refused under pi too. Beside
 //! the stop's record it pauses what the machine's pause plan names
-//! (src/pause), here and on the machines named. Where the plan names
-//! a mycelium it notes, as soon as it has taken its steps here and
-//! ahead of what it asks of mycelium, whether agents' timers and work
-//! here are stopped and frozen. Then it says all of it in one line, and
-//! names each session as it parks, for a minute, and any still mid-turn
-//! after it. Resuming
-//! it, by `pineapple resume all` or the launcher's Resume, undoes what
-//! it paused.
+//! (src/pause), here and on the machines named. Where it goes on to ask
+//! mycelium it notes, as soon as it has taken its steps here and ahead
+//! of what it asks, whether agents' timers and work here are stopped
+//! and frozen. Then it says all of it in one line, and names each
+//! session as it parks, for a minute, and any still mid-turn after it.
+//! Resuming it, by `pineapple resume all` or the launcher's Resume,
+//! undoes what it paused.
 //!
 //! `pineapple serve` is that daemon, as its service runs it: it serves
 //! the stops, alerts and resume requests as Needs You's rows on its
@@ -31,6 +30,9 @@
 //! also refuses an agent's call to it before it starts, saying why; this
 //! is the refusal a model can't argue with, since it is the program's.
 
+use std::fs::File;
+use std::io::{self, Write as _};
+use std::os::fd::AsFd as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::mpsc;
@@ -41,7 +43,7 @@ use pineapple::resume::{self, Standing};
 use pineapple::serve::{self as serving, Serving};
 use pineapple::vocabulary::Words;
 use serde_json::{Value, json};
-use terminal_kit::layout::spaced;
+use terminal_kit::layout::{hung, spaced};
 use terminal_kit::{Exit, Failure, Format, Help, flags};
 
 /// How many parents up a process looks for pi, far past any real tree.
@@ -52,8 +54,8 @@ const DEEPEST: usize = 64;
 const STEP: Duration = Duration::from_secs(6);
 
 /// How long a stop waits for its note that it holds here to be taken,
-/// so the note is said before mycelium is asked and an output that
-/// takes nothing holds the asks back no longer than this.
+/// so an output that takes it within this has it before mycelium is
+/// asked, and one that takes nothing holds the asks back no longer.
 const NOTED: Duration = Duration::from_secs(1);
 
 /// How long a stop watches its sessions park.
@@ -253,34 +255,21 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     let at = now();
     let id = pause::id(at);
     let mut runs = pause::System { limit: STEP };
-    // The note is written by a thread of its own, waited on for a
-    // moment then and to its end only once the stop has asked all it
-    // asks: the stop calls back holding the pause folder, with mycelium
-    // not yet asked, and an output that takes nothing, as a terminal
-    // whose output is held does, would hold both for as long. One that
-    // refuses the write is passed over.
-    let took = std::thread::scope(|noting| {
-        let mut here = |failed: &[String]| {
-            let Some(line) = pause::here_first(&plan, &host(), failed) else {
-                return;
-            };
+    let mut here = |failed: &[String]| {
+        if let Some(line) = pause::here_first(&plan, &host(), failed) {
             let (mark, role) = if failed.is_empty() {
                 ("done", "success")
             } else {
                 ("caution", "warning")
             };
-            let (written, wrote) = mpsc::channel();
-            noting.spawn(move || {
-                let _ = context.tell(mark, role, &line);
-                let _ = written.send(());
-            });
-            let _ = wrote.recv_timeout(NOTED);
-        };
-        pause::stop_told(&plan, &state(), &id, &host(), at, &mut runs, &mut here)
-    })
-    .map_err(|error| {
-        Failure::new(Exit::Failed, pause::unwritten(&state(), &id)).because(error.to_string())
-    })?;
+            note_apart(context, mark, role, &line);
+        }
+    };
+    let took = pause::stop_told(&plan, &state(), &id, &host(), at, &mut runs, &mut here).map_err(
+        |error| {
+            Failure::new(Exit::Failed, pause::unwritten(&state(), &id)).because(error.to_string())
+        },
+    )?;
     let sessions = pause::sessions(&plan, &pause::recorded(&took), &mut runs);
     context
         .say(&format!("{}\n", pause::said("stopping", &took, sessions)))
@@ -295,6 +284,37 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     });
     let last = pause::last(parked, left, &host, &took);
     context.say(&last).map_err(|error| couldnt_write(&error))
+}
+
+/// Notes `words` on the error stream, drawn as the kit's `tell` draws a
+/// note, waiting on the stream no longer than [`NOTED`]. A stop notes
+/// while it holds the pause folder, with mycelium not yet asked, and an
+/// output that takes nothing, as a terminal whose output is held does,
+/// would hold both for as long. So a thread of its own writes the note,
+/// which the stop waits on for [`NOTED`] and then leaves: it ends with
+/// the command where the stream never takes it. It writes to a handle
+/// of its own on the stream, since one left writing under the stream's
+/// lock would hold the command's end, which takes that lock. A note the
+/// stream refuses, or whose handle or thread the machine does, is
+/// passed over.
+fn note_apart(context: &terminal_kit::Context, mark: &str, role: &str, words: &str) {
+    let pen = &context.err;
+    let drawn = format!(
+        "{}{}\n",
+        pen.marked(mark, role),
+        pen.role("text", &hung(&spaced(words), pen.lead(), context.err_room))
+    );
+    let Ok(mut stream) = io::stderr().as_fd().try_clone_to_owned().map(File::from) else {
+        return;
+    };
+    let (written, wrote) = mpsc::channel();
+    // Refused a thread, what it would have run is dropped, its end of
+    // the channel with it, and nothing is waited on.
+    let _ = std::thread::Builder::new().spawn(move || {
+        let _ = stream.write_all(drawn.as_bytes());
+        let _ = written.send(());
+    });
+    let _ = wrote.recv_timeout(NOTED);
 }
 
 /// Names each session as the harness writes it parked for the stop `id`,
