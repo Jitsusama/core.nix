@@ -6984,7 +6984,8 @@ impl<S: Store> End<S> {
         }
         // Judged last, so a name a session elsewhere holds now is
         // refused whoever answered to it before.
-        if !(self.last_words).answers(&self.store, &self.other, from) {
+        let now = tokio::time::Instant::now();
+        if !(self.last_words).answers(&self.store, &self.other, from, now) {
             return Some(Untaken::Waits);
         }
         if self.last_words.first(from) {
@@ -8453,6 +8454,7 @@ impl<S: Store> End<S> {
     /// about, and wait on another worker's id for good.
     fn hear_ended(&mut self, session: &str) -> io::Result<()> {
         self.store.remove_presence(session, &self.other)?;
+        self.last_words.let_go();
         if self.carried.remove(session) | self.lived.remove(session) {
             self.refusals.forget(session);
         }
@@ -8685,6 +8687,7 @@ impl<S: Store> End<S> {
                 // Letting go is tidying: a presence left behind is let
                 // go when the next link to that machine starts.
                 let _ = self.store.remove_presence(&presence.session, &self.other);
+                self.last_words.let_go();
                 self.carried.remove(&presence.session);
                 self.lived.remove(&presence.session);
             }

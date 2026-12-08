@@ -3899,7 +3899,10 @@ Three seams shape a link:
   too: what a session said last may reach this end after its end
   was carried out, as a stopped room's do, and only the worker that
   ran it says them. The log names the first such line of each
-  sender, of at most 64 senders a link. Any other whose
+  sender, of at most 64 senders a link. The sessions gone are read at
+  a link's first need, and that reading stands a minute or until the
+  link lets one of that worker's go, so one let go by another hand
+  is known within the minute. Any other whose
   sender holds no presence through it waits, up to two minutes, and
   is judged again, whole, as each of its presences comes and at each
   look: a worker's node can say a session ended and say it again a
