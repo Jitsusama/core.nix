@@ -69,7 +69,7 @@ fn a_watch_says_the_count_it_runs_in_its_log_and_to_status() {
     assert!(
         log.first()
             .is_some_and(|line| line.contains("runs 6 VM tests at once")
-                && line.contains("up to 40 runs at once")),
+                && line.contains("up to 44 runs at once")),
         "the log doesn't open with the count: {log:?}"
     );
     assert!(

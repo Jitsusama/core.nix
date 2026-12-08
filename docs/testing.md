@@ -654,7 +654,7 @@ PRs that list its flaky tests, settle beside the rounds after it, each kept in
 again. A test whose newest pass took fifteen minutes or more runs behind its
 round the same way: the round ends on its other tests and says which go on
 behind it, and what such a test comes to is settled as the round's own are, a
-failure by a search and a flake by a list handed on in its place. Up to three
+failure by a search and a flake by a list handed on in its place. Up to four
 such tests run at once, over the count a round runs at.
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping

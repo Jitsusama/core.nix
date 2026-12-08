@@ -220,15 +220,17 @@ fn counted(said: Option<&std::ffi::OsStr>) -> (usize, Option<String>) {
 /// `count`, then half of it, then a third, each at least `SPLITS`; each
 /// also asks main's newest head beside its first step, as one search
 /// waiting for room does (`ASKS`). A flaky test's listing runs `FAILURES`
-/// more, and a held test's run and a Mac's comparison one each. On
+/// more, a held test's run and a Mac's comparison one each, and the
+/// tests that run behind their rounds `trailing::AT_ONCE`, which a
+/// round of more tests than `count` has beside it from its start. On
 /// 5 December the count was said to buy four times itself, which holds
-/// for no count: three buys 20.
+/// for no count: three buys 24.
 fn most(count: usize) -> usize {
     let searches = searches_in(count);
     let merges: usize = (1..=searches)
         .map(|under_way| (count / under_way).max(SPLITS))
         .sum();
-    let alone = FAILURES * settling::ASKS + FAILURES + 2;
+    let alone = FAILURES * settling::ASKS + FAILURES + 2 + trailing::AT_ONCE;
     2 * count + FAILURES * (merges + searches) + alone
 }
 
@@ -4269,13 +4271,14 @@ mod tests {
         // standard error alone left it silent on which count a net ran at.
         // What a machine may see is worked out here by hand for each count:
         // the round, the quick look, each search's merges twice over with
-        // its ask of main's newest head, and the six that settle alone.
+        // its ask of main's newest head, the six that settle alone and
+        // the four behind their rounds.
         let log =
             |state: &State| fs::read_to_string(state.root.join("logs/net.log")).unwrap_or_default();
         for (count, at_most) in [
-            (3, 3 + 3 + 2 * (3 + 1) + 6),
-            (6, 6 + 6 + 2 * (6 + 3 + 2) + 6),
-            (12, 12 + 12 + 2 * (12 + 6 + 4 + 3 + 4) + 6),
+            (3, 3 + 3 + 2 * (3 + 1) + 6 + 4),
+            (6, 6 + 6 + 2 * (6 + 3 + 2) + 6 + 4),
+            (12, 12 + 12 + 2 * (12 + 6 + 4 + 3 + 4) + 6 + 4),
         ] {
             assert_eq!(most(count), at_most, "the most at once at {count}");
             let state = state("count-said").at_once(count);
@@ -5981,6 +5984,36 @@ mod tests {
             (Some(("h".into(), "vm-long".into())), Vec::new()),
             "a test left behind its round didn't run at the round's head, or kept its job"
         );
+    }
+
+    #[test]
+    fn the_long_test_of_8_december_trails_and_the_next_longest_does_not() {
+        // 8 December, the round at 953f2a19: vm-desktop-looks took
+        // 1165 s and the next longest test 795 s. From twenty minutes
+        // the round waited for the first; from ten the second and seven
+        // like it would go behind a round, where four run at once.
+        let state = state("trails-eighth");
+        lasting(&state, "vm-long", 1165);
+        lasting(&state, "vm-a", 795);
+        let world = long_at("h");
+        let settler = Settler::new(&world, &state);
+        let round = round_beside(&world, &state, "s", &settler);
+        assert_eq!(
+            (
+                round,
+                world.built(),
+                settler.holds("vm-long"),
+                settler.holds("vm-a")
+            ),
+            (
+                Ok(Round::Passed("h".into())),
+                vec![("h".into(), "vm-a".into())],
+                true,
+                false
+            ),
+            "a round waited for a test of 1165 s, or left one of 795 s behind it"
+        );
+        settled(&settler);
     }
 
     #[test]
