@@ -793,21 +793,22 @@ mod tests {
         let said = json!({"scope": "all"});
         let made = pause_all(&root, &said, Some(&plan), "here", 8 + HOUR, &mut Idle);
         assert!(made["error"].is_null(), "a stop is made: {made}");
-        // Taken once the stop has let its own go, a child another case started holding
-        // a copy of that among them, and let go by name below, so no copy keeps it held
-        // when the last look is made.
+        // Taking it waits until the stop's hold is gone, with any copy of it a child
+        // that another case forked keeps until it runs its program. It is let go below
+        // with unlock and not by closing it, since unlock frees it for each copy of
+        // this handle too: so the look after that can't find it held.
         let lock = fs::File::create(root.join("paused/.lock")).expect("its lock");
         lock.lock().expect("held, as by a stop that hangs");
         let mut passed: Vec<Vec<String>> = (1..=11)
             .map(|half| looked(8 + HOUR + half * 30_000))
             .collect();
-        let last = passed.pop().expect("eleven looks");
+        let eleventh = passed.pop().expect("eleven looks");
         assert!(
             passed.iter().all(Vec::is_empty)
-                && last.len() == 1
-                && last[0].starts_with("<4>what a stop paused has gone unlooked"),
+                && eleventh.len() == 1
+                && eleventh[0].starts_with("<4>what a stop paused has gone unlooked"),
             "looks passed over are told at the first made five minutes of the time given \
-             after the first of them, and at none before: {passed:?} {last:?}"
+             after the first of them, and at none before: {passed:?} {eleventh:?}"
         );
         lock.unlock().expect("let go");
         assert_eq!(
