@@ -2,8 +2,9 @@
 //! it asks the rest, and what it resumes after a sleep.
 
 use super::hearing::spoken_for;
-use super::passes::{healthy_ends_rest, survey_spacing};
+use super::passes::healthy_ends_rest;
 use super::relist::Relist;
+use super::spacing::survey_spacing;
 use super::{Explained, Guard, Places, Rest, Senses, held_off, loaded, predicates};
 use crate::anchor::Dir;
 use crate::band::{Band, Thresholds};
@@ -45,10 +46,7 @@ impl Guard {
         let memory_path = state.join("memory.json");
         let (memory, damaged, unfinished) = memory_kept(&memory_path)?;
         let listing_path = state.join("garbage.json");
-        // One that can't be read is listed afresh.
-        let listing: Option<Listing> = fs::read(&listing_path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok());
+        let listing = listing_kept(&listing_path);
         // What can't be read starts afresh: an unwatched deps dates nothing.
         let answers_path = state.join("finished.json");
         let mut answers: Answers = loaded(&answers_path);
@@ -87,6 +85,7 @@ impl Guard {
             listing_ended: listing.as_ref().and_then(Listing::ended),
             listing_failed: false,
             writers_held: false,
+            call: crate::calls::Call::default(),
             room_awaited: None,
             reached_short: BTreeMap::new(),
             upkeep_judged: None,
@@ -139,6 +138,7 @@ impl Guard {
             ledgers_noted: crate::survey::LedgerNotes::default(),
             ledgers_said: BTreeMap::new(),
             unoffered: BTreeMap::new(),
+            survey_said: None,
             offered: None,
             sizes: crate::sizes::Sizes::load(state),
             remeasure: false,
@@ -234,8 +234,9 @@ impl Guard {
         if let Some(disks) = &mut self.disks {
             disks.observe(tick);
         }
+        // Before the marks, which a hold keeps from walking.
+        self.heed_holds(tick.monotonic);
         self.mark(tick);
-        self.heed_holds();
         self.read_min_free(tick.wall);
         self.heartbeat();
         self.heard_garbage(tick.wall);
@@ -286,6 +287,17 @@ impl Guard {
                 matches!(decision, Decision::Reach(_)) && spoken_for(self.hearing.as_ref(), device);
             let waits = held_off(self.writers_held, watched.band);
             if decision != Decision::Rest && !resting && !driven && !waits {
+                if self.writers_held {
+                    let full = match watched.band {
+                        Band::CriticallyFull => "critically",
+                        _ => "nearly",
+                    };
+                    say!(
+                        "disk-guard: {} is {full} full, so its pass goes though the writers' \
+                         hold stands",
+                        watched.path.display()
+                    );
+                }
                 due.push((device, decision, thresholds));
             }
         }
@@ -533,6 +545,13 @@ fn memory_kept(path: &Path) -> io::Result<(Memory, bool, Option<f64>)> {
         .take_if(|measure| measure.took <= 0.0)
         .map(|measure| measure.at);
     Ok((memory, damaged, unfinished))
+}
+
+/// The listing of Nix's garbage the last guard kept at `path`, or none.
+fn listing_kept(path: &Path) -> Option<Listing> {
+    // One that can't be read is listed afresh.
+    let bytes = fs::read(path).ok()?;
+    serde_json::from_slice(&bytes).ok()
 }
 
 /// The targets the marks' walks found, as the last guard saved them in

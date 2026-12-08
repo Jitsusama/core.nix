@@ -153,7 +153,7 @@ impl Lists {
             Self::Receptors => "what takes in from outside, and how much today",
             Self::Said => "what you said to cells from outside them, newest first",
             Self::Outline => "the parts of the screen of the cell shown, its boxes folded",
-            Self::Search => "what every cell says it landed, does, waits on and asks",
+            Self::Search => "what every cell says it landed, does, waits on, asks and did",
         }
     }
 
@@ -2080,6 +2080,7 @@ mod tests {
             key: format!("{} {field}", cell.address),
             cell: cell.clone(),
             says: says.to_owned(),
+            older: false,
         })
     }
 

@@ -17,7 +17,7 @@ use alacritty_terminal::term::Term;
 use alacritty_terminal::term::search::{Match, RegexIter, RegexSearch};
 
 use crate::folds::Hidden;
-use crate::view;
+use crate::view::{self, Bare};
 
 /// The most matches the place among them is counted to, as his status
 /// line's `searchcount` has it: past it the count says so and stops.
@@ -267,7 +267,7 @@ impl Seeking {
             .and_then(|sought| next(screen, sought, from, false, 1));
         if let Some((matched, _)) = found {
             screen.vi_mode_cursor.point = *matched.start();
-            view::bring(screen, &Hidden::default());
+            view::bring(screen, &Hidden::default(), &Bare::default());
         }
         if !owed {
             typing.counts(screen, began);
@@ -352,7 +352,7 @@ impl Seeking {
         };
         let at = *matched.start();
         screen.vi_mode_cursor.point = at;
-        view::bring(screen, &Hidden::default());
+        view::bring(screen, &Hidden::default(), &Bare::default());
         self.place = Some((at, placed(screen, kept, &matched)));
         // Whichever step went round, the end it went round is said, as
         // Vim says it of a counted `n`.

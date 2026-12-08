@@ -199,7 +199,10 @@ group = "moving"
 # the cell's screen has scrolled off its top, as his Neovim's do with
 # its margin of four lines: the cursor is kept that far from the
 # view's first and last rows, in its column, and a screen is two rows
-# short of one.
+# short of one. A line on and a screen on go past the cell's last
+# line as his editor's go past a buffer's end, to that line on the
+# view's first row with rows of nothing under it, which fill as the
+# cell goes on.
 
 [[key]]
 chord = "Ctrl+E"
@@ -264,8 +267,10 @@ group = "scrolling"
 # The line Normal's cursor is on is put at a row of the view, the
 # cursor left on it, as his editor puts one: first and last are as
 # near those rows as his margin lets a cursor be, and each is as near
-# its row as the screen's ends let it be, since a screen has no rows
-# under its newest.
+# its row as the screen's oldest line lets it be. A line near the
+# newest is put first or in the middle all the same, with rows of
+# nothing under the cell's last line as his editor shows them past a
+# buffer's end.
 # The three are a group of their own inside scrolling, which would
 # otherwise list more rows than a level of Shortcuts may.
 [[key]]

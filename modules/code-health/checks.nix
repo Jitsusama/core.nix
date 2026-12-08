@@ -150,13 +150,14 @@
       home = noted "held at 50% of $HOME's = three";
       service = home.systemd.user.services.code-health.Service;
       # What a start is stopped by: code-health's own word that no read
-      # is due, asked first, then a shell asked for the reverse of
-      # a-call-is-on's answer about this machine, given ten seconds to
-      # answer in. Each program is the machine's own build, so it's told
-      # by its name, not its path.
+      # is due, asked first by a shell that stops a start only where it
+      # ends at 1, its no, so a fault of its own stops none; then a shell
+      # asked for the reverse of a-call-is-on's answer about this machine,
+      # given ten seconds to answer in. Each program is the machine's own
+      # build, so it's told by its name, not its path.
       built = "/nix/store/[^ /]+";
       stoppedBy = [
-        "${built}-code-health-[^ /]+/bin/code-health due"
+        "${built}/bin/(ba)?sh -c '${built}-code-health-[^ /]+/bin/code-health due; [[] [$][$][?] -ne 1 []]'"
         "${built}/bin/(ba)?sh -c '! ${built}/bin/timeout 10 ${built}-a-call-is-on-[^ /]+/bin/a-call-is-on --here'"
       ];
       stops =
@@ -173,7 +174,7 @@
       refusedDay = setOn: refusedFrom (dayed setOn);
     in
     holds "code-health-reads-once-a-day-against-targets"
-      "code-health doesn't start three times a day at forty past, one missed made up for, or a start isn't stopped unfailed where it says no read is due or while a call is on in the account, or it isn't in the background slice on at most one core at half the weight of other background work with its pages taken first past 2G and no limit that kills it, or a read that hangs isn't ended in twenty minutes, or it isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
+      "code-health doesn't start three times a day at forty past, one missed made up for, or a start isn't stopped unfailed where it says no read is due, a fault of its own stopping none, or while a call is on in the account, or it isn't in the background slice on at most one core at half the weight of other background work with its pages taken first past 2G and no limit that kills it, or a read that hangs isn't ended in twenty minutes, or it isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
       (
         home.systemd.user.timers.code-health.Timer.OnCalendar == "*-*-* 05,11,17:40:00"
         && home.systemd.user.timers.code-health.Timer.Persistent
@@ -226,7 +227,9 @@
   # out: code-health's own word, asked before each of the day's starts
   # (src/due.rs, home.nix), is that a read is due before any is made,
   # that one is due again after a read that couldn't reach a repository,
-  # naming it, and that none is once a read reached them all. Read by the
+  # naming it, and that none is once a read reached them all, ending at
+  # 1, the one end the unit takes as its no. It's asked as the unit asks
+  # it, with no folder named, of the account's own state. Read by the
   # day's figures file alone, a read that left one out stood for the day,
   # and what an hourly read mended within the hour stayed unread until
   # the next day.
@@ -242,23 +245,26 @@
       # this derivation on the code-health Nix builds, and what it asks is
       # judged in Rust, by src/due.rs's own cases.
       ''
-        export HOME=$TMPDIR GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+        export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state
+        export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
         git init -q repo
         echo 'a line' > repo/file
         git -C repo add -A
         git -C repo -c user.name=someone -c user.email=someone@example.com commit -q -m "a file"
-        if ! code-health due day; then
+        if ! code-health due; then
           echo "no read was due before any was made" >&2
           exit 1
         fi
-        code-health --repo some=$PWD/repo --ref some=HEAD --repo gone=$PWD/gone --into day > /dev/null
-        if ! code-health due day | grep -q 'left out gone'; then
+        code-health --repo some=$PWD/repo --ref some=HEAD --repo gone=$PWD/gone > /dev/null
+        if ! code-health due | grep -q 'left out gone'; then
           echo "a read that left a repository out wasn't due again, naming it" >&2
           exit 1
         fi
-        code-health --repo some=$PWD/repo --ref some=HEAD --into day > /dev/null
-        if code-health due day; then
-          echo "a read was due again the day one reached every repository" >&2
+        code-health --repo some=$PWD/repo --ref some=HEAD > /dev/null
+        ended=0
+        code-health due || ended=$?
+        if [ "$ended" -ne 1 ]; then
+          echo "asked again the day a read reached every repository, it ended $ended, not 1" >&2
           exit 1
         fi
         touch $out

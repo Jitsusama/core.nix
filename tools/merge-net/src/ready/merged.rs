@@ -86,11 +86,16 @@ const SAID: usize = 15;
 /// fifteen waits on something that isn't coming.
 const AT_LEAST: u64 = 900;
 
-/// The seconds a build is allowed for each check it is asked for: on
-/// 7 December a gate's builds of 27 checks took 185 and 235 s, each
-/// with its crate compiled first, so under seven and under nine
-/// seconds a check.
-const EACH: u64 = 9;
+/// The seconds a build is allowed for each check it is asked for. It
+/// was nine: on 7 December a gate's builds of 27 checks took 185 and
+/// 235 s, each with its crate compiled first. On 8 December a head's
+/// 74 checks, a dozen sets of the launcher's cases on a compositor
+/// among them, were stopped at their 900 s in two asks running, four
+/// nix at once on a machine with load to spare, each stop saying
+/// nothing of the checks still building. A
+/// limit is there to end a nix that waits on what isn't coming, and
+/// one that ends a build under way costs more than it saves.
+const EACH: u64 = 30;
 
 /// How long a build may take at the most, in seconds: past an hour a
 /// gate at a head that took main in is done sooner.
@@ -531,6 +536,8 @@ struct Limit<'a> {
     spent: &'a (dyn Fn() -> u64 + Sync),
     /// What each nix is given after its checks.
     also: Vec<String>,
+    /// Whether the flake there lacked a check asked for.
+    lacked: AtomicBool,
 }
 
 impl Limit<'_> {
@@ -620,6 +627,7 @@ fn built_in(
         whole: within(checks.len()),
         spent,
         also,
+        lacked: AtomicBool::new(false),
     };
     // Said here, where the limit is set, so the line and a stop can't
     // name two limits.
@@ -651,6 +659,9 @@ fn built_in(
             }
         })
     });
+    if limit.lacked.load(Ordering::Relaxed) {
+        super::weighed::keeps_none();
+    }
     most_said(failed).map_or(Ok(()), Err)
 }
 
@@ -714,6 +725,7 @@ fn built_by_one(
         checks.retain(|check| {
             let lacked = lacks(&said, check);
             if lacked {
+                limit.lacked.store(true, Ordering::Relaxed);
                 eprintln!(
                     "merge-net: {} has no check named {check}, so it isn't built there",
                     short(lands)

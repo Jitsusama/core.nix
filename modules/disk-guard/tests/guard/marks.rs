@@ -3,7 +3,7 @@
 //! hours old. On 27 November three hourly marking walks read about 12.7 GB
 //! each, walking the roots the survey had just walked.
 
-use crate::daemon::{CALM, Home, tick, walks, wall};
+use crate::daemon::{CALM, Home, calls_heard, tick, walks, wall};
 use crate::opens::watch;
 use disk_guard::clock::Tick;
 use disk_guard::daemon::Guard;
@@ -307,7 +307,77 @@ fn a_target_made_in_a_changed_root_is_walked_and_marked_at_the_next_marks() {
 }
 
 #[test]
-fn a_root_walked_six_hours_ago_is_walked_again_though_unchanged() {
+fn a_call_stops_the_hourly_marks_walking_until_it_ends_but_never_a_guard_s_first() {
+    // On 8 December two of the hourly marks walked 2 GB each inside calls
+    // of Joel's. A guard's first still come, since it judges no build it
+    // doesn't hear, and the hourly ones still mark again what the last
+    // walk kept, which reads nothing.
+    let watch = watch();
+    let home = Home::new();
+    let (mut config, deps) = home.replaced_build("0%");
+    // Past the time a stamp must settle for, so the walk keeps one.
+    std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
+    let runtimes = home.root.join("run-user");
+    calls_heard(&runtimes, "on", 0);
+    config.calls_heard = Some(runtimes.clone());
+    let mut guard = home.guard(config);
+    guard.listen(Arc::new(watch));
+    guard.step(&tick(), &CALM).unwrap();
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        walked.len(),
+        1,
+        "a guard's first marks waited on a call: {walked:?}"
+    );
+    // A build made anew, which loses its mark, and a checkout made
+    // beside it, which only a walk finds.
+    fs::remove_dir_all(&deps).unwrap();
+    home.replaced_crate("app");
+    let other = home.replaced_crate("other");
+    let later = |seconds: f64| Tick {
+        monotonic: 3600.0 + seconds,
+        ..after(seconds)
+    };
+    calls_heard(&runtimes, "on", 0);
+    guard.step(&later(3601.0), &CALM).unwrap();
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        walked.len(),
+        1,
+        "the hourly marks walked while a call was on: {walked:?}"
+    );
+    assert!(
+        hears_build(&guard, &deps) && !hears_build(&guard, &other),
+        "the hourly marks in a call marked other than what the last walk kept: {:?}",
+        guard.hears()
+    );
+    // Over once its account has said so for fifteen seconds.
+    calls_heard(&runtimes, "off", 0);
+    for seconds in [3606.0, 3611.0, 3616.0] {
+        guard.step(&later(seconds), &CALM).unwrap();
+    }
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        walked.len(),
+        1,
+        "the marks walked before the call was over: {walked:?}"
+    );
+    guard.step(&later(3621.0), &CALM).unwrap();
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        walked.len(),
+        2,
+        "the walk a call held didn't come at the step it ended, an hour early: {walked:?}"
+    );
+    assert!(
+        hears_build(&guard, &other),
+        "the target made during the call went unmarked: {:?}",
+        guard.hears()
+    );
+}
+
+#[test]
+fn a_root_walked_a_day_ago_is_walked_again_though_unchanged() {
     let Marked {
         home,
         mut guard,
@@ -318,7 +388,7 @@ fn a_root_walked_six_hours_ago_is_walked_again_though_unchanged() {
     assert_eq!(
         walked.len(),
         2,
-        "a root last walked six hours before wasn't walked again: {walked:?}"
+        "a root last walked a day before wasn't walked again: {walked:?}"
     );
     assert!(
         hears_build(&guard, &deps),
@@ -328,16 +398,16 @@ fn a_root_walked_six_hours_ago_is_walked_again_though_unchanged() {
 }
 
 #[test]
-fn a_folder_spared_since_its_walk_is_walked_again_six_hours_after_it() {
+fn a_folder_spared_since_its_walk_is_walked_again_a_day_after_it() {
     // A walk that spared a folder reuses that folder's older walk, so it
-    // is dated by it: dated as new, the root would stand fresh for six
-    // more hours, and a target made deep in the folder wait about twelve.
+    // is dated by it: dated as new, the root would stand fresh for
+    // another day, and a target made deep in the folder wait about two.
     let Marked {
         home, mut guard, ..
     } = marked();
     home.replaced_crate("other");
     // Past the time a stamp must settle for, so the walk an hour in keeps
-    // one for the new checkout that the walk six hours on can match.
+    // one for the new checkout that the walk a day on can match.
     std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
     guard.step(&after(3601.0), &CALM).unwrap();
     guard.step(&after(WALK_AGAIN_AFTER + 1.0), &CALM).unwrap();
@@ -345,11 +415,11 @@ fn a_folder_spared_since_its_walk_is_walked_again_six_hours_after_it() {
     assert_eq!(
         walked.len(),
         3,
-        "a folder whose walk was six hours old wasn't walked again: {walked:?}"
+        "a folder whose walk was a day old wasn't walked again: {walked:?}"
     );
     assert_eq!(
         walked[2]["spared"], 1,
-        "the walk six hours on didn't spare the folder walked an hour in: {walked:?}"
+        "the walk a day on didn't spare the folder walked an hour in: {walked:?}"
     );
 }
 

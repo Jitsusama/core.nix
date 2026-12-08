@@ -14,7 +14,7 @@ use std::io;
 use std::path::Path;
 
 use super::standing::{TIMERS, each_look, held_again, rests_on, starts_of, told_beside};
-use super::{Plan, Runs, Tended, named, one_line, refused_again, said, standing, tend_minding};
+use super::{Minding, Plan, Runs, Tended, named, one_line, refused_again, said, tend_minding};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
 /// an hour, so a machine gone that still lacks a standing stop, tried
@@ -38,7 +38,8 @@ pub(super) const TELLS_AN_HOUR: usize = 4;
 /// one realm failing in two ways spends one ration. It holds too a tend
 /// that fails whole, since when each look has been passed over, and
 /// when each stop whose record can't be written last had its starts
-/// asked.
+/// asked, and what each resumed stop's undo left where its record
+/// couldn't be written.
 #[derive(Default)]
 pub struct Tending {
     stood: Vec<String>,
@@ -52,7 +53,7 @@ pub struct Tending {
     failing: Lasting,
     passed: Option<Passed>,
     unlooked: Lasting,
-    minded: standing::Minded,
+    minded: Minding,
 }
 
 /// Looks on end that held agents' timers and found none the stop had
@@ -210,7 +211,17 @@ impl Tending {
     /// stands, so the same failure after any of those, a new stop's
     /// among them, is told at once; while one of them stands, another
     /// said or resumed beside it changes nothing of what was told, so
-    /// its end is still said. What couldn't be held and isn't
+    /// its end is still said. A stop found standing, as after a look
+    /// that took it for resumed, has what was told of its resume ended
+    /// as [`Hourly::ended`] ends it: the same words are told when its
+    /// resume comes, and its lines of the last hour still count, so the
+    /// resume of a stop whose record reads by turns is told four times
+    /// an hour, not at every other look, and once those are spent one
+    /// that can't finish goes untold, a real one too, until the oldest
+    /// is an hour old; one that finishes is told as any is. That
+    /// holds for this line alone: the look that took such a stop for
+    /// resumed found none standing, so what else is told of it starts
+    /// over there as above. What couldn't be held and isn't
     /// among what fails has ended, starts once they are listed and work
     /// at any look, as each look holds it, though never at a look where
     /// something it [`rests_on`] fails, which looked at none of it. Its
@@ -255,6 +266,15 @@ impl Tending {
             self.starting = Lasting::default();
         }
         self.stood.clone_from(&tended.stood);
+        // A stop found standing isn't being resumed: what was told of an
+        // undo at a look that took it for resumed has ended, as what
+        // was minded of that undo has, so its resume is told when it
+        // comes, the hour's lines still counting.
+        for stop in &tended.stood {
+            if let Some(told) = self.resuming.get_mut(stop) {
+                told.ended(at);
+            }
+        }
         lines.extend(self.tells_found(tended, at));
         let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
         let (mut over, mut beside) = (Vec::new(), Vec::new());

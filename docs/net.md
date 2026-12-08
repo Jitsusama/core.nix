@@ -91,8 +91,8 @@ taken in.
 
 A weighing that passes is kept with the checks it built, and for a
 day it is a pass made at its main: at a later main that has since moved
-nothing that reaches the change, as any pass is judged, nor a nix file, a
-lock or a file no crate holds but Markdown, those checks aren't built again,
+nothing that reaches the change, as any pass is judged, nor a lock or the
+flake's own file, those checks aren't built again,
 only the ones that
 judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`).
@@ -173,8 +173,8 @@ every few, so the net runs them after the merge and holds a merge they
 fail at. How far behind the head is
 gets read once, when `ready` first weighs it, and that answer holds for
 ninety minutes of the weighings and asks that follow, so the time `ready`
-itself takes, weighing again as main moves, never runs a writer's ninety
-out. Past either ninety, or
+itself takes, weighing again as main moves, runs a writer's ninety out
+only where its builds alone take that long. Past either ninety, or
 where git doesn't say when that merge was made, each runs again at a
 head that holds main.
 
@@ -232,7 +232,9 @@ hands it the ask, ending on its yes or no; where nix can't build it, it
 refuses and gives the `nix build` that builds main's. A merge-net handed
 the ask that is older too, as where main moved merge-net while the head
 was weighed, hands it on the same way, four times in one ask at the most,
-and the last one handed it refuses and says last to ask again.
+and the last one handed it refuses and says last to ask again. One built
+at the very main it finds itself older than refuses at once, since
+building it again would give the same program.
 
 ## The Checks That Judge the Whole Tree
 
@@ -243,7 +245,7 @@ each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
 lines on 7 December. They are built on the asking machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
-where it doesn't, the build stopped at fifteen minutes, or at nine
+where it doesn't, the build stopped at fifteen minutes, or at thirty
 seconds for each check it builds where that is longer, up to an hour, however
 many nix build it at once; a machine that
 isn't x86_64-linux
@@ -384,18 +386,33 @@ file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
 name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
-no such line; one whose change git can't read, or that meets main at
-more than one commit, where what it changes can't be told; and
+no such line; one whose change git can't read; and
 one changing a file of merge-net's that judges this: `gits.rs`, or under
 `earlier/` its `critical.rs`, `patch.rs`, `pins.rs`, `same.rs`, `seen.rs`
 or `under.rs`.
+
+A head that meets main at more than one commit, as one stacked on a change
+that landed after the head took main in, is judged by what it lands: main
+against the merge. Git reads its change from whichever of those commits it
+likes and a round from one of them, and from the wrong one a pin the head
+kept over main's shows as no change at all. Where what it lands pins
+outside code, or changes a file that judges this, it is told to take main
+in, whether or not a round read it: a merge of main leaves it meeting main
+at that commit alone, where it waits for a round as any head that pins.
+The merge is the plain one, whatever the tree's attributes or the asker's
+config say of how a file merges, since that is the merge that lands.
+One that lands nothing of the kind goes on as any head, though its change
+read from one of them holds a pin main already has.
 
 It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only
-when the range starts on main, or its diff is the head's whole change
-against main, as from a stacked parent since squashed into main, so one
+when the range starts on main, at a commit that held each file the head
+pins or judges by as main did where the head left it or as main does
+now (one git reads as another file renamed, only where both names stood there as where
+the head left main), or its diff is the
+head's whole change against main, as from a stacked parent since squashed into main, so one
 over the newest commit alone doesn't. A stack round's witness counts too
 when its diff from the witness below it in that round is the head's
 change against main, as for an upper change rebased once the lower
@@ -411,8 +428,8 @@ it was under that commit. What the head pins was then read, and what else
 it adds merges as any change of ours does, on its green gate with its
 round beside it. A head that took main in and put a lock back as the
 commit read had it waits, since merging it undoes main's move unread; so
-does one that meets main at more than one commit, where which file main
-moved can't be told. A round that left a critical finding nobody decided,
+does one whose commit read meets main at more than one commit, where which
+file main moved can't be told. A round that left a critical finding nobody decided,
 or whose record can't be read, stands in for nothing, and neither does one
 only a mirror holds, since a mirror carries no findings.
 

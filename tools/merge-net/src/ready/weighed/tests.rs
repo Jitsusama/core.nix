@@ -100,25 +100,24 @@ fn a_path_either_took_away_reaches_the_file_naming_it_and_only_moves_since_the_w
 }
 
 #[test]
-fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_crate_holds() {
+fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the_flake() {
     let (repo, main, head) = reaching("reached");
     // What main moves after the weighing's, and what of it reaches
     // the change.
-    let moves: [(&[&str], &[&str]); 17] = [
+    let moves: [(&[&str], &[&str]); 18] = [
         (&["c/src/lib.rs"], &[]),
         // The crate whose folder holds the list holds its own code.
         (&["tools/merge-net/src/x.rs"], &[]),
         (&["docs/a.md"], &[]),
-        (&["notes.txt"], &["notes.txt"]),
-        (&["scripts/x.sh"], &["scripts/x.sh"]),
-        (&["c/checks.nix"], &["c/checks.nix"]),
-        (&["c/home.NIX"], &["c/home.NIX"]),
-        (&["c/Cargo.lock"], &["c/Cargo.lock"]),
-        // A list file of main's own is in no crate, that one either.
-        (
-            &["tools/merge-net/quarantine/vm-y.json"],
-            &["tools/merge-net/quarantine/vm-y.json"],
-        ),
+        // What no crate holds, and a nix file, leave a pass standing.
+        (&["notes.txt"], &[]),
+        (&["scripts/x.sh"], &[]),
+        (&["c/checks.nix"], &[]),
+        (&["modules/clippy/clippy.nix"], &[]),
+        (&["c/flake.nix"], &[]),
+        (&["c/Cargo.LOCK"], &["c/Cargo.LOCK"]),
+        // A list file of main's own judges nothing the change moved.
+        (&["tools/merge-net/quarantine/vm-y.json"], &[]),
         (&["a/src/lib.rs"], &["a/src/lib.rs"]),
         (&["docs/both.md"], &["docs/both.md"]),
         (&["a/src/other.rs"], &["a/src/other.rs"]),
@@ -128,10 +127,7 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
             &["tools/merge-net/quarantine/vm-x.json"],
         ),
         (&["flake.lock"], &["flake.lock"]),
-        (
-            &["modules/clippy/clippy.nix"],
-            &["modules/clippy/clippy.nix"],
-        ),
+        (&["flake.nix"], &["flake.nix"]),
         (
             &["b/src/lib.rs", "c/src/lib.rs", "flake.lock"],
             &["b/src/lib.rs", "flake.lock"],
@@ -155,8 +151,8 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
     assert_eq!(
         came, reaches,
         "what main moved since doesn't reach the change by the files both moved, the \
-         crates beside its own, what judges its list file, each nix file and lock, and \
-         each file no crate holds but Markdown, each once, or something else does"
+         crates beside its own, what judges its list file, each lock and the flake's \
+         own file, each once, or something else does"
     );
     assert!(
         unrelated.is_err_and(|why| why.contains("doesn't come after")),
@@ -168,7 +164,7 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
 /// `program` at `now`, main having since moved `reached`: why it
 /// doesn't speak, and whether git was asked.
 fn asked_of(
-    program: Option<&str>,
+    (program, means): (Option<&str>, u64),
     now: u64,
     reached: Result<&[&str], &str>,
 ) -> (Option<String>, bool) {
@@ -177,6 +173,7 @@ fn asked_of(
         built: files(&["one"]),
         program: "a-program".into(),
         at: 200_000,
+        means,
     };
     let asked = RefCell::new(false);
     let reached = |from: &str| {
@@ -197,8 +194,8 @@ fn asked_of(
 }
 
 #[test]
-fn a_kept_weighing_speaks_to_its_own_program_within_a_day_where_main_reached_nothing() {
-    let ours = Some("a-program");
+fn a_kept_weighing_speaks_to_any_program_within_a_day_where_main_reached_nothing() {
+    let ours = (Some("a-program"), MEANS);
     let came = [
         asked_of(ours, 200_000, Ok(&[])),
         asked_of(ours, 200_000 + KEPT_FOR, Ok(&[])),
@@ -206,14 +203,19 @@ fn a_kept_weighing_speaks_to_its_own_program_within_a_day_where_main_reached_not
         asked_of(ours, 200_000 - KEPT_FOR, Ok(&[])),
         asked_of(ours, 200_001 + KEPT_FOR, Ok(&[])),
         asked_of(ours, 199_999 - KEPT_FOR, Ok(&[])),
-        asked_of(Some("another"), 200_000, Ok(&[])),
-        asked_of(None, 200_000, Ok(&[])),
+        // Main's merge-net has moved since, or git names none.
+        asked_of((Some("another"), MEANS), 200_000, Ok(&[])),
+        asked_of((None, MEANS), 200_000, Ok(&[])),
+        // Kept before a weighing said what it means, and by one that
+        // means more than this program knows.
+        asked_of((Some("a-program"), 1), 200_000, Ok(&[])),
+        asked_of((Some("a-program"), MEANS + 1), 200_000, Ok(&[])),
         asked_of(ours, 200_000, Err("git's words")),
         asked_of(ours, 200_000, Ok(&["m"])),
         asked_of(ours, 200_000, Ok(&["m", "n\no", "p", "q", "r"])),
     ];
     let why = |why: &str| Some(why.to_owned());
-    let others = "another merge-net kept it, or git doesn't name this one";
+    let others = "the merge-net that kept it meant otherwise by one";
     let aged = "it was kept more than a day ago, or is dated a day ahead";
     assert_eq!(
         came,
@@ -223,6 +225,8 @@ fn a_kept_weighing_speaks_to_its_own_program_within_a_day_where_main_reached_not
             (None, true),
             (why(aged), false),
             (why(aged), false),
+            (None, true),
+            (None, true),
             (why(others), false),
             (why(others), false),
             (
@@ -232,9 +236,10 @@ fn a_kept_weighing_speaks_to_its_own_program_within_a_day_where_main_reached_not
             (why("main has since moved m"), true),
             (why("main has since moved m, n o, p and 2 more"), true),
         ],
-        "a kept weighing didn't speak to the program that kept it within a day of a main \
-         that reached nothing, or spoke a day past or ahead, to another program, where git \
-         didn't say or where main moved what reaches the change; or why isn't said"
+        "a kept weighing didn't speak within a day of a main that reached nothing, to the \
+         program that kept it, another or one git doesn't name; or spoke a day past or \
+         ahead, meaning otherwise than this program does, where git didn't say or where \
+         main moved what reaches the change; or why isn't said"
     );
 }
 
@@ -246,6 +251,7 @@ fn a_weighing_is_read_as_it_was_kept_and_only_from_a_plain_file_named_as_a_commi
         built: files(&["one", "two"]),
         program: "a-program".into(),
         at: 1000,
+        means: MEANS,
     };
     keep(&root, "0123abcd", &weighing).unwrap();
     keep(&root, "../0123abcd", &weighing).unwrap();
@@ -258,6 +264,10 @@ fn a_weighing_is_read_as_it_was_kept_and_only_from_a_plain_file_named_as_a_commi
     fs::write(folder.join("cdef"), first).unwrap();
     fs::write(folder.join("4567"), whole.replace("\"a1\"", "\"HEAD~1\"")).unwrap();
     std::os::unix::fs::symlink(folder.join("0123abcd"), folder.join("fedc")).unwrap();
+    // As a program kept one before weighings said what they mean.
+    let before = whole.replace(&format!("\"means\":{MEANS},"), "");
+    fs::write(folder.join("ba98"), &before).unwrap();
+    let meant = kept(&root, "ba98").map(|kept| kept.means);
     let read = [
         "0123abcd",
         "../0123abcd",
@@ -279,6 +289,11 @@ fn a_weighing_is_read_as_it_was_kept_and_only_from_a_plain_file_named_as_a_commi
         "a weighing kept isn't read as it was kept"
     );
     assert_eq!(
+        (before.len() < whole.len(), meant),
+        (true, Some(1)),
+        "a weighing that doesn't say what it means isn't read as one kept before they did"
+    );
+    assert_eq!(
         (read, beside),
         (
             [true, false, false, false, false, false, false],
@@ -298,6 +313,7 @@ fn a_weighing_kept_over_a_day_goes_as_the_next_is_kept() {
         built: files(&["one"]),
         program: "a-program".into(),
         at,
+        means: MEANS,
     };
     // One dated days ahead goes as the next is kept.
     keep(&root, "aaaa", &weighing(1002 + 3 * KEPT_FOR)).unwrap();
@@ -439,6 +455,28 @@ fn a_program_git_doesnt_name_keeps_no_weighing() {
     let whole = (files(both), "yes".to_owned());
     assert!(
         !root.exists() && given == [whole.clone(), whole],
-        "a program git doesn't name kept a weighing none could hear, or heard one"
+        "a program git doesn't name kept a weighing with no keeper to name"
+    );
+}
+
+// 8 December: main's merge-net moved eight times in two hours, and
+// each new program built again what the last had.
+#[test]
+fn a_weighing_one_program_kept_is_left_to_by_the_next() {
+    let root = scratch("next");
+    let both = &["one", "two"][..];
+    let (first, _) = weighed(&root, Some("a-program"), &[(true, &[], both)]);
+    let (second, _) = weighed(&root, Some("another"), &[(true, &[], both)]);
+    let (unnamed, _) = weighed(&root, None, &[(true, &[], both)]);
+    fs::remove_dir_all(&root).unwrap();
+    let built: Vec<usize> = [first, second, unnamed]
+        .iter()
+        .map(|given| given.first().map_or(usize::MAX, |(named, _)| named.len()))
+        .collect();
+    assert_eq!(
+        built,
+        [2, 0, 0],
+        "the checks one program built and kept were built again by the next, or by one \
+         git doesn't name"
     );
 }

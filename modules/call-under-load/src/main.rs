@@ -431,13 +431,31 @@ fn cache() -> PathBuf {
 const MINUTE: &str = "CALL_UNDER_LOAD_MINUTE";
 
 /// Why this run isn't the hour's, if its timer started it off its
-/// minute (`gate::off_the_tick`): systemd tells what a timer starts
-/// when it ticked, and the unit names its minute. A run started by hand
-/// is told neither, and runs.
+/// minute (`gate::off_the_tick`): the unit names its minute, and the
+/// timer is asked when it last ticked. What systemd tells a run in its
+/// environment isn't that: it's the first tick that started the unit
+/// since the account's manager last read its units, so on 8 December
+/// the 18:35 UTC run was told the 17:44 tick of a timer started late,
+/// and skipped. A run started by hand, in a terminal, is told no
+/// minute, and runs; so does one its unit starts by hand, the timer's
+/// last tick being long before it.
 fn off_the_tick() -> Option<String> {
-    let ticked = std::env::var("TRIGGER_TIMER_REALTIME_USEC").ok();
-    let minute = std::env::var(MINUTE).ok();
-    gate::off_the_tick(ticked.as_deref(), minute.as_deref())
+    let minute = std::env::var(MINUTE).ok()?;
+    let args = [
+        "--user",
+        "show",
+        gate::TIMER,
+        "--timestamp=unix",
+        "--property=LastTriggerUSec",
+    ]
+    .map(String::from);
+    // A timer that can't be asked, as under the heaviest load, leaves
+    // what systemd told the run: its own tick where it's the first since
+    // the units were read, and an old one otherwise, which skips nothing.
+    let last = camera::shown(&args, gate::ASKING)
+        .and_then(|shown| gate::ticked_last(&shown))
+        .or_else(|| gate::told_tick(std::env::var("TRIGGER_TIMER_REALTIME_USEC").ok().as_deref()));
+    gate::off_the_tick(last, Some(&minute), seconds_now())
 }
 
 /// The hour's test call, and the figures written for cadence.

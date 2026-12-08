@@ -25,9 +25,7 @@
 //! terminal, or as `code-health.day/1` under `--json`. It writes
 //! `hour.json` too, each figure held against the target `--target` gives
 //! it, beside the hour before's and its owner (hour.rs), for cadence's
-//! hourly read. Its machine runs it once a day, asking `code-health due`
-//! before each start (due.rs); run again in a day, the day's files say
-//! the last run.
+//! hourly read. Run again in a day, the day's files say the last run.
 //!
 //!     code-health --repo NAME=CHECKOUT... [--ref NAME=REF]...
 //!         [--under NAME=FOLDER]... [--target NAME/MEASURE=FIGURE]...
@@ -67,6 +65,11 @@
 //!
 //! says the figures the file FILE holds as `--held-in` reads it, so a
 //! repository's checks see the hour reads them as its own tools do.
+//!
+//!     code-health due [FOLDER]
+//!
+//! says why a read is due, or fails where today's is made: its machine
+//! asks it before each of a day's starts, so a day is read once (due.rs).
 
 mod attributes;
 mod due;
@@ -139,6 +142,7 @@ fn help() -> Help {
         "code-health held tracked/ duplicated-lines=10761",
         "fails on a count above its figure, over a copy of the tracked files",
     )
+    .example("code-health due", "says whether a read is due")
     .option(
         "--repo NAME=CHECKOUT",
         "a repository to read, by the name cadence says",

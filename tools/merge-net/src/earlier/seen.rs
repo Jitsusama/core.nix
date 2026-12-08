@@ -319,7 +319,7 @@ fn read_in(text: &str) -> Vec<Read> {
 /// Whether `witness` is a full commit id, which is all a round names, so
 /// a symbolic name such as a branch's, which git would read as whatever
 /// it points at now, never stands for a read.
-fn is_commit_id(witness: &str) -> bool {
+pub(super) fn is_commit_id(witness: &str) -> bool {
     matches!(witness.len(), 40 | 64)
         && witness
             .bytes()
@@ -382,8 +382,10 @@ pub fn base_named(base: &str) -> String {
     }
 }
 
-/// That only rounds over a range of commits read `commit`: each read from a base that's on no main and whose diff to it is
-/// less than its whole change, or that it recorded as no commit (`read_in`
+/// That only rounds over a range of commits read `commit`: each read
+/// from a base that's on no main and whose diff to it is less than its
+/// whole change, from a commit of main's that didn't show what it pins
+/// (`under::shown_from`), or that it recorded as no commit (`read_in`
 /// above), so none stands for the commits under it.
 /// The bases are `named`, each as `base_named` gives it, since git failing
 /// to check one (a repo it can't read, a spawn that failed) reads the same
@@ -391,8 +393,9 @@ pub fn base_named(base: &str) -> String {
 pub fn read_from_no_base(short: &str, named: &str) -> String {
     format!(
         "a review round read {short} only over a range from a base that isn't a commit on \
-         main and doesn't show its whole change, or that git couldn't check (read from: \
-         {named}), so it doesn't stand for the commits under it"
+         main and doesn't show its whole change, from a commit of main's that didn't \
+         show each file it pins, or that git couldn't check (read from: {named}), so it \
+         doesn't stand for the commits under it"
     )
 }
 

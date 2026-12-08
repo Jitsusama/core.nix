@@ -170,19 +170,21 @@ pub fn walk_until(
     home: Option<&Path>,
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Vec<Found>> {
-    walk_sparing(root, depth, home, stop, &mut |_| false)
+    walk_sparing(root, depth, home, (stop, &mut Vec::new()), &mut |_| false)
 }
 
 /// Every target and install under `root`, as `walk_until` finds them,
 /// but for the folders straight under it `spare` says yes to, which the
 /// walk doesn't go into: a caller that kept what an unchanged one held
 /// reads it no more. One `root` holds as a target or install itself is
-/// found as ever, `spare` never asked of it.
+/// found as ever, `spare` never asked of it. A folder the walk couldn't
+/// list, or list all of, is passed over as ever and named in `unread`,
+/// so such a caller keeps nothing for what holds it.
 pub fn walk_sparing(
     root: &Path,
     depth: Option<usize>,
     home: Option<&Path>,
-    stop: &dyn Fn() -> bool,
+    (stop, unread): (&dyn Fn() -> bool, &mut Vec<PathBuf>),
     spare: &mut dyn FnMut(&Path) -> bool,
 ) -> io::Result<Vec<Found>> {
     let root = fs::canonicalize(root)?;
@@ -198,10 +200,21 @@ pub fn walk_sparing(
         if depth.is_some_and(|depth| level >= depth) || (level == 1 && spare(&dir)) {
             continue;
         }
-        let Ok(entries) = fs::read_dir(&dir) else {
+        let Ok(listed) = fs::read_dir(&dir) else {
+            unread.push(dir);
             continue;
         };
-        let entries: Vec<_> = entries.filter_map(Result::ok).collect();
+        let mut entries = Vec::new();
+        let mut whole = true;
+        for entry in listed {
+            match entry {
+                Ok(entry) => entries.push(entry),
+                Err(_) => whole = false,
+            }
+        }
+        if !whole {
+            unread.push(dir.clone());
+        }
         let has = |name: &str| entries.iter().any(|entry| entry.file_name() == name);
         // A cargo home tags its downloads as it tags a target.
         let cargo_home = has(".package-cache") || has(".global-cache");
@@ -249,6 +262,54 @@ pub fn walk_sparing(
         }
     }
     Ok(found)
+}
+
+/// The target or install a walk of `root` found at `path` once, as a
+/// walk would find it now, or none where one wouldn't: gone, a folder
+/// that is no build any more, reached through a link since, or with a
+/// folder on the way down from the root on another filesystem, as a
+/// mount made over one since leaves it. A caller that kept what an
+/// unchanged folder held asks this of each before it offers one, since a
+/// folder's stamp doesn't read as deep as a walk goes. A target's
+/// checkout is read afresh, as a walk reads it.
+#[must_use]
+pub fn found_again(root: &Path, path: &Path, kind: Kind, home: Option<&Path>) -> Option<Found> {
+    let (dir, name) = (path.parent()?, path.file_name()?);
+    let here = fs::symlink_metadata(path).ok()?;
+    // A walk follows no link, so it names every folder where it lies.
+    if !here.is_dir() || fs::canonicalize(path).ok()? != path {
+        return None;
+    }
+    // Each folder from the root down is on its parent's filesystem or a
+    // subvolume a walk goes into, as the walk asked at each on its way.
+    let mut above = root.to_owned();
+    let mut device = fs::symlink_metadata(root).ok()?.dev();
+    for name in path.strip_prefix(root).ok()?.components() {
+        let below = above.join(name);
+        let lies = fs::symlink_metadata(&below).ok()?.dev();
+        if lies != device && !crate::pool::within(&above, &below) {
+            return None;
+        }
+        (above, device) = (below, lies);
+    }
+    let has = |name: &str| dir.join(name).symlink_metadata().is_ok();
+    let beside = || Checkout::At(git_top(dir).unwrap_or_else(|| dir.to_owned()));
+    let checkout = match kind {
+        Kind::Install => {
+            let modules = name == "node_modules"
+                && has("package.json")
+                && LOCKFILES.iter().any(|lock| has(lock));
+            let venv = name == ".venv" && path.join("pyvenv.cfg").is_file();
+            (modules || venv).then(beside)?
+        }
+        Kind::Target if name == "target" && has("Cargo.toml") => beside(),
+        Kind::Target => marked(path).then(|| checkout_of(path, home))?,
+    };
+    Some(Found {
+        path: path.to_owned(),
+        kind,
+        checkout,
+    })
 }
 
 /// A target found, and each target kept inside it.

@@ -3,7 +3,7 @@
 
 use super::revived::{GaveUp, judged};
 use super::{Guard, Why};
-use crate::band::Thresholds;
+use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::disk_reads::{Walk, Walked};
@@ -291,6 +291,16 @@ pub(super) fn upkept_after(
     Some((if again { retry } else { wall }, again))
 }
 
+/// What a survey told to stop answers. A walk a stop cut short found
+/// only part of what's there, and a checkout it never reached would look
+/// gone, so nothing is taken.
+fn stopped() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::Interrupted,
+        "told to stop during the survey, so it takes nothing",
+    )
+}
+
 /// What a whole survey offered, as the holders' check reads it: each
 /// offer's path, its size, and whether a pass would clear it now.
 fn offered(offers: &[Offer]) -> crate::holders::Offers {
@@ -369,7 +379,7 @@ impl Guard {
             scan.unheard().map(str::to_owned),
         );
         let boot = crate::sys::boot(Path::new("/proc/stat"))?;
-        let uses = self.uses_now();
+        let (uses, pressed) = (self.uses_now(), self.worst_band() >= Band::NearlyFull);
         let (predicates, answers) = (&self.predicates, &mut self.answers);
         // A tree a finished quest cut is finished with it, whatever its
         // branch says: its builds were the quest's. So is one nobody holds
@@ -432,16 +442,25 @@ impl Guard {
             counted: std::cell::RefCell::default(),
             sizes: std::cell::RefCell::new(std::mem::take(&mut self.sizes)),
             walked: 0,
+            spared: 0,
+            reads: crate::survey::Reads::default(),
             only,
             // Every walk that finished is whole, in a survey of part of
             // the sources or one a stop ended later, so all are kept; but
             // one walked within `only`, which keeps none.
             marks: &mut self.marks,
+            pressed,
             stop: &*self.stop,
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
         let (kept, mut sizes) = (std::mem::take(&mut world.kept), world.sizes.take());
         let (ledger_notes, unoffered) = (world.ledger_notes.take(), world.unoffered.take());
+        let said = Line::Survey {
+            at: tick.wall,
+            walked: world.walked,
+            spared: world.spared,
+            reads: std::mem::take(&mut world.reads),
+        };
         drop(world);
         // Only a whole survey asks for every size it would, so only one
         // may forget the rest.
@@ -450,13 +469,8 @@ impl Guard {
             self.snapshot_spends = snapshot_spends(&offers, &kept, &snapshots, tick.wall);
         }
         self.sizes = sizes;
-        // A walk a stop cut short found only part of what's there, and a
-        // checkout it never reached would look gone, so nothing is taken.
         if (self.stop)() {
-            return Err(io::Error::new(
-                io::ErrorKind::Interrupted,
-                "told to stop during the survey, so it takes nothing",
-            ));
+            return Err(stopped());
         }
         self.unoffered = unoffered;
         self.hold_kept(&mut offers)?;
@@ -464,6 +478,7 @@ impl Guard {
             return Ok((scan, offers));
         }
         self.kept = kept;
+        self.survey_said = Some(said);
         self.ledgers_noted = ledger_notes;
         self.offered = Some(offered(&offers));
         offers.extend(self.generation_offers(tick));
@@ -526,52 +541,6 @@ impl Guard {
                 self.memory.unrun.remove(source);
                 self.memory.unrun_why.remove(source);
             }
-        }
-    }
-
-    /// Says why each command the whole survey just ended offered nothing
-    /// has none, by the name its offer goes by, when that isn't what was
-    /// last said of it, and keeps it as `unrun_why`: a whole survey left
-    /// a command unoffered without a word, and a producer run only from
-    /// a band, or podman, is heard by no other. It isn't rested, no
-    /// look hearing it; and it says won't run, not didn't, since it says
-    /// so whether or not a band would have run it. A whole survey judges
-    /// every command configured, so what it has no word for is offered
-    /// or gone from the configuration, and what was said of it goes, its
-    /// rest too: only an offer dropped the words, so a command held by a
-    /// keep let go since, and unoffered now for its folder, stayed held
-    /// by that keep.
-    pub(super) fn say_unoffered(&mut self) {
-        self.forget_wont_run();
-        let unoffered = std::mem::take(&mut self.unoffered);
-        let memory = &mut self.memory;
-        memory
-            .unrun
-            .retain(|source, _| unoffered.contains_key(source));
-        memory
-            .unrun_why
-            .retain(|source, _| unoffered.contains_key(source));
-        for (source, why) in unoffered {
-            if self.memory.unrun_why.get(&source) == Some(&why) {
-                continue;
-            }
-            say!("disk-guard: {source}'s command won't run, {why}");
-            self.memory.unrun_why.insert(source, why);
-        }
-    }
-
-    /// Says what the last whole survey noted of mycelium's ledgers that is
-    /// new, as `LedgerNotes::anew` judges it: a quest kept whole for a
-    /// ledger that can't be read stays until someone sees why, and nothing
-    /// but the guard's log would show it. Only the daemon's own surveys say
-    /// them; a plan or an explain surveys with a guard of its own, which
-    /// would say every note each run, a level mark and all, to a terminal.
-    /// What's said is kept only in memory, so a daemon's start says each
-    /// again.
-    pub(super) fn say_ledgers(&mut self) {
-        let notes = std::mem::take(&mut self.ledgers_noted);
-        for (path, note) in notes.anew(&mut self.ledgers_said) {
-            say!("{}", note.line(&path));
         }
     }
 

@@ -14,10 +14,11 @@
 #   record  the stop as it was said
 #   told    how many bytes of an answer are told
 #
-# It needs sh, mkdir, mv, tr and rm, and mycelium for what it asks. It
-# asks id for the login's name, to look in that login's profile, and
-# goes on without where id fails or isn't there, saying so only where
-# it then finds no mycelium.
+# It needs sh, mkdir, mv, tr and rm, and mycelium for what it asks; a
+# sync it uses where there is one, found on its path as they are and
+# trusted no more. It asks id for the login's name, to look in that
+# login's profile, and goes on without where id fails or isn't there,
+# saying so only where it then finds no mycelium.
 set -e
 echo "${begun:?}" >&2
 d="${XDG_STATE_HOME:-$HOME/.local/state}/pineapple/stops"
@@ -38,8 +39,26 @@ case ${act:?} in
 resume) [ -e "$d/$file.json" ] || exit 0 ;;
 *) : >"$noted" ;;
 esac
+# The record takes its place at once, so a stop holds however slow the
+# disk is, which is slowest when agents write hardest. A sync of it and
+# its folder is started then and left running, and as the script exits,
+# well or not, one of the folder again, for the marks made in it since:
+# a power loss once they are done leaves record and marks whole, where
+# one before may still leave the record empty. Neither is waited for
+# and neither holds anything of the script's open, so what is asked
+# here is answered as soon as it is done. Where there is no sync, or it
+# fails or is ended with the run, the stop is kept all the same and
+# nothing is said: one that may not outlast a power loss holds, and
+# none holds nothing. A script ended by a signal exits unseen under
+# dash and busybox's sh, and so syncs no mark made since its record's
+# sync began. A sync that takes no file's name syncs every disk, and
+# none syncs the folder a machine's first stop made into the one above
+# it. A shell that can't start one more process may end the script
+# here, as it would where mycelium is asked.
 printf '%s\n' "${record:?}" >"$d/$file.new"
 mv "$d/$file.new" "$d/$file.json"
+sync "$d/$file.json" "$d" >/dev/null 2>&1 </dev/null &
+trap 'sync "$d" >/dev/null 2>&1 </dev/null &' EXIT
 
 # The login's name only where id ends well: GNU's and busybox's, where
 # it can't name the login, says its number in the name's place and

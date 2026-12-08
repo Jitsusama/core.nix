@@ -105,6 +105,19 @@ pub enum Line {
         /// step spares nothing.
         spared: Option<usize>,
     },
+    /// What a survey that walked a root, or read anything it can tell of,
+    /// did: how many roots it walked for targets and installs, how many
+    /// folders straight under them it went no further into, unchanged
+    /// since a walk kept what they held, and what it read from disk,
+    /// walking them and for each source by name beside. A pass or a walk
+    /// line says the survey's seconds and all it read; this says of what,
+    /// which on 8 December nothing did of 10 GB a survey.
+    Survey {
+        at: f64,
+        walked: usize,
+        spared: usize,
+        reads: crate::survey::Reads,
+    },
     /// A filling disk mounted at `path` left with nothing to clear twice
     /// running, and how long it rests before it's surveyed again: until
     /// enough of what it was offered ripens when `ripens`, or the longest
@@ -184,6 +197,15 @@ impl Line {
                 }
                 line
             }
+            Line::Survey {
+                at,
+                walked,
+                spared,
+                reads,
+            } => json!({
+                "event": "survey", "at": at, "walked": walked, "spared": spared,
+                "walk_read": reads.walks, "reads": reads.sources,
+            }),
             Line::Start {
                 at,
                 began,
@@ -230,7 +252,7 @@ impl Line {
                 vec![("path", path.as_path()), ("root", root.as_path())]
             }
             Line::Replaced { target, .. } => vec![("target", target.as_path())],
-            Line::Pass { .. } | Line::Walk { .. } => Vec::new(),
+            Line::Pass { .. } | Line::Walk { .. } | Line::Survey { .. } => Vec::new(),
         }
     }
 }

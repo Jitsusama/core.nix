@@ -4,7 +4,8 @@ What the shell's checks stand in for, so a case meets what it reads without a
 machine: a daemon's sources, niri's screens, the notices and sessions Now holds,
 the daemons On the Selection asks, the timers daemon's held timers, the state
 pi's sessions and the machine's node leave, a session log for spend-watch to
-import, what each screenshot says for the search by words, and a source that
-walks the launcher somewhere by itself.
+import, what each screenshot says for the search by words, a source that
+walks the launcher somewhere by itself, and one that holds a row of its own
+becoming until it's asked to let it go.
 Each script opens saying what it stands in for, and the checks that take them
 are in `../../checks/`, in the file of the place each serves.

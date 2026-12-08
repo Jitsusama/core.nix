@@ -647,15 +647,15 @@ fn the_check_that_holds_the_list_is_on_it() {
 fn a_build_is_allowed_what_its_count_of_checks_needs() {
     // 7 December: 387 checks named by a change to the terminal kit
     // weren't built in the fifteen minutes six are given.
-    let allowed: Vec<u64> = [0, 6, 100, 101, 387, 400, 401, usize::MAX]
+    let allowed: Vec<u64> = [0, 30, 100, 101, 120, 121, 387, usize::MAX]
         .into_iter()
         .map(within)
         .collect();
     assert_eq!(
         allowed,
-        [900, 900, 900, 909, 3483, 3600, 3600, 3600],
-        "a build's limit isn't fifteen minutes at the least, nine seconds a check, and an \
-         hour at the most"
+        [900, 900, 3000, 3030, 3600, 3600, 3600, 3600],
+        "a build's limit isn't fifteen minutes at the least, thirty seconds a check, and \
+         an hour at the most"
     );
 }
 

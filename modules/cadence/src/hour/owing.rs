@@ -3241,6 +3241,36 @@ mod tests {
         );
     }
 
+    /// A clean measure's lines are files said with their owners, which
+    /// neither the card nor a whole ask reads, so the repositories a read
+    /// left out are named in the measure's own words, where both do.
+    #[test]
+    fn the_ask_of_repositories_left_out_names_them_and_closes_once_none_is() {
+        let hour = |left_out: &str| {
+            format!(r#"{{"at":"2026-12-08T10:40:03Z","measures":[],"left_out":{left_out}}}"#)
+        };
+        let read = super::super::measures::clean_left_out;
+        let out = read(&hour(r#"["zone","harness"]"#)).expect("a line for two left out");
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, std::slice::from_ref(&out), "2026-12-08", 1000);
+        assert!(
+            told.iter()
+                .any(|(owner, text)| owner == "CGFUHT" && text.contains("zone, harness")),
+            "code-health's keeper wasn't told which repositories were left out: {told:?}"
+        );
+        let whole = read(&hour("[]")).expect("a line for a whole read");
+        file(
+            &mut ledger,
+            std::slice::from_ref(&whole),
+            "2026-12-08",
+            4600,
+        );
+        assert!(
+            ledger.iter().all(|e| !e.open),
+            "the ask stayed open once a read left none out: {ledger:?}"
+        );
+    }
+
     #[test]
     fn a_line_filed_for_its_files_owner_closes_once_its_measure_is_gone() {
         let open = |ledger: &[Entry]| {

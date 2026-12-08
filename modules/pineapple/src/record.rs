@@ -188,6 +188,15 @@ fn held_to(path: &Path, journal: bool, to: &mut dyn Write) -> String {
     read.unwrap_or_default()
 }
 
+/// Says `line` on the error output as a warning: marked as one where
+/// that output is the journal's, and bare at a terminal or a pipe. Not
+/// built for this crate's own tests, where what places a record notes
+/// its warnings in place of saying them (placed.rs).
+#[cfg(not(test))]
+pub(crate) fn warned(line: &str) {
+    say(&mut std::io::stderr(), &marked(*JOURNAL, 4, line));
+}
+
 /// Writes `line` and its end to the error output `to` in one write,
 /// so nothing another process says there lands between the two. One
 /// that can't be written there is let go, since the command that
@@ -275,22 +284,34 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
     log.write_all(format!("{fresh}{line}\n").as_bytes())
 }
 
-/// Writes a record whole, through a file beside it renamed into place, so
-/// nothing reading the folder finds one half written. A record already
-/// there is left as it stands, since a stop said again is the same stop.
+/// Writes a record whole, through a file beside it renamed into place
+/// and synced there ([`crate::placed`]), so nothing reading the folder
+/// finds one half written, the stop stands for whatever reads the
+/// folder however long the disk takes, and once the sync is done a
+/// power loss doesn't leave it empty. Where this keeps the record,
+/// it answers only once both syncs, the record's and its folder's,
+/// are done or have failed, so what a caller does after waits on the
+/// disk. A record already there that reads is left as it stands,
+/// with nothing synced, though another's sync of it may not be done,
+/// since a stop said again is the same stop; what is there and isn't
+/// a record stands for no stop, so the stop said is kept over it. A
+/// stop that may not last holds where none would hold nothing, so one
+/// that only couldn't be synced is kept all the same, which is said
+/// on the error output. Where this makes the folder, for the first
+/// record a machine keeps, nothing here syncs the folder's own name
+/// into the one above it.
 ///
 /// # Errors
 ///
-/// Why the record couldn't be written.
+/// Why the record couldn't be written, or why what is already there
+/// couldn't be read, which is then left: it may be the stop, whole.
 pub fn keep(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> {
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
-    if path.exists() {
+    if crate::placed::whole(&path)? {
         return Ok(false);
     }
-    let written = path.with_extension("new");
-    fs::write(&written, format!("{record:#}\n"))?;
-    fs::rename(&written, &path)?;
+    crate::placed::place(&path, record, crate::placed::Unsynced::Stands)?;
     Ok(true)
 }
 

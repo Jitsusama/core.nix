@@ -404,6 +404,29 @@ fn a_realms_ledgers_named_relative_are_refused() {
 }
 
 #[test]
+fn the_folder_calls_are_heard_in_is_read_and_one_not_plain_is_refused() {
+    let heard = |folder: &str| {
+        let named = format!(r#""notify": true, "calls_heard": "{folder}""#);
+        Config::parse(&with(USER, r#""notify": true"#, &named))
+    };
+    assert_eq!(
+        heard("/run/user").unwrap().calls_heard,
+        Some(PathBuf::from("/run/user")),
+        "the folder the accounts' runtime folders lie in wasn't read"
+    );
+    assert_eq!(
+        Config::parse(USER).unwrap().calls_heard,
+        None,
+        "a config naming no folder hears calls"
+    );
+    let error = heard("run/user").expect_err("a folder under nothing was taken");
+    assert!(
+        error.contains("run/user is not a plain absolute path"),
+        "{error:?}"
+    );
+}
+
+#[test]
 fn refusals_say_why() {
     let refused = [
         (

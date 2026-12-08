@@ -157,6 +157,23 @@ mod tests {
         }
     }
 
+    /// A measure a read couldn't judge is said in the hour and asked of
+    /// no start: only a repository left out is, or a day with a tool
+    /// missing would be read at every start.
+    #[test]
+    fn a_measure_left_unjudged_makes_no_read_due() {
+        let made = json!({
+            "at": "2026-12-08T10:40:03Z",
+            "measures": [{"repo": "core", "measure": "terraform-findings", "unread": "no tofu"}],
+            "left_out": [],
+        });
+        assert_eq!(
+            why(Some(&made.to_string()), day(12, 8), &TimeZone::UTC),
+            None,
+            "a measure left unjudged made a whole read due again"
+        );
+    }
+
     /// An hour written before a read named what it left out says nothing
     /// of it, and is taken as whole.
     #[test]

@@ -1173,6 +1173,7 @@ fn gather(
     let health = text(&state_home.join(CODE_HEALTH));
     all.extend(measures::clean(&health));
     all.extend(measures::clean_age(&health, now));
+    all.extend(measures::clean_left_out(&health));
     all.extend(measures::apps::read(state_home));
     all.extend(measures::apps::timer::read());
     all.extend(measures::load::hour(state_home, now));

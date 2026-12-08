@@ -9,7 +9,8 @@
   nothing to join and takes it off that list, to the
   quests its cells work on and to the cells of the first, and to the receptors, where Return
   on one says it has nothing to open, and to what he said, the newest said whole beside
-  the list, and to what every cell says of itself under each cell, where a word typed keeps
+  the list, and to what every cell says of itself and did lately under each cell, where a
+  word typed keeps
   the two cells that say it with the line of each that does, lists at g and O the parts of
   the cell's screen with its boxes one row said as a
   closed fold, finds the one part that holds a word typed and goes at Return to the line that
@@ -20,7 +21,10 @@
   puts that line first in view but for the four lines of his editor's margin at z and t, in
   the middle at z twice and last but for the margin at z and b, takes the view a line on at j
   to keep the margin under the cursor, turns a page two rows short of the view at Ctrl+F with the cursor left the margin under its first row, where V and y put
-  that line on the clipboard, closes the cell's boxes into one row where they are at z and M,
+  that line on the clipboard, puts the cell's last line first but for the margin at G, z
+  and t with rows of nothing under it as his editor's window shows past a buffer's end,
+  goes a line on past it at Ctrl+E and fills the window again at z and b, closes the
+  cell's boxes into one row where they are at z and M,
   the rows that leaves filled from over the view,
   opens the run and the box a word searched for is in and leaves the box beside it closed,
   closes that box alone at z and a and the run it's in at z and c,
