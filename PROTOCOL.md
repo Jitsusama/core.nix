@@ -3903,7 +3903,16 @@ Three seams shape a link:
   only when it
   names as its sender a session it holds a presence for now, by an
   address that presence lists or by its id, and no session living or
-  parked here or through another link answers to that name. One whose
+  parked here or through another link answers to that name. One that
+  names so a session this machine keeps as gone from that worker, as
+  it keeps each for a week from when it let its presence go, is kept
+  too: what a session said last may reach this end after its end
+  was carried out, as a stopped room's do, and only the worker that
+  ran it says them. The log names the first such line of each
+  sender, of at most 64 senders a link. The sessions gone are read at
+  a link's first need, and that reading stands a minute or until the
+  link lets one of that worker's go, so one let go by another hand
+  is known within the minute. Any other whose
   sender holds no presence through it waits, up to two minutes, and
   is judged again, whole, as each of its presences comes and at each
   look: a worker's node can say a session ended and say it again a
