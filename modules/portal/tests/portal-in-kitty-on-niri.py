@@ -148,6 +148,10 @@ REALM = "check"
 ENDING = ("sh", "-c", '"$@"; echo "$?" > "$0"')
 # Shift held around Escape, as wtype is told it.
 SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
+# Ctrl held around f, the key his editor turns a page on by.
+CTRL_F = ("-M", "ctrl", "f", "-m", "ctrl")
+# The lines his editor keeps over and under its cursor, as the view does.
+MARGIN = 4
 
 
 @dataclass(frozen=True)
@@ -300,7 +304,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "21-a-cell-chosen")
+    shot(pictures, "23-a-cell-chosen")
     desk.closed()
 
 
@@ -342,27 +346,44 @@ def from_part_to_part(desk: Desk, pictures: Path) -> None:
 
 
 def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
-    """Go back to the oldest line and down to one midway, and put it first, between and last."""
-    held = desk.held
+    """Go down from the oldest line to one midway, put it first, between and last, and page on."""
+    held, opens = desk.held, desk.opens
 
     def rows() -> list[str]:
         return [row.strip() for row in screen(desk.listening).splitlines()[:-1]]
 
-    def between() -> bool:
+    def at(row: int) -> bool:
         shown = rows()
-        return MIDWAY in shown and shown.index(MIDWAY) == (len(shown) - 1) // 2
+        return MIDWAY in shown and shown.index(MIDWAY) == row % len(shown)
 
     press("[[")
     held(lambda: rows()[:1] == [OLDEST], "[ twice hadn't brought the view to the oldest line")
     press("99j")
+    held(lambda: at(-1 - MARGIN), "99 and j hadn't left his margin under the cursor's line")
+    shot(pictures, "19-brackets-back-99-j")
     press("zt")
-    held(lambda: rows()[:1] == [MIDWAY], "z and t hadn't put the cursor's line first in view")
-    shot(pictures, "19-brackets-back-99-j-z-t")
+    held(lambda: at(MARGIN), "z and t hadn't put the cursor's line first but for his margin")
+    shot(pictures, "20-z-t")
     press("zz")
-    held(between, "z twice hadn't put the cursor's line in the middle of the view")
+    held(lambda: at((len(rows()) - 1) // 2), "z twice hadn't put the cursor's line in the middle")
     press("zb")
-    held(lambda: rows()[-1:] == [MIDWAY], "z and b hadn't put the cursor's line last in view")
-    shot(pictures, "20-z-z-z-b")
+    held(lambda: at(-1 - MARGIN), "z and b hadn't put the cursor's line last but for his margin")
+    shot(pictures, "21-z-z-z-b")
+    # A page on is two rows short of the view, the cursor his margin under
+    # its first row: the hundredth line is that margin over the last row,
+    # so the page begins a row short of the margin under it.
+    paged = 100 + MARGIN - 1
+    press(*CTRL_F)
+    held(lambda: rows()[0].startswith(f"{paged}  "), "Ctrl+F hadn't turned a page, two rows short")
+    press("V")
+    held(lambda: opens(LINES), "V hadn't selected the line Ctrl+F left the cursor on")
+    press("y")
+    held(
+        lambda: clipboard().startswith(f"{paged + MARGIN}  "),
+        "Ctrl+F hadn't left the cursor his margin under the view's first row",
+    )
+    held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
+    shot(pictures, "22-ctrl-f-capital-v-y")
 
 
 def out_and_in(desk: Desk, pictures: Path) -> None:
@@ -436,7 +457,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "22-bare-again")
+    shot(pictures, "24-bare-again")
     desk.closed()
 
 
