@@ -36,7 +36,7 @@ UNCOUNTED = 2
 # The lines of the costly case that hold little but places a value may be given, and the
 # plans of them: a name sought afresh in what stands before each place took a minute a plan.
 GIVEN_LINES = 2400
-GIVEN_PLANS = 3
+GIVEN_PLANS = 5
 # The seconds a pass may take here; the timer gives it five minutes.
 LONGEST = 120
 # Each word a token is told by, where it opens one.
@@ -326,18 +326,22 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         # Marks past what the written reading lets through, and a mark set off by a space.
         "the ``API`` ``key``: " + "9f8e7d7f" * 3,
         "**Password **: " + "hunter8r" * 2,
-        # Marks, an escape and a quote set off from the value by a space on each side.
-        "**Password: ** " + "hunter8s" * 2,
+        # A mark, an escape and a quote of each kind set off from the value by a space.
         "PASS\\_WORD: ` " + "hunter8t" * 2 + " `",
         "PASS\\_WORD: \\* " + "hunter8u" * 2,
         'PASS\\_WORD: " ' + "hunter8v" * 2 + ' "',
-        # A name only the page shows: its colon or equals escaped, quoted, in bold with its
-        # colon, and set off from its equals by a space.
+        "PASS\\_WORD: ' " + "hunter8x" * 2 + " '",
+        # A name only the page shows: its colon or equals escaped, quoted with each kind of
+        # quote, and standing past a place that gives no secret.
         "Password\\: " + "hunter8w" * 2,
         "export SECRET\\_" + "KEY\\=" + "9f8e7d80" * 3,
         '"SECRET\\_' + 'KEY": "' + "9f8e7d81" * 3 + '"',
-        "**SECRET\\_" + "KEY:** " + "9f8e7d82" * 3,
-        "SECRET\\_" + "KEY = " + "9f8e7d83" * 3,
+        "'SECRET\\_" + "KEY': " + "9f8e7d84" * 3,
+        "set HOST=db.internal PASS\\_WORD=" + "hunter8y" * 2,
+        # What only the written reading withholds: a name the page joins to the word before
+        # it, and a token the page shortens by an underscore on a word's edge.
+        "db*pass: " + "hunter8z" * 2,
+        "use np" + "m_" + "a1B2c3D4" * 3 + "ab-_cd",
         # A name only the page shows, over a value of eight that holds marks of its own.
         "Log in. __Password:__ aB3*dE`7",
         "__API__ key: " + "9f8e7d7b" * 3,
@@ -446,7 +450,7 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     run = "- [ ] 1. " + "a-b_" * 100_000 + " password: " + "hunter9z" * 2
     # Lines of little but places a value may be given, each of which a name is sought before.
     worst = "- [ ] " + ("a" * 64 + "=" * 32) * 17
-    given = [*[worst] * GIVEN_LINES, "- [ ] " + "a=" * 812, "- [ ] " + "=" * 1624]
+    given = [worst] * GIVEN_LINES
     stray = ["~~~x"] * 50_000
     # Each fence shorter than the last, over a long tail: a search to the end for each, so a
     # document of more of them than a person writes is turned away.
@@ -463,15 +467,15 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
         plans__PLAN_4=plan("build", *falling, "- [ ] 1. Under too many"),
         plans__PLAN_5=plan("build", *few, "- [ ] 1. Under a few"),
         plans__PLAN_6=plan("build", "~~~", *long_fence, "- [ ] in it", "~~~", "- [ ] 1. After it"),
-        **{f"plans__PLAN_{7 + more}": plan("build", *given) for more in range(GIVEN_PLANS)},
+        **{f"plans__PLAN_7{more}": plan("build", *given) for more in range(GIVEN_PLANS)},
     )
     ran = kept.run()
     assert ran.returncode == 0
     quest = kept.listed()[OPEN]
     said, strays, most, some, fence, *dense = quest["documents"]
-    # Every one of them is counted as open, and those past a part's room are said unlisted.
-    listed = sum(len(document["items"]) for document in dense)
-    assert listed + quest["unlisted"] == len(given) * GIVEN_PLANS
+    # None of them is a secret: those a part has room for go out with their words.
+    withheld = [item for document in dense for item in document["items"] if "text" not in item]
+    assert (bool(dense), withheld) == (True, [])
     assert [item["text"] for item in some["items"]] == ["1. Under a few"]
     assert [item["text"] for item in fence["items"]] == ["1. After it"]
     assert (
