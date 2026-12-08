@@ -321,3 +321,280 @@ async fn a_get_between_two_builds_leaves_the_reading_they_share_kept() {
         "the build's reading stays the one kept, known by the build after it"
     );
 }
+
+/// Has KELP01 say `title` in `store` as written at `at`, and `shared`
+/// read it.
+fn kelp_says_at(shared: &Shared<Memory>, store: &Memory, title: &str, at: jiff::Timestamp) {
+    let said = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
+           "busy": true, "state": "working", "title": title, "at": at.to_string()});
+    store.start_here("s-kelp", said, true);
+    shared.read_sessions();
+}
+
+/// Has TERN01 say it works and answers to REEF01 as written at `at`,
+/// what it spent today a number of seventeen digits, and `shared`
+/// read it.
+fn tern_answers_to_reef_at(shared: &Shared<Memory>, store: &Memory, at: jiff::Timestamp) {
+    let said = json!({"session": "s-tern", "addresses": ["TERN01"], "groups": [],
+           "busy": true, "state": "working", "orchestratedBy": "REEF01",
+           "usage": {"pi.cost.usd": {"today": SPENT}},
+           "at": at.to_string()});
+    store.start_here("s-tern", said, true);
+    shared.read_sessions();
+}
+
+/// What TERN01 says it spent today: a sum of tenths, which takes
+/// every digit a number is written with.
+const SPENT: f64 = 0.1 + 0.2;
+
+/// The cells' and the networks' records `shared` gives a get once
+/// what it last made is forgotten: a making of what it holds now.
+fn made_anew(
+    shared: &Shared<Memory>,
+) -> (
+    BTreeMap<String, daemon::Record>,
+    BTreeMap<String, daemon::Record>,
+) {
+    *shared.made_once.last.lock().expect("unpoisoned") = None;
+    let asked = |kind: &str| daemon::Holds::read_records(shared, kind).expect("its records");
+    (asked(cell::KIND), asked(network::KIND))
+}
+
+// The same read of a busy node: a session writes its presence again
+// as it works, and where that says nothing new to the networks but
+// when it was written, the model of every cell and every network
+// was made again for it, though it reads no such time.
+#[tokio::test]
+async fn a_presence_written_again_that_says_the_same_makes_no_other_model() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    // After every other cell was heard, so a network KELP01 is of
+    // is heard when it is.
+    let first = jiff::Timestamp::now();
+    let again = first + jiff::SignedDuration::from_secs(2);
+    kelp_says_at(&shared, &store, "Counts the Kelp", first);
+    let models = MODELS_MADE.get();
+    let (cells, _, made) = cells_and_networks(&shared, models);
+    assert_eq!(made, 1, "a model made of what it said");
+    assert_eq!(cells["cell:KELP01"].heard(), first.as_millisecond());
+    kelp_says_at(&shared, &store, "Counts the Kelp", again);
+    let (cells, networks, made) = cells_and_networks(&shared, models);
+    assert_eq!(made, 1, "no other made of the same said again");
+    assert_eq!(
+        cells["cell:KELP01"].heard(),
+        again.as_millisecond(),
+        "and its record says when it was heard last"
+    );
+    assert_eq!(
+        cells["cell:KELP01"].value()["heard"],
+        json!(again.as_millisecond()),
+        "in its bytes too"
+    );
+    assert!(
+        networks
+            .values()
+            .any(|network| network.heard() == again.as_millisecond()),
+        "as does a network it is of"
+    );
+    assert!(
+        the_reading_kept_is_the_one_shared(&shared),
+        "and the reading kept is the telling's, so the next build compares none"
+    );
+}
+
+// Our council 000164: the case above holds no team, and a team's
+// record is heard when the latest of its members was, so each
+// presence a session answering to an orchestrator writes again
+// moves its team's record by that time alone. Most sessions of a
+// busy node answer to one.
+#[tokio::test]
+async fn a_team_members_presence_written_again_makes_no_other_model() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let first = jiff::Timestamp::now();
+    let again = first + jiff::SignedDuration::from_secs(2);
+    tern_answers_to_reef_at(&shared, &store, first);
+    let models = MODELS_MADE.get();
+    let (_, networks, made) = cells_and_networks(&shared, models);
+    assert_eq!(made, 1, "a model made of what it said");
+    let team = "network:orchestration.reef01";
+    assert_eq!(
+        networks.get(team).map(daemon::Record::heard),
+        Some(first.as_millisecond()),
+        "its team's network stands: {:?}",
+        networks.keys().collect::<Vec<_>>()
+    );
+    tern_answers_to_reef_at(&shared, &store, again);
+    let (cells, networks, made) = cells_and_networks(&shared, models);
+    assert_eq!(made, 1, "no other made for its team heard again");
+    assert_eq!(cells["cell:TERN01"].heard(), again.as_millisecond());
+    assert_eq!(
+        networks[team].heard(),
+        again.as_millisecond(),
+        "and its team's network says when its team was heard"
+    );
+}
+
+// Our council 000164: a session whose time can't be read is heard
+// as each ask finds the clock, and its cell said so only because
+// the model was made again at each reading. A get's reading is
+// its own, so this holds what a get does too.
+#[tokio::test]
+async fn a_cell_with_no_readable_time_is_heard_anew_with_no_other_model() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let said = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
+           "busy": true, "state": "working", "at": "no time at all"});
+    store.start_here("s-kelp", said, true);
+    shared.read_sessions();
+    let heard = || {
+        let cells = daemon::Holds::read_records(&shared, cell::KIND).expect("its records");
+        cells["cell:KELP01"].heard()
+    };
+    let (first, began) = (heard(), std::time::Instant::now());
+    let models = MODELS_MADE.get();
+    // Asked until the clock's millisecond has moved, which it does
+    // within one; the bound is for a keep that never asks it again.
+    let later = loop {
+        let now = heard();
+        if now != first || began.elapsed() > Duration::from_secs(5) {
+            break now;
+        }
+    };
+    assert!(later > first, "heard as the ask finds the clock");
+    assert_eq!(MODELS_MADE.get(), models, "and no model is made for it");
+}
+
+// What is heard again is the record a making of the same would
+// give, byte for byte: the cells', the networks' and, where a team
+// stands, the network of its orchestration, heard when its team was.
+#[tokio::test]
+async fn records_heard_again_are_the_records_a_making_gives() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let first = jiff::Timestamp::now();
+    tern_answers_to_reef_at(&shared, &store, first);
+    kelp_says_at(&shared, &store, "Counts the Kelp", first);
+    cells_and_networks(&shared, 0);
+    // Twice, so a record heard again is heard again from what that
+    // left, and compared once both are done.
+    for later in [2, 4] {
+        let at = first + jiff::SignedDuration::from_secs(later);
+        tern_answers_to_reef_at(&shared, &store, at);
+        let (cells, networks, _) = cells_and_networks(&shared, 0);
+        assert_eq!(cells["cell:TERN01"].heard(), at.as_millisecond());
+        assert_eq!(
+            cells["cell:KELP01"].heard(),
+            first.as_millisecond(),
+            "a cell not heard again says when it was"
+        );
+        assert_eq!(
+            networks["network:orchestration.reef01"].heard(),
+            at.as_millisecond(),
+            "its team's network heard when its team was"
+        );
+    }
+    let (cells, networks, _) = cells_and_networks(&shared, 0);
+    assert_eq!(
+        cells["cell:TERN01"].value()["usage"]["cost_today"],
+        json!(SPENT),
+        "a number of every digit among what is compared"
+    );
+    let anew = made_anew(&shared);
+    assert_eq!((cells, networks), anew, "as a making of the same gives");
+}
+
+// A session that says another thing to the networks, were it only
+// in its presence, is another model: what stands through a presence
+// written again is what the networks read of it, and no more.
+#[tokio::test]
+async fn a_presence_that_says_another_thing_to_the_networks_makes_another_model() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, store, _) = skiff_asked_of_both(dir.path());
+    let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(4);
+    let says = |cwd: &str, at: jiff::Timestamp| {
+        let said = json!({"session": "s-kelp", "addresses": ["KELP01"], "groups": [],
+               "busy": true, "state": "working", "cwd": cwd, "at": at.to_string()});
+        store.start_here("s-kelp", said, true);
+        shared.read_sessions();
+    };
+    says("/harbour/oars", at);
+    let models = MODELS_MADE.get();
+    cells_and_networks(&shared, models);
+    says("/harbour/sails", at + jiff::SignedDuration::from_secs(2));
+    let (cells, networks, made) = cells_and_networks(&shared, models);
+    assert_eq!(made, 2, "made again of what it says now");
+    assert_eq!((cells, networks), made_anew(&shared));
+}
+
+// Our council 000164: a team says more than when it was heard, and
+// a model that stands through a team heard again must not stand
+// through one that says another thing. A quest retitled moves its
+// team's title with no session's word.
+#[tokio::test]
+async fn a_team_that_says_another_thing_makes_another_model() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let quests = |title: &str| {
+        json!({"quests": [{"id": "QEST-20261115-HARBOR", "address": "HARBOR",
+                "orchestrator": null, "status": "active", "sessions": ["s-harbour"]},
+               {"id": "QEST-20261115-QUAY01", "address": "QUAY01",
+                "orchestrator": null, "status": "active", "title": title,
+                "sessions": []}]})
+    };
+    let led = json!({"orchestratedBy": "QUAY01"});
+    let shared = easing_skiff_with(&socket, &["remote"], &led, &quests("Counts the Oars")).await;
+    let titled = |networks: &BTreeMap<String, daemon::Record>, title: &str| {
+        networks
+            .values()
+            .any(|network| network.value()["title"] == json!(title))
+    };
+    let (_, networks, _) = cells_and_networks(&shared, 0);
+    assert!(
+        titled(&networks, "Counts the Oars"),
+        "its team's network goes by its quest's title: {networks:?}"
+    );
+    let models = MODELS_MADE.get();
+    let mut told = shared.served.told("quest").expect("it serves quests");
+    told.borrow_and_update();
+    serve_quests(&socket, &quests("Mends the Oars"));
+    tokio::time::timeout(PATIENCE, told.changed())
+        .await
+        .expect("its quests are read again in time")
+        .expect("its quests are served");
+    let (_, networks, made) = cells_and_networks(&shared, models);
+    assert_eq!(made, 1, "made again of the team as it says now");
+    assert!(titled(&networks, "Mends the Oars"), "and says so");
+}
+
+// Our council 000163: every case above tells of a session, a cell or
+// a carry, and none of the quests, which the teams are made of too.
+// A quests' file served anew begins another telling, though no
+// session moved.
+#[tokio::test]
+async fn the_quests_served_anew_begin_another_telling() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let shared = easing_skiff_with(&socket, &["remote"], &json!({}), &harbour_quests()).await;
+    let asked = |kind: &str| daemon::Holds::records(&shared, kind).expect("its records");
+    asked(team::KIND);
+    let before = TEAMS_MADE.get();
+    asked(team::KIND);
+    assert_eq!(TEAMS_MADE.get(), before, "kept while nothing is told");
+    let mut told = shared.served.told("quest").expect("it serves quests");
+    told.borrow_and_update();
+    let titled = json!({"quests": [{"id": "QEST-20261115-HARBOR", "address": "HARBOR",
+                        "orchestrator": null, "status": "active",
+                        "title": "Mends the Oars", "sessions": ["s-harbour"]}]});
+    serve_quests(&socket, &titled);
+    tokio::time::timeout(PATIENCE, told.changed())
+        .await
+        .expect("its quests are read again in time")
+        .expect("its quests are served");
+    asked(team::KIND);
+    assert_eq!(
+        TEAMS_MADE.get() - before,
+        1,
+        "made anew of the quests as they stand now"
+    );
+}

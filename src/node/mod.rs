@@ -6252,7 +6252,9 @@ struct Shown {
 
 /// All one making of the networks and the cells is made of, by which
 /// the next ask knows whether that making stands: one made of the same
-/// says the same.
+/// says the same, and one made of the same but for when its sessions
+/// and its teams were heard says the same but for those times
+/// ([`MadeOnce::still`]).
 struct MadeOf {
     /// The sessions and the teams the node held, read once for every
     /// kind built at one telling ([`Telling`]).
@@ -6277,8 +6279,8 @@ struct MadeFrom {
     /// shown at all.
     standing: Vec<Option<&'static str>>,
     /// When each was heard: now, where its time reads as none, so such
-    /// a session's cell is made again at each reading, as it always
-    /// was.
+    /// a session's cell is said heard again at each reading, as it
+    /// always was.
     heard: Vec<i64>,
     /// The sessions, each as it goes by here.
     sessions: Vec<Session>,
@@ -6348,17 +6350,52 @@ impl Telling {
 #[derive(Default)]
 struct Tellings(Mutex<Option<Arc<Telling>>>);
 
-impl PartialEq for MadeOf {
-    fn eq(&self, other: &Self) -> bool {
+impl MadeOf {
+    /// Whether all `other` is made of but its sessions and teams is
+    /// what this is: the weaving, the networks formed and the
+    /// machines', the receptors' and the builders' records.
+    fn but_from(&self, other: &Self) -> bool {
         // The very weaving is the same networks, with none of them read.
         let woven =
             Arc::ptr_eq(&self.weave, &other.weave) || self.weave.networks == other.weave.networks;
-        // The very reading says the same, with none of it compared.
-        woven
-            && self.formed == other.formed
-            && self.records == other.records
-            && (Arc::ptr_eq(&self.from, &other.from) || self.from == other.from)
+        woven && self.formed == other.formed && self.records == other.records
     }
+}
+
+impl MadeFrom {
+    /// Whether the model made of `other` is the one made of this: the
+    /// networks read the same of each session
+    /// ([`network::reads_the_same`]), each stands as it did, and the
+    /// teams say the same but for when each was heard. When a session
+    /// or a team was heard is read by no model: it is only the time
+    /// each record says ([`network::heard_of`]).
+    fn makes_the_same(&self, other: &Self) -> bool {
+        let read = |(one, other): (&Session, &Session)| network::reads_the_same(one, other);
+        self.standing == other.standing
+            && self.sessions.len() == other.sessions.len()
+            && self.sessions.iter().zip(&other.sessions).all(read)
+            && (Arc::ptr_eq(&self.teams, &other.teams) || same_but_heard(&self.teams, &other.teams))
+    }
+}
+
+/// Whether the records `one` and `other` say the same but for when
+/// each was heard.
+fn same_but_heard(
+    one: &BTreeMap<String, serde_json::Value>,
+    other: &BTreeMap<String, serde_json::Value>,
+) -> bool {
+    let same = |one: &serde_json::Value, other: &serde_json::Value| {
+        let (Some(said), Some(other_said)) = (one.as_object(), other.as_object()) else {
+            return one == other;
+        };
+        said.len() == other_said.len()
+            && said
+                .iter()
+                .zip(other_said)
+                .all(|(one, other)| one.0 == other.0 && (one.0 == "heard" || one.1 == other.1))
+    };
+    one.len() == other.len()
+        && (one.iter().zip(other)).all(|(one, other)| one.0 == other.0 && same(one.1, other.1))
 }
 
 /// What one making gave, with all it was made of.
@@ -6372,6 +6409,68 @@ struct MadeOnce {
     /// How many cells hold each tree's and each folder's network,
     /// which the networks formed are told at each ask.
     holding: BTreeMap<String, usize>,
+    /// The names each network is heard by, by its record's key, where
+    /// the networks' records were made.
+    heard_by: Vec<(String, Vec<String>)>,
+}
+
+impl MadeOnce {
+    /// Its records of the cells (`cells`), or of the networks, where
+    /// they say what a making of `of` would: as they are where `of`
+    /// is all this was made of, and each said heard when `of` says
+    /// it was where `of` makes the same model
+    /// ([`MadeFrom::makes_the_same`]), so a presence written again
+    /// that says the same to the networks makes no model. None where
+    /// one must be made, or that kind never was here. A reading
+    /// found the same is kept as the very one where a telling shares
+    /// it (`shared`), so the next kind built of it compares none of
+    /// it; a get's or a list's is its own, which no build brings
+    /// again, so the one kept stays, but where the records were said
+    /// heard again by it: they say then what that reading does, so
+    /// it is the one kept, and the next build compares its own with
+    /// it once.
+    fn still(
+        &mut self,
+        cells: bool,
+        of: &MadeOf,
+        shared: bool,
+    ) -> Option<BTreeMap<String, daemon::Record>> {
+        let asked = if cells { &self.cells } else { &self.networks };
+        if asked.is_none() || !self.of.but_from(of) {
+            return None;
+        }
+        // The very reading says the same, with none of it compared.
+        if !Arc::ptr_eq(&self.of.from, &of.from) {
+            let same = *self.of.from == *of.from;
+            if !same {
+                if !self.of.from.makes_the_same(&of.from) {
+                    return None;
+                }
+                self.heard_again(of);
+            }
+            if shared || !same {
+                self.of.from = Arc::clone(&of.from);
+            }
+        }
+        if cells {
+            self.cells.clone()
+        } else {
+            self.networks.clone()
+        }
+    }
+
+    /// Says each record it holds heard when `of` says its cell, or
+    /// the latest of its network's, was.
+    fn heard_again(&mut self, of: &MadeOf) {
+        let [machines, receptors, _] = &of.records;
+        let heard = network::heard_of(&of.from.teams, machines, receptors, &of.from.sessions);
+        if let Some(cells) = &mut self.cells {
+            cell::heard_again(cells, &heard);
+        }
+        if let Some(networks) = &mut self.networks {
+            network::heard_again(networks, &self.heard_by, &heard);
+        }
+    }
 }
 
 /// The last making of the networks and the cells, kept while all it
@@ -10740,19 +10839,11 @@ impl<S: Store> Shared<S> {
             let records = if cells { &made.cells } else { &made.networks };
             records.clone()
         };
-        let stands = last.as_mut().filter(|last| last.of == of);
-        if let Some(last) = stands
-            && let Some(records) = records(last)
+        if let Some(made) = last.as_mut()
+            && let Some(records) = made.still(cells, &of, telling.is_some())
         {
-            // A telling's reading found the same is kept as the very
-            // one, so the next kind built of it compares none of it.
-            // A get's or a list's is its own, which no build brings
-            // again, so the one kept stays.
-            if telling.is_some() {
-                last.of.from = of.from;
-            }
             let now = jiff::Timestamp::now().as_millisecond();
-            self.formed.saw(&last.holding, now);
+            self.formed.saw(&made.holding, now);
             return records;
         }
         let [machines, receptors, builders] = &of.records;
@@ -10773,9 +10864,15 @@ impl<S: Store> Shared<S> {
         // is held beside the networks' records.
         let asked =
             |kind: &std::sync::atomic::AtomicBool| kind.load(std::sync::atomic::Ordering::Relaxed);
+        let networks = asked(&kept.networks);
         let made = MadeOnce {
             cells: asked(&kept.cells).then(|| cell::records_of(&mut made)),
-            networks: asked(&kept.networks).then(|| network::records_of(&mut made)),
+            heard_by: if networks {
+                network::heard_by(&made)
+            } else {
+                Vec::new()
+            },
+            networks: networks.then(|| network::records_of(&mut made)),
             holding: made.holding,
             of,
         };

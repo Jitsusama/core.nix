@@ -19,11 +19,13 @@ use serde_json::{Map, Value};
 use super::formed::Formed;
 use super::{json_of, millis_at};
 use crate::daemon;
+use crate::group::Group;
 use crate::networks::woven::Woven;
 use crate::networks::{self, Mycelium, Shape};
 use crate::receptor::Source;
-use crate::record::Session;
+use crate::record::{Doing, Session, State, Want};
 use crate::swarm;
+use crate::wire::Maker;
 
 /// The kind of a network's records.
 pub const KIND: &str = "network";
@@ -81,6 +83,51 @@ pub(super) fn records_of(made: &mut Made) -> BTreeMap<String, daemon::Record> {
     of_networks(std::mem::take(&mut made.mycelium.networks), &made.heard)
 }
 
+/// The names each network `made` still holds is heard by, by its
+/// record's key: its cells' and its own, the latest heard of which is
+/// when it was ([`heard_again`]).
+pub(super) fn heard_by(made: &Made) -> Vec<(String, Vec<String>)> {
+    let networks = made.mycelium.networks.iter();
+    networks
+        .map(|network| {
+            let names = network.cells.iter().chain([&network.name]);
+            (daemon::key(KIND, &network.name), names.cloned().collect())
+        })
+        .collect()
+}
+
+/// Says each of the networks' records `networks` heard when `heard`
+/// says the latest of the names it is heard by (`by`) was, as a making
+/// of the same would: one heard then already is left the very record
+/// it was.
+pub(super) fn heard_again(
+    networks: &mut BTreeMap<String, daemon::Record>,
+    by: &[(String, Vec<String>)],
+    heard: &HashMap<String, i64>,
+) {
+    for (key, names) in by {
+        let latest = names.iter().filter_map(|name| heard.get(name)).max();
+        if let Some(record) = networks.get_mut(key) {
+            heard_at(record, latest.copied().unwrap_or_default());
+        }
+    }
+}
+
+/// Says `record` heard at `heard`, where it says another time: the
+/// record a making would give of the same fields heard then, since a
+/// record's bytes are its fields in order and its numbers are read
+/// back as they were written.
+pub(super) fn heard_at(record: &mut daemon::Record, heard: i64) {
+    if record.heard() == heard {
+        return;
+    }
+    let mut said = record.value();
+    if let Some(fields) = said.as_object_mut() {
+        fields.insert("heard".to_owned(), heard.into());
+        *record = daemon::Record::from(said);
+    }
+}
+
 /// Each of `networks` as its record, by key, heard when the latest of
 /// its cells was by `heard`, or its team where its cells say nothing.
 fn of_networks(
@@ -123,33 +170,7 @@ pub(super) struct Made {
 /// made as `mycelium networks` makes it (`Mycelium::of_records`), with
 /// the tree and files networks formed told how many cells hold each now.
 pub(super) fn made(held: &Holding<'_>, standing: &Standing<'_>) -> Made {
-    let mut heard: HashMap<String, i64> = HashMap::new();
-    let mut hear = |name: String, at: Option<i64>| {
-        if let Some(at) = at {
-            let latest = heard.entry(name).or_insert(at);
-            *latest = (*latest).max(at);
-        }
-    };
-    for team in held.teams.values() {
-        let name = format!("orchestration.{}", swarm::address(team).to_lowercase());
-        hear(name, team["heard"].as_i64());
-    }
-    for machine in held.machines.values() {
-        let name = machine["name"].as_str().unwrap_or_default().to_owned();
-        hear(name, machine["heard"].as_i64());
-    }
-    for receptor in held.receptors.values() {
-        let source = receptor["source"].as_str().and_then(Source::of);
-        if let (Some(source), Some(machine)) = (source, receptor["machine"].as_str()) {
-            hear(
-                format!("{}@{machine}", source.name()),
-                receptor["heard"].as_i64(),
-            );
-        }
-    }
-    for session in held.sessions {
-        hear(session.address.clone(), Some(millis_at(&session.at)));
-    }
+    let heard = heard_of(held.teams, held.machines, held.receptors, held.sessions);
     let teams: Vec<Value> = held.teams.values().cloned().collect();
     let machines: Vec<Value> = held.machines.values().cloned().collect();
     let receptors: Vec<Value> = held.receptors.values().cloned().collect();
@@ -178,6 +199,47 @@ pub(super) fn made(held: &Holding<'_>, standing: &Standing<'_>) -> Made {
     }
 }
 
+/// When each cell and each orchestration's team was last heard, in
+/// milliseconds since the epoch, by name, as the `teams`', the
+/// `machines`' and the `receptors`' records and the `sessions` say: all
+/// a record's time is read of, so what is heard again is stamped by
+/// the same reading a making is.
+pub(super) fn heard_of(
+    teams: &BTreeMap<String, Value>,
+    machines: &BTreeMap<String, Value>,
+    receptors: &BTreeMap<String, Value>,
+    sessions: &[Session],
+) -> HashMap<String, i64> {
+    let mut heard: HashMap<String, i64> = HashMap::new();
+    let mut hear = |name: String, at: Option<i64>| {
+        if let Some(at) = at {
+            let latest = heard.entry(name).or_insert(at);
+            *latest = (*latest).max(at);
+        }
+    };
+    for team in teams.values() {
+        let name = format!("orchestration.{}", swarm::address(team).to_lowercase());
+        hear(name, team["heard"].as_i64());
+    }
+    for machine in machines.values() {
+        let name = machine["name"].as_str().unwrap_or_default().to_owned();
+        hear(name, machine["heard"].as_i64());
+    }
+    for receptor in receptors.values() {
+        let source = receptor["source"].as_str().and_then(Source::of);
+        if let (Some(source), Some(machine)) = (source, receptor["machine"].as_str()) {
+            hear(
+                format!("{}@{machine}", source.name()),
+                receptor["heard"].as_i64(),
+            );
+        }
+    }
+    for session in sessions {
+        hear(session.address.clone(), Some(millis_at(&session.at)));
+    }
+    heard
+}
+
 /// The record of `kind` keyed `name`, heard at `heard`, holding `made`'s
 /// fields as the networks view says them, as its bytes. Its own `kind` is
 /// the interface's, so is said once, not kept again under `source` as
@@ -202,30 +264,128 @@ pub(super) fn record(
 /// records say. Made from the fields themselves rather than the record
 /// whole, which at thousands of cells took most of the build.
 pub(super) fn lean(session: &Session, machine: &str, standing: Option<&str>) -> Value {
+    let Read {
+        id,
+        address,
+        machine: on,
+        title,
+        working_on,
+        groups,
+        state,
+        step,
+        quest,
+        started_by,
+        made_by,
+        orchestrated_by,
+        wants,
+        doing,
+        presence: Presence(presence),
+    } = Read::of(session);
     let mut fields = Map::new();
     let mut put = |key: &str, value: Value| {
         if !value.is_null() {
             fields.insert(key.to_owned(), value);
         }
     };
-    put("id", session.id.as_str().into());
-    put("address", session.address.as_str().into());
-    put("machine", session.machine.as_str().into());
-    put("title", session.title.as_deref().into());
-    put("working_on", session.working_on.as_deref().into());
-    put("groups", json_of(&session.groups));
-    put("state", json_of(&session.state));
-    put("step", session.step.as_deref().into());
-    put("quest", session.quest.as_deref().into());
-    put("started_by", session.started_by.as_deref().into());
-    put("made_by", json_of(&session.made_by));
-    put("orchestrated_by", session.orchestrated_by.as_deref().into());
-    put("wants", json_of(&session.wants));
-    put("doing", json_of(&session.doing));
-    put("presence", networks::kept_presence(&session.presence));
+    put("id", id.into());
+    put("address", address.into());
+    put("machine", on.into());
+    put("title", title.into());
+    put("working_on", working_on.into());
+    put("groups", json_of(&groups));
+    put("state", json_of(state));
+    put("step", step.into());
+    put("quest", quest.into());
+    put("started_by", started_by.into());
+    put("made_by", json_of(made_by));
+    put("orchestrated_by", orchestrated_by.into());
+    put("wants", json_of(wants));
+    put("doing", json_of(doing));
+    put("presence", networks::kept_presence(presence));
     put("standing", standing.into());
-    put("here", (session.machine == machine).into());
+    put("here", (on == machine).into());
     Value::Object(fields)
+}
+
+/// Whether the networks read the same of `one` as of `other`: every
+/// field [`lean`] gives them of a session. When it was heard and what
+/// else its presence says are not among them, so a presence written
+/// again that says the same to the networks is the same here.
+pub(super) fn reads_the_same(one: &Session, other: &Session) -> bool {
+    Read::of(one) == Read::of(other)
+}
+
+/// What the networks read of a session, but for how it stands and
+/// whether it runs here, which the node judges. [`lean`] makes its
+/// record of every field here and [`reads_the_same`] compares every
+/// one, so neither reads a field the other doesn't.
+#[derive(PartialEq)]
+struct Read<'a> {
+    /// Its id.
+    id: &'a str,
+    /// Its address.
+    address: &'a str,
+    /// The machine it runs on.
+    machine: &'a str,
+    /// Its window's title.
+    title: Option<&'a str>,
+    /// The line it tells its peers about its work.
+    working_on: Option<&'a str>,
+    /// The groups it hears.
+    groups: &'a [Group],
+    /// How it stands by its presence.
+    state: &'a State,
+    /// What it is doing now.
+    step: Option<&'a str>,
+    /// The quest it works on.
+    quest: Option<&'a str>,
+    /// The cell booked as starting it.
+    started_by: Option<&'a str>,
+    /// Who its start's asker said asked for its cell.
+    made_by: &'a Option<Box<Maker>>,
+    /// The orchestrator it answers to.
+    orchestrated_by: Option<&'a str>,
+    /// What it waits on its person for.
+    wants: &'a Option<Want>,
+    /// What its plan does next.
+    doing: &'a Option<Doing>,
+    /// Its presence, as the networks read it.
+    presence: Presence<'a>,
+}
+
+impl<'a> Read<'a> {
+    /// What the networks read of `session`.
+    fn of(session: &'a Session) -> Self {
+        Self {
+            id: &session.id,
+            address: &session.address,
+            machine: &session.machine,
+            title: session.title.as_deref(),
+            working_on: session.working_on.as_deref(),
+            groups: &session.groups,
+            state: &session.state,
+            step: session.step.as_deref(),
+            quest: session.quest.as_deref(),
+            started_by: session.started_by.as_deref(),
+            made_by: &session.made_by,
+            orchestrated_by: session.orchestrated_by.as_deref(),
+            wants: &session.wants,
+            doing: &session.doing,
+            presence: Presence(&session.presence),
+        }
+    }
+}
+
+/// A session's presence, the same as another where the networks read
+/// the same of both ([`networks::kept_presence`]).
+struct Presence<'a>(&'a std::sync::Arc<Value>);
+
+impl PartialEq for Presence<'_> {
+    fn eq(&self, other: &Self) -> bool {
+        // The very presence says the same, with none of it read.
+        std::sync::Arc::ptr_eq(self.0, other.0)
+            || networks::kept_presence(self.0) == networks::kept_presence(other.0)
+    }
 }
 
 #[cfg(test)]
