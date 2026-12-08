@@ -102,6 +102,48 @@ async fn an_end_answered_as_another_hold_is_noted_of_neither() {
     );
 }
 
+// Our council 000131, 8 December 2026: both cases of an answer of
+// another hold had the machine name another machine too, so nothing
+// stood the plainest wrong answer, a machine answering in its own
+// name of another of its own holds, where noting the hold it named
+// is most tempting: it did say it ended that one.
+#[tokio::test]
+async fn an_end_answered_as_another_of_its_machines_own_holds_is_noted_of_neither() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "a1", &json!({}));
+    booked(dir.path(), "tern", "b1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0a01", "LANE01"), ("tern", "a1"), 0);
+    lane_on(&store, ("0b01", "LANE02"), ("tern", "b1"), 0);
+    let mut skiff = started(dir.path(), &store);
+    asked_by_the_person(dir.path(), &mut skiff);
+    let _ends = skiff.asks.ending_another_as("tern", "a1", ("tern", "b1"));
+
+    let ended = skiff.end("a1", None).await;
+    assert!(
+        matches!(ended, Ok(Response::Ended { .. })),
+        "tern takes the end the person asks: {ended:?}"
+    );
+    let logged = crate::lines::said();
+    let both = "tern answered the end of a1 this node asked of it as an end of b1 on tern";
+    assert!(
+        logged.iter().any(|line| line.contains(both)),
+        "the log says both holds: {logged:?}"
+    );
+
+    store.remove_presence("0a01", "tern").expect("let go");
+    store.remove_presence("0b01", "tern").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 12);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "one finding: {told:?}");
+    assert!(
+        told[0].contains("held a1,") && told[0].contains("held b1,"),
+        "the hold asked and the one tern named are both told: {told:?}"
+    );
+}
+
 /// Whether skiff's file of relayed ends in `dir` keeps any going as
 /// a move on.
 fn keeps_a_move_on(dir: &Path) -> bool {
@@ -166,6 +208,33 @@ async fn a_stub_or_an_older_word_elsewhere_is_no_move_on() {
             .all(|lane| told[0].contains(lane)),
         "each is told as lost on tern once it stands nowhere: {told:?}"
     );
+}
+
+// Our council 000131, 8 December 2026: the case above stands a stub
+// no link keeps. A link keeps a stub with no time, so the node reads
+// it as no session at all: it is no move on, and it holds no telling
+// back either, though the words of 8 December said it did. The lane
+// is told ten minutes after its machine said it went, its stub
+// standing or not.
+#[tokio::test]
+async fn a_stub_as_a_link_keeps_it_holds_no_telling_back() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "s1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0s01", "LANE01"), ("tern", "s1"), 30);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0s01", "tern").expect("let go");
+    let stub = json!({"session": "0s01", "addresses": ["LANE01"], "groups": [],
+                      "state": "idle", "relayedFrom": "tern"});
+    store.start_elsewhere("0s01", "kestrel", stub);
+    looks_in(&skiff, 1);
+    assert_eq!(told_lost(&store).len(), 0, "its going has not settled");
+    looks_in(&skiff, 12);
+    assert!(!keeps_a_move_on(dir.path()), "a stub is no move on");
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "told with its stub standing: {told:?}");
+    assert!(told[0].contains("on tern, held s1,"), "of tern: {told:?}");
 }
 
 // A hand mutant of 8 December 2026 lived: nothing held that a lane
@@ -304,4 +373,39 @@ async fn a_lane_that_landed_here_went_on_whatever_its_word_says_relayed_it() {
     looks_in(&skiff, 14);
     let told = told_lost(&store);
     assert_eq!(told.len(), 0, "where it left is no loss: {told:?}");
+}
+
+// The same council: a move on is told from a word written before by
+// the two times alone, each its own machine's clock. Where the word
+// a lane lands with reads no later than the one it went with, a
+// clock behind by more than the move took, it is no move on: held
+// back while it stands, and once it ends here its starter is told
+// it was lost where it left. That is the cost of asking a later
+// time at all, said here so a change to it is seen.
+#[tokio::test]
+async fn a_landing_word_no_later_than_the_going_is_no_move_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "c1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0c01", "LANE01"), ("tern", "c1"), 0);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0c01", "tern").expect("let go");
+    let behind = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(5);
+    let here = json!({"session": "0c01", "addresses": ["LANE01"], "groups": [],
+                      "state": "idle", "owner": {"pid": std::process::id()},
+                      "at": behind.to_string()});
+    store.start_here("0c01", here, true);
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 13);
+    assert!(!keeps_a_move_on(dir.path()), "it reads as no move on");
+    assert_eq!(told_lost(&store).len(), 0, "held back as it stands here");
+
+    store.remove_own_presence("0c01").expect("it ends here");
+    looks_in(&skiff, 14);
+    looks_in(&skiff, 26);
+    looks_in(&skiff, 27);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "told once: {told:?}");
+    assert!(told[0].contains("on tern, held c1,"), "of tern: {told:?}");
 }
