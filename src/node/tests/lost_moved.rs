@@ -676,6 +676,9 @@ async fn a_word_known_gone_before_the_going_is_no_move_on_though_it_reads_later(
     store.remove_presence("0p01", "tern").expect("let go");
     lane_saying(&store, ("0p01", "LANE01"), ("heron", "p0"), 0, &parked);
     looks_in(&skiff, 2);
+    // Past the ten minutes a going settles in, so only the word
+    // that stands holds the telling back.
+    looks_in(&skiff, 13);
     assert!(
         !keeps_a_move_on(dir.path()),
         "a word from before the going is no move on"
@@ -683,9 +686,9 @@ async fn a_word_known_gone_before_the_going_is_no_move_on_though_it_reads_later(
     assert_eq!(told_lost(&store).len(), 0, "held back as it stands");
 
     store.remove_presence("0p01", "heron").expect("let go");
-    looks_in(&skiff, 3);
-    looks_in(&skiff, 15);
-    looks_in(&skiff, 16);
+    looks_in(&skiff, 14);
+    looks_in(&skiff, 26);
+    looks_in(&skiff, 27);
     let told = told_lost(&store);
     assert_eq!(told.len(), 1, "its loss on tern is told once: {told:?}");
     assert!(told[0].contains("on tern, held p1,"), "of tern: {told:?}");

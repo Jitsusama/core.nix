@@ -26,6 +26,15 @@ fn carried(dir: &Path, first: (&str, &str)) -> (Shared<Memory>, Memory, jiff::Ti
     (started(dir, &store), store, from)
 }
 
+/// Whether skiff's file of relayed ends in `dir` keeps a going from
+/// `machine` as a move on.
+fn moved_on_from(dir: &Path, machine: &str) -> bool {
+    let kept = fs::read_to_string(dir.join("lost-asked-work.jsonl")).expect("its file");
+    let from = format!("\"machine\":\"{machine}\"");
+    kept.lines()
+        .any(|line| line.contains("\"session\"") && line.contains(&from))
+}
+
 // Our council 000146, 8 December 2026: the look a going was known at
 // was this machine's clock as it looked. Set back between two looks,
 // it put a later going before an earlier one, so a lane truly
@@ -111,4 +120,71 @@ async fn the_order_of_goings_holds_through_a_look_that_cannot_read_the_carries()
     let told = told_lost(&store);
     assert_eq!(told.len(), 1, "its loss on tern is told once: {told:?}");
     assert!(told[0].contains("on tern, held t1,"), "of tern: {told:?}");
+}
+
+// The same council: nothing held the half of the order that keeps a
+// true carry from reading as a word from before. A lane that left
+// heron, stood on tern and is back on heron under a fresh word went
+// on from tern, though this node knew heron's first going before
+// tern's: the fresh word is later than that going.
+#[tokio::test]
+async fn a_lane_back_where_it_first_left_under_a_fresh_word_went_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, from) = carried(dir.path(), ("heron", "h0"));
+    store.remove_presence("0c01", "heron").expect("let go");
+    stands(&store, ("tern", "t1"), from, 1);
+    looks_in(&skiff, 1);
+    store.remove_presence("0c01", "tern").expect("let go");
+    looks_in(&skiff, 2);
+    assert!(!moved_on_from(dir.path(), "tern"), "not seen yet");
+    stands(&store, ("heron", "h2"), from, 3);
+    looks_in(&skiff, 3);
+    assert!(
+        moved_on_from(dir.path(), "tern"),
+        "a word later than heron's own going is no word from before"
+    );
+    looks_in(&skiff, 14);
+    looks_in(&skiff, 15);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 0, "it went on from tern: {told:?}");
+}
+
+// And the same lane where its fresh word on heron has gone again
+// before a look saw it stand: heron's going is said under another
+// time, so it is known from that look, after tern's, and tern's
+// going was carried on.
+#[tokio::test]
+async fn a_going_said_again_under_another_time_is_known_from_that_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, from) = carried(dir.path(), ("heron", "h0"));
+    store.remove_presence("0c01", "heron").expect("let go");
+    stands(&store, ("tern", "t1"), from, 1);
+    looks_in(&skiff, 1);
+    store.remove_presence("0c01", "tern").expect("let go");
+    looks_in(&skiff, 2);
+    stands(&store, ("heron", "h2"), from, 3);
+    store.remove_presence("0c01", "heron").expect("let go");
+    looks_in(&skiff, 3);
+    looks_in(&skiff, 14);
+    looks_in(&skiff, 15);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 0, "it went on from tern: {told:?}");
+}
+
+// And a plain carry with a look between its two goings: the later
+// going is known at a later look, and only an earlier look makes a
+// word one from before.
+#[tokio::test]
+async fn a_carry_with_a_look_between_its_goings_is_no_loss_where_it_left() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, from) = carried(dir.path(), ("tern", "t1"));
+    store.remove_presence("0c01", "tern").expect("let go");
+    looks_in(&skiff, 1);
+    stands(&store, ("heron", "h1"), from, 1);
+    store.remove_presence("0c01", "heron").expect("let go");
+    looks_in(&skiff, 2);
+    looks_in(&skiff, 14);
+    looks_in(&skiff, 15);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 0, "it went on from tern: {told:?}");
 }
