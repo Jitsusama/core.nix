@@ -25,7 +25,8 @@
 //! would send to Joel's own Slack, which nothing sends yet either.
 //!
 //! Long because the cases of a notice tried again drive its private look
-//! with a clock of their own, so they live beside it.
+//! with a clock of their own, so they live beside it, as does the case of
+//! the look at what a stop paused, private too and driven the same way.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -198,7 +199,7 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
     loop {
         if let Some(plan) = pause.as_ref() {
             let mut runs = pause::System { limit: STEP };
-            let mut journal = |line: &str| eprintln!("{line}");
+            let mut journal = |line| eprintln!("{line}");
             hold_paused(
                 plan,
                 &state,
@@ -240,13 +241,14 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
     }
 }
 
-/// While a stop on everything stands, freezes agents' work started since
-/// and refuses agents' starts found open; once it's resumed, undoes what
-/// it paused, at `at` in milliseconds, asking `runs` for each thing done
-/// on the machine. Each is told to `tell`, which the daemon gives its
-/// journal, a failure that lasts as `tending` rations it, a tend that
-/// fails whole among them. It builds neither, so a case drives a look
-/// with a machine and a journal of its own.
+/// One look at `at`, in milliseconds: while a stop on everything
+/// stands, freezes agents' work started since and refuses agents' starts
+/// found open; once it's resumed, undoes what it paused. It asks `runs`
+/// for each thing done on the machine and tells `tell` each line, a
+/// failure that lasts as `tending` rations it, a tend that fails whole
+/// among them. The daemon gives it the time, the machine's programs and
+/// its journal; it reads no clock and builds no runner or journal, so a
+/// case drives a look with each of its own.
 fn hold_paused(
     plan: &pause::Plan,
     state: &Path,
@@ -254,10 +256,10 @@ fn hold_paused(
     at: u64,
     tending: &mut pause::Tending,
     runs: &mut dyn Runs,
-    tell: &mut dyn FnMut(&str),
+    tell: &mut dyn FnMut(String),
 ) {
     for line in tending.tend(plan, state, host, at, runs) {
-        tell(&line);
+        tell(line);
     }
 }
 
@@ -738,22 +740,23 @@ mod tests {
     }
 
     /// A machine that answers each thing asked with nothing said, and
-    /// keeps the program each was asked of.
+    /// keeps each: the program and what it was given.
     #[derive(Default)]
-    struct Asked(Vec<PathBuf>);
+    struct Asked(Vec<(PathBuf, Vec<String>)>);
 
     impl Runs for Asked {
-        fn run(&mut self, program: &Path, _: &[String]) -> Result<String, String> {
-            self.0.push(program.to_owned());
+        fn run(&mut self, program: &Path, given: &[String]) -> Result<String, String> {
+            self.0.push((program.to_owned(), given.to_vec()));
             Ok(String::new())
         }
     }
 
     /// A plan that names systemd alone: no mycelium, timer, machine or
-    /// realm.
+    /// realm. Its systemctl is at a path no machine has, so a case that
+    /// got past its stand-in would ask nothing real.
     fn names_systemd_alone() -> pause::Plan {
         pause::Plan {
-            systemctl: PathBuf::from("systemctl"),
+            systemctl: PathBuf::from("/no/such/systemctl"),
             mycelium: None,
             timers: Vec::new(),
             machines: Vec::new(),
@@ -763,59 +766,67 @@ mod tests {
     }
 
     #[test]
-    fn a_look_asks_the_machine_it_is_given_and_tells_its_lines_where_it_is_told_to() {
+    fn a_look_takes_the_time_the_tending_the_machine_and_the_journal_it_is_given() {
+        const HOUR: u64 = 3_600_000;
         let root = std::env::temp_dir().join(format!("pineapple-look-{}", std::process::id()));
         let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("a state folder");
         let plan = names_systemd_alone();
-        let looked = |state: &Path, machine: &mut Asked| {
+        let (mut tending, mut machine) = (pause::Tending::default(), Asked::default());
+        let mut looked = |at: u64| {
             let mut told = Vec::new();
-            hold_paused(
-                &plan,
-                state,
-                "here",
-                8,
-                &mut pause::Tending::default(),
-                machine,
-                &mut |line| told.push(line.to_owned()),
-            );
+            let tell = &mut |line| told.push(line);
+            hold_paused(&plan, &root, "here", at, &mut tending, &mut machine, tell);
             told
         };
-        let stood = root.join("stood");
-        let mut machine = Asked::default();
+        let failed = |told: Vec<String>| {
+            told.len() == 1 && told[0].starts_with("<4>couldn't tend what a stop paused: ")
+        };
+        fs::write(root.join("paused"), "").expect("a file where the pause folder goes");
+        assert!(
+            failed(looked(8)) && looked(9).is_empty() && failed(looked(8 + HOUR)),
+            "a look that fails whole tells why where it is told to, and the tending it was \
+             given holds that back until the time it was given is an hour on"
+        );
+        fs::remove_file(root.join("paused")).expect("the file in the way goes");
+        fs::create_dir_all(root.join("paused")).expect("the pause folder");
+        let lock = fs::File::create(root.join("paused/.lock")).expect("its lock");
+        lock.lock().expect("held, as by a stop that hangs");
+        let passed: Vec<String> = (1..=11)
+            .flat_map(|half| looked(8 + HOUR + half * 30_000))
+            .collect();
+        assert!(
+            passed.len() == 1 && passed[0].starts_with("<4>what a stop paused has gone unlooked"),
+            "looks passed over are told once five minutes of the time given have gone: \
+             {passed:?}"
+        );
+        drop(lock);
+        let at = 8 + HOUR + 360_000;
         let made = pause_all(
-            &stood,
+            &root,
             &json!({"scope": "all"}),
             Some(&plan),
             "here",
-            7,
-            &mut machine,
+            at,
+            &mut Idle,
         );
         assert!(made["error"].is_null(), "a stop is made: {made}");
-        let before = machine.0.len();
-        let told = looked(&stood, &mut machine);
-        let asked = &machine.0[before..];
-        assert!(
-            !asked.is_empty() && asked.iter().all(|program| program == &plan.systemctl),
-            "a look while a stop stands asks systemd of the machine it was given: {asked:?}"
-        );
         assert_eq!(
-            told,
-            Vec::<String>::new(),
-            "a look that held nothing new says nothing"
+            looked(at),
+            [
+                "what a stop paused is no longer passed over",
+                "what a stop paused is tended again"
+            ],
+            "a look tells each of its lines, in the order they were answered"
         );
-        let unopened = root.join("unopened");
-        fs::create_dir_all(&unopened).expect("a state folder");
-        fs::write(unopened.join("paused"), "").expect("a file where the pause folder goes");
-        let mut machine = Asked::default();
-        let told = looked(&unopened, &mut machine);
+        let listed = |(program, given): &(PathBuf, Vec<String>)| {
+            program == &plan.systemctl && given.iter().any(|word| word == "list-units")
+        };
         assert!(
-            told.len() == 1 && told[0].starts_with("<4>couldn't tend what a stop paused: "),
-            "a look that fails whole tells why where it is told to: {told:?}"
-        );
-        assert_eq!(
-            machine.0,
-            Vec::<PathBuf>::new(),
-            "and asks the machine nothing"
+            machine.0.len() == 1 && listed(&machine.0[0]),
+            "of those looks only the one while a stop stands asks anything, and it asks \
+             the machine it was given what runs: {:?}",
+            machine.0
         );
         let _ = fs::remove_dir_all(&root);
     }
