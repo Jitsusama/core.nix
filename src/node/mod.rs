@@ -3301,8 +3301,23 @@ async fn linking(
             ),
         }
         let (now, next) = redial_waits(wait, started.elapsed(), up, ever_up);
-        tokio::time::sleep(now).await;
-        wait = next;
+        wait = redial_waited(&refusals.moved, now, next).await;
+    }
+}
+
+/// Waits `now` before a link dials again, or until this machine's
+/// addresses move to where it has one to send from, and answers the
+/// wait after that one: `next`, or after a move the first again. A
+/// dial that failed over the network this machine was on says nothing
+/// of the one it is on now, so it is tried the moment there is one,
+/// and its waits start over. A way whose dial starts a provider's
+/// program still takes its turn ([`taking_a_turn`]), so a move
+/// starts no more of those at once than that lets.
+async fn redial_waited(moved: &link::moved::Moved, now: Duration, next: Duration) -> Duration {
+    let mut counted = moved.moves();
+    tokio::select! {
+        () = tokio::time::sleep(now) => next,
+        _ = counted.changed() => REDIAL_FIRST,
     }
 }
 
@@ -3432,7 +3447,8 @@ fn beside(
         && (machines.iter()).any(|machine| machine.name == room && works(machine))
 }
 
-/// How long a link waits before it dials again, and the wait after that,
+/// How long a link waits before it dials again where this machine's
+/// addresses stand ([`redial_waited`]), and the wait after that,
 /// from `wait`, this one's, whether the last link came `up`, having
 /// `stood` this long, and whether any link to the machine came up
 /// `ever` since this node started. A link that stood a while starts the

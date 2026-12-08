@@ -9974,7 +9974,11 @@ minutes while its machine has never come up since the node started,
 by closing or saying nothing before its hello, however long its dial
 took to say so. One that came up once keeps to a minute, so a laptop
 asleep or cut off links again within a minute of its waking, and one
-that comes up and stands over a minute starts the waits over. The
+that comes up and stands over a minute starts the waits over. A wait
+also ends, and the waits start over, the moment the node sees its own
+machine move to an address it can send from, since a dial that failed
+over the network it left says nothing of the one it is on now; a move
+to no address ends none. The
 node's error output says which program's start waited and whether the
 link came back, and when `"PlaceToStart"` answered a machine its
 placement kept as missed. A machine out of reach longer is judged at
