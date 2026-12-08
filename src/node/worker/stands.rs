@@ -226,7 +226,7 @@ pub(super) fn unmark(wake: Option<&str>, session: &str) {
 /// as it connects, each said at a pace of its own, so a minute of one
 /// hides none of the other.
 #[derive(Clone, Copy)]
-enum Paced {
+pub(super) enum Paced {
     /// A presence stands as its connection closes.
     Stood,
     /// One that stood is let go as another session presents in its
@@ -234,6 +234,8 @@ enum Paced {
     Presented,
     /// One kept for a parked hold couldn't be said as this node's own.
     Refused,
+    /// A finding of one that stood is held back by its hold's pace.
+    HeldBack,
 }
 
 impl Paced {
@@ -243,6 +245,7 @@ impl Paced {
             Self::Stood => &mut held.stood_said,
             Self::Presented => &mut held.presented_said,
             Self::Refused => &mut held.refused_said,
+            Self::HeldBack => &mut held.told.said,
         }
     }
 
@@ -255,6 +258,9 @@ impl Paced {
                  session presented in their hold"
             }
             Self::Refused => "of the presences this node kept for parked holds weren't taken up",
+            Self::HeldBack => {
+                "of the findings of seats not said again were held back by their holds' pace"
+            }
         }
     }
 }
@@ -265,7 +271,7 @@ impl Holdings {
     /// their count and `last`, which names the last of them, once
     /// that minute is over, as a watch that left is said
     /// ([`super::watch::Left`]).
-    fn say_paced(&self, kind: Paced, last: &str, line: &str) {
+    pub(super) fn say_paced(&self, kind: Paced, last: &str, line: &str) {
         let now = tokio::time::Instant::now();
         let leaving = kind.pace(&mut self.lock()).says(now, last);
         let many = kind.many();
@@ -293,9 +299,11 @@ impl Holdings {
     /// node started again takes up what the one before kept; past
     /// them nothing is read where none stands, and a held folder
     /// that can't be read ends nothing, since every hold would read
-    /// as gone.
+    /// as gone. And tells what a pace held back of a seat not said
+    /// again ([`Self::tell_held_back`]), whether or not any stands.
     pub(in crate::node) fn let_go_ended<S: Store>(&self, shared: &Shared<S>) {
         self.take_up_kept(shared, None);
+        self.tell_held_back(shared);
         let standing: Vec<(u64, i32, Option<String>)> = (self.lock().connections.iter())
             .filter(|(_, connection)| connection.stands)
             .map(|(id, connection)| (*id, connection.pid, connection.wake.clone()))
