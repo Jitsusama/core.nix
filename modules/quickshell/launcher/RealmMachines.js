@@ -159,8 +159,14 @@ function ordered(records) {
         }
         return reached(record) ? 1 : 2;
     };
-    return Order.sorted(Object.values(latest),
-        Order.live({ stands: rank, name: record => record.name }));
+    // How each stands and its name's pieces are worked out once, not at
+    // every comparing: breaking both names apart each time was nearly all
+    // of ordering 50 machines, 2.3 ms on a cloud machine at every waking
+    // (2026-12-08).
+    const ranked = Object.values(latest).map(record => ({ record, stands: rank(record),
+        pieces: Order.pieces(record.name) }));
+    return Order.sorted(ranked, Order.live({ stands: one => one.stands,
+        pieces: one => one.pieces })).map(one => one.record);
 }
 
 // The key of the machine `name`'s row, which Machines gives its rows and
@@ -356,18 +362,23 @@ function drawer(record, place) {
     };
 }
 
-// A machine's drawer, worked out as it's first asked for and kept from
-// then. A row is made again at every change its node tells, when it was
-// measured among them, so each machine's drawer was worked out again as
-// the launcher woke Machines, for drawers nobody opened: two thirds of
-// what its rows cost, 6.4 of 9.7 ms for 50 machines on a cloud machine,
-// and Machines held 14 to 26 ms of each of Joel's openings' waking
-// (2026-12-08).
-function drawerLater(record, place) {
+// A machine's drawer, worked out as it's asked for, from the record and
+// place `read` gives then, `{ record, place }`, and kept while it gives
+// the very ones. A node tells a change at each measuring, so worked out
+// as its row was made, each machine's drawer was worked out again as the
+// launcher woke Machines, for drawers nobody opened: two thirds of what
+// its rows cost, 6.4 of 9.7 ms for 50 machines on a cloud machine, and
+// Machines held 14 to 26 ms of each of Joel's openings' waking
+// (2026-12-08). Read as it's asked, it says the machine as it's measured
+// now though its row stands from before.
+function drawerLater(read) {
+    let from = null;
     let drawn = null;
     return () => {
-        if (drawn === null) {
-            drawn = drawer(record, place);
+        const now = read();
+        if (from === null || from.record !== now.record || from.place !== now.place) {
+            from = now;
+            drawn = drawer(now.record, now.place);
         }
         return drawn;
     };

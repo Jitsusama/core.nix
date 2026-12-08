@@ -153,7 +153,8 @@ QtObject {
                 measuredRead += 1;
                 return byName("skiff").measured_at;
             } });
-        const later = Machines.drawerLater(counting, one);
+        let listedAs = { record: counting, place: one };
+        const later = Machines.drawerLater(() => listedAs);
         const unasked = measuredRead;
         const firstDrawn = later();
         const askedOnce = measuredRead;
@@ -162,6 +163,13 @@ QtObject {
             unasked === 0 && askedOnce > 0 && measuredRead === askedOnce && again === firstDrawn
             && JSON.stringify(firstDrawn) === JSON.stringify(Machines.drawer(byName("skiff"), one)),
             JSON.stringify([unasked, askedOnce, measuredRead, again === firstDrawn]));
+        // Its machine listed anew, the drawer asked again is worked out
+        // from the record as it is then, and kept from there.
+        listedAs = { record: byName("lantern"), place: one };
+        const relisted = later();
+        expect("its machine's record another, the drawer is worked out again, once",
+            relisted !== firstDrawn && relisted.title === "lantern" && later() === relisted
+            && measuredRead === askedOnce, JSON.stringify([relisted.title, measuredRead]));
 
         const hereDrawn = Machines.drawer(byName("anchor"), one);
         const hereFacts = hereDrawn.facts.map(fact => `${fact.label}: ${fact.value}`);
