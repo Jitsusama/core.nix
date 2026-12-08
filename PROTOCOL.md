@@ -2151,8 +2151,9 @@ The lines are:
    A link it may not ask so, or whose end knows no `Stood`, or
    that is not yet up, stands as it did, as does one the other
    machine dialled; one asked and not judged says so in its node's
-   log, as `the link to M is not judged at this move of this
-   machine's own addresses, and ends only as any link does: WHY`.
+   log, once until it is judged again, as `the link to M is not
+   judged at this move of this machine's own addresses, and ends
+   only as any link does: WHY`.
 8. `{"Start": {"ask", "start"}}`: start a session held on the other
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",
