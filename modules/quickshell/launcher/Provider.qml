@@ -216,6 +216,11 @@ Scope {
     // a key's search is when `fresh`, come so soon after the key that it
     // was hardly seen, else in place.
     signal foundMore(bool fresh)
+    // An ask it made of its daemon is let go unanswered, so no foundMore will say that answer
+    // came: a key the launcher listed without it is no longer late for it (Launcher.qml's
+    // askLetGo). Emoji says it where a key typed in a group goes back to letters already
+    // answered.
+    signal askLetGo
     // Whether what its place lists while its answer is asked only stands
     // for that answer, as the emoji of Emoji's last one do
     // (EmojiSearch.js's whileAsked). An answer come late then takes their
