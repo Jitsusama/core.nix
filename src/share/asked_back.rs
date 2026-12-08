@@ -174,13 +174,23 @@ fn since_epoch(at: SystemTime) -> u64 {
     at.duration_since(UNIX_EPOCH).map_or(0, millis)
 }
 
+/// `error` as one of its kind that also says which file or folder
+/// it is of and what couldn't be `done` with it, so a refusal or a
+/// log line that carries it names what to mend.
+fn of(at: &Path, done: &str, error: &io::Error) -> io::Error {
+    let why = format!("{} can't be {done}: {error}", at.display());
+    io::Error::new(error.kind(), why)
+}
+
 /// What `file` keeps: nothing where there is no file.
 fn read(file: &Path) -> io::Result<Kept> {
     match fs::read(file) {
-        Ok(kept) => serde_json::from_slice(&kept)
-            .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error)),
+        Ok(kept) => serde_json::from_slice(&kept).map_err(|error| {
+            let error = io::Error::new(io::ErrorKind::InvalidData, error);
+            of(file, "read as what a carry asked back listed", &error)
+        }),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Kept::default()),
-        Err(error) => Err(error),
+        Err(error) => Err(of(file, "read", &error)),
     }
 }
 
@@ -188,11 +198,13 @@ fn read(file: &Path) -> io::Result<Kept> {
 fn write(file: &Path, kept: &Kept) -> io::Result<()> {
     if kept.asks.is_empty() {
         return match fs::remove_file(file) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            Err(error) if error.kind() != io::ErrorKind::NotFound => {
+                Err(of(file, "removed", &error))
+            }
             _ => Ok(()),
         };
     }
-    put_in_place(file, &serde_json::to_vec(kept)?)
+    put_in_place(file, &serde_json::to_vec(kept)?).map_err(|error| of(file, "written", &error))
 }
 
 /// Keeps in `file` a carry asked back at `now` that listed `listed`,
@@ -206,7 +218,7 @@ fn write(file: &Path, kept: &Kept) -> io::Result<()> {
 ///
 /// # Errors
 ///
-/// When the file can't be read or written.
+/// When the file can't be read or written, in words that name it.
 pub fn keep(file: &Path, listed: &BTreeSet<String>, now: SystemTime) -> io::Result<u64> {
     let _changing = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
     let now = since_epoch(now);
@@ -232,7 +244,7 @@ pub fn keep(file: &Path, listed: &BTreeSet<String>, now: SystemTime) -> io::Resu
         named: BTreeMap::new(),
     });
     if let Some(folder) = file.parent() {
-        fs::create_dir_all(folder)?;
+        fs::create_dir_all(folder).map_err(|error| of(folder, "made", &error))?;
     }
     write(file, &kept)?;
     Ok(id)
@@ -244,16 +256,21 @@ pub fn keep(file: &Path, listed: &BTreeSet<String>, now: SystemTime) -> io::Resu
 /// name as this run of the node kept it. A name an earlier run kept
 /// lets nothing: the arrival it was let for may have started, and
 /// this run's node holds nothing to join one asked again to.
-/// Never where the file can't be read.
-#[must_use]
-pub fn lets(file: &Path, (session, once): (&str, &str), now: SystemTime) -> bool {
+///
+/// # Errors
+///
+/// When the file can't be read, in words that name it: it lets
+/// nothing.
+pub fn lets(file: &Path, (session, once): (&str, &str), now: SystemTime) -> io::Result<bool> {
     let now = since_epoch(now);
-    let Ok(kept) = read(file) else {
-        return false;
-    };
+    let kept = read(file)?;
     let mut standing = kept.asks.iter().rev().filter(|ask| ask.stands(now));
     let held = standing.find_map(|ask| Some((ask.lets.get(session)?, ask.named_here(session))));
-    held.is_some_and(|(under, ours)| under.as_deref().is_none_or(|under| ours && under == once))
+    Ok(
+        held.is_some_and(|(under, ours)| {
+            under.as_deref().is_none_or(|under| ours && under == once)
+        }),
+    )
 }
 
 /// Keeps `once` as the name the arrival of `session` was let under,
@@ -267,7 +284,7 @@ pub fn lets(file: &Path, (session, once): (&str, &str), now: SystemTime) -> bool
 ///
 /// When the newest ask that stands and listed it let that arrival
 /// under another name already, or the file can't be read or
-/// written: the name isn't kept.
+/// written, in words that name it: the name isn't kept.
 pub fn let_under(file: &Path, (session, once): (&str, &str), now: SystemTime) -> io::Result<()> {
     let _changing = CHANGING.lock().unwrap_or_else(PoisonError::into_inner);
     let now = since_epoch(now);
@@ -297,6 +314,15 @@ pub fn let_under(file: &Path, (session, once): (&str, &str), now: SystemTime) ->
         write(file, &kept)?;
     }
     Ok(())
+}
+
+/// Whether the ask `ask` kept in `file` stands at `now`: kept there
+/// yet, and asked within the hour ([`Ask::stands`]), so it lets
+/// what it listed ([`lets`]). Never where the file can't be read.
+#[must_use]
+pub fn stands(file: &Path, ask: u64, now: SystemTime) -> bool {
+    let now = since_epoch(now);
+    read(file).is_ok_and(|kept| kept.asks.iter().any(|one| one.id == ask && one.stands(now)))
 }
 
 /// Takes the ask `ask` out of `file`, now its answer reached the node

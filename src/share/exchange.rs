@@ -649,13 +649,24 @@ impl Places {
     /// mark, made within the hour and no later than now, listed
     /// the session and let its arrival under no other name
     /// ([`asked_back::lets`]). Never where the names can't be a
-    /// quest's and a machine's, or what is kept can't be read.
+    /// quest's and a machine's, or what is kept under the mark
+    /// can't be read, which the log then says with the file.
     #[must_use]
     pub fn asked_back_lets(&self, from: &str, id: &str, (session, once): (&str, &str)) -> bool {
         let now = std::time::SystemTime::now();
-        self.takes_home(from, id)
-            && (self.asked_back(from, id))
-                .is_ok_and(|file| asked_back::lets(&file, (session, once), now))
+        if !self.takes_home(from, id) {
+            return false;
+        }
+        let Ok(file) = self.asked_back(from, id) else {
+            return false;
+        };
+        asked_back::lets(&file, (session, once), now).unwrap_or_else(|error| {
+            said!(
+                "carry: what a carry asked back of {from} listed of {id} lets no arrival: \
+                 {error}"
+            );
+            false
+        })
     }
 
     /// Keeps `once` as the name the arrival of `session` of quest
@@ -708,6 +719,18 @@ impl Places {
             return Ok(());
         };
         asked_back::dropped(&file, ask)
+    }
+
+    /// Whether what [`Self::keep_asked_back`] kept as `ask` stands
+    /// yet for an end of a link made again: the handover's mark
+    /// stands ([`Self::takes_home`]), and the ask is kept yet, can
+    /// be read and was asked within the hour
+    /// ([`asked_back::stands`]).
+    #[must_use]
+    pub fn asked_back_stands(&self, from: &str, id: &str, ask: u64) -> bool {
+        let now = std::time::SystemTime::now();
+        self.takes_home(from, id)
+            && (self.asked_back(from, id)).is_ok_and(|file| asked_back::stands(&file, ask, now))
     }
 
     /// Where what the carries asked back of `from` listed of quest
@@ -37244,8 +37267,7 @@ mod tests {
     /// yet for a link made again, as its node asks once the link
     /// dropped that ask.
     fn stands_back(home: &Machine, kept: u64) -> bool {
-        let _ = (home, kept);
-        true
+        home.places.asked_back_stands("tern", QUEST, kept)
     }
 
     /// Skiff, sharing [`QUEST`], with its handover marked as taken

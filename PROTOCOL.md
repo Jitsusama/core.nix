@@ -2539,7 +2539,8 @@ The lines are:
     one kept, whose start may have begun with nothing left here
     to join it to. Each name let is kept there first, with each
     ask kept that lists the session, whichever let it; an
-    arrival whose name can't be kept is refused. So a session
+    arrival whose name can't be kept is refused, in words that
+    name the file where it can't be read or written. So a session
     listed and not yet arrived can be asked by that worker for
     the rest of the hour after its link dropped, once. The
     quest's own trees are handed on under no mark as a session's
