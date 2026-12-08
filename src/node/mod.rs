@@ -24508,6 +24508,8 @@ mod tests {
     mod treeless;
     // And whom a node tells how a carry it carried on ended.
     mod told_ordered;
+    // And a session a room tells of the room it links itself.
+    mod shown_alone;
     // And which machine a node says made its own.
     mod says_its_maker;
     // And a claim kept while its session is woken.
@@ -29445,9 +29447,24 @@ esac
     async fn harbour_given(
         store: &Memory,
         socket: &Path,
+        said: (&Value, &[Value]),
+        fence: (&str, &str),
+        given: Given,
+    ) -> (
+        tokio::sync::oneshot::Sender<()>,
+        tokio::task::JoinHandle<io::Result<()>>,
+        Speaking,
+    ) {
+        harbour_dialling(store, socket, said, fence, (given, Vec::<Piped>::new())).await
+    }
+
+    /// As [`harbour_given`], its node dialling each of `dials`.
+    async fn harbour_dialling<D: Dial + Clone>(
+        store: &Memory,
+        socket: &Path,
         (quests, also): (&Value, &[Value]),
         (fence, began): (&str, &str),
-        given: Given,
+        (given, dials): (Given, Vec<D>),
     ) -> (
         tokio::sync::oneshot::Sender<()>,
         tokio::task::JoinHandle<io::Result<()>>,
@@ -29490,7 +29507,7 @@ esac
         for (at, presence) in also.iter().enumerate() {
             store.start_here(&format!("also-{at}"), presence.clone(), true);
         }
-        let (stop, running) = node_given(store, "skiff", Vec::<Piped>::new(), socket, given);
+        let (stop, running) = node_given(store, "skiff", dials, socket, given);
         let mut client = Speaking::greeted(socket).await;
         // Once the node has started, as a link carries it, since a machine
         // no link claims as the node starts is marked out of reach.

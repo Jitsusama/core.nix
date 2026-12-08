@@ -211,6 +211,12 @@ areas sharing one would hide one from a reader:
   ended. The address its orchestration was claimed by, once; the one
   its orderer goes by as the carry ends, where no other session goes
   by it; and nobody an order or a presence only names.
+- `shown_alone.rs`: a session a room tells of the room it links
+  itself. Listed on that room as its teller said it, where this node
+  links neither, holds no session of that id or address and the room
+  is in its book; kept in no store, so judged by nothing, a carry's
+  arrival among it; and off the list with its teller's word or link,
+  no end noted.
 - `says_its_maker.rs`: which machine a node says made its own. The
   one it reads for itself from the record laid as the machine was
   made, whoever works there; none where the record was kept on an
