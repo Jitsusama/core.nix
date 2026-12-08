@@ -2,7 +2,8 @@
 //! node finds by the kernel's word for the asking process and never by
 //! anything the session says: name it, so its presence says which hold
 //! it is, end it, name the program it starts with next, take that
-//! naming back, mark it parked, and read who started it.
+//! naming back, mark it parked, and read who started it and the
+//! record its holder keeps of it.
 
 use std::path::Path;
 
@@ -284,8 +285,9 @@ fn take_back(held: &Path, id: &str) -> std::io::Result<Vec<&'static str>> {
 /// this node said of the fence it started that hold in
 /// ([`reads::nodes_word`]); asked `UnnameOwn`, that naming was taken
 /// back ([`unnamed`]); asked `ParkOwn`, that hold marked parked
-/// ([`park`]). It takes the ask whole, since the connection's
-/// one reader has no line to spare for an arm each.
+/// ([`park`]); asked `HeldOwn`, that hold's record ([`held`]). It
+/// takes the ask whole, since the connection's one reader has no line
+/// to spare for an arm each.
 pub(super) fn named<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -299,6 +301,7 @@ pub(super) fn named<S: Store>(
         }
         Asked::UnnameOwn {} => unnamed(shared, client),
         Asked::ParkOwn {} => park(shared, client),
+        Asked::HeldOwn {} => held(shared, client),
         _ => Err("a hold's next program is named or taken back, and nothing else".to_owned()),
     }
 }
@@ -491,6 +494,26 @@ pub(super) fn started<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) 
     }))
 }
 
+/// What a connection that asks for its own hold's record is answered:
+/// the record its holder keeps of the hold the process `client` runs
+/// in on this machine, as `mycelium holds` lists one to an account
+/// that may read the folder of holds, while it is still the process
+/// that connected ([`asker_hold`]). A room's session may not read
+/// that folder, its node's alone, so `mycelium holds` listed it
+/// nothing, its own hold included (KP0L6A 5b10b930, 8 December 2026).
+/// It is that one record and no other hold's, whatever the ask goes
+/// on to say and whatever fence the hold runs in: what it names is
+/// its asker's own start, and which hold each session of the room
+/// runs in the sessions say already. It writes nothing, and the log
+/// says nothing of a read.
+pub(super) fn held<S: Store>(shared: &Shared<S>, client: (i32, Option<u64>)) -> Reply {
+    let id = asker_hold(&shared.held, client, &shared.processes)?;
+    let kept = crate::hold::held(&shared.held);
+    let own = kept.into_iter().find(|one| one.id == id);
+    own.map(Said::HeldOwn)
+        .ok_or_else(|| format!("{id} is held here no longer"))
+}
+
 /// Answers `writing`, a connection whose first and only ask is who
 /// started its own hold, what [`started`] says of `client`.
 pub(super) async fn tell_started<S: Store>(
@@ -499,6 +522,22 @@ pub(super) async fn tell_started<S: Store>(
     mut writing: OwnedWriteHalf,
 ) {
     let _ = write(&mut writing, &started(shared, client)).await;
+}
+
+/// Answers `writing`, a connection whose first and only ask is an
+/// end of its own hold, what [`ending`] says of `client`, and ends
+/// that hold once it was told.
+pub(super) async fn tell_ending<S: Store>(
+    shared: &Shared<S>,
+    client: (i32, Option<u64>),
+    mut writing: OwnedWriteHalf,
+) {
+    let (reply, its) = ending(&shared.held, client, &shared.processes);
+    if write(&mut writing, &reply).await.is_ok()
+        && let Some(held) = its
+    {
+        end(&shared.held, held).await;
+    }
 }
 
 /// What a connection that asks an end of its own hold is

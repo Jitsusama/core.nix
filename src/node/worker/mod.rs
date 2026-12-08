@@ -89,6 +89,8 @@ enum Asked {
     ParkOwn {},
     /// Who its book says started the asker's hold ([`own::started`]).
     StartedOwn {},
+    /// The record its holder keeps of the asker's hold ([`own::held`]).
+    HeldOwn {},
     /// A lane sprouted below the hold the asking process runs in, as the
     /// kernel names it, on a connection of its own: its words, and at most
     /// a folder within that hold's tree.
@@ -184,6 +186,8 @@ enum Said {
     Parked,
     /// Who started the hold it runs in, as this node's book says.
     StartedOwn(own::Started),
+    /// The record of the hold it runs in, as its holder keeps it.
+    HeldOwn(crate::hold::Held),
     /// The lane it sprouted started, held on `machine` as `held`.
     Sprouted { machine: String, held: String },
     /// Its seat is told to carry its work for `quest` and end, and
@@ -438,15 +442,13 @@ pub(super) async fn serve<S: Store>(
             let recent = recent.unwrap_or(watch.since.as_ref().map_or(0, |_| SINCE_AT_MOST));
             watch.keep(&shared, &holdings, recent, lines, writing).await;
         }
-        Ok(Asked::EndOwn {}) => {
-            let (reply, its) = own::ending(&shared.held, client, &shared.processes);
-            if write(&mut writing, &reply).await.is_ok()
-                && let Some(held) = its
-            {
-                own::end(&shared.held, held).await;
-            }
-        }
-        Ok(asked @ (Asked::AgainOwn(_) | Asked::UnnameOwn {} | Asked::ParkOwn {})) => {
+        Ok(Asked::EndOwn {}) => own::tell_ending(&shared, client, writing).await,
+        Ok(
+            asked @ (Asked::AgainOwn(_)
+            | Asked::UnnameOwn {}
+            | Asked::ParkOwn {}
+            | Asked::HeldOwn {}),
+        ) => {
             let _ = write(&mut writing, &own::named(&shared, client, &asked)).await;
         }
         Ok(Asked::StartedOwn {}) => own::tell_started(&shared, client, writing).await,
@@ -540,6 +542,7 @@ impl<S: Store> Present<'_, S> {
                     }
                     Ok(Asked::ParkOwn {}) => own::park(self.shared, (self.pid, self.started)),
                     Ok(Asked::StartedOwn {}) => own::started(self.shared, (self.pid, self.started)),
+                    Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
                     Ok(
                         Asked::Watch { .. } | Asked::Cells(_) | Asked::Hyphae(_) | Asked::Wanted(_),
                     ) => Err("a watch or a read is asked on a connection of its own".to_owned()),
