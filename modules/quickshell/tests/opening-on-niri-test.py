@@ -79,6 +79,10 @@ FILLED_SAID = b"launcher: filled the opening in "
 FOLLOWED_EARLY = re.compile(rb"followed its open before their turn to wake, for a key: ")
 # The same line where the source of the row stepped into, Keyboard's, was one of those it names.
 STEPPED_WAITING = re.compile(FOLLOWED_EARLY.pattern + rb"[^\n]*\bkeyboard\b")
+# The line where it was no key but rows wanted from outside, as a terminal's catalogue wants.
+FOLLOWED_UNKEYED = re.compile(rb"followed its open before their turn to wake, for rows wanted")
+# The line where it was a place entered, as a chord or an ask from outside enters one.
+FOLLOWED_ENTERING = re.compile(rb"followed its open before their turn to wake, for a place")
 # The place stepped into for it, home's tenth row here, whose source is the twenty-sixth woken.
 STEPPED = "Keyboard"
 WANTED_UNFOLLOWED = b"rows were wanted before it followed the launcher's open"
@@ -2292,6 +2296,42 @@ def test_a_step_into_a_place_whose_source_still_waits_has_it_follow_first(shell:
     wanted_as_sources_wake(
         shell, stepped_in, lambda shown: shown["path"][-1:] == [STEPPED], STEPPED_WAITING
     )
+
+
+def test_a_catalogue_asked_as_a_kept_openings_sources_wake_has_each_follow_first(
+    shell: Shell,
+) -> None:
+    """The catalogue asked from outside while sources still wait has each follow its open first.
+
+    No key says it, so what has them follow is the launcher's own hearing that rows are wanted
+    at once, which must come before any source hears it is wanted. A word is typed and let go
+    in an opening before, since a binding that stopped at the word typed would hear of the
+    catalogue anew after that, behind every source (the change's round, 2026-12-08).
+    """
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("comp")
+    shell.close_launcher()
+
+    def catalogued() -> None:
+        shell.as_account(shell.ipc("list"))
+
+    wanted_as_sources_wake(shell, catalogued, lambda shown: bool(shown["open"]), FOLLOWED_UNKEYED)
+
+
+def test_a_place_entered_as_a_kept_openings_sources_wake_has_each_follow_first(
+    shell: Shell,
+) -> None:
+    """A place entered from outside while sources still wait has each follow its open first.
+
+    Entering asks every source where the name leads before the place is entered, so those
+    still waiting follow before that, by the entering's own call.
+    """
+
+    def entered() -> None:
+        shell.as_account(shell.ipc("collection", "emoji"))
+
+    wanted_as_sources_wake(shell, entered, lambda shown: len(shown["path"]) > 0, FOLLOWED_ENTERING)
 
 
 def test_a_kept_opening_fills_in_on_its_first_frame(shell: Shell) -> None:

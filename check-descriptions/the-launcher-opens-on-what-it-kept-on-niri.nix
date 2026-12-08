@@ -18,5 +18,7 @@
   the share stays where it is, the key forgetting that place and saying so; and a word typed
   while a kept opening's sources still wait to wake has each follow the launcher's open
   before its rows are wanted, and is found, and Return on a home row whose source still
-  waits has that source follow before the step reads it
+  waits has that source follow before the step reads it, as the catalogue asked from outside
+  then has each follow before it's wanted, a word typed and let go before, and a place
+  entered from outside has each follow before it's asked where the name leads
 ''
