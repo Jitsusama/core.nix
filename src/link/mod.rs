@@ -53502,6 +53502,48 @@ mod tests {
         );
     }
 
+    // KP0L6A's bd6e2ce0, 8 December 2026: an arrival whose name
+    // can't be kept with what skiff's node listed is refused before
+    // the node is handed it, and the refusal named no file, so
+    // whoever read it couldn't tell what to mend.
+    #[tokio::test]
+    async fn an_arrival_whose_name_cant_be_kept_is_refused_in_words_that_name_the_file() {
+        let back = Back {
+            kept: &["01b2", CARRIED],
+            ..Back::ASKED
+        };
+        let mut link = skiff_linked_back(back).await;
+        let places = link.places.clone().expect("skiff shares quests");
+        let file = (places.state.join("siblings").join("tern"))
+            .join(CARRIED)
+            .join("asked-back.json");
+        std::fs::write(&file, "no listing").expect("a file that is none");
+        let _carrying = asks_the_carry(&link.asks, back).expect("a carry to ask");
+        let a_carry = |frame: &Frame| matches!(frame, Frame::Carry { .. });
+        heard_until(&mut link.lines, a_carry).await;
+        let asked = Frame::Start {
+            ask: 9,
+            start: Box::new(arrival("tern", "skiff", "01b2")),
+        };
+        says(&mut link.far, &[asked]).await;
+        let reply = started_for(&mut link.lines, &[9]).await.remove(&9);
+        let Some(Err(why)) = &reply else {
+            panic!("an arrival whose name can't be kept is refused: {reply:?}");
+        };
+        assert!(
+            why.contains("skiff starts no arrival for tern"),
+            "refused as an arrival whose name can't be kept: {why}"
+        );
+        assert!(
+            why.contains(&file.display().to_string()),
+            "in words that name the file: {why}"
+        );
+        assert!(
+            link.handed.try_recv().is_err(),
+            "and skiff's node is handed nothing"
+        );
+    }
+
     // The security register's ec07aeac, 8 December 2026: the quest's
     // own trees arrive with no session, so a mark as the person's
     // carry on that arrival would name no session's cell, and is

@@ -2018,6 +2018,18 @@ fn carried_nowhere(answered: &Result<Reply, Unsent>, quest: &str, to: &str) -> b
     }
 }
 
+/// What the person is answered whose carry back of a quest the link
+/// to `from` dropped unanswered, as `why` says, where what the ask
+/// listed stands on `here`, this machine: that the carry may run on
+/// there, and what a link made again can let by what is kept.
+fn kept_yet(why: &str, from: &str, here: &str) -> String {
+    format!(
+        "{why}; {from} may carry it yet: what the ask listed is kept on {here} for up to \
+         an hour from it, so a link made again can let each arrival this one would \
+         have, once"
+    )
+}
+
 /// Whether `answered`, the answer of the node of `from` to a carry of
 /// `quest` to `to` this node asked of it, says no session of the quest
 /// is on `to`: the carry landed none there ([`carried_nowhere`]), and
@@ -12104,10 +12116,17 @@ impl<S: Store> Shared<S> {
                     Ok(kept) => {
                         let carried = self.asks.carry_back(&from, quest, to, back).await;
                         let dropped = matches!(&carried, Err(Unsent { sent: true, .. }));
-                        if let Some(kept) = kept {
-                            self.asked_back_over((quest, &from), kept, dropped).await;
+                        let stands = match kept {
+                            Some(kept) => self.asked_back_over((quest, &from), kept, dropped).await,
+                            None => false,
+                        };
+                        match carried {
+                            Err(Unsent { why, sent }) if stands => Err(Unsent {
+                                why: kept_yet(&why, &from, &self.machine),
+                                sent,
+                            }),
+                            carried => carried,
                         }
-                        carried
                     }
                 }
             } else {
@@ -12266,21 +12285,24 @@ impl<S: Store> Shared<S> {
     /// Ends what [`Self::keeps_asked_back`] kept as `kept` of the
     /// carry back of `quest` asked of `from`, now that ask is over:
     /// answered, or `dropped` unanswered by its link
-    /// ([`through::asked_back_over`]).
-    async fn asked_back_over(&self, (quest, from): (&str, &str), kept: u64, dropped: bool) {
+    /// ([`through::asked_back_over`]). Answers whether what it
+    /// listed is known to stand for a link made again.
+    async fn asked_back_over(&self, carry: (&str, &str), kept: u64, dropped: bool) -> bool {
+        let (quest, from) = carry;
         let Some(shares) = self.shares.clone() else {
-            return;
+            return false;
         };
         let carry = (quest.to_owned(), from.to_owned());
         let ended = tokio::task::spawn_blocking(move || {
-            through::asked_back_over(&shares, (&carry.0, &carry.1), kept, dropped);
+            through::asked_back_over(&shares, (&carry.0, &carry.1), kept, dropped)
         });
-        if let Err(error) = ended.await {
+        ended.await.unwrap_or_else(|error| {
             said!(
                 "what the carry back asked of {from} listed of {quest} may stand as it was \
                  kept, for the hour from its ask: {error}"
             );
-        }
+            false
+        })
     }
 
     /// Takes away the mark of `quest`'s handover as taken from `from`
@@ -36032,6 +36054,25 @@ esac
         assert!(
             asked_again_anew(&shares, QUEST, "s-harbour"),
             "and is marked as dropped: it gives an ask after it no name it let"
+        );
+        tern.stopped().await;
+    }
+
+    // KP0L6A's bd6e2ce0, 8 December 2026: the person whose carry back
+    // lost its link was told only that the link dropped, and nothing
+    // of what stands for the link made again.
+    #[tokio::test]
+    async fn a_carry_asked_back_its_link_dropped_says_what_stands_for_the_hour() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        tern.asks_carry(2, "skiff").await;
+        let answered = tern.drops().await.to_string();
+        assert!(
+            answered.contains("dropped before it answered; tern may carry it yet")
+                && answered.contains("is kept on skiff for up to an hour"),
+            "the person is told what stands for the link made again: {answered}"
         );
         tern.stopped().await;
     }

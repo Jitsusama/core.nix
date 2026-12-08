@@ -709,8 +709,10 @@ pub fn takes_home_no_more(shares: &Places, quest: &str, from: &str) {
 /// be read that fails too. What the refusal gives the person: no
 /// session is told to carry where its arrival here would be
 /// refused. For any other machine it is only said in the log, and
-/// the carry is asked: this machine's end lets no arrival of such
-/// a machine's by what is kept.
+/// the carry is asked: where this machine's end holds that machine
+/// as a worker all the same, as one the record let go of may be,
+/// an arrival is let by the ask in hand alone, and refused where
+/// its name can't be kept with the listing.
 pub fn keeps_asked_back(
     shares: &Places,
     (quest, from): (&str, &str),
@@ -754,8 +756,17 @@ fn held_as_worker(there: Option<&crate::facts::Machine>) -> bool {
 /// where its link `dropped` it unanswered, marked so and left for
 /// the rest of its hour ([`Places::asked_back_dropped`]), since the
 /// carry may run on there. What can't be changed stands as it was
-/// kept for the hour from its ask, which the log says.
-pub fn asked_back_over(shares: &Places, (quest, from): (&str, &str), kept: u64, dropped: bool) {
+/// kept for the hour from its ask, which the log says. Answers
+/// whether what the ask listed stands for a link made again: its
+/// link dropped it, and it is kept under a standing mark, can be
+/// read and is of this hour ([`Places::asked_back_stands`]).
+#[must_use]
+pub fn asked_back_over(
+    shares: &Places,
+    (quest, from): (&str, &str),
+    kept: u64,
+    dropped: bool,
+) -> bool {
     let over = if dropped {
         shares.asked_back_dropped(from, quest, kept)
     } else {
@@ -768,6 +779,7 @@ pub fn asked_back_over(shares: &Places, (quest, from): (&str, &str), kept: u64, 
             crate::declared::controls_escaped(from)
         );
     }
+    dropped && shares.asked_back_stands(from, quest, kept)
 }
 
 /// How the refusal of a carry of `quest` to `to` opens where its step
