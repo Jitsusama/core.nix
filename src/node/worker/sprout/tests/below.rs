@@ -2,10 +2,11 @@
 //! whose node was started as a machine's a person may work at, as
 //! every room's is while none runs unattended: the room's agent
 //! fence where the node reads for itself the machine that made it,
-//! or where the machine declares that its strict fence holds no
-//! session of the agent's; and strict, or refused in words, wherever
-//! neither holds, the agent fence opens something of the person's,
-//! or the hold wasn't started looser than strict by the node's word.
+//! or where the machine declares itself a worker whose strict fence
+//! holds no session of the agent's; and strict, or refused in words,
+//! wherever neither holds, the agent fence opens something of the
+//! person's, or the hold wasn't started looser than strict by the
+//! node's word, with the log saying which.
 
 use super::super::super::super::Shared;
 use super::beside::{a_room, fenced_by, sprouts};
@@ -240,6 +241,11 @@ async fn a_sprout_below_its_hold_on_a_room_its_maker_made_is_no_looser_than_its_
         "where the agent fence opens a secret"
     );
     opens_a_secret(&room, false);
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        Ok("FENCED=fence"),
+        "and in the agent fence once it opens none, so what follows holds it"
+    );
     fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
     assert_eq!(
         sprouts_below(&room, &given).await,
@@ -269,17 +275,25 @@ async fn a_sprout_below_its_hold_is_refused_where_strict_holds_none_and_it_may_b
         .await
         .expect_err("where the agent fence opens a secret");
     assert!(refused.contains(HOLDS_NONE), "{refused}");
+    assert!(!given.exists(), "and nothing began");
     opens_a_secret(&room, false);
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        Ok("FENCED=fence"),
+        "and in the agent fence once it opens none, so what follows holds it"
+    );
     fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
     let refused = sprouts_below(&room, &given)
         .await
         .expect_err("from a hold whose fence was never said");
     assert!(refused.contains(HOLDS_NONE), "{refused}");
+    assert!(!given.exists(), "and nothing began");
     crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
     let refused = sprouts_below(&room, &given)
         .await
         .expect_err("from a hold started strict");
     assert!(refused.contains(HOLDS_NONE), "{refused}");
+    assert!(!given.exists(), "and nothing began");
 }
 
 // Both words of a room stand behind the same bars, so neither lets a
@@ -333,10 +347,12 @@ async fn neither_word_of_a_room_lets_a_lane_below_past_a_bar_on_its_hold_or_its_
     }
 }
 
-
 // It is the strict fence's own word that is read. A machine saying
-// it of its agent fence alone, or declaring what can't be read, says
-// nothing of its strict one, so its lane is no looser than it was.
+// it of its agent fence alone says nothing of its strict one, so its
+// lane is no looser than it was. One declaring what can't be read
+// starts no lane at all: an agent fence nobody can read opens what
+// it may, so the lane is held strict before any word of a room is
+// asked for, and no launcher is read to start it.
 #[tokio::test]
 async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_word() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -359,6 +375,12 @@ async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_w
         "on a machine that says it of its agent fence alone"
     );
     fs::write(&room.declared, "{").expect("a declaration past reading");
-    let began = sprouts_below(&room, &given).await;
-    assert_ne!(began, Ok("FENCED=fence"), "past reading: {began:?}");
+    let refused = sprouts_below(&room, &given)
+        .await
+        .expect_err("a declaration past reading");
+    assert!(
+        refused.contains("declares no way to run a command as its strictly fenced sessions run"),
+        "{refused}"
+    );
+    assert!(!given.exists(), "and nothing began");
 }

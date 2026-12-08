@@ -460,10 +460,11 @@ async fn a_room_begins_a_sprout_from_beside_it_in_a_tree_it_cuts_at_its_fence_le
 }
 
 // A room's image starts no session strict: its fence level is a lane's
-// there (KP0L6A d29c68d1). So a seat's sprout below its own hold on a
-// room declares the agent fence, and anywhere a person works, or the
-// agent fence opens something of theirs, it is strict as it was; and
-// a hold started strict sprouts strict whatever the machine.
+// there. So a seat's sprout below its own hold on a room declares
+// the agent fence. Where its node was started as any machine's is,
+// reads no maker and its machine says no word of a room, or the
+// agent fence opens something of the person's, it is strict as it
+// was; and a hold started strict sprouts strict whatever the machine.
 #[tokio::test]
 async fn a_sprout_below_its_hold_on_a_room_begins_at_the_rooms_fence_level() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -490,7 +491,7 @@ async fn a_sprout_below_its_hold_on_a_room_begins_at_the_rooms_fence_level() {
     assert_eq!(
         fenced_by(&given),
         Some("FENCED=strict"),
-        "where a person works"
+        "started as any machine's is, reading no maker and saying no such word"
     );
     room.processes = unattended;
     declares_agent_fence(&room.declared, |doors| {

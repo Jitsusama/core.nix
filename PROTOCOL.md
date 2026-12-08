@@ -15315,13 +15315,17 @@ machine whose sessions run as an account of their own through a
 launcher it declares for that fence, whose agent fence opens no
 forge and no secret, and which is a room by one of three words,
 each its own. Its node was started as one no person works on. Or
-its node reads for itself the machine that made it, from a record
-laid as it was made, as it reads it to grant that maker's relay.
-Or it declares that its strict fence holds no session of the
+its node reads for itself the machine that made it: it keeps a
+record of that machine with no mark of having been kept on an
+end's first word, and declares itself a worker. Or it declares
+itself a worker whose strict fence holds no session of the
 agent's, where a strict lane would be refused every time, so the
-lane begins at the level of its asker's hold instead of nowhere. On
-every other machine it
-is strict, but for a lane begun beside on a machine its maker's
+lane begins in the agent fence, no looser than its asker's hold,
+instead of nowhere. That word alone tells no room, since a
+person's own machine may say it of a sandbox too tight for an
+agent. On every other machine it
+is strict, and the node's log says which of these held it so, but
+for a lane begun beside on a machine its maker's
 word names, or its own word of which machine made it, as below. It
 is the agent fence only from a hold the
 node itself
