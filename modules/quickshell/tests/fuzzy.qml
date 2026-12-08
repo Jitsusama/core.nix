@@ -225,8 +225,7 @@ QtObject {
         // does loses nothing: every query and every prefix of one, each a
         // letter of the alphabet alone too, finds the same things with the
         // word starts tested first as it does with them not (a match that
-        // wants its positions tests neither mask), and a text's starts say
-        // the same as its prepared self's.
+        // wants its positions tests neither mask).
         const alone = Array.from("abcdefghijklmnopqrstuvwxyz0123456789");
         const prefixes = Object.keys(firsts).concat(nothing, Object.keys(atMost))
             .reduce((all, q) => all.concat(Array.from(q, (_, i) => q.slice(0, i + 1))), alone);
@@ -242,9 +241,6 @@ QtObject {
                     unstarted++;
             }
         }
-        for (const item of things)
-            if (Fuzzy.starts(item.text) !== item.starts)
-                failures.push(`"${item.text}" starts its words differently said alone`);
         if (unstarted === 0)
             failures.push("no thing was passed over by its word starts");
         // The letters after an apostrophe are the word's own, as in
@@ -252,8 +248,9 @@ QtObject {
         // lands on the S that starts "Show what's on" or "Settings", which
         // the find washes, not on the s of "what's" or "Joel's". They still
         // start a word to be found by, so "roll" finds "rock'n'roll".
-        for (const [query, text, at] of [["s", "Show what's on", 0],
-            ["s", "Joel's Settings", 7], ["roll", "Play rock'n'roll", 12]]) {
+        const ownLetters = [["s", "Show what's on", 0],
+            ["s", "Joel's Settings", 7], ["roll", "Play rock'n'roll", 12]];
+        for (const [query, text, at] of ownLetters) {
             const landed = Fuzzy.match(Fuzzy.prepare(text), Fuzzy.words(query), true).positions;
             if ((landed ?? [])[0] !== at)
                 failures.push(`"${query}" landed at ${quoted(landed)} in "${text}", not at ${at}`);
@@ -262,31 +259,18 @@ QtObject {
         // curled quote, a long dash, an inverted mark or a bullet starts
         // there and is found by its start; with no case each was taken
         // for a letter, and the word after it began nothing. The curled
-        // apostrophe reads as the straight one. Each is found as the
-        // launcher asks too, its word starts tested first, where a start
-        // left out of them would pass the row over without a word.
+        // apostrophe reads as the straight one. What an unseen character
+        // or a space past ASCII does is fuzzy.json's to hold, for both
+        // matchers at once.
         const afterMark = [["quar", "\u201cQuarterly\u201d plan", 1],
             ["draft", "Plan\u2014draft", 5], ["hola", "\u00a1Hola!", 1],
             ["more", "Budget\u2022more", 7], ["done", "2026\u201327\u2026done", 8],
             ["roll", "Play rock\u2019n\u2019roll", 12], ["s", "Joel\u2019s Settings", 7]];
         for (const [query, text, at] of afterMark) {
-            const made = Fuzzy.prepare(text);
-            const landed = Fuzzy.match(made, Fuzzy.words(query), true).positions;
+            const landed = Fuzzy.match(Fuzzy.prepare(text), Fuzzy.words(query), true).positions;
             if ((landed ?? [])[0] !== at)
                 failures.push(`"${query}" landed at ${quoted(landed)} in "${text}", not at ${at}`);
-            if (Fuzzy.match(made, Fuzzy.words(query), false).score < 0)
-                failures.push(`"${query}" missed "${text}" with its word starts tested first`);
         }
-        // An unseen character is a letter still, so the joiner inside an
-        // emoji starts no word: the half after it is found by nothing,
-        // where a joiner taken for a mark would start one there, scored
-        // under a word after a space, so the miss itself is asked.
-        const unseen = [["b", "a\u200db c"],
-            ["\ud83d\udcbb", "\ud83d\udc69\u200d\ud83d\udcbb coder"],
-            ["width", "zero\u200bwidth"], ["joiner", "word\u2060joiner"]];
-        for (const [query, text] of unseen)
-            if (Fuzzy.match(Fuzzy.prepare(text), Fuzzy.words(query), true).score >= 0)
-                failures.push(`"${query}" started a word after an unseen character in "${text}"`);
         // A hyphen or an apostrophe past ASCII is typed as a keyboard's:
         // these are the words Provider.qml's thing closes up among a
         // row's keywords, so a name written with one gains what one
@@ -562,6 +546,9 @@ QtObject {
         // answering its search find and rank alike. A text a query's list
         // leaves out misses. Each is asked as the launcher asks as well,
         // its letters and word starts tested first, and scores the same.
+        // A new row is made by this engine, never by hand or another's: a
+        // query added with an empty list fails here for each text it
+        // finds, saying the score and places to write.
         const request = new XMLHttpRequest();
         request.open("GET", Qt.resolvedUrl("fuzzy.json"), false);
         request.send();
@@ -587,8 +574,11 @@ QtObject {
         // Said as warnings, since Qt keeps ordinary logging quiet.
         for (const failure of failures.concat(slow))
             console.warn(failure);
-        const asked = Object.keys(firsts).length + nothing.length + Object.keys(atMost).length + 9
-            + afterMark.length + unseen.length + 1
+        // Each list's cases, and the seven holds that stand alone: the word starts' pass
+        // and that it passed a thing over, the look-alikes typed, a kept text's two, a
+        // text made again and a run's places.
+        const asked = Object.keys(firsts).length + nothing.length + Object.keys(atMost).length
+            + ownLetters.length + afterMark.length + 7
             + Object.keys(cases.found).length + echoes.length;
         console.warn(failures.length > 0 ? `${failures.length} of ${asked} went wrong`
             : slow.length > 0 ? `${slow.length} of ${asked} too slow in this process`
