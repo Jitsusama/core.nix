@@ -39415,4 +39415,152 @@ mod tests {
             "and the handover stays taken from wren for the carry that comes from it"
         );
     }
+
+    /// Gives `worker` [`QUEST`] to write for the carry out of
+    /// `places` that goes by `carry`
+    /// ([`Places::give_to_write_for_a_carry`]), answering whether the
+    /// gift is that carry's own.
+    fn carry_gives_or(places: &Places, worker: &str, carry: &str) -> io::Result<bool> {
+        let _ = (places, worker, carry);
+        Ok(false)
+    }
+
+    /// Whether the carry out of `places` that goes by `carry` took
+    /// back the gift it made `worker`
+    /// ([`Places::take_back_a_carrys_gift`]).
+    fn carry_takes_back_or(places: &Places, worker: &str, carry: &str) -> io::Result<bool> {
+        let _ = (places, worker, carry);
+        Ok(false)
+    }
+
+    /// What a carry out of `places` is answered as it says the gift
+    /// `worker` holds to write stands
+    /// ([`Places::carrys_gift_stands`]).
+    fn carry_says_stands(places: &Places, worker: &str) -> io::Result<()> {
+        let _ = (places, worker);
+        Ok(())
+    }
+
+    /// [`carry_gives_or`], which must be answered.
+    fn carry_gives_as(places: &Places, worker: &str, carry: &str) -> bool {
+        carry_gives_or(places, worker, carry).expect("given for a carry")
+    }
+
+    /// [`carry_takes_back_or`], which must be answered.
+    fn carry_takes_back_as(places: &Places, worker: &str, carry: &str) -> bool {
+        carry_takes_back_or(places, worker, carry).expect("looked at")
+    }
+
+    // The council on #1844 (000003, 8 December 2026): the gift was
+    // owned by its mark, so any carry that found one a carry had made
+    // took it up as its own, and one's failure took the gift from
+    // under another that still waited, or under a session that came
+    // to rely on a gift a killed carry had left.
+    #[test]
+    fn a_carry_takes_back_only_the_gift_it_made_itself() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(
+            carry_gives_as(places, "wren", "one"),
+            "given nothing of it before, the gift is the first carry's own"
+        );
+        assert!(
+            !carry_gives_as(places, "wren", "two"),
+            "a second carry finds a gift that stands, none of its own"
+        );
+        assert!(
+            !carry_takes_back_as(places, "wren", "two") && places.given_to_write("wren", QUEST),
+            "so its failure takes nothing from under the first"
+        );
+        assert!(
+            carry_takes_back_as(places, "wren", "one") && !places.given("wren", QUEST),
+            "and the first takes back what it gave"
+        );
+    }
+
+    // The same council, and HBZALA's 08b69f52: a mark that read
+    // `write for a carry` was served by a node of the build before
+    // as a gift to read alone, so its worker was sent no handover
+    // and the carry's wait failed until the node was started again.
+    #[test]
+    fn a_carrys_own_gift_is_marked_as_one_made_by_hand_is() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(carry_gives_as(places, "wren", "one"), "the carry's own");
+        assert_eq!(
+            fs::read(places.given_to("wren").join(QUEST))
+                .ok()
+                .as_deref(),
+            Some(&b"write\n"[..]),
+            "what every build reads as a gift to write, whole"
+        );
+        assert!(
+            places.given_to_write("wren", QUEST) && places.given_by_a_person("wren", QUEST),
+            "and is served so"
+        );
+    }
+
+    // The same council: a carry said its gift stands where none
+    // stood any more, and its sessions were started on a worker
+    // given nothing of the quest.
+    #[test]
+    fn a_gift_taken_back_by_hand_as_its_carry_waits_cant_be_said_to_stand() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(carry_gives_as(places, "wren", "one"), "the carry's own");
+        places.take_back("wren", QUEST).expect("taken back by hand");
+        let gone = carry_says_stands(places, "wren").expect_err("no gift stands");
+        assert_eq!(gone.kind(), io::ErrorKind::NotFound, "{gone}");
+        places.give_to_write("wren", QUEST).expect("given by hand");
+        assert!(
+            !carry_takes_back_as(places, "wren", "one") && places.given_to_write("wren", QUEST),
+            "and one given by hand since is none of that carry's to take back"
+        );
+    }
+
+    #[test]
+    fn a_gift_to_read_made_by_hand_as_a_carry_waits_ends_what_was_that_carrys() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(carry_gives_as(places, "wren", "one"), "the carry's own");
+        places.give("wren", QUEST).expect("given to read by hand");
+        assert!(
+            !carry_gives_as(places, "wren", "two"),
+            "a second carry gives it to write, and finds a gift that stood"
+        );
+        assert!(
+            !carry_takes_back_as(places, "wren", "one") && places.given_to_write("wren", QUEST),
+            "which the first carry's failure leaves"
+        );
+    }
+
+    // The same council: nothing would have noticed the gifts' lock
+    // missing from the carry's three words.
+    #[test]
+    fn a_carrys_gift_is_given_said_to_stand_and_taken_back_holding_the_gifts() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(carry_gives_as(places, "wren", "one"), "the carry's own");
+        gifts_wait_here(Duration::from_millis(50));
+        let held = places
+            .holds_gifts()
+            .expect("held, as a person's word holds them");
+        assert!(
+            carry_gives_or(places, "wren", "two").is_err(),
+            "no carry gives while another holds the gifts"
+        );
+        assert!(
+            carry_says_stands(places, "wren").is_err(),
+            "nor says its gift stands"
+        );
+        assert!(
+            carry_takes_back_or(places, "wren", "one").is_err(),
+            "nor takes it back"
+        );
+        drop(held);
+        assert!(
+            carry_takes_back_as(places, "wren", "one"),
+            "which it does once they are let go"
+        );
+    }
 }

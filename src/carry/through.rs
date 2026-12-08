@@ -7604,4 +7604,126 @@ mod tests {
             "and stays, given to write as a carry gives it"
         );
     }
+
+    /// Places under a folder of their own, holding `quest` with a
+    /// README and a handover.
+    fn places_holding(quest: &str) -> (tempfile::TempDir, super::Places) {
+        let dir = tempfile::tempdir().expect("places");
+        let places = super::Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        fs::create_dir_all(places.record(quest)).expect("a record");
+        fs::write(places.record(quest).join("README.md"), "# Harbor\n").expect("a README");
+        fs::create_dir_all(places.scratch.join(quest).join("handover")).expect("a handover");
+        (dir, places)
+    }
+
+    /// Hands of one carry of `quest` out of `places`, on skiff, whose
+    /// node knows tern as a worker that takes carries.
+    fn hands_over(places: &super::Places, quest: &str) -> super::Through {
+        use crate::declared::Declared;
+        use crate::facts;
+        let tern = facts::Machine {
+            worker: true,
+            declared: Some(Declared {
+                takes_carries: true,
+                ..Declared::default()
+            }),
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), tern];
+        super::Through::new(
+            places.state.join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(machines.clone())),
+            other => Err(format!("asked {other:?}")),
+        }))
+    }
+
+    /// What `hands` answers as it says the gift its share made `to`
+    /// stands ([`super::Hands::gift_stands`]).
+    fn gift_said_to_stand(hands: &mut super::Through, quest: &str, to: &str) -> Result<(), String> {
+        let _ = (hands, quest, to);
+        Ok(())
+    }
+
+    // The council on #1844 (000003, 8 December 2026): the gift was
+    // owned by its mark and by no carry, so of two carries of one
+    // quest to one worker either one's failure took the gift from
+    // under the other, which then started sessions on a worker given
+    // nothing.
+    #[test]
+    fn of_two_carries_to_one_worker_each_takes_back_only_what_it_gave() {
+        use super::Hands as _;
+        let quest = "QEST-20261208-TWOCAR";
+        let (_dir, places) = places_holding(quest);
+        let mut first = hands_over(&places, quest);
+        let mut second = hands_over(&places, quest);
+        first.share(quest, "tern").expect("given");
+        second.share(quest, "tern").expect("given already");
+        assert_eq!(
+            gift_back(&mut second, quest, "tern"),
+            Ok(false),
+            "the second gave tern nothing, so its failure takes nothing back"
+        );
+        assert!(
+            places.given_to_write("tern", quest),
+            "and the first's gift stands under the first"
+        );
+        assert_eq!(
+            gift_back(&mut first, quest, "tern"),
+            Ok(true),
+            "the first takes back what it gave"
+        );
+        let gone = gift_said_to_stand(&mut second, quest, "tern")
+            .expect_err("no gift stands for the second to start sessions under");
+        assert!(
+            gone.contains("tern is no longer given it to write"),
+            "it says so, and its step fails with nothing started: {gone}"
+        );
+        assert!(!places.given("tern", quest), "tern is given nothing");
+    }
+
+    // The same council: the line's two wordings were asserted
+    // nowhere, so swapping them passed.
+    #[test]
+    fn a_carry_says_it_takes_its_gift_back_only_of_a_gift_it_made() {
+        use super::Hands as _;
+        let quest = "QEST-20261208-GIFTLN";
+        let (_dir, places) = places_holding(quest);
+        let mut hands = hands_over(&places, quest);
+        let lines = |from: usize| -> Vec<String> {
+            crate::lines::said()[from..]
+                .iter()
+                .filter(|line| line.contains(quest) && line.contains("to write, for a carry"))
+                .cloned()
+                .collect()
+        };
+        let takes = "this carry takes it back if it can't share the quest there, and otherwise \
+                     it stays so until the quest ends or";
+        let before = crate::lines::said().len();
+        hands.share(quest, "tern").expect("given");
+        let said = lines(before);
+        assert!(
+            said.len() == 1 && said[0].contains(takes),
+            "of a gift it made, that it takes it back: {said:?}"
+        );
+        places.give_to_write("tern", quest).expect("given by hand");
+        let before = crate::lines::said().len();
+        hands.share(quest, "tern").expect("given already");
+        let said = lines(before);
+        assert!(
+            said.len() == 1
+                && !said[0].contains("takes it back if")
+                && said[0].contains("; it stays so until the quest ends or"),
+            "of one a person made, only that it stays: {said:?}"
+        );
+    }
 }

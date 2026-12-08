@@ -2845,6 +2845,9 @@ mod tests {
         taken_back: Vec<String>,
         /// Whose the gift a share makes the machine it goes to is.
         gift: Gift,
+        /// Why the gift a share made can't be said to stand, where it
+        /// can't.
+        unsaid: Option<String>,
         started: Vec<Start>,
         /// Every tie the node holds.
         ties: Vec<Value>,
@@ -6993,6 +6996,55 @@ mod tests {
         assert!(
             said.contains("each waits in the handover here. Carry again"),
             "and the failure says nothing of it: {said}"
+        );
+    }
+
+    // The council on #1844 (000003, 8 December 2026): a gift that
+    // couldn't be said to stand failed the step with the gift left
+    // where it was and unsaid, and no test made it fail.
+    #[test]
+    fn a_gift_that_cant_be_said_to_stand_starts_nothing_and_is_taken_back() {
+        let mut realm = realm();
+        realm.lent = [("tern".to_owned(), Lent::TakesCarries)].into();
+        realm.unsaid = Some("tern is no longer given it to write".to_owned());
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        assert!(realm.started.is_empty(), "no start is asked: {lines:?}");
+        assert_eq!(realm.taken_back, ["tern"], "its own gift is taken back");
+        let said = last_said(&lines);
+        assert!(
+            said.contains(&format!(
+                "{QUEST} is shared with tern, but tern is no longer given it to write, \
+                 so no session was started there; each waits in the handover here, and \
+                 {QUEST} is taken back from tern, which this carry gave it to write. \
+                 Carry again"
+            )),
+            "the failure says why, and what became of the gift: {said}"
+        );
+    }
+
+    // The same council: eighty seconds showed the line once, which
+    // can't tell a line said each minute from one said once, nor
+    // seconds since the wait began from seconds since the last line.
+    #[test]
+    fn a_carry_waiting_three_minutes_says_each_minute_how_long_it_has_waited() {
+        let mut realm = realm_owing_one();
+        // A hundred looks, two seconds apart.
+        realm.afresh = 100;
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        let still: Vec<&str> = lines
+            .iter()
+            .filter_map(|line| line["said"].as_str())
+            .filter(|said| said.starts_with("still waiting"))
+            .collect();
+        let waited = |seconds: u32| {
+            format!("still waiting for tern to say it holds the done file of NAPS02, {seconds} s")
+        };
+        assert_eq!(
+            still,
+            [waited(60), waited(120), waited(180)],
+            "each minute, counted from when the wait began: {lines:?}"
         );
     }
 }
