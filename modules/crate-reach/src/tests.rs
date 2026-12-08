@@ -373,6 +373,22 @@ fn a_match_that_names_no_manifest_at_the_commit_asked_is_no_reading() {
     }
 }
 
+// A last match cut within its name reads as a manifest's name
+// whole, so only its line, which is none, tells it from a match.
+// Before a match that reads it can't be told from a longer name,
+// and git's answer is cut only at its end.
+#[test]
+fn a_last_match_cut_within_its_name_is_no_reading() {
+    let said = "abc:b/Cargo.toml\x001\x00[package]\nabc:a/Cargo.toml";
+    let answered = Crates::answered("abc", Some(0), said.as_bytes(), b"");
+    let told = answered.err().unwrap_or_default();
+    assert!(
+        told.contains("crates at abc: ") && told.contains("is no manifest's at that commit"),
+        "a search whose last match was cut within its name was taken as read, or refused \
+         in words that don't say so: {told:?}"
+    );
+}
+
 /// How a search ended, what it said, what it complained of, and
 /// what its refusal says of why, or nothing where it is a
 /// reading.
