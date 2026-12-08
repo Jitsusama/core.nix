@@ -506,29 +506,7 @@ fn span<'a>(pieces: &'a [Piece], zone: &Zone, from: i64, to: i64) -> &'a [Piece]
 }
 
 fn read_quests(history: &History) -> Result<Vec<crate::quests::Quest>, String> {
-    let mut statement = history
-        .db
-        .prepare(
-            "SELECT id, title, kind, parent, status, started, updated, prs, sessions FROM quests",
-        )
-        .map_err(fail)?;
-    let rows = statement
-        .query_map([], |row| {
-            let sessions: String = row.get(8)?;
-            Ok(crate::quests::Quest {
-                id: row.get(0)?,
-                title: row.get(1)?,
-                kind: row.get(2)?,
-                parent: row.get(3)?,
-                status: row.get(4)?,
-                started: row.get(5)?,
-                updated: row.get(6)?,
-                prs: row.get(7)?,
-                sessions: serde_json::from_str(&sessions).unwrap_or_default(),
-            })
-        })
-        .map_err(fail)?;
-    rows.collect::<Result<Vec<_>, _>>().map_err(fail)
+    crate::quests::kept(&history.db).map_err(fail)
 }
 
 /// Each model's ratio of bill to list, and the prices that have moved,

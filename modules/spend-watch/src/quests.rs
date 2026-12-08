@@ -4,7 +4,8 @@
 //! Only those fields are read, with a reader for the plain YAML the
 //! harness writes rather than all of YAML.
 
-use rusqlite::params;
+use rusqlite::{Connection, params};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -100,14 +101,62 @@ pub fn read(dir: &Path) -> Result<Vec<Quest>, String> {
     Ok(quests)
 }
 
+/// The quests the history holds, by their ids. One whose list of
+/// sessions can't be read names none.
+pub fn kept(db: &Connection) -> rusqlite::Result<Vec<Quest>> {
+    let mut statement = db.prepare(
+        "SELECT id, title, kind, parent, status, started, updated, prs, sessions FROM quests
+         ORDER BY id",
+    )?;
+    let rows = statement.query_map([], |row| {
+        let sessions: String = row.get(8)?;
+        Ok(Quest {
+            id: row.get(0)?,
+            title: row.get(1)?,
+            kind: row.get(2)?,
+            parent: row.get(3)?,
+            status: row.get(4)?,
+            started: row.get(5)?,
+            updated: row.get(6)?,
+            prs: row.get(7)?,
+            sessions: serde_json::from_str(&sessions).unwrap_or_default(),
+        })
+    })?;
+    rows.collect()
+}
+
+/// Brings the history's quests to what the store holds now, writing only
+/// those that differ: a quest gone from the store is removed, and one
+/// that is new or changed is written. The store is read every five
+/// minutes, and replacing the table whole wrote every quest to the drive
+/// again at each read, changed or not.
 pub fn store(history: &crate::history::History, quests: &[Quest]) -> Result<(), String> {
     let db = &history.db;
-    db.execute("DELETE FROM quests", [])
+    let held = kept(db).map_err(|error| error.to_string())?;
+    let was: BTreeMap<&str, &Quest> = held
+        .iter()
+        .map(|quest| (quest.id.as_str(), quest))
+        .collect();
+    // Of two quests the store holds under one id, the later stands.
+    let now: BTreeMap<&str, &Quest> = quests
+        .iter()
+        .map(|quest| (quest.id.as_str(), quest))
+        .collect();
+    let mut remove = db
+        .prepare("DELETE FROM quests WHERE id = ?1")
         .map_err(|error| error.to_string())?;
+    for id in was.keys().filter(|id| !now.contains_key(*id)) {
+        remove
+            .execute(params![id])
+            .map_err(|error| error.to_string())?;
+    }
     let mut insert = db
         .prepare("INSERT OR REPLACE INTO quests VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)")
         .map_err(|error| error.to_string())?;
-    for quest in quests {
+    let differ = now
+        .iter()
+        .filter(|(id, quest)| was.get(*id).copied() != Some(**quest));
+    for (_, quest) in differ {
         insert
             .execute(params![
                 quest.id,
@@ -214,5 +263,67 @@ Text.
         ];
         assert_eq!(root(&quests, "c"), "a");
         assert_eq!(root(&quests, "a"), "a");
+    }
+
+    fn quest(id: &str, status: &str) -> Quest {
+        Quest {
+            id: id.into(),
+            title: id.into(),
+            kind: "quest".into(),
+            status: status.into(),
+            sessions: vec!["s1".into()],
+            ..Quest::default()
+        }
+    }
+
+    #[test]
+    fn quests_that_stand_as_they_were_are_not_written_again() {
+        let history = crate::history::History::memory();
+        let quests = [quest("a", "active"), quest("b", "active")];
+        store(&history, &quests).unwrap();
+        let before = history.written();
+        store(&history, &quests).unwrap();
+        assert_eq!(
+            history.written(),
+            before,
+            "a second read of the same quests wrote rows"
+        );
+        assert_eq!(
+            kept(&history.db).unwrap(),
+            quests,
+            "the history lost what it held"
+        );
+    }
+
+    #[test]
+    fn only_the_quests_that_differ_are_written() {
+        let history = crate::history::History::memory();
+        store(
+            &history,
+            &[
+                quest("a", "active"),
+                quest("b", "active"),
+                quest("c", "active"),
+            ],
+        )
+        .unwrap();
+        let before = history.written();
+        // One stands, one is concluded, one is gone and one is new.
+        let now = [
+            quest("a", "active"),
+            quest("b", "concluded"),
+            quest("d", "active"),
+        ];
+        store(&history, &now).unwrap();
+        assert_eq!(
+            history.written() - before,
+            3,
+            "one removed, one replaced and one added is three rows written"
+        );
+        assert_eq!(
+            kept(&history.db).unwrap(),
+            now,
+            "the history holds other quests than the store"
+        );
     }
 }
