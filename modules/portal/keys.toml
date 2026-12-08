@@ -196,7 +196,10 @@ act = "line-end"
 group = "moving"
 
 # The keys Vim scrolls a window by take the cursor with them, over what
-# the cell's screen has scrolled off its top.
+# the cell's screen has scrolled off its top, as his Neovim's do with
+# its margin of four lines: the cursor is kept that far from the
+# view's first and last rows, in its column, and a screen is two rows
+# short of one.
 
 [[key]]
 chord = "Ctrl+E"
@@ -259,8 +262,10 @@ act = "last"
 group = "scrolling"
 
 # The line Normal's cursor is on is put at a row of the view, the
-# cursor left on it, as his editor puts one: as near that row as the
-# screen's ends let it be, since a screen has no rows under its newest.
+# cursor left on it, as his editor puts one: first and last are as
+# near those rows as his margin lets a cursor be, and each is as near
+# its row as the screen's ends let it be, since a screen has no rows
+# under its newest.
 # The three are a group of their own inside scrolling, which would
 # otherwise list more rows than a level of Shortcuts may.
 [[key]]

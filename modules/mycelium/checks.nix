@@ -5377,9 +5377,12 @@ onLinux {
           # each whole and in WANTED's order; and where not, how many
           # say it and the first that is none of WANTED's.
           saysScan =
-            file: lines: word: wanted:
+            file: lines: word:
+            foundScan file "'${word}'" (lib.filter (lib.hasInfix word) lines);
+          # Whether FOUND, the lines of FILE that say WHAT, are WANTED's.
+          foundScan =
+            file: what: found: wanted:
             let
-              found = lib.filter (lib.hasInfix word) lines;
               stray = lib.findFirst (line: !lib.elem line wanted) null found;
               gone = lib.findFirst (line: !lib.elem line found) null wanted;
               first =
@@ -5394,12 +5397,69 @@ onLinux {
               { read = true; }
             else
               {
-                failed = "${file} says '${word}' in ${toString (lib.length found)} lines where this check reads ${toString (lib.length wanted)}, ${first}";
+                failed = "${file} says ${what} in ${toString (lib.length found)} lines where this check reads ${toString (lib.length wanted)}, ${first}";
               };
           # As saysScan, of the lines no `//` opens.
           codeSays =
             file: lines:
             saysScan "${file}, comments apart," (lib.filter (line: !lib.hasPrefix "//" (lib.trim line)) lines);
+          # As codeSays, of the lines that say WORD as a word of its
+          # own, no letter, digit or `_` against it on either side:
+          # so `booked` is read where `name_booked` is not, however
+          # the line comes to say it, a field filled or taken apart by
+          # shorthand among them.
+          wordSays =
+            file: lines: word:
+            foundScan "${file}, comments apart," "'${word}' as a word of its own" (
+              lib.filter (
+                line:
+                !lib.hasPrefix "//" (lib.trim line)
+                && builtins.match "(.*[^A-Za-z0-9_])?${lib.escapeRegex word}([^A-Za-z0-9_].*)?" line != null
+              ) lines
+            );
+          # Whether no line of FILES, each a name and its lines, that
+          # no `//` opens says any of SAID, each what it is called and
+          # how a line is known to say it; and where one does, the
+          # file, what it says and the line, with ONLY, where this
+          # check reads such a line. Each file is read by the line: a
+          # search of one whole overflows the stack on a long file. A
+          # file's tests are read with the rest, so a test that says
+          # one stops a lock for a person to read.
+          strayScan =
+            only: files: said:
+            let
+              strays = lib.concatMap (
+                { file, lines }:
+                lib.concatMap (
+                  { what, says }:
+                  map (line: "${file}, comments apart, says ${what} in '${line}', ${only}") (
+                    lib.filter (line: !lib.hasPrefix "//" (lib.trim line) && says line) lines
+                  )
+                ) said
+              ) files;
+            in
+            if strays == [ ] then { read = true; } else { failed = lib.head strays; };
+          # What strayScan is handed for a line that holds WORD.
+          lineHolding = word: {
+            what = "'${word}'";
+            says = lib.hasInfix word;
+          };
+          # What strayScan is handed for a line that would make a
+          # file elsewhere part of a module: an attribute on its line
+          # that names a `path`, a line that opens by setting one, as
+          # an attribute broken over lines has, or an `include!`
+          # whatever bracket follows. `include_str!` holds text and
+          # is none.
+          mountsElsewhere = [
+            {
+              what = "a `path` an attribute sets";
+              says =
+                line:
+                builtins.match ".*#!?\\[.*path.*" line != null
+                || builtins.match "[[:space:]]*path[[:space:]]*=.*" line != null;
+            }
+            (lineHolding "include!")
+          ];
           # FILE of src/link's HELD lines above its tests, where a line
           # `mod tests {` alone opens them under `#[cfg(test)]` and
           # every line under it but the `}` that ends the file is
@@ -6080,27 +6140,44 @@ onLinux {
           # eight lines that say `carrying_back`, each whole, so
           # one that takes the holder under another name is a line
           # more; the four that say `CarryingBack`, so a second
-          # make of one is; and the two that say `.booked`, so a
-          # read of it more is, on a line with the holder's name
-          # or apart from it. No other file of src/link says either
-          # name, its tests and comments read too: the holder and
-          # its type are private to that file's module, which the
-          # files of src/link make up, so no other file of mycelium
-          # can name them. At 18b1dd1a each of the two reads is in
-          # a run that weighs a carry back and reaches no lender:
-          # `asks_no_carry_back`, which asks no carry back of a
-          # worker where the word is false, and `carried_back`,
-          # which lets a worker's start as a carry's arrival only
-          # where it is true. What those two runs do with it is
-          # held by no line: it was read at 18b1dd1a, and is to be
-          # read again at a lock that changes either run, which
-          # these words alone ask for: a lock that changes a run's
-          # other lines passes here. A line that took the lender's
-          # word from the holder would be a line more that says
-          # one of these names, or a call of the lender more, and
-          # both are read. Not caught: a run of the holder's own
-          # that takes it apart as `Self { booked, .. }`, which
-          # says none of the three. A line could hand
+          # make of one by that name is; the two that say
+          # `.booked`, so a read of it more is; and the nine that
+          # say `booked` as a word of its own: the field's line,
+          # its one fill and two reads, the name the first read
+          # sets with its two uses, the dial's word taken and
+          # weighed, and a text that says it. So a line more that
+          # says it, by shorthand as `Self { booked, .. }` makes
+          # or takes one apart among them, is refused. No other
+          # file of src/link says either name in a line no `//`
+          # opens, each read by the line and its tests with it,
+          # a block comment read as code: the holder and its type
+          # are private to that file's module, which the `.rs`
+          # files of src/link make up, none of them with a `path`
+          # an attribute sets or an `include!`, so no other file
+          # of mycelium can name them. The main file has no `/*`,
+          # so a line of it no `//` opens is no comment. At 18b1dd1a
+          # each of the two reads is in a run that weighs a carry
+          # back and reaches no lender: `asks_no_carry_back`,
+          # which asks no carry back of a worker where the word is
+          # false, and `carried_back`, which lets a worker's start
+          # as a carry's arrival only where it is true. Each is
+          # read whole, as one run, and so is what `carried_back`
+          # leans on: `keep`, with its one call, `answered`,
+          # `lets`, `let_under` and `stands` of the holder, and
+          # the hour a carry asked stands for. Each line that
+          # opens a run of one of those names is read too, and
+          # each that says the hour, so a twin of one under its
+          # name is a line more. So a lock that
+          # changes a line of any fails here and says the line. A
+          # line that took the lender's word from the holder would
+          # be a line more that says one of these names, or a call
+          # of the lender more, and both are read. Not caught: a
+          # make in the holder's own `impl` that names no field,
+          # as `Self { ..other }` would; a macro that makes a
+          # module of src/link from a file elsewhere; an attribute
+          # broken so that `path` and its `=` stand on two lines;
+          # and a folder of src/link that is a link to one
+          # elsewhere, which the walk takes for a file. A line could hand
           # the word as true and never say that name, so what
           # carries it is read too, above that file's tests and
           # comments apart: the three functions it passes through,
@@ -6159,7 +6236,12 @@ onLinux {
           # that fills a way's does, or `.booked = `: outside
           # src/link/dial.rs, src/link/mod.rs and the tests,
           # `dialled`'s line alone fills a way's with a name, each
-          # other giving `None` or filling what is no way. A way
+          # other giving `None` or filling what is no way. That
+          # search misses a way filled by shorthand, `booked,`
+          # alone on its line: a search for that at 18b1dd1a,
+          # outside the same files and the tests, finds two fills
+          # of a `Lost` in src/node/ended/lost.rs and a match arm
+          # in src/node/demand/mod.rs, none of them a way. A way
           # made by a call that never says `booked` would not be
           # found so. What calls `dialled` was not read again
           # there. What
@@ -6170,12 +6252,21 @@ onLinux {
           linked = lockedLines "link/mod.rs";
           linkCode = reading (linkShipped "mod.rs" linked);
           handsCode = reading (linkShipped "hands.rs" (lockedLines "link/hands.rs"));
-          linkRuns =
-            wanted:
+          # A scan of the link's files, whose failure says none is the
+          # lender's.
+          ofLink =
+            scan: if scan ? failed then { failed = lib.removePrefix "lender's " scan.failed; } else scan;
+          linkRuns = wanted: reading (ofLink (runScan "src/link/mod.rs" linkCode wanted));
+          # Each `.rs` file under src/link, by its name from the
+          # repository's top, with its lines.
+          linkFiles =
             let
-              scan = runScan "src/link/mod.rs" linkCode wanted;
+              folder = "${self.inputs.mycelium}/src/link";
             in
-            reading (if scan ? failed then { failed = lib.removePrefix "lender's " scan.failed; } else scan);
+            map (file: {
+              file = "src/link${lib.removePrefix folder file}";
+              lines = lib.splitString "\n" (builtins.readFile file);
+            }) (lib.filter (lib.hasSuffix ".rs") (map toString (lib.filesystem.listFilesRecursive folder)));
           toldBooked = [
             "    let name_booked = booked.is_some() && pinned_ahead == booked;"
             "        lender: lends_to(starting.as_ref(), worker || releases, name_booked),"
@@ -6600,28 +6691,225 @@ onLinux {
               ]
             )
             && reading (
-              let
-                folder = "${self.inputs.mycelium}/src/link";
-                others = lib.filter (file: lib.hasSuffix ".rs" file && file != "${folder}/mod.rs") (
-                  map toString (lib.filesystem.listFilesRecursive folder)
-                );
-                says =
-                  file:
-                  let
-                    held = builtins.readFile file;
-                  in
-                  lib.hasInfix "carrying_back" held || lib.hasInfix "CarryingBack" held;
-                stray = lib.findFirst says null others;
-              in
-              if stray == null then
+              wordSays "src/link/mod.rs, above its tests" linkCode "booked" [
+                "        booked,"
+                "    let name_booked = booked.is_some() && pinned_ahead == booked;"
+                "            booked: name_booked,"
+                "    booked: bool,"
+                "        let booked = self.carrying_back.booked;"
+                "        if self.worker && !booked {"
+                "                 booked, and starts nothing such a worker asks but a gate, so each session \\"
+                "        if self.worker || !booked {"
+                "            && self.carrying_back.booked"
+              ]
+            )
+            && linkRuns [
+              "    fn asks_no_carry_back(&self, quest: &str, to: &str, back: &starts::Homing) -> Option<String> {"
+              "        let (here, other) = (&self.here, &self.other);"
+              "        let booked = self.carrying_back.booked;"
+              "        if to != here {"
+              "            return None;"
+              "        }"
+              "        let none = format!(\"{here} asks {other} to carry none of {quest}'s sessions back to it\");"
+              "        let runs_on = \"None was told to carry, and each runs on where it is\";"
+              "        if self.worker && !booked {"
+              "            return Some(format!("
+              "                \"{none}: {here} hears {other} as a worker whose name no make of its own \\"
+              "                 booked, and starts nothing such a worker asks but a gate, so each session \\"
+              "                 would end on {other} and start nowhere. {runs_on}\""
+              "            ));"
+              "        }"
+              "        if let (true, Some(why)) = (self.worker, &back.unfenced) {"
+              "            return Some(format!("
+              "                \"{none}: {here} would start each that came back in the agent fence or a \\"
+              "                 stricter one, and it would refuse a start in the agent fence as it stands \\"
+              "                 now: {why}. So each session could end on {other} and start nowhere. {runs_on}\""
+              "            ));"
+              "        }"
+              "        if self.worker || !booked {"
+              "            return None;"
+              "        }"
+              "        match self.homed.here {"
+              "            Here::Unjudged | Here::Lasting => None,"
+              "            Here::Worker => Some(format!("
+              "                \"{none}: {here} made {other} for the person and declares itself a worker, so \\"
+              "                 it would weigh what {other} asks as a worker's whenever {other} declares \\"
+              "                 itself one too, and start none of them as this carry's arrival: each could \\"
+              "                 end on {other} and start nowhere. {runs_on}\""
+              "            )),"
+              "            Here::Asking | Here::Unsaid => Some(format!("
+              "                \"{none}: {here} made {other} for the person and has yet to say what it \\"
+              "                 declares itself, and until it has it can't tell that it would start them \\"
+              "                 as this carry's arrival, so each could end on {other} and start nowhere. \\"
+              "                 Ask again in a moment. {runs_on}\""
+              "            )),"
+              "        }"
+              "    }"
+            ]
+            && linkRuns [
+              "    fn carried_back(&self, start: &Start) -> bool {"
+              "        let now = tokio::time::Instant::now();"
+              "        let asked = crate::carry::sibling_arrival(start, &self.other, &self.here);"
+              "        let once = start.once.as_deref();"
+              "        let named = once.filter(|_| names_its_own(once, &self.other));"
+              "        self.worker"
+              "            && self.carrying_back.booked"
+              "            && named.zip(asked.ok()).is_some_and(|(once, asked)| {"
+              "                let arrives = (asked.arrives.quest, asked.arrives.session);"
+              "                asked.ordered.is_none() && self.carrying_back.lets(arrives, once, now)"
+              "            })"
+              "    }"
+            ]
+            && linkRuns [
+              "const CARRIES_BACK_WITHIN: Duration = Duration::from_secs(60 * 60);"
+            ]
+            && linkRuns [
+              "    fn stands(&self, quest: &str, now: tokio::time::Instant) -> bool {"
+              "        self.quest == quest && now.saturating_duration_since(self.at) <= CARRIES_BACK_WITHIN"
+              "    }"
+            ]
+            && linkRuns [
+              "    fn keep(&mut self, ask: u64, asked: &Asked, here: &str, now: tokio::time::Instant) {"
+              "        match asked {"
+              "            Asked::Carry {"
+              "                quest,"
+              "                to,"
+              "                checked: true,"
+              "                back,"
+              "            } if to == here => {"
+              "                let lets = back"
+              "                    .sessions"
+              "                    .iter()"
+              "                    .cloned()"
+              "                    .map(|one| (one, None))"
+              "                    .collect();"
+              "                let kept = AskedBack {"
+              "                    quest: quest.clone(),"
+              "                    at: now,"
+              "                    lets,"
+              "                };"
+              "                self.asked.insert(ask, kept);"
+              "            }"
+              "            _ => {}"
+              "        }"
+              "    }"
+            ]
+            && linkRuns [
+              "    fn lets(&self, (quest, session): (&str, &str), once: &str, now: tokio::time::Instant) -> bool {"
+              "        let mut listed = self"
+              "            .asked"
+              "            .values()"
+              "            .filter(|asked| asked.stands(quest, now))"
+              "            .filter_map(|asked| asked.lets.get(session))"
+              "            .peekable();"
+              "        listed.peek().is_some()"
+              "            && listed.all(|under| under.as_deref().is_none_or(|under| under == once))"
+              "    }"
+            ]
+            && linkRuns [
+              "    fn answered(&mut self, ask: u64) {"
+              "        self.asked.remove(&ask);"
+              "    }"
+            ]
+            && linkRuns [
+              "    fn let_under(&mut self, (quest, session): (&str, &str), once: &str, now: tokio::time::Instant) {"
+              "        let standing = self"
+              "            .asked"
+              "            .values_mut()"
+              "            .filter(|asked| asked.stands(quest, now));"
+              "        for under in standing.filter_map(|asked| asked.lets.get_mut(session)) {"
+              "            *under = Some(once.to_owned());"
+              "        }"
+              "    }"
+            ]
+            && linkRuns [
+              "        self.carrying_back"
+              "            .keep(id, &ask.asked, &self.here, tokio::time::Instant::now());"
+            ]
+            && reading (
+              strayScan "which this check reads in src/link/mod.rs alone"
+                (lib.filter (held: held.file != "src/link/mod.rs") linkFiles)
+                [
+                  (lineHolding "carrying_back")
+                  (lineHolding "CarryingBack")
+                ]
+            )
+            && reading (
+              strayScan "and this check reads src/link as the `.rs` files of its folder and no other" linkFiles
+                mountsElsewhere
+            )
+            && reading (
+              if
+                lib.all (file: lib.any (held: held.file == file) linkFiles) [
+                  "src/link/mod.rs"
+                  "src/link/hands.rs"
+                  "src/link/starts.rs"
+                ]
+              then
                 { read = true; }
               else
-                {
-                  failed =
-                    "src/link${lib.removePrefix folder stray} names what a link's end holds of carries "
-                    + "back, which this check reads in src/link/mod.rs alone";
-                }
+                { failed = "the walk of src/link's `.rs` files found not even the three this check reads by name"; }
             )
+            &&
+              lib.all
+                (
+                  { says, lines }:
+                  reading (codeSays "src/link/mod.rs, above its tests" linkCode says lines)
+                )
+                [
+                  {
+                    says = "fn carried_back(";
+                    lines = [ "    fn carried_back(&self, start: &Start) -> bool {" ];
+                  }
+                  {
+                    says = "fn asks_no_carry_back(";
+                    lines = [
+                      "    fn asks_no_carry_back(&self, quest: &str, to: &str, back: &starts::Homing) -> Option<String> {"
+                    ];
+                  }
+                  {
+                    says = "fn lets(";
+                    lines = [
+                      "    fn lets(&self, (quest, session): (&str, &str), once: &str, now: tokio::time::Instant) -> bool {"
+                    ];
+                  }
+                  {
+                    says = "fn let_under(";
+                    lines = [
+                      "    fn let_under(&mut self, (quest, session): (&str, &str), once: &str, now: tokio::time::Instant) {"
+                    ];
+                  }
+                  {
+                    says = "fn keep(";
+                    lines = [
+                      "    fn keep(&mut self, address: &str, id: &str) {"
+                      "    fn keep(&mut self, ask: u64, asked: &Asked, here: &str, now: tokio::time::Instant) {"
+                      "    async fn keep(&mut self, writing: &mut Counted<impl AsyncWrite + Unpin>) -> io::Result<()> {"
+                    ];
+                  }
+                  {
+                    says = "fn stands(";
+                    lines = [
+                      "    fn stands(&self, quest: &str, now: tokio::time::Instant) -> bool {"
+                      "pub(crate) fn stands(presence: &store::Presence) -> bool {"
+                    ];
+                  }
+                  {
+                    says = "fn answered(";
+                    lines = [
+                      "    fn answered(&mut self, ask: u64) {"
+                      "    async fn answered("
+                    ];
+                  }
+                  {
+                    says = "CARRIES_BACK_WITHIN";
+                    lines = [
+                      "const CARRIES_BACK_WITHIN: Duration = Duration::from_secs(60 * 60);"
+                      "        self.quest == quest && now.saturating_duration_since(self.at) <= CARRIES_BACK_WITHIN"
+                    ];
+                  }
+                ]
+            && reading (ofLink (countScan "src/link/mod.rs" linked "/*" 0))
             && reading (
               saysScan "src/link/mod.rs" linked "answer_named(" [
                 "        let answers = lender::answer_named(&lender, (&self.other, name_booked), lend);"
@@ -6793,6 +7081,134 @@ onLinux {
               }
             ]
             && codeSays "file" (trio ++ [ "  // more" ]) "o" pair == { read = true; }
+            &&
+              wordSays "file"
+                [
+                  "one"
+                  "an_one"
+                  "one_more"
+                  "1one"
+                  "one2"
+                  "gone"
+                  "  // one"
+                  "(one)"
+                  "one."
+                ]
+                "one"
+                [
+                  "one"
+                  "(one)"
+                  "one."
+                ] == {
+                read = true;
+              }
+            && lib.all (refusedFor (lines: wordSays "file" lines "one" [ "one" ])) [
+              {
+                lines = [
+                  "one"
+                  "Way { one, .. }"
+                ];
+                why = "file, comments apart, says 'one' as a word of its own in 2 lines where this check reads 1, the first unread 'Way { one, .. }'";
+              }
+            ]
+            &&
+              lib.all
+                (
+                  lines:
+                  strayScan "read here alone" [
+                    {
+                      file = "a";
+                      inherit lines;
+                    }
+                    {
+                      file = "b";
+                      lines = trio;
+                    }
+                  ] ([ (lineHolding "more") ] ++ mountsElsewhere) == {
+                    read = true;
+                  }
+                )
+                [
+                  trio
+                  [ "  // more" ]
+                  [
+                    "let path = here;"
+                    "    let there = path;"
+                    "include_str!(\"x.md\")"
+                    "// #[path = \"x.rs\"]"
+                  ]
+                ]
+            &&
+              (strayScan "read here alone"
+                [
+                  {
+                    file = "a";
+                    lines = trio;
+                  }
+                  {
+                    file = "b";
+                    lines = [ "between us" ];
+                  }
+                ]
+                [
+                  (lineHolding "between us")
+                  (lineHolding "absent")
+                ]
+              ) == {
+                failed = "b, comments apart, says 'between us' in 'between us', read here alone";
+              }
+            &&
+              lib.all
+                (refusedFor (
+                  lines:
+                  strayScan "read here alone" [
+                    {
+                      file = "a";
+                      inherit lines;
+                    }
+                    {
+                      file = "b";
+                      lines = trio;
+                    }
+                  ] ([ (lineHolding "more") ] ++ mountsElsewhere)
+                ))
+                [
+                  {
+                    lines = [
+                      "one"
+                      "  more of it"
+                    ];
+                    why = "a, comments apart, says 'more' in '  more of it', read here alone";
+                  }
+                  {
+                    lines = [ "one(); // more" ];
+                    why = "a, comments apart, says 'more' in 'one(); // more', read here alone";
+                  }
+                  {
+                    lines = [ "#[path = \"../x.rs\"]" ];
+                    why = "a, comments apart, says a `path` an attribute sets in '#[path";
+                  }
+                  {
+                    lines = [ "#![cfg_attr(test, path = \"x.rs\")]" ];
+                    why = "a, comments apart, says a `path` an attribute sets in '#![cfg_attr";
+                  }
+                  {
+                    lines = [
+                      "#["
+                      "    path = \"x.rs\""
+                      "]"
+                    ];
+                    why = "a, comments apart, says a `path` an attribute sets in '    path = ";
+                  }
+                  {
+                    lines = [ "include! { \"x.rs\" }" ];
+                    why = "a, comments apart, says 'include!' in 'include! {";
+                  }
+                  {
+                    lines = [ "include!(\"x.rs\");" ];
+                    why = "a, comments apart, says 'include!' in 'include!(";
+                  }
+                ]
             && linkShipped "file" shipping == { read = [ "one" ]; }
             && lib.all (refusedFor (linkShipped "file")) [
               {
@@ -8604,14 +9020,20 @@ onLinux {
         # machine, asked under a name of that machine's own. And
         # a carry of its quest to this machine, kept by this end
         # as it asked it over this very link, lets that arrival
-        # under that name. By the comments there, not read in the
-        # runs they name: such a carry is kept only where this
-        # machine's node said the person's own login asked it,
-        # for an hour and until it is answered, and lets only
-        # the sessions it listed or the quest's own trees, each
-        # under one name. The arrival is handed to this machine's
-        # node said unproven, and one that declares no fence is
-        # handed on declaring the agent fence. Which listed
+        # under that name. Read at 18b1dd1a in the runs, which
+        # mycelium-lends-from-the-store holds line for line
+        # (`keep`, `answered`, `lets`, `let_under` and `stands`
+        # of that holder, and the hour): such a carry is kept only where this machine's
+        # node said it checked the ask and the carry is to this
+        # machine, with the sessions it listed; it stands for an
+        # hour and until it is answered; and it lets a session
+        # it listed, under one name. By the comments there, not
+        # read in the runs they name: the node says it checked
+        # an ask only where the person's own login made it; the
+        # quest's own trees are let beside the sessions listed; the
+        # arrival is handed to this machine's node said
+        # unproven; and one that declares no fence is handed on
+        # declaring the agent fence. Which listed
         # session arrives, and what its handover holds, is the
         # room's word, which an agent on the room can write. A
         # hello's `homes`, which came in with it, lets nothing
@@ -8620,7 +9042,11 @@ onLinux {
         # hand pinned proved, to lift its own refusal to carry
         # back to a maker that would start none. So a room on
         # this lock whose maker's end is older carries none
-        # back, and says each session runs on where it is. Read
+        # back, and says each session runs on where it is. A
+        # maker's end is older until its node starts again on
+        # this lock, which no switch does for a node that runs
+        # on Linux (`units.nix`), and nothing here tells the
+        # person so. Read
         # at 18b1dd1a in `carried_back`, `asks_no_carry_back`
         # and `starts_nowhere_back` of src/link/mod.rs and in the
         # comment over `answer_back`.
@@ -8720,7 +9146,10 @@ onLinux {
         # the ask's name: outside the tests `stood` and `word` of
         # src/link/starts.rs put it, and src/link/carried.rs
         # carries one of theirs to a link the other machine
-        # dialled, each as at 05ee3dd0. The asker of
+        # dialled: `stood`, and the two lines of
+        # src/link/carried.rs that name the ask, are as at
+        # 05ee3dd0, and `word` is the moved asker's, changed as
+        # said next. The asker of
         # src/link/moved.rs changed in two things, read in
         # src/link/moved/minding.rs and src/link/starts.rs. It
         # asks over the link its own node keeps to the machine,
@@ -9286,10 +9715,12 @@ onLinux {
     # the item, as it does naming the saying on one that refuses an
     # address's item, keeps another state or another of the three counts
     # than the table's, or keeps no file, a source's second saying
-    # among them. Each saying's home, state and runtime go under the
-    # folder the script was given, empty of what a saying before it
+    # among them. A last line that ends in no newline is asked, alone
+    # or after another. Each saying's home, state and runtime go under
+    # the folder the script was given, empty of what a saying before it
     # left, and none of the script's work is left there once it
-    # passed, failed, was asked nothing or was given no table.
+    # passed, failed, was asked nothing or was given no table. The
+    # stand-in's own marks, which those cases lean on, are held too.
     mycelium-fails-a-saying-kept-wrong =
       pkgs.runCommandLocal "mycelium-fails-a-saying-kept-wrong" { }
         ''

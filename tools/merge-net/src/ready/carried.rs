@@ -53,24 +53,56 @@ pub struct Uncarried {
     /// killed or never ran: the ask is made again, where otherwise the
     /// head takes main in.
     pub again: bool,
+    /// Whether `why` is the machine's or the ask's and asks nothing of
+    /// the writer, so it isn't said (`quietly`).
+    pub quiet: bool,
 }
 
 impl Uncarried {
-    /// A head that takes main in, for `why`.
+    /// A head that takes main in, for `why`, which its writer is told:
+    /// a check or a VM test the merge would otherwise land unrun, or
+    /// something git, nix or a run didn't say.
     pub fn owed(why: String) -> Self {
-        Self { why, again: false }
+        Self {
+            why,
+            again: false,
+            quiet: false,
+        }
+    }
+
+    /// A head that takes main in, for a `why` that is this machine's
+    /// and asks nothing of the writer, which isn't said: it builds
+    /// none of its own checks, or kept no pass with its names. What
+    /// follows is said as it was (`stale.rs`), and `why` would add no
+    /// step to it. Until 8 December each was said first. Nothing
+    /// keeps `why` past the ask: only the cases read it.
+    pub fn quietly(why: String) -> Self {
+        Self {
+            quiet: true,
+            ..Self::owed(why)
+        }
+    }
+
+    /// What whoever asked is told as the head is turned from the
+    /// merge, if anything.
+    pub fn said(&self) -> Option<String> {
+        if self.again {
+            Some(self.why.clone())
+        } else if self.quiet {
+            None
+        } else {
+            Some(format!(
+                "what main moved isn't weighed at the merge, as {}",
+                self.why
+            ))
+        }
     }
 
     /// Say it to whoever asked, and whether that ends the ask: it does
     /// where asking again is the cure, so that is the last thing said.
     pub fn ends_the_ask(&self) -> bool {
-        if self.again {
-            eprintln!("merge-net: {}", self.why);
-        } else {
-            eprintln!(
-                "merge-net: what main moved isn't weighed at the merge, as {}",
-                self.why
-            );
+        if let Some(said) = self.said() {
+            eprintln!("merge-net: {said}");
         }
         self.again
     }
@@ -445,12 +477,14 @@ pub(super) fn listed(
             "it didn't run here ({error}), {AGAIN} once nix runs{or}"
         )),
         again: true,
+        quiet: false,
     })?;
     if !ran.status.success() {
         let (why, again) = ended(&ran, within, or);
         return Err(Uncarried {
             why: unsaid(&why),
             again,
+            quiet: false,
         });
     }
     serde_json::from_slice(&ran.stdout)

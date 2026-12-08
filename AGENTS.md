@@ -148,7 +148,8 @@ tests too, at the head and at the merge, to say whether each is the same build
 there (`tools/merge-net/src/ready/carried.rs`). Where such a head is behind main and
 isn't weighed at the merge, `ready` commits in the asking tree: at the head asked of,
 on a branch other than main, asked from its top, with nothing uncommitted and no run
-going, it merges origin's main in, starts the run at the head that makes and pushes
+going, where the merge clashes nowhere and writes over no file that isn't committed,
+it merges origin's main in, starts the run at the head that makes and pushes
 nothing (`tools/merge-net/src/ready/brought.rs`).
 
 Prove a change with the cheapest check that shows it while editing, and run
@@ -181,10 +182,11 @@ runs those too: its VM tests first unless it moves only inputs
 `tools/merge-net/lock-after.txt` names.
 None needs `nix flake check`: a whole run evaluates every check, about 15
 minutes and over 20 GB on a machine other work shares. There's no CI, and nothing runs
-on a schedule but the net, which follows main ([docs/testing.md][1]). A
+on a schedule but the net, which follows main ([docs/net.md][30]). A
 refactor is done when the machine repositories' machines evaluate to the same
 derivations as before. A new check has to earn its place. All of
-it is in [docs/testing.md][1]. How to spend the shared builders, and the
+it is in [docs/testing.md][1], and what stands before a merge and the net
+after it in [docs/net.md][30]. How to spend the shared builders, and the
 targets that keep the cycle fast, are in [docs/delivery.md][21]: read it
 before sending a VM run. Every session holds those targets: a merge on the
 machine in a median 18 minutes, a non-boot change merged 20 minutes after
@@ -255,3 +257,4 @@ Renaming or removing an output or a `jitsusama.*` option is breaking: mark it
 [27]: modules/margin-cat/AGENTS.md
 [28]: modules/local-sites/AGENTS.md
 [29]: modules/net/AGENTS.md
+[30]: docs/net.md

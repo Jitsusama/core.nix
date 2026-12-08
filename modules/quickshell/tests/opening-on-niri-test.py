@@ -74,6 +74,22 @@ WAKES_HELD = 3
 WAKE_ROUNDED_MS = 2
 # What the shell says once a kept opening is filled in, before its sources wake.
 FILLED_SAID = b"launcher: filled the opening in "
+# What the launcher says as sources still waiting to wake follow its open for something that
+# wants their rows at once, and what it warns where one's rows were wanted before it followed.
+FOLLOWED_EARLY = re.compile(rb"followed its open before their turn to wake, for a key: ")
+# The same line where the source of the row stepped into, Keyboard's, was one of those it names.
+STEPPED_WAITING = re.compile(FOLLOWED_EARLY.pattern + rb"[^\n]*\bkeyboard\b")
+# The line where it was no key but rows wanted from outside, as a terminal's catalogue wants.
+FOLLOWED_UNKEYED = re.compile(rb"followed its open before their turn to wake, for rows wanted")
+# The line where it was a place entered, as a chord or an ask from outside enters one.
+FOLLOWED_ENTERING = re.compile(rb"followed its open before their turn to wake, for a place")
+# The line where it was a click on the card.
+FOLLOWED_CLICKED = re.compile(rb"followed its open before their turn to wake, for a click")
+# How far down the card a click lands on home's first row, as a part of the card's height.
+FIRST_ROW = 8
+# The place stepped into for it, home's tenth row here, whose source is the twenty-sixth woken.
+STEPPED = "Keyboard"
+WANTED_UNFOLLOWED = b"rows were wanted before it followed the launcher's open"
 # How an opening's line says its first frame's drawing, apart by its render thread's times
 # (Thread.drawingApart), each part rounded apart, so the three may miss the whole by two: Joel's
 # opening at 10:28 spent 121 ms drawing, which nothing told apart (2026-11-26).
@@ -2212,6 +2228,132 @@ def test_keys_typed_as_it_opens_land_and_are_found(shell: Shell) -> None:
     opening = each[-1]
     assert opening.get("kept"), f"the opening wasn't drawn from what was kept: {opening}"
     assert opening.get("filledBy") in FILLERS, f"none of {sorted(FILLERS)} filled it in: {opening}"
+
+
+def wanted_as_sources_wake(
+    shell: Shell,
+    want: Callable[[], None],
+    wanted: Callable[[Json], bool],
+    waited: re.Pattern[bytes],
+) -> None:
+    """Want rows at once in a kept opening whose sources still wait, each following first.
+
+    A source waiting its turn to wake follows the launcher's open as it wakes, not in the turn
+    the launcher opened in (Provider.qml's followsOpen). Each source charges its slice the whole
+    budget (wakeEachAlone), so most still wait as rows are wanted; tried a few times, as an
+    opening whose sources had woken by then shows nothing, and the launcher says `waited` only
+    where those the rows were wanted of still waited. No source's rows may be wanted before it
+    follows, which it warns of, in any of them.
+    """
+    shell.as_account(shell.ipc("wakeEachAlone", "true"))
+    try:
+        for _ in range(WAKES_HELD):
+            shell.launcher_until(lambda shown: shown.get("kept"))
+            since = shell.mark()
+            shell.as_account(shell.ipc("toggle"))
+            shell.launcher_until(lambda shown: shown["keys"])
+            want()
+            shell.launcher_until(wanted)
+            said = shell.log.read_bytes()[since:]
+            assert WANTED_UNFOLLOWED not in said, (
+                "a source's rows were wanted before it followed the launcher's open:"
+                f" {said.decode(errors='replace').splitlines()[-40:]}"
+            )
+            shell.close_launcher()
+            if waited.search(said):
+                return
+    finally:
+        shell.as_account(shell.ipc("wakeEachAlone", "false"))
+    pytest.fail(f"in none of {WAKES_HELD} openings did the launcher say {waited.pattern!r}")
+
+
+def test_a_word_typed_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Shell) -> None:
+    """A word typed while a kept opening's sources still wait has each follow its open first.
+
+    A word typed wants every source's rows at once, so each still waiting follows before its
+    rows are wanted, and the word is found.
+    """
+    wanted_as_sources_wake(
+        shell,
+        lambda: shell.send_chars("agents"),
+        lambda shown: (
+            shown["typed"] == "agents" and (shown["selected"] or {}).get("name") == "Agents"
+        ),
+        FOLLOWED_EARLY,
+    )
+
+
+def test_a_step_into_a_place_whose_source_still_waits_has_it_follow_first(shell: Shell) -> None:
+    """Return on a home row whose source still waits to wake has it follow the open first.
+
+    A step reads its row's source before the step is held, so the keys that reach the row have
+    every source still waiting follow before they act (Y2YBTS's read of the change and its
+    rounds, 2026-12-08). Keyboard's is far down the waking order, and the keys that reach its
+    row and step in are sent with the shell held, so it hears them in one turn, before that
+    source's slice.
+    """
+
+    def stepped_in() -> None:
+        down = shell.showing()["rows"].index(STEPPED)
+        with shell.frozen():
+            subprocess.run(["wtype", *["-k", "Down"] * down, "-k", "Return"], check=True)
+
+    wanted_as_sources_wake(
+        shell, stepped_in, lambda shown: shown["path"][-1:] == [STEPPED], STEPPED_WAITING
+    )
+
+
+def test_a_catalogue_asked_as_a_kept_openings_sources_wake_has_each_follow_first(
+    shell: Shell,
+) -> None:
+    """The catalogue asked from outside while sources still wait has each follow its open first.
+
+    No key says it, so what has them follow is the launcher's own hearing that rows are wanted
+    at once, which must come before any source hears it is wanted. A word is typed and let go
+    in an opening before, since a binding that stopped at the word typed would hear of the
+    catalogue anew after that, behind every source (the change's round, 2026-12-08).
+    """
+    shell.as_account(shell.ipc("toggle"))
+    shell.launcher_ready()
+    shell.type_in("comp")
+    shell.close_launcher()
+
+    def catalogued() -> None:
+        shell.as_account(shell.ipc("list"))
+
+    wanted_as_sources_wake(shell, catalogued, lambda shown: bool(shown["open"]), FOLLOWED_UNKEYED)
+
+
+def test_a_place_entered_as_a_kept_openings_sources_wake_has_each_follow_first(
+    shell: Shell,
+) -> None:
+    """A place entered from outside while sources still wait has each follow its open first.
+
+    Entering asks every source where the name leads before the place is entered, so those
+    still waiting follow before that, by the entering's own call.
+    """
+
+    def entered() -> None:
+        shell.as_account(shell.ipc("collection", "emoji"))
+
+    wanted_as_sources_wake(shell, entered, lambda shown: len(shown["path"]) > 0, FOLLOWED_ENTERING)
+
+
+def test_a_click_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Shell) -> None:
+    """A click on a row while sources still wait to wake has each follow the open first.
+
+    The card's own catching of a click, which fills an opening in before its first frame,
+    stays on while sources wake, so the row clicked acts on a source that has followed. The
+    click is sent with the shell held, so it's heard before the slices after it.
+    """
+
+    def clicked() -> None:
+        card = shell.showing()["card"]
+        down = (card["foot"] - card["top"]) // FIRST_ROW
+        with shell.frozen():
+            shell.click((card["left"] + card["right"]) // 2, int(card["top"] + down))
+
+    wanted_as_sources_wake(shell, clicked, lambda shown: bool(shown["open"]), FOLLOWED_CLICKED)
 
 
 def test_a_kept_opening_fills_in_on_its_first_frame(shell: Shell) -> None:

@@ -2523,11 +2523,12 @@ mod tests {
         assert_eq!((was[10].as_str(), was[13].as_str()), ("30", " CMD /"));
         opened.told_until("done");
         // The next 3 after the 30 he was on is the 31 the cell wrote
-        // under what's shown, and not one sought from its newest.
+        // under what's shown, and not one sought from its newest: the
+        // view goes after it only as far as keeps his margin under it.
         opened.type_in("3");
         let now = opened.rows();
-        assert_eq!(now[..12], was[..12], "the lines he was reading moved");
-        assert_eq!((now[12].as_str(), now[13].as_str()), ("31", " CMD /3"));
+        assert_eq!(now[..8], was[4..12], "the view went elsewhere");
+        assert_eq!((now[8].as_str(), now[13].as_str()), ("31", " CMD /3"));
         // Given up, he's on the 30 still, the lines where they were.
         opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let now = opened.rows();

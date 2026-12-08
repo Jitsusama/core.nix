@@ -25,7 +25,8 @@
 //! would send to Joel's own Slack, which nothing sends yet either.
 //!
 //! Long because the cases of a notice tried again drive its private look
-//! with a clock of their own, so they live beside it.
+//! with a clock of their own, so they live beside it, as does the case of
+//! the look at what a stop paused, private too and driven the same way.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -197,7 +198,17 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
     let mut tending = pause::Tending::default();
     loop {
         if let Some(plan) = pause.as_ref() {
-            hold_paused(plan, &state, &host, &mut tending);
+            let mut runs = pause::System { limit: STEP };
+            let mut journal = |line| eprintln!("{line}");
+            hold_paused(
+                plan,
+                &state,
+                &host,
+                now_ms(),
+                &mut tending,
+                &mut runs,
+                &mut journal,
+            );
         }
         let mark = mark(&state);
         // Looked at each time while a notice is to be sent again, so its
@@ -230,15 +241,25 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
     }
 }
 
-/// While a stop on everything stands, freezes agents' work started since
-/// and refuses agents' starts found open; once it's resumed, undoes what
-/// it paused. Each is journalled, a failure that lasts as `tending`
-/// rations it, a tend that fails whole among them.
-fn hold_paused(plan: &pause::Plan, state: &Path, host: &str, tending: &mut pause::Tending) {
-    let mut runs = pause::System { limit: STEP };
-    let at = now_ms();
-    for line in tending.tend(plan, state, host, at, &mut runs) {
-        eprintln!("{line}");
+/// One look at `at`, in milliseconds: while a stop on everything
+/// stands, freezes agents' work started since and refuses agents' starts
+/// found open; once it's resumed, undoes what it paused. It asks `runs`
+/// for each thing done on the machine and tells `tell` each line, a
+/// failure that lasts as `tending` rations it, a tend that fails whole
+/// among them. The daemon gives it the time, the machine's programs and
+/// its journal; it reads no clock and builds no runner or journal, so a
+/// case drives a look with each of its own.
+fn hold_paused(
+    plan: &pause::Plan,
+    state: &Path,
+    host: &str,
+    at: u64,
+    tending: &mut pause::Tending,
+    runs: &mut dyn Runs,
+    tell: &mut dyn FnMut(String),
+) {
+    for line in tending.tend(plan, state, host, at, runs) {
+        tell(line);
     }
 }
 
@@ -718,18 +739,103 @@ mod tests {
         }
     }
 
-    #[test]
-    fn pause_all_answers_a_stop_that_stands_as_standing_and_a_failed_one_by_its_record() {
-        let root = std::env::temp_dir().join(format!("pineapple-pause-all-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        let plan = pause::Plan {
-            systemctl: PathBuf::from("systemctl"),
+    /// A machine that answers each thing asked with nothing said, and
+    /// keeps each: the program and what it was given.
+    #[derive(Default)]
+    struct Asked(Vec<(PathBuf, Vec<String>)>);
+
+    impl Runs for Asked {
+        fn run(&mut self, program: &Path, given: &[String]) -> Result<String, String> {
+            self.0.push((program.to_owned(), given.to_vec()));
+            Ok(String::new())
+        }
+    }
+
+    /// A plan that names systemd alone: no mycelium, timer, machine or
+    /// realm. Its systemctl is at a path no machine has, so a case that
+    /// got past its stand-in would ask nothing real.
+    fn names_systemd_alone() -> pause::Plan {
+        pause::Plan {
+            systemctl: PathBuf::from("/no/such/systemctl"),
             mycelium: None,
             timers: Vec::new(),
             machines: Vec::new(),
             realms: Vec::new(),
             keep: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_look_takes_the_time_the_tending_the_machine_and_the_journal_it_is_given() {
+        const HOUR: u64 = 3_600_000;
+        let root = std::env::temp_dir().join(format!("pineapple-look-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("a state folder");
+        let plan = names_systemd_alone();
+        let (mut tending, mut machine) = (pause::Tending::default(), Asked::default());
+        let mut looked = |at: u64| {
+            let mut told = Vec::new();
+            let tell = &mut |line| told.push(line);
+            hold_paused(&plan, &root, "here", at, &mut tending, &mut machine, tell);
+            told
         };
+        let failed = |told: &[String]| {
+            told.len() == 1 && told[0].starts_with("<4>couldn't tend what a stop paused: ")
+        };
+        fs::write(root.join("paused"), "").expect("a file where the pause folder goes");
+        let told = [looked(8), looked(9), looked(8 + HOUR)];
+        assert!(
+            failed(&told[0]) && told[1].is_empty() && failed(&told[2]),
+            "a look that fails whole tells why where it is told to, and the tending it was \
+             given holds that back until the time it was given is an hour on: {told:?}"
+        );
+        fs::remove_file(root.join("paused")).expect("the file in the way goes");
+        let said = json!({"scope": "all"});
+        let made = pause_all(&root, &said, Some(&plan), "here", 8 + HOUR, &mut Idle);
+        assert!(made["error"].is_null(), "a stop is made: {made}");
+        // Taking it waits until the stop's hold is gone, with any copy of it a child
+        // that another case forked keeps until it runs its program. It is let go below
+        // with unlock and not by closing it, since unlock frees it for each copy of
+        // this handle too: so the look after that can't find it held.
+        let lock = fs::File::create(root.join("paused/.lock")).expect("its lock");
+        lock.lock().expect("held, as by a stop that hangs");
+        let mut passed: Vec<Vec<String>> = (1..=11)
+            .map(|half| looked(8 + HOUR + half * 30_000))
+            .collect();
+        let eleventh = passed.pop().expect("eleven looks");
+        assert!(
+            passed.iter().all(Vec::is_empty)
+                && eleventh.len() == 1
+                && eleventh[0].starts_with("<4>what a stop paused has gone unlooked"),
+            "looks passed over are told at the first made five minutes of the time given \
+             after the first of them, and at none before: {passed:?} {eleventh:?}"
+        );
+        lock.unlock().expect("let go");
+        assert_eq!(
+            looked(8 + HOUR + 360_000),
+            [
+                "what a stop paused is no longer passed over",
+                "what a stop paused is tended again"
+            ],
+            "a look tells each of its lines, in the order they were answered"
+        );
+        let listed = |(program, given): &(PathBuf, Vec<String>)| {
+            program == &plan.systemctl && given.iter().any(|word| word == "list-units")
+        };
+        assert!(
+            machine.0.len() == 1 && listed(&machine.0[0]),
+            "of those looks only the last, which found a stop standing and wasn't passed \
+             over, asks anything, and it asks the machine it was given what runs: {:?}",
+            machine.0
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn pause_all_answers_a_stop_that_stands_as_standing_and_a_failed_one_by_its_record() {
+        let root = std::env::temp_dir().join(format!("pineapple-pause-all-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let plan = names_systemd_alone();
         let asked = |state: &Path, at: u64| {
             let answer = pause_all(
                 state,
