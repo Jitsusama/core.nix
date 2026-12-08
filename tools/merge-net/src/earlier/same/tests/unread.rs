@@ -8,6 +8,8 @@ use super::super::*;
 use super::{mirror, round, unmerged};
 use crate::tests::git_in;
 
+mod crossed;
+
 /// How ready takes `head` in `repo` against `main`, which no round read,
 /// its change moving `files`, asking `asks` about a pin.
 fn taken(
@@ -25,9 +27,9 @@ fn taken(
     ))
 }
 
-// A lock-only pin declined, a pin beside another file, and a lock whose
-// change git can't read each bring in what no session of ours wrote, so
-// each waits for a round.
+// A lock-only pin declined, a pin beside another file, and a head git
+// can't say meets main each bring in what no session of ours wrote, or
+// may, so each waits for a round or is asked again.
 #[test]
 fn an_unread_head_moving_pins_not_ours_waits() {
     let lock = pins::LOCK;
@@ -45,6 +47,15 @@ fn an_unread_head_moving_pins_not_ours_waits() {
             .as_ref()
             .is_err_and(|why| why.contains("ask ready again")),
         "a lock whose change git couldn't read went on: {unreadable:?}"
+    );
+    // Asked straight, as it is of a head that meets main at one commit
+    // and whose change git then can't read.
+    let unvouched = unvouched(&repo, (&head, "no-such-main", &[]), "unread");
+    assert!(
+        matches!(&unvouched, Unread::Held(why) if why.starts_with("unread; ")
+            && why.contains("'s change couldn't be read (")
+            && why.ends_with("ask ready again once it's collected")),
+        "a head whose change git couldn't read was vouched for: {unvouched:?}"
     );
     fs::remove_dir_all(&repo).unwrap();
     let (repo, head) = pins::tests::pinned_to_b("taken-lock-beside", Some("module.nix"));
@@ -679,104 +690,5 @@ fn a_pin_the_heads_own_lines_book_to_a_file_the_round_read_waits() {
             .as_ref()
             .is_err_and(|why| why.contains("ask ready again")),
         "a pin booked by the head's own lines to a file the round read went on: {waits:?}"
-    );
-}
-
-// A head stacked on a change that has since merged, and that took main
-// in before it did, meets main at two commits. Git names whichever it
-// likes as the base, and from the lower change's own commit a lock
-// the head kept over main's reads as one main never moved.
-#[test]
-fn a_head_that_meets_main_at_two_commits_isnt_read_under() {
-    let (repo, lower) = pins::tests::pinned_to_b("under-crossed", Some("module.nix"));
-    let began = git_in(&repo, &["rev-parse", "main"]);
-    fs::write(repo.join(pins::LOCK), "{\"nodes\":{\"ours\":{}}}\n").unwrap();
-    let read = committed(&repo, "our lock");
-    let once = under::base(&repo, "main", &read);
-    main_moves(&repo, pins::LOCK, "{\"nodes\":{}}\n");
-    git_in(
-        &repo,
-        &["merge", "-q", "-s", "ours", "-m", "keep our lock", "main"],
-    );
-    // The change below lands, by a merge, as main takes them.
-    git_in(&repo, &["checkout", "-q", "main"]);
-    let lands = [
-        "merge",
-        "-q",
-        "-s",
-        "ours",
-        "--no-ff",
-        "-m",
-        "the lower lands",
-    ];
-    git_in(&repo, &[&lands[..], &[&lower]].concat());
-    git_in(&repo, &["checkout", "-q", "pin"]);
-    let head = git_in(&repo, &["rev-parse", "HEAD"]);
-    let twice = under::base(&repo, "main", &head);
-    let waits = taken_past(&repo, &head, &[round(&read, None)], &[], false);
-    // Once it takes main in again it meets main at one commit, but the
-    // commit a round read under it still met main at two.
-    git_in(
-        &repo,
-        &["merge", "-q", "-s", "ours", "-m", "keep it again", "main"],
-    );
-    fs::write(repo.join("notes.nix"), "# a note\n").unwrap();
-    let again = committed(&repo, "a comment");
-    let met = under::base(&repo, "main", &again);
-    let unsure = taken_past(&repo, &again, &[round(&head, None)], &[], false);
-    let landed = git_in(&repo, &["rev-parse", "main"]);
-    fs::remove_dir_all(&repo).unwrap();
-    assert_eq!(met, Ok(landed), "a head that took main in met it elsewhere");
-    assert!(
-        unsure
-            .as_ref()
-            .is_err_and(|why| why.contains("ask ready again")),
-        "a round of a commit that meets main at two commits stood in: {unsure:?}"
-    );
-    assert_eq!(
-        once,
-        Ok(began),
-        "a head off main at one commit met it elsewhere"
-    );
-    assert!(
-        twice
-            .as_ref()
-            .is_err_and(|why| why.ends_with("at one commit alone")),
-        "a head that meets main at two commits was given one as its base: {twice:?}"
-    );
-    assert!(
-        waits
-            .as_ref()
-            .is_err_and(|why| why.contains("ask ready again")),
-        "a head that meets main at two commits, its lock kept over main's, went on: \
-         {waits:?}"
-    );
-}
-
-// The gate itself reads a head's change from where it meets main. A
-// head stacked on a change that landed after the head took main in
-// meets main at two commits, and from the lower change's own commit
-// what the head kept over main's shows as no change at all.
-#[test]
-fn an_unread_head_that_meets_main_at_two_commits_waits() {
-    let (repo, lower) = pins::tests::pinned_to_b("taken-crossed", Some("module.nix"));
-    main_moves(&repo, "other.nix", "# main's\n");
-    git_in(
-        &repo,
-        &["merge", "-q", "--no-ff", "-m", "take main in", "main"],
-    );
-    fs::write(repo.join("notes.nix"), "# a note\n").unwrap();
-    let head = committed(&repo, "a comment");
-    git_in(&repo, &["checkout", "-q", "main"]);
-    let lands = ["merge", "-q", "--no-ff", "-m", "the lower lands"];
-    git_in(&repo, &[&lands[..], &[&lower]].concat());
-    git_in(&repo, &["checkout", "-q", "pin"]);
-    let waits = taken(&repo, (&head, "main", &["notes.nix"]), &unmerged());
-    fs::remove_dir_all(&repo).unwrap();
-    assert!(
-        waits.as_ref().is_err_and(|why| {
-            why.contains("at one commit alone") && why.contains("ask ready again")
-        }),
-        "an unread head that meets main at two commits went on: {waits:?}"
     );
 }
