@@ -3376,12 +3376,10 @@ fn a_host_whose_api_gives_another_file_is_fetched_from() {
     assert!(world.checkout_has(&head), "main wasn't fetched");
 }
 
-/// 7 December: the Mac's checkout held main's commit but not every file in
-/// its folder, so each update failed at git's archive with "invalid
-/// object". What root's copy lacks of the folder is read from the host, each
-/// file checked against its tree, and main is built.
-#[test]
-fn a_folder_the_checkout_holds_in_part_is_filled_from_the_host() {
+/// A checkout holding a hosted main's commit with the object at `path` in
+/// it taken away, as the Mac's was, is updated from: main is built from
+/// what the host gives, and the object isn't written back to the checkout.
+fn a_checkout_lacking(path: &str) {
     let world = with_api();
     let checkout = world.config.hosted.as_ref().unwrap().checkout.clone();
     let head = world.hosted_commit("one", None);
@@ -3395,11 +3393,8 @@ fn a_folder_the_checkout_holds_in_part_is_filled_from_the_host() {
             "+refs/heads/main:refs/remotes/origin/main",
         ],
     );
-    let file = git(&checkout, &["rev-parse", &format!("{head}:machine/file")]);
-    let loose = checkout
-        .join(".git/objects")
-        .join(&file[..2])
-        .join(&file[2..]);
+    let id = git(&checkout, &["rev-parse", &format!("{head}:{path}")]);
+    let loose = checkout.join(".git/objects").join(&id[..2]).join(&id[2..]);
     fs::remove_file(&loose).unwrap();
     assert!(
         world.checkout_has(&head),
@@ -3410,8 +3405,17 @@ fn a_folder_the_checkout_holds_in_part_is_filled_from_the_host() {
     assert_eq!(world.read("seen"), "one");
     assert!(
         !loose.exists(),
-        "the file was written to the checkout, not root's copy"
+        "{path} was written to the checkout, not root's copy"
     );
+}
+
+/// 7 December: the Mac's checkout held main's commit but not every file in
+/// its folder, so each update failed at git's archive with "invalid
+/// object". What root's copy lacks of the folder is read from the host, each
+/// file checked against its tree, and main is built.
+#[test]
+fn a_folder_the_checkout_holds_in_part_is_filled_from_the_host() {
+    a_checkout_lacking("machine/file");
 }
 
 /// 8 December: the Mac's checkout then lacked the folder's own tree, which
@@ -3419,36 +3423,7 @@ fn a_folder_the_checkout_holds_in_part_is_filled_from_the_host() {
 /// The folder is read from the host whole, and main is built.
 #[test]
 fn a_folder_whose_own_tree_the_checkout_lacks_is_read_from_the_host() {
-    let world = with_api();
-    let checkout = world.config.hosted.as_ref().unwrap().checkout.clone();
-    let head = world.hosted_commit("one", None);
-    world.answer();
-    git(
-        &checkout,
-        &[
-            "fetch",
-            "--quiet",
-            "origin",
-            "+refs/heads/main:refs/remotes/origin/main",
-        ],
-    );
-    let tree = git(&checkout, &["rev-parse", &format!("{head}:machine")]);
-    let loose = checkout
-        .join(".git/objects")
-        .join(&tree[..2])
-        .join(&tree[2..]);
-    fs::remove_file(&loose).unwrap();
-    assert!(
-        world.checkout_has(&head),
-        "the checkout lost main's commit too"
-    );
-    world.system(&head);
-    assert_eq!(world.update().1, done(&head));
-    assert_eq!(world.read("seen"), "one");
-    assert!(
-        !loose.exists(),
-        "the tree was written to the checkout, not root's copy"
-    );
+    a_checkout_lacking("machine");
 }
 
 /// The host's API answering for another commit than the head `ls-remote`

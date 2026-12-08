@@ -305,7 +305,7 @@ fn mend(config: &Config, hosted: &Hosted, account: &Account, commit: &str) {
     let (Some(api), Some(tree)) = (&hosted.api, folder(config, hosted, commit)) else {
         return;
     };
-    match read::mend(config, api, || token(hosted, account), &tree) {
+    match crate::mend::mend(config, api, || token(hosted, account), &tree) {
         Ok(0) => {}
         Ok(filled) => eprintln!(
             "update-to-main: root's copy lacked {filled} of the objects in main's folder at {}, \
