@@ -3754,7 +3754,9 @@ fn taken(other: Hello, starting: Option<&Starting>) -> Hello {
 /// ways it passes on are kept as any machine's that made nobody
 /// here. It tells as the end that made a machine does all the same,
 /// so what was kept of it is let go as the link opens
-/// ([`Arrivals::Unsaid`]). The log says so.
+/// ([`Arrivals::Unsaid`]), but for what bears the maker's mark,
+/// which no word of such an end lets go ([`End::put_told`]). The
+/// log says so.
 fn over_a_way(other: Hello, membership: &impl Membership) -> (Hello, bool) {
     if !(membership.pinned() == membership::Pinned::FromAWay && other.releases) {
         return (other, false);
@@ -4312,11 +4314,14 @@ enum Arrivals {
     /// ([`unkeyed`]): its word reads as unsaid.
     Keeps,
     /// The other end said it releases this machine and the record
-    /// names another against it ([`weighed`]): what it tells is kept
-    /// as any machine's that made nobody here is. It tells as the
-    /// end that made a machine does all the same, only as what it
-    /// tells changes, so what was kept of it is let go as the link
-    /// opens, as a maker's is.
+    /// names another against it ([`weighed`]), or a key pinned from a
+    /// way passed on let it in ([`over_a_way`]): what it tells is
+    /// kept as any machine's that made nobody here is. It tells as
+    /// the end that made a machine does all the same, only as what
+    /// it tells changes, so what was kept of it is let go as the
+    /// link opens, as a maker's is, but for what bears the maker's
+    /// mark where no key a hand pinned proved the end
+    /// ([`End::put_told`]).
     Unsaid,
 }
 
@@ -5780,7 +5785,9 @@ impl<S: Store> End<S> {
     /// One told with the mark this machine keeps on what the end that
     /// made it told ([`crate::carry::MAKERS`]), whatever it is set to,
     /// is refused with all told beside it, and what that end told
-    /// before is let go, so no end's word reads as that maker's.
+    /// before is let go, but for what bears the maker's mark where
+    /// no key a hand pinned proved the end, so no end's word reads
+    /// as that maker's.
     /// What the end that made this machine
     /// tells ([`Arrivals::Keeps`]) is kept with that mark, each of them,
     /// where that end is the one kept as having made it, over a link
@@ -5788,8 +5795,9 @@ impl<S: Store> End<S> {
     /// ([`Exchange::made_by_the_other`]), and
     /// every one names this machine as where it goes; one that
     /// names another is refused with all told beside it, and what was
-    /// kept stays. Nothing an end no key proved tells lets go or
-    /// takes the place of what that end told ([`Self::put_told`]).
+    /// kept stays. Nothing an end tells that no key a hand pinned
+    /// to its name proved lets go or takes the place of what the
+    /// maker told under that name ([`Self::put_told`]).
     fn keep_carries(&self, carries: &[Value]) {
         let record = format!("{}'s carries", self.other);
         let marked = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
@@ -5854,10 +5862,19 @@ impl<S: Store> End<S> {
     /// place. It is left with no line of its own, and every refusal
     /// said of what such an end tells is said before this, so the
     /// end reads nothing of what is kept under the name it said.
+    /// The one pin trusted is named, as
+    /// [`Self::vouches_for_its_maker`] names it, so a key pinned any
+    /// other way is held off too. The look for the mark and the put
+    /// are two asks of the store, and no other link's put comes
+    /// between them: this end holds its machine's claim
+    /// ([`takeover::claimed`]) from before it keeps anything until
+    /// it ends, a lock every process over these folders shares, so
+    /// no two links under one name stand at once, and each writes
+    /// only what its own name told.
     fn put_told(&self, told: &[Value]) -> io::Result<()> {
         let makers = |carry: &Value| carry.get(crate::carry::MAKERS).is_some();
-        let by_no_hands_pin = !self.proven || self.pinned == membership::Pinned::FromAWay;
-        if by_no_hands_pin && self.store.told_carries_of(&self.other)?.iter().any(makers) {
+        let by_a_hands_pin = self.proven && self.pinned == membership::Pinned::ByAHand;
+        if !by_a_hands_pin && self.store.told_carries_of(&self.other)?.iter().any(makers) {
             return Ok(());
         }
         self.store.put_told_carries(&self.other, told)
