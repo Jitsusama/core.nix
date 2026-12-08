@@ -61,14 +61,14 @@ fn a_wide_build_goes_to_a_nix_for_each_part_within_what_is_left_of_one_limit() {
     let _ = fs::remove_file(&kept);
     let mut given: Vec<&str> = given.lines().collect();
     given.sort_unstable();
-    let mut wanted = vec!["3400 24"; 16];
-    wanted.insert(0, "3400 23");
-    wanted.push("3400 3");
+    let mut wanted = vec!["3517 24"; 16];
+    wanted.insert(0, "3517 23");
+    wanted.push("3517 3");
     assert_eq!(
         (built, given),
         (Ok(()), wanted),
         "387 checks, 83 seconds into their build, weren't built 24 to a nix, each nix \
-         allowed what is left of the 3483 seconds their count needs, and only the part \
+         allowed what is left of the hour their count is allowed, and only the part \
          that held a check the merge lacks built again"
     );
 }
@@ -125,9 +125,9 @@ fn each_nix_has_what_is_left_of_the_builds_limit_when_it_begins() {
     let _ = fs::remove_file(&kept);
     assert_eq!(
         (built, given.as_str()),
-        (Ok(()), "900\n700\n500\n300\n"),
+        (Ok(()), "1470\n1270\n1070\n870\n"),
         "four nix begun 200 seconds apart, one of them its part's second, weren't each \
-         allowed what was left of their build's 900 seconds then"
+         allowed what was left of their build's 1470 seconds then"
     );
 }
 

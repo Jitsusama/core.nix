@@ -245,7 +245,7 @@ each judges the whole tree, so two changes that touch no file of each
 other's can fail one together, as two did the held count of repeated
 lines on 7 December. They are built on the asking machine, in seconds
 where its store holds code-health as the tree builds it and in minutes
-where it doesn't, the build stopped at fifteen minutes, or at nine
+where it doesn't, the build stopped at fifteen minutes, or at thirty
 seconds for each check it builds where that is longer, up to an hour, however
 many nix build it at once; a machine that
 isn't x86_64-linux

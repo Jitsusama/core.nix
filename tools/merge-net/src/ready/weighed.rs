@@ -11,7 +11,8 @@
 //! queue by another name.
 //!
 //! So a weighing that passes is kept: the main it was made at, the
-//! checks it built, and the program that built them. At a later main,
+//! checks it built, the program that built them, and what one means
+//! (`MEANS`). At a later main,
 //! in the same ask or the next, it is a pass made at that main, and
 //! is asked what any pass is (`earlier/mod.rs`): whether main has
 //! since moved a file the change moved, one naming a path either took
@@ -41,6 +42,16 @@
 //! that judge the whole tree are built at every merge, and the net
 //! checks main after each, telling whoever merged since its last
 //! pass.
+//!
+//! Until late on 8 December a weighing spoke only to the program
+//! that kept it. Main's merge-net moved eight times in two hours
+//! that evening, and each move handed every writer's ask to a new
+//! program that heard none: one head's 168 checks were built three
+//! times over 43 minutes, each time at a main that had moved nothing
+//! they read. What a weighing says is nix's, that these checks
+//! passed at that merge, and the judging of main's moves since is
+//! the asker's own each time; so any merge-net hears one that means
+//! what it means by one.
 //!
 //! The first take of this compared the files that left the pass stale
 //! at the two mains, and asked git of them by name from the folder
@@ -83,15 +94,24 @@ thread_local! {
     static IN_HAND: RefCell<Option<(PathBuf, String)>> = const { RefCell::new(None) };
 }
 
+/// What a weighing kept by this program means: each check it names
+/// was built at what its head landed on its main as, and passed, none
+/// passed over. One kept before weighings said what they mean is read
+/// as meaning 1, which named checks the merge lacked too. A change to
+/// what one vouches for takes the next number, and is heard by none
+/// before it.
+const MEANS: u64 = 2;
+
 /// A weighing that passed: the checks `built` passed at what its head
 /// lands on `main` as, built by `program` at `at` seconds since the
-/// epoch.
+/// epoch, and `means` what its keeper meant by one.
 #[derive(Debug, PartialEq)]
 struct Weighing {
     main: String,
     built: Vec<String>,
     program: String,
     at: u64,
+    means: u64,
 }
 
 /// What a kept weighing is asked before it speaks: the program asking,
@@ -136,6 +156,7 @@ fn kept(root: &Path, commit: &str) -> Option<Weighing> {
         built: built.collect::<Option<Vec<String>>>()?,
         program: kept["program"].as_str()?.to_owned(),
         at: kept["at"].as_u64()?,
+        means: kept["means"].as_u64().unwrap_or(1),
     })
 }
 
@@ -149,7 +170,7 @@ fn keep(root: &Path, commit: &str, weighing: &Weighing) -> Result<(), String> {
     fs::create_dir_all(&folder).map_err(|error| format!("making {}: {error}", folder.display()))?;
     let line = json!({
         "main": weighing.main, "built": weighing.built, "program": weighing.program,
-        "at": weighing.at,
+        "at": weighing.at, "means": weighing.means,
     });
     crate::whole::write(&file, &format!("{line}\n"))?;
     forget_old(&folder, weighing.at);
@@ -223,12 +244,12 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Ve
 }
 
 /// Why `kept` doesn't speak for its head as `asks` finds things, or
-/// nothing where it does: the program asking kept it, within
-/// [`KEPT_FOR`], and main has since moved nothing that reaches the
-/// change.
+/// nothing where it does: it means what this program means by one,
+/// whichever merge-net kept it, it was kept within [`KEPT_FOR`], and
+/// main has since moved nothing that reaches the change.
 fn silent(kept: &Weighing, asks: &Asks) -> Option<String> {
-    if asks.program != Some(kept.program.as_str()) {
-        return Some("another merge-net kept it, or git doesn't name this one".to_owned());
+    if kept.means != MEANS {
+        return Some("the merge-net that kept it meant otherwise by one".to_owned());
     }
     // One dated a day ahead was kept by a clock since set right, and
     // would speak for as long again.
@@ -347,6 +368,7 @@ fn passed_at(commit: &str, main: &str, built: &[String], at: u64) {
         built: built.to_vec(),
         program,
         at,
+        means: MEANS,
     };
     if let Err(why) = keep(&root, commit, &weighing) {
         eprintln!(
