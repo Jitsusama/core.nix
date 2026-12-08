@@ -111,7 +111,7 @@ pub(super) async fn handed_nothing<T>(
 }
 
 /// Whether nothing has answered `seat` yet, reading none of what may.
-fn unanswered(seat: &Client) -> bool {
+pub(super) fn unanswered(seat: &Client) -> bool {
     use std::io::Read as _;
     seat.writing
         .set_nonblocking(true)
@@ -253,7 +253,7 @@ pub(super) fn went(machine: &str) -> Value {
 }
 
 /// What a seat that asked hears next, read on a thread of its own.
-fn next(mut seat: Client) -> JoinHandle<Value> {
+pub(super) fn next(mut seat: Client) -> JoinHandle<Value> {
     tokio::task::spawn_blocking(move || seat.next())
 }
 

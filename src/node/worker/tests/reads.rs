@@ -24,6 +24,7 @@ use crate::store::memory::Memory;
 use crate::wire::Request;
 
 mod apart;
+mod given_up;
 mod refused;
 mod stood;
 
