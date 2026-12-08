@@ -79,9 +79,11 @@ MOST_BOXES = 5000
 # How far past its cut a line is weighed for a secret, so one that straddles the cut is found
 # and one line of any length costs a pass no more than this much of it.
 WEIGHED = 1024
-# A fence longer than this is read as this long, so a plan holds few lengths of fence and a
-# search for each one's close is made a few times and not once a line.
-LONGEST_FENCE = 16
+# The fences nothing closes that a document may hold, each shorter than the last: each costs
+# a search to the document's end, and no document a person wrote holds more than one or two.
+MOST_STRAY = 16
+# How far before a bare `key` the word that names it may sit.
+BEFORE = 16
 MOST_OF_A_ROOM = 1024 * 1024
 # A part's own marks take 5 bytes about one quest's line and 3 more than is counted about many.
 PART = 200 * 1024 - 6
@@ -119,19 +121,25 @@ SECRET = re.compile(
 # A name given a value of some length, and the names that make it a secret's: the word alone
 # or anywhere in a longer name, however joined (DB_PASSWORD, secretKey, AuthToken, PASSWORD2).
 # The name is weighed apart from the search so a long run of marks costs no more than its length.
-# Markdown's marks for bold and code may sit about the name and before the value.
+# Markdown's marks for bold and code may sit about the name and before the value, and the
+# value is any eight characters with no space among them: a password may hold a mark itself.
 ASSIGNED = re.compile(
-    r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*]{0,4}\s*[\"'`*]{0,4}[^\s\"'`*]{8,})"
+    r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*]{0,4}\s*[\"'`*]{0,4}\S{8,})"
 )
 NAMES = re.compile(
-    r"(?i)passw(?:or)?d|secret|token|api[_-]?key|access[_-]?key|(?<![a-z0-9])pass(?![a-z0-9])"
+    r"(?i)passw(?:or)?d|pass[_-]?phrase|secret|token|api[_-]?key|access[_-]?key"
+    r"|(?<![a-z0-9])pass(?![a-z0-9])"
 )
+# Prose spaces a key's name (the API key: ...), so a bare `key` is weighed with the word before.
+KEY = re.compile(r"(?i)key")
+KEYS = re.compile(r"(?i)(?:api|access|secret|private|auth|signing)[\s\"'`*_-]{1,4}$")
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
 BUSY = "another pass is writing it"
 NAMED_AS_ONE = "its name holds something shaped like a secret"
 TOO_MANY = f"it leaves more than {MOST_BOXES} lines open, past what a document may"
+TOO_STRAY = f"it holds more than {MOST_STRAY} fences that nothing closes, past what a document may"
 
 
 class UnreadError(Exception):
@@ -142,7 +150,13 @@ def secret(words: str) -> bool:
     """Say whether words hold something shaped like a secret."""
     if SECRET.search(words):
         return True
-    return any(NAMES.search(name.group(1)) for name in ASSIGNED.finditer(words))
+    for name in ASSIGNED.finditer(words):
+        if NAMES.search(name.group(1)):
+            return True
+        before = words[max(0, name.start(1) - BEFORE) : name.start(1)]
+        if KEY.fullmatch(name.group(1)) and KEYS.search(before):
+            return True
+    return False
 
 
 class UnwrittenError(Exception):
@@ -328,7 +342,7 @@ def opens(line: str) -> tuple[str, int] | None:
     fence = FENCE.match(line)
     if not fence or (fence.group(1)[0] == "`" and "`" in fence.group(2)):
         return None
-    return fence.group(1)[0], min(len(fence.group(1)), LONGEST_FENCE)
+    return fence.group(1)[0], len(fence.group(1))
 
 
 def closes(line: str, mark: str, length: int) -> bool:
@@ -337,7 +351,7 @@ def closes(line: str, mark: str, length: int) -> bool:
     return bool(
         fence
         and fence.group(1)[0] == mark
-        and min(len(fence.group(1)), LONGEST_FENCE) >= length
+        and len(fence.group(1)) >= length
         and not fence.group(2).strip()
     )
 
@@ -348,18 +362,23 @@ def fenced(lines: list[str], body: int) -> set[int]:
     A fence closes only at its own mark, as long at least, with no word after it, so a stray
     mark of another kind above a block pairs with nothing. A fence nothing closes fences
     nothing: hiding the rest of a plan behind one stray mark would lose the work under it,
-    where listing an example costs a line.
+    where listing an example costs a line. A document of more such fences than a person
+    writes is turned away, and said.
     """
     inside: set[int] = set()
     # The shortest fence of each mark that nothing closes from here on: one as long or longer
     # is closed by nothing either, so a plan of stray marks is read once and not once a mark.
     unclosed: dict[str, int] = {}
+    stray = 0
     at = body
     while at < len(lines):
         opened = opens(lines[at])
         if opened and opened[1] < unclosed.get(opened[0], sys.maxsize):
             end = next((to for to in range(at + 1, len(lines)) if closes(lines[to], *opened)), None)
             if end is None:
+                if stray == MOST_STRAY:
+                    raise UnreadError(TOO_STRAY)
+                stray += 1
                 unclosed[opened[0]] = opened[1]
             else:
                 inside.update(range(at, end + 1))

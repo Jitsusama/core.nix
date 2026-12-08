@@ -28,6 +28,10 @@ MOST = 600
 # How large a document may be and how many lines one may leave open, to be read at all.
 MOST_READ = 4 * 1024 * 1024
 MOST_BOXES = 5000
+# The documents the costly case turns away: one of too many boxes, one of too many fences.
+UNCOUNTED = 2
+# The seconds a pass may take here; the timer gives it five minutes.
+LONGEST = 120
 # The mode of a file the account alone reads.
 ALONE = 0o600
 OPEN = "QEST-20261201-OPENED"
@@ -66,7 +70,10 @@ class Kept:
     def run(self, *more: str) -> subprocess.CompletedProcess[str]:
         """Run a pass, as the timer does."""
         asked = [self.program, "write", "--quests", str(self.quests), "--into", str(self.into)]
-        return subprocess.run([*asked, *more], capture_output=True, text=True, check=False)
+        # A pass that does not end is a failure here, as it is under the timer.
+        return subprocess.run(
+            [*asked, *more], capture_output=True, text=True, check=False, timeout=LONGEST
+        )
 
     def index(self) -> Json:
         """Read the index a pass wrote."""
@@ -279,6 +286,12 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "Log in. **Password:** " + "hunter8i" * 2,
         "then **Password**: " + "hunter8j" * 2,
         "and `DB_PASSWORD`: `" + "hunter8k" * 2 + "`",
+        # A value that holds a mark itself, and a name that prose spaces.
+        "set password: aB3*" + "dEfGhIjK" * 2,
+        "PGPASSWORD=it's4" + "secret99",
+        "rotate the API key: " + "9f8e7d6c" * 3,
+        "the **Secret Key:** " + "9f8e7d6d" * 3,
+        "passphrase: " + "correct-horse-battery",
         # Split by a mark that shows as nothing, which goes out joined.
         "set pass" + "\u200b" + "word: " + "hunter8h" * 2,
         "push with gh" + "\u200d" + "p_" + "A1b2C3d4" * 3,
@@ -367,24 +380,32 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # a plan of fences nothing closes, and a plan of nothing but boxes.
     run = "- [ ] 1. " + "a-b_" * 100_000 + " password: " + "hunter9z" * 2
     stray = ["~~~x"] * 50_000
-    # Each fence shorter than the last, over a long tail: once a search to the end for each.
-    stray += ["~" * length + "x" for length in range(1500, 2, -1)] + [""] * 300_000
+    # Each fence shorter than the last, over a long tail: a search to the end for each, so a
+    # document of more of them than a person writes is turned away.
+    falling = ["~" * length + "x" for length in range(1500, 2, -1)] + [""] * 300_000
+    few = ["~" * length + "x" for length in range(18, 2, -1)]
     kept.quest(
         OPEN,
         readme(OPEN, "Pasted Into", run, "- [ ] 2. After it"),
         plans__PLAN_1=plan("build", *stray, "- [ ] 1. Under them all"),
         plans__PLAN_2=plan("build", *["- [ ] x"] * (MOST_BOXES + 1)),
         plans__PLAN_3=plan("build", *["- [ ] x"] * MOST_BOXES),
+        plans__PLAN_4=plan("build", *falling, "- [ ] 1. Under too many"),
+        plans__PLAN_5=plan("build", *few, "- [ ] 1. Under a few"),
     )
     ran = kept.run()
     assert ran.returncode == 0
     quest = kept.listed()[OPEN]
-    said, strays, most = quest["documents"]
+    said, strays, most, some = quest["documents"]
+    assert [item["text"] for item in some["items"]] == ["1. Under a few"]
+    assert (
+        "PLAN_4.md is not counted: it holds more than 16 fences that nothing closes" in ran.stderr
+    )
     long, after = said["items"]
     assert (len(long["text"]), long["cut"], after["text"]) == (MOST, True, "2. After it")
     assert [item["text"] for item in strays["items"]] == ["1. Under them all"]
     assert (most["name"], len(most["items"])) == ("plans/PLAN_3.md", MOST_BOXES)
-    assert quest["unread_documents"] == 1
+    assert quest["unread_documents"] == UNCOUNTED
     assert "PLAN_2.md is not counted: it leaves more than 5000 lines open" in ran.stderr
 
 
@@ -461,6 +482,10 @@ budget: none
     }
     (folder / "attachments" / "sessions-from-room-7.json").write_text(json.dumps(room))
     (folder / "attachments" / "sessions-from-torn.json").write_text("{")
+    # A room named like a key is no seat's host: its name would go out.
+    keyed = {"sessions": [{"id": "01a2f00f", "status": "active"}]}
+    named = "sessions-from-sk-" + "a1b2c3d4" * 3 + ".json"
+    (folder / "attachments" / named).write_text(json.dumps(keyed))
     # What a room took out is the README's own: never a session another room holds. A file
     # of another shape, or nested past reading, says nothing and costs nothing.
     (folder / "attachments" / "sessions-from-zeta.json").write_text('{"gone": ["01a2f00d"]}')
