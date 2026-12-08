@@ -44,10 +44,11 @@ fn a_microphone_running_with_no_call_is_not_heard() {
 }
 
 #[test]
-fn a_call_on_hears_the_microphone_it_runs_until_its_over() {
+fn a_call_on_hears_the_microphone_it_records_from_until_its_over() {
     let mut follower = Follower::default();
     let start = Instant::now();
     follower.take(&json!([mv7("running"), chrome()]));
+    follower.take(&wired_from(31));
     assert_eq!(
         follower.stepped(start),
         None,
@@ -135,6 +136,7 @@ fn a_microphone_running_once_a_call_is_on_is_heard_then() {
     let mut follower = Follower::default();
     let start = Instant::now();
     follower.take(&json!([mv7("suspended"), chrome()]));
+    follower.take(&wired_from(31));
     follower.stepped(start);
     let on = start + Duration::from_secs(3);
     assert_eq!(
@@ -147,5 +149,47 @@ fn a_microphone_running_once_a_call_is_on_is_heard_then() {
         follower.stepped(on + Duration::from_secs(1)),
         Some(the_mv7()),
         "the microphone the call woke wasn't heard"
+    );
+}
+
+/// Noise-cancelled's own capture recording from the MV7's port, which
+/// keeps the MV7 running for as long as it's heard.
+fn our_capture() -> Value {
+    json!([
+        {"id": 50, "type": "PipeWire:Interface:Node", "info": {"state": "running", "props": {
+            "media.class": "Stream/Input/Audio",
+            "node.name": "noise-cancelled.alsa_input.mv7.capture",
+        }}},
+        {"id": 51, "type": "PipeWire:Interface:Port",
+         "info": {"direction": "input", "props": {"node.id": 50}}},
+        {"id": 52, "type": "PipeWire:Interface:Link",
+         "info": {"output-port-id": 31, "input-port-id": 51}},
+    ])
+}
+
+// 8 December: a call fell back to the laptop's microphone for two
+// seconds, and noise-cancelled's capture kept it running and heard for
+// the 41 minutes the call went on, which then offered Choose by Ear for
+// a microphone no call was made on.
+#[test]
+fn a_microphone_the_call_leaves_is_heard_no_longer_though_our_capture_runs_it() {
+    let mut follower = Follower::default();
+    let start = Instant::now();
+    follower.take(&json!([mv7("running"), chrome()]));
+    follower.take(&wired_from(31));
+    follower.stepped(start);
+    let on = start + Duration::from_secs(3);
+    assert_eq!(follower.stepped(on), Some(the_mv7()));
+    follower.take(&our_capture());
+    assert_eq!(
+        follower.stepped(on + Duration::from_secs(1)),
+        None,
+        "our capture beside the call changed what's heard"
+    );
+    follower.take(&wired_from(36));
+    assert_eq!(
+        follower.stepped(on + Duration::from_secs(2)),
+        Some(BTreeSet::new()),
+        "a microphone the call left was heard on, kept running by our capture alone"
     );
 }

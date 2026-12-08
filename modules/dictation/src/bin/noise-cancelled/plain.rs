@@ -6,8 +6,10 @@
 //!
 //! PipeWire's graph is followed as `pw-dump --monitor` prints it, as
 //! call-transcripts follows it, and a call counts as modules/calls counts
-//! one. While a call is on, every microphone running is told to pipe.rs,
-//! which wakes its capture so the worker hears it (worker.rs). Nothing is
+//! one. While a call is on, every microphone something else records from
+//! is told to pipe.rs, which wakes its capture so the worker hears it
+//! (worker.rs), and it's told no longer once nothing else does, since
+//! that capture alone would keep it running to the call's end. Nothing is
 //! cleaned while it's heard, and nothing it hears leaves memory but the
 //! scorer's numbers. A microphone whose twin is recorded from is the
 //! twin's call, and judged as that. Which app the call is in, and what it
@@ -55,13 +57,16 @@ impl Follower {
     }
 
     /// Steps the call on at `now`, answering the microphones to hear when
-    /// they've changed: those running while a call is on, until it's over.
+    /// they've changed: those recorded from while a call is on, until
+    /// it's over.
     pub fn stepped(&mut self, now: Instant) -> Option<BTreeSet<String>> {
         self.call.step(self.graph.call().is_some(), now);
-        // Still heard while a call is ending, so an app reconnecting is
-        // the one call, as modules/calls counts it.
         let heard = match self.call {
-            Call::On | Call::Ending(_) => self.graph.microphones_running(),
+            Call::On => self.graph.microphones_recorded(),
+            // Still heard while a call is ending, so an app reconnecting is
+            // the one call, as modules/calls counts it: its recorder is
+            // gone for the moment, so what it recorded from stays heard.
+            Call::Ending(_) => self.heard.clone(),
             Call::Off | Call::Starting(_) => BTreeSet::new(),
         };
         (heard != self.heard).then(|| {
