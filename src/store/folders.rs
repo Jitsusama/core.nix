@@ -543,6 +543,33 @@ struct Kept {
     facts: Option<Arc<Facts>>,
 }
 
+impl Kept {
+    /// This, a presence read from a file whose stamp moved, as the
+    /// reading `was` kept of that file before, where it says what that
+    /// one said, and otherwise with what `facts_of` reads its body to
+    /// say of its session. Its stamp stays the file's new one, so the
+    /// file is opened for it once. A file laid again as it stood, or
+    /// touched for a far word that moved nothing, would otherwise be
+    /// another reading at each such write, and whatever reads the store
+    /// tells a presence that moved by its reading being another,
+    /// walking the two whole to find them the same. One with no body
+    /// is no reading to share.
+    fn shared_with(
+        mut self,
+        was: Option<&Self>,
+        facts_of: impl Fn(&Value) -> Option<Arc<Facts>>,
+    ) -> Self {
+        match was.filter(|was| was.body.is_some() && was.body == self.body) {
+            Some(was) => {
+                self.body.clone_from(&was.body);
+                self.facts.clone_from(&was.facts);
+            }
+            None => self.facts = self.body.as_deref().and_then(facts_of),
+        }
+        self
+    }
+}
+
 impl Folders {
     /// Writes `holding` as `file` among `holdings`, the leases folder, or
     /// takes the file away where there is none. Where the folder is
@@ -866,7 +893,8 @@ impl Folders {
     /// Each presence in the folder, with what it says of its session where
     /// that reads, read again only where its file changed since it was last
     /// read, and none kept of one gone; each shared, not copied, with what
-    /// reads it.
+    /// reads it, and one read again that says what it said is the reading
+    /// it was ([`Kept::shared_with`]).
     fn presence_records(&self) -> Records {
         self.presence_records_at(Instant::now())
     }
@@ -968,8 +996,8 @@ impl Folders {
             // what fails this one may be no fault of its own.
             let beside = pending > usize::from(last.is_some_and(|one| !one.given_up));
             match self.presence_tried(&folder, &name, stamp, (last, beside), now) {
-                Tried::Kept(mut read) => {
-                    read.facts = read.body.as_deref().and_then(facts_of);
+                Tried::Kept(read) => {
+                    let read = read.shared_with(kept.get(&name), facts_of);
                     seen.insert(name, read);
                 }
                 Tried::Gone => {}
@@ -5186,6 +5214,184 @@ mod tests {
             1,
             "only what stands is kept"
         );
+    }
+
+    /// Lays `body` as the presence file `name` under `presence`, staged
+    /// and renamed into place as the mesh writes its own: another file
+    /// each time, so its stamp moves whatever it holds.
+    fn laid_whole(presence: &Path, name: &str, body: &Value) {
+        let staged = presence.join(format!(".{name}.tmp"));
+        fs::write(&staged, body.to_string()).expect("written");
+        fs::rename(&staged, presence.join(name)).expect("renamed into place");
+    }
+
+    /// Whether `one` and `two`, each a reading of one presence alone, are
+    /// the same reading shared: its body and what it says of its session.
+    fn one_reading(one: &Records, two: &Records) -> bool {
+        let shared = |one: &Option<Arc<Facts>>, two: &Option<Arc<Facts>>| {
+            (one.as_ref().zip(two.as_ref())).is_some_and(|(one, two)| Arc::ptr_eq(one, two))
+        };
+        matches!(
+            (one.read.as_slice(), two.read.as_slice()),
+            ([one], [two]) if Arc::ptr_eq(&one.0, &two.0) && shared(&one.1, &two.1)
+        )
+    }
+
+    // A presence laid again as it stood, as a harness writes its own
+    // whole at a beat that moved nothing, is the reading it was: what
+    // reads the store knows one that didn't move by its reading being
+    // the same one, and walks each body that is another whole to find
+    // out whether it moved.
+    #[test]
+    fn a_presence_laid_again_as_it_stood_is_the_reading_it_was() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let body = json!({"session": "s-one", "title": "one", "at": "2026-12-08T11:00:00Z"});
+        laid_whole(&presence, "s-one.json", &body);
+        let first = folders.presence_records();
+        assert!(first.read[0].1.is_some(), "it says a session");
+        let parsed = folders.facts_parsed();
+        laid_whole(&presence, "s-one.json", &body);
+        let again = folders.presence_records();
+        assert!(
+            one_reading(&first, &again),
+            "laid again as it stood, it is read as another"
+        );
+        assert_eq!(
+            folders.facts_parsed(),
+            parsed,
+            "and what it says of its session is read from it again"
+        );
+    }
+
+    // A far session's presence said again as it was, as a link says each
+    // it carries when it is made again, moves its file's time and no
+    // more: it is the reading it was, the `at` its machine last said
+    // still over what is written.
+    #[test]
+    fn a_far_presence_said_again_as_it_was_is_the_reading_it_was() {
+        let (_dir, store) = store();
+        let put = |at: &str| {
+            let says = json!({"session": "there", "at": at, "step": "a"});
+            (store.put_presence("there", "kestrel", &says)).expect("its machine's word is kept");
+        };
+        let file = store.presence().join("there.json");
+        put("2026-12-08T11:00:00Z");
+        put("2026-12-08T11:01:00Z");
+        let first = store.presence_records();
+        let said = json!("2026-12-08T11:01:00Z");
+        assert_eq!(first.read[0].0["at"], said, "read as its machine said it");
+        age(&file);
+        put("2026-12-08T11:01:00Z");
+        assert_ne!(
+            time(&file),
+            Some(aged()),
+            "said again, its file's time moved"
+        );
+        let again = store.presence_records();
+        assert_eq!(again.read[0].0["at"], said, "and still read as said");
+        assert!(
+            one_reading(&first, &again),
+            "said again as it was, it is read as another"
+        );
+    }
+
+    // The stamp kept of a presence laid again as it stood is the file's
+    // new one: kept as it was, every reading after would open the file
+    // to find it the same.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_presence_laid_again_as_it_stood_is_opened_for_it_once() {
+        use notify::Watcher as _;
+
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let body = json!({"session": "s-one", "title": "one"});
+        laid_whole(&presence, "s-one.json", &body);
+        let first = folders.presence_records();
+        let (tell, heard) = std::sync::mpsc::channel();
+        // Every kind of event, opens included, unlike the store's own.
+        let mut watch = notify::RecommendedWatcher::new(
+            move |event: notify::Result<notify::Event>| {
+                if let Ok(event) = event {
+                    let _ = tell.send(event);
+                }
+            },
+            notify::Config::default(),
+        )
+        .expect("a watcher");
+        watch
+            .watch(&presence, RecursiveMode::NonRecursive)
+            .expect("the folder is watched");
+        laid_whole(&presence, "s-one.json", &body);
+        opened_until(&heard, &presence.join("laid-mark"));
+        let again = folders.presence_records();
+        let opened = opened_until(&heard, &presence.join("again-mark"));
+        assert_eq!(opened, [presence.join("s-one.json")], "opened as it moved");
+        assert!(one_reading(&first, &again), "the reading it was");
+        let third = folders.presence_records();
+        let opened = opened_until(&heard, &presence.join("third-mark"));
+        assert!(opened.is_empty(), "unmoved since, yet opened: {opened:?}");
+        assert!(one_reading(&first, &third), "and the reading it was still");
+    }
+
+    // A presence laid again with one byte another is read anew, its
+    // body and what it says of its session both: only one that stood
+    // as it was is the reading it was.
+    #[test]
+    fn a_presence_laid_again_one_byte_other_is_read_anew() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let body = json!({"session": "s-one", "title": "one"});
+        laid_whole(&presence, "s-one.json", &body);
+        let first = folders.presence_records();
+        let parsed = folders.facts_parsed();
+        let other = json!({"session": "s-one", "title": "onf"});
+        laid_whole(&presence, "s-one.json", &other);
+        let again = folders.presence_records();
+        assert!(
+            !one_reading(&first, &again),
+            "another, it is read as it was"
+        );
+        assert!(
+            !Arc::ptr_eq(&first.read[0].0, &again.read[0].0),
+            "its body is another"
+        );
+        assert_eq!(again.read[0].0["title"], json!("onf"), "the one laid");
+        assert_eq!(
+            folders.facts_parsed(),
+            parsed + 1,
+            "and what it says of its session is read from it"
+        );
+    }
+
+    // Nothing is kept of a presence whose file is gone: laid again as
+    // it stood, it is read from its file as one never seen is.
+    #[test]
+    fn nothing_is_kept_of_a_presence_whose_file_is_gone() {
+        let (dir, folders) = store();
+        let presence = dir.path().join("mesh/presence");
+        let body = json!({"session": "s-one", "title": "one"});
+        laid_whole(&presence, "s-one.json", &body);
+        let first = folders.presence_records();
+        let was = Arc::downgrade(&first.read[0].0);
+        drop(first);
+        assert!(was.upgrade().is_some(), "kept while its file stands");
+        fs::remove_file(presence.join("s-one.json")).expect("taken away");
+        assert!(
+            folders.presence_records().read.is_empty(),
+            "gone, none is read"
+        );
+        assert!(was.upgrade().is_none(), "gone, yet its reading is kept");
+        let parsed = folders.facts_parsed();
+        laid_whole(&presence, "s-one.json", &body);
+        let again = folders.presence_records();
+        assert_eq!(
+            again.read[0].0["title"],
+            json!("one"),
+            "laid again, it is read"
+        );
+        assert_eq!(folders.facts_parsed(), parsed + 1, "from its file");
     }
 
     /// The presence files a watch that hears opens heard opened, up to the
