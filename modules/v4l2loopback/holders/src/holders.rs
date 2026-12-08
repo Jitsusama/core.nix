@@ -477,25 +477,21 @@ mod tests {
 
     #[test]
     fn a_process_that_gives_no_name_is_still_named() {
-        let proc = std::env::temp_dir().join(format!("holders-nameless-{}", std::process::id()));
-        fs::create_dir_all(&proc).unwrap();
+        let proc = crate::camera::tests::scratch("nameless");
         for comm in ["\n", " \n"] {
             fs::write(proc.join("comm"), comm).unwrap();
             fs::write(proc.join("cmdline"), "").unwrap();
             assert_eq!(program(&proc).unwrap(), "?", "a comm of {comm:?}");
         }
-        fs::remove_dir_all(&proc).unwrap();
     }
 
-    /// An empty process folder of the test's own, named by its case, so
-    /// tests that run at once never share one. One a failed run left is
-    /// cleared first.
-    fn fake_proc(case: &str) -> std::path::PathBuf {
-        let name = format!("holders-{case}-{}", std::process::id());
-        let root = std::env::temp_dir().join(name);
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
-        root
+    /// An empty process folder of the test's own, named for its case and
+    /// made new, so tests that run at once never share one, whatever
+    /// another case in this program is named. It is gone when the case
+    /// ends, however it ends, and nothing else removes it: a folder
+    /// removed twice could by then be another asker's.
+    fn fake_proc(case: &str) -> crate::camera::tests::Scratch {
+        crate::camera::tests::scratch(case)
     }
 
     /// A process named reader in the fake folder, whose descriptor 3 links
@@ -554,9 +550,9 @@ mod tests {
     }
 
     /// What a walk of the fake folder names as holding /dev/null, with the
-    /// stand-in unit the one left out. The folder is removed after, even
-    /// when the walk fails. The walk follows descriptor links and compares
-    /// devices, so /dev/null stands in for a camera and none is ever opened.
+    /// stand-in unit the one left out. The walk follows descriptor links
+    /// and compares devices, so /dev/null stands in for a camera and none
+    /// is ever opened.
     fn walked(root: &Path) -> (BTreeSet<String>, HashSet<u32>) {
         walked_after(root, &HashSet::new())
     }
@@ -566,9 +562,7 @@ mod tests {
     /// are read too.
     fn walked_after(root: &Path, before: &HashSet<u32>) -> (BTreeSet<String>, HashSet<u32>) {
         let units = ["stand-in.service".to_owned()];
-        let found = holders_in(root, Path::new("/dev/null"), &units, before);
-        fs::remove_dir_all(root).unwrap();
-        found.unwrap()
+        holders_in(root, Path::new("/dev/null"), &units, before).unwrap()
     }
 
     #[test]
