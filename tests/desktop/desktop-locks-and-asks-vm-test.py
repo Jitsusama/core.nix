@@ -642,7 +642,6 @@ def a_watcher_killed_as_it_stops(desktop: Desktop) -> Iterator[Callable[[str], N
     watcher's unit runs once it has ended waits HELD seconds first, so a unit that took the
     mark down beside the watcher, not after it, would have done so before the mark was put
     up. Leaving, the settings that made it so are gone, no watcher runs and the mark is down.
-    What is given is what follows systemctl's stop: the units, after any option of the stop.
     """
     machine = desktop.machine
 
@@ -716,17 +715,12 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
     takes the mark down once swayidle-away has stopped, and no watcher is left starting for a
     session that ended. The session's systemd side is graphical-session.target, which the
     stand-in compositor starts and other units go on needing once that has stopped, so the
-    target itself is stopped, as it is when a session ends, and by jobs nothing may replace,
-    which is how niri's session script ends one (it starts niri-shutdown.target so). A plain
-    stop is one that any start needing the session up cancels. Run alone on 8 December 2026
-    this test stopped a session nine seconds old: a program still starting asked for the
-    portal, whose unit holds the target to be up, and that ask cancelled the target's stop
-    about every other run, which left the session up and the mark's unit running. Run whole
-    it met a session long settled, and passed. It is the one test that takes the
-    whole session down, so it comes last but for the read of the shell's journal. Starting
-    the compositor and the shell again gives that read its session back, the shell being the
-    one unit here that the session doesn't start: the watcher stays down, since this desktop
-    has no session start it (desktop.nix).
+    target itself is stopped, by a job nothing replaces, as niri's session script ends one: a
+    start that needs the session up, as the portal's does, cancels a plain stop. It is the one
+    test that takes the whole session down, so it comes last but for the read of the shell's
+    journal. Starting the compositor and the shell again gives that read its session back, the
+    shell being the one unit here that the session doesn't start: the watcher stays down, since
+    this desktop has no session start it (desktop.nix).
     """
     machine = desktop.machine
     down = " && ".join(
@@ -735,8 +729,7 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
             state_is("mark-goes-with-the-session", "inactive"),
             # A watcher killed as it was stopped ends as failed, and none starts after it.
             state_is("swayidle-away", "failed|inactive"),
-            # None of the session's stops is still under way: one that nothing may replace
-            # refuses the start that brings the session back.
+            # No stop is left either: such a one refuses the start that brings the session back.
             "! systemctl --user list-jobs --no-legend | grep -q ' stop '",
         ]
     )
@@ -754,14 +747,9 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
             try:
                 machine.wait_until_succeeds(desktop.in_session(down), timeout=timedelta(seconds=30))
             except Exception:
-                # Which of the three stayed up, or which stop is left, is the whole of why,
-                # and the wait can't say.
-                print(
-                    desktop.diagnosis(
-                        f"systemctl --user show -p Id,ActiveState,Result {units};"
-                        " systemctl --user list-jobs --no-pager"
-                    )
-                )
+                # Which of the three stayed up, or which stop is left, the wait can't say.
+                shown = f"systemctl --user show -p Id,ActiveState,Result {units}"
+                print(desktop.diagnosis(f"{shown}; systemctl --user list-jobs --no-pager"))
                 raise
             desktop.as_account(f"test ! -e {HERE}")
     finally:
