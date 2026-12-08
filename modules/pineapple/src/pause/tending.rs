@@ -242,12 +242,7 @@ impl Tending {
         let mut lines = Vec::new();
         lines.extend(self.looked(at));
         lines.extend(self.failing.ends(TENDED, "its failing", at));
-        if !tended.froze.is_empty() {
-            lines.push(format!(
-                "paused agents' work started since: {}",
-                named(&tended.froze)
-            ));
-        }
+        lines.extend(paused(tended));
         if !tended.stood.iter().any(|stop| self.stood.contains(stop)) {
             self.unheld.clear();
             self.undone.clear();
@@ -400,6 +395,18 @@ impl Tending {
         }
         lines
     }
+}
+
+/// What is said of the work and timers a look paused: those started
+/// since the stop, and apart from them those a stop couldn't list when
+/// it was said, which may have run then.
+fn paused(tended: &Tended) -> Vec<String> {
+    let told = |what: &str, units: &[String]| {
+        (!units.is_empty()).then(|| format!("paused agents' work {what}: {}", named(units)))
+    };
+    let since = told("started since", &tended.froze);
+    let missed = told("the stop couldn't list, or started since", &tended.missed);
+    since.into_iter().chain(missed).collect()
 }
 
 /// One thing told while it lasts, as [`Hourly`] rations it, and whether

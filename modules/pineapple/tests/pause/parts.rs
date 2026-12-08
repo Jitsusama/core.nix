@@ -203,14 +203,21 @@ fn a_part_systemd_wont_show_is_told_and_the_work_in_the_parts_it_shows_is_held()
     let look = tended(&plan(), &state, 2, &mut here);
     let whats: Vec<&str> = look.unheld.iter().map(|one| one.what.as_str()).collect();
     assert_eq!(
-        (whys(&look), whats, &look.froze),
+        (whys(&look), whats, &look.missed, &look.froze),
         (
             vec![AT_LOOK],
             vec!["work's show"],
-            &vec!["work-0-0.scope".to_owned()]
+            &vec!["work-0-0.scope".to_owned()],
+            &Vec::new()
         ),
-        "a look under the same refusal freezes what started since among the units \
-         shown, and says that work among the rest runs on, as a thing of its own"
+        "a look under the same refusal freezes what is new to it among the units \
+         shown, as work the stop may not have been shown, and says that work among \
+         the rest runs on, as a thing of its own"
+    );
+    assert_eq!(
+        json(&state.join("paused/stop-all-1.json"))["unlisted"],
+        serde_json::json!(["work"]),
+        "and the record says still that agents' work went unlisted, a part unshown"
     );
     assert_eq!(
         (
@@ -223,9 +230,44 @@ fn a_part_systemd_wont_show_is_told_and_the_work_in_the_parts_it_shows_is_held()
     here.refusing = None;
     let look = tended(&plan(), &state, 3, &mut here);
     assert_eq!(
-        (whys(&look).len(), &look.froze),
-        (0, &vec![LATE.to_owned()]),
-        "and once systemd shows them all, the look freezes it and tells nothing"
+        (whys(&look).len(), &look.missed, &look.froze),
+        (0, &vec![LATE.to_owned()], &Vec::new()),
+        "and once systemd shows them all, the look freezes it, as work the stop \
+         couldn't list, and tells nothing"
+    );
+    assert_eq!(
+        json(&state.join("paused/stop-all-1.json")).get("unlisted"),
+        None,
+        "which the record says of none from then"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_shows_every_part_has_listed_what_the_stop_couldnt() {
+    let state = scratch("parts-missed-in-parts");
+    let mut here = crowded();
+    here.refusing = Some(SECOND);
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusing = Some(ALL);
+    let look = tended(&plan(), &state, 2, &mut here);
+    assert_eq!(
+        (whys(&look), &look.missed, &look.froze),
+        (vec![IN_PARTS], &vec![LATE.to_owned()], &Vec::new()),
+        "a look that shows every unit, though in parts, freezes the work the stop \
+         wasn't shown, and doesn't say it started since"
+    );
+    assert_eq!(
+        json(&state.join("paused/stop-all-1.json")).get("unlisted"),
+        None,
+        "and the record says none went unlisted from then, each part shown"
+    );
+    here.units[13] = running("work-0-0.scope", "jobs.slice");
+    let look = tended(&plan(), &state, 3, &mut here);
+    assert_eq!(
+        (&look.missed, &look.froze),
+        (&Vec::new(), &vec!["work-0-0.scope".to_owned()]),
+        "so work the next look finds did start since"
     );
     let _ = fs::remove_dir_all(&state);
 }
