@@ -273,6 +273,23 @@ enum Action {
     /// sent, started or carried by one: they are for a list alone.
     #[command(after_help = "Example:\n  mycelium shown")]
     Shown(Lines),
+    /// Prints what this node has on each machine it links.
+    ///
+    /// One JSON line, as the node answers it: `says` is the whole in
+    /// a sentence, `weighs` names what the node weighed, and `linked`
+    /// names each machine this node links itself with what it has
+    /// there: how many `sessions` it holds on it, how many `parked`
+    /// ones that stand though they ended, and `lasting` where it is
+    /// no worker of this node's. A machine with none of these is not
+    /// yet one with nothing: a shared quest, a lend, a start or a
+    /// carry on its way, a waiting line and what it tells of rooms
+    /// beside it are not weighed. Read it once the node has been up
+    /// some minutes: a link says its machine before its sessions.
+    /// Nothing is ended or dialled by asking. A node started before
+    /// it took this word refuses it, and one that weighs more than
+    /// this build reads is not printed short: both fail, saying why.
+    #[command(after_help = "Example:\n  mycelium business")]
+    Business(Lines),
     /// Prints the questions and holds the mesh waits on.
     ///
     /// Each question of the last two hours still waiting on a peer it
@@ -3979,6 +3996,8 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         // The node's own socket: a worker socket answers its named
         // reads alone, and this is none of them.
         Action::Shown(Lines) => print_read(&socket, &Request::Shown),
+        // The node's own socket too: only the node knows its links.
+        Action::Business(Lines) => print_business(&socket),
         Action::Unanswered(output) => unanswered(reads, &output),
         Action::Said(Lines) => print_records(&socket, mycelium::words::KIND),
         Action::Health { here, lines: Lines } => health(reads, roomed.is_some(), here, realm),
@@ -6847,6 +6866,45 @@ fn read_reply(reply: Reply) -> io::Result<Reply> {
 /// [`read_reply`] takes it.
 fn print_read(socket: &Path, request: &Request) -> io::Result<()> {
     print_line(&read_reply(Client::connect(socket)?.ask(request)?)?)
+}
+
+/// Prints what the node at `socket` has on each machine it links
+/// ([`Request::Business`]), a line of JSON, or nothing where it
+/// answers none, which fails saying why. A node started before it
+/// took the word refuses it as no request, and this is run first on
+/// such a node, right after a build is taken: so that refusal says to
+/// restart the node, and ends as a failure a pipe can't read as an
+/// answer. A node of a later build may weigh what this one reads
+/// none of: printed through this build's words its rows would lose
+/// that, beside a `weighs` that still named it, so a machine with
+/// something on it would read as weighed and empty. That fails too.
+fn print_business(socket: &Path) -> io::Result<()> {
+    use mycelium::wire::Linked;
+    match Client::connect(socket)?.ask(&Request::Business)? {
+        Ok(Response::Business(said))
+            if said
+                .weighs
+                .iter()
+                .any(|one| !Linked::WEIGHS.contains(&one.as_str())) =>
+        {
+            Err(io::Error::other(format!(
+                "the node here weighs {}, more than this build of mycelium reads: ask it \
+                 with the build it runs",
+                said.weighs.join(", ")
+            )))
+        }
+        answer @ Ok(Response::Business(_)) => print_line(&answer),
+        Ok(_) => Err(io::Error::other(
+            "the node answered something other than what it has on its links",
+        )),
+        Err(why) if why.starts_with("not a request: unknown variant") => {
+            Err(io::Error::other(format!(
+                "the node here was started before it said what it has on its links: \
+                 restart it on this build ({why})"
+            )))
+        }
+        Err(why) => Err(io::Error::other(why)),
+    }
 }
 
 /// Says once, for as long as this command runs, that the cells drawn are

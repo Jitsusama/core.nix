@@ -90,6 +90,7 @@ pub use hub::{
     Holder as HubHolder, KIND as HUB_KIND, holders as hub_holders, records as hub_records,
 };
 mod braked;
+mod business;
 mod link_end;
 mod network;
 mod nowhere;
@@ -12578,12 +12579,25 @@ impl<S: Store> Shared<S> {
         (self.shown).beside(&held, &self.machine, || self.store.claimed_here())
     }
 
+    /// What this node has on each machine whose claim its own process
+    /// holds ([`business::of`]): read from the store's claims, the
+    /// sessions held and each machine's mark as a worker, so asking
+    /// it moves nothing. The three are read one after another, so an
+    /// answer made as a link comes or goes may hold two moments. The
+    /// sessions are counted under the node's lock and none copied.
+    fn business(&self) -> crate::wire::Business {
+        let linked = self.store.claimed_here();
+        let held = business::counted(self.lock().state.each_session());
+        business::of(&linked, &held, |machine| self.store.is_worker(machine))
+    }
+
     fn answer(&self, request: Request) -> Reply {
         #[cfg(test)]
         ANSWERED_HERE.set(ANSWERED_HERE.get() + 1);
         match request {
             Request::Sessions => Ok(Response::Sessions(self.lock().state.sessions())),
             Request::Shown => Ok(Response::Shown(self.shown_beside())),
+            Request::Business => Ok(Response::Business(self.business())),
             Request::Machine => Ok(Response::Machine(Box::new(self.measure_said()))),
             // A carry's hands read the realm through this, so it answers
             // each machine as a carry reads it.
@@ -25486,6 +25500,7 @@ fn read_apart(request: &Request) -> bool {
             | Request::Machine
             | Request::Sessions
             | Request::Shown
+            | Request::Business
             | Request::Messages { .. }
     )
 }
