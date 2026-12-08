@@ -211,7 +211,9 @@ onLinux {
   # naming the lent builders that take any build and never the standing
   # ones, and alone passes the credentials a private fetch needs. A Nix
   # that renames a flag or a feature they need leaves a door shut, or
-  # worse, open to a trusted caller.
+  # worse, open to a trusted caller. And a caller that leaves before a
+  # word ends each door's daemon with a code its unit counts a clean end,
+  # or every build stopped mid-way is told as a failed unit.
   nix-offload-standing-door-trusts-no-one =
     let
       lender = {
@@ -394,6 +396,11 @@ onLinux {
           ${lib.getExe' lined.config.nix.package "nix"} \
           ${(doorOf name).serviceConfig.ExecStart}
       '';
+      leftClean = name: ''
+        ${lib.getExe pkgs.bash} ${./tests/a-door-its-caller-left-ends-clean.sh} \
+          ${lib.escapeShellArg (toString ((doorOf name).serviceConfig.SuccessExitStatus or [ ]))} \
+          ${(doorOf name).serviceConfig.ExecStart}
+      '';
     in
     # Kept in Nix because it only joins the store paths of the two doors'
     # starts and their held checks; the trust test itself is its own script.
@@ -406,8 +413,10 @@ onLinux {
       mkdir standing agents
       cd standing
       ${trustsNoOne "nix-offload-standing"}
+      ${leftClean "nix-offload-standing"}
       cd ../agents
       ${trustsNoOne "nix-offload-agents"}
+      ${leftClean "nix-offload-agents"}
       touch $out
     '';
 

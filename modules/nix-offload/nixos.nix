@@ -136,6 +136,12 @@ let
       StandardInput = "socket";
       StandardOutput = "socket";
       StandardError = "journal";
+      # A caller that leaves, as a build stopped mid-way does, ends its
+      # daemon with 1, and that is an end, not a failure: on 7 December
+      # two dozen such were told as failed units in a day. A daemon behind
+      # the door that can't be reached was seen to end it with 0, the
+      # caller hearing the error itself. What it said stays in the journal.
+      SuccessExitStatus = [ 1 ];
       ProtectSystem = "strict";
       ProtectHome = true;
       PrivateTmp = true;
