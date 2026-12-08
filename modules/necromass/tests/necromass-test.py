@@ -676,13 +676,21 @@ def a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is(machine: Machine
     keyed, world = "/trees/keyed", "/world/trees/quest"
     machine.log(
         "pathed",
-        # Cut by a call that names its repository and branch, and answered by its key.
+        # Cut by a call that names its repository and branch, and answered by its key, with
+        # its path beside the answer's words as the work tool gives it.
         assistant(
             "2026-11-29T20:00:00.000Z",
             0.1,
             call("w1", "work", action="tree", repo="a:keyed", branch="of-the-ask"),
         ),
-        result("2026-11-29T20:00:01.000Z", "w1", f"■ keyed\n   at {keyed}"),
+        result(
+            "2026-11-29T20:00:01.000Z",
+            "w1",
+            "■ keyed\n   ~/trees/keyed · git · at 1111111aaaaa",
+            ok=True,
+            path=keyed,
+            key="keyed",
+        ),
         # An answer that names no tree leaves it under the path asked by,
         assistant(
             "2026-11-29T20:01:00.000Z",
@@ -703,7 +711,7 @@ def a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is(machine: Machine
             commit="2",
         ),
         # Asked for by a path inside it and answered by its key, the first is one tree
-        # still, at the path cut where its key ends, on the branch the call made.
+        # still, at the path it was cut at, on the branch the call made.
         assistant(
             "2026-11-29T20:03:00.000Z",
             0.1,
@@ -735,6 +743,90 @@ def a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is(machine: Machine
         | {"path": world, "repo": "a:world"},
     ], line
     assert line["tip"] == {"tree": "keyed", "branch": "of-the-call", "commit": None}, line
+
+
+def a_trees_path_is_said_only_where_the_answer_says_it(machine: Machine) -> None:
+    twice, unsaid = "/home/x/world/trees/world/src", "/trees/unsaid/inner"
+    machine.log(
+        "guessed",
+        # Answered by a key that is a part of the path asked by twice: the first is a
+        # folder above the tree, so the path is cut at neither.
+        assistant(
+            "2026-11-29T20:00:00.000Z",
+            0.1,
+            call("w1", "work", action="branch", tree=twice, name="of-a"),
+        ),
+        result(
+            "2026-11-29T20:00:01.000Z",
+            "w1",
+            "■ world is on of-a, at 1111111 from origin/main.",
+        ),
+        # Answered by a key that is no part of the path asked by, which may be a folder
+        # inside the tree as well as its root.
+        assistant(
+            "2026-11-29T20:01:00.000Z",
+            0.1,
+            call("w2", "work", action="record", tree="/trees/elsewhere/inner"),
+        ),
+        result(
+            "2026-11-29T20:01:01.000Z",
+            "w2",
+            "▫ Recorded 1 path in keyless at 2222222.",
+            commit="2",
+        ),
+        # An answer that names no tree leaves it under the path asked by, at no path, and
+        # what it quotes below its first line names none either.
+        assistant(
+            "2026-11-29T20:02:00.000Z",
+            0.1,
+            call("w3", "work", action="rebase", tree=unsaid, onto="origin/main"),
+        ),
+        result(
+            "2026-11-29T20:02:01.000Z",
+            "w3",
+            "■ of-b replayed onto origin/main.\n   What it left is in stray at 3333333.",
+        ),
+        # A cut says where its tree is, beside its words,
+        assistant(
+            "2026-11-29T20:03:00.000Z",
+            0.1,
+            call("w4", "work", action="tree", repo="a:cut", branch="of-the-cut"),
+        ),
+        result(
+            "2026-11-29T20:03:01.000Z",
+            "w4",
+            "■ cut\n   ~/trees/cut · git · at 4444444aaaaa",
+            ok=True,
+            path="/trees/cut",
+            key="cut",
+        ),
+        # and that stands when a later call asks for it by a path its key is no part of.
+        assistant(
+            "2026-11-29T20:04:00.000Z",
+            0.1,
+            call("w5", "work", action="record", tree="/links/to-it/inner"),
+        ),
+        result(
+            "2026-11-29T20:04:01.000Z",
+            "w5",
+            "▫ Recorded 1 path in cut at 5555555.",
+            commit="5",
+        ),
+    )
+    machine.keep("mesh-workflow/presence", "guessed", {"session": "guessed", "trees": []})
+    machine.keep("quest-workflow/sessions", "guessed", {})
+    assert machine.sweep()["wrote"] == 1, "an ended cell left no line"
+    [line] = machine.humus()
+    nowhere = {"machine": "a-machine", "path": None, "repo": None}
+    assert line["trees"] == [
+        nowhere | {"tree": "world", "branch": "of-a", "commit": None},
+        nowhere | {"tree": "keyless", "branch": None, "commit": "2"},
+        nowhere | {"tree": unsaid, "branch": None, "commit": None},
+        nowhere
+        | {"tree": "cut", "branch": "of-the-cut", "commit": "5"}
+        | {"path": "/trees/cut", "repo": "a:cut"},
+    ], line
+    assert line["tip"] == {"tree": "cut", "branch": "of-the-cut", "commit": "5"}, line
 
 
 def a_forked_cell_counts_only_its_own(machine: Machine) -> None:
@@ -1292,6 +1384,7 @@ def main() -> None:
         a_tip_is_of_one_tree,
         every_tree_a_cell_worked_in_or_held_is_named,
         a_tree_asked_for_by_a_path_is_one_tree_and_says_where_it_is,
+        a_trees_path_is_said_only_where_the_answer_says_it,
         a_forked_cell_counts_only_its_own,
         only_an_ended_cell_leaves_one,
         a_torn_roster_ends_nothing_a_host_owns,

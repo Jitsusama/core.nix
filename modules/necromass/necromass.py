@@ -194,11 +194,12 @@ RESULT = '"message":{"role":"toolResult"'
 STAMPED = re.compile(r'"timestamp":"([^"]+)"')
 OWN_WORDS = re.compile(r"^necromass:\s*(\{.*\})\s*$", re.MULTILINE)
 DOLLARS = re.compile(r"\$\s?(\d+(?:\.\d+)?)")
-# The tree the work tool says it acted on: on its answer's first line after its mark, alone
-# or as what is on a branch at a commit, or as where a commit was recorded.
+# The tree the work tool says it acted on, on its answer's first line after its mark and
+# nowhere further in: alone, or as what is on a branch, or as where paths were recorded.
+# What an answer quotes below that line names no tree.
 HEX = "[0-9a-f]{7,40}"
 TREE_SAID = re.compile(
-    rf"\A\S (\S+)(?:$| is on \S+, at {HEX}\b)|\bin (\S+) at {HEX}\b", re.MULTILINE
+    rf"\A\S (?:(\S+)(?:$| is on \S)|Recorded \d+ paths? in (\S+) at {HEX}\b)", re.MULTILINE
 )
 # What a merge that went through says it merged, and a change named by where it is.
 # It is looked for only where a word starts, so a long run of anything is passed once.
@@ -362,10 +363,14 @@ class Tip:
         The tree is held as worked in only here, by the name the answer gives it, so one
         asked for by its path and answered by its key is one tree: what was held under the
         name asked by, and the branch asked for with it, are the answered tree's.
+
+        Where the tree is comes from the answer alone. One that cuts a tree gives its key
+        and its path beside its words, and that path stands whatever a later call asks by;
+        else the tree's own name says, or the path asked by where the name ends it once.
         """
         asked = words(within(arguments, "tree"))
         said = TREE_SAID.search(text)
-        named = (said[1] or said[2]) if said else None
+        named = words(within(details, "key")) or ((said[1] or said[2]) if said else None)
         under: dict[str, str | None] = {}
         if named and named != self.tree:
             self._at(named)
@@ -375,8 +380,10 @@ class Tip:
         branch = words(within(arguments, "branch")) or words(within(arguments, "name"))
         self.branch = branch or self.branch
         self.commit = words(within(details, "commit")) or self.commit
-        said_here = {"path": rooted(asked, self.tree), "repo": words(within(arguments, "repo"))}
-        self._keep(said_here, under)
+        cut = words(within(details, "path"))
+        was = self.worked.get(self.tree or "", {}).get("path")
+        path = cut if cut and cut.startswith("/") else was or rooted(asked, named)
+        self._keep({"path": path, "repo": words(within(arguments, "repo"))}, under)
 
     def held(self, key: str | None) -> str | None:
         """Give the tree a presence's key names.
@@ -392,18 +399,23 @@ class Tip:
         return ends.pop() if len(ends) == 1 else key
 
 
-def rooted(asked: str | None, tree: str | None) -> str | None:
-    """Give the path a tree is at, where a call of the work tool or its answer says.
+def rooted(asked: str | None, named: str | None) -> str | None:
+    """Give the path a tree is at, where the work tool's answer says, and nothing otherwise.
 
-    A tree named by a path is at it. One named by a key is at the path it was asked for by,
-    cut where the key ends, since a path inside a tree asks for it too.
+    A tree the answer `named` by a path is at it. One it named by a key is at the path it
+    was `asked` for by, cut where the key ends, since a path inside a tree asks for it too:
+    but only where the key is one part of that path exactly once. A key that is a part
+    twice may be a folder above the tree, and one that is no part leaves the path asked by
+    as likely a folder inside the tree as its root. A path nothing answered for is the
+    same guess. Whoever removes a tree by this path removes the wrong folder on a guess, so
+    none is made.
     """
-    if tree and tree.startswith("/"):
-        return tree
-    if not tree or not asked or not asked.startswith("/"):
+    if named and named.startswith("/"):
+        return named
+    if not named or not asked or not asked.startswith("/"):
         return None
     parts = asked.split("/")
-    return "/".join(parts[: parts.index(tree) + 1]) if tree in parts else asked
+    return "/".join(parts[: parts.index(named) + 1]) if parts.count(named) == 1 else None
 
 
 @dataclass
