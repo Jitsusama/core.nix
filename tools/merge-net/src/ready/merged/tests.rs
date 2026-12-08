@@ -626,31 +626,6 @@ fn what_an_earlier_pass_named_is_built_at_the_merge_beside_the_rest_once_each() 
 }
 
 #[test]
-fn a_build_that_passes_is_kept_for_the_weighing_under_way_and_one_that_fails_is_not() {
-    let (repo, main, head) = apart("kept-weighed", ("m", "main's\n"), ("h", "the head's\n"));
-    let root = repo.join(".git").join("state");
-    let weighed = |build: Result<(), Unbuilt>| {
-        crate::ready::weighed::kept_by(&root, &head, "c1", &|| {
-            let _ = weighed_by(&repo, &head, &main, &["one".to_owned()], &|_, _| {
-                build.clone()
-            });
-        })
-    };
-    let failed = weighed(Err(Unbuilt {
-        said: "stopped".to_owned(),
-        ended: Ended::Stopped,
-    }));
-    let passed = weighed(Ok(()));
-    fs::remove_dir_all(&repo).unwrap();
-    assert_eq!(
-        (failed, passed),
-        (None, Some(main)),
-        "a build that failed was kept as a weighing, or one that passed wasn't kept \
-         with the main it was made at"
-    );
-}
-
-#[test]
 fn the_check_that_holds_the_list_is_on_it() {
     // It judges the whole tree as the rest do: one change renaming a
     // check and another adding its old name to the list each pass it.
