@@ -11431,12 +11431,18 @@ written before shows where it was, so a lane seen elsewhere only so
 is held back while it stands there and judged once it doesn't. A
 stub, which says `relayedFrom`, is no machine's own word, and a
 link keeps it with no time, so it is present as no session and
-holds nothing back: its lane is told as one that stands nowhere is.
-A presence under the node's own machine is that machine's own word
-whatever `relayedFrom` it says. The two times are two machines'
-clocks, so a move on quicker than they differ is not seen as one,
-and a lane that ends where it landed so is told as lost where it
-left. The ends
+holds nothing back: its lane is told as one that stands nowhere is,
+though the stub names a third machine it lives on. One kept with a
+time, as a store from before links took it away may hold, holds
+back as an older word does. A presence under the node's own machine
+is that machine's own word whatever `relayedFrom` it says, to that
+node alone: every other node hears it as a stub. The two times are
+two machines' clocks, so a move on quicker than they differ is not
+seen as one, and a lane that ends where it landed so is told as
+lost where it left; and a word from before the going, under a clock
+that runs ahead by more than the time since, reads as a move on, so
+that lane's loss where it went from is told to nobody for the eight
+days a move on is kept. The ends
 a node relays, by a person's or a starter's ask or a cell's end of
 the lane it sprouted beside, are kept in `lost-asked-<realm>.jsonl`
 beside `starts.jsonl`, a line each of `machine`, `held` and `at`,
