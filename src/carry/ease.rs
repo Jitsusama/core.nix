@@ -1503,6 +1503,35 @@ pub(super) mod tests {
         machines
     }
 
+    // Our council on the easing's fixtures (8 December 2026): no case
+    // failed where a look's machines went back to being dated at the
+    // fixed now, or where a room's time stayed there.
+    #[test]
+    fn a_looks_machines_keep_how_long_ago_each_said_its_facts_and_its_room() {
+        let mut realm = realm();
+        realm[1].measured_at = ago(4).to_string();
+        let mut undated = machine("osprey", 4.6);
+        undated.measured_at = "lately".to_owned();
+        realm.push(undated);
+        let moved = measured(&realm, ago(10));
+        let said = |one: &Machine| {
+            let room = one.room.as_ref().map(|room| room.said_at.clone());
+            (one.measured_at.clone(), room)
+        };
+        let looked = Some(ago(10).to_string());
+        assert_eq!(said(&moved[0]), (ago(10).to_string(), looked.clone()));
+        assert_eq!(
+            said(&moved[1]),
+            (ago(14).to_string(), looked.clone()),
+            "one heard four minutes before stays so"
+        );
+        assert_eq!(
+            said(&moved[2]),
+            ("lately".to_owned(), looked),
+            "one that says no time stays so"
+        );
+    }
+
     /// Skiff past its memory limit, tern with room.
     pub(in crate::carry) fn short_realm() -> Vec<Machine> {
         vec![short("skiff"), machine("tern", 4.6)]
@@ -1529,7 +1558,8 @@ pub(super) mod tests {
         history
     }
 
-    /// The realm read at `at`, held as the watch holds it.
+    /// The realm read at `at`, held as the watch holds it: `machines`
+    /// as written, which it moves to that time itself ([`measured`]).
     fn reading(machines: &[Machine], at: Timestamp) -> Reading {
         let mut reading = balance::read(&measured(machines, at), &[], at);
         reading.held = Some(reading.flags.clone());

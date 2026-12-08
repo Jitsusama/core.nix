@@ -1254,6 +1254,67 @@ fn facts_dated_too_far_ahead_are_said_as_ahead_and_not_as_old() {
 }
 
 // Our council on a reading's one freshness (8 December 2026): a
+// machine flagged stale was still named as where new work should go,
+// a line above the one saying that placing there is placing blind.
+#[test]
+fn a_machine_with_room_and_no_fresh_facts_is_no_place_new_work_should_go() {
+    use super::super::STALE_SECONDS;
+    let old = |name: &str| {
+        let mut one = cool(name, 0.2);
+        one.age = Some(STALE_SECONDS + 1);
+        one
+    };
+    let step = |name: &str| refusing_by(&cool(name, 0.1), "stepping", "not yet keyed");
+    let drawn = |others: Vec<Load>| {
+        let names: Vec<String> = others.iter().map(|one| one.machine.clone()).collect();
+        let cools: Vec<&str> = names.iter().map(String::as_str).collect();
+        let mut machines = vec![machine("kestrel", 0.9, 28, 1.75)];
+        machines.extend(others);
+        whole(machines, hot_while("kestrel", &cools))
+    };
+    let shown = drawn(vec![old("osprey")]);
+    assert!(
+        shown.contains(
+            "hot while cool: kestrel is over while osprey last said it had room, but osprey's \
+             facts aren't fresh enough to place by, so no new work should go there by them\n"
+        ),
+        "{shown}"
+    );
+    let shown = drawn(vec![old("osprey"), cool("tern", 0.3)]);
+    assert!(
+        shown.contains(
+            "hot while cool: kestrel is over while tern has room; new work should go to tern,"
+        ),
+        "the one with fresh facts is the place:\n{shown}"
+    );
+    let shown = drawn(vec![old("osprey"), old("tern")]);
+    assert!(
+        shown.contains(
+            "hot while cool: kestrel is over while 2 machines last said they had room, but \
+             none of them says facts fresh enough to place by\n"
+        ),
+        "{shown}"
+    );
+    let shown = drawn(vec![old("osprey"), step("tern"), step("wren")]);
+    assert!(
+        shown.contains(
+            "hot while cool: kestrel is over while 3 machines have room, but 1 of them says \
+             no fresh facts, and of the rest each takes only work that tolerates what it \
+             refuses by\n"
+        ),
+        "{shown}"
+    );
+    let shown = drawn(vec![old("osprey"), old("skiff"), step("tern")]);
+    assert!(
+        shown.contains(
+            "hot while cool: kestrel is over while 3 machines have room, but 2 of them say \
+             no fresh facts, and tern takes only work that tolerates `stepping`\n"
+        ),
+        "{shown}"
+    );
+}
+
+// Our council on a reading's one freshness (8 December 2026): a
 // machine that says no time read "unknown old" with a link to blame,
 // and one dated ahead still showed an age below nothing in its row.
 #[test]
@@ -1267,8 +1328,8 @@ fn facts_that_say_no_time_are_said_so_and_not_as_unknown_old() {
     let shown = said(&read, "work", crate::swarm::WHOLE, false);
     assert!(
         shown.contains(
-            "stale: osprey's facts don't say when they were measured, so they can't be \
-             placed by; placing there is placing blind\n"
+            "stale: osprey's facts say no time that can be read for when they were \
+             measured, so they can't be placed by; placing there is placing blind\n"
         ),
         "{shown}"
     );
@@ -1283,7 +1344,7 @@ fn a_row_says_facts_dated_ahead_as_ahead_and_never_as_an_age_below_nothing() {
     let read = reading(vec![ahead, near], None, vec![]);
     let shown = said(&read, "work", crate::swarm::WHOLE, false);
     assert!(
-        shown.contains("  3 min ahead\n") && shown.contains("   40 s ahead\n"),
+        shown.contains("  +3 min\n") && shown.contains("   +40 s\n"),
         "{shown}"
     );
     assert!(
@@ -2450,8 +2511,8 @@ fn a_move_with_nowhere_to_go_names_each_machine_with_room_passed_over_and_why() 
     assert!(
         said_of.contains(
             "would move: C, idle on osprey, but it would go to no machine with room: kestrel \
-             and skiff say no fresh facts; tern takes only sessions that tolerate what it \
-             refuses by\n"
+             and skiff say no fresh facts; tern takes of sessions only those that tolerate \
+             what it refuses by\n"
         ),
         "{said_of}"
     );
@@ -2479,7 +2540,8 @@ fn a_move_with_nowhere_to_go_names_each_machine_with_room_passed_over_and_why() 
     let said_of = shown(&moved, vec![both]);
     assert!(
         said_of.contains(
-            "no machine with room: tern takes only sessions that tolerate what it refuses by\n"
+            "no machine with room: tern takes of sessions only those that tolerate what it \
+             refuses by\n"
         ),
         "{said_of}"
     );
@@ -2487,8 +2549,18 @@ fn a_move_with_nowhere_to_go_names_each_machine_with_room_passed_over_and_why() 
     let said_of = shown(&moved, several);
     assert!(
         said_of.contains(
-            "no machine with room: kestrel, skiff, tern and 1 more take only sessions that \
-             tolerate what they refuse by\n"
+            "no machine with room: kestrel, skiff, tern and 1 more take of sessions only \
+             those that tolerate what they refuse by\n"
+        ),
+        "{said_of}"
+    );
+    // One runs still go to is said the same: the words are of
+    // sessions, and none says it takes nothing but them.
+    let said_of = shown(&moved, vec![lacking("tern")]);
+    assert!(
+        said_of.contains(
+            "no machine with room: tern takes of sessions only those that tolerate what it \
+             refuses by\n"
         ),
         "{said_of}"
     );
@@ -2511,7 +2583,14 @@ fn a_machine_over_says_what_it_would_move_and_that_nothing_carries_it() {
     use serde_json::json;
     let shown = |would: &serde_json::Value| {
         let hot = moving(&machine("osprey", 0.9, 28, 1.75), would);
-        let read = reading(vec![hot, cool("kestrel", 0.2)], None, vec![]);
+        // Kestrel has room only where it is named, as a reading says
+        // it: one that names no machine holds none with room.
+        let beside = if would.get("to").is_some() {
+            cool("kestrel", 0.2)
+        } else {
+            machine("kestrel", 0.2, 1, 0.1)
+        };
+        let read = reading(vec![hot, beside], None, vec![]);
         said(&read, "work", crate::swarm::WHOLE, false)
     };
     for (would, sentence) in [
