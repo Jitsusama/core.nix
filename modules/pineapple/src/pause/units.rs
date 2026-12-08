@@ -365,8 +365,7 @@ pub fn settle(
     if left.is_empty() {
         return None;
     }
-    let of_one = |line: &&str| left.iter().any(|unit| says_of(line, unit));
-    let said = match why.lines().find(of_one) {
+    let said = match of_one(&why, &left) {
         Some(line) => line.to_owned(),
         None if unnamed => first(&why).to_owned(),
         None => {
@@ -375,6 +374,18 @@ pub fn settle(
         }
     };
     Some((left, said))
+}
+
+/// The line of what systemctl said, `why`, to tell of the units `left`:
+/// the first that names one of them once its terminal sequences are
+/// out, and failing that the first that names one as it stands. A
+/// line naming one only inside a title or a link's address tells
+/// nothing once made plain, so one that names it in what is drawn is
+/// told ahead of it.
+fn of_one<'a>(why: &'a str, left: &[String]) -> Option<&'a str> {
+    let drawn = |line: &&str| left.iter().any(|unit| names_in(&unsequenced(line), unit));
+    let stands = |line: &&str| left.iter().any(|unit| names_in(line, unit));
+    why.lines().find(drawn).or_else(|| why.lines().find(stands))
 }
 
 /// Whether what systemctl said, `why`, names `unit`: whole, with
@@ -390,7 +401,9 @@ pub fn settle(
 /// end of a longer one for the letter its colour ends on. As it stands,
 /// taking a sequence out never un-names a unit: one read as unnamed
 /// beside one that is named is passed over, which costs more than one
-/// told that needn't have been.
+/// told that needn't have been. So a unit named only where no terminal
+/// draws it, as in a link's address, reads as named, as it did before
+/// sequences were taken out.
 fn says_of(why: &str, unit: &str) -> bool {
     names_in(why, unit) || names_in(&unsequenced(why), unit)
 }
@@ -603,7 +616,7 @@ pub fn user(act: &[&str], names: &[String]) -> Vec<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{says_of, user};
+    use super::{of_one, says_of, user};
 
     #[test]
     fn a_unit_is_named_only_whole_whatever_is_set_around_its_name() {
@@ -628,11 +641,18 @@ mod tests {
                 true,
             ),
             ("Failed to freeze unit a.scope:\u{1b}[0mbusy", true),
+            // Only the reading without sequences names this one, and
+            // only while a title left open stops at its line's end.
             (
-                "Failed to freeze unit b.scope: busy \u{1b}]8;;x\n\
-                 Failed to freeze unit a.scope: busy\u{1b}\\",
+                "Failed to freeze unit b.scope\u{1b}]0;\n\
+                 busy\u{7}\u{1b}[1ma.scope\u{1b}[0m: busy",
                 true,
             ),
+            // Both are drawn as one longer name. The first is named as
+            // it stands, where a mark ends the sequence, which is the
+            // telling too much that is taken; the second is named by
+            // neither reading, and would be were a sequence taken out
+            // to leave a blank.
             ("Failed to freeze unit b\u{1b}[2~a.scope: busy", true),
             ("\u{1b}[0;1;31mFailed to freeze b\u{1b}[0ma.scope", false),
             (
@@ -673,6 +693,36 @@ mod tests {
             !says_of("Failed to freeze a.scope, b.scope", ""),
             "and a unit with no name is named by nothing, though nothing of a name \
              stands either side of a comma's blank"
+        );
+    }
+
+    #[test]
+    fn the_line_told_of_a_unit_is_one_that_names_it_in_what_is_drawn() {
+        let left = ["a.scope".to_owned()];
+        let busy = "Failed to freeze unit a.scope: Device or resource busy";
+        let titled = format!("\u{1b}]0;freeze a.scope\u{7}\n{busy}");
+        assert_eq!(
+            of_one(&titled, &left),
+            Some(busy),
+            "a line naming the unit only in a title, which tells nothing once plain, is \
+             passed over for the one that says why"
+        );
+        let coloured = "Failed to freeze unit \u{1b}[1ma.scope\u{1b}[0m: busy";
+        assert_eq!(
+            of_one(&format!("warning: b.scope\n{coloured}"), &left),
+            Some(coloured),
+            "a line naming it in colour is found"
+        );
+        let linked = "\u{1b}]8;;file:///run/a.scope\u{7}see the unit\u{1b}]8;;\u{7}";
+        assert_eq!(
+            of_one(&format!("Failed to freeze\n{linked}"), &left),
+            Some(linked),
+            "where no line names it in what is drawn, one naming it as it stands is told"
+        );
+        assert_eq!(
+            of_one("Failed to freeze unit b.scope: busy", &left),
+            None,
+            "and a line naming other work alone is never told of it"
         );
     }
 

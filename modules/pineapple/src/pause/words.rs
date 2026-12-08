@@ -344,7 +344,7 @@ mod tests {
         for lines in [
             "a\u{1b}]0;b\nc\u{7}d",
             "a\u{1b}]8;;b\r\nc\u{1b}\\d",
-            "a\u{1b}]0;b\n\\c",
+            "a\u{1b}]0;b\n\\c\u{7}",
         ] {
             assert_eq!(
                 unsequenced(lines),
