@@ -336,6 +336,14 @@ QtObject {
         expect("one offering only that it was seen asks nothing, and opening it answers so",
             [seen.asks, seen.offers, LookWants.openAnswers(seen)],
             [false, [{ value: "seen", label: "Just See", follows: "" }], "seen"]);
+        // As the agents daemon reads the same want (Shows.js): one that also takes his words
+        // asks them of him, so it waits, and opening it answers nothing.
+        const wording = raised("2026-11-08T13:02:00.000Z");
+        wording.presence.wants.ask.allowOther = true;
+        expect("one seen that also takes his words asks, and opening it answers nothing",
+            [LookWants.look(wording).asks, LookWants.openAnswers(LookWants.look(wording)),
+                LookWants.looks([wording]).waiting.length],
+            [true, null, 1]);
         expect("its since, its quest, and no file",
             [seen.since, seen.quest, seen.file],
             [Date.parse("2026-11-08T13:00:00.000Z"), "QEST-1-ROOMQS", ""]);

@@ -2820,6 +2820,22 @@ ShellRoot {
             openedSeen === true
                 && JSON.stringify(seenAnswers) === JSON.stringify([["ROOMB1", "seen"]]),
             JSON.stringify([seenLook?.id ?? null, openedSeen, seenAnswers]));
+        // Its side never says it asks: one that only shows him something says why it's there
+        // alone, and one that also takes his words waits, and says it asks (Shows.js).
+        const posted = more => [{ address: "ROOMC1", title: "Room C", presence: { wants: {
+            kind: "approval", since: "2026-11-08T15:00:00.000Z", said: "Look: Read R4",
+            asked: "A room posted its review.\nOpen: https://example.com/r4",
+            ask: Object.assign({ choices: [{ value: "seen", label: "Just See" }] }, more) } } }];
+        const sideOf = one => one === null ? null
+            : now.lookSide(one, Date.now(), now.forYouSaid(Date.now()));
+        Sessions.wanting = posted({});
+        const readSide = sideOf(now.looks.reading.find(one => one.want !== undefined) ?? null);
+        Sessions.wanting = posted({ allowOther: true });
+        const wordedSide = sideOf(now.looks.waiting.find(one => one.want !== undefined) ?? null);
+        expect("a room's look to read never says it asks; one taking his words waits and does",
+            readSide !== null && !readSide.startsWith("asks you")
+                && String(wordedSide).startsWith("asks you"),
+            JSON.stringify([readSide, wordedSide]));
         Sessions.wanting = [];
         now.lookAnswers = {};
         // The cases after count the answers from their own, so these go.
@@ -3196,6 +3212,17 @@ ShellRoot {
         const talksAll = () => [talksOf("on:waiting:item:Sign The Form"), talksOf("on:look:e"),
             talksOf("on:waiting:want:ACTED")];
         const talksAsking = talksAll();
+        // One whose yes only shows him a look to read holds no ask open, so
+        // his words reach it as a talk: its rows offer Talk (Shows.js).
+        const showing = Object.assign({}, acted, { presence: Object.assign({},
+            acted.presence, { wants: { kind: "approval", said: "Look: A review",
+                ask: { choices: [{ value: "seen", label: "Just See" }] } } }) });
+        Sessions.running = [showing];
+        Sessions.wanting = [showing];
+        WaitingOnYou.sessionOf = { "Sign The Form": showing };
+        const talksShown = [talksOf("on:waiting:item:Sign The Form"), talksOf("on:look:e")];
+        expect("a session whose yes only shows a look to read is offered Talk on its rows",
+            JSON.stringify(talksShown) === "[1,1]", JSON.stringify(talksShown));
         const approved = Object.assign({}, acted, { presence: Object.assign({},
             acted.presence, { wants: { kind: "approval", said: "May I?" } }) });
         Sessions.running = [approved];

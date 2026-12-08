@@ -515,6 +515,8 @@
       cp ${../launcher/Agents.qml} agents-view.txt
       cp ${../launcher/Holders.js} Holders.js
       cp ${../launcher/SessionRow.js} SessionRow.js
+      cp ${../launcher/Shows.js} Shows.js
+      cp ${../../agents/tests/only-shows.json} only-shows.json
       cp ${../launcher/Order.js} Order.js
       cp ${../launcher/Landed.js} Landed.js
       cp ${../launcher/ReopenTally.js} ReopenTally.js

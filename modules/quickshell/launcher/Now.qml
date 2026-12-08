@@ -1865,9 +1865,11 @@ Provider {
         if (one.state !== "waiting")
             return ForYou.historySide(one, say);
         const reason = ForYou.reason(lookThing(one), now, say);
+        // One that opening answers only shows him something, so it never says it asks.
+        const asked = LookWants.openAnswers(one) === null
+            && LookForm.asksBack(one, lookOffers(one));
         if (LookForm.secondForm(one))
-            return [LookForm.asksBack(one, lookOffers(one)) ? waitingSaid("asksYou", {}) : "",
-                reason]
+            return [asked ? waitingSaid("asksYou", {}) : "", reason]
                 .filter(part => part !== "").join(" \u00b7 ");
         return Looks.askOf(one) || reason;
     }

@@ -19,6 +19,7 @@ import QtQuick
 import "SessionDrawer.js" as SessionDrawer
 import "Holders.js" as Holders
 import "SessionRow.js" as SessionRow
+import "Shows.js" as Shows
 import "Landed.js" as Landed
 import "ReopenTally.js" as ReopenTally
 import "Reading.js" as Reading
@@ -87,17 +88,10 @@ QtObject {
                     + `"${got}", not "${want}"`);
         }
         // A question or a yes holds an ask open; a want of another kind,
-        // or none, doesn't, nor does a yes that only shows him a look to
-        // read, whose session his words then reach as a talk: one with a
-        // choice of its own, or taking his words, still asks.
-        const shown = (choices, more) => ({ wants: { kind: "approval",
-            ask: Object.assign({ choices: choices }, more) } });
+        // or none, doesn't.
         const asking = [
             [{ wants: { kind: "question" } }, true],
             [{ wants: { kind: "approval" } }, true],
-            [shown([{ value: "seen", label: "Just See" }], {}), false],
-            [shown([{ value: "seen", label: "Just See" }], { allowOther: true }), true],
-            [shown([{ value: "post", label: "Post It" }], {}), true],
             [{ wants: { kind: "action" } }, false],
             [{ wants: null }, false],
             [undefined, false]
@@ -105,6 +99,22 @@ QtObject {
         for (const [presence, want] of asking) {
             if (SessionRow.asks(presence) !== want)
                 failures.push(`asks of ${JSON.stringify(presence)}: not ${want}`);
+        }
+        // Nor does a yes that only shows him a look to read, whose session
+        // his words then reach as a talk, by the one table of cases the
+        // agents daemon's reading is held to as well (joels.rs), so the two
+        // can't part unseen: each case shows or not as the table says, and
+        // asks unless it shows, where it is a question or a yes at all.
+        const table = Beside.json(Qt.resolvedUrl("only-shows.json"));
+        if (table.length < 8 || !table.some(one => one.shows))
+            failures.push(`the table of wants that only show: ${table.length} cases`);
+        for (const one of table) {
+            const kind = one.wants?.kind;
+            const asked = (kind === "question" || kind === "approval") && !one.shows;
+            if (Shows.only(one.wants) !== one.shows)
+                failures.push(`${one.why}: only shows, not ${one.shows}`);
+            if (SessionRow.asks({ wants: one.wants }) !== asked)
+                failures.push(`${one.why}: asks, not ${asked}`);
         }
         // A row offers the acts the daemon serves, in their order, and marks
         // the one its Return does, which for one paused is Resume, not its
