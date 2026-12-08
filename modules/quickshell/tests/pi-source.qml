@@ -54,7 +54,7 @@ QtObject {
                 machine: "lantern", at, attach: ["kitty"], presence: presence("s-out", "A004") },
             "session:s-old": { state: "idle", here: false, machine: "lantern", at,
                 presence: presence("s-old", "A005") },
-            "session:s-nap": { state: "ended", standing: "parked", here: true, at,
+            "session:s-nap": { state: "ended", standing: "parked", here: true, machine: "skiff", at,
                 presence: presence("s-nap", "A006", { state: "parked" }) },
             "session:s-done": { state: "ended", standing: "closed", here: true, at,
                 presence: presence("s-done", "A008") },
@@ -64,6 +64,15 @@ QtObject {
     }
 
     function run() {
+        // This machine goes by the name the node gives it on a session it
+        // says is here, parked ones too, never one a session elsewhere
+        // says; with none here it has no name to carry a quest home to.
+        expect("this machine is named as the node names it on a session here",
+            Pi.machineByNode(held()) === "skiff", Pi.machineByNode(held()));
+        const elsewhere = { "session:s-away": held()["session:s-away"],
+            "carry:7": { here: true, machine: "tern" } };
+        expect("and by no session elsewhere, nor a record that's no session's",
+            Pi.machineByNode(elsewhere) === "", Pi.machineByNode(elsewhere));
         const sorted = Pi.sorted(held());
         const ids = list => list.map(one => one.file).join(" ");
         expect("those the node says run are kept, here and elsewhere",

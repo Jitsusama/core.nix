@@ -43,6 +43,8 @@ pub struct Words {
     /// A session's acts' names and marks, by their ids (`talk` is Talk).
     pub acts: Said,
     pub act_glyphs: Said,
+    /// What Carry Home's row says it sends.
+    pub carry: Said,
     /// How a talk went, by its stage, and its parts' names (talks.rs).
     pub talk_stages: Said,
     pub talk_parts: Said,
@@ -65,6 +67,7 @@ impl Words {
             starts_tell: Said::tells_of(text, "agents:starts-stopped")?,
             acts: Said::names_under(text, "verb:agent")?,
             act_glyphs: Said::glyphs_under(text, "verb:agent")?,
+            carry: Said::of_thing(text, "verb:agent:carry")?,
             talk_stages: Said::of_thing(text, "orchestrators:talk")?,
             talk_parts: Said::names_under(text, "orchestrators:talk")?,
         })
@@ -103,6 +106,11 @@ pub struct Known<'a> {
     /// the machine serves no map, so no row offers a link that leads
     /// nowhere.
     pub map: Option<&'a str>,
+    /// This machine, as the node names it, which a quest on another is
+    /// carried home to: the machine of a session here, so none while no
+    /// session runs here, and no row then offers a carry the node
+    /// couldn't place.
+    pub home: Option<&'a str>,
 }
 
 /// Where a row is placed: how deep, and whether it orchestrates others.
@@ -175,6 +183,11 @@ pub struct Row {
     /// what its Map act opens (`act`).
     #[serde(skip)]
     pub on_map: Option<String>,
+    /// The carry that brings it home, its quest and this machine, where
+    /// it runs on another. Served only as what its Carry Home act has
+    /// the shell ask the node (`act`).
+    #[serde(skip)]
+    pub carries_home: Option<(String, String)>,
     pub ranked: Ranked,
 }
 
@@ -388,6 +401,8 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     .filter(|item| !item.said.is_empty())
     .collect();
     let placed = on_map(known.map, address);
+    let carries_home = carries_home(session, known.home);
+    let acts = standing::acts(stands, windowed, session.here(), placed.is_some());
     Row {
         key: format!("agent:{address}"),
         name: title,
@@ -414,10 +429,15 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
         } else {
             standing::returns(stands, windowed)
         },
-        acts: standing::acts(stands, windowed, session.here(), placed.is_some()),
+        acts: if carries_home.is_some() {
+            standing::with_carry(acts)
+        } else {
+            acts
+        },
         leaves: leaves(session, known, words),
         talk: None,
         on_map: placed,
+        carries_home,
         ranked: Ranked {
             note: joined(&[&under, &noted]),
             side: said_of(&ranked_items),
@@ -451,12 +471,23 @@ impl Row {
     /// place of (modules/keys/language.toml). Map asks the daemon nothing:
     /// it's served as a link to open, whole (ready-rows.md's open act), so
     /// the shell builds no link of its own, opens only what was served, and
-    /// a served row does it as any row's open act is done.
+    /// a served row does it as any row's open act is done. Carry Home's
+    /// ask is the node's, never this daemon's: the node carries a quest
+    /// only for the person's own login and tells that by who asks, so the
+    /// shell sends it the ask as served (carries.rs's `back`), and this
+    /// daemon, asked it, steers nothing (acts.rs's `steer_of`). Its
+    /// session's address rides beside the ask, which the shell never
+    /// sends: it names the row that reads as carrying, the session's own
+    /// wherever the act was pressed.
     pub fn act(&self, id: &str) -> Value {
         if let Some(open) = self.on_map.as_ref().filter(|_| id == "map") {
             return json!({"key": "verb:agent:map", "open": open});
         }
         let address = self.key.trim_start_matches("agent:");
+        if let Some((quest, home)) = self.carries_home.as_ref().filter(|_| id == "carry") {
+            return json!({"key": "verb:agent:carry",
+                "ask": {"ask": "carry", "quest": quest, "to": home, "address": address}});
+        }
         let mut act = json!({"key": format!("verb:agent:{id}"),
             "ask": {"ask": id, "address": address}});
         if id == "close" && !self.leaves.is_empty() {
@@ -465,6 +496,19 @@ impl Row {
             act["costly"] = json!(standing::closing_costs(self.state));
         }
         act
+    }
+
+    /// What its Carry Home sends, said on the row he presses so what he
+    /// presses is what goes: the quest and the machine its ask names. None
+    /// where it offers no carry.
+    #[must_use]
+    pub fn carry_sends(&self, words: &Words) -> Option<String> {
+        let (quest, home) = self.carries_home.as_ref()?;
+        Some(
+            words
+                .carry
+                .fill("sends", &[("quest", quest), ("machine", home)]),
+        )
     }
 
     /// Says first at its right that it answered a talk Joel hasn't read,
@@ -488,6 +532,46 @@ impl Row {
         self.says_first(said);
         self.talk = Some(serde_json::json!({"id": talk, "stage": stage}));
     }
+}
+
+/// The quest a session's Carry Home carries and the machine it goes to,
+/// `home`, this machine as the node names it: for one the node says runs
+/// elsewhere, on a machine in reach, of a quest. None for any other, and
+/// for a quest or a machine whose name isn't shaped as one, which the
+/// shell would send nowhere (CarryBack.js's asked): a session elsewhere
+/// says its own quest, so its row never offers, nor says in its note,
+/// what isn't a quest's id.
+fn carries_home(session: Session, home: Option<&str>) -> Option<(String, String)> {
+    let (quest, home) = (session.quest(), home?);
+    (!session.here() && session.reachable() && quest_shaped(quest) && machine_shaped(home))
+        .then(|| (quest.to_owned(), home.to_owned()))
+}
+
+/// Whether `id` is shaped as a quest's id, whole or bare, as the shell
+/// holds one to (modules/quickshell/QuestId.js's shaped): six capitals
+/// or digits, after `QEST-`, eight digits and a hyphen or after nothing.
+fn quest_shaped(id: &str) -> bool {
+    let short = id.strip_prefix("QEST-").map_or(Some(id), |dated| {
+        let (date, short) = dated.split_at_checked(9)?;
+        let dated = date.ends_with('-') && date.bytes().take(8).all(|one| one.is_ascii_digit());
+        dated.then_some(short)
+    });
+    short.is_some_and(|short| {
+        short.len() == 6
+            && short
+                .bytes()
+                .all(|one| one.is_ascii_uppercase() || one.is_ascii_digit())
+    })
+}
+
+/// Whether `name` is shaped as a machine's, as the shell holds one to
+/// (CarryBack.js's MACHINE): a letter or digit, then those, dots, hyphens
+/// and underscores.
+fn machine_shaped(name: &str) -> bool {
+    name.bytes()
+        .enumerate()
+        .all(|(at, one)| one.is_ascii_alphanumeric() || (at > 0 && b"._-".contains(&one)))
+        && !name.is_empty()
 }
 
 /// A cell's place on the realm's map, as the map reads one from its
@@ -646,6 +730,7 @@ mod tests {
         sharing: bool,
         put_off: Vec<String>,
         map: Option<&'static str>,
+        home: Option<&'static str>,
     }
 
     fn given() -> Given {
@@ -655,6 +740,7 @@ mod tests {
             sharing: false,
             put_off: Vec::new(),
             map: None,
+            home: None,
         }
     }
 
@@ -676,6 +762,7 @@ mod tests {
             shape: &|id| (id == "s-lead").then_some("shapeSquare"),
             put_off: &|one| given.put_off.contains(&one.address().to_owned()),
             map: given.map,
+            home: given.home,
         };
         row(Session(record), place, &known, &words())
     }
@@ -1055,6 +1142,105 @@ mod tests {
         assert_eq!(unnamed.acts.join(" "), "switch talk pause stop close");
     }
 
+    /// Joel, 2026-12-08, told to type `mycelium carry` at a prompt to
+    /// bring a quest home from a room: "why are you telling me to type
+    /// commands in windows?". The node carries a whole quest from the one
+    /// machine its sessions run on, whoever started it there, so every
+    /// session of a quest on another machine offers it, not only one an
+    /// orchestrator carried out.
+    #[test]
+    fn one_on_another_machine_carries_its_quest_home_and_no_other_does() {
+        let home = Given {
+            home: Some("skiff"),
+            ..given()
+        };
+        let acts =
+            |record: &Value, given: &Given| made(record, Place::default(), given).acts.join(" ");
+        let mut record = working();
+        record["presence"]["questInfo"]["id"] = json!("QEST-20261115-HARBOR");
+        assert_eq!(
+            acts(&record, &home),
+            "switch talk pause stop close",
+            "one here has nowhere to be carried"
+        );
+        record["here"] = json!(false);
+        record["machine"] = json!("tern");
+        let away = made(&record, Place::default(), &home);
+        assert_eq!(
+            away.acts.join(" "),
+            "switch talk pause carry stop",
+            "it comes after what holds it and before what ends its turn"
+        );
+        assert_eq!(
+            away.act("carry"),
+            json!({"key": "verb:agent:carry",
+                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff",
+                    "address": "P"}}),
+            "its ask is the node's own, the quest and this machine, for the shell to send, \
+             beside the session whose row it marks"
+        );
+        assert_eq!(
+            acts(&record, &given()),
+            "switch talk pause stop",
+            "with no session here this machine has no name to carry it to"
+        );
+        let mut parked = record.clone();
+        parked["presence"]["state"] = json!("parked");
+        assert_eq!(
+            acts(&parked, &home),
+            "wake talk carry",
+            "one parked there is carried as one running is"
+        );
+        let mut lost = record.clone();
+        lost["state"] = json!("unreachable");
+        assert_eq!(
+            acts(&lost, &home),
+            "switch talk pause stop",
+            "its machine out of reach, the node has no link to carry it by"
+        );
+        // A session elsewhere says its own quest, and this machine's name
+        // is the node's: neither reaches a row unless shaped as one.
+        for unshaped in [
+            "",
+            "QEST-20261115-HARBOR; rm",
+            "harbor",
+            "QEST-2026111-HARBOR",
+        ] {
+            let mut odd = record.clone();
+            odd["presence"]["questInfo"]["id"] = json!(unshaped);
+            odd["presence"]["quest"] = json!(unshaped);
+            assert_eq!(
+                acts(&odd, &home),
+                "switch talk pause stop",
+                "a quest named {unshaped:?} is no quest's id to carry"
+            );
+        }
+        record["presence"]["questInfo"]["id"] = json!("HARBOR");
+        assert_eq!(
+            made(&record, Place::default(), &home).act("carry")["ask"]["quest"],
+            "HARBOR",
+            "a quest minted bare is carried too"
+        );
+        for unshaped in ["", "-skiff", "skiff tern"] {
+            let nowhere = Given {
+                home: Some(unshaped),
+                ..given()
+            };
+            assert_eq!(
+                acts(&record, &nowhere),
+                "switch talk pause stop",
+                "a machine named {unshaped:?} is none to carry it to"
+            );
+        }
+        record["presence"]["questInfo"] = json!({});
+        record["presence"]["quest"] = json!("");
+        assert_eq!(
+            made(&record, Place::default(), &home).act("carry"),
+            json!({"key": "verb:agent:carry", "ask": {"ask": "carry", "address": "P"}}),
+            "an act it doesn't offer asks as any other, naming no carry"
+        );
+    }
+
     #[test]
     fn a_full_context_leads_and_warns() {
         let mut record = working();
@@ -1095,6 +1281,7 @@ mod tests {
             shape: &|_| None,
             put_off: &|_| false,
             map: None,
+            home: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
@@ -1136,6 +1323,7 @@ mod tests {
             shape: &|_| None,
             put_off: &|_| false,
             map: None,
+            home: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
@@ -1185,6 +1373,7 @@ mod tests {
             shape: &|_| None,
             put_off: &|one| one.address() == "A",
             map: None,
+            home: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
@@ -1228,6 +1417,7 @@ mod tests {
             shape: &|_| None,
             put_off: &|_| false,
             map: None,
+            home: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();

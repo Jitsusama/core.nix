@@ -147,11 +147,11 @@ pub fn first(
 }
 
 /// How an area's path names a check that moved rather than a file.
-const CHECK: &str = "check:";
+pub(crate) const CHECK: &str = "check:";
 
 /// How an area's path names a flake input whose lock moved alone, let
 /// through by `lock-after.txt`, rather than a file.
-const LOCK_OF: &str = "lock:";
+pub(crate) const LOCK_OF: &str = "lock:";
 
 /// What a lock moving `input` alone touches the areas as: until
 /// 4 December a lock let through touched nothing, and a mycelium bump

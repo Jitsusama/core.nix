@@ -15,6 +15,13 @@
 // name.
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
+// How long a row reads as carrying before the launcher says no answer came: the node limits
+// no carry, which waits minutes for its sessions to end and start again, and the five seconds
+// an act is given by default (Launcher.qml's becomingWithin) said "not carried" of one still
+// under way. A carry asked is held as asked for as long, so one the node never answers can be
+// asked again after it.
+const PATIENCE_MS = 900000;
+
 // The key a carried row reads as carrying back under, and has its refusal
 // said on: the one ReadyRows.qml made it with from its record's key
 // (KeysServed.js's keyMade), by the agents daemon's socket, `daemon`, as
@@ -27,33 +34,105 @@ function keyed(row, key, daemon) {
 // Carry Back as `served` holds it, its `row` served under `key` by
 // `daemon` with the node's `ask`: the row, keyed as keyed says, reads as carrying back in
 // `said`'s words until the node says the carry has ended, and a refusal is
-// said on it in the node's own words. Only the ask asked rebuilds is sent;
+// said on it in the node's own words. A session's own row, which the shell keys itself, says
+// its key as `shown`, and carries its quest home by the same ask (Agents.qml's carryHome). Once
+// carried, `shell.says`, where it has one, is given the row's name and where it went, for
+// the foot. Only his own Return carries (`shell.own`): a walk from outside, which any program
+// of his can ask, an agent's among them, sends nothing and is told so (`shell.outside`),
+// since the node takes whatever the shell asks for his own. Only the ask asked rebuilds is
+// sent;
 // one that isn't a carry is never sent, and is refused on the row in
 // `said`'s words, since only a row carrying back has a refusal said on it.
 // All of it is here, where carry-back.qml reaches it, so Agents.qml
 // only hands over the provider's becomes and refused and the node's find;
 // left in Agents.qml, the key it chose went unchecked (core.nix#7099's round).
 function carry(served, said, shell) {
+    if (shell.own?.() !== true) {
+        shell.outside?.(said.outside ?? "");
+        return;
+    }
     const { row, key, daemon } = served;
-    const shown = keyed(row, key, daemon);
+    const shown = served.shown ?? keyed(row, key, daemon);
     const ask = asked(served.ask);
+    const once = ask === null ? "" : `${ask.quest} ${ask.to}`;
+    // Asked once: a carry takes the node minutes, and a Return held down or pressed again
+    // meanwhile would ask it the same carry again, so one still unanswered, kept in the
+    // caller's `asking`, is not asked twice. Another row of its quest offers the same carry,
+    // and reads as it did, so the foot says why its Return did nothing.
+    const now = shell.now ? shell.now() : Date.now();
+    if (now - (served.asking?.[once] ?? -PATIENCE_MS) < PATIENCE_MS) {
+        if ((said.already ?? "") !== "") {
+            shell.says?.([[row.name ?? "", said.already]]);
+        }
+        return;
+    }
+    // A refusal is said by the row's name where its row is held no longer, as one answered
+    // after its minutes, rather than dropped (Provider.qml's refused).
+    const named = { name: row.name ?? "", act: "carry back" };
     let answered = false;
     shell.becomes(shown, {
         side: said.carrying ?? "",
         sideItems: [{ said: said.carrying ?? "", keep: 4 }]
-    }, row.name ?? "", "carry back", { done: () => answered });
+    }, row.name ?? "", "carry back", { done: () => answered, within: PATIENCE_MS });
     if (ask === null) {
-        shell.refused(shown, said.unasked ?? "");
+        shell.refused(shown, said.unasked ?? "", named);
         return;
     }
+    // Carry Home goes to this machine alone, as the node itself names it (`home`, the
+    // machines of the sessions it says are here): a row naming any other sends nothing, so
+    // no row, whatever another machine said to make it, carries a quest anywhere but home.
+    if (Array.isArray(served.home) && !served.home.includes(ask.to)) {
+        shell.refused(shown, said.elsewhere ?? "", named);
+        return;
+    }
+    if (served.asking) {
+        served.asking[once] = now;
+    }
+    // A session's own row is the one that reads as carrying, a step out from the act he
+    // pressed, so the foot says it went where he stands.
+    if (served.shown !== undefined) {
+        shell.says?.([[row.name ?? "", said.carrying ?? ""]]);
+    }
     shell.find(ask, answer => {
+        // Only its own record: one answered after its minutes leaves a later ask's standing.
+        if (served.asking?.[once] === now) {
+            delete served.asking[once];
+        }
         const end = ended(answer, said);
         if (end.done) {
             answered = true;
+            const where = landed(answer, said);
+            if (where !== "") {
+                shell.says?.([[row.name ?? "", where]]);
+            }
         } else {
-            shell.refused(shown, end.why);
+            shell.refused(shown, end.why, named);
         }
     });
+}
+
+// Where a carry that ended carried went, in `said`'s words, naming the machine the node says
+// its sessions started on; "" where it names none or the words have none for it.
+function landed(answer, said) {
+    const machine = answer?.carried?.machine;
+    return typeof machine === "string" && MACHINE.test(machine)
+        ? String(said.carried ?? "").replace("{machine}", machine) : "";
+}
+
+// What a carry's row says beside its name, so what Joel presses is what goes: the quest and
+// the machine the ask rebuilt from `served` names, in `said`'s words; "" for anything but a
+// carry, which is never sent.
+function sends(served, said) {
+    const ask = asked(served);
+    return ask === null ? ""
+        : String(said.sends ?? "").replace("{quest}", ask.quest).replace("{machine}", ask.to);
+}
+
+// The ask a session's row was served with its act `key` (modules/agents/src/row.rs's act), or
+// undefined where its row serves none, as before its row is held. Only a carry is rebuilt from
+// it (asked), so anything else there is refused on the row.
+function servedWith(rowActs, key) {
+    return (Array.isArray(rowActs) ? rowActs : []).find(one => one?.key === key)?.ask;
 }
 
 // The node's ask `served` names, or null for anything but a carry of a

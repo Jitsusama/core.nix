@@ -528,6 +528,16 @@ impl Inputs {
         let_go
     }
 
+    /// This machine, as the node names it: the machine of a session it
+    /// says is here, since the node says its own name nowhere else this
+    /// daemon hears. None while no session here names one.
+    fn home(&self) -> Option<&str> {
+        self.sessions
+            .records()
+            .filter(|(_, one)| one["here"] == true)
+            .find_map(|(_, one)| one["machine"].as_str().filter(|name| !name.is_empty()))
+    }
+
     /// Every session there is to reopen, by the sessions running or
     /// parked here now, each worded as its row says it, with Sessions to
     /// Reopen's own record last while any is. One pi's host runs
@@ -856,6 +866,7 @@ impl Inputs {
             shape: &shaped,
             put_off: &put_off,
             map: self.map.as_deref(),
+            home: self.home(),
         };
         let mut reopens = self.reopens();
         let recent = self.recent(&reopens);
@@ -1109,6 +1120,57 @@ mod tests {
              "presence": {"addresses": ["X"]}}
         ]}));
         inputs
+    }
+
+    /// This machine is named by a session the node says is here, never by
+    /// one elsewhere or one that doesn't say, whichever the node lists
+    /// first, and by none while no session here names its machine: a carry
+    /// home goes only to a name the node itself gave this machine, and the
+    /// row of a session elsewhere is served it so.
+    #[test]
+    fn home_is_the_machine_of_a_session_the_node_says_is_here() {
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": []}));
+        assert_eq!(inputs.home(), None, "with no session it has no name");
+        let sessions = |here: &Value| {
+            json!({"records": [
+                {"key": "session:a", "standing": "running", "here": false, "machine": "tern",
+                 "presence": {"addresses": ["A"], "session": "s-a",
+                              "questInfo": {"id": "QEST-20261115-HARBOR"}}},
+                {"key": "session:u", "standing": "running", "machine": "heron",
+                 "presence": {"addresses": ["U"], "session": "s-u"}},
+                {"key": "session:n", "standing": "running", "here": true, "machine": here,
+                 "presence": {"addresses": ["N"], "session": "s-n"}}
+            ]})
+        };
+        inputs.sessions.took(&sessions(&json!("")));
+        assert_eq!(
+            inputs.home(),
+            None,
+            "one elsewhere, one that doesn't say and one here unnamed name none"
+        );
+        inputs.sessions.took(&sessions(&json!("skiff")));
+        assert_eq!(inputs.home(), Some("skiff"), "the one here names it");
+        let served = served(&inputs);
+        let carries = |address: &str| -> Vec<Value> {
+            served
+                .get(&format!("row:agents:{address}"))
+                .expect("its row")["row"]["acts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|act| act["key"] == "verb:agent:carry")
+                .cloned()
+                .collect()
+        };
+        assert_eq!(
+            carries("A"),
+            [json!({"key": "verb:agent:carry",
+                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff",
+                    "address": "A"}})],
+            "the one elsewhere is served the carry of its quest to this machine"
+        );
+        assert_eq!(carries("N"), [] as [Value; 0], "and the one here none");
     }
 
     /// How many landings Landed's records hold.
