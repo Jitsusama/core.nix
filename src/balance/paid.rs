@@ -382,6 +382,30 @@ mod tests {
         );
     }
 
+    // Our council on a reading's one freshness (8 December 2026): the
+    // edge ahead was held only a second past it, and only for cores.
+    #[test]
+    fn cores_dated_as_far_ahead_as_may_be_placed_by_are_counted_with_what_it_held() {
+        let paid = |ahead: i64| {
+            let mut skiff = machine("skiff", true, Readiness::Ready, 96, Some(0.5), Some(2));
+            skiff.measured_at = (now() + jiff::SignedDuration::from_secs(ahead)).to_string();
+            line(&[skiff], &[])["paid"].clone()
+        };
+        let counted = |paid: &Value| {
+            ["measured", "cores_busy", "holding", "sessions"].map(|key| paid[key].clone())
+        };
+        assert_eq!(
+            counted(&paid(STALE_SECONDS)),
+            [json!(1), json!(48.0), json!(1), json!(2)],
+            "as far ahead as may be placed by"
+        );
+        assert_eq!(
+            counted(&paid(STALE_SECONDS + 1)),
+            [json!(0), json!(0.0), json!(0), json!(0)],
+            "a second further"
+        );
+    }
+
     #[test]
     fn what_a_machine_held_too_long_ago_leaves_its_sessions_a_least() {
         let mut osprey = machine("osprey", true, Readiness::Ready, 96, Some(0.25), Some(3));

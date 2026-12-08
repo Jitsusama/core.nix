@@ -3073,6 +3073,7 @@ mod tests {
         at: Timestamp,
     ) -> Option<Value> {
         let declared = declaring(&[Kind::Fence]);
+        let machines = &measured(machines, at);
         let here = Here {
             name: "skiff",
             declared: Some(&declared),
@@ -3088,7 +3089,7 @@ mod tests {
             },
         )]
         .into();
-        let reading = balance::read(&measured(machines, at), &[], at);
+        let reading = balance::read(machines, &[], at);
         easing.look(
             &here,
             reading,
@@ -3385,13 +3386,6 @@ mod tests {
     fn sessions_going_idle_each_minute_hold_no_carry_off() {
         let machines: Vec<Machine> = short_realm();
         let declared = declaring(&[Kind::Fence]);
-        let here = Here {
-            name: "skiff",
-            declared: Some(&declared),
-            machines: &machines,
-            loads: &Loads::new(),
-            workers: &BTreeSet::new(),
-        };
         let mut easing = Easing::default();
         let doubt = "the quest records have not been read yet";
         let cooldown = ease::COOLDOWN.as_mins();
@@ -3417,9 +3411,17 @@ mod tests {
                         ..cell(&format!("s{one}"))
                     })
                     .collect();
+                let machines = measured(&machines, at);
+                let here = Here {
+                    name: "skiff",
+                    declared: Some(&declared),
+                    machines: &machines,
+                    loads: &Loads::new(),
+                    workers: &BTreeSet::new(),
+                };
                 easing.look(
                     &here,
-                    balance::read(&measured(&machines, at), &[], at),
+                    balance::read(&machines, &[], at),
                     cells,
                     &BTreeMap::new(),
                     Ok(0),

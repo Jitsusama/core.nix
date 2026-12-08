@@ -2349,6 +2349,33 @@ fn one_machine_alone_and_two_are_said_as_they_are() {
     );
 }
 
+// Only a machine that takes work and has room is passed over: one
+// that is full, or takes none, is no place whatever else it says.
+#[test]
+fn a_move_names_no_machine_as_passed_over_that_has_no_room_or_takes_no_work() {
+    use serde_json::json;
+    let mut unready = cool("kestrel", 0.2);
+    unready.ready = false;
+    unready.age = None;
+    let mut full = refusing_by(&machine("wren", 0.5, 3, 0.2), "stepping", "not yet keyed");
+    full.age = None;
+    let machines = vec![
+        moving(&machine("osprey", 0.9, 28, 1.75), &json!({"session": "C"})),
+        unready,
+        full,
+    ];
+    let shown = said(
+        &reading(machines, None, vec![]),
+        "work",
+        crate::swarm::WHOLE,
+        false,
+    );
+    assert!(
+        shown.contains("would move: C, idle on osprey, but no machine has room to take it\n"),
+        "{shown}"
+    );
+}
+
 /// `load` as a line kept of it says it, over, with what it `would`
 /// move.
 fn moving(load: &Load, would: &serde_json::Value) -> Load {

@@ -2112,8 +2112,7 @@ mod tests {
     }
 
     // And the same council: the case named for the whole load passed
-    // with the processor read alone. Beside it, this one passes with
-    // neither the processor nor the memory alone.
+    // with the processor read alone. This one fails with it.
     #[test]
     fn the_lightest_with_room_weighs_its_memory_beside_its_processor() {
         let realm = [
