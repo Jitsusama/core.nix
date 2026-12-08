@@ -11,8 +11,9 @@
   passes; a kept record that can't be read fails the pass and is said beside the record's
   own fault with where it is and what ends that: for a link or one not whole, a whole record
   kept in its place, written through no link, or its removal; for a folder, its removal
-  alone; and for one dated ahead of a clock set back, the clock reaching its date or a whole
-  record, since removing it would lose the last one; a record that can't be kept is laid and
-  fails the pass; a link laid where the page goes, or left by a pass that was stopped, is
-  replaced and never written through; and no folder for the page fails saying what makes one
+  alone; and for one dated ahead of a clock set back, the clock coming within ten minutes
+  of its date, a whole record, or its removal, said to lose the last one; a record that
+  can't be kept is laid and fails the pass; a link laid where the page goes, or left by a
+  pass that was stopped, is replaced and never written through; and no folder for the page
+  fails saying what makes one
 ''
