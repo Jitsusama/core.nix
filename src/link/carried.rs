@@ -55,9 +55,9 @@ const ASKED_AGAIN_AFTER: Duration = Duration::from_millis(500);
 /// answered, its connection there having ended first.
 ///
 /// These words are wire: the node that reads them may be another
-/// build than the link that says them, and tells a take that may have
-/// been asked from one refused by them alone, so they change only
-/// with a word both read.
+/// build than the link that says them, and tells a take or a carry
+/// that may have been asked from one refused by them alone, so they
+/// change only with a word both read.
 const DROPPED: &str = "the link dropped before it answered";
 
 /// How long a link waits for its node to answer that it carries the
@@ -511,7 +511,7 @@ pub async fn to_link<R, W>(
         machine,
         said,
         unanswered: HashMap::new(),
-        takes: HashSet::new(),
+        run_on: HashSet::new(),
         lending: HashMap::new(),
         running: HashMap::new(),
         gone,
@@ -548,9 +548,12 @@ struct Handing<'a> {
     machine: &'a str,
     said: Carries,
     unanswered: HashMap<u64, oneshot::Sender<Reply>>,
-    /// Which of those are takes, whose machine restarts on the build
-    /// and may drop its link before its answer crosses.
-    takes: HashSet<u64>,
+    /// Which of those run on at the other machine though its link
+    /// drops before the answer crosses: a take, whose machine
+    /// restarts on the build, and a carry, which goes on telling
+    /// and starting sessions there. The link's answer that it
+    /// dropped is no answer of that machine's to one of these.
+    run_on: HashSet<u64>,
     lending: HashMap<u64, mpsc::Sender<Lent>>,
     running: HashMap<u64, mpsc::Sender<Ran>>,
     /// Where a lend's handing says its reader hung up.
@@ -577,8 +580,8 @@ impl Handing<'_> {
             }
         };
         let ask = self.next;
-        if matches!(asked, Carried::Take { .. }) {
-            self.takes.insert(ask);
+        if matches!(asked, Carried::Take { .. } | Carried::Carry { .. }) {
+            self.run_on.insert(ask);
         }
         write(writing, &ToLink::Handed(Box::new(Handed { ask, asked }))).await?;
         self.unanswered.insert(ask, answer);
@@ -650,11 +653,16 @@ impl Handing<'_> {
                     self.running.remove(&ask);
                 }
                 // A machine that takes a build restarts on it, and its
-                // link may drop before its answer crosses. Its asker
-                // then hears that it was asked and no answer came, as
-                // where this machine dialled, and not that it refused.
+                // link may drop before its answer crosses; one asked
+                // to carry runs on, and its node listens for what
+                // the carry starts here over a link made again. The
+                // asker of either then hears that it was asked and
+                // no answer came, as where this machine dialled, and
+                // not that it refused. The other machine can say
+                // these words itself, and gains nothing it wouldn't
+                // by dropping its link.
                 let unanswered =
-                    self.takes.remove(&ask) && reply.as_ref().is_err_and(|why| why == DROPPED);
+                    self.run_on.remove(&ask) && reply.as_ref().is_err_and(|why| why == DROPPED);
                 if let Some(answer) = self.unanswered.remove(&ask)
                     && !unanswered
                 {
@@ -1418,6 +1426,85 @@ mod tests {
                 .map(|joined| joined.expect("the asker runs")),
             Ok(Ok(dropped())),
             "what a link answers any other ask is its asker's answer"
+        );
+    }
+
+    // KP0L6A's c182d189, 8 December 2026: where the other machine
+    // dialled, a carry whose link dropped unanswered came back to
+    // the node as the link's answer, which reads as a refusal, so
+    // the node ended what its carry back had listed and a link made
+    // again let no arrival (#1809). The asker of a carry hears that
+    // no answer came, as it does where this machine dialled.
+    #[tokio::test]
+    async fn a_carry_whose_link_dropped_before_it_answered_is_unanswered_and_not_refused() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let asks = Asks::default();
+        let mut link = Link::carried_by(&asks).await;
+        let dropped = || Err("the link dropped before it answered".to_owned());
+        let unanswered = || super::super::starts::Unsent {
+            why: "the link to tern dropped before it answered".to_owned(),
+            sent: true,
+        };
+        let back = || Homing {
+            sessions: ["s-harbour".to_owned()].into_iter().collect(),
+            ..Homing::default()
+        };
+        let mut asking = std::pin::pin!(asks.carry_back("tern", QUEST, "skiff", back()));
+        let crossed = tokio::select! {
+            biased;
+            crossed = link.heard() => crossed,
+            reply = &mut asking => panic!("the link was handed nothing: {reply:?}"),
+        };
+        assert!(
+            crossed.contains("\"Carry\""),
+            "the carry crosses: {crossed}"
+        );
+        let reply = dropped();
+        link.say(&FromLink::Answered(Answered { ask: 0, reply }))
+            .await;
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, asking).await,
+            Ok(Err(unanswered())),
+            "the asker of a carry back hears that tern was asked and that no answer came"
+        );
+        let mut asking = std::pin::pin!(asks.carry("tern", QUEST, "osprey", true));
+        let crossed = tokio::select! {
+            biased;
+            crossed = link.heard() => crossed,
+            reply = &mut asking => panic!("the link was handed nothing: {reply:?}"),
+        };
+        assert!(
+            crossed.contains("\"Carry\""),
+            "the carry crosses: {crossed}"
+        );
+        let reply = dropped();
+        link.say(&FromLink::Answered(Answered { ask: 1, reply }))
+            .await;
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, asking).await,
+            Ok(Err(unanswered())),
+            "and so does the asker of a carry to another machine"
+        );
+        // Only a dropped link is no answer: what tern refused a carry
+        // for is its asker's answer, word for word.
+        let refused = || Err(format!("{QUEST} wasn't carried to skiff: tern said no"));
+        let mut asking = std::pin::pin!(asks.carry_back("tern", QUEST, "skiff", back()));
+        let crossed = tokio::select! {
+            biased;
+            crossed = link.heard() => crossed,
+            reply = &mut asking => panic!("the link was handed nothing: {reply:?}"),
+        };
+        assert!(
+            crossed.contains("\"Carry\""),
+            "the carry crosses: {crossed}"
+        );
+        let reply = refused();
+        link.say(&FromLink::Answered(Answered { ask: 2, reply }))
+            .await;
+        assert_eq!(
+            tokio::time::timeout(PATIENCE, asking).await,
+            Ok(Ok(refused())),
+            "a carry tern refused is refused in tern's words"
         );
     }
 

@@ -36202,6 +36202,29 @@ esac
         tern.stopped().await;
     }
 
+    // Council 000120: nothing at the node held the answer back where
+    // what the ask listed stands no longer. A carry back whose mark
+    // went before its link dropped is answered in the link's words
+    // alone.
+    #[tokio::test]
+    async fn a_carry_asked_back_its_link_dropped_says_no_more_where_nothing_stands() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        tern.asks_carry(2, "skiff").await;
+        shares
+            .take_home_no_more("tern", QUEST)
+            .expect("the mark taken away");
+        let answered = tern.drops().await.to_string();
+        assert!(
+            answered.contains("dropped before it answered") && !answered.contains("may carry it"),
+            "the person is told the link dropped, and no more: {answered}"
+        );
+        tern.stopped().await;
+    }
+
     // Only a carry to this machine brings a handover here, so only
     // one marks a handover as taken.
     #[tokio::test]

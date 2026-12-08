@@ -147,7 +147,17 @@ impl Ask {
     /// no longer before than [`STANDS_FOR`]. One asked later than now,
     /// as one kept before the clock stepped back reads, lets nothing.
     fn stands(&self, now: u64) -> bool {
-        self.at <= now && now - self.at <= millis(STANDS_FOR)
+        self.at <= now && !self.apart(now)
+    }
+
+    /// Whether this ask is more than its hour from `now`, before or
+    /// after. One asked a little later than now isn't, though it
+    /// stands at no time before its own: it may be one kept a moment
+    /// ago by an ask that read its clock after this one did. One
+    /// asked more than the hour later is one of a clock since
+    /// stepped back.
+    fn apart(&self, now: u64) -> bool {
+        now.abs_diff(self.at) > millis(STANDS_FOR)
     }
 
     /// Whether an end of this run of the node may hold this ask in
@@ -186,7 +196,17 @@ fn of(at: &Path, done: &str, error: &io::Error) -> io::Error {
 fn read(file: &Path) -> io::Result<Kept> {
     match fs::read(file) {
         Ok(kept) => serde_json::from_slice(&kept).map_err(|error| {
-            let error = io::Error::new(io::ErrorKind::InvalidData, error);
+            // Where it stops reading as one and in which way, and
+            // no word of the reader's own, which can quote what the
+            // file holds.
+            let how = match error.classify() {
+                serde_json::error::Category::Eof => "it ends early",
+                serde_json::error::Category::Syntax => "it is no JSON",
+                _ => "it holds another thing",
+            };
+            let (line, column) = (error.line(), error.column());
+            let stops = format!("{how}, read to line {line} column {column}");
+            let error = io::Error::new(io::ErrorKind::InvalidData, stops);
             of(file, "read as what a carry asked back listed", &error)
         }),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Kept::default()),
@@ -213,8 +233,10 @@ fn write(file: &Path, kept: &Kept) -> io::Result<()> {
 /// in hand that lists it let already ([`Ask::in_hand`]) is kept
 /// under that name, so a second ask lets its arrival under no
 /// other; a name only an ask held by no end let isn't taken over.
-/// An ask that stands no longer goes, and so does a file that can't
-/// be read as one of these: what it kept lets nothing.
+/// An ask more than its hour from now goes, and so does a file
+/// that can't be read as one of these: what it kept lets nothing.
+/// An ask reads its clock before it waits its turn here, so one
+/// kept before it can be of a later clock, and stays.
 ///
 /// # Errors
 ///
@@ -226,7 +248,7 @@ pub fn keep(file: &Path, listed: &BTreeSet<String>, now: SystemTime) -> io::Resu
         Err(error) if error.kind() == io::ErrorKind::InvalidData => Kept::default(),
         read => read?,
     };
-    kept.asks.retain(|ask| ask.stands(now));
+    kept.asks.retain(|ask| !ask.apart(now));
     // Past every ask kept, and by the clock no ask dropped had it.
     let last = kept.asks.iter().map(|ask| ask.id).max();
     let id = last.map_or(now, |last| now.max(last.saturating_add(1)));
@@ -274,9 +296,11 @@ pub fn lets(file: &Path, (session, once): (&str, &str), now: SystemTime) -> io::
 }
 
 /// Keeps `once` as the name the arrival of `session` was let under,
-/// with each ask in `file` that stands at `now` and listed it, an
-/// older one that held another name among them: the newest holds
-/// the session's name. With an ask an earlier run of the node kept,
+/// with each ask in `file` that listed it and is within its hour of
+/// `now`, an older one that held another name among them: the
+/// newest holds the session's name. One asked a little later than
+/// now is among them, as an ask kept while this waited its turn
+/// here is. With an ask an earlier run of the node kept,
 /// it keeps that this run kept the name, so the same arrival asked
 /// again is let and joins. No file, or no such ask, keeps nothing.
 ///
@@ -298,7 +322,7 @@ pub fn let_under(file: &Path, (session, once): (&str, &str), now: SystemTime) ->
         ));
     }
     let mut changed = false;
-    for ask in kept.asks.iter_mut().filter(|ask| ask.stands(now)) {
+    for ask in kept.asks.iter_mut().filter(|ask| !ask.apart(now)) {
         let Some(under) = ask.lets.get_mut(session) else {
             continue;
         };

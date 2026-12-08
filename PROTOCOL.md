@@ -2918,7 +2918,8 @@ The lines are:
     its node and the node went before answering, it answers for it that the
     machine restarts. An end kept in the node that restarts goes with it,
     and the asker of a take whose link dropped before its answer hears that
-    no answer came and not a refusal (The Socket).
+    no answer came and not a refusal (The Socket), as the asker of a
+    carry does (frame 16).
 22. `{"Hypha": {"ask", "quest", "document", "by"}}`: answer the quest
     `quest` the other end's node holds: its record, and its document
     `document` where one is named, as a `"Hypha"` request says it
@@ -9010,7 +9011,9 @@ before the answer crosses, and the link here then answers
 `the link dropped before it answered`. The node gives a take's asker no
 such refusal: it hears that the machine may have been asked and that no
 answer came, as it does where this machine dialled, and the take is
-answered by the machine's `taken` fact once its link is back. A link
+answered by the machine's `taken` fact once its link is back. The
+asker of a carry is given no such refusal either, and hears the
+same: the machine asked may carry on though its link dropped. A link
 that dropped as it was handed the take, having written the other end
 nothing, answers in the same words, so the node can't say that the
 machine was asked, only that it may have been. The connection lasts

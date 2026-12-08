@@ -650,7 +650,8 @@ impl Places {
     /// the session and let its arrival under no other name
     /// ([`asked_back::lets`]). Never where the names can't be a
     /// quest's and a machine's, or what is kept under the mark
-    /// can't be read, which the log then says with the file.
+    /// can't be read, which the log then says with the file, each
+    /// time it is asked.
     #[must_use]
     pub fn asked_back_lets(&self, from: &str, id: &str, (session, once): (&str, &str)) -> bool {
         let now = std::time::SystemTime::now();
@@ -37718,6 +37719,121 @@ mod tests {
                 .as_ref()
                 .is_err_and(|why| why.to_string().contains(&named)),
             "a listing that can't be kept says which file: {unkept:?}"
+        );
+    }
+
+    // The security register's rider on #1834, 8 December 2026: a file
+    // that is no listing was refused in the reader's own words, which
+    // can quote what the file holds to the room and the log. It is
+    // refused by where it stops reading as one, and no word of it.
+    #[test]
+    fn a_file_that_is_no_listing_is_refused_in_no_word_it_holds() {
+        let skiff = skiff_asked_back();
+        let file = skiff
+            .places
+            .carry_from("tern", QUEST)
+            .join("asked-back.json");
+        fs::write(&file, r#"{"asks": "s3cret-words"}"#).expect("a file that is none");
+        let unkept = let_back_under(&skiff, "s-harbour", "tern-0123456789abcdef");
+        let Err(why) = &unkept else {
+            panic!("no name is kept with a file that is no listing: {unkept:?}");
+        };
+        let why = why.to_string();
+        assert!(
+            why.contains("can't be read as what a carry asked back listed"),
+            "refused as no listing: {why}"
+        );
+        assert!(
+            !why.contains("s3cret-words"),
+            "in no word the file holds: {why}"
+        );
+        assert!(
+            why.contains("line 1"),
+            "and by where it stops reading: {why}"
+        );
+    }
+
+    // Council 000121: the name of an arrival let is written by a
+    // clock read before its turn at the file too, so an ask kept
+    // between, of a later clock, held no name for the session and
+    // let its arrival again under any other.
+    #[test]
+    fn a_name_let_is_kept_with_an_ask_of_a_later_clock_too() {
+        let (name, other) = ("tern-0123456789abcdef", "tern-fedcba9876543210");
+        let skiff = skiff_asked_back();
+        let ahead = std::time::SystemTime::now() + Duration::from_secs(60);
+        listed_back(&skiff, &["s-harbour"], ahead);
+        let_back_under(&skiff, "s-harbour", name).expect("the name is kept");
+        let file = skiff
+            .places
+            .carry_from("tern", QUEST)
+            .join(asked_back::FILE);
+        let later = ahead + Duration::from_secs(1);
+        let lets = |once: &str| asked_back::lets(&file, ("s-harbour", once), later).ok();
+        assert_eq!(lets(other), Some(false), "no other name is let after");
+        assert_eq!(lets(name), Some(true), "and the name it was let under is");
+    }
+
+    // Found as `asks_back_kept_at_once_are_each_kept` failed once in
+    // a build, 8 December 2026: an ask reads its clock before it
+    // waits its turn at the file, so one kept after another can be
+    // of the earlier clock. It took the other for one asked later
+    // than now, which stands at no time, and dropped what it listed.
+    #[test]
+    fn an_ask_kept_after_one_of_a_later_clock_keeps_what_that_one_listed() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        listed_back(&skiff, &["s-0"], now);
+        listed_back(&skiff, &["s-1"], now - Duration::from_millis(5));
+        for session in ["s-0", "s-1"] {
+            assert!(
+                lets_back(&skiff, "tern", session, "tern-0123456789abcdef"),
+                "{session} is kept as listed"
+            );
+        }
+    }
+
+    // Council 000120: the log says a listing that can't be read
+    // each time an arrival is weighed by it, and nothing held that
+    // it says none where no mark stands: a stray file under no mark
+    // is never read, so no start a worker asks says a line for it.
+    #[test]
+    fn a_listing_that_cant_be_read_is_said_only_under_a_standing_mark() {
+        let skiff = skiff_asked_back();
+        let folder = skiff.places.carry_from("tern", QUEST);
+        fs::write(folder.join("asked-back.json"), "no listing").expect("a file that is none");
+        fs::remove_file(folder.join("carry-home")).expect("the mark taken away");
+        let before = crate::lines::said().len();
+        let name = "tern-0123456789abcdef";
+        assert!(
+            !lets_back(&skiff, "tern", "s-harbour", name),
+            "it lets nothing"
+        );
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("lets no arrival"))
+            .count();
+        assert_eq!(said, 0, "and the log says nothing of a file under no mark");
+    }
+
+    // Council 000121: an ask dated far later than now, as one kept
+    // before the clock stepped back a long way reads, goes as the
+    // next ask is kept, so none lies in the file to let a year on.
+    #[test]
+    fn an_ask_dated_more_than_its_hour_ahead_goes_as_the_next_is_kept() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        let far = now + Duration::from_secs(3 * 60 * 60);
+        listed_back(&skiff, &["s-far"], far);
+        listed_back(&skiff, &["s-harbour"], now);
+        let file = skiff
+            .places
+            .carry_from("tern", QUEST)
+            .join(asked_back::FILE);
+        let kept = fs::read_to_string(&file).expect("what is kept");
+        assert!(
+            kept.contains("s-harbour") && !kept.contains("s-far"),
+            "only the ask of now is kept: {kept}"
         );
     }
 
