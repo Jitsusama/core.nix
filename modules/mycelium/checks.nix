@@ -6080,19 +6080,28 @@ onLinux {
           # handing, the four lines that say `By(`, which make and
           # take apart what holds the word, and the three that
           # reach the lender by its path: an import that names no
-          # taker, and the two calls. src/link/hands.rs is read the
+          # taker, and the two calls. Each line that names
+          # `lends_to`, `handing_through` or `lend_beside` is read
+          # as well, its first line and its one call, with the
+          # three that say `Lending::By` and the two that say
+          # `hands::`, so a call more of one, with a word of its
+          # own, is a line more. src/link/hands.rs is read the
           # same way: its import, which names no taker either, the
           # four lines that say `booked`, from the pair its start
-          # is given to its one call of the look, and its two
-          # starts, each `pub(super)`, so no file outside src/link
-          # starts one. So a lock that changes any of these lines
-          # fails here and says the line. One that tells the lender
-          # another way and changes none of them is not caught: a
-          # path to the lender that never says `lender::`, or a
-          # call from another file of src/link. What `booked` and
-          # `pinned_ahead` hold in that first line, what `worker`
-          # and `releases` hold where `lends_to` is called, and so
-          # that a make's booking alone fills them, is held by no
+          # is given to its one call of the look, and the three
+          # that say `start`: its two starts, each `pub(super)`,
+          # and the one's call of the other, so a start called
+          # there with a word of its own is a line more. So a lock
+          # that changes any of these lines fails here and says
+          # the line. One that tells the lender another way and
+          # changes none of them is not caught: a path to the
+          # lender that never says `lender::`, a call from another
+          # file of src/link, or `By` made with no bracket under a
+          # name of its own. What `booked` and `pinned_ahead` hold
+          # in that first line, what `worker` and `releases` hold
+          # where `lends_to` is called, what `hand` is where
+          # `lend_beside` asks the lender, and so that a make's
+          # booking alone fills the word, is held by no
           # line: it was read at a305ba31 and is to be read again
           # at a lock that changes src/link/dial.rs or what fills a
           # way's pin. What else is held is which calls hand the
@@ -6434,6 +6443,39 @@ onLinux {
                 "        hands::Handing::start("
               ]
             )
+            # Each name the word passes through, wherever the file
+            # says it: its first line and its one call.
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "lends_to" [
+                "        lender: lends_to(starting.as_ref(), worker || releases, name_booked),"
+                "fn lends_to(starting: Option<&Starting>, borrows: bool, name_booked: bool) -> Lending {"
+              ]
+            )
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "handing_through" [
+                "    let _handing = handing_through(&end.lender, &end.said).map(|(lender, name_booked)| {"
+                "fn handing_through<'a>(lending: &'a Lending, said: &Hello) -> Option<(&'a Arc<Lender>, bool)> {"
+              ]
+            )
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "lend_beside" [
+                "            _ if self.hears_a_proven_sibling() => return self.lend_beside(ask, lend),"
+                "    fn lend_beside(&mut self, ask: u64, lend: Lend) {"
+              ]
+            )
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "Lending::By" [
+                "        Lending::By(lender, name_booked) if said.hands => Some((lender, *name_booked)),"
+                "        Some(lender) => Lending::By(lender, name_booked),"
+                "            Lending::By(lender, name_booked) => Ok((lender.clone(), *name_booked)),"
+              ]
+            )
+            && reading (
+              codeSays "src/link/mod.rs, above its tests" linkCode "hands::" [
+                "        hands::Handing::start("
+                "            let handing = hands::to_node(starting.node.clone(), machine, handed);"
+              ]
+            )
             && reading (
               codeSays "src/link/mod.rs, above its tests" linkCode "lender::" [
                 "use crate::lend::lender::{self, Lender};"
@@ -6456,8 +6498,9 @@ onLinux {
               ]
             )
             && reading (
-              codeSays "src/link/hands.rs, above its tests" handsCode "fn start" [
+              codeSays "src/link/hands.rs, above its tests" handsCode "start" [
                 "    pub(super) fn start("
+                "        Self::start_paced("
                 "    pub(super) fn start_paced("
               ]
             )

@@ -53,9 +53,12 @@
   whole, the first setting it from a name a make booked that the way's pin held ahead, that
   file calling the lender's answer in one line, with that word, and the file that hands a
   machine its look calling the look in one, what carries the word between them read above
-  each file's tests, the three functions it passes through as runs and each line that makes
-  or takes apart what holds it, starts a handing or reaches the lender by its path, so that a
-  line handing it as true without its name is a line changed or one more, the answers that
+  each file's tests, two of the three functions it passes through as runs and the third down
+  to the arm that refuses, each line that names the two read whole, the one that lends for a
+  room beside or the file that hands, each that says the bracket or the full name that makes
+  or takes apart what holds the word, each that says a start in the file that hands, and
+  each that reaches the lender by its path, so that a call more of one of these, with a word
+  of its own, is a line more, the answers that
   hand it as true read whole,
   a test's, a room beside's and this machine's own sessions', and the
   lender's files beside them, tests aside, saying neither,
@@ -110,7 +113,9 @@
   what fills the booking and the pin that the link's line setting the word weighs, whether
   the link carries starts where it asks what it lends, who calls the lender's four public
   takers from files not named here, a reach to the lender that never says its path, a start
-  of a handing from another file of the link's folder, a second call in a line that
+  of a handing from another file of the link's folder, who a link takes for a worker or a
+  machine it made, what the lend for a room beside is handed to ask of, the holder of the
+  word made with no bracket under a name of its own, a second call in a line that
   holds one, a string that runs over lines in a file read by its lines, what a line does with
   whether a make booked a name once it holds that under
   another name, which
