@@ -896,11 +896,12 @@ async fn a_host_that_runs_is_found_beside_the_record_a_gone_host_of_its_key_left
         &[(DESK, "work", &[], &["s-desk"])],
         vec![parked("s-desk", "DESK01", DESK)],
     );
-    // Hosts of the key that ended left their records, named before
-    // and after the one that runs.
+    // Hosts of the key that ended left their records, one written
+    // before the one that runs and one after, so whichever way the
+    // folder lists by when each was made, one is met on each side.
     stood.keeps_host((4100, 5), "background", (4100, 5));
-    stood.keeps_host((4300, 9), "background", (4300, 9));
     let wake = stood.hosts("s-desk", "DESK01", "s-desk", "wake");
+    stood.keeps_host((4300, 9), "background", (4300, 9));
     let table = stood.table(&desk_for("osprey-dev"));
     let now = jiff::Timestamp::now();
     stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
@@ -983,4 +984,92 @@ async fn a_fault_of_the_hosts_folder_is_said_once_as_its_hosts_come_and_go() {
     let told = logged();
     assert_eq!(told.len(), 1, "and isn't said again at another's: {told:?}");
     assert_eq!(woken_for(&wake), None, "the cell stays unwoken");
+}
+
+#[tokio::test]
+async fn a_hosts_cell_whose_host_is_gone_by_records_read_whole_is_told_of_in_no_line() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    // Its host kept a record and no longer runs; another's, of a
+    // process that doesn't run either, is one its group may read.
+    let wake = stood.hosted("background", "s-desk", "DESK01");
+    stood.keeps_host(HOST, "background", HOST);
+    let loose = stood.keeps_host((4300, 9), "background", (4300, 9));
+    fs::set_permissions(&loose, fs::Permissions::from_mode(0o640)).expect("loosened");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(woken_for(&wake), None, "the cell is passed over");
+    assert_eq!(
+        logged(),
+        [""; 0],
+        "and nothing is said: no record of a process that runs went unread"
+    );
+}
+
+#[tokio::test]
+async fn a_record_refused_beside_a_cells_own_host_that_runs_is_told_of_in_no_line() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    let wake = stood.hosts("s-desk", "DESK01", "s-desk", "wake");
+    // Another host runs, and keeps a record its group may read too.
+    let loose = stood.keeps_host((4300, 9), "elsewhere", (4300, 9));
+    fs::set_permissions(&loose, fs::Permissions::from_mode(0o640)).expect("loosened");
+    stood.runs(4300, 9);
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-desk".to_owned(), stood.asked_of("@DESK01"))),
+        "the cell is woken by its own host's record"
+    );
+    let of_hosts = |line: &String| line.contains("passed over");
+    assert_eq!(
+        logged().into_iter().filter(of_hosts).count(),
+        0,
+        "and no cell passed over, nothing is said of the hosts"
+    );
+}
+
+#[tokio::test]
+async fn a_hosts_fault_mended_and_come_back_is_said_again() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    stood.hosted("background", "s-desk", "DESK01");
+    let record = stood.keeps_host(HOST, "background", HOST);
+    stood.runs(HOST.0, HOST.1);
+    let kept = |mode| fs::set_permissions(&record, fs::Permissions::from_mode(mode));
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later = |seconds: i64| now + jiff::SignedDuration::from_secs(seconds);
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    kept(0o640).expect("loosened");
+    stood.feeds(&table, now).await;
+    stood.feeds(&table, later(30)).await;
+    let of_hosts = |line: &String| line.contains("passed over");
+    let said = || logged().into_iter().filter(of_hosts).collect::<Vec<_>>();
+    assert_eq!(said().len(), 1, "said once while it stays so");
+
+    kept(0o600).expect("kept");
+    stood.feeds(&table, later(60)).await;
+    kept(0o640).expect("loosened");
+    stood.feeds(&table, later(90)).await;
+
+    let told = said();
+    assert_eq!(told.len(), 2, "read between, it is said again: {told:?}");
+    assert_eq!(told[0], told[1], "for the same fault");
 }
