@@ -43,6 +43,15 @@ fn session(store: &Memory, id: &str, lives: bool, minutes: i64, more: &Value) {
     store.start_here(id, says, lives);
 }
 
+/// Has the record of ends kept in `dir` begin `days` ago, as a node
+/// that first kept ends then left it: nothing is noted of a session
+/// that last said anything before its record began.
+fn began(dir: &Path, days: i64) {
+    let began = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * days);
+    let line = json!({"began": began.to_string()});
+    fs::write(dir.join("ends-work.jsonl"), format!("{line}\n")).expect("its beginning");
+}
+
 /// Has `skiff` read its sessions and look at them as it does each
 /// minute.
 fn looks(skiff: &Shared<Memory>) {
@@ -56,6 +65,7 @@ fn looks(skiff: &Shared<Memory>) {
 #[tokio::test]
 async fn a_session_that_ended_here_is_kept_whatever_its_quest_and_past_the_nodes_life() {
     let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
     let store = Memory::default();
     session(&store, "0e51", false, 0, &json!({}));
     session(&store, "0e52", true, 0, &json!({}));
@@ -95,6 +105,7 @@ async fn a_session_that_ended_here_is_kept_whatever_its_quest_and_past_the_nodes
 #[tokio::test]
 async fn a_session_that_stands_here_again_is_an_end_no_more() {
     let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
     let store = Memory::default();
     session(&store, "0e51", false, 0, &json!({}));
     session(&store, "0e53", false, 0, &json!({"state": "parked"}));
@@ -137,6 +148,7 @@ async fn a_session_that_stands_here_again_is_an_end_no_more() {
 #[tokio::test]
 async fn a_session_that_left_for_another_machine_is_no_end() {
     let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
     let store = Memory::default();
     let quest = json!({"quest": QUEST});
     // One that ended plainly, and one for each way of leaving.
@@ -221,6 +233,7 @@ async fn a_session_that_left_for_another_machine_is_no_end() {
 #[tokio::test]
 async fn a_hold_that_is_over_names_the_session_it_ran_as_ended() {
     let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
     let store = Memory::default();
     let held = dir.path().join("held");
     let mut let_go = LetGo::default();
@@ -266,6 +279,7 @@ async fn a_hold_that_is_over_names_the_session_it_ran_as_ended() {
 #[tokio::test]
 async fn no_end_is_noted_while_the_carries_cant_be_read() {
     let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
     let store = Memory::default();
     let mut skiff = started(dir.path(), &store);
     skiff.carries = dir.path().join("carries.jsonl");
@@ -291,6 +305,7 @@ async fn an_end_is_kept_thirty_days() {
         (jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * days)).to_string()
     };
     let lines = [
+        json!({"began": seen(40)}),
         json!({"session": "0e81", "since": seen(29), "at": seen(29), "why": "ended"}),
         json!({"session": "0e82", "since": seen(31), "at": seen(31), "why": "ended"}),
         json!({"session": "0e83", "since": seen(1), "at": seen(1)}),
@@ -312,4 +327,270 @@ async fn an_end_is_kept_thirty_days() {
         "the one seen twenty-nine days ago, not the one seen thirty-one, nor a line that \
          says neither that it ended nor that it left, nor one that left however long ago"
     );
+}
+
+// HBZALA (9831b5e6) and our round on #1673 (F1, F17, F20, F25): a
+// line kept says what was so at the last look, a minute old at most,
+// and its session may stand again since. None is told as ended that
+// runs, or said something more, as it is asked.
+#[tokio::test]
+async fn an_end_is_told_of_no_session_that_stands_otherwise_as_it_is_asked() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    session(&store, "0e51", false, 0, &json!({}));
+    session(&store, "0e52", false, 0, &json!({}));
+    let skiff = started(dir.path(), &store);
+    assert_eq!(ended(&skiff), ["0e51", "0e52"], "both ended at the look");
+
+    // One runs again and the other says something more, and the node
+    // has heard so but not looked since.
+    session(&store, "0e51", true, 0, &json!({}));
+    session(&store, "0e52", false, 0, &json!({"busy": true}));
+    skiff.read_sessions();
+    assert!(
+        ended(&skiff).is_empty(),
+        "neither is told as ended before the node looks again"
+    );
+    looks(&skiff);
+    assert_eq!(
+        ended(&skiff),
+        ["0e52"],
+        "the one that ended again is, once the node saw it so"
+    );
+}
+
+// The same round (F1, F17): while the carries couldn't be read the
+// look stopped, and what it had kept went on being told, of sessions
+// that may have stood again or left since.
+#[tokio::test]
+async fn no_end_is_told_after_a_look_that_could_not_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    session(&store, "0e51", false, 0, &json!({}));
+    let mut skiff = started(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    looks(&skiff);
+    let since = ends(&skiff)["0e51"]["since"].clone();
+    assert!(since.is_string(), "it is told while all reads");
+
+    fs::create_dir(&skiff.carries).expect("a folder where the carries are read");
+    looks(&skiff);
+    assert!(
+        ended(&skiff).is_empty(),
+        "what was kept is told no more while who is away can't be read"
+    );
+    fs::remove_dir(&skiff.carries).expect("the folder goes");
+    looks(&skiff);
+    assert_eq!(
+        ends(&skiff)["0e51"]["since"],
+        since,
+        "and is again once it reads, since when it was first seen"
+    );
+}
+
+// The same round (F2, F12, F19, F27): what says a session left is
+// kept in the record's file alone once its handover is cleared, so a
+// file new, lost or unreadable knows nothing of who left before it,
+// and none that last said anything before it began is ever an end.
+#[tokio::test]
+async fn a_session_from_before_the_record_began_is_never_an_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    session(&store, "0e41", false, 5, &json!({}));
+    let skiff = started(dir.path(), &store);
+    assert!(
+        ended(&skiff).is_empty(),
+        "nothing is known of one that last said anything before the record began"
+    );
+    session(&store, "0e42", false, 0, &json!({}));
+    looks(&skiff);
+    assert_eq!(ended(&skiff), ["0e42"], "one that ends after it began is");
+    drop(skiff);
+
+    // The file can be read no more: a node started again begins
+    // anew, and knows nothing of the one the last node noted.
+    let file = dir.path().join("ends-work.jsonl");
+    fs::remove_file(&file).expect("the file goes");
+    fs::create_dir(&file).expect("a folder in its place");
+    let again = started(dir.path(), &store);
+    assert!(
+        ended(&again).is_empty(),
+        "a record that can't be read says ended of none from before it"
+    );
+}
+
+// The same round (F6, F9): a session that went on says something on
+// the machine it went to each minute, which is no cause to write the
+// file again; and an end stands from when it was first seen.
+#[tokio::test]
+async fn a_look_that_sees_nothing_new_keeps_since_and_writes_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&held, "5e551072");
+    let_go.0.extend([holder, program]);
+    let says = json!({"session": "0e72", "addresses": ["0E72"], "groups": [],
+                      "busy": false, "state": "listening",
+                      "at": jiff::Timestamp::now().to_string(),
+                      "owner": {"pid": std::process::id()},
+                      "wake": held.join("5e551072.wake")});
+    store.start_here("0e72", says, true);
+    session(&store, "0e51", false, 0, &json!({}));
+    let skiff = started(dir.path(), &store);
+    // Its hold ends, and it stands on kestrel after.
+    fs::remove_file(held.join("5e551072.json")).expect("its record goes");
+    ended_here(
+        dir.path(),
+        "5e551072",
+        0,
+        &json!({"code": 0, "asked": true}),
+    );
+    store
+        .remove_own_presence("0e72")
+        .expect("its presence goes");
+    let there = |seconds: i64| {
+        let at = jiff::Timestamp::now() + jiff::SignedDuration::from_secs(seconds);
+        json!({"session": "0e72", "addresses": ["0E72"], "groups": [],
+               "busy": false, "state": "listening", "at": at.to_string()})
+    };
+    store.start_elsewhere("0e72", "kestrel", there(5));
+    looks(&skiff);
+    let file = dir.path().join("ends-work.jsonl");
+    let kept = fs::read_to_string(&file).expect("the file");
+    assert!(
+        kept.contains("0e72"),
+        "the one that went on is kept: {kept}"
+    );
+    let since = ends(&skiff)["0e51"]["since"].clone();
+
+    // It works on there, saying so a minute later.
+    store.start_elsewhere("0e72", "kestrel", there(65));
+    looks(&skiff);
+    assert_eq!(ended(&skiff), ["0e51"], "the one that ended is told still");
+    assert_eq!(
+        ends(&skiff)["0e51"]["since"],
+        since,
+        "since when it was first seen"
+    );
+    assert_eq!(
+        fs::read_to_string(&file).expect("the file"),
+        kept,
+        "nothing it keeps moved, so nothing is written"
+    );
+}
+
+// The same round (F11, F21, F28): which sessions are parked to be
+// woken was read so that anything unread passed for no park. A park
+// the node marked beside its hold stands whatever reads of the hold,
+// and none is told while the holds can't be listed.
+#[tokio::test]
+async fn a_park_is_no_end_where_its_hold_or_the_holds_cant_be_read() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    session(&store, "0e53", false, 0, &json!({"state": "parked"}));
+    let held = dir.path().join("held");
+    fs::create_dir_all(&held).expect("the holds' folder");
+    fs::write(held.join("5e551053.kept"), "0e53\n").expect("the node's mark of its park");
+    let skiff = started(dir.path(), &store);
+    assert!(
+        ended(&skiff).is_empty(),
+        "the node's own mark says it kept that park, though no hold reads"
+    );
+
+    session(&store, "0e51", false, 0, &json!({}));
+    looks(&skiff);
+    assert_eq!(ended(&skiff), ["0e51"], "one that ended is told");
+    fs::remove_dir_all(&held).expect("the holds go");
+    fs::write(&held, "no folder").expect("a file where the holds are listed");
+    looks(&skiff);
+    assert!(
+        ended(&skiff).is_empty(),
+        "none is told while the holds can't be listed"
+    );
+}
+
+// The same round (F18, F26): a write that failed was never tried
+// again until some other line changed, so a node started again read
+// a file behind what the last one knew.
+#[tokio::test]
+async fn a_file_that_could_not_be_written_is_written_at_the_next_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = started(dir.path(), &store);
+    let file = dir.path().join("ends-work.jsonl");
+    let _ = fs::remove_file(&file);
+    fs::create_dir(&file).expect("a folder where the file is written");
+    fs::write(file.join("held"), "so it can't be replaced").expect("something in it");
+    session(&store, "0e51", false, 0, &json!({}));
+    looks(&skiff);
+    assert_eq!(ended(&skiff), ["0e51"], "it is kept for this node's life");
+
+    fs::remove_dir_all(&file).expect("the folder goes");
+    looks(&skiff);
+    let kept = fs::read_to_string(&file).unwrap_or_default();
+    assert!(
+        kept.contains("0e51"),
+        "what a failed write left behind is written at the next look: {kept:?}"
+    );
+}
+
+// The same round (F29): a carry stands ordered while its session
+// works on to where it can leave, up to half an hour before it is
+// called stuck, so one that said something forty minutes after its
+// carry was ordered left by it all the same, as the record of ends
+// told to orchestrators takes a carry for an hour.
+#[tokio::test]
+async fn a_carry_holds_its_session_as_left_for_an_hour_after_it_was_ordered() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let quest = json!({"quest": QUEST});
+    session(&store, "0e66", false, 0, &quest);
+    session(&store, "0e67", false, 0, &quest);
+    let mut skiff = started(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    for (carried, minutes) in [("0e66", 40), ("0e67", 120)] {
+        let ordered = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);
+        let carry = json!({"at": ordered.to_string(), "by": "person", "session": carried,
+                           "address": carried.to_ascii_uppercase(), "quest": QUEST,
+                           "from": "skiff", "to": "kestrel"});
+        ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+    }
+    looks(&skiff);
+    assert_eq!(
+        ended(&skiff),
+        ["0e67"],
+        "the one that said something two hours after its carry came back or never \
+         left; the one inside the hour left by it"
+    );
+}
+
+// Our round on #1673 (F10): a session coming back through a turn,
+// waiting for it or let through with its pi yet to say it runs, is
+// coming back, and no end.
+#[tokio::test]
+async fn a_session_coming_back_through_a_turn_is_no_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    session(&store, "0e51", false, 0, &json!({}));
+    session(&store, "0e55", false, 0, &json!({}));
+    let skiff = started(dir.path(), &store);
+    assert_eq!(ended(&skiff), ["0e51", "0e55"], "both ended");
+    let sessions = skiff.lock().state.sessions();
+    let _asked = {
+        let mut inner = skiff.lock();
+        inner
+            .turns
+            .ask("0e55", &sessions, tokio::time::Instant::now())
+    };
+    assert!(skiff.lock().turns.holds("0e55"), "it has its turn");
+    assert_eq!(ended(&skiff), ["0e51"], "so it is no end as it is asked");
+    looks(&skiff);
+    assert_eq!(ended(&skiff), ["0e51"], "nor once the node looked");
 }

@@ -86,7 +86,10 @@ module of its `tests` that shares its helpers:
   node's own life and for thirty days; on a room, the session a hold
   that is over ran. One that stands here again is one no more, one
   that left for another machine never is, though its handover goes,
-  and none is noted while the carries can't be read.
+  and none is noted while the carries can't be read. What it can't
+  know is no end: a session from before the record began, one that
+  stands otherwise as it is asked, any after a look that couldn't
+  read, and a park whose hold can't be read.
 - `seated.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the
