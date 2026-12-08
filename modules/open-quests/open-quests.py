@@ -121,21 +121,22 @@ SECRET = re.compile(
 # A name given a value of some length, and the names that make it a secret's: the word alone
 # or anywhere in a longer name, however joined (DB_PASSWORD, secretKey, AuthToken, PASSWORD2).
 # The name is weighed apart from the search so a long run of marks costs no more than its length.
-# Markdown's marks for bold and code may sit about the name and before the value, and the
-# value is any eight characters with no space among them: a password may hold a mark itself.
+# Markdown's marks for bold, emphasis and code may sit about the name and before the value,
+# and the value is any eight characters with no space among them: a password may hold a mark.
 # A value of several short words is not told from a sentence, and is not weighed.
 ASSIGNED = re.compile(
-    r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*]{0,4}\s*[\"'`*]{0,4}\S{8,})"
+    r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*_]{0,4}\s*[\"'`*_]{0,4}\S{8,})"
 )
-# The words that make a key a secret's, joined to it in a name (PRIVATE_KEY, signingKey) or,
-# as prose spaces a name (the API key: ...), standing before a bare `key`.
+# The words that make a key a secret's, joined to it in a name (PRIVATE_KEY, signingKey) or
+# standing before a bare `key`: spaced as prose spaces a name (the API key: ...), dotted as a
+# file of settings dots one (api.key=), or cut from it by the mark that escapes an underscore.
 OF_KEYS = "api|access|secret|private|auth|signing"
 NAMES = re.compile(
     rf"(?i)passw(?:or)?d|pass[_-]?phrase|secret|token|(?:{OF_KEYS})[_-]?key"
     r"|(?<![a-z0-9])pass(?![a-z0-9])"
 )
 KEY = re.compile(r"(?i)key")
-KEYS = re.compile(rf"(?i)(?:{OF_KEYS})[\s\"'`*]{{1,4}}$")
+KEYS = re.compile(rf"(?i)(?:{OF_KEYS})[\s\"'`*.\\]{{1,4}}$")
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -157,7 +158,8 @@ def secret(words: str) -> bool:
         if NAMES.search(name.group(1)):
             return True
         before = words[max(0, name.start(1) - BEFORE) : name.start(1)]
-        if KEY.fullmatch(name.group(1)) and KEYS.search(before):
+        # Emphasis by underscores, or an escaped one, leaves its marks on the name's ends.
+        if KEY.fullmatch(name.group(1).strip("_-")) and KEYS.search(before):
             return True
     return False
 
