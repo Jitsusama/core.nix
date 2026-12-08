@@ -27,6 +27,7 @@ use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::line::{marked, standing_mark};
 use crate::quests::Quest;
+use crate::receptors::Receptor;
 use crate::theme::Theme;
 
 /// The squares of shade kept clear at each side of the float's words,
@@ -72,12 +73,14 @@ pub enum Lists {
     Quests,
     /// The cells of one quest, a level in from the quests.
     Quest,
+    /// The receptors, each taking in what comes from outside.
+    Receptors,
 }
 
 impl Lists {
     /// The lists a level in from the one that names them, in the order
     /// it names them.
-    pub const WITHIN: [Self; 3] = [Self::Cells, Self::Needing, Self::Quests];
+    pub const WITHIN: [Self; 4] = [Self::Cells, Self::Needing, Self::Quests, Self::Receptors];
 
     /// What the float's title calls it, which is its row a level out.
     /// One quest's cells are titled by the quest's own name, where the
@@ -89,6 +92,7 @@ impl Lists {
             Self::Needing => "Needs you",
             Self::Quests => "Quests",
             Self::Quest => "Quest",
+            Self::Receptors => "Receptors",
         }
     }
 
@@ -96,7 +100,7 @@ impl Lists {
     pub fn parent(self) -> Option<Self> {
         match self {
             Self::All => None,
-            Self::Cells | Self::Needing | Self::Quests => Some(Self::All),
+            Self::Cells | Self::Needing | Self::Quests | Self::Receptors => Some(Self::All),
             Self::Quest => Some(Self::Quests),
         }
     }
@@ -109,6 +113,7 @@ impl Lists {
             Self::Needing => "the cells that wait on you, and what each asks",
             Self::Quests => "each quest with a cell, by its worst cell",
             Self::Quest => "the cells of one quest",
+            Self::Receptors => "what takes in from outside, and how much today",
         }
     }
 
@@ -122,6 +127,8 @@ impl Lists {
             Self::Quest if typed.trim().is_empty() => "no cell works on it now",
             Self::Cells | Self::Needing | Self::Quest => "no cell answers that",
             Self::Quests => "no quest answers that",
+            Self::Receptors if typed.trim().is_empty() => "the node says no receptor",
+            Self::Receptors => "no receptor answers that",
             Self::All => "nothing answers that",
         }
     }
@@ -135,6 +142,8 @@ pub enum Found {
     List(Lists, usize),
     /// A quest, a level in from which are its cells.
     Quest(Quest),
+    /// A receptor, which has nothing a level in and nothing to open.
+    Receptor(Receptor),
 }
 
 impl Found {
@@ -142,7 +151,7 @@ impl Found {
     pub fn cell(&self) -> Option<&Cell> {
         match self {
             Self::Cell(cell) => Some(cell),
-            Self::List(..) | Self::Quest(_) => None,
+            Self::List(..) | Self::Quest(_) | Self::Receptor(_) => None,
         }
     }
 }
@@ -165,6 +174,7 @@ impl Keyed for Found {
             Self::Cell(cell) => cell.key(),
             Self::List(lists, _) => lists.title(),
             Self::Quest(quest) => &quest.id,
+            Self::Receptor(receptor) => &receptor.name,
         }
     }
 }
@@ -811,6 +821,13 @@ fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
             waited: None,
             asks: None,
         },
+        Found::Receptor(receptor) => Row {
+            standing: Some(receptor.state.stands()),
+            name: &receptor.name,
+            hint: receptor.brought(),
+            waited: None,
+            asks: None,
+        },
     }
 }
 
@@ -933,7 +950,7 @@ fn preview(
             // standing and its id, and then by the first cells it
             // holds, as a folder's preview is what's in it.
             frame.write(first, top, &cut(&quest.name, room), inks.strong, across);
-            let stood = (quest.worst(), quest.id.as_str());
+            let stood = (quest.worst(), quest.worst().word(), quest.id.as_str());
             stands(frame, (first, top + 1), across, stood, theme, inks);
             for (row, cell) in (top + 3..top + PREVIEW).zip(&quest.cells) {
                 let at = first + mark(frame, (first, row), across, cell.standing, theme, inks);
@@ -948,10 +965,14 @@ fn preview(
             }
             return;
         }
+        Some(Found::Receptor(receptor)) => {
+            sensed(frame, (first, top), across, receptor, theme, inks);
+            return;
+        }
         None => return,
     };
     frame.write(first, top, &cut(&cell.name, room), inks.strong, across);
-    let stood = (cell.standing, cell.address.as_str());
+    let stood = (cell.standing, cell.standing.word(), cell.address.as_str());
     stands(frame, (first, top + 1), across, stood, theme, inks);
     let mut row = top + 3;
     let Some(said) = shows.seen.map(|seen| &seen["presence"]["strip"]) else {
@@ -989,18 +1010,56 @@ fn mark(
     })
 }
 
+/// Draws a receptor's preview: its name, how it stands and the machine
+/// it runs on, then on the preview's three lines what it brought in
+/// today and this hour and how much is wanted of it, in the words the
+/// node's own list of cells says them. They are counts alone: a
+/// receptor's record holds nothing of what it read.
+fn sensed(
+    frame: &mut Frame,
+    (first, top): (u16, u16),
+    across: u16,
+    receptor: &Receptor,
+    theme: &Theme,
+    inks: &Inks,
+) {
+    let room = usize::from(across);
+    frame.write(first, top, &cut(&receptor.name, room), inks.strong, across);
+    let state = receptor.state;
+    let stood = (state.stands(), state.word(), receptor.machine.as_str());
+    stands(frame, (first, top + 1), across, stood, theme, inks);
+    let counts = receptor.counts.map(|counts| {
+        let today = format!("{}, {} to you", counts.today, counts.addressed);
+        [("today", today), ("this hour", counts.hour.to_string())]
+    });
+    let wanted = receptor.wanted_by().map(|wanted| ("wanted", wanted));
+    let lines = counts.into_iter().flatten().chain(wanted);
+    // Each count starts at one column, a gap past the longest name.
+    let from = first + 11;
+    for (row, (name, count)) in (top + 3..top + PREVIEW).zip(lines) {
+        frame.write(first, row, name, inks.muted, across);
+        frame.write(
+            from,
+            row,
+            &count,
+            inks.text,
+            (first + across).saturating_sub(from),
+        );
+    }
+}
+
 /// Writes the preview's second row: how what's chosen stands, by its
-/// mark and in a word, and after them what names it on the mesh.
+/// mark and in a word, and after them what names it on the mesh, or
+/// the machine a receptor runs on.
 fn stands(
     frame: &mut Frame,
     (first, row): (u16, u16),
     across: u16,
-    (standing, named): (Standing, &str),
+    (standing, word, named): (Standing, &str, &str),
     theme: &Theme,
     inks: &Inks,
 ) {
     let mut at = first + mark(frame, (first, row), across, standing, theme, inks);
-    let word = standing.word();
     if !word.is_empty() {
         at += frame.write(at, row, word, inks.text, first + across - at);
         let separator = format!(" {} ", theme.mark(&["separator"]));
@@ -1016,6 +1075,7 @@ mod tests {
 
     use super::*;
     use crate::cells::Turns;
+    use crate::receptors::{Counts, State};
 
     fn cell(address: &str, name: &str, standing: Standing) -> Cell {
         Cell {
@@ -1860,19 +1920,21 @@ mod tests {
         let holds = |lists: Lists| match lists {
             Lists::Needing => 2,
             Lists::Quests => 3,
+            Lists::Receptors => 4,
             _ => 1012,
         };
         let each = [
             Found::List(Lists::Cells, 1012),
             Found::List(Lists::Needing, 2),
             Found::List(Lists::Quests, 3),
+            Found::List(Lists::Receptors, 4),
         ];
         assert_eq!(lists("", holds), each);
         assert_eq!(lists("NEED  you", holds), each[1..2]);
         assert_eq!(lists("cells lanes", holds), [], "a word no title holds");
         let shows = Shows {
             lists: Lists::All,
-            all: 3,
+            all: 4,
             ..resting(&each, None)
         };
         let (rows, _) = drawn(80, 24, &shows);
@@ -1882,10 +1944,11 @@ mod tests {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
-        assert_eq!(rows[3].trim(), across("Portal", "3 of 3"));
+        assert_eq!(rows[3].trim(), across("Portal", "4 of 4"));
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
         assert_eq!(rows[8].trim(), across("Quests", "3"));
+        assert_eq!(rows[9].trim(), across("Receptors", "4"));
         assert_eq!(rows[14].trim(), "Needs you");
         assert_eq!(
             rows[15].trim(),
@@ -1993,6 +2056,83 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &typed);
         assert_eq!(rows[6].trim(), "no quest answers that");
+    }
+
+    #[test]
+    fn a_receptor_is_a_row_by_how_it_stands_and_what_it_brought_in_today() {
+        let sensing = |name: &str, state: State, counts: Option<Counts>| Receptor {
+            name: name.to_owned(),
+            machine: "kestrel".to_owned(),
+            state,
+            counts,
+            wanted: counts.map(|counts| counts.hour),
+        };
+        let brought = |hour, today, addressed| {
+            Some(Counts {
+                hour,
+                today,
+                addressed,
+            })
+        };
+        let found = [
+            Found::Receptor(sensing("mail@kestrel", State::Failing, brought(0, 5, 1))),
+            Found::Receptor(sensing("slack@kestrel", State::Reading, brought(2, 12, 3))),
+            Found::Receptor(sensing("calls@kestrel", State::Unheard, None)),
+        ];
+        let shows = Shows {
+            lists: Lists::Receptors,
+            all: 3,
+            chosen: 1,
+            ..resting(&found, None)
+        };
+        let (rows, _) = drawn(80, 24, &shows);
+        // Each row is marked as a cell that stands so is, and ends in
+        // what it brought in today; one with no counts says how it
+        // stands there, with no mark where the node said no state.
+        let across = |words: &str, end: &str| {
+            let gap = " ".repeat(60 - words.len() - end.len());
+            format!("{words}{gap}{end}")
+        };
+        assert_eq!(rows[3].trim(), across("Receptors", "3 of 3"));
+        assert_eq!(
+            rows[6].trim(),
+            across("! mail@kestrel", "5 today, 1 to you")
+        );
+        assert_eq!(
+            rows[7].trim(),
+            across("~ slack@kestrel", "12 today, 3 to you")
+        );
+        assert_eq!(rows[8].trim(), across("calls@kestrel", "unheard"));
+        // The preview says how the chosen one stands and its machine,
+        // then its counts and what is wanted of it, and nothing read.
+        let said: Vec<&str> = rows[14..20].iter().map(|row| row.trim()).collect();
+        assert_eq!(
+            said,
+            [
+                "slack@kestrel",
+                "~ reading \u{b7} kestrel",
+                "",
+                "today      12, 3 to you",
+                "this hour  2",
+                "wanted     2 units",
+            ]
+        );
+        let unheard = Shows { chosen: 2, ..shows };
+        let (rows, _) = drawn(80, 24, &unheard);
+        let said: Vec<&str> = rows[14..18].iter().map(|row| row.trim()).collect();
+        assert_eq!(said, ["calls@kestrel", "unheard \u{b7} kestrel", "", ""]);
+        let none = Shows {
+            found: &[],
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &none);
+        assert_eq!(rows[6].trim(), "the node says no receptor");
+        let typed = Shows {
+            typed: "pager",
+            ..none
+        };
+        let (rows, _) = drawn(80, 24, &typed);
+        assert_eq!(rows[6].trim(), "no receptor answers that");
     }
 
     /// What a finder shows of cells that need him, each asking what

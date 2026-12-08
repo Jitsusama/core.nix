@@ -267,7 +267,8 @@ impl<Out: Write> Window<Out> {
     /// press to get past the list `:ls` writes in his editor, and what
     /// he types next from habit is a command, which a cell given the
     /// keys would be sent. Where the choice rests on a list a level
-    /// in, Return goes in to it.
+    /// in, Return goes in to it. A receptor has no window to open and
+    /// nothing a level in, which Return on one says, changing nothing.
     pub(super) fn open_chosen(&mut self) {
         let chosen = self.finding.choice.row(&self.finding.found);
         let cell = match chosen.cloned() {
@@ -278,6 +279,11 @@ impl<Out: Write> Window<Out> {
             }
             Some(Found::Quest(quest)) => {
                 self.goes_in(Lists::Quest, Some((quest.id, quest.name)));
+                return;
+            }
+            Some(Found::Receptor(receptor)) => {
+                let said = format!("{} is a receptor: it has nothing to open", receptor.name);
+                self.modes.note = Some(vec![said]);
                 return;
             }
             None => return,

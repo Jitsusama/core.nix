@@ -98,6 +98,12 @@ ASKS = "Which room does it run in?"
 QUESTS = "each quest with a cell"
 QUEST = "QEST-20261203-BLD7HR"
 WITHIN = "DRAWER"
+# What the list a level out says of its list of receptors once the choice
+# is on it, what the row of the stand-in node's receptor that fails ends in,
+# and what the portal's line says of that receptor at Return.
+RECEPTORS = "what takes in from outside"
+BROUGHT = "5 today, 1 to you"
+NOTHING = "it has nothing to open"
 # The key of - as wtype names it, since - alone means what it is piped.
 MINUS = ("-k", "minus")
 # The realm the portal is told it's in, by which it finds the node's socket
@@ -258,7 +264,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "12-a-cell-chosen")
+    shot(pictures, "14-a-cell-chosen")
     desk.closed()
 
 
@@ -291,10 +297,26 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
         "Return on a quest hadn't gone in to the cells that work on it",
     )
     shot(pictures, "11-return")
+    to_the_receptors(desk, pictures)
     press(":q")
     press("-k", "Return")
-    held(lambda: not shows(WITHIN), ":q and Return hadn't put the finder away")
+    held(lambda: not shows(BROUGHT), ":q and Return hadn't put the finder away")
     held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
+
+
+def to_the_receptors(desk: Desk, pictures: Path) -> None:
+    """Come out of a quest's cells to what the finder lists and go in to the receptors."""
+    held, shows = desk.held, desk.shows
+    press(*MINUS)
+    press(*MINUS)
+    press("j")
+    held(lambda: shows(RECEPTORS), "- twice and j hadn't gone on to the list of receptors")
+    press("-k", "Return")
+    held(lambda: shows(BROUGHT), "Return hadn't gone in to the receptors, the failing one first")
+    shot(pictures, "12-minus-minus-j-return")
+    press("-k", "Return")
+    held(lambda: shows(NOTHING), "Return on a receptor hadn't said it has nothing to open")
+    shot(pictures, "13-return")
 
 
 def back_in(desk: Desk, pictures: Path, left: str) -> None:
@@ -305,7 +327,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "13-bare-again")
+    shot(pictures, "15-bare-again")
     desk.closed()
 
 

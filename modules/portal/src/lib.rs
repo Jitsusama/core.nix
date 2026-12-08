@@ -47,6 +47,7 @@ pub mod quests;
 pub mod reach;
 #[cfg(test)]
 mod read_back;
+pub mod receptors;
 pub mod seek;
 pub mod select;
 pub mod theme;
