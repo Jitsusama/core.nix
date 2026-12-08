@@ -30,7 +30,9 @@ by its deadline:
   of itself, did and was told by him under each cell, and after / and a
   word the two cells that say it or were told it with the rows of each that
   hold it, which takes the portal asking the
-  node for every session's lines; and `:q` and Return put the finder away;
+  node for every session's lines; after / and a word past where a row is
+  cut, Escape and j, the preview beside the list says that row whole; and
+  `:q` and Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
   box one part answers, and after Return, V and y the clipboard holds that

@@ -1105,7 +1105,10 @@ fn preview(
     // alone: its cell's other lines are the rows beside it.
     if let Some(Found::Line(line)) = shows.found.get(shows.chosen) {
         let (called, words) = line.parts();
-        let at = first + frame.write(first, row, called, inks.muted, across) + 2;
+        // A name the node gave may be any length: it keeps to half
+        // the preview, so its words have the rest.
+        let called = cut(called, usize::from(across / 2));
+        let at = first + frame.write(first, row, &called, inks.muted, across) + 2;
         let room = (first + across).saturating_sub(at);
         whole(frame, (at, row, top + PREVIEW), room, words, inks);
         return;
@@ -2113,7 +2116,7 @@ mod tests {
             key: format!("{} {field}", cell.address),
             cell: cell.clone(),
             says: says.to_owned(),
-            words: 12,
+            start: 12,
             older: false,
         })
     }
@@ -2192,7 +2195,7 @@ mod tests {
     }
 
     #[test]
-    fn what_the_cells_say_is_listed_under_each_cell_and_a_line_previews_its_cell() {
+    fn what_the_cells_say_is_listed_under_each_cell_and_a_line_is_previewed_whole_under_it() {
         let cells = some();
         let found = [
             Found::Cell(cells[0].clone()),
@@ -2258,6 +2261,27 @@ mod tests {
                 "          of them may still be occupied, and then tell me\u{2026}",
             ],
             "a long line whole, set in past its name"
+        );
+        // A name longer than half the preview is cut there, and its
+        // words keep the rest.
+        let says = "  did weighing in the long way round and back again  The gate's hinges";
+        let named = [Found::Line(Line {
+            key: "GATE01 did 1".to_owned(),
+            cell: cells[0].clone(),
+            says: says.to_owned(),
+            start: says.find("The").unwrap_or(0),
+            older: false,
+        })];
+        let told = Shows {
+            found: &named,
+            ..told
+        };
+        let (rows, _) = drawn(80, 24, &told);
+        let cut = "did weighing in the long way\u{2026}  The gate's hinges";
+        assert_eq!(
+            rows[17].trim(),
+            cut,
+            "a long name keeps to half the preview"
         );
         let none = Shows {
             found: &[],

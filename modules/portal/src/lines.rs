@@ -73,7 +73,7 @@ pub struct Line {
     /// in under its cell's name.
     pub says: String,
     /// Where in `says` its words start, past what it's called.
-    pub words: usize,
+    pub start: usize,
     /// Whether it's a thing its cell did before the latest it says,
     /// or one he said to it before the last, which is a row only for
     /// a word typed.
@@ -85,7 +85,7 @@ impl Line {
     /// says the words whole beside the name, where the row had room
     /// for their start alone.
     pub fn parts(&self) -> (&str, &str) {
-        let apart = self.says.split_at_checked(self.words);
+        let apart = self.says.split_at_checked(self.start);
         let (called, words) = apart.unwrap_or(("", self.says.trim_start()));
         (called.trim(), words)
     }
@@ -105,7 +105,9 @@ fn line(cell: &Cell, (field, called): (&str, &str), words: &str) -> Option<Line>
         key: format!("{} {field}", cell.address),
         cell: cell.clone(),
         says: format!("  {called}{gap}{words}"),
-        words: 2 + called.len() + gap.len(),
+        // Counted as `says` is split, in bytes, which a name from
+        // outside may hold more of than it is squares wide.
+        start: 2 + called.len() + gap.len(),
         older: false,
     })
 }
@@ -469,9 +471,17 @@ mod tests {
         assert!(parts.contains(&long), "a long name: {parts:?}");
         let said = ("you said", "Read the room's log first");
         assert_eq!(parts.last(), Some(&said), "what he said to it");
+        // A name's letters may each be more than a byte.
+        let wide = [json!({"key": "session:id-GATE01", "events": [
+            {"what": "pes\u{e9}e", "title": "Les gonds", "where": "github:rooms/core.nix"},
+        ]})];
+        let odd = among(&three(), &wide, &Wants::new(), &[]);
+        let apart: Vec<(&str, &str)> = odd[0].1.iter().map(Line::parts).collect();
+        let weighed = ("did pes\u{e9}e", "Les gonds  core.nix");
+        assert_eq!(apart, [weighed], "a name wider in bytes than squares");
         // One that doesn't say where its words start is all words.
         let lost = Line {
-            words: 99,
+            start: 99,
             ..all[0].1[0].clone()
         };
         let whole = ("", "now       Reading the room's log");
