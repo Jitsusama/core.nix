@@ -334,8 +334,14 @@ pub fn mend(
 
 /// The trees and the files under `top` that root's copy can't read, found
 /// a level at a time from the trees it can. A tree it lacks is given whole,
-/// since nothing under it can be listed here.
+/// since nothing under it can be listed here, and so is `top` itself where
+/// its parent names it but root's copy lacks it, as the Mac's did on 8
+/// December ("unable to read tree").
 fn lacking(repo: &Repo, work: &Path, top: &str) -> Result<(Vec<String>, Vec<String>), Failure> {
+    let gone = absent_from(repo, work, &[top.to_owned()])?;
+    if !gone.is_empty() {
+        return Ok((gone, Vec::new()));
+    }
     let mut lost = Vec::new();
     let mut files = BTreeSet::new();
     let mut level = vec![top.to_owned()];
