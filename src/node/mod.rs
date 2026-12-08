@@ -62816,8 +62816,9 @@ esac
     // stands still (our council, 2026-12-08): on one that runs, a
     // builder's stall between the asking's end and the look at it
     // said another second than the one these words hold.
-    #[tokio::test(start_paused = true)]
+    #[tokio::test]
     async fn the_log_is_told_of_an_asking_ridden_once_it_ended_well() {
+        tokio::time::pause();
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
         let made = osprey_as_made(&skiff);
