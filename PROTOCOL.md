@@ -7555,11 +7555,15 @@ session says of itself:
   the C locale, lists `owner.pid` as started in the second
   `owner.startedAt` says, in milliseconds since 1970, and named `pi`
   whole; where no other such session claims that process; and where
-  `lsof`, run from `/usr/sbin` and asked for no host's or port's name
-  and no warning (`-n -P -w`), names the session's log among the
-  files it holds open. Each tool is waited on five seconds at most: a
+  `lsof`, run from `/usr/sbin` and asked to look up no network name
+  and no port's, and to warn of nothing (`-n -P -w`), names the
+  session's log among the files it holds open. Each tool is given
+  five seconds and then killed: a
   `ps` that can't be run, ends badly or goes on past that refuses the
-  ask, and an `lsof` that does backs no claim. An `owner` that names a
+  ask, and an `lsof` that does backs no claim. The wait for a killed
+  tool to end has no bound of its own, so one the kernel can't end,
+  as on a mount that answers nothing, holds the ask until it does.
+  An `owner` that names a
   host proves nothing there, since no host's record is read. This
   fences habit alone, as it does for a session no fence holds
   anywhere: on a Mac any process of the person's account that names
