@@ -200,3 +200,46 @@ fn a_wider_line_end_after_the_closing_dashes_leaves_a_mark_below_kept() {
         );
     }
 }
+
+// The opening may be cut by the read as the closing line may: two
+// dashes that are the last thing read may begin the three that open
+// a front matter, and half a letter nobody sees may end a blank line
+// above one, so where the read ran to its bound on the first line
+// that isn't blank, nothing certain is known of a mark below.
+#[test]
+fn an_opening_line_cut_short_by_what_is_read_says_nothing_certain() {
+    let most = usize::try_from(README_READ).expect("what is read fits");
+    let below = "\n---\ndocuments: home\n---\n";
+    let unseen = "\u{200b}".repeat(most / 3 + 1);
+    for readme in [
+        format!("{}---\ndocuments: home\n---\n", "\n".repeat(most - 2)),
+        format!("{unseen}{below}"),
+    ] {
+        assert_eq!(
+            read(&readme),
+            ("Ok(Marked)".to_owned(), true, false),
+            "a README whose first line that isn't blank is cut after {:?}",
+            readme.chars().take(4).collect::<String>()
+        );
+    }
+}
+
+// A reader may end a line at a wider line end and at a line fed, and
+// none at a return alone: a mark laid across such a return, or a key
+// with one laid in it, is a mark to that reader where a wider line
+// end stands on or above the opening, though no reader that ends a
+// line at every return sees one.
+#[test]
+fn a_mark_laid_across_a_return_is_a_mark_where_a_wider_line_end_opens() {
+    for readme in [
+        "---\u{2028}id: a\ndocuments:\rhome\n---\n",
+        "\u{2029}---\nid: a\ndocuments:\rhome\n",
+        "---\u{2028}docu\rments: home\n---\n",
+    ] {
+        assert_eq!(
+            read(readme),
+            ("Ok(Marked)".to_owned(), true, false),
+            "a README that begins {readme:?}"
+        );
+    }
+}
