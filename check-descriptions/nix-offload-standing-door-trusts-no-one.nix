@@ -4,6 +4,7 @@
   root's list of their builders through the daemon, the agents' door never the standing ones,
   and only the lender's account may open them, in a folder only root writes; the agents' door
   alone passes the credentials the daemon's named impure-env takes from an untrusted caller;
-  and a caller that leaves before a word ends each door's daemon with a code its unit counts a
-  clean end
+  and each door's command, as a machine with the daemon's module runs it, ends 0 for a caller
+  that leaves before a word, where its daemon alone ends otherwise, and ends otherwise too
+  when given a flag its daemon doesn't know
 ''

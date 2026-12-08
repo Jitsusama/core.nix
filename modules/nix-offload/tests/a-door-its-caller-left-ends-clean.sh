@@ -1,26 +1,44 @@
 #!/usr/bin/env bash
-# Runs a door's own daemon command over a store of its own, with nothing
-# to read, which is what a caller that left before a word leaves it, and
-# fails unless the daemon ends with a code the door's unit counts a clean
-# end. That the same command answers a caller who stays is the trust
-# test's to prove, run beside this one.
+# Runs a door's own command three ways, each over a store of its own with
+# nothing to read and only the names its unit gives it, and fails unless
+# each ends as a door must. As its unit starts it, which is what a caller
+# gone before a word leaves it, it ends 0. Its daemon alone, without
+# nix-offload before it, ends otherwise, so the door's run is seen to be
+# what makes that end clean. And given a flag its daemon doesn't know, it
+# ends otherwise too, so a door that can't start still fails its unit.
 #
-# Arguments: the codes the unit counts clean beside 0, as one word with
-# spaces between, then the door's command, word by word.
+# Arguments: the door's command, word by word: nix-offload, `door`, `--`,
+# then its daemon's.
 set -euo pipefail
 
-clean=$1
-shift
 here=$(mktemp -d)
 trap 'rm -rf -- "${here}"' EXIT
+within=$(command -v timeout)
+: >"${here}/said"
 
-ended=0
-HOME=${here} NIX_REMOTE="local?root=${here}/store" NIX_CONF_DIR=${here} \
-  "$@" </dev/null >/dev/null 2>"${here}/said" || ended=$?
-
-if [[ ${ended} != 0 && " ${clean} " != *" ${ended} "* ]]; then
-  printf 'a-door-its-caller-left-ends-clean: its daemon ended with %s, ' "${ended}" >&2
-  printf 'which its unit counts a failure (clean beside 0: "%s"), saying:\n' "${clean}" >&2
+fail() {
+  printf 'a-door-its-caller-left-ends-clean: %s\n' "$1" >&2
   cat -- "${here}/said" >&2
   exit 1
-fi
+}
+
+# How a command ends with nothing to read, what it said kept: 124 where it
+# hasn't ended within a minute.
+ended() {
+  local code=0
+  env -i HOME="${here}" NIX_REMOTE="local?root=${here}/store" NIX_CONF_DIR="${here}" \
+    "${within}" 60 "$@" </dev/null >/dev/null 2>"${here}/said" || code=$?
+  printf '%s' "${code}"
+}
+
+[[ ${2-} == door && ${3-} == -- && $# -gt 3 ]] || fail "the door isn't nix-offload's: $*"
+
+left=$(ended "$@")
+[[ ${left} == 0 ]] || fail "a caller gone before a word ended the door with ${left}, saying:"
+
+alone=$(ended "${@:4}")
+[[ ${alone} != 0 && ${alone} != 124 ]] ||
+  fail "its daemon alone ended ${alone} for a caller gone, so the door makes nothing clean:"
+
+shut=$(ended "$@" --no-such-flag)
+[[ ${shut} != 0 && ${shut} != 124 ]] || fail "a door whose daemon can't start ended ${shut}:"

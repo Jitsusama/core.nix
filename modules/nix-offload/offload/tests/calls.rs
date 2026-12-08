@@ -71,6 +71,7 @@ fn each_call_its_units_and_gates_make_reaches_its_subcommand() {
             64,
             "started by its socket",
         ),
+        (&["door"][..], 64, "door takes the daemon's COMMAND"),
         (
             &["cargo", "--cargo", "cargo"][..],
             64,

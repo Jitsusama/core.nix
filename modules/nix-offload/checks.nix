@@ -211,9 +211,12 @@ onLinux {
   # naming the lent builders that take any build and never the standing
   # ones, and alone passes the credentials a private fetch needs. A Nix
   # that renames a flag or a feature they need leaves a door shut, or
-  # worse, open to a trusted caller. And a caller that leaves before a
-  # word ends each door's daemon with a code its unit counts a clean end,
-  # or every build stopped mid-way is told as a failed unit.
+  # worse, open to a trusted caller. And each door's command ends 0 for
+  # a caller that leaves before a word, where its daemon alone ends
+  # otherwise, and fails when its daemon is given a flag it doesn't know,
+  # so a caller's leaving isn't told as a failed unit and a door that
+  # can't start still is. A caller gone mid-answer is held by the words
+  # src/door.rs tests, as they were measured, and replayed by no check.
   nix-offload-standing-door-trusts-no-one =
     let
       lender = {
@@ -239,7 +242,8 @@ onLinux {
       # The agents' door passes the credentials the daemon's names let
       # through, as the sandboxes' door does, or a private fetch through it
       # fails; the standing door passes none, since its builders get only
-      # public work. Read, never built, so its Nix needn't be.
+      # public work. Its doors' commands are also the ones run below for a
+      # caller's leaving, so the Nix that ends there is the machines' own.
       credited =
         (bareNixos [
           self.nixosModules.nix-daemon
@@ -398,8 +402,7 @@ onLinux {
       '';
       leftClean = name: ''
         ${lib.getExe pkgs.bash} ${./tests/a-door-its-caller-left-ends-clean.sh} \
-          ${lib.escapeShellArg (toString ((doorOf name).serviceConfig.SuccessExitStatus or [ ]))} \
-          ${(doorOf name).serviceConfig.ExecStart}
+          ${credited.systemd.services."${name}@".serviceConfig.ExecStart}
       '';
     in
     # Kept in Nix because it only joins the store paths of the two doors'
