@@ -14,8 +14,9 @@ use disk_guard::marks::{Marks, WALK_AGAIN_AFTER, WALK_AGAIN_LATEST, WALK_AGAIN_P
 use disk_guard::replaced::Uses;
 use disk_guard::sizes::{SETTLED, Sizes};
 use disk_guard::survey::{LedgerNotes, Offer, Reads, World, survey};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 /// What says of a folder whether it is so: finished, or pinned.
@@ -23,15 +24,15 @@ type Says<'a> = &'a dyn Fn(&Path) -> bool;
 
 /// As `surveyed_asking`, keeping its walks in `marks` and going on from
 /// those kept there, as a daemon's surveys do, with how many folders
-/// straight under a root its walks went no further into; `pressed` as a
-/// survey is while a disk is nearly full or worse.
+/// straight under a root its walks went no further into; `pressed` the
+/// devices of the disks nearly full or worse.
 pub fn surveyed_marking(
     config: &Config,
     processes: &[Process],
     (finished, pinned): (Says, Says),
     (ran, uses): (&BTreeMap<String, f64>, &Uses),
     (at, sizes, awake, stop, only): (f64, Sizes, &Awake, &dyn Fn() -> bool, Option<&[PathBuf]>),
-    (marks, pressed): (&mut Marks, bool),
+    (marks, pressed): (&mut Marks, &BTreeSet<u64>),
 ) -> (
     Vec<Offer>,
     usize,
@@ -69,6 +70,7 @@ pub fn surveyed_marking(
         only,
         marks,
         pressed,
+        unread: Vec::new(),
         stop,
     };
     let mut found = survey(config, &mut world);
@@ -86,14 +88,15 @@ pub fn surveyed_marking(
 /// What a survey at `at` offers, going on from the walks kept in `marks`
 /// and keeping its own there, and how many folders its walks spared.
 pub fn offers_marking(config: &Config, at: f64, marks: &mut Marks) -> (Vec<Offer>, usize) {
-    offers_pressed(config, at, (marks, false))
+    offers_pressed(config, at, (marks, &BTreeSet::new()))
 }
 
-/// As `offers_marking`, for a disk nearly full or worse where `pressed`.
+/// As `offers_marking`, with the disks of the devices `pressed` nearly
+/// full or worse.
 fn offers_pressed(
     config: &Config,
     at: f64,
-    (marks, pressed): (&mut Marks, bool),
+    (marks, pressed): (&mut Marks, &BTreeSet<u64>),
 ) -> (Vec<Offer>, usize) {
     let none = BTreeMap::new();
     let (found, .., spared) = surveyed_marking(
@@ -237,7 +240,7 @@ fn a_build_reached_through_a_link_since_its_folder_s_walk_is_offered_no_more() {
     let (again, spared) = offers_marking(&config, at, &mut marks);
     assert_eq!(spared, 1, "the folder wasn't spared, so this shows nothing");
     assert!(
-        !offered_under(&again, &app) && !offered_under(&again, &elsewhere),
+        again.is_empty(),
         "a build was offered through a link no walk follows: {again:?}"
     );
 }
@@ -289,13 +292,23 @@ fn a_nearly_full_disk_s_survey_finds_a_build_made_deep_in_an_idle_folder_within_
         spared == 1 && !offered_under(&calm, &target),
         "the folder wasn't spared, so this shows nothing: {calm:?}"
     );
-    let (soon, spared) = offers_pressed(&config, at + 1.0, (&mut marks, true));
+    let here = fs::metadata(&roots).unwrap().dev();
+    let (short, other) = (BTreeSet::from([here]), BTreeSet::from([here + 1]));
+    let (soon, spared) = offers_pressed(&config, at + 1.0, (&mut marks, &short));
     assert_eq!(
         (spared, offered_under(&soon, &target)),
         (1, false),
         "a nearly full disk's survey walked a folder again within its hour"
     );
-    let (pressed, spared) = offers_pressed(&config, at + WALK_AGAIN_PRESSED, (&mut marks, true));
+    // A small disk that sits nearly full for days once had every survey
+    // walk every folder an hour old on every other disk.
+    let (others, spared) = offers_pressed(&config, at + WALK_AGAIN_PRESSED, (&mut marks, &other));
+    assert_eq!(
+        (spared, offered_under(&others, &target)),
+        (1, false),
+        "a survey walked a root as for a disk short of room for another disk's want of it"
+    );
+    let (pressed, spared) = offers_pressed(&config, at + WALK_AGAIN_PRESSED, (&mut marks, &short));
     assert_eq!(
         spared, 0,
         "a nearly full disk's survey spared a folder walked an hour ago"
@@ -433,6 +446,92 @@ fn a_folder_a_walk_could_not_list_all_of_is_kept_by_none_and_walked_again() {
 }
 
 #[test]
+fn a_folder_no_walk_can_list_is_walked_twice_and_then_spared_as_any_other() {
+    use std::os::unix::fs::PermissionsExt;
+    // Root reads whatever the mode says, so this shows nothing as root.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    // Another account's folder in a work tree reads at no walk. Walked
+    // again until it does, its tree was read whole by every survey and
+    // its root by the marks every hour, for good.
+    let (_home, roots) = roots();
+    let app = checkout(&roots, "app", "crates/kinds/deep");
+    let deep = app.join("crates/kinds/deep");
+    let closed = |mode: u32| {
+        fs::set_permissions(&deep, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    closed(0o000);
+    settle();
+    let (mut marks, at) = (Marks::default(), now());
+    let mut walk = |at: f64| {
+        let stamp = disk_guard::sizes::stamp(&roots);
+        let walked = marks
+            .walk((&roots, None), None, &|| false, (stamp, at, false))
+            .unwrap();
+        let hourly = marks.targets.fresh((&roots, None), stamp, at).is_none();
+        (walked.spared, walked.unread, hourly)
+    };
+    let walks = [walk(at), walk(at + 1.0), walk(at + 2.0)];
+    closed(0o755);
+    assert_eq!(
+        walks,
+        [
+            (0, vec![deep.clone()], true),
+            (0, vec![deep], false),
+            (1, Vec::new(), false)
+        ],
+        "a tree holding a folder that never lists wasn't walked twice, its root left \
+         for the marks' next hour the once, and then spared as any other"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_survey_names_in_the_journal_the_folders_its_walks_could_not_list() {
+    use std::os::unix::fs::PermissionsExt;
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    let home = Home::new();
+    let (config, _) = home.replaced_build("0%");
+    let hidden: Vec<_> = (0..4)
+        .map(|n| dir(&home.root.join(format!("src/app/hidden-{n}"))))
+        .collect();
+    let closed = |mode: u32| {
+        for folder in &hidden {
+            fs::set_permissions(folder, fs::Permissions::from_mode(mode)).unwrap();
+        }
+    };
+    closed(0o000);
+    settle();
+    let mut guard = home.guard(config);
+    guard.step(&tick(), &CALM).unwrap();
+    closed(0o755);
+    let surveys: Vec<_> = home
+        .journal()
+        .into_iter()
+        .filter(|line| line["event"] == "survey")
+        .collect();
+    let named: Vec<_> = surveys[0]["unread_first"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|folder| folder.as_str().map(PathBuf::from))
+        .collect();
+    assert_eq!(
+        (&surveys[0]["unread"], named.len()),
+        (&serde_json::json!(4), 3),
+        "a survey that couldn't list four folders said other than four, naming three: \
+         {surveys:?}"
+    );
+    assert!(
+        named.iter().all(|folder| hidden.contains(folder)),
+        "a survey named a folder other than those it couldn't list: {named:?}"
+    );
+}
+
+#[test]
 fn a_walk_kept_by_an_older_guard_without_its_installs_is_walked_once_more() {
     let (_home, roots) = roots();
     built(&checkout(&roots, "app", ".").join("target"));
@@ -478,6 +577,10 @@ fn a_survey_that_walked_a_root_says_in_the_journal_what_it_spared() {
         (&surveys[0]["walked"], &surveys[0]["spared"]),
         (&serde_json::json!(1), &serde_json::json!(0)),
         "a first survey of one root said other than one walk sparing none"
+    );
+    assert!(
+        surveys[0].get("unread").is_none() && surveys[0].get("unread_first").is_none(),
+        "a survey whose walks listed every folder said some went unread: {surveys:?}"
     );
 }
 

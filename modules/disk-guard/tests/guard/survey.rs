@@ -217,7 +217,7 @@ pub fn surveyed_asking(
         (finished, pinned),
         (ran, uses),
         (at, sizes, awake, stop, only),
-        (&mut marks, false),
+        (&mut marks, &std::collections::BTreeSet::new()),
     );
     (found, walked, sizes, notes, unoffered)
 }
