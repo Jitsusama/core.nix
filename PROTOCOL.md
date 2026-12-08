@@ -15657,7 +15657,15 @@ Itself](#a-session-carrying-itself)), to a room beside its own.
 asks the node's own socket as ever. Any other field refuses the ask,
 so it names no session, fence or folder: the seat carried is the one
 session the node lists in the hold the asking process runs in, as the
-kernel names that process. It is refused, in one line, with nothing
+kernel names that process. That seat is proved by the node's own
+record, never by the owner its presence names, which a room's node
+writes as itself: the node carries it only where it took the
+session's presence through this socket from a process in that same
+hold. It is judged in the fence the node said it started that hold
+in, which no session's account writes and which only ever tightens,
+so a looser fence in its presence loosens nothing and a stricter one
+is kept; no process is read for it.
+It is refused, in one line, with nothing
 kept, told or asked of any machine, where the reason is blank, longer
 than 1024 bytes or holds a control or format character; where the
 process runs in no hold here or in more than one or can't be told
@@ -15666,8 +15674,9 @@ itself says it started looser than strict, as a run beside is
 judged, and such a hold is told nothing of the machines beside this
 one; where this machine keeps none as having made it, so is no room;
 where the node lists no session or more than one in that hold, or
-that session doesn't stand here alone by its address; where `quest`
-isn't the quest the node holds that session in, which is only
+that session doesn't stand here alone by its address; where the node
+took that session's presence from no process in that hold; where
+`quest` isn't the quest the node holds that session in, which is only
 checked, never taken; where the machine that made this one didn't
 say `to` was given that quest, the word the room asked starts the
 seat by, so a carry that room would refuse is refused before the

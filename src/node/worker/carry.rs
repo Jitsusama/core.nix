@@ -24,6 +24,14 @@
 //! before the seat is told and ends. The reason is held to what that
 //! room takes of one ([`crate::carry::seats_why_holds`]).
 //!
+//! Nor is the seat proved by the owner its presence names: a room's
+//! node keeps each seat's presence itself and writes its own process
+//! as the owner, so no process is proved the session's by it. The
+//! node carries the session it took through this socket from a
+//! process in the asker's own hold ([`seated`]), in the fence it
+//! said it started that hold in, which no session's account writes
+//! and which only ever tightens.
+//!
 //! Each carry told keeps a line, a steer and a blocking thread until
 //! it ends, and tells the seat's cell how it ended, so a seat that
 //! asks in a loop is held to one at a time for its hold, and one
@@ -38,7 +46,7 @@ use serde::Deserialize;
 use tokio::net::unix::OwnedWriteHalf;
 
 use super::super::{Shared, Vouched, easing, write};
-use super::{Reply, Said, own, sprout};
+use super::{Holdings, Reply, Said, own, reads, sprout};
 use crate::carry::ordered;
 use crate::declared::Kind;
 use crate::share::exchange::Places;
@@ -143,16 +151,69 @@ impl Drop for Going {
     }
 }
 
-/// Answers on `writing` a connection whose first ask is the carry
-/// `asked` of its own seat, for the process `client` ([`answer`]).
-pub(super) async fn carry<S: Store>(
+impl Holdings {
+    /// Answers on `writing` a connection whose first ask is the carry
+    /// `asked` of its own seat, for the process `client`, by the
+    /// presences held here ([`answer`]).
+    pub(super) async fn carry<S: Store>(
+        &self,
+        shared: &Shared<S>,
+        client: (i32, Option<u64>),
+        asked: Carrying,
+        mut writing: OwnedWriteHalf,
+    ) {
+        // A seat that hung up already hears nothing either way.
+        let said = answer(shared, (client, self), asked).await;
+        let _ = write(&mut writing, &said).await;
+    }
+
+    /// The wake of the hold the process that presented `session` ran
+    /// in as it last did ([`super::stands`]), by the connection that
+    /// holds its presence, living or standing: this node's own record
+    /// of where the session came from, made as it took the presence
+    /// from a process the kernel named, whatever that presence says.
+    /// None where no connection holds it, or that process ran in no
+    /// hold.
+    fn presented_in(&self, session: &str) -> Option<String> {
+        let held = self.lock();
+        let mut holds = held
+            .connections
+            .values()
+            .filter(|one| (one.holding.as_ref()).is_some_and(|its| its.session == session));
+        holds.next()?.wake.clone()
+    }
+}
+
+/// The fence this node itself said it started `hold` in
+/// ([`reads::nodes_word`]), once `session`, the one it lists there,
+/// is proved that hold's seat by the node's own record: it took the
+/// session's presence through the worker socket from a process that
+/// ran in that hold ([`Holdings::presented_in`]). A session that
+/// stands here and was never taken so is none of the hold's,
+/// whatever hold its presence names.
+///
+/// # Errors
+///
+/// Where the node took no presence of `session` from a process in
+/// `hold`, and where its word of the fence can't be read now.
+fn seated<S>(
     shared: &Shared<S>,
-    client: (i32, Option<u64>),
-    asked: Carrying,
-    mut writing: OwnedWriteHalf,
-) {
-    // A seat that hung up already hears nothing either way.
-    let _ = write(&mut writing, &answer(shared, client, asked).await).await;
+    holdings: &Holdings,
+    (hold, session): (&str, &str),
+) -> Result<Kind, String> {
+    let wake = crate::hold::wake(&shared.held, hold);
+    if holdings.presented_in(session).as_deref() != wake.to_str() {
+        return Err(format!(
+            "who owns {session} can't be proved here, so the fence it runs in can't be told"
+        ));
+    }
+    let Ok(Some(started)) = reads::nodes_word(shared, hold) else {
+        return Err(format!(
+            "the fence this node started {hold} in can't be read now, so its seat isn't \
+             carried"
+        ));
+    };
+    Ok(started)
 }
 
 /// What a connection whose first ask is the carry `asked` of its own
@@ -175,7 +236,9 @@ pub(super) async fn carry<S: Store>(
 /// ([`sprout::said_looser`]), which is told nothing of the machines
 /// here; where this machine keeps none as having made it, so is no
 /// room; where the node lists no one session in the hold, or that
-/// session doesn't stand here alone by its address; where the quest
+/// session doesn't stand here alone by its address; where the node
+/// took that session's presence from no process in that hold
+/// ([`seated`]); where the quest
 /// named isn't the one the node holds it in; where the machine that
 /// made this one didn't say the room named was given that quest, or
 /// that word can't be read, which the log says why; where the node
@@ -185,7 +248,7 @@ pub(super) async fn carry<S: Store>(
 /// ([`Shared::carry_from_here`]).
 async fn answer<S: Store>(
     shared: &Shared<S>,
-    client: (i32, Option<u64>),
+    (client, holdings): ((i32, Option<u64>), &Holdings),
     asked: Carrying,
 ) -> Reply {
     let Carrying { quest, to, why } = asked;
@@ -232,6 +295,7 @@ async fn answer<S: Store>(
              isn't carried"
         ));
     }
+    let started = seated(shared, holdings, (&hold, &listed.id))?;
     let carried = shared.own_carrys_quest(target, &address)?;
     if carried.1 != quest {
         return Err(format!(
@@ -253,7 +317,7 @@ async fn answer<S: Store>(
     };
     shared
         .carry_its_own(
-            (&sessions, target),
+            (&sessions, target, Some(started)),
             (&address, &said),
             carried,
             vouched,

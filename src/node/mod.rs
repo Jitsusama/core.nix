@@ -6984,6 +6984,12 @@ enum ForWhom {
     /// as it takes any session carried there
     /// ([`Shared::carry_fenced_at_least`]).
     Itself,
+    /// A room's seat that asks its own carry on the worker socket,
+    /// proved there by the hold its presence came from
+    /// ([`worker`]): asked as [`Self::AnAgent`] with the first, and
+    /// judged in the second, the fence this node itself said it
+    /// started that hold in, never by what a process shows.
+    ASeat(Option<crate::declared::Kind>, crate::declared::Kind),
 }
 
 /// The fence an asker `by` runs in: an agent's at least the agent fence,
@@ -14043,7 +14049,7 @@ impl<S: Store> Shared<S> {
             sprouted_from: None,
         };
         self.carry_its_own(
-            (&sessions, target),
+            (&sessions, target, None),
             (&address, &said),
             carried,
             vouched,
@@ -14107,10 +14113,13 @@ impl<S: Store> Shared<S> {
     /// for the quest and from the shares [`Self::own_carrys_quest`]
     /// read. It is kept as carried by itself before it is told, as an
     /// ordered one is. What `going` holds is let go once the carry
-    /// has ended.
+    /// has ended. `seated` is the fence this node said it started the
+    /// hold of a room's seat in, where its worker socket proved the
+    /// seat by that hold ([`ForWhom::ASeat`]), and none for a session
+    /// that asks on the node's own socket.
     async fn carry_its_own(
         &self,
-        (sessions, target): (&[Session], &Session),
+        (sessions, target, seated): (&[Session], &Session, Option<crate::declared::Kind>),
         (address, said): (&str, &serde_json::Value),
         (shares, quest, recorded): (Arc<Places>, String, bool),
         vouched: Vouched,
@@ -14121,7 +14130,11 @@ impl<S: Store> Shared<S> {
         // Before it is told, so a refusal it writes at once is read as
         // this carry's, not passed over as an earlier one's.
         let began = jiff::Timestamp::now();
-        let for_whom = ForWhom::AnAgent(asks_in(vouched.by, vouched.unfenced.is_some()));
+        let asks = asks_in(vouched.by, vouched.unfenced.is_some());
+        let for_whom = match seated {
+            Some(started) => ForWhom::ASeat(asks, started),
+            None => ForWhom::AnAgent(asks),
+        };
         self.carry_from_here(target, address, said, (address, for_whom), extra)
             .await?;
         let why = said
@@ -14279,6 +14292,38 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// The fence `target`, standing here by `address`, is judged to run
+    /// in as it is carried for `for_whom`: the one its presence claims,
+    /// refused where its process shows it stricter
+    /// ([`ground::as_shown`]), and never looser than any it was seen
+    /// in, since what a process shows comes and goes. A room's seat
+    /// proved by its hold ([`ForWhom::ASeat`]) is judged in the fence
+    /// this node said it started that hold in, and no process is read
+    /// for it: the owner its presence names is this node, as a room's
+    /// node writes of each presence it keeps for a worker, so none is
+    /// proved the seat's own to show a fence. That word is the node's
+    /// alone and only ever tightens. A stricter fence its presence
+    /// says, or one it was seen in, still holds; a looser one loosens
+    /// nothing.
+    async fn fence_carried_in(
+        &self,
+        target: &Session,
+        for_whom: ForWhom,
+        address: &str,
+    ) -> Result<Option<crate::declared::Kind>, String> {
+        let session = easing::id(target);
+        let claimed = target
+            .presence
+            .get("fence")
+            .and_then(|kind| serde_json::from_value::<crate::declared::Kind>(kind.clone()).ok());
+        let seen = self.fences.strictest(session)?;
+        if let ForWhom::ASeat(_, started) = for_whom {
+            return Ok(Some(started.max(seen).max(claimed.unwrap_or(started))));
+        }
+        let shown = self.shown_fence(session).await?.max(seen);
+        ground::as_shown(claimed, shown, address)
+    }
+
     /// Carries `target`, a session standing here by `address` in capitals,
     /// as `said` asks, under the name `by`, to ground as firm as it stands
     /// on: kept first with `extra` in the record of carries, which settles
@@ -14308,17 +14353,8 @@ impl<S: Store> Shared<S> {
                 made::AGENT_ROOMS
             ));
         };
-        let claimed = target
-            .presence
-            .get("fence")
-            .and_then(|kind| serde_json::from_value::<crate::declared::Kind>(kind.clone()).ok());
-        // Never looser than any it was seen in, since what a process
-        // shows comes and goes.
-        let shown = self
-            .shown_fence(session)
-            .await?
-            .max(self.fences.strictest(session)?);
-        let kind = ground::as_shown(claimed, shown, &address)?.map(|kind| kind.max(floor));
+        let kind = self.fence_carried_in(target, for_whom, &address).await?;
+        let kind = kind.map(|kind| kind.max(floor));
         let there = self
             .as_carried(self.others())
             .into_iter()
@@ -14335,7 +14371,9 @@ impl<S: Store> Shared<S> {
         // start in holds no agent's session. The floor above, a room
         // another's make booked sets, is the room's and stands for both.
         let (kind, asks) = match for_whom {
-            ForWhom::AnAgent(asks) => (ground::arrives_declaring(kind, there.as_ref()), asks),
+            ForWhom::AnAgent(asks) | ForWhom::ASeat(asks, _) => {
+                (ground::arrives_declaring(kind, there.as_ref()), asks)
+            }
             ForWhom::Itself => (kind, None),
         };
         let here = crate::declared::read(&self.declared);
