@@ -45,10 +45,9 @@
 //! newly taken and told afresh how things stand. A sense lowered
 //! while its node still judges its cell to want it, as while a look
 //! leaves the cell out, keeps its record too, set aside and read by
-//! nobody, and at no count more, unless a read shows its cell a
-//! count past it meanwhile ([`aside`]). Each unit held takes
-//! the count too
-//! as it moves, the one its record moved at or the next where no
+//! nobody, and stands again as one that rested does ([`aside`]).
+//! Each unit held takes the count too as it moves, the one its
+//! record moved at or the next where no
 //! record took the move, and rests with it, so which of the units
 //! held moved after a count is known whether or not a cell was told.
 //! No unit's part names a file, and nothing here is served by the
@@ -551,18 +550,23 @@ impl Tray {
         let mut held = self.lock();
         let after = if after > held.seq { 0 } else { after };
         let Held {
-            records, unrested, ..
+            records,
+            aside,
+            unrested,
+            ..
         } = &mut *held;
+        aside.asked(session, cell, after);
         let read = records
             .range_mut(first..)
             .take_while(|((kept_by, _), _)| kept_by == session)
-            .filter(|(_, record)| record.cell == cell && record.seq > after)
-            .filter(|(_, record)| proof == Proof::Alone || any_may(record));
-        // What it is shown is marked read, which rests with it: one
-        // read stands again at its count, and one unread at the next.
-        let shown = read.map(|((_, want), record)| {
-            *unrested |= record.read_now();
-            record.shown(want, proof)
+            .filter(|(_, record)| record.cell == cell);
+        // What it is shown is marked so, and is read once it asks on
+        // past it, which rests with it: one read stands again at its
+        // count, and one unread at the next.
+        let shown = read.filter_map(|((_, want), record)| {
+            let shows = record.seq > after && (proof == Proof::Alone || any_may(record));
+            *unrested |= record.asked(after, shows);
+            shows.then(|| record.shown(want, proof))
         });
         shown.collect()
     }
