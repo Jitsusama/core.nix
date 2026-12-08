@@ -707,26 +707,30 @@ fn lock_file(state: &Path) -> io::Result<File> {
 
 /// Why a stop failed once its own record was kept, and what that leaves:
 /// the stop stands, so sessions park on it though nothing was stopped
-/// or frozen and no other machine asked. Where what it pauses was
-/// `noted` once, a look goes on to freeze agents' work when it can
-/// write, but none asks another machine, and a stop said again is
-/// answered as standing already; where it never was, no look knows of
-/// the stop, and nothing here says one stands, so it can be said again.
+/// or frozen, agents' starts weren't refused and no other machine was
+/// asked. Where what it pauses was `noted` once, a look goes on to
+/// freeze agents' work when it can write, and a minute on to refuse
+/// their starts, but none asks another machine, and a stop said again
+/// is answered only as standing already, which the failure says since
+/// that answer exits clean; where it never was, no look knows of the
+/// stop, and nothing here says one stands, so it can be said again.
 fn stood(error: &io::Error, noted: bool) -> io::Error {
     let after = if noted {
-        "each look freezes agents' work once it can write that down, but no other machine \
-         was asked to stop, and none is until pineapple resume all ends it and a stop is \
-         said again"
+        "each look freezes agents' work and refuses their starts once it can write that \
+         down, but no other machine was asked to stop, and none is until pineapple resume \
+         all ends it and a stop is said again: one said before that is told only that \
+         this one stands"
     } else {
-        "no look freezes agents' work for it and no other machine was asked to stop: a \
-         stop said again does both once that can be written, and pineapple resume all \
-         ends each"
+        "no look freezes agents' work or refuses their starts for it, and no other \
+         machine was asked to stop: a stop said again does all of that once it can be \
+         written, and pineapple resume all ends each"
     };
     io::Error::new(
         error.kind(),
         format!(
             "couldn't write what it pauses here ({error}); the stop itself is written and \
-             stands with nothing stopped or frozen, so sessions park, and {after}"
+             stands with nothing stopped or frozen and agents' starts not refused, so \
+             sessions park, and {after}"
         ),
     )
 }

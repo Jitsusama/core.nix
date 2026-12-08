@@ -20,12 +20,12 @@ use super::{FROZEN, Machine, asked_with, machine, plan, resumed, scratch};
 /// As it is asked what holds `blocked_at`, a folder is put in the way
 /// of the record, so nothing written after that ask lands, until it is
 /// asked what holds `cleared_at`, where a case names that.
-struct Peeking {
-    machine: Machine,
-    record: PathBuf,
-    held: Vec<Value>,
-    blocked_at: Option<&'static str>,
-    cleared_at: Option<&'static str>,
+pub(super) struct Peeking {
+    pub(super) machine: Machine,
+    pub(super) record: PathBuf,
+    pub(super) held: Vec<Value>,
+    pub(super) blocked_at: Option<&'static str>,
+    pub(super) cleared_at: Option<&'static str>,
 }
 
 impl Runs for Peeking {
@@ -178,155 +178,6 @@ fn what_a_stop_couldnt_do_here_is_told_ahead_of_what_mycelium_refused() {
         ],
         "work systemd wouldn't freeze is told first, as it is done first: {:?}",
         took[0].failed
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() {
-    let state = scratch("ahead-unwritten");
-    let mut here = Peeking {
-        machine: machine(),
-        record: state.join("paused/stop-all-1.json"),
-        held: Vec::new(),
-        blocked_at: Some("list-units"),
-        cleared_at: None,
-    };
-    assert_eq!(
-        pause::unwritten(&state, "stop-all-1"),
-        "couldn't write the stop",
-        "a stop with no record of its own is told as one that couldn't be written"
-    );
-    let stop = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here);
-    let done = |words: &str| asked_with(&here.machine, words);
-    assert_eq!(
-        (
-            stop.is_err(),
-            done("--user stop "),
-            done(" freeze "),
-            done("mycelium ")
-        ),
-        (true, Vec::new(), Vec::new(), Vec::new()),
-        "a stop whose record can't name what it pauses here fails before it stops, \
-         freezes or asks a thing: {stop:?}, {:?}",
-        here.machine.asked
-    );
-    let why = stop.expect_err("the stop fails").to_string();
-    assert!(
-        why.contains(
-            "the stop itself is written and stands with nothing stopped or frozen, so \
-             sessions park, and each look freezes agents' work once it can write that \
-             down, but no other machine was asked to stop, and none is until pineapple \
-             resume all ends it and a stop is said again"
-        ),
-        "the failure says what it leaves standing: {why}"
-    );
-    assert_eq!(
-        (
-            pause::stands(&state).as_deref(),
-            pause::unwritten(&state, "stop-all-1")
-        ),
-        (
-            Some("stop-all-1"),
-            "the stop stands, but not all of it was written"
-        ),
-        "the stop it failed to write what it pauses for stands, as it said, so a stop \
-         said again is answered as standing already, and its failure is told as one \
-         that stands"
-    );
-    fs::remove_dir(state.join("paused/stop-all-1.new")).expect("the record's way is cleared");
-    let look = tended(&plan(), &state, 2, &mut here.machine);
-    assert_eq!(
-        asked_with(&here.machine, " freeze ").len(),
-        1,
-        "a look that can write freezes agents' work, as it said: {look:?}"
-    );
-    resumed(&state, 3);
-    tended(&plan(), &state, 4, &mut here.machine);
-    assert_eq!(
-        (
-            pause::stands(&state),
-            asked_with(&here.machine, " thaw "),
-            asked_with(&here.machine, "machine=mac")
-        ),
-        (
-            None,
-            vec![format!("systemctl --user thaw -- {FROZEN}")],
-            Vec::new()
-        ),
-        "and a resume ends it: the work the look froze is let go, and no other \
-         machine was asked a thing from first to last"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_that_no_look_freezes() {
-    let state = scratch("ahead-unnoted");
-    let way = state.join("paused/stop-all-1.new");
-    fs::create_dir_all(&way).expect("a folder in the record's way");
-    let mut here = machine();
-    let stop = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here);
-    let why = stop.expect_err("the stop fails").to_string();
-    assert!(
-        why.contains(
-            "the stop itself is written and stands with nothing stopped or frozen, so \
-             sessions park, and no look freezes agents' work for it and no other machine \
-             was asked to stop: a stop said again does both once that can be written, and \
-             pineapple resume all ends each"
-        ),
-        "the failure says what it leaves standing: {why}"
-    );
-    let standing = || {
-        let stops = pineapple::resume::standing(&state.join("stops"));
-        stops.into_iter().map(|stop| stop.id).collect::<Vec<_>>()
-    };
-    assert_eq!(
-        (
-            standing(),
-            pause::stands(&state),
-            pause::unwritten(&state, "stop-all-1"),
-            here.asked.len()
-        ),
-        (
-            vec!["stop-all-1".to_owned()],
-            None,
-            "the stop stands, but not all of it was written",
-            0
-        ),
-        "its own record stands and its failure is told so, nothing says a stop on \
-         everything does, and nothing was asked: {:?}",
-        here.asked
-    );
-    fs::remove_dir(&way).expect("the record's way is cleared");
-    let look = tended(&plan(), &state, 2, &mut here);
-    assert_eq!(
-        asked_with(&here, " freeze "),
-        Vec::<String>::new(),
-        "no look freezes for a stop that never wrote what it pauses, though it could \
-         write now: {look:?}"
-    );
-    pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("it stops");
-    assert_eq!(
-        (
-            asked_with(&here, " freeze ").len(),
-            !asked_with(&here, "machine=mac").is_empty(),
-            standing().len()
-        ),
-        (1, true, 2),
-        "a stop said again freezes and asks the other machine, and both stand: {:?}",
-        here.asked
-    );
-    resumed(&state, 4);
-    tended(&plan(), &state, 5, &mut here);
-    assert_eq!(
-        (standing(), asked_with(&here, " thaw ")),
-        (
-            Vec::<String>::new(),
-            vec![format!("systemctl --user thaw -- {FROZEN}")]
-        ),
-        "a resume ends each: the work the second froze is let go, and the first, with \
-         no record of what it paused, holds none of that back"
     );
     let _ = fs::remove_dir_all(&state);
 }

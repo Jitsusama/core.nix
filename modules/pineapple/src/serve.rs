@@ -284,19 +284,23 @@ fn paused(
     if let Some(id) = pause::stands(state) {
         return refuse(
             "paused-already",
-            format!("agents are already stopped, by {id}"),
+            format!("a stop on everything already stands, by {id}"),
         );
     }
     let at = now_ms();
     let mut runs = pause::System { limit: STEP };
-    match pause::stop(plan, state, &pause::id(at), host, at, &mut runs) {
+    let id = pause::id(at);
+    match pause::stop(plan, state, &id, host, at, &mut runs) {
         Ok(took) => {
             let sessions = pause::sessions(plan, &pause::recorded(&took), &mut runs);
             let line = pause::said("stopping", &took, sessions);
             eprintln!("Joel paused all agents: {line}");
             json!({"said": line})
         }
-        Err(error) => refuse("failed", format!("couldn't write the stop: {error}")),
+        Err(error) => refuse(
+            "failed",
+            format!("{}: {error}", pause::unwritten(state, &id)),
+        ),
     }
 }
 

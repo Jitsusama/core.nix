@@ -6,7 +6,8 @@
 //! however the variables pi sets are cleared, and the case says so; run
 //! as the package builds, out of pi's reach, it resumes.
 
-use std::fs;
+use std::fs::{self, Permissions};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -279,8 +280,7 @@ fn it_stops_all_and_resuming_undoes_it_out_of_pis_reach() {
 
     let again = stop_all(&state, &["stop", "all"], false);
     assert!(
-        again.status.success()
-            && String::from_utf8_lossy(&again.stdout).contains("already stopped"),
+        again.status.success() && String::from_utf8_lossy(&again.stdout).contains("already stands"),
         "a second stop says the first stands: {again:?}"
     );
     assert_eq!(everything_stops(&state).len(), 1, "and makes no second");
@@ -319,6 +319,50 @@ fn a_stop_that_left_something_undone_doesnt_end_saying_nothing_starts() {
     );
 }
 
+#[test]
+fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
+    let unlocked = scratch("stop-unlocked");
+    fs::write(unlocked.join("pineapple/paused"), "").expect("a file where a folder goes");
+    let said = stop_all(&unlocked, &["stop", "all"], false);
+    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop that fails") {
+        // As above: an agent running this case sees only the refusal.
+        assert_eq!(said.status.code(), Some(77), "refused for agents: {said:?}");
+        return;
+    }
+    let told = String::from_utf8_lossy(&said.stderr);
+    assert!(
+        said.status.code() == Some(1)
+            && told.contains("couldn't write the stop")
+            && !told.contains("the stop stands")
+            && everything_stops(&unlocked).is_empty(),
+        "a stop that couldn't take its lock kept no record, and says first that it \
+         couldn't be written: {said:?}"
+    );
+
+    let unnoted = scratch("stop-unnoted");
+    let paused = unnoted.join("pineapple/paused");
+    fs::create_dir_all(&paused).expect("the folder of what stops pause");
+    fs::write(paused.join(".lock"), "").expect("its lock");
+    fs::set_permissions(&paused, Permissions::from_mode(0o500)).expect("shut to writes");
+    let shut = fs::write(paused.join("probe"), "").is_err();
+    let said = stop_all(&unnoted, &["stop", "all"], false);
+    fs::set_permissions(&paused, Permissions::from_mode(0o700)).expect("opened again");
+    if !shut {
+        eprintln!("a folder shut to writes takes one here, so a stop kept whole isn't weighed");
+        return;
+    }
+    let told = String::from_utf8_lossy(&said.stderr);
+    assert!(
+        said.status.code() == Some(1)
+            && told.contains("the stop stands, but not all of it was written")
+            && told.contains("couldn't write what it pauses here")
+            && everything_stops(&unnoted).len() == 1
+            && !unnoted.join("asked").exists(),
+        "a stop that kept its own record and couldn't write what it pauses says first \
+         that it stands, and asked nothing: {said:?}"
+    );
+}
+
 /// Every Rust file under `dir`, and under each folder in it.
 fn rust_files(dir: &Path, into: &mut Vec<PathBuf>) {
     for entry in fs::read_dir(dir).expect("a folder of the crate") {
@@ -343,7 +387,8 @@ fn one_file_writes_every_stand_in_and_no_test_makes_a_program_runnable_itself() 
     // A folder is read in no promised order, and the files named below
     // are compared in theirs.
     files.sort();
-    // Spelled apart, so this file holds none of them.
+    // Spelled apart, so this file holds none of them but where a case of
+    // its own shuts a folder.
     let by_a_shell = ["chmod", " 755"].concat();
     let by_the_test = [
         ["Permissions", "Ext"].concat(),
@@ -372,11 +417,16 @@ fn one_file_writes_every_stand_in_and_no_test_makes_a_program_runnable_itself() 
         "a stand-in is written by the one file that has a shell write it"
     );
     // The pause's tests shut a notes folder to see a write refused, and
-    // a record's folder to see it can't be opened to sync; they make
-    // nothing runnable.
+    // a record's folder to see it can't be opened to sync, and a case
+    // here shuts the pause folder to see a stop's second write refused;
+    // they make nothing runnable.
     assert_eq!(
         holding(&by_the_test),
-        ["tests/pause/held.rs", "tests/pause/synced.rs"],
+        [
+            "tests/command.rs",
+            "tests/pause/held.rs",
+            "tests/pause/synced.rs"
+        ],
         "no test sets a file's mode itself, as one writing its own stand-in must"
     );
 }

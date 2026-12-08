@@ -233,7 +233,7 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     if let Some(id) = pause::stands(&state()) {
         return context
             .say(&format!(
-                "agents are already stopped, by {id}; pineapple resume all ends it\n"
+                "a stop on everything already stands, by {id}; pineapple resume all ends it\n"
             ))
             .map_err(|error| couldnt_write(&error));
     }
