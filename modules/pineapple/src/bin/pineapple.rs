@@ -296,7 +296,12 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
 /// of its own on the stream, since one left writing under the stream's
 /// lock would hold the command's end, which takes that lock. A note the
 /// stream refuses, or whose handle or thread the machine does, is
-/// passed over.
+/// passed over. One left behind may land after the stop's own line on
+/// a stream the two share, or cut where the command ends first. And a
+/// terminal set to stop what writes to it from the background stops
+/// the command whole at its note, folder held, until it is brought
+/// forward: the wait bounds a stream that takes nothing, never one
+/// that answers with a signal.
 fn note_apart(context: &terminal_kit::Context, mark: &str, role: &str, words: &str) {
     let pen = &context.err;
     let drawn = format!(

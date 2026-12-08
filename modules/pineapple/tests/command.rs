@@ -225,6 +225,9 @@ fn stopping(state: &Path, args: &[&str], pi_says: bool) -> Command {
         .args(args)
         .env("XDG_STATE_HOME", state)
         .env("PINEAPPLE_PAUSE", pause_plan(state))
+        // Never the account's own theme, whose marks and colours a case
+        // would read in place of the kit's.
+        .env("XDG_CONFIG_HOME", state.join("config"))
         // What would ink a stream that is no terminal, so a case reads a
         // note's words bare unless it asks for ink.
         .env_remove("FORCE_COLOR");
@@ -382,10 +385,17 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
              {ended:?}"
         );
         if inked {
+            // The kit's own mark and colour for each, there being no theme.
+            let opens = if unlists {
+                "\u{1b}[33m!\u{1b}[0m not all of agents' timers and work on "
+            } else {
+                "\u{1b}[32m\u{2713}\u{1b}[0m agents' timers and work on "
+            };
             assert!(
-                first.contains('\u{2713}') != unlists && first.contains('!') == unlists,
-                "{name}: where it is inked the note wears the mark of a thing done only \
-                 where agents here are held, and a caution's where not all are: {first:?}"
+                first.starts_with(opens),
+                "{name}: where it is inked the note opens with the mark of a thing done, \
+                 in success's colour, only where agents here are held, and with a \
+                 caution's in warning's where not all are, then its words: {first:?}"
             );
         } else if unlists {
             let steps = first
@@ -449,7 +459,7 @@ fn a_stop_with_no_mycelium_to_ask_notes_nothing_ahead_of_its_own_line() {
 }
 
 #[test]
-fn a_note_never_taken_holds_a_stop_back_a_second_and_no_longer() {
+fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
     if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop's note untaken") {
         // The refusal an agent running this would see is itself said to
         // the output that takes nothing, and would wait on it.
@@ -503,6 +513,12 @@ fn a_note_never_taken_holds_a_stop_back_a_second_and_no_longer() {
         "the stop waits a second on its note before it asks mycelium, so that a note \
          taken slowly is still said first; it asked after {asked_after:?}, so it didn't \
          wait, or the socket took the note"
+    );
+    assert!(
+        asked_after < Duration::from_secs(6),
+        "and it waits less than one ask of mycelium is given, which the note is said \
+         to spare Joel; it asked after {asked_after:?}, unless the machine had no time \
+         to give the stop"
     );
     assert!(
         ended.is_some_and(|ended| ended.success())
