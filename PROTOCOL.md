@@ -17811,12 +17811,17 @@ every source silent and says at its start that the table holds a
 field it doesn't know: a machine's node takes this before its table
 names a desk.
 A node whose table names a desk says so once in its log as it starts:
-`desks the person's table names: N, fed from what this node's
-receptors say`, or in that place `and none is fed, since` with the
-cause, a node given no receptors' folder or a table that says no
-source that feeds. It says how many and nothing a desk wrote. A
-feeding that goes well to a cell that runs says no line, so this is
-what tells a desk taken and idle from one never taken.
+`mycelium: desks the person's table names: N, fed from what this
+node's receptors say`, or in that place `and none is fed, since` with
+the cause: a table that says no source a desk is fed from, which are
+GitHub's and the reviews receptor's alone, or a node given no
+receptors' folder, which the `mycelium node` command always gives.
+Fed is said of what the table allows, not of anything a receptor has
+said: a folder that isn't there, or holds no record, feeds nothing
+and reads the same. It says how many and nothing a desk wrote. A
+feeding that goes well to a cell that runs says no line, so on a node
+that says this line it is what tells a desk taken and idle from one
+never taken; a node from before it says nothing either way.
 How a desk is fed is said under Feeding.
 
 Only the node speaks as a receptor, and a name reads as a receptor's
