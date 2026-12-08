@@ -432,12 +432,12 @@ async fn a_seat_gone_by_its_turn_has_no_room_asked_for_it() {
     gone.say(&json!("Builders"));
     // It hangs up by ending its socket both ways, which the node
     // meets at once on Linux, where this was counted, whatever copies
-    // of it stand. A close alone is met
-    // only once every copy is shut, and a process another case starts
-    // holds one from its fork to its exec: on a busy machine the node
-    // could find the seat still there at its turn and hand its ask on
-    // as the second (council 000171, 8 December 2026; `apart.rs`
-    // counted the same of its own case).
+    // of it stand. A close alone is met only once every copy is shut,
+    // and a process another case starts holds one from its fork to
+    // its exec: on a busy machine the node could find the seat still
+    // there at its turn and hand its ask on as the second (council
+    // 000171, 8 December 2026; `apart.rs` counted the same of its
+    // own case).
     gone.writing
         .shutdown(std::net::Shutdown::Both)
         .expect("it hangs up");
@@ -469,17 +469,19 @@ async fn a_seat_gone_by_its_turn_has_no_room_asked_for_it() {
 }
 
 // Council 000172 (F13), 8 December 2026: the look at a seat once its
-// turn is had was held to let through one that only ended its sending
-// by a read of this node's own alone. One that asked of a room beside
-// and reads on is asked for, and hears how it went.
+// turn is had lets through one that only ended its sending by the
+// check a read of the realm's waits its turn by, and only that read
+// pinned it. One that asked of a room beside and reads on is asked
+// for, and hears how it went. It asks of a room no other test names
+// (council 000175): the turns asks of a room take are the process's.
 #[tokio::test]
 async fn a_seat_that_ends_its_sending_once_it_asked_of_a_room_beside_hears_how_it_went() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let room = room(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("whimbrel")).await;
+    let (mut lines, mut writing) = carried(&room, &beside("turnstone")).await;
     let mut seat = client_of(&room);
     // Both before the node has run, so it meets them together.
-    seat.say(&json!({"Stood": {"machine": "whimbrel"}}));
+    seat.say(&json!({"Stood": {"machine": "turnstone"}}));
     seat.writing
         .shutdown(std::net::Shutdown::Write)
         .expect("its sending ends");
@@ -487,10 +489,10 @@ async fn a_seat_that_ends_its_sending_once_it_asked_of_a_room_beside_hears_how_i
     assert_eq!(
         handed(&mut lines, &mut seat).await,
         json!({"ask": 0, "asked": "Stood"}),
-        "whimbrel's link is handed the ask of a seat that reads on"
+        "turnstone's link is handed the ask of a seat that reads on"
     );
-    said(&mut writing, &json!({"ask": 0, "reply": went("whimbrel")})).await;
-    assert_eq!(seat.await.expect("the seat's run"), went("whimbrel"));
+    said(&mut writing, &json!({"ask": 0, "reply": went("turnstone")})).await;
+    assert_eq!(seat.await.expect("the seat's run"), went("turnstone"));
 }
 
 // Council 000198 (F13), 7 December 2026: a hold whose session said
