@@ -176,12 +176,19 @@ pub fn among(cells: &[Cell], listed: &[Value], wants: &Wants, talks: &[Talk]) ->
     let by: HashMap<&str, &Value> = listed.iter().filter_map(keyed).collect();
     // What was murmured is told from a session by its key, and is
     // the cell's that its record says wrote it.
-    let mut murmurs: HashMap<&str, Vec<(&str, &str)>> = HashMap::new();
+    let mut murmurs: HashMap<&str, Vec<(f64, &str, &str)>> = HashMap::new();
     for (key, record) in listed.iter().filter_map(keyed) {
         let said = (record["writer"].as_str(), record["text"].as_str());
         if let (true, (Some(writer), Some(text))) = (key.starts_with(MURMURED.0), said) {
-            murmurs.entry(writer).or_default().push((key, text));
+            let at = record["at"].as_f64().unwrap_or_default();
+            murmurs.entry(writer).or_default().push((at, key, text));
         }
+    }
+    // The node lists them newest first, and is held to it here by
+    // when each says it was said, since a cell's first is the one row
+    // of them with nothing typed; two of one second stay as listed.
+    for said in murmurs.values_mut() {
+        said.sort_by(|one, other| other.0.total_cmp(&one.0));
     }
     let said = |cell: &Cell| {
         let session = by.get(format!("session:{}", cell.session).as_str());
@@ -205,7 +212,7 @@ pub fn among(cells: &[Cell], listed: &[Value], wants: &Wants, talks: &[Talk]) ->
             .find(|want| want.address == cell.address)
             .and_then(|want| line(cell, ASKS, &want.asks));
         let murmured = murmurs.get(cell.address.as_str()).into_iter().flatten();
-        let murmured = murmured.filter_map(|(key, text)| {
+        let murmured = murmured.filter_map(|(_, key, text)| {
             let field = format!("murmured {key}");
             line(cell, (&field, MURMURED.1), text)
         });
@@ -487,20 +494,21 @@ mod tests {
         assert_eq!(both[8..11], [last, gate[4], gate[5]], "then what he said");
     }
 
-    /// What the node lists of what the cells murmured, newest first:
-    /// two by one cell, one by a cell that says nothing, one by a
-    /// cell not here, one that names no writer and one that says it
-    /// has a writer and is no murmur by its key.
+    /// What the node lists of what the cells murmured, each said at
+    /// the second its key ends in: two by one cell, the earlier
+    /// listed first as the node doesn't, one by a cell that says
+    /// nothing, one by a cell not here, one that names no writer and
+    /// one that says it has a writer and is no murmur by its key.
     fn murmured() -> Vec<Value> {
         let murmur = |by: &str, at: u32, text: &str| {
             let key = format!("murmur:{by}:{at}");
-            json!({"key": key, "kind": "murmur", "writer": by, "text": text})
+            json!({"key": key, "kind": "murmur", "writer": by, "text": text, "at": at})
         };
         vec![
-            murmur("GATE01", 40, "The hinge holds\nfor now"),
+            murmur("GATE01", 10, "Opening the gate"),
             murmur("ZONES1", 30, "Zones are cut"),
             murmur("GONE00", 20, "Nobody hears this"),
-            murmur("GATE01", 10, "Opening the gate"),
+            murmur("GATE01", 40, "The hinge holds\nfor now"),
             json!({"key": "murmur:GATE01:5", "text": "No writer said"}),
             json!({"key": "said:GATE01:1", "writer": "GATE01", "text": "Not murmured"}),
         ]

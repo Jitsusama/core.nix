@@ -384,29 +384,33 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// the node isn't answering, or won't list them so: nothing is then
 /// known of what any cell says, which isn't that they say nothing.
 /// After them, what its cells murmured, each a record of its own
-/// kind by its key.
+/// kind by its key; a node that didn't say those either says none
+/// of it, so what was last read stands.
 pub fn lines(node: &Node) -> Option<Vec<Value>> {
     let fields = ["presence.strip", "events"];
     let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
     let answer = asked(node, &list).ok()?.ok()?;
     let mut listed = answer.get("records")?.as_array().cloned()?;
-    listed.extend(murmurs(node));
+    listed.extend(murmurs(node)?);
     Some(listed)
 }
 
 /// What this machine's cells murmured in their quests' webs over the
-/// last day, as the node lists its `murmur` kind, the newest first,
-/// each cut to the cell that said it (`writer`) and its words
-/// (`text`). None of them where the node isn't answering or holds no
-/// such kind, as one from before it doesn't: what the sessions say
-/// stands without them. They are read by the door the cells are, the
-/// node's socket, which only his account reads.
-fn murmurs(node: &Node) -> Vec<Value> {
-    let fields = ["writer", "text"];
+/// last day, as the node lists its `murmur` kind, each cut to the
+/// cell that said it (`writer`), its words (`text`) and when (`at`).
+/// None of them where the node refuses the list, as one from before
+/// the kind does: what the sessions say stands without them. None
+/// where it didn't answer, which isn't that nothing was murmured.
+/// They are read by the door the cells are, the node's socket, which
+/// only his account reads.
+fn murmurs(node: &Node) -> Option<Vec<Value>> {
+    let fields = ["writer", "text", "at"];
     let list = json!({"id": 2, "ask": "list", "kind": "murmur", "fields": fields});
-    let answer = asked(node, &list).ok().and_then(Result::ok);
-    let listed = answer.and_then(|answer| answer.get("records")?.as_array().cloned());
-    listed.unwrap_or_default()
+    let Ok(answer) = asked(node, &list).ok()? else {
+        return Some(Vec::new());
+    };
+    let listed = answer.get("records").and_then(Value::as_array);
+    Some(listed.cloned().unwrap_or_default())
 }
 
 /// The failure where the node gave no list of its sessions' waits,

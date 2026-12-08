@@ -163,6 +163,10 @@ SAYS_IT = "the first pair again"
 HEARD = "you said  Cut the keys again"
 SIX = " 6 of 39"
 MURMURED = "murmured  Cut again, and handed to the rooms"
+# The later of the two things the other cell murmured, and a word of the
+# earlier, which is no row until a word of it is typed.
+LATER = "murmured  The first pair is linked"
+EARLIER = "Linking waits"
 # What the outline's row says of the stand-in cell's two boxes, which is
 # how his editor says a closed fold: how many rows, and the first's words.
 # Then a word of the second box's first line, how the finder's title counts
@@ -643,6 +647,10 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
         "Return hadn't gone in to what every cell says, did and was told, under each cell",
     )
     held(lambda: shows(MURMURED), "what a cell murmured last wasn't a row under that cell")
+    held(
+        lambda: shows(LATER) and not shows(EARLIER),
+        "of the two things a cell murmured the later wasn't the one row, nothing typed",
+    )
     held(
         lambda: shows(LISTED) and not shows(OLDER),
         "an older thing a cell did wasn't held back, and counted, until a word is typed",

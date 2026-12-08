@@ -99,14 +99,17 @@ DOING = {
     "KEYS02": "Cutting the keys again",
 }
 # What two cells murmured in their quests' webs, the newest first: the cell,
-# its words and how many minutes ago, one cell twice, which is more than a
-# search lists of a cell with nothing typed, and the other in a word it says
-# it does now.
+# its words and how many minutes before every cell's last turn, one cell
+# twice, which is more than a search lists of a cell with nothing typed, and
+# the other in a word it says it does now. Then that turn in seconds, as a
+# murmur's key and record say when: a murmur's key is the same each time it
+# is listed.
 MURMURS = [
     ("KEYS02", "Cut again, and handed to the rooms", 2),
     ("ROOMS1", "The first pair is linked", 9),
     ("ROOMS1", "Linking waits on the keys", 31),
 ]
+TURNED_AT = 1_796_724_000
 # What one session says it did lately, the newest first, each so many minutes
 # before the last: more than a search lists of a cell with nothing typed.
 DID = (
@@ -228,18 +231,16 @@ def lines() -> list[dict[str, object]]:
     ]
 
 
-def murmurs() -> list[dict[str, object]]:
-    """Give what the cells murmured, as the node lists its `murmur` kind cut to who and what."""
-    now = dt.datetime.now(dt.UTC)
-    return [
-        {
-            "key": f"murmur:{address}:{int((now - dt.timedelta(minutes=minutes)).timestamp())}",
-            "kind": "murmur",
-            "writer": address,
-            "text": text,
-        }
-        for address, text, minutes in MURMURS
-    ]
+def murmurs(fields: object) -> list[dict[str, object]]:
+    """Give what the cells murmured, as the node lists its `murmur` kind cut to `fields`."""
+    records = []
+    for address, text, minutes in MURMURS:
+        at = TURNED_AT - 60 * minutes
+        whole: dict[str, object] = {"writer": address, "machine": MACHINE, "at": at, "text": text}
+        named = fields if isinstance(fields, list) else list(whole)
+        kept = {name: said for name, said in whole.items() if name in named}
+        records.append({"key": f"murmur:{address}:{at}", "kind": "murmur"} | kept)
+    return records
 
 
 def waits(*, needing: bool) -> list[dict[str, object]]:
@@ -279,7 +280,7 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
         kept = asked.get("fields") == ["presence.strip", "events"]
         said |= {"records": lines() if kept else waits(needing=needing)}
     elif (asked.get("ask"), asked.get("kind")) == ("list", "murmur"):
-        said |= {"records": murmurs()}
+        said |= {"records": murmurs(asked.get("fields"))}
     else:
         said |= {"error": "not here"}
     return said
