@@ -58,7 +58,8 @@ impl Environment {
         }
     }
 
-    /// One made up, for a test: which streams are terminals, and the
+    /// One made up, for a test or for a line known to be a person's, as
+    /// one Tab is pressed on is: which streams are terminals, and the
     /// variables set.
     pub fn of(terminals: [bool; 3], vars: &[(&str, &str)]) -> Self {
         let [stdin, stdout, stderr] = terminals;

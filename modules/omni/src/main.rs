@@ -18,7 +18,8 @@
 //!
 //! Tab is answered from that help, up to an action. Past one the words
 //! are the command's, so where the table says the command completes,
-//! omni becomes it there too, asked what the kit's script asked omni.
+//! omni becomes it there too, asked what the kit's script asked omni,
+//! and answers from its own help where the command can't start.
 
 mod commands;
 mod resolve;
@@ -59,10 +60,11 @@ fn main() -> ExitCode {
         .map(|arg| arg.into_string().ok())
         .collect();
     // Tab past a route to a command that knows its own names is that
-    // command's to answer, asked as omni was.
+    // command's to answer, asked as omni was. Where it can't start, as
+    // on a machine without it, the asking is omni's own again.
     let handed = |args: &Vec<String>| resolve::tab_handed_on(&table, &help, args);
     if let Some(asked) = args.as_ref().and_then(handed) {
-        return tab_answered_by(&asked);
+        tab_asked_of(&asked);
     }
     let environment = Environment::here();
     let (plan, spelt) = args.map_or((Plan::Kit, Vec::new()), |args| {
@@ -97,16 +99,14 @@ fn handing(ends: &[&str]) -> Help {
     Help::new("omni", commands::ABOUT).hands_words_on(ends)
 }
 
-/// Becomes the command `asked` names to answer Tab. Where it can't
-/// start Tab offers nothing and says nothing, since a word written
-/// past the answer would be drawn across the line being typed, and the
+/// Becomes the command `asked` names to answer Tab, returning only
+/// where it can't start. Nothing is said of that: omni's own help then
+/// answers the asking as it did before the command completed, and the
 /// line entered says the command isn't here.
-fn tab_answered_by(asked: &[String]) -> ExitCode {
+fn tab_asked_of(asked: &[String]) {
     if let Some((program, rest)) = asked.split_first() {
-        // It returns only where the command couldn't start.
         let _unstarted = Command::new(program).args(rest).exec();
     }
-    ExitCode::SUCCESS
 }
 
 /// Becomes the command `words` name, returning only when it can't start.

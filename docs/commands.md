@@ -480,7 +480,8 @@ the declaration its help is, so the two can't differ.
   (`completes`), by the same asking, about the words a run would give
   it: `omni mycelium session go <Tab>` offers what `portal <Tab>` does.
   Where the table doesn't say so, or the command isn't on the machine,
-  Tab offers nothing there.
+  Tab offers no word of the command's there: only omni's shared
+  options, once a dash is typed.
 - **The leaf prints a script and no record.** Asked for a machine's form,
   as `omni completion zsh --json`, it's refused with 64, as a group typed
   bare is, so a program that reads a record never takes a script for one.

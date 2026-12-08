@@ -521,12 +521,17 @@ fn tab_anywhere_but_past_a_command_that_completes_is_omni_s_to_answer() {
         "session go --help ",
         // A flag omni won't pass on is refused once the line is entered.
         "-n session go ",
+        // Past the dashes the portal offers nothing, and the help a
+        // line ended there asks for is no word of a line going on.
+        "session go -- ",
+        "session go -- --help ",
     ] {
         assert_eq!(handed(typed), None, "{typed}");
     }
-    // A line entered is no asking, whatever it routes to.
+    // A line entered is no asking, though the words after its first
+    // route to the portal as an asking's do.
     let table = core();
-    let line = words("session go MIRROR");
+    let line = words("mycelium session go MIRROR");
     let asked: Vec<OsString> = line.iter().map(OsString::from).collect();
     assert_eq!(
         tab_handed_on(&table, &help_for(&table, &asked), &line),

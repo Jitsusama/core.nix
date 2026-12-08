@@ -95,8 +95,9 @@ in
   # omni and the portal built from this tree are joined: asked as the
   # kit's script asks about `omni mycelium session go -`, omni answers
   # the portal's own options, which only the portal knows. A table that
-  # says a program completes which doesn't, or an omni that stopped
-  # handing Tab on, offers none of them.
+  # that says the portal completes when it doesn't, or an omni that
+  # stopped handing Tab on, offers none of them. What was offered is
+  # printed first, so a failure's log says which it was.
   omni-hands-tab-to-the-portal =
     pkgs.runCommandLocal "omni-hands-tab-to-the-portal"
       {
@@ -106,7 +107,9 @@ in
         ];
       }
       ''
-        omni __complete -- mycelium session go - | grep -q '^--hold'
+        omni __complete -- mycelium session go - > offered
+        cat offered
+        grep -q '^--hold' offered
         touch $out
       '';
 }

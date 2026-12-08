@@ -116,6 +116,13 @@ pub fn plan_typed(
 /// for any other line, which omni's own help answers.
 pub fn tab_handed_on(table: &Table, help: &Help, args: &[String]) -> Option<Vec<String>> {
     let (before, typed) = terminal_kit::tab_line(args)?;
+    // Past `--` no command of the kit's offers a word, and a line that
+    // ends `-- --help` is planned without its dashes, which one going on
+    // past them keeps. So such a line stays omni's, which offers nothing
+    // there either.
+    if before.iter().any(|word| word == "--") {
+        return None;
+    }
     // A person typed the line, wherever the script runs, so a word cut
     // short goes where it would once the line is entered.
     let typing = Environment::of([true; 3], &[]);
