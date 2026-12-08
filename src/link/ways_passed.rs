@@ -462,7 +462,7 @@ mod tests {
     // read by nothing. None is made: the way is let go, noted
     // nowhere.
     #[test]
-    fn a_way_under_the_makers_name_in_letters_none_is_held_under_is_noted_nowhere() {
+    fn a_way_under_the_makers_name_in_other_letters_none_is_held_under_is_noted_nowhere() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
         let said = now - SignedDuration::from_mins(1);
@@ -481,12 +481,13 @@ mod tests {
     }
 
     // Council 000047 (F3, F5, F14, F17): where a node holds all it
-    // may, a way none is held for is kept under no name, and noted
-    // as told under none, the maker's among them: each is said to
-    // the end that said it once its own machine says it, where its
-    // name is among those a passing reads.
+    // may, a way none is held for, said first then, is kept under
+    // no name, and noted as told under none, the maker's among
+    // them: each is said to the end that said it once its own
+    // machine says it, where its name is among those a passing
+    // reads.
     #[test]
-    fn a_way_none_is_held_for_is_noted_under_no_name_where_no_more_are_held() {
+    fn a_way_said_first_that_none_is_held_for_is_noted_under_no_name_where_no_more_are_held() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
         let said = now - SignedDuration::from_mins(1);
@@ -732,6 +733,114 @@ mod tests {
             passing.say(later),
             Vec::new(),
             "neither is said back to the end that said it, the maker's among them"
+        );
+    }
+
+    /// A folder nothing can be written in, for as long as this stands.
+    struct Unwritable(PathBuf);
+
+    impl Unwritable {
+        fn new(folder: &std::path::Path) -> Self {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = fs::Permissions::from_mode(0o500);
+            fs::set_permissions(folder, mode).expect("the folder's mode");
+            assert!(
+                fs::File::create(folder.join("probe")).is_err(),
+                "the folder takes a file all the same, as it does of root"
+            );
+            Self(folder.to_owned())
+        }
+    }
+
+    impl Drop for Unwritable {
+        fn drop(&mut self) {
+            use std::os::unix::fs::PermissionsExt as _;
+            let mode = fs::Permissions::from_mode(0o700);
+            let _ = fs::set_permissions(&self.0, mode);
+        }
+    }
+
+    // Council 000055 (F2, F9, F14), 8 December 2026: a way under
+    // the maker's name is noted and nothing written for it, so it
+    // is noted where the folder of ways can't be written too.
+    #[test]
+    fn a_way_under_the_makers_name_is_noted_where_the_folder_cannot_be_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        holds(dir.path(), "osprey", "osprey", said);
+        let mut passing = with_osprey(dir.path());
+        let unwritable = Unwritable::new(dir.path());
+        passing.hear(
+            vec![says("skiff", said)],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        drop(unwritable);
+        let noted: Vec<_> = passing.told.keys().collect();
+        assert_eq!(noted, ["skiff"], "noted as told under the maker's name");
+    }
+
+    /// A way to `name` that reads as one and is, as its file would
+    /// hold it heard from osprey at `at`, `past` bytes longer than a
+    /// way's file is read within, as an end says it, dated `at`.
+    fn says_one_past(name: &str, at: Timestamp, past: usize) -> Said {
+        let kind = format!("k{}", "a".repeat(1023));
+        let one = |last: usize| -> Way {
+            let (key, last) = ("A".repeat(1024), "A".repeat(last));
+            format!("{name} 192.0.2.7 {kind} {key} {kind} {last}")
+                .parse()
+                .expect("a way")
+        };
+        let held = |way: Way| {
+            let heard = Heard {
+                way,
+                from: "osprey".to_owned(),
+                at,
+            };
+            heard.to_string().len()
+        };
+        let most = usize::try_from(MOST_SAID).expect("a length");
+        let way = one(1 + most + past - held(one(1)));
+        Said {
+            way: way.to_string(),
+            at: at.to_string(),
+        }
+    }
+
+    // Council 000053 (F2, F5, F10, F12), 8 December 2026: the bound
+    // is on a way as its file holds it, with who it was heard from
+    // and when. One as long as that to the byte, said first under a
+    // name none is held for, is kept under another's name and noted
+    // under the maker's, so a way said next that differs is left
+    // under both, and each is said to that end once its own machine
+    // says the other way.
+    #[test]
+    fn a_way_as_long_as_a_file_holds_stands_before_a_later_way_under_every_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        holds(dir.path(), "osprey", "osprey", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(
+            vec![
+                says_one_past("skiff", said, 0),
+                says("skiff", said),
+                says_one_past("tern", said, 0),
+                says("tern", said),
+            ],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        // Skiff and tern then say the second of those ways as their
+        // own word, each over its own link.
+        for name in ["skiff", "tern"] {
+            holds(dir.path(), name, name, said);
+        }
+        assert_eq!(
+            said_by(&mut passing, now),
+            vec![says("skiff", said), says("tern", said)],
+            "each is said back to the end that said another way first, the maker's among them"
         );
     }
 
