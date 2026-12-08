@@ -74,3 +74,27 @@ async fn a_start_held_as_no_id_is_answered_with_no_words_to_join_it() {
         );
     }
 }
+
+// Council 000156 (8 December): PROTOCOL.md says a hold's id is 1 to 64
+// ASCII letters and digits, and no test held either edge. One of 64 is
+// joined; one of 65 is not, nor one whose letters or digits are not
+// ASCII, which a looser reading of "letters and digits" lets through.
+#[tokio::test]
+async fn a_hold_is_joined_up_to_sixty_four_ascii_letters_and_digits_and_no_further() {
+    let longest = "a5".repeat(32);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let honest = ["mycelium", "--realm", "work", "attach", longest.as_str()];
+    let started = asked_of_heron(dir.path(), &longest, &honest).await;
+    assert_eq!(started.attach, honest, "64 letters and digits are an id");
+    let longer = format!("{longest}a");
+    for held in [longer.as_str(), "5\u{e9}55", "\u{ff15}e55", "5e55\u{663}"] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let honest = ["mycelium", "--realm", "work", "attach", held];
+        let started = asked_of_heron(dir.path(), held, &honest).await;
+        assert_eq!(
+            started.attach,
+            Vec::<String>::new(),
+            "no words join a start held as {held:?}"
+        );
+    }
+}
