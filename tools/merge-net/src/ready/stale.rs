@@ -9,7 +9,8 @@
 //! line its change counts (`brought.rs`). Elsewhere it is told to take
 //! main in, after why its tree was left where that is said, and
 //! nothing runs or is kept for it: a run there would check it against
-//! its old base. A head
+//! its old base. A tree that was moved and isn't as it was is told
+//! that and nothing after it. A head
 //! on main has its run started, after each step of its own that still
 //! stands before the merge is said, so needs, a VM test it names or a
 //! draft are its writer's to settle beside the run's 13 minutes, not
@@ -78,6 +79,8 @@ pub fn settle(behind: bool, asks: &dyn Asks) {
                 }
                 asks.tell(&asks.take_main_in());
             }
+            // Taking main in is no step for a tree in an unknown state.
+            Brought::Stuck(said) => asks.tell(&said),
         }
         return;
     }
@@ -182,6 +185,16 @@ mod tests {
                 "tell: take main in"
             ],
             "a head whose tree was left wasn't told why, or to take main in last"
+        );
+        let stuck = Head {
+            brought: Brought::Stuck("the tree isn't as it was".to_owned()),
+            ..Head::new(Ok(()), true)
+        };
+        assert_eq!(
+            stuck.settled(true),
+            ["round", "bring up", "tell: the tree isn't as it was"],
+            "a head whose tree was moved and isn't as it was wasn't told that alone, \
+             with no step said for a tree in an unknown state"
         );
     }
 
