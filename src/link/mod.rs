@@ -4782,6 +4782,11 @@ struct DayRead {
     unread: usize,
     /// What of that time was left to other machines.
     elsewhere: Elsewhere,
+    /// The names, each in lower case, that sessions held through the
+    /// other end answered to as a Have of its let them go, until the
+    /// reading is made ([`End::let_go_unnamed`]): what those said is
+    /// that machine's to send as well.
+    let_go: BTreeSet<String>,
     /// Whether the last of them went, so no slice is left to send.
     whole: bool,
     /// Whether a mark of a slice couldn't be kept, which is said
@@ -8123,6 +8128,14 @@ impl<S: Store> End<S> {
             if living.contains(&presence.session) {
                 self.lived.insert(presence.session);
             } else {
+                // A day is read behind this, and what the session
+                // said is no more this machine's own for its presence
+                // being let go (council 000117, F1).
+                if matches!(self.whole.read_back, ReadBack::Owed) {
+                    let names = names(&presence.session, &presence.body);
+                    let names = names.iter().map(|name| name.to_ascii_lowercase());
+                    self.day.let_go.extend(names);
+                }
                 // Letting go is tidying: a presence left behind is let
                 // go when the next link to that machine starts.
                 let _ = self.store.remove_presence(&presence.session, &self.other);
@@ -11645,9 +11658,10 @@ impl<S: Store> End<S> {
         }
         // A reading that fails tells no more of a sender than one
         // that came up short.
+        let let_go = std::mem::take(&mut self.day.let_go);
         let elsewhere = (self.reading().await.ok())
             .filter(|reading| reading.whole && !reading.left_out)
-            .map(|reading| said_elsewhere_alone(&reading));
+            .map(|reading| said_elsewhere_alone(&reading, let_go));
         let told = elsewhere.is_some();
         let elsewhere = elsewhere.unwrap_or_default();
         let (own, unread, left) = self.its_own_between(from, self.reach, &elsewhere);
@@ -11732,7 +11746,11 @@ impl<S: Store> End<S> {
     /// own, 2,895 of one room's day, and its home refused them in
     /// bursts. The sender's own machine sends such a line itself.
     /// One that names no sender goes, and one whose sender nothing
-    /// in `elsewhere` names.
+    /// in `elsewhere` names. A line a node said under its name is
+    /// no session's, and its home takes none from a worker: three
+    /// of the 66 a room read back that day were its own node's, and
+    /// its home waited two minutes on each for a presence no node
+    /// holds. Those are left out and counted among none.
     fn its_own_between(
         &self,
         from: i64,
@@ -11753,6 +11771,7 @@ impl<S: Store> End<S> {
                 None => unread += 1,
                 Some(body) if heard_over_a_link(&body) => {}
                 Some(body) if mesh::stays_here(&body, |earlier| store.message(earlier)) => {}
+                Some(body) if said_by_a_node(&body) => {}
                 Some(body) if said_elsewhere(&body) => left += 1,
                 Some(_) => own.push(id),
             }
@@ -13544,13 +13563,16 @@ fn linked_sessions(mut presences: Vec<store::Presence>, there: &str) -> Vec<stor
 
 /// The names only sessions of other machines answer to, as `reading`
 /// holds them, each in lower case: those a presence held as another
-/// machine's answers to, living or ended, and no presence of this
-/// machine's does ([`names`]). A name a session here shares with one
-/// elsewhere, as two lanes of one quest do, is none of them: what
-/// was said under it may be this machine's own. Nor is one no
-/// presence held answers to, as a session swept since.
-fn said_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
-    let (mut here, mut elsewhere) = (BTreeSet::new(), BTreeSet::new());
+/// machine's answers to, living or ended while its presence is still
+/// held, and those of `let_go`, which a session answered to that a
+/// Have let go as this link opened; and that no presence of this
+/// machine's answers to ([`names`]). A name a session here shares
+/// with one elsewhere, as two lanes of one quest do, is none of
+/// them: what was said under it may be this machine's own. Nor is
+/// one no presence held answers to, as a session swept since or one
+/// of another machine's whose end was heard on an earlier link.
+fn said_elsewhere_alone(reading: &Reading, let_go: BTreeSet<String>) -> BTreeSet<String> {
+    let (mut here, mut elsewhere) = (BTreeSet::new(), let_go);
     for presence in &reading.presences {
         let names = names(&presence.session, &presence.body);
         let names = names.iter().map(|name| name.to_ascii_lowercase());
@@ -13561,6 +13583,15 @@ fn said_elsewhere_alone(reading: &Reading) -> BTreeSet<String> {
         }
     }
     elsewhere.difference(&here).cloned().collect()
+}
+
+/// Whether a node said `body` under its name, whichever machine's:
+/// `mycelium` before the `@` of its sender, as
+/// [`stimuli::speaks_as_node`] reads one.
+fn said_by_a_node(body: &Value) -> bool {
+    (body.get("from").and_then(Value::as_str))
+        .and_then(|from| Some((from, from.split_once('@')?.1)))
+        .is_some_and(|(from, machine)| stimuli::speaks_as_node(from, machine))
 }
 
 /// Whether `presence`'s session answers to `name`, as [`names`] says.
@@ -53284,6 +53315,113 @@ mod tests {
             said_read_back(before),
             [wanted],
             "the log says how many it left to other machines"
+        );
+    }
+
+    // Council 000117 (F1 and F16), the same day: a Have lets go
+    // each session held through its sender that it doesn't name as
+    // living, a stub that machine told of a third's among them,
+    // and the day is read behind it. So the names those answered
+    // to were none the store still held, and what they had said
+    // went as the room's own: 471 of 2,602 such lines of one
+    // room's day. They are left out as the rest are, but for a name
+    // a session here answers to as well.
+    #[tokio::test(start_paused = true)]
+    async fn a_days_reading_leaves_out_what_a_session_let_go_as_the_link_opened_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let lane = |session: &str, name: &str| json!({"session": session, "addresses": [name]});
+        skiff.start_here("tide02", lane("tide02", "QUEST1"), true);
+        let mut stub = lane("lane-6", "GULL01");
+        stub["relayedFrom"] = json!("gull");
+        for (session, body) in [
+            ("lane-8", lane("lane-8", "HOME01")),
+            ("lane-6", stub),
+            ("lane-5", lane("lane-5", "QUEST1")),
+        ] {
+            skiff
+                .put_presence(session, "tern", &body)
+                .expect("a memory store puts");
+        }
+        let said = [
+            raw_said(&skiff, "TIDE01", 0),
+            raw_said(&skiff, "HOME01", 1),
+            raw_said(&skiff, "gull01", 2),
+            raw_said(&skiff, "lane-8", 3),
+            raw_said(&skiff, "QUEST1", 4),
+            own_said_ago(&skiff, 3 * HOUR - 5_000, 5),
+        ];
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let read = |heard: &[Frame]| times(heard, &said[5]) > 0;
+        let heard = keeps_until(&mut lines, read).await;
+        assert!(
+            skiff.presences().iter().all(|one| one.session != "lane-8"),
+            "tern's opening words named lane-8 as living, so it was never let go"
+        );
+        assert_eq!(
+            own_among(&heard, &said),
+            [0, 4, 5],
+            "its own, one of a name shared and one that names no sender go, and none that \
+             a session tern's opening words let go said: {heard:?}"
+        );
+        let wanted = "skiff read back 3 of its own sessions' lines from before this link's \
+                      reach, a day back at most, and sent tern the 3 of them it isn't known to \
+                      hold; 3 more of that time were said by sessions of other machines, as \
+                      the presences held here say, and are left to those machines";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "the log counts those let go among what it left to other machines"
+        );
+    }
+
+    // K205V7 (aa74cc7b) and KP0L6A (26f9f71f), the same day: three
+    // of the 66 lines a room read back for its home were its own
+    // node's, said under the node's name. No session answers to
+    // that name, so its home waited two minutes on each for a
+    // presence that never comes and took none. What a node says
+    // under its name, this machine's or another's that an older
+    // end kept so, is no session's line: a day's reading leaves it
+    // out, and counts it among none.
+    #[tokio::test(start_paused = true)]
+    async fn a_days_reading_leaves_out_what_a_node_said_under_its_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let nodes = |from: &str, n: usize| {
+            let later = 1_000 * i64::try_from(n).expect("a small count");
+            let id = recent(3 * HOUR - later, "MYCELIUM", n);
+            let body = json!({"id": id, "from": from, "to": ["@WREN09"], "text": "a line"});
+            skiff.send_here(&id, body);
+            id
+        };
+        let said = [
+            raw_said(&skiff, "TIDE01", 0),
+            nodes("mycelium@skiff", 1),
+            nodes("Mycelium@tern", 2),
+            nodes("mycelium@sand_box_1", 3),
+            own_said_ago(&skiff, 3 * HOUR - 4_000, 4),
+        ];
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let read = |heard: &[Frame]| times(heard, &said[4]) > 0;
+        let heard = keeps_until(&mut lines, read).await;
+        assert_eq!(
+            own_among(&heard, &said),
+            [0, 4],
+            "a line a node said under its name went as a session's: {heard:?}"
+        );
+        let wanted = "skiff read back 2 of its own sessions' lines from before this link's \
+                      reach, a day back at most, and sent tern the 2 of them it isn't known to \
+                      hold";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "a node's lines are counted as no session's"
         );
     }
 
