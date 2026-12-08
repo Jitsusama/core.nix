@@ -535,3 +535,27 @@ async fn an_end_relayed_whose_hold_a_look_between_finds_out_of_reach_hushes_its_
         "sixteen looks, eight running"
     );
 }
+
+// Our council 000155, 8 December 2026: the count ran on through a
+// gap. Nine looks saw a hold stand, the node slept as its end took,
+// and its first look after, the very one that proves nothing, was
+// the tenth: the note went, and the lane ended on purpose was told as
+// lost. A look that comes long after the one before starts the
+// count again.
+#[tokio::test]
+async fn an_end_relayed_whose_hold_a_look_after_a_gap_sees_standing_hushes_its_loss_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    relayed_ago(dir.path(), 20);
+    let (skiff, store, _) = carried(dir.path(), ("tern", "t1"));
+    looks_on(&skiff, 8);
+    // Its tenth look comes half an hour on, and the hold is gone by
+    // the next.
+    looks_in(&skiff, 30);
+    store.remove_presence("0c01", "tern").expect("let go");
+    looks_in(&skiff, 31);
+    looks_in(&skiff, 42);
+    assert!(told_lost(&store).is_empty(), "a look after a gap");
+    let kept = dir.path().join("lost-asked-work.jsonl");
+    let kept = fs::read_to_string(kept).expect("its file");
+    assert!(kept.contains("\"t1\""), "its note is kept: {kept}");
+}
