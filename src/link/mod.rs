@@ -34263,6 +34263,93 @@ mod tests {
         );
     }
 
+    // Council 000150 (F1, F8): the line that says a word was taken on
+    // a presence gone is the one trace of it, and no test read it. It
+    // is said of the first line a name signs so over a link, by that
+    // line's id, and of no line after it, however the name is cased.
+    #[tokio::test(start_paused = true)]
+    async fn the_last_words_of_a_name_are_said_of_its_first_line_alone() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        says(&mut tern_writing, &[lane()]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+
+        let (first, second) = (recent(0, "SAK9FZ", 1), recent(0, "SAK9FZ", 2));
+        let after = recent(0, "another", 3);
+        let lines = [
+            signed(&first, "SAK9FZ"),
+            signed(&second, "sak9fz"),
+            signed(&after, "another"),
+        ];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&second).is_some(),
+            "the second line a gone session's name signs waits for a presence"
+        );
+        let of_the_first = format!("tern said {first} as SAK9FZ, which holds no presence");
+        assert_eq!(
+            (
+                said_times(&of_the_first),
+                said_times("gone from it within the week")
+            ),
+            (1, 1),
+            "the first line a name signs so is said, and no other: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // Council 000150 (F9, F14, F19): the record of the sessions gone
+    // is every machine's week of them on disk, read on the thread
+    // every link shares, and it was read anew for each such line once
+    // presence had moved, which at a desk is many times a second and
+    // is the worker's own to move. A link to a worker is what lets
+    // that worker's sessions go while it stands, so what it read
+    // stands a minute, or until it lets one go itself: one another
+    // hand let go is known a minute on at the latest.
+    #[tokio::test(start_paused = true)]
+    async fn a_session_another_hand_let_go_is_known_a_minute_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let both = [lane(), lane_of("lane02", &["SAK9G2"])];
+        says(&mut tern_writing, &both).await;
+        until(&skiff, |store| standing(store, "lane02")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let first = recent(0, "SAK9FZ", 1);
+        says(&mut tern_writing, &[signed(&first, "SAK9FZ")]).await;
+        until(&skiff, |store| store.message(&first).is_some()).await;
+
+        // Not the link's own doing, so it reads nothing for it.
+        (skiff.remove_presence("lane02", "tern")).expect("its presence is let go");
+        let (second, after) = (recent(0, "SAK9G2", 2), recent(0, "another", 3));
+        let lines = [signed(&second, "SAK9G2"), signed(&after, "another")];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&second).is_none(),
+            "the sessions gone were read again within the minute, for a line"
+        );
+
+        tokio::time::advance(Duration::from_secs(60)).await;
+        let (third, last) = (recent(0, "SAK9G2", 4), recent(0, "another", 5));
+        let lines = [signed(&third, "SAK9G2"), signed(&last, "another")];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        assert!(
+            skiff.message(&third).is_some(),
+            "a session gone a minute is still unknown to the link"
+        );
+    }
+
     // Only the worker that ran a session says its last words: a line
     // signed by a session gone from another machine waits for a
     // presence of its sender's, as any signed by a name the worker
