@@ -12,7 +12,7 @@ use super::{FROZEN, asked_with, machine, plan, resumed, scratch};
 
 #[test]
 fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() {
-    let state = scratch("ahead-unwritten");
+    let state = scratch("stood-noted");
     let mut here = Peeking {
         machine: machine(),
         record: state.join("paused/stop-all-1.json"),
@@ -44,10 +44,10 @@ fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() 
         why.contains(
             "the stop itself is written and stands with nothing stopped or frozen and \
              agents' starts not refused, so sessions park, and each look freezes agents' \
-             work and refuses their starts once it can write that down, but no other \
-             machine was asked to stop, and none is until pineapple resume all ends it \
-             and a stop is said again: one said before that is told only that this one \
-             stands"
+             work once it can write that down and, from a minute after the stop, asks to \
+             refuse the starts mycelium lists open, but no other machine was asked to \
+             stop, and none is until pineapple resume all ends it and a stop is said \
+             again: one said before that is told only that this one stands"
         ),
         "the failure says what it leaves standing: {why}"
     );
@@ -75,8 +75,8 @@ fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() 
             asked_with(&here.machine, "mycelium ")
         ),
         (1, Vec::new()),
-        "a look that can write freezes agents' work, as it said, and asks no other \
-         machine a thing: {look:?}"
+        "a look that can write freezes agents' work, as it said, and inside the \
+         stop's minute asks nothing of starts or of another machine: {look:?}"
     );
     let look = tended(&plan(), &state, 60_001, &mut here.machine);
     assert_eq!(
@@ -106,7 +106,7 @@ fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() 
 
 #[test]
 fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_that_no_look_freezes() {
-    let state = scratch("ahead-unnoted");
+    let state = scratch("stood-unnoted");
     let way = state.join("paused/stop-all-1.new");
     fs::create_dir_all(&way).expect("a folder in the record's way");
     let mut here = machine();

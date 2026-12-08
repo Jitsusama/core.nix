@@ -709,17 +709,18 @@ fn lock_file(state: &Path) -> io::Result<File> {
 /// the stop stands, so sessions park on it though nothing was stopped
 /// or frozen, agents' starts weren't refused and no other machine was
 /// asked. Where what it pauses was `noted` once, a look goes on to
-/// freeze agents' work when it can write, and a minute on to refuse
-/// their starts, but none asks another machine, and a stop said again
+/// freeze agents' work when it can write, and a minute on to ask the
+/// starts mycelium lists open refused, but none asks another machine,
+/// and a stop said again
 /// is answered only as standing already, which the failure says since
 /// that answer exits clean; where it never was, no look knows of the
 /// stop, and nothing here says one stands, so it can be said again.
 fn stood(error: &io::Error, noted: bool) -> io::Error {
     let after = if noted {
-        "each look freezes agents' work and refuses their starts once it can write that \
-         down, but no other machine was asked to stop, and none is until pineapple resume \
-         all ends it and a stop is said again: one said before that is told only that \
-         this one stands"
+        "each look freezes agents' work once it can write that down and, from a minute \
+         after the stop, asks to refuse the starts mycelium lists open, but no other \
+         machine was asked to stop, and none is until pineapple resume all ends it and a \
+         stop is said again: one said before that is told only that this one stands"
     } else {
         "no look freezes agents' work or refuses their starts for it, and no other \
          machine was asked to stop: a stop said again does all of that once it can be \

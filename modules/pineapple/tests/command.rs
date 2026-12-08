@@ -6,8 +6,7 @@
 //! however the variables pi sets are cleared, and the case says so; run
 //! as the package builds, out of pi's reach, it resumes.
 
-use std::fs::{self, Permissions};
-use std::os::unix::fs::PermissionsExt;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
@@ -158,7 +157,10 @@ fn it_resumes_what_a_scope_names_out_of_pis_reach() {
 /// what it was asked in `asked`, and the plan's path. The mycelium
 /// answers each act on starts with how they then stand, as its node
 /// does, since only that says one was done; where `state` holds a file
-/// named `refuses`, each fails what is asked of starts.
+/// named `refuses`, each fails what is asked of starts, and where it
+/// holds one named `blocks`, each asked to list units puts a folder in
+/// the way of every stop's record of what it pauses, so none is
+/// written again.
 fn pause_plan(state: &Path) -> PathBuf {
     let asked = state.join("asked");
     let fake = |name: &str| {
@@ -167,12 +169,16 @@ fn pause_plan(state: &Path) -> PathBuf {
             &path,
             &format!(
                 "#!/bin/sh\necho \"{name} $*\" >> '{}'\n\
+                 [ -e '{}' ] && [ \"$2\" = list-units ] && for f in '{}'/stop-all-*.json; do \
+                 [ -e \"$f\" ] && mkdir -p \"${{f%.json}}.new\"; done\n\
                  [ -e '{}' ] && [ \"$1\" = starts ] && exit 1\n\
                  [ \"$1\" = sessions ] && echo '{{\"Ok\":{{\"Sessions\":[]}}}}'\n\
                  [ \"$1\" = starts ] && echo \"{{\\\"Ok\\\":{{\\\"Starts\\\":\
                  {{\\\"stopped\\\":$([ \"$2\" = stop ] && echo true || echo false)}}}}}}\"\n\
                  exit 0\n",
                 asked.to_string_lossy(),
+                state.join("blocks").to_string_lossy(),
+                state.join("pineapple/paused").to_string_lossy(),
                 state.join("refuses").to_string_lossy()
             ),
         );
@@ -339,27 +345,29 @@ fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
          couldn't be written: {said:?}"
     );
 
-    let unnoted = scratch("stop-unnoted");
-    let paused = unnoted.join("pineapple/paused");
-    fs::create_dir_all(&paused).expect("the folder of what stops pause");
-    fs::write(paused.join(".lock"), "").expect("its lock");
-    fs::set_permissions(&paused, Permissions::from_mode(0o500)).expect("shut to writes");
-    let shut = fs::write(paused.join("probe"), "").is_err();
-    let said = stop_all(&unnoted, &["stop", "all"], false);
-    fs::set_permissions(&paused, Permissions::from_mode(0o700)).expect("opened again");
-    if !shut {
-        eprintln!("a folder shut to writes takes one here, so a stop kept whole isn't weighed");
-        return;
-    }
+    let unkept = scratch("stop-unkept");
+    fs::write(unkept.join("blocks"), "").expect("a mark that the record's way is blocked");
+    let said = stop_all(&unkept, &["stop", "all"], false);
     let told = String::from_utf8_lossy(&said.stderr);
+    let asked = fs::read_to_string(unkept.join("asked")).expect("the machine was asked");
     assert!(
         said.status.code() == Some(1)
             && told.contains("the stop stands, but not all of it was written")
-            && told.contains("couldn't write what it pauses here")
-            && everything_stops(&unnoted).len() == 1
-            && !unnoted.join("asked").exists(),
-        "a stop that kept its own record and couldn't write what it pauses says first \
-         that it stands, and asked nothing: {said:?}"
+            && told.contains("one said before that is told only that this one stands")
+            && everything_stops(&unkept).len() == 1
+            && !asked.contains(" freeze ")
+            && !asked.contains("mycelium "),
+        "a stop that wrote what it pauses once and couldn't again says first that it \
+         stands, and froze and asked nothing: {said:?}, {asked}"
+    );
+    let again = stop_all(&unkept, &["stop", "all"], false);
+    assert!(
+        again.status.success()
+            && String::from_utf8_lossy(&again.stdout)
+                .contains("a stop on everything already stands, by stop-all-")
+            && everything_stops(&unkept).len() == 1,
+        "said again, it is told only that the first stands, as that one said, and \
+         never that agents are stopped: {again:?}"
     );
 }
 
@@ -387,8 +395,7 @@ fn one_file_writes_every_stand_in_and_no_test_makes_a_program_runnable_itself() 
     // A folder is read in no promised order, and the files named below
     // are compared in theirs.
     files.sort();
-    // Spelled apart, so this file holds none of them but where a case of
-    // its own shuts a folder.
+    // Spelled apart, so this file holds none of them.
     let by_a_shell = ["chmod", " 755"].concat();
     let by_the_test = [
         ["Permissions", "Ext"].concat(),
@@ -417,16 +424,11 @@ fn one_file_writes_every_stand_in_and_no_test_makes_a_program_runnable_itself() 
         "a stand-in is written by the one file that has a shell write it"
     );
     // The pause's tests shut a notes folder to see a write refused, and
-    // a record's folder to see it can't be opened to sync, and a case
-    // here shuts the pause folder to see a stop's second write refused;
-    // they make nothing runnable.
+    // a record's folder to see it can't be opened to sync; they make
+    // nothing runnable.
     assert_eq!(
         holding(&by_the_test),
-        [
-            "tests/command.rs",
-            "tests/pause/held.rs",
-            "tests/pause/synced.rs"
-        ],
+        ["tests/pause/held.rs", "tests/pause/synced.rs"],
         "no test sets a file's mode itself, as one writing its own stand-in must"
     );
 }
