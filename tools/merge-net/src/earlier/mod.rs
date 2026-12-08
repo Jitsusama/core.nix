@@ -98,8 +98,16 @@ pub fn judged_among(
     };
     let id_of = |base: &str, candidate: &str| patch_id(repo, base, candidate);
     // What main moved in a crate the change's crates are in, read or are
-    // read by, no run of an earlier base speaks for.
-    let crates = Crates::at(repo, commit);
+    // read by, no run of an earlier base speaks for. A search that
+    // fails is refused: taken for a tree with no crates, as it was
+    // until 8 December, it let a pass stand that main's moves in the
+    // change's own crate had left stale.
+    let crates = Crates::read(repo, commit).map_err(|why| {
+        format!(
+            "{why}; so what main moved in the change's crates isn't known, and nothing \
+             is said of {commit}: ask again"
+        )
+    })?;
     let branch = ready::Side {
         changed: &files,
         gone: &renamed,
@@ -210,6 +218,56 @@ mod tests {
             .flat_map(|name| ["  ./", name, ".nix\n"])
             .collect();
         format!("[\n{body}]\n")
+    }
+
+    // A search for the head's crates that fails is no tree without
+    // crates.
+    #[test]
+    fn a_head_whose_crates_git_cant_read_is_refused_and_not_judged_clean() {
+        let repo = crate::tests::scratch("judged-unread");
+        fs::create_dir(repo.join("a")).unwrap();
+        fs::write(repo.join("a/Cargo.toml"), "[package]\nname = \"a\"\n").unwrap();
+        fs::write(repo.join("a/x.rs"), "x\n").unwrap();
+        fs::write(repo.join("a/y.rs"), "y\n").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "a"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        fs::write(repo.join("a/x.rs"), "the change's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "gated"]);
+        let gated = git_in(&repo, &["rev-parse", "HEAD"]);
+        // Main moves another file of the change's crate.
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("a/y.rs"), "main's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "main's"]);
+        let main = git_in(&repo, &["rev-parse", "HEAD"]);
+        fs::write(repo.join("a/x.rs"), "the change's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "gated"]);
+        let head = git_in(&repo, &["rev-parse", "HEAD"]);
+        let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+        let recent = vec![gated.clone()];
+        let before = || {
+            judged_among(&repo, &head, &main, &|_| true, &recent, &record)
+                .map(|judged| judged.before)
+        };
+        let read = before();
+        // The manifest's object goes, as from a clone that lacks it.
+        let manifest = git_in(&repo, &["rev-parse", &format!("{head}:a/Cargo.toml")]);
+        let (folder, file) = manifest.split_at(2);
+        fs::remove_file(repo.join(".git/objects").join(folder).join(file)).unwrap();
+        let unread = before();
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            read,
+            Ok(ready::Before::Shares(gated, vec!["a/y.rs".to_owned()])),
+            "the case no longer has a pass that main's move in the change's crate leaves \
+             stale"
+        );
+        let why = unread.err().unwrap_or_default();
+        assert!(
+            why.contains("crates at ") && why.ends_with(": ask again"),
+            "a head whose crates git couldn't read was judged, or refused in words that \
+             don't say so: {why:?}"
+        );
     }
 
     // The whole judging, in a repository: until 8 December the id
