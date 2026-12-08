@@ -499,7 +499,8 @@ account's file is taken only where all of these hold:
   was; no group beyond a worker; no more than 64 targets, nor one longer
   than 128 bytes; no `supersedes` of another sender's message; an `omni`
   only within a worker's bounds; and none of `worker`, `heardFrom`,
-  `fromRealm` and `forRealm`, which only a node writes. A message it
+  `fromRealm`, `forRealm` and `filed`, which only a node writes. A
+  message it
   answers is read only where the account vouches for it, by its copy or
   by a file of its own that bears the mark, so judging one file never
   judges another; where that one can't be read this once, the file is
@@ -3906,9 +3907,12 @@ Three seams shape a link:
   One whose id says it was sent over 70 minutes before this link's
   reach is kept so too, but straight in its day's folder, never at
   the top of `messages/`, and gains `"filed"`, true, this end's
-  own word, struck from whatever another end says: nobody is told
+  own word, struck from whatever another end says and no part of
+  the words weighed where the line is said again: nobody is told
   of it, no link sends on a line that says so, and a node that
-  reads its store whole holds it and wakes nobody for it, so no
+  reads its store whole holds it, unless it names another realm,
+  and wakes nobody for it and sends it across to none, nor does
+  one told of a file laid under its id, so no
   session wakes for it here or by this end's doing, and a put of it
   after answers that it is held. A worker passes on no word but its
   own sessions', so its link brings what they said since its reach,

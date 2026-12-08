@@ -6817,8 +6817,14 @@ impl<S: Store> End<S> {
             // over a link is no word said here, whatever label it lacks.
             let here = (self.homed.may_be_kept_as_a_workers() && !heard_over_a_link(&held))
                 .then_some(self.here.as_str());
-            let held = unmarked(held);
-            if held == said_on_worker(body.clone(), other) {
+            // Nor is this machine's word that it filed the line any
+            // part of them, nor the worker's own word of that, which
+            // is struck as a line is kept: with it weighed, a filed
+            // line its worker said again was a line in the log each
+            // time, a day of them where a reading back was cut short
+            // (council 000136: F1, F15, F19).
+            let held = unfiled(unmarked(held));
+            if held == said_on_worker(unfiled(body.clone()), other) {
                 return Some(Untaken::Held);
             }
             let cant = "which a worker can't write over";
@@ -14213,7 +14219,7 @@ fn heard_from(mut body: Value, machine: &str) -> Value {
 /// F9, F17, F23) nothing said so, and a filed line went on by each
 /// other link whose reach was before its stamp, a keep later, and
 /// woke a room's seat at its node's next read of the store whole.
-const FILED: &str = "filed";
+const FILED: &str = store::FILED;
 
 /// The lowest stamp an id stamped in milliseconds holds: thirteen
 /// digits, as the store's tidy asks of a name that says a time.
@@ -57133,6 +57139,47 @@ mod tests {
         );
     }
 
+    // Council 000136 (F1, F15, F19): the line filed says it was, and
+    // the worker's own words again were weighed against it with that
+    // word in, so each said again read as other words and was a line
+    // in the log. A reading back cut short says its day again, and on
+    // 8 December 2026 one room's day was 2,895 lines. What a worker
+    // says again of a line filed here is let go unsaid, as any of
+    // its own words held already are, whether or not it says the
+    // line was filed.
+    #[tokio::test(start_paused = true)]
+    async fn a_filed_line_its_worker_says_again_fills_no_log() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let said =
+            |id: &str| json!({"id": id, "from": "GULL02", "to": ["@HERN01"], "text": "a line"});
+        let older = [
+            recent(75 * 60_000, "GULL02", 0),
+            recent(76 * 60_000, "GULL02", 1),
+        ];
+        let fresh = [recent(0, "GULL02", 2), recent(0, "GULL02", 3)];
+        for id in older.iter().chain([&fresh[0]]) {
+            says_pathed(&mut writing, id, json!({"body": said(id)})).await;
+        }
+        until(&skiff, |store| store.message(&fresh[0]).is_some()).await;
+        let before = crate::lines::said().len();
+        let mut labelled = said(&older[1]);
+        labelled["filed"] = json!(true);
+        says_pathed(&mut writing, &older[0], json!({"body": said(&older[0])})).await;
+        says_pathed(&mut writing, &older[1], json!({"body": labelled})).await;
+        says_pathed(&mut writing, &fresh[1], json!({"body": said(&fresh[1])})).await;
+        until(&skiff, |store| store.message(&fresh[1]).is_some()).await;
+        let of_either: Vec<String> = (crate::lines::said().into_iter().skip(before))
+            .filter(|line| older.iter().any(|id| line.contains(id.as_str())))
+            .collect();
+        assert_eq!(
+            (of_either, skiff.filed().len()),
+            (vec![], 2),
+            "both older lines were filed, and neither said again is a line of any wording"
+        );
+    }
+
     // Council 000130 (F19): a line's age was read off whatever number
     // its id opened with, so an id stamped in seconds, or one that
     // merely opens with a count, was filed under January 1970, where
@@ -57206,6 +57253,56 @@ mod tests {
             (skiff.filed(), skiff.message(&lines[0].0).is_some()),
             (vec![], true),
             "a day-old line of an end that is no worker is put"
+        );
+    }
+
+    // Council 000136 (F3, F7, F8): two pins of what the round found
+    // unpinned. The ids tried were each stamped in fewer than
+    // thirteen digits, so reading any thirteen digits an id opens
+    // with as its time passed them: one that opens with milliseconds
+    // hours old and is of no whole shape says no time either, and is
+    // put. And the bound from a mark three hours back was held only
+    // between 76 and 264 minutes: it is four hours and twenty
+    // minutes, two minutes either side.
+    #[tokio::test(start_paused = true)]
+    async fn an_old_stamp_in_no_whole_id_says_no_time_and_the_bound_is_held_to_minutes() {
+        let said =
+            |id: &str| json!({"id": id, "from": "GULL02", "to": ["@HERN01"], "text": "a line"});
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let hours_back = jiff::Timestamp::now().as_millisecond() - 3 * 60 * 60_000;
+        let short = format!("{hours_back}-GULL02");
+        let fresh = recent(0, "GULL02", 1);
+        for id in [&short, &fresh] {
+            says_pathed(&mut writing, id, json!({"body": said(id)})).await;
+        }
+        until(&skiff, |store| store.message(&fresh).is_some()).await;
+        assert_eq!(
+            (skiff.filed(), skiff.message(&short).is_some()),
+            (vec![], true),
+            "an id of no whole shape is put, however old the number it opens with"
+        );
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        skiff
+            .mark_linked("gull", hours_back)
+            .expect("a link marked");
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let lines = [
+            recent(262 * 60_000, "GULL02", 0),
+            recent(258 * 60_000, "GULL02", 1),
+            recent(0, "GULL02", 2),
+        ];
+        for id in &lines {
+            says_pathed(&mut writing, id, json!({"body": said(id)})).await;
+        }
+        until(&skiff, |store| store.message(&lines[2]).is_some()).await;
+        assert_eq!(
+            (skiff.filed(), skiff.message(&lines[1]).is_some()),
+            (vec![lines[0].clone()], true),
+            "the bound is 260 minutes back: ten before the mark, and seventy more"
         );
     }
 

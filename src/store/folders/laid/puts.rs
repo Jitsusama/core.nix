@@ -97,7 +97,8 @@ impl Folders {
     /// [`Self::put_closed`] makes: not where a copy is kept of it,
     /// nor where a file of this account's stands under its name at
     /// the top or in its day's folder, nor where a file there with
-    /// no copy says these very words, which are kept as its copy.
+    /// no copy says these very words, whether or not it says it was
+    /// filed, which are kept as its copy as they are filed.
     /// One that is new is written in its day's folder, made where
     /// there is none, with its copy. Nothing is written at the top,
     /// so no file there is written over as a put writes over one:
@@ -120,11 +121,13 @@ impl Folders {
             return Ok(false);
         }
         // The words a put reads a file there for, a `session` and
-        // where it was heard apart.
+        // where it was heard apart, and that a link files it, which
+        // no file laid says (council 000136: F10, F21).
         let words = |mut said: Value| {
             if let Some(words) = said.as_object_mut() {
                 words.remove("session");
                 words.remove("heardFrom");
+                words.remove(crate::store::FILED);
             }
             said
         };
@@ -139,6 +142,11 @@ impl Folders {
             messages.make_folder(day)?;
             write_in(&messages.folder_closed(day)?, file, body)?;
         } else {
+            // Kept as the link files it, the word that it was filed
+            // with it: a file that stands with no copy is one this
+            // store took from nobody, since a link files only what
+            // the store answers as no message, so the line is told
+            // to nobody still (council 000137: F1, F6, F12, F14).
             let bytes = serde_json::to_vec(body).map_err(io::Error::other)?;
             messages.keep(file, &bytes)?;
         }

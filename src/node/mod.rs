@@ -7729,6 +7729,11 @@ impl<S: Store> Shared<S> {
         // ([`link::is_filed`]): it is held with the rest, so no later
         // read opens it again, and neither wakes a seat nor waits to
         // cross. No watch tells of one, so only this read finds it.
+        // One that names another realm is held no more than any such
+        // line is: it is no message of this realm (council 000136:
+        // F4, F9). Held nowhere, it is opened again by each read of
+        // the store whole, as a line for a realm this one sends
+        // nothing to is, for as long as the store keeps it.
         let (filed, read): (Vec<serde_json::Value>, Vec<serde_json::Value>) = unread
             .iter()
             .filter_map(|id| self.store.message(id))
@@ -7745,7 +7750,8 @@ impl<S: Store> Shared<S> {
         let landed = (messages.iter())
             .filter_map(|line| self.landed(line, now))
             .collect();
-        messages.extend(filed.iter().filter_map(taken));
+        let here = filed.iter().filter_map(taken);
+        messages.extend(here.filter(|line| line.for_realm.is_none()));
         // Held before they are counted below, as the ties' fold is kept
         // by that count ([`tie::folded::Folded::at`]): counted first,
         // a fold made between the two would stand without them.
@@ -9778,6 +9784,15 @@ impl<S: Store> Shared<S> {
         let Some(body) = self.store.message(id) else {
             return;
         };
+        // One a link here filed is told to nobody
+        // ([`link::is_filed`]) by this road either. No change is
+        // told of a filing, but one is of any file laid at the top
+        // under a filed line's id, and a closed folder reads the
+        // line behind its copy (council 000137: F11). The next read
+        // of the store whole holds it.
+        if link::is_filed(&body) {
+            return;
+        }
         let Some(message) = mesh::message(&body) else {
             return;
         };
