@@ -543,6 +543,33 @@ struct Kept {
     facts: Option<Arc<Facts>>,
 }
 
+impl Kept {
+    /// This, a presence read from a file whose stamp moved, as the
+    /// reading `was` kept of that file before, where it says what that
+    /// one said, and otherwise with what `facts_of` reads its body to
+    /// say of its session. Its stamp stays the file's new one, so the
+    /// file is opened for it once. A file laid again as it stood, or
+    /// touched for a far word that moved nothing, would otherwise be
+    /// another reading at each such write, and whatever reads the store
+    /// tells a presence that moved by its reading being another,
+    /// walking the two whole to find them the same. One with no body
+    /// is no reading to share.
+    fn shared_with(
+        mut self,
+        was: Option<&Self>,
+        facts_of: impl Fn(&Value) -> Option<Arc<Facts>>,
+    ) -> Self {
+        match was.filter(|was| was.body.is_some() && was.body == self.body) {
+            Some(was) => {
+                self.body.clone_from(&was.body);
+                self.facts.clone_from(&was.facts);
+            }
+            None => self.facts = self.body.as_deref().and_then(facts_of),
+        }
+        self
+    }
+}
+
 impl Folders {
     /// Writes `holding` as `file` among `holdings`, the leases folder, or
     /// takes the file away where there is none. Where the folder is
@@ -866,7 +893,8 @@ impl Folders {
     /// Each presence in the folder, with what it says of its session where
     /// that reads, read again only where its file changed since it was last
     /// read, and none kept of one gone; each shared, not copied, with what
-    /// reads it.
+    /// reads it, and one read again that says what it said is the reading
+    /// it was ([`Kept::shared_with`]).
     fn presence_records(&self) -> Records {
         self.presence_records_at(Instant::now())
     }
@@ -968,8 +996,8 @@ impl Folders {
             // what fails this one may be no fault of its own.
             let beside = pending > usize::from(last.is_some_and(|one| !one.given_up));
             match self.presence_tried(&folder, &name, stamp, (last, beside), now) {
-                Tried::Kept(mut read) => {
-                    read.facts = read.body.as_deref().and_then(facts_of);
+                Tried::Kept(read) => {
+                    let read = read.shared_with(kept.get(&name), facts_of);
                     seen.insert(name, read);
                 }
                 Tried::Gone => {}
