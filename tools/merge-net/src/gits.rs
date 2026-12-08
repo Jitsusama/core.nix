@@ -91,39 +91,59 @@ pub fn same_tree(
     (base, candidate): (&str, &str),
     (branched, head): (&str, &str),
 ) -> bool {
-    let unsaid = |why: &str| {
+    asked_tree(repo, (base, candidate), (branched, head)).unwrap_or_else(|why| {
         eprintln!(
             "merge-net: git couldn't say whether {} holds the change that passed at {}, so \
-             that pass isn't carried to it: {why}",
+             that pass isn't carried to it, which costs a run at the head: {}",
             short(head),
-            short(candidate)
+            short(candidate),
+            crate::ready::plainly(&why)
         );
         false
-    };
+    })
+}
+
+/// As [`same_tree`], or why git couldn't say. A head is its own
+/// change whatever git can say of a merge, so none is asked of it: a
+/// head behind main speaks for itself first, and a git that can't
+/// merge would cost it its own run.
+pub fn asked_tree(
+    repo: &Path,
+    (base, candidate): (&str, &str),
+    (branched, head): (&str, &str),
+) -> Result<bool, String> {
+    if candidate == head {
+        return Ok(true);
+    }
     let from = format!("--merge-base={base}");
     let merged = git()
         .arg("-C")
         .arg(repo)
         .args(["merge-tree", "--write-tree", &from, candidate, branched])
-        .output();
-    let lands = match merged {
-        Ok(merged) if merged.status.success() => String::from_utf8_lossy(&merged.stdout)
+        .output()
+        .map_err(|error| format!("running git: {error}"))?;
+    let lands = match merged.status.code() {
+        Some(0) => String::from_utf8_lossy(&merged.stdout)
             .lines()
             .next()
             .unwrap_or_default()
             .to_owned(),
         // A clash: the tree it wrote holds the markers.
-        Ok(merged) if merged.status.code() == Some(1) => return false,
-        Ok(merged) => return unsaid(String::from_utf8_lossy(&merged.stderr).trim()),
-        Err(error) => return unsaid(&format!("running git: {error}")),
+        Some(1) => return Ok(false),
+        _ => {
+            let said = String::from_utf8_lossy(&merged.stderr).trim().to_owned();
+            return Err(if said.is_empty() {
+                format!("git merge-tree ended as {} and said nothing", merged.status)
+            } else {
+                said
+            });
+        }
     };
-    match crate::git_at(
+    let holds = crate::git_at(
         repo,
         &["rev-parse", "--verify", &format!("{head}^{{tree}}")],
-    ) {
-        Ok(holds) => !lands.is_empty() && lands == holds,
-        Err(why) => unsaid(&why),
-    }
+    )?;
+    Ok(!lands.is_empty() && lands == holds)
 }
 
 /// Whether the pass at `candidate` is carried to `head`, each cut from
@@ -348,6 +368,15 @@ mod tests {
             same((&base, &gated), (&clashing, &mended)),
             same((&base, &gated), (&base, "no-such-commit")),
         ];
+        let asked = |from: (&str, &str), to: (&str, &str)| {
+            asked_tree(&repo, from, to).map_err(|why| why.contains("no-such-commit"))
+        };
+        let said = [
+            asked((&base, &gated), (&clashing, &mended)),
+            asked((&base, &gated), (&base, "no-such-commit")),
+            asked((&base, &gated), ("no-such-commit", &rebased)),
+            asked(("no-such-base", &gated), ("no-such-base", &gated)),
+        ];
         let carries = [
             carried(&repo, &main, &gated, &rebased),
             carried(&repo, &main, &gated, &amended),
@@ -369,6 +398,13 @@ mod tests {
              the same cut from an older main isn't; or an amend that moved its lines, \
              a rebase with a line more, one mended by hand over a clash, or a commit \
              git can't read is"
+        );
+        assert_eq!(
+            said,
+            [Ok(false), Err(true), Err(true), Ok(true)],
+            "a clash isn't told apart as another change with nothing said, a head or a \
+             base git can't read isn't said with the name git couldn't read, or a head \
+             is asked of git whether it is its own change"
         );
         assert_eq!(
             carries,
