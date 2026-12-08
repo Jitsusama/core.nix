@@ -8175,7 +8175,10 @@ on the person's screen (its presence says `"screen": {"focused":
 true}` of a window in their focus, or `false` with the `since` it
 left, which still counts as on it for ten minutes; saying nothing, only
 a host named as in the background says not, or its being parked in no
-host, where a park leaves no window in their sight), written in by the
+host, where a park leaves no window in their sight; and whatever it
+says, one parked in no host whose holder doesn't keep it parked, its
+program started again or its pi yet to go, can't be told to be off
+it), written in by the
 person
 (its presence says
 `"driven": true`, and only `false` says not), orchestrating other

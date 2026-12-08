@@ -83,6 +83,11 @@ pub struct Looked<'a> {
     pub holdings: &'a [Value],
     /// The sessions with work waiting or running in the machine's queue.
     pub queued: &'a BTreeSet<String>,
+    /// The sessions here, by the id each is kept under, whose presence
+    /// says parked in no host while their holder doesn't keep them
+    /// parked: it runs their program, started again or not yet gone, or
+    /// none holds them.
+    pub unparked: &'a BTreeSet<String>,
     /// The size of each session's log, by its id.
     pub sizes: &'a BTreeMap<String, u64>,
     /// The sessions that orchestrate others, by id, as [`orchestrators`]
@@ -521,8 +526,15 @@ const UNWATCHED_FOR: SignedDuration = SignedDuration::from_mins(10);
 /// it and it is parked, since a session in a window of its own parks
 /// only out of the person's sight unless they park it themselves; and
 /// can't be told otherwise, as of a conversation parked in a host, whose
-/// window stays and may be in front of them.
+/// window stays and may be in front of them. Nor can it be told of one
+/// whose holder doesn't keep it parked ([`Looked::unparked`]), whatever
+/// its presence says: a key in its window starts it again at once, and
+/// its presence says parked, and its window out of focus, until its pi
+/// names itself.
 fn on_screen(session: &Session, looked: &Looked) -> Option<bool> {
+    if looked.unparked.contains(&session.id) {
+        return None;
+    }
     let now = looked.now;
     let screen = match session.presence.get("screen") {
         None | Some(Value::Null) => {
@@ -1241,6 +1253,7 @@ mod tests {
             fences: &[("s1".to_owned(), Kind::Fence)].into(),
             holdings: &holdings,
             queued: &["s6".to_owned()].into(),
+            unparked: &BTreeSet::new(),
             sizes: &[("s2".to_owned(), 512)].into(),
             orchestrators: None,
             boot: None,
@@ -1308,6 +1321,7 @@ mod tests {
                 fences: &BTreeMap::new(),
                 holdings: &[],
                 queued: &BTreeSet::new(),
+                unparked: &BTreeSet::new(),
                 sizes: &BTreeMap::new(),
                 orchestrators,
                 boot: None,
@@ -1381,6 +1395,7 @@ mod tests {
             fences: &BTreeMap::new(),
             holdings: &[],
             queued: &BTreeSet::new(),
+            unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
             orchestrators: Some(&BTreeSet::new()),
             boot: Some("b2"),
@@ -1476,6 +1491,7 @@ mod tests {
             fences: &BTreeMap::new(),
             holdings: &[],
             queued: &BTreeSet::new(),
+            unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
             orchestrators: Some(&recorded),
             boot: Some("b2"),
@@ -1546,6 +1562,7 @@ mod tests {
             fences: &BTreeMap::new(),
             holdings: &[],
             queued: &BTreeSet::new(),
+            unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
             orchestrators: Some(&BTreeSet::new()),
             boot: None,
@@ -1597,6 +1614,7 @@ mod tests {
             fences: &BTreeMap::new(),
             holdings: &[],
             queued: &BTreeSet::new(),
+            unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
             orchestrators: Some(&BTreeSet::new()),
             boot: Some("b2"),
@@ -1650,6 +1668,7 @@ mod tests {
                 fences: &fences,
                 holdings: &[],
                 queued: &queued,
+                unparked: &BTreeSet::new(),
                 sizes: &sizes,
                 orchestrators: Some(&orchestrators),
                 boot: Some("b2"),
@@ -1754,6 +1773,7 @@ mod tests {
             fences: &BTreeMap::new(),
             holdings: &[],
             queued: &BTreeSet::new(),
+            unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
             orchestrators: Some(&BTreeSet::new()),
             boot: None,
@@ -1797,6 +1817,7 @@ mod tests {
             fences: &BTreeMap::new(),
             holdings: &[],
             queued: &BTreeSet::new(),
+            unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
             orchestrators: None,
             boot: None,
@@ -1848,6 +1869,7 @@ mod tests {
             fences: &BTreeMap::new(),
             holdings: &[],
             queued: &BTreeSet::new(),
+            unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
             orchestrators: Some(&BTreeSet::new()),
             boot: None,
@@ -1883,6 +1905,7 @@ mod tests {
             fences: &BTreeMap::new(),
             holdings: &[],
             queued: &BTreeSet::new(),
+            unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
             orchestrators: Some(&BTreeSet::new()),
             boot: None,
@@ -2079,6 +2102,7 @@ mod tests {
             fences: &fences,
             holdings: &[],
             queued: &BTreeSet::new(),
+            unparked: &BTreeSet::new(),
             sizes: &BTreeMap::new(),
             orchestrators: Some(&BTreeSet::new()),
             boot: None,

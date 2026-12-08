@@ -557,7 +557,11 @@ pub const STARTED_BY_AS: &str = "startedByAs";
 /// it wakes, so it's known by the wake file its holder gave it
 /// (`hold::wake`), which the presence names as `wake`: its holder still
 /// keeps the session's window, which the launcher keeps the place of
-/// before it moves the session.
+/// before it moves the session. A presence that says parked still names
+/// the process of the pi that parked, a number another holder's program
+/// may have been given since, so its wake file's holder is asked first,
+/// and its process's only where that one isn't held here, as while its
+/// pi is yet to go.
 pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
     if presence.elsewhere.is_some() || presence.body.get("hosted").is_some_and(Value::is_object) {
         return None;
@@ -573,9 +577,16 @@ pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
         .and_then(Value::as_str)
         .and_then(|wake| Path::new(wake).file_stem())
         .and_then(OsStr::to_str);
-    held.iter()
-        .find(|one| one.pid != 0 && pid == Some(u64::from(one.pid)))
-        .or_else(|| held.iter().find(|one| woken_by == Some(one.id.as_str())))
+    let by_process = || {
+        held.iter()
+            .find(|one| one.pid != 0 && pid == Some(u64::from(one.pid)))
+    };
+    let by_wake = || held.iter().find(|one| woken_by == Some(one.id.as_str()));
+    if presence.body.get("state").and_then(Value::as_str) == Some("parked") {
+        by_wake().or_else(by_process)
+    } else {
+        by_process().or_else(by_wake)
+    }
 }
 
 /// What is held here that joins this machine's hosted session to a window:
@@ -1597,6 +1608,53 @@ mod tests {
             held_by(&presence(0, None), &here),
             None,
             "a parked holder's pid of 0 holds no session that names none"
+        );
+    }
+
+    // This change's council (8 December): a parked presence still names the
+    // process of the pi that parked, a number another holder's program
+    // may have been given since. The holder whose program has it was
+    // taken first, so the node woke and recorded that holder for a carry
+    // of a session it never held, and the session's own was never woken.
+    #[test]
+    fn a_parked_session_is_held_by_its_wake_files_holder_whoever_has_its_number() {
+        let held = |id: &str, pid, parked| Held {
+            id: id.to_owned(),
+            command: vec!["pi".to_owned()],
+            folder: "/home/jitsusama".into(),
+            holder: 1,
+            pid,
+            parked,
+            since: "2026-10-28T23:00:00Z".to_owned(),
+            windows: Vec::new(),
+        };
+        let presence = |state: &str| Presence {
+            session: "01a1".to_owned(),
+            body: json!({
+                "session": "01a1", "state": state, "owner": {"pid": 4242},
+                "wake": "/run/user/1000/mycelium/work.held/685a586d.wake",
+            })
+            .into(),
+            elsewhere: None,
+            lives: true,
+            unreachable_since: None,
+        };
+        let here = [held("5b992038", 4242, false), held("685a586d", 0, true)];
+        assert_eq!(
+            held_by(&presence("parked"), &here).map(|one| one.id.as_str()),
+            Some("685a586d"),
+            "parked, it is its wake file's holder's, though another's program has its number"
+        );
+        assert_eq!(
+            held_by(&presence("parked"), &here[..1]).map(|one| one.id.as_str()),
+            Some("5b992038"),
+            "where its wake file's holder isn't held here, it is its process's, as one \
+             whose pi is yet to go is"
+        );
+        assert_eq!(
+            held_by(&presence("listening"), &here).map(|one| one.id.as_str()),
+            Some("5b992038"),
+            "one that runs is its process's holder's, as before"
         );
     }
 

@@ -1509,6 +1509,60 @@ fn parked_presence(session: &Session) -> bool {
             == Some("parked")
 }
 
+/// Why `session`, whose presence says it is parked in no host, isn't
+/// parked as the holders `held` here tell it, or none where its holder
+/// keeps it parked. Its holder is the one whose wake file its presence
+/// names (`wake`), and only where it names none the one the node saw
+/// hold it: its presence still names the process of the pi that
+/// parked, a number another holder's program may have been given since,
+/// so that says nothing of a park but that the pi is yet to go.
+fn unparked(session: &Session, held: &[hold::Held]) -> Option<&'static str> {
+    let named = session
+        .presence
+        .get("wake")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|wake| Path::new(wake).file_stem())
+        .and_then(std::ffi::OsStr::to_str)
+        .or(session.held.as_deref());
+    let Some(holder) = named.and_then(|id| held.iter().find(|one| one.id == id)) else {
+        return Some("is parked where no holder or host would wake it");
+    };
+    if holder.parked {
+        return None;
+    }
+    let quitting = session
+        .presence
+        .pointer("/owner/pid")
+        .and_then(serde_json::Value::as_u64)
+        == Some(u64::from(holder.pid));
+    Some(if quitting {
+        "is still going to sleep"
+    } else {
+        "has woken since it parked"
+    })
+}
+
+/// Those of `sessions` whose presence says parked in no host, which
+/// only a holder here keeps.
+fn parked_in_no_host(sessions: &[&Session]) -> Vec<Session> {
+    sessions
+        .iter()
+        .filter(|session| parked_presence(session) && session.host.is_none())
+        .map(|session| (*session).clone())
+        .collect()
+}
+
+/// Those of `parks`, sessions parked in no host, that the holders
+/// `held` here don't keep parked ([`unparked`]), by the id each is kept
+/// under.
+fn unparked_among(parks: &[Session], held: &[hold::Held]) -> std::collections::BTreeSet<String> {
+    parks
+        .iter()
+        .filter(|session| unparked(session, held).is_some())
+        .map(|session| session.id.clone())
+        .collect()
+}
+
 /// `session` as a carry knows it, and the one quest among `quests`
 /// whose record holds it ([`ordered::quest_of`]); none where its
 /// presence names no session, or no one record holds it.
@@ -13536,7 +13590,11 @@ impl<S: Store> Shared<S> {
             .map(|quests| quests.into_values().collect());
         let machine = self.machine.clone();
         let node = self.clone();
+        // A park says a session is off the person's screen only while
+        // its holder keeps it.
+        let parks = parked_in_no_host(&here);
         let read = tokio::task::spawn_blocking(move || {
+            let unparked = unparked_among(&parks, &hold::held(&node.held));
             let easing::Records {
                 orchestrators,
                 kept_eases,
@@ -13558,19 +13616,20 @@ impl<S: Store> Shared<S> {
             // Here too, off the node's thread, as it reads the carries and
             // their handovers.
             let on_way = node.easing_on_way(now);
-            let looked = (holdings, queued, sizes, orchestrators);
+            let looked = (holdings, queued, sizes, orchestrators, unparked);
             (looked, holds, kept_eases, on_way, sampler)
         })
         .await;
         let Ok((looked, holds, kept_eases, on_way, sampler)) = read else {
             return (None, easing::Sampler::default());
         };
-        let (holdings, queued, sizes, orchestrators) = looked;
+        let (holdings, queued, sizes, orchestrators, unparked) = looked;
         let looked = easing::Looked {
             sessions: &sessions,
             fences: &fences,
             holdings: &holdings,
             queued: &queued,
+            unparked: &unparked,
             sizes: &sizes,
             orchestrators: orchestrators.as_ref().ok(),
             boot: self.boot.id.as_deref(),
@@ -14750,30 +14809,23 @@ impl<S: Store> Shared<S> {
 
     /// Refuses a carry to ease this machine of `target`, standing here
     /// by `address`, where it is parked in no host and its holder
-    /// doesn't keep it parked now, as its record says: a look chose it
-    /// as off the person's screen by its park, which a key or a focus in
-    /// its window ends at once, its presence saying parked until its pi
-    /// names itself; and one no holder keeps would be told into an inbox
-    /// nothing wakes it to read. One parked in a host is its host's to
-    /// wake, and one running is judged as before.
+    /// doesn't keep it parked now, as its record says ([`unparked`]): a
+    /// look chose it as off the person's screen by its park, which a key
+    /// or a focus in its window ends at once, its presence saying parked
+    /// until its pi names itself; one whose pi is yet to go isn't parked
+    /// yet; and one no holder keeps would be told into an inbox nothing
+    /// wakes it to read. The look asks the same before it chooses, so
+    /// this is for what changed since: it narrows the time a key has to
+    /// land unseen and doesn't close it, since a key between this and
+    /// the telling still goes with the carry. One parked in a host is
+    /// its host's to wake, and one running is judged as before.
     fn kept_parked(&self, target: &Session, address: &str) -> Result<(), String> {
         if !parked_presence(target) || target.host.is_some() {
             return Ok(());
         }
-        let held = hold::held(&self.held);
-        let holder = target
-            .held
-            .as_deref()
-            .and_then(|id| held.iter().find(|one| one.id == id));
-        match holder {
-            Some(one) if one.pid == 0 => Ok(()),
-            Some(_) => Err(format!(
-                "{address} has woken since it parked, so it isn't carried"
-            )),
-            None => Err(format!(
-                "{address} is parked where no holder or host would wake it, so it isn't \
-                 carried"
-            )),
+        match unparked(target, &hold::held(&self.held)) {
+            None => Ok(()),
+            Some(why) => Err(format!("{address} {why}, so it isn't carried")),
         }
     }
 
@@ -30334,10 +30386,11 @@ esac
         let dir = tempfile::tempdir().expect("a temporary folder");
         let mut stand_ins = LetGo::default();
         let mut carried = Vec::new();
-        for (case, wakes, parked) in [
-            ("parked", true, true),
-            ("woken", true, false),
-            ("unkept", false, false),
+        for (case, wakes, program) in [
+            ("parked", true, Some(None)),
+            ("woken", true, None),
+            ("quitting", true, Some(Some(P7003.cast_unsigned()))),
+            ("unkept", false, None),
         ] {
             let socket = dir.path().join(case).join("work.sock");
             let held = held_of(&socket);
@@ -30347,8 +30400,8 @@ esac
                 stand_ins.0.extend([holder, program]);
                 presence["wake"] = json!(hold::wake(&held, "5e551011"));
             }
-            if parked {
-                records(&held, "5e551011", None);
+            if let Some(program) = program {
+                records(&held, "5e551011", program);
             }
             let shared =
                 easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
@@ -30368,6 +30421,11 @@ esac
                     false
                 ),
                 (
+                    "quitting",
+                    Err("HARBOR is still going to sleep, so it isn't carried".to_owned()),
+                    false
+                ),
+                (
                     "unkept",
                     Err(
                         "HARBOR is parked where no holder or host would wake it, so it isn't \
@@ -30378,7 +30436,69 @@ esac
                 ),
             ],
             "one its holder keeps parked is told to go as it wakes; one whose holder runs \
-             its program again, or that no holder keeps, stays, and nothing is kept of it"
+             its program again, or whose pi is yet to go, or that no holder keeps, stays, \
+             and nothing is kept of it"
+        );
+    }
+
+    // This change's council (8 December): the act asked the wake file's
+    // holder whether the park stood, then woke the holder the node saw,
+    // which is another where that one's program has since been given the
+    // number the parked presence still names. The session's own holder
+    // was never woken, and the other's next park read as a start.
+    #[tokio::test]
+    async fn a_carry_wakes_a_parked_sessions_own_holder_whoever_has_its_number() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let held = held_of(&socket);
+        let mut stand_ins = LetGo::default();
+        for (id, program) in [
+            ("5e551011", None),
+            ("0b0e0a0f", Some(P7003.cast_unsigned())),
+        ] {
+            let (holder, stand_in) = holds_for_real(&held, id);
+            stand_ins.0.extend([holder, stand_in]);
+            records(&held, id, program);
+        }
+        let presence = json!({"state": "parked", "wake": hold::wake(&held, "5e551011")});
+        let shared = easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+        let done = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(
+            done,
+            Ok(()),
+            "its own holder keeps it parked, so it is told to go"
+        );
+        assert_eq!(
+            (
+                hold::wake(&held, "5e551011").exists(),
+                hold::wake(&held, "0b0e0a0f").exists()
+            ),
+            (true, false),
+            "its own holder is woken, and never the one whose program has its number"
+        );
+    }
+
+    // #1689's hand mutants (8 December): nothing failed with the host's
+    // half dropped from what the act asks of a park. One parked in a
+    // host is its host's to wake, so no holder is asked of it.
+    #[tokio::test]
+    async fn a_session_parked_in_a_host_is_carried_with_no_holder_asked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("hosted").join("work.sock");
+        let presence = json!({
+            "state": "parked",
+            "hosted": {"host": "work-background", "conversation": "c-harbour"},
+        });
+        let shared = easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+        let done = shared
+            .carry_to_ease(&chose("s-harbour", "tern"), None)
+            .await;
+        assert_eq!(
+            done,
+            Ok(()),
+            "no holder here keeps it, and it is told to go as its host wakes it"
         );
     }
 
@@ -30657,17 +30777,28 @@ esac
         tern
     }
 
-    // PR 567's review, F1: where the carries kept here can't be read, the
-    // node tells easing so, and a look that would carry carries nothing,
-    // saying it can't tell which of its carries are on their way.
-    #[tokio::test]
-    async fn a_look_carries_nothing_where_the_carries_on_their_way_cant_be_read() {
-        let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
-        let shared = easing_skiff(&socket, &["remote"]).await;
-        // skiff's kernel says it is over its processor, with memory to
-        // spare, so it would carry rather than put a session to sleep.
-        let pressure = procs_of(&socket).join("pressure");
+    /// The lines `shared`, skiff's node at `socket`, keeps of a look a
+    /// minute for as long as skiff must be over before it eases, and two
+    /// more: its kernel says it is over its processor, with memory to
+    /// spare, so it would carry rather than put a session to sleep, and
+    /// tern beside it says it has room each minute.
+    async fn looks_while_over(shared: &Shared<Memory>, socket: &Path) -> Vec<Value> {
+        let onto = std::collections::BTreeSet::new();
+        looks_over_onto(shared, socket, (&onto, None)).await
+    }
+
+    /// As [`looks_while_over`], its node told to ease `onto` the workers
+    /// that names and, where it is held to a file, only the machines
+    /// that names.
+    async fn looks_over_onto(
+        shared: &Shared<Memory>,
+        socket: &Path,
+        onto: (
+            &std::collections::BTreeSet<String>,
+            Option<&std::collections::BTreeSet<String>>,
+        ),
+    ) -> Vec<Value> {
+        let pressure = procs_of(socket).join("pressure");
         fs::create_dir_all(&pressure).expect("its pressure");
         for (name, avg10) in [("cpu", "86.00"), ("memory", "0.00"), ("io", "1.00")] {
             fs::write(
@@ -30677,17 +30808,13 @@ esac
             .expect("written");
         }
         fs::write(
-            procs_of(&socket).join("meminfo"),
+            procs_of(socket).join("meminfo"),
             "MemTotal: 65536000 kB\nMemAvailable: 50000000 kB\n",
         )
         .expect("written");
-        let carries = socket.with_file_name("carries.jsonl");
-        fs::create_dir(&carries).expect("a folder where the carries are read");
         let mut easing = Easing::default();
-        let onto = std::collections::BTreeSet::new();
         let start = jiff::Timestamp::now() - ease::HOT_FOR - jiff::SignedDuration::from_mins(2);
         let mut lines = Vec::new();
-        // A look a minute, as long as skiff must be over before it eases.
         for minute in 0..=ease::HOT_FOR.as_mins() + 2 {
             let at = start + jiff::SignedDuration::from_mins(minute);
             shared
@@ -30695,10 +30822,164 @@ esac
                 .put_machine(&tern_with_room(at))
                 .expect("what it said is kept");
             let (line, _) = shared
-                .look_to_ease(&mut easing, (&onto, None), easing::Sampler::default(), at)
+                .look_to_ease(&mut easing, onto, easing::Sampler::default(), at)
                 .await;
             lines.extend(line);
         }
+        lines
+    }
+
+    // #1689's council (8 December): the act refuses a parked session
+    // whose holder runs its program, woken since or still quitting to
+    // park, but the look had chosen it by then. The ask cost the day's
+    // count and the cooldown, and the session was passed over for a day.
+    // A park its holder doesn't keep says nothing of the person's
+    // screen, so the look keeps the session and spends nothing.
+    #[tokio::test]
+    async fn a_look_chooses_a_parked_session_only_while_its_holder_keeps_it_parked() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut stand_ins = LetGo::default();
+        let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
+        let mut looked = Vec::new();
+        // What the holder's record says its program is: none while it
+        // keeps the session parked, another once it was started again,
+        // and the pid the presence still names while its pi quits.
+        for (case, program) in [
+            ("parked", None),
+            ("woken", Some(P4242)),
+            ("quitting", Some(P7003.cast_unsigned())),
+        ] {
+            let socket = dir.path().join(case).join("work.sock");
+            let held = held_of(&socket);
+            let (holder, stand_in) = holds_for_real(&held, "5e551011");
+            stand_ins.0.extend([holder, stand_in]);
+            records(&held, "5e551011", program);
+            // Its park closed its window, as its harness says of one.
+            let presence = json!({
+                "state": "parked", "wake": hold::wake(&held, "5e551011"),
+                "screen": {"focused": false, "since": left.to_string()},
+                "driven": false, "leases": {"background": true},
+            });
+            let shared =
+                easing_skiff_with(&socket, &["remote"], &presence, &harbour_quests()).await;
+            let lines = looks_while_over(&shared, &socket).await;
+            let carried = lines.iter().any(|line| line["choice"] == "carry");
+            let why = lines.last().and_then(|line| line["why"].as_str());
+            looked.push((case, carried, why.map(str::to_owned)));
+        }
+        assert!(
+            looked[0].1,
+            "one its holder keeps parked is chosen: {looked:?}"
+        );
+        let kept = "whether harbor is on the person's screen can't be told";
+        assert_eq!(
+            looked[1..],
+            [
+                ("woken", false, Some(kept.to_owned())),
+                ("quitting", false, Some(kept.to_owned())),
+            ],
+            "one whose holder runs a program, started again or not yet gone, is kept, \
+             and no carry is spent"
+        );
+    }
+
+    // KP0L6A ruled on 8 December (f13db124): a machine holds the
+    // person's own only where the node has grounds that a carry could go
+    // there once it starts carried sessions. One that never said what it
+    // is, a worker the node isn't told to ease onto, one the file a node
+    // is held to doesn't name, and a paid one whose make the book may
+    // have lost give none, so each holds nothing. The look reads the
+    // machines a carry reads, so each is pinned through the node.
+    #[tokio::test]
+    async fn a_machine_no_carry_could_go_to_holds_nothing_of_the_persons_own() {
+        use std::collections::BTreeSet;
+        use std::io::Write as _;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let named: BTreeSet<String> = ["wren".to_owned()].into();
+        let file: BTreeSet<String> = ["tern".to_owned()].into();
+        let left = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(30);
+        let idle = json!({
+            "screen": {"focused": false, "since": left.to_string()},
+            "driven": false, "leases": {"background": true},
+        });
+        let mut looked = Vec::new();
+        for case in ["named", "unnamed", "undeclared", "unlisted", "doubted"] {
+            let socket = dir.path().join(case).join("work.sock");
+            let shared = easing_skiff_with(&socket, &["remote"], &idle, &harbour_quests()).await;
+            // A worker with room that takes carries and says nothing of
+            // starting one.
+            let mut wren = tern_with_room(jiff::Timestamp::now());
+            wren.name = "wren".to_owned();
+            wren.worker = true;
+            let said = wren.declared.as_mut().expect("declared");
+            said.takes_carries = true;
+            said.costs_money = case == "doubted";
+            if case == "undeclared" {
+                wren.declared = None;
+            }
+            shared
+                .store
+                .put_machine(&wren)
+                .expect("what it said is kept");
+            if case == "doubted" {
+                // A make cut short by a crash, which may have been wren's.
+                fs::OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(socket.with_file_name("made.jsonl"))
+                    .expect("the book opens")
+                    .write_all(b"{\"at\": \"cut sh\n")
+                    .expect("a line cut short is written");
+            }
+            let onto = if case == "unnamed" {
+                BTreeSet::new()
+            } else {
+                named.clone()
+            };
+            let only = (case == "unlisted").then_some(&file);
+            let lines = looks_over_onto(&shared, &socket, (&onto, only)).await;
+            let to = lines
+                .iter()
+                .find(|line| line["choice"] == "carry")
+                .and_then(|line| line["to"].as_str())
+                .map(str::to_owned);
+            let why = lines.last().and_then(|line| line["why"].as_str());
+            looked.push((case, to, why.map(str::to_owned)));
+        }
+        assert_eq!(
+            looked[0],
+            (
+                "named",
+                None,
+                Some(
+                    "wren is a room or a worker that doesn't start a carried session yet, so \
+                     nothing is carried there, nor to the person's own machines while that \
+                     is so"
+                        .to_owned()
+                )
+            ),
+            "a worker this node eases onto that says no start holds them"
+        );
+        for (case, to, why) in &looked[1..] {
+            assert_eq!(
+                to.as_deref(),
+                Some("tern"),
+                "{case}: no carry could go to wren, so it holds nothing: {why:?}"
+            );
+        }
+    }
+
+    // PR 567's review, F1: where the carries kept here can't be read, the
+    // node tells easing so, and a look that would carry carries nothing,
+    // saying it can't tell which of its carries are on their way.
+    #[tokio::test]
+    async fn a_look_carries_nothing_where_the_carries_on_their_way_cant_be_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let shared = easing_skiff(&socket, &["remote"]).await;
+        let carries = socket.with_file_name("carries.jsonl");
+        fs::create_dir(&carries).expect("a folder where the carries are read");
+        let lines = looks_while_over(&shared, &socket).await;
         assert!(
             lines.iter().all(|line| line["choice"] != "carry"),
             "none is carried: {lines:?}"
