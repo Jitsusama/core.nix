@@ -9,7 +9,8 @@ answers them, and the builders on that thread.
 It holds how those made apart take turns too: each holds one of the
 node's four turns as it is made, a reader that hung up has none made,
 one that only ended its sending still hears its answer, and nothing
-made as its hold's session said strict is sent. And how a reader waits
+made as its hold's session said strict is sent, the latest messages
+no more than the sessions. And how a reader waits
 for its turn: what it sends then is kept, it keeps the place it waited
 in, a turn given to one found gone goes back, and a line that is no
 text costs the ask in hand no turn.
@@ -54,4 +55,5 @@ worker socket, a module of `../reads.rs` that shares its helpers: a
 hold that reads the realm reads the latest messages, what waits on
 the mesh and its machine's forages, each as the node's own socket
 answers; a strict hold, and one whose fence the node never said,
-reads none of them, and a strict one is told what that is for.
+reads none of them, and a strict one is told what that is for. A
+limit far past what the node keeps answers what it keeps.
