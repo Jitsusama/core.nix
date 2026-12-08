@@ -478,3 +478,14 @@ async fn an_end_relayed_whose_hold_runs_ten_minutes_on_hushes_no_loss() {
     let kept = fs::read_to_string(kept).expect("its file");
     assert!(!kept.contains("\"t1\""), "its note let go: {kept}");
 }
+
+// What holds through that: a hold a look sees run sooner than ten
+// minutes after its end was noted, which goes then, ended as asked.
+#[tokio::test]
+async fn an_end_relayed_whose_hold_runs_a_moment_longer_is_no_loss() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    relayed_ago(dir.path(), 5);
+    let (skiff, store, _) = carried(dir.path(), ("tern", "t1"));
+    looks_in(&skiff, 0);
+    assert!(!told_once_gone(&skiff, &store), "an end asked is no loss");
+}
