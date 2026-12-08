@@ -179,7 +179,9 @@ def test_a_check_restarted_as_it_runs_is_not_said_failed(machine: BaseMachine) -
     last = machine.succeed(f"journalctl -u {CHECK} -n 1 -q --show-cursor").rpartition("cursor: ")
     try:
         machine.succeed("systemctl daemon-reload", f"systemctl restart --no-block {CHECK}")
-        machine.wait_until_succeeds(f"systemctl is-active {CHECK} | grep -qx activating", WITHIN)
+        # is-active ends 3 while it starts, which the driver's pipefail reads as a failure.
+        running = f"systemctl show -P ActiveState {CHECK} | grep -qx activating"
+        machine.wait_until_succeeds(running, WITHIN)
         machine.succeed(f"systemctl restart {CHECK}", "journalctl --sync")
         after = shlex.quote(last[2].strip())
         said = machine.succeed(f"journalctl -u {CHECK} --after-cursor={after} -o cat")
