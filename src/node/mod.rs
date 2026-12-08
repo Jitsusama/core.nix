@@ -62113,6 +62113,9 @@ esac
         tokio::time::resume();
         watched().await;
         let refused = refused_as_unfed_still(&skiff, &mut dials, &both).await;
+        // A turn for whatever the asking that woke it began, which
+        // is no task of the room's watch and is not counted as one.
+        watched().await;
         assert!(
             refused.is_some() && tasks() == before + 1,
             "past the first's hour and short of its own, it is kept as unfed and \
