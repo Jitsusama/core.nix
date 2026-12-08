@@ -766,3 +766,48 @@ async fn an_end_the_file_says_of_before_it_began_is_not_kept() {
         "the one from since it began is told, and not the one from before"
     );
 }
+
+// Our round on #1687 (F22): another machine's word of when it last
+// heard a session is that machine's to write, and a time no clock
+// reaches, said of one this node saw end, stops no look: it says the
+// session left, as any word of it standing there does.
+#[tokio::test]
+async fn a_time_past_any_clock_said_of_a_session_stops_no_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let (holder, program) = holds_for_real(&held, "5e551072");
+    let_go.0.extend([holder, program]);
+    let says = json!({"session": "0e72", "addresses": ["0E72"], "groups": [],
+                      "busy": false, "state": "listening",
+                      "at": jiff::Timestamp::now().to_string(),
+                      "owner": {"pid": std::process::id()},
+                      "wake": held.join("5e551072.wake")});
+    store.start_here("0e72", says, true);
+    let skiff = started(dir.path(), &store);
+    // Its hold ends, and kestrel says it stands there at the last
+    // time there is.
+    fs::remove_file(held.join("5e551072.json")).expect("its record goes");
+    ended_here(
+        dir.path(),
+        "5e551072",
+        0,
+        &json!({"code": 0, "asked": true}),
+    );
+    store
+        .remove_own_presence("0e72")
+        .expect("its presence goes");
+    let there = json!({"session": "0e72", "addresses": ["0E72"], "groups": [],
+                       "busy": false, "state": "listening",
+                       "at": jiff::Timestamp::MAX.to_string()});
+    store.start_elsewhere("0e72", "kestrel", there);
+    session(&store, "0e51", false, 0, &json!({}));
+    looks(&skiff);
+    assert_eq!(
+        ended(&skiff),
+        ["0e51"],
+        "the look went on, and the one that went on is no end"
+    );
+}
