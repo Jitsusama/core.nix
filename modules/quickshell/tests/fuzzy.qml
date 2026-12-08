@@ -258,6 +258,27 @@ QtObject {
             if ((landed ?? [])[0] !== at)
                 failures.push(`"${query}" landed at ${quoted(landed)} in "${text}", not at ${at}`);
         }
+        // A mark past ASCII ends a word as ASCII's do, so the word after a
+        // curled quote, a long dash, an inverted mark or a bullet starts
+        // there and is found by its start; with no case each was taken
+        // for a letter, and the word after it began nothing. The curled
+        // apostrophe reads as the straight one, and the unseen joiner
+        // inside an emoji starts no word.
+        for (const [query, text, at] of [["quar", "\u201cQuarterly\u201d plan", 1],
+            ["draft", "Plan\u2014draft", 5], ["hola", "\u00a1Hola!", 1],
+            ["done", "Budget \u2022 2026\u201327\u2026done", 17],
+            ["roll", "Play rock\u2019n\u2019roll", 12], ["s", "Joel\u2019s Settings", 7]]) {
+            const made = Fuzzy.prepare(text);
+            const landed = Fuzzy.match(made, Fuzzy.words(query), true).positions;
+            if ((landed ?? [])[0] !== at)
+                failures.push(`"${query}" landed at ${quoted(landed)} in "${text}", not at ${at}`);
+            if (Fuzzy.starts(text) !== made.starts)
+                failures.push(`"${text}" starts its words differently said alone`);
+        }
+        const joined = Fuzzy.prepare("a\u200db c");
+        if (Fuzzy.match(joined, Fuzzy.words("b"), true).score
+            >= Fuzzy.match(joined, Fuzzy.words("c"), true).score)
+            failures.push("a letter after an unseen joiner started a word");
 
         // A row found by a word its name doesn't say shows that word after
         // its name, and none its name says already: a word typed that
