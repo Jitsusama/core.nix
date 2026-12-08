@@ -59,8 +59,14 @@ pub fn count(checks: usize) -> usize {
 /// How many nix run at once here, and how many this machine's cores
 /// alone would allow.
 pub fn at_once() -> (usize, usize) {
+    at_once_with(MEMORY_TO_EACH)
+}
+
+/// As [`at_once`], of nix that each want `each` bytes of free memory.
+pub fn at_once_with(each: u64) -> (usize, usize) {
     let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
-    (at_once_on(cores, available()), at_once_on(cores, None))
+    let by_cores = at_once_on(cores, None, each);
+    (at_once_on(cores, available(), each), by_cores)
 }
 
 /// What each of `nixes` nix run at once is told of builds at once and
@@ -80,13 +86,14 @@ pub fn share(jobs: u64, cores: u64, nixes: u64) -> (u64, u64) {
 /// How many nix run at once on a machine of `cores` cores with
 /// `available` bytes of memory free, where it says: two at the least
 /// by its cores, as two halve a wide change's wait on any machine, and
-/// no more than its free memory has room for, though one at the least.
-fn at_once_on(cores: usize, available: Option<u64>) -> usize {
+/// no more than its free memory has room for at `each` bytes to a
+/// nix, though one at the least.
+fn at_once_on(cores: usize, available: Option<u64>, each: u64) -> usize {
     let by_cores = (cores / CORES_TO_EACH).clamp(2, MOST);
     let Some(available) = available else {
         return by_cores;
     };
-    let by_memory = usize::try_from(available / MEMORY_TO_EACH).unwrap_or(usize::MAX);
+    let by_memory = usize::try_from(available / each.max(1)).unwrap_or(usize::MAX);
     by_cores.min(by_memory).max(1)
 }
 
@@ -289,7 +296,7 @@ mod tests {
     fn a_machine_runs_a_nix_to_every_four_cores_two_at_the_least_and_eight_at_the_most() {
         let on: Vec<usize> = [1, 8, 11, 12, 16, 31, 32, 96]
             .into_iter()
-            .map(|cores| at_once_on(cores, None))
+            .map(|cores| at_once_on(cores, None, MEMORY_TO_EACH))
             .collect();
         assert_eq!(
             on,
@@ -301,20 +308,30 @@ mod tests {
     #[test]
     fn no_more_nix_run_at_once_than_free_memory_has_room_for() {
         let gb = |count: u64| Some(count << 30);
+        let on = |cores, available| at_once_on(cores, available, MEMORY_TO_EACH);
         let on = [
-            at_once_on(96, gb(64)),
-            at_once_on(96, gb(32)),
-            at_once_on(96, Some((32 << 30) - 1)),
-            at_once_on(96, gb(12)),
-            at_once_on(96, gb(3)),
-            at_once_on(8, gb(3)),
-            at_once_on(8, gb(64)),
+            on(96, gb(64)),
+            on(96, gb(32)),
+            on(96, Some((32 << 30) - 1)),
+            on(96, gb(12)),
+            on(96, gb(3)),
+            on(8, gb(3)),
+            on(8, gb(64)),
         ];
         assert_eq!(
             on,
             [8, 8, 7, 3, 1, 1, 2],
             "how many nix run at once isn't held to one for each 4 GB free, and one at \
              the least"
+        );
+        assert_eq!(
+            [
+                at_once_on(96, gb(64), 9 << 30),
+                at_once_on(96, gb(64), 1 << 30),
+                at_once_on(96, gb(64), 0)
+            ],
+            [7, 8, 8],
+            "how many nix run at once isn't held by the memory each is said to want"
         );
         let said = [
             available_in("MemTotal:  415000000 kB\nMemAvailable:   12345678 kB\nCached: 1 kB\n"),
