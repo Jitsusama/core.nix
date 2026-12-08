@@ -199,12 +199,15 @@ const HELD_FOR: Duration = Duration::from_secs(60 * 60);
 
 /// How far back a machine reads the lines its own sessions said for
 /// the machine that made it, once a link that tells that one each
-/// ([`End::read_its_own_back`]): a day. A line held back longer than
+/// ([`End::read_its_own_back`]), from the mark an earlier link
+/// kept: a day. A line held back longer than
 /// [`HELD_FOR`] before its link ended is in no record kept for the
 /// next, and before any later link's reach. A day and no longer,
 /// since an older line reaching a session through that machine alone
 /// is a question whose use is gone, and a week of a busy machine's
-/// lines is a burst at the one node every room's link ends at.
+/// lines is a burst at the one node every room's link ends at. One
+/// that kept no mark reads back [`HELD_FOR`] before its link's
+/// reach and no further ([`Back::Hour`]).
 const READ_BACK: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// How many of those lines a reading sends at once, the oldest
@@ -4789,6 +4792,8 @@ struct DayRead {
     sent: usize,
     /// How many messages of that time couldn't be read.
     unread: usize,
+    /// How far back it might reach.
+    back: Back,
     /// What of that time was left to other machines.
     elsewhere: Elsewhere,
     /// The names, each in lower case, that sessions held through the
@@ -4811,6 +4816,27 @@ struct DayRead {
     came: Arc<AtomicU64>,
     /// How many had come as a keep last asked.
     asked: u64,
+}
+
+/// How far back a reading may reach, as its log says.
+#[derive(Debug, Clone, Copy, Default)]
+enum Back {
+    /// A day, from the mark an earlier link kept ([`READ_BACK`]).
+    #[default]
+    Day,
+    /// An hour before the link's reach, where no mark is kept
+    /// ([`HELD_FOR`]).
+    Hour,
+}
+
+impl Back {
+    /// How the log says it.
+    const fn said(self) -> &'static str {
+        match self {
+            Self::Day => "a day",
+            Self::Hour => "an hour",
+        }
+    }
 }
 
 /// What a reading left to other machines of the lines of its time
@@ -11599,7 +11625,9 @@ impl<S: Store> End<S> {
     /// Reads back, once a link, the lines this machine's own sessions
     /// said before this link's reach, [`READ_BACK`] at most and no
     /// further than a link last marked the other end as sent each
-    /// ([`Self::mark_told_whole`]), and sends those it isn't known to
+    /// ([`Self::mark_told_whole`]), or, where none marked it,
+    /// [`HELD_FOR`] before that reach and no further, and sends
+    /// those it isn't known to
     /// hold, [`READ_BACK_A_KEEP`] behind the first catch-up after
     /// this end comes to tell the machine that made it each line,
     /// and as many behind each keep's catch-up after
@@ -11610,6 +11638,18 @@ impl<S: Store> End<S> {
     /// from their home for hours, as one that no person worked at,
     /// and what was older than the hour as those links ended reached
     /// home by no link after.
+    ///
+    /// A machine that kept no mark is on its first link under a
+    /// build that reads back, and a day read then is a day of what
+    /// its home mostly holds or has let go: on 8 December 2026 a
+    /// room of nine seats said 9,147 lines so over three quarters
+    /// of an hour, and its home handed on as fresh, a day late,
+    /// each it held no longer. What a link may hold back is an
+    /// hour, and what came after the link's reach goes by its
+    /// catch-up, so that reading reaches an hour before the reach:
+    /// no line goes by it that a link's own record couldn't have
+    /// brought. A mark kept says what the other end was sent, so
+    /// what was said since is read however old, the day at most.
     ///
     /// Only the machine that made this one is read back for, which
     /// holds every machine's sessions, and only one this end reads
@@ -11633,7 +11673,8 @@ impl<S: Store> End<S> {
     /// of more than one slice says as it begins
     /// how many it is of. The other end keeps each as any line of
     /// this machine's and sends it on where it can be used: a
-    /// session the line never reached takes it up to a day late. A
+    /// session the line never reached takes it late, by as long as
+    /// the reading reached back. A
     /// send that fails ends the link, and the next reads on from
     /// the last slice marked.
     async fn read_its_own_back(
@@ -11666,7 +11707,9 @@ impl<S: Store> End<S> {
         }
         let day = now() - millis(READ_BACK);
         let told = self.store.told_whole_until(&self.other);
-        let from = told.map_or(day, |until| until.max(day));
+        let hour = self.reach.saturating_sub(millis(HELD_FOR)).max(day);
+        self.day.back = told.map_or(Back::Hour, |_| Back::Day);
+        let from = told.map_or(hour, |until| until.max(day));
         self.whole.read_back = ReadBack::Reading;
         if from >= self.reach {
             // Nothing is before this link's reach to read: the mark
@@ -11698,10 +11741,11 @@ impl<S: Store> End<S> {
         if self.day.read > READ_BACK_A_KEEP {
             said!(
                 "{} reads back {} of its own sessions' lines from before this link's reach \
-                 for {}, a day back at most, {READ_BACK_A_KEEP} a keep",
+                 for {}, {} back at most, {READ_BACK_A_KEEP} a keep",
                 self.here,
                 self.day.read,
-                self.other
+                self.other,
+                self.day.back.said()
             );
         }
         self.read_on(writing).await
@@ -11743,10 +11787,11 @@ impl<S: Store> End<S> {
         if self.day.whole {
             let left_out = self.day.left_out();
             said!(
-                "{} read back {} of its own sessions' lines from before this link's reach, a \
-                 day back at most, and sent {} the {} of them it isn't known to hold{left_out}",
+                "{} read back {} of its own sessions' lines from before this link's reach, {} \
+                 back at most, and sent {} the {} of them it isn't known to hold{left_out}",
                 self.here,
                 self.day.read,
+                self.day.back.said(),
                 self.other,
                 self.day.sent
             );
@@ -53083,6 +53128,11 @@ mod tests {
 
     const HOUR: i64 = 60 * 60 * 1_000;
 
+    /// Half an hour: before the reach of a link to a machine linked
+    /// a minute ago, and within the hour before it that a room which
+    /// kept no mark reads back.
+    const HALF: i64 = HOUR / 2;
+
     /// Lays the record that tern made the machine kept in `kept`, as
     /// a machine's making does.
     fn made_by_tern(kept: &std::path::Path) {
@@ -53109,9 +53159,9 @@ mod tests {
         let room = dir.path().join("room");
         made_by_tern(&room);
         let skiff = skiff_among_rooms();
-        let old = own_said_ago(&skiff, 3 * HOUR, 0);
+        let old = own_said_ago(&skiff, HALF, 0);
         let older = own_said_ago(&skiff, 25 * HOUR, 1);
-        let overheard = recent(3 * HOUR, "GU11ED", 2);
+        let overheard = recent(HALF, "GU11ED", 2);
         let body = json!({"id": overheard, "from": "GU11ED", "to": ["@WREN09"], "text": "a line"});
         skiff.send_here(&overheard, said_on_worker(body, "gull"));
         let before = crate::lines::said().len();
@@ -53126,7 +53176,7 @@ mod tests {
             "one over a day old went, or one it heard over a link: {heard:?}"
         );
         let wanted = "skiff read back 1 of its own sessions' lines from before this link's \
-                      reach, a day back at most, and sent tern the 1 of them it isn't known to \
+                      reach, an hour back at most, and sent tern the 1 of them it isn't known to \
                       hold";
         assert_eq!(
             said_read_back(before),
@@ -53182,6 +53232,83 @@ mod tests {
         );
     }
 
+    // KP0L6A's ruling (10688868), 8 December 2026: a room of nine
+    // seats took a build that reads back and said its day to its
+    // home, 9,147 lines over three quarters of an hour, and its
+    // home handed on as fresh, a day late, each it held no longer.
+    // A day is read only by a room that kept no mark, on its first
+    // link under such a build, and all it brings is what a link
+    // held back longer than a link may: what came after the link's
+    // reach goes by its catch-up. So a room that kept no mark reads
+    // back an hour before its link's reach, as long as a link
+    // holds a line back, and no further.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_that_kept_no_mark_reads_back_an_hour_before_its_links_reach_and_no_more() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let within = own_said_ago(&skiff, HALF, 0);
+        let older = own_said_ago(&skiff, 2 * HOUR, 1);
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let read = |_: &[Frame]| !said_read_back(before).is_empty();
+        let mut heard = keeps_until(&mut lines, read).await;
+        // The log says the reading as it is written: a keep more
+        // and what it sent has been heard.
+        heard.extend(through_keeps(&mut lines, 1).await);
+        assert_eq!(
+            (times(&heard, &within), times(&heard, &older)),
+            (1, 0),
+            "one of the hour before the link's reach never went, or an older one did: {heard:?}"
+        );
+        let wanted = "skiff read back 1 of its own sessions' lines from before this link's \
+                      reach, an hour back at most, and sent tern the 1 of them it isn't known \
+                      to hold";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "the log says how far back it read"
+        );
+    }
+
+    // And a room that kept a mark reads on from it as before, a
+    // day back at most: the mark says what its home was sent, so
+    // what was said since is owed however old, and a reading cut
+    // short is read on from its last slice.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_that_kept_a_mark_reads_on_from_it_a_day_back_at_most() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        skiff
+            .mark_told_whole("tern", now() - 26 * HOUR)
+            .expect("a memory store marks");
+        let old = own_said_ago(&skiff, 2 * HOUR, 0);
+        let older = own_said_ago(&skiff, 25 * HOUR, 1);
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let read = |_: &[Frame]| !said_read_back(before).is_empty();
+        let mut heard = keeps_until(&mut lines, read).await;
+        // The log says the reading as it is written: a keep more
+        // and what it sent has been heard.
+        heard.extend(through_keeps(&mut lines, 1).await);
+        assert_eq!(
+            (times(&heard, &old), times(&heard, &older)),
+            (1, 0),
+            "one said since the mark never went, or one over a day old did: {heard:?}"
+        );
+        let wanted = "skiff read back 1 of its own sessions' lines from before this link's \
+                      reach, a day back at most, and sent tern the 1 of them it isn't known to \
+                      hold";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "the log says how far back it read"
+        );
+    }
+
     // Council 000106 (F1, F8, F16 and F20), the same day: a line
     // written is no line arrived, and a reading goes out as a link
     // opens, when a link that flaps is likeliest to drop. A reading
@@ -53194,7 +53321,7 @@ mod tests {
         let room = dir.path().join("room");
         made_by_tern(&room);
         let skiff = skiff_among_rooms();
-        let old = own_said_ago(&skiff, 3 * HOUR, 0);
+        let old = own_said_ago(&skiff, HALF, 0);
         let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
         let went = |heard: &[Frame]| times(heard, &old) > 0;
         let heard = keeps_until(&mut lines, went).await;
@@ -53242,7 +53369,7 @@ mod tests {
         let room = dir.path().join("room");
         made_by_tern(&room);
         let skiff = skiff_among_rooms();
-        let own = own_said_since(&skiff, 3 * HOUR, 450);
+        let own = own_said_since(&skiff, HALF, 450);
         let before = crate::lines::said().len();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
         // The link's opening catches up as each keep after it does,
@@ -53267,7 +53394,7 @@ mod tests {
             "each line of its day went other than once, or not the oldest first"
         );
         let wanted = "skiff read back 450 of its own sessions' lines from before this link's \
-                      reach, a day back at most, and sent tern the 450 of them it isn't known \
+                      reach, an hour back at most, and sent tern the 450 of them it isn't known \
                       to hold";
         assert_eq!(
             said_read_back(before),
@@ -53281,7 +53408,7 @@ mod tests {
     /// machine keeps one: with no word of a link it was heard over.
     fn raw_said(skiff: &Memory, from: &str, n: usize) -> String {
         let later = 1_000 * i64::try_from(n).expect("a small count");
-        let id = recent(3 * HOUR - later, from, n);
+        let id = recent(HALF - later, from, n);
         let body = json!({"id": id, "from": from, "to": ["@WREN09"], "text": "a line"});
         skiff.send_here(&id, body);
         id
@@ -53315,7 +53442,7 @@ mod tests {
             raw_said(&skiff, "QUEST1", 2),
             raw_said(&skiff, "wren09", 3),
             raw_said(&skiff, "G0NE01", 4),
-            own_said_ago(&skiff, 3 * HOUR - 5_000, 5),
+            own_said_ago(&skiff, HALF - 5_000, 5),
         ];
         let before = crate::lines::said().len();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
@@ -53330,7 +53457,7 @@ mod tests {
              sender go, the oldest first, and neither that wren's session said: {heard:?}"
         );
         let wanted = "skiff read back 4 of its own sessions' lines from before this link's \
-                      reach, a day back at most, and sent tern the 4 of them it isn't known to \
+                      reach, an hour back at most, and sent tern the 4 of them it isn't known to \
                       hold; 2 more of that time were said by sessions of other machines, as \
                       the presences held here say, and are left to those machines";
         assert_eq!(
@@ -53373,7 +53500,7 @@ mod tests {
             raw_said(&skiff, "gull01", 2),
             raw_said(&skiff, "lane-8", 3),
             raw_said(&skiff, "QUEST1", 4),
-            own_said_ago(&skiff, 3 * HOUR - 5_000, 5),
+            own_said_ago(&skiff, HALF - 5_000, 5),
         ];
         let before = crate::lines::said().len();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
@@ -53390,7 +53517,7 @@ mod tests {
              a session tern's opening words let go said: {heard:?}"
         );
         let wanted = "skiff read back 3 of its own sessions' lines from before this link's \
-                      reach, a day back at most, and sent tern the 3 of them it isn't known to \
+                      reach, an hour back at most, and sent tern the 3 of them it isn't known to \
                       hold; 3 more of that time were said by sessions of other machines, as \
                       the presences held here say, and are left to those machines";
         assert_eq!(
@@ -53416,7 +53543,7 @@ mod tests {
         let skiff = skiff_among_rooms();
         let nodes = |from: &str, n: usize| {
             let later = 1_000 * i64::try_from(n).expect("a small count");
-            let id = recent(3 * HOUR - later, "MYCELIUM", n);
+            let id = recent(HALF - later, "MYCELIUM", n);
             let body = json!({"id": id, "from": from, "to": ["@WREN09"], "text": "a line"});
             skiff.send_here(&id, body);
             id
@@ -53426,7 +53553,7 @@ mod tests {
             nodes("mycelium@skiff", 1),
             nodes("Mycelium@tern", 2),
             nodes("mycelium@sand_box_1", 3),
-            own_said_ago(&skiff, 3 * HOUR - 4_000, 4),
+            own_said_ago(&skiff, HALF - 4_000, 4),
         ];
         let before = crate::lines::said().len();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
@@ -53438,7 +53565,7 @@ mod tests {
             "a line a node said under its name went as a session's: {heard:?}"
         );
         let wanted = "skiff read back 2 of its own sessions' lines from before this link's \
-                      reach, a day back at most, and sent tern the 2 of them it isn't known to \
+                      reach, an hour back at most, and sent tern the 2 of them it isn't known to \
                       hold";
         assert_eq!(
             said_read_back(before),
@@ -53479,7 +53606,7 @@ mod tests {
                 "a line went other than once with a presence {which}: {heard:?}"
             );
             let wanted = "skiff read back 2 of its own sessions' lines from before this \
-                          link's reach, a day back at most, and sent tern the 2 of them it \
+                          link's reach, an hour back at most, and sent tern the 2 of them it \
                           isn't known to hold; none of that time was left to another machine, \
                           since the presences held here weren't all read";
             assert_eq!(
@@ -53517,7 +53644,7 @@ mod tests {
         let room = dir.path().join("room");
         made_by_tern(&room);
         let skiff = skiff_among_rooms();
-        let own = own_said_since(&skiff, 3 * HOUR, 450);
+        let own = own_said_since(&skiff, HALF, 450);
         let before = crate::lines::said().len();
         let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
 
@@ -53551,7 +53678,7 @@ mod tests {
             "a catch-up that was no keep's sent more of its day, or the first slice never went"
         );
         let begun = "skiff reads back 450 of its own sessions' lines from before this link's reach \
-                     for tern, a day back at most, 200 a keep";
+                     for tern, an hour back at most, 200 a keep";
         let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
             .filter(|line| line.starts_with("skiff reads back "))
             .collect();
@@ -53662,7 +53789,7 @@ mod tests {
         let room = dir.path().join("room");
         made_by_tern(&room);
         let skiff = skiff_among_rooms();
-        let own = own_said_since(&skiff, 3 * HOUR, 850);
+        let own = own_said_since(&skiff, HALF, 850);
         let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
         heard_until(&mut lines, |frame| message_of(frame, &own[199])).await;
 
@@ -53723,7 +53850,7 @@ mod tests {
         let room = dir.path().join("room");
         made_by_tern(&room);
         let skiff = skiff_among_rooms();
-        let old = own_said_ago(&skiff, 3 * HOUR, 0);
+        let old = own_said_ago(&skiff, HALF, 0);
         let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
         let heard = through_keeps(&mut lines, 8).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
@@ -53768,7 +53895,7 @@ mod tests {
             if laid {
                 made_by_tern(&room);
             }
-            let old = own_said_ago(&skiff, 3 * HOUR, 0);
+            let old = own_said_ago(&skiff, HALF, 0);
             let before = crate::lines::said().len();
             let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), far).await;
             let first = through_keeps(&mut lines, 1).await;
