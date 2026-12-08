@@ -88,10 +88,11 @@ pub(super) struct Asks {
 /// claim a proved link let go for its newer one, which was refused
 /// when its ten seconds passed. Where the store can't keep it, or
 /// can't say whether it is kept, the link asks or takes as if none
-/// did. Two things stay as they were. A link heeds an ask only once
-/// its opening is written, so an unproved one that holds the claim
-/// already keeps it from a proved one for as long as that takes. And
-/// one that couldn't read the asks as it took the claim takes the
+/// did. A link heeds an ask from before it writes what opens it
+/// ([`superseded_as`]), having waited no longer than five seconds
+/// for its node first, so one whose far end reads slowly lets its
+/// claim go as one that carries does. One thing stays as it was: a
+/// link that couldn't read the asks as it took the claim takes the
 /// first it reads after for the one that stood, which costs the
 /// proved link that made it one refusal. A claim no proved link asks
 /// for is free to the link that
@@ -206,6 +207,14 @@ pub(super) async fn superseded_as(store: &impl Store, machine: &str, mut asks: A
             return;
         }
     }
+}
+
+/// How a link ends that let its claim on `machine` go to a newer one.
+pub(super) fn took_over(machine: &str) -> io::Error {
+    io::Error::new(
+        io::ErrorKind::ConnectionAborted,
+        format!("a newer link with {machine} took over"),
+    )
 }
 
 /// Whether `read`, a look at a mark, shows an ask newer than `asked`,

@@ -886,13 +886,14 @@ in takes no claim it finds kept so, looking after it read the asks:
 as one link a hand's pin let in hands over to a newer, the claim goes
 to the newer, and an end no such pin let in that waited for it, or
 dialled just then, is refused as above. Where that lock can't be
-taken, or looked for, the link asks or takes as if none kept it. Two
-things stay as they were. A link heeds an ask only once its opening
-is written, so one no such pin let in that carries the name already,
-its far end reading slowly, keeps it from one so let in for as long
-as that opening lasts. And one that couldn't read the asks as it
-took the claim takes the first ask it reads after for the one that
-stood, which costs the link that asked one refusal. A
+taken, or looked for, the link asks or takes as if none kept it. A
+link heeds an ask from before it writes what opens it, so one whose
+far end reads that slowly lets its claim go as one that carries
+does; a link the other machine dialled waits first for this
+machine's node, no longer than five seconds of the ten a newer link
+asks for. One thing stays as it was: a link that couldn't read the
+asks as it took the claim takes the first ask it reads after for the
+one that stood, which costs the link that asked one refusal. A
 claim that no such link asks for is free to whichever link looks
 first: as a link a hand's pin let in ends, one no such pin let in may
 carry the name until one so let in asks after that. A newer link from

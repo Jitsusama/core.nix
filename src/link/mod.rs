@@ -1868,10 +1868,23 @@ async fn run_paced(
     end.stands_apart(false);
     end.say_fared();
 
+    // Raced with the link from its opening on, so one held in a write
+    // that never goes through, as it opens or later, still lets its
+    // claim go to a newer one at once.
+    let (store, other_machine) = (end.store.clone(), end.other.clone());
+    let mut superseded = Box::pin(takeover::superseded_as(
+        &store,
+        &other_machine,
+        asked_before,
+    ));
+    let opened = tokio::select! {
+        opened = end.open(&mut writing) => opened,
+        () = &mut superseded => Err(takeover::took_over(&other_machine)),
+    };
     // A link that fails as it opens leaves as one failing later does,
     // keeping again what it took up of what waited, which it hasn't
     // judged and the store no longer keeps.
-    if let Err(error) = end.open(&mut writing).await {
+    if let Err(error) = opened {
         end.keep_tally(&writing.tally);
         let waited = end.leave_waiting();
         let result = end.leave(Err(error));
@@ -1890,7 +1903,6 @@ async fn run_paced(
     let (mut keeping, mut looking) = paces();
     let mut queued = Waiting::default();
     queued.held.whose = Some(end.other.clone());
-    let (store, other_machine) = (end.store.clone(), end.other.clone());
     let carrying = async {
         loop {
             // At each turn, so what waited out an act is counted as the
@@ -1940,14 +1952,9 @@ async fn run_paced(
             }
         }
     };
-    // Raced whole, so a link held in a write that never goes through
-    // still lets its claim go to a newer one at once.
     let result = tokio::select! {
         result = carrying => result,
-        () = takeover::superseded_as(&store, &other_machine, asked_before) => Err(io::Error::new(
-            io::ErrorKind::ConnectionAborted,
-            format!("a newer link with {other_machine} took over"),
-        )),
+        () = &mut superseded => Err(takeover::took_over(&other_machine)),
         // Admitted no longer, as a machine held off since is, it leaves
         // as any link that ends does, so its machine reads out of reach.
         // Its look is kept apart, so the link's run is no larger for it.
@@ -27325,6 +27332,47 @@ mod tests {
                 [one] if one.session == "walgit" && one.unreachable_since.is_none()
             )
         })
+        .await;
+    }
+
+    /// Council 000042 (F13, F21), 8 December 2026: a link looked at no
+    /// ask until its opening was written, so a far end that read
+    /// slowly kept its machine's claim from a newer link, which was
+    /// refused when its ten seconds passed.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_still_writing_its_opening_lets_its_claim_go_to_a_newer_one() {
+        let skiff = Memory::default();
+        // The far end says it is kestrel, takes skiff's hello and
+        // reads no more, over a pipe too small for skiff's opening.
+        let (near, far) = tokio::io::duplex(8);
+        let first = end(&skiff, "skiff", near);
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut far_lines = BufReader::new(far_reading).lines();
+        let hello = [Frame::Hello(member("kestrel").hello())];
+        let ((), heard) = tokio::join!(says(&mut far_writing, &hello), far_lines.next_line());
+        assert!(
+            matches!(heard, Ok(Some(_))),
+            "skiff's end says its hello: {heard:?}"
+        );
+
+        let kestrel = Memory::default();
+        kestrel.start_here("walgit", json!({"session": "walgit"}), true);
+        let _second = linked(&skiff, &kestrel, 1 << 16);
+        // Well inside the ten seconds the newer link asks for.
+        let ended = tokio::time::timeout(Duration::from_secs(5), first)
+            .await
+            .expect("the link in its opening ends before the newer one is refused")
+            .expect("its task runs to its end");
+        assert!(
+            ended.as_ref().is_err_and(|why| why
+                .to_string()
+                .contains("a newer link with kestrel took over")),
+            "it ends as one a newer link took over from: {ended:?}"
+        );
+        until(
+            &skiff,
+            |store| matches!(store.presences().as_slice(), [one] if one.session == "walgit"),
+        )
         .await;
     }
 
