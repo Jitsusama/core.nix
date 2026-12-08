@@ -166,6 +166,31 @@ def test_a_driver_loaded_from_another_build_is_warned_of(
 
 
 @pytest.mark.usefixtures("camera")
+def test_a_check_restarted_as_it_runs_is_not_said_failed(machine: BaseMachine) -> None:
+    """A run a restart stops, as a switch and a camera's start both ask, isn't a failure.
+
+    A run held three seconds stands in for the check, so the restart lands while it goes; the
+    run after it passes either way, so the journal says whether the first was a failure.
+    """
+    held = f"/run/systemd/system/{CHECK}.d/held.conf"
+    stand_in = "'[Service]\\nExecStart=\\nExecStart=%s 3\\n' $(command -v sleep)"
+    machine.succeed(f"mkdir -p $(dirname {held}) && printf {stand_in} > {held}")
+    # Only what follows the check's last line counts: a second can hold the last test's run.
+    last = machine.succeed(f"journalctl -u {CHECK} -n 1 -q --show-cursor").rpartition("cursor: ")
+    try:
+        machine.succeed("systemctl daemon-reload", f"systemctl restart --no-block {CHECK}")
+        machine.wait_until_succeeds(f"systemctl is-active {CHECK} | grep -qx activating", WITHIN)
+        machine.succeed(f"systemctl restart {CHECK}", "journalctl --sync")
+        after = shlex.quote(last[2].strip())
+        said = machine.succeed(f"journalctl -u {CHECK} --after-cursor={after} -o cat")
+        first = said.split("Starting")[1]
+        assert "Finished" not in first, f"the restart didn't land as the first run went: {said}"
+        assert "Failed with result" not in said, f"a check a restart stopped failed: {said}"
+    finally:
+        machine.succeed(f"rm {held}", "systemctl daemon-reload", f"systemctl restart {CHECK}")
+
+
+@pytest.mark.usefixtures("camera")
 def test_a_camera_restarted_by_systemd_has_its_driver_checked_again(machine: BaseMachine) -> None:
     """The driver check runs again when systemd itself starts a dead camera's service again.
 
