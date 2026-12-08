@@ -39384,4 +39384,26 @@ mod tests {
             );
         }
     }
+
+    // G2E0EI's a3674d10 (8 December 2026): the marks kept between two
+    // machines of a quest are those of a carry coming FROM the other,
+    // which a person's taking back ends on purpose; a carry out that
+    // takes its own gift back has no word on them, and taking them
+    // would refuse that carry's arrivals.
+    #[test]
+    fn a_carrys_taking_back_of_its_gift_leaves_what_a_carry_from_there_marked() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        assert!(carry_gives(places, "wren"), "the carry's own gift");
+        places.take_for_a_carry("wren", QUEST).expect("marked");
+        assert!(
+            carry_takes_back(places, "wren") && !places.given("wren", QUEST),
+            "the carry takes its gift back"
+        );
+        assert!(
+            places.takes_carry("wren", QUEST).expect("looked for"),
+            "and the handover stays taken from wren for the carry that comes from it"
+        );
+    }
 }
