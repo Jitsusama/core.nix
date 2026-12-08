@@ -24,7 +24,7 @@ import "../Fuzzy.js" as Fuzzy
 import "../When.js" as When
 import "Order.js" as Order
 import "RealmMachines.js" as Listed
-import "Said.js" as Said
+import "RowsTold.js" as RowsTold
 
 Provider {
     id: provider
@@ -142,27 +142,44 @@ Provider {
     function rowsNow() {
         return provider.wanted ? all : laidOut();
     }
-    // Each row's line is kept while it's the very row, all but what it is, which reads its
-    // session's window as it's asked: the rest is fixed as a row is made. Laid out again at
-    // each waking, the rows are a new list of mostly the same rows, and working out each of
-    // 849 lines again to find little moved (changedTo) was most of what a waking cost on a
-    // cloud machine, where Quests held 10 to 24 ms of each of Joel's openings' waking
-    // (2026-12-08). Only a row made of its record now has its line kept: any other, as those
-    // a held step shows, may be written over where it stands. The lines of rows that went are
-    // let go once there are `saidSlack` more than rows, which a case sets lower.
-    readonly property var saidKept: ({ lines: Said.none() })
-    property int saidSlack: 64
-    function ownSaid(row) {
-        const kept = Said.held(saidKept.lines, row);
-        if (kept !== null)
-            return Said.own(row, kept);
-        tally.said += 1;
-        return ready.madeNow(row) ? Said.own(row, Said.keep(saidKept.lines, row, Said.rest(row)))
-            : Said.own(row);
+    // Its rows told to the launcher as they change. Laid out again at each waking, they're a
+    // new list of mostly the same rows, and saying every one as text to find what moved
+    // (changedTo) was 4 of the 5 ms a waking of 849 quests cost on a cloud machine, where
+    // Quests held 10 to 24 ms of each of Joel's openings' waking (2026-12-08). So each row's
+    // line is kept while it's the very row, all but what it is, which reads its session's
+    // window and is read at each telling: the rest is fixed as a row is made (RowsTold.js).
+    // With a step held below one, or one held at the last telling, they're said whole as
+    // every place's are, from what was told last, since what a held row holds is asked each
+    // time. `saidKept.worked` counts the lines worked out, for the check.
+    readonly property var saidKept: ({ told: null, worked: 0 })
+    onAllChanged: tellRows(all)
+    function tellRows(rows) {
+        const before = saidKept.told;
+        if (lastHeld !== "" || heldKeys().length > 0) {
+            saidWhole(before);
+            saidKept.told = null;
+            changedTo(rows);
+            return;
+        }
+        const now = RowsTold.told(before ?? RowsTold.none(), rows);
+        saidKept.told = now;
+        saidKept.worked += now.worked;
+        if (before === null ? RowsTold.whole(now) === lastSaid : !now.changed)
+            return;
+        changedWhy = "its own rows";
+        changed();
+        changedWhy = "";
     }
-    onAllChanged: {
-        changedTo(all);
-        saidKept.lines = Said.pruned(saidKept.lines, all, saidSlack);
+
+    // What changedTo keeps of the last saying, brought up to what was told since: it compares
+    // a step's rows with these.
+    function saidWhole(told) {
+        if (told === null)
+            return;
+        lastSaid = RowsTold.whole(told);
+        lastOwn = lastSaid;
+        lastHeldRow = "";
+        lastOwnBy = RowsTold.byKey(told);
     }
 
     // A quest's title by its id, for a place naming the quest a session

@@ -352,14 +352,14 @@
     "launcher/HeldWindows.js"
     "launcher/Member.js"
     "launcher/Numbers.js"
-    "launcher/Said.js"
+    "launcher/RowsTold.js"
   ];
   "launcher/Quests.qml" = [
     "Fuzzy.js"
     "When.js"
     "launcher/Order.js"
     "launcher/RealmMachines.js"
-    "launcher/Said.js"
+    "launcher/RowsTold.js"
   ];
   "launcher/Queue.qml" = [
     "Fuzzy.js"
