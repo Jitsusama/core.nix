@@ -1877,8 +1877,10 @@ mod tests {
             machine("kestrel", 16, 64, 40, 4.6, 20),
             machine("tern", 16, 64, 30, 20.0, 20),
         ];
+        // Osprey is first by its name alone: skiff's session has the
+        // earlier address, and the older test has the heavier first.
         let sessions = [
-            waiting("C", "osprey", "22:50"),
+            waiting("T", "osprey", "22:50"),
             waiting("S", "skiff", "22:50"),
         ];
         for first in 0..realm.len() {
@@ -1888,7 +1890,7 @@ mod tests {
             assert_eq!(
                 ["osprey", "skiff"].map(|name| would_move(&reading, name)),
                 [
-                    json!({"session": "C", "to": "kestrel"}),
+                    json!({"session": "T", "to": "kestrel"}),
                     json!({"session": "S", "to": "tern"}),
                 ],
                 "read with {} first",
@@ -1920,6 +1922,22 @@ mod tests {
                 json!({"session": "S", "to": "kestrel"}),
             ],
             "the lightest goes to the one session that would move"
+        );
+        // Our council on that (8 December 2026): it named the lightest
+        // only where it stood before every machine that names a
+        // session, and the next in turn after one.
+        let sessions = [
+            waiting("C", "osprey", "22:50"),
+            session("B", "skiff", "busy"),
+        ];
+        let reading = read(&realm, &sessions, now());
+        assert_eq!(
+            ["osprey", "skiff"].map(|name| would_move(&reading, name)),
+            [
+                json!({"session": "C", "to": "kestrel"}),
+                json!({"to": "kestrel"}),
+            ],
+            "and names the lightest wherever its name stands"
         );
     }
 
