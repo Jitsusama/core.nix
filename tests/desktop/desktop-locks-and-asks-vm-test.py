@@ -645,6 +645,7 @@ def a_watcher_killed_as_it_stops(desktop: Desktop) -> Iterator[Callable[[str], N
     """
     machine = desktop.machine
 
+    # What is stopped is the rest of systemctl's stop line: the units, after any option.
     def dies_as_these_stop(stopped: str) -> None:
         desktop.as_account(f"rm -f {HERE}")
         desktop.as_account("systemctl --user start swayidle-away")
@@ -728,8 +729,6 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
             state_is("mark-goes-with-the-session", "inactive"),
             # A watcher killed as it was stopped ends as failed, and none starts after it.
             state_is("swayidle-away", "failed|inactive"),
-            # No stop is left either: such a one refuses the start that brings the session back.
-            "! systemctl --user list-jobs --no-legend | grep -q ' stop '",
         ]
     )
     # Each by itself: systemctl's is-active holds where any one of the units it is given is.
@@ -742,25 +741,27 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
     units = "swayidle-away mark-goes-with-the-session graphical-session.target"
     try:
         with a_watcher_killed_as_it_stops(desktop) as dies_as_these_stop:
-            # Stopped by a job nothing replaces, as niri's session script ends a session. A
-            # start that needs the session up cancels a plain stop, and the portal's unit
-            # needs it: run alone, this test stops a session seconds old, where a program
-            # still starting asks for the portal, and about every other run the stop was
-            # cancelled, which left the session up and the mark's unit running.
+            # Stopped by jobs nothing replaces, the mode niri's session script ends a session
+            # in: it starts niri-shutdown.target so, which conflicts with this target. A start
+            # that needs the session up cancels a plain stop, and the portal's unit needs it:
+            # run alone, this test stops a session seconds old, where a program still starting
+            # asks for the portal, and about every other run the stop was cancelled, which
+            # left the session up and the mark's unit running.
             dies_as_these_stop("--job-mode=replace-irreversibly graphical-session.target")
             try:
                 machine.wait_until_succeeds(desktop.in_session(down), timeout=timedelta(seconds=30))
             except Exception:
                 # Which of the three stayed up is the whole of why, and the wait can't say.
-                # Where all three read down, a stop is left: systemctl's list-jobs names it.
                 print(desktop.diagnosis(f"systemctl --user show -p Id,ActiveState,Result {units}"))
                 raise
             desktop.as_account(f"test ! -e {HERE}")
     finally:
-        desktop.as_account("systemctl --user start compositor")
-        desktop.as_account("systemctl --user start quickshell")
+        # A stop nothing replaces refuses a start that meets it still queued, as the compositor's
+        # own may be for a moment after its target's, since it stops after the target. So the
+        # starts are asked until they take, however this was left.
+        starts = "systemctl --user start compositor && systemctl --user start quickshell"
         machine.wait_until_succeeds(
-            desktop.in_session("qs ipc show | grep -q launcher"), timeout=STARTING
+            desktop.in_session(f"{starts} && qs ipc show | grep -q launcher"), timeout=STARTING
         )
         # The session is back, not the shell alone, which is started by hand above.
         desktop.as_account(back)
