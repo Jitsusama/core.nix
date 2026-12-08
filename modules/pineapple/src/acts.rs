@@ -180,7 +180,7 @@ fn widen(stops: &Path, id: &str, now: u64) -> io::Result<()> {
         fields.insert("reaches".to_owned(), json!(["everything"]));
         fields.insert("widened".to_owned(), json!({"at": now, "by": BY}));
     }
-    crate::placed::place(&stop.file, &record)
+    crate::placed::place(&stop.file, &record, crate::placed::Over::Record)
 }
 
 #[cfg(test)]

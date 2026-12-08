@@ -243,7 +243,7 @@ pub fn resume_only(
         if let Some(fields) = record.as_object_mut() {
             fields.insert("resumed".to_owned(), json!({ "at": at, "by": by }));
         }
-        crate::placed::place(&stop.file, &record)?;
+        crate::placed::place(&stop.file, &record, crate::placed::Over::Record)?;
         resumed.push(stop.id);
     }
     Ok(resumed)

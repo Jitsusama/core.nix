@@ -286,7 +286,12 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 /// one half written and a power loss leaves none empty. A record
 /// already there that reads is left as it stands, since a stop said
 /// again is the same stop; what is there and isn't a record stands for
-/// no stop, so the stop said is kept over it.
+/// no stop, so the stop said is kept over it. A stop that may not
+/// outlast a power loss holds where none would hold nothing, so one
+/// that only couldn't be synced is kept all the same, which is said on
+/// the error output. Where this makes the folder, for the first record
+/// a machine keeps, nothing here syncs the folder's own name into the
+/// one above it.
 ///
 /// # Errors
 ///
@@ -298,7 +303,7 @@ pub fn keep(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> 
     if crate::placed::whole(&path)? {
         return Ok(false);
     }
-    crate::placed::place(&path, record)?;
+    crate::placed::place(&path, record, crate::placed::Over::Nothing)?;
     Ok(true)
 }
 
