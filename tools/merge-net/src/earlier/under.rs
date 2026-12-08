@@ -142,12 +142,23 @@ pub(super) fn crossed(repo: &Path, main: &str, commit: &str) -> Result<bool, Str
     if met < 2 {
         return Ok(false);
     }
-    let lands = match lands(repo, main, commit).and_then(|tree| pinning(repo, main, &tree)) {
-        Ok(pins) => match pins.first() {
-            Some(pin) => format!("what it lands pins or judges by {pin:?}"),
-            None => return Ok(true),
+    let lands = match lands(repo, main, commit) {
+        Ok(tree) => match pinning(repo, main, &tree) {
+            Ok(pins) => match pins.first() {
+                Some(pin) => format!("what it lands pins or judges by {pin:?}"),
+                None => return Ok(true),
+            },
+            Err(why) => format!("what it lands can't be read ({why})"),
         },
-        Err(why) => format!("what it lands can't be read ({why})"),
+        Err(Unlanded::Clash) => {
+            "what it lands can't be read (it merges into main with a clash)".to_owned()
+        }
+        Err(Unlanded::Unsaid(why)) => {
+            return Err(format!(
+                "{at} meets main at {met} commits, and what it lands couldn't be read \
+                 ({why}), so whether a round read it can't be told: ask ready again"
+            ));
+        }
     };
     Err(format!(
         "{at} meets main at {met} commits, and {lands}, which a round reads from one of them \
@@ -157,27 +168,83 @@ pub(super) fn crossed(repo: &Path, main: &str, commit: &str) -> Result<bool, Str
     ))
 }
 
+/// Why merging a head into main made no tree to read.
+enum Unlanded {
+    /// The two clash: git writes a tree with its marks in, which no
+    /// file would land as.
+    Clash,
+    /// Git didn't say, and why: nothing of the head, so it is asked
+    /// again.
+    Unsaid(String),
+}
+
 /// The tree merging `commit` into `main` makes, in the repo at `repo`,
-/// or why there is none: a clash, which writes a tree with its marks
-/// in that no file would land as, or a git that failed. Asked here
-/// and not of the merge the rest of `ready` weighs by, so what judges
-/// a pin stays in the files a head can't change unread.
-fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, String> {
+/// or why there is none. Asked here and not of the merge the rest of
+/// `ready` weighs by, so what judges a pin stays in the files a head
+/// can't change unread.
+///
+/// The merge is the plain one GitHub makes, whatever the tree or its
+/// asker says of how a file merges: git reads its attributes from a
+/// tree with no file in it, and the asker's own default and own list
+/// of them aren't heeded. A lock's file marked to keep "ours" by the
+/// head's own `.gitattributes`, on a machine whose config names such
+/// a driver, merged here as main's, and the pin the head lands read
+/// as none. What a repository's own `info/attributes` says is still
+/// heeded, which no head can write.
+fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, Unlanded> {
+    let unsaid = |why: String| Unlanded::Unsaid(why);
+    let empty = git_at(repo, &["hash-object", "-t", "tree", "/dev/null"]).map_err(unsaid)?;
     let merged = crate::gits::git()
+        .args(["-c", "merge.default=text", "-c", "core.attributesFile="])
         .arg("-C")
         .arg(repo)
+        .arg(format!("--attr-source={empty}"))
         .args(["merge-tree", "--write-tree", main, commit])
         .output()
-        .map_err(|error| format!("git didn't run: {error}"))?;
+        .map_err(|error| unsaid(format!("git didn't run: {error}")))?;
     let said = String::from_utf8_lossy(&merged.stdout);
     match (merged.status.code(), said.lines().next()) {
         (Some(0), Some(tree)) if !tree.is_empty() => Ok(tree.to_owned()),
-        (Some(1), _) => Err("it merges into main with a clash".to_owned()),
-        _ => Err(format!(
-            "git couldn't merge it into main: {}",
-            String::from_utf8_lossy(&merged.stderr).trim()
-        )),
+        (Some(1), _) => Err(Unlanded::Clash),
+        _ => {
+            let why = String::from_utf8_lossy(&merged.stderr);
+            Err(unsaid(match why.trim() {
+                "" => format!("git merge-tree ended as {} and said nothing", merged.status),
+                why => format!("git merge-tree failed: {why}"),
+            }))
+        }
     }
+}
+
+/// Whether a round of `commit` that read it from `read_from`, a commit
+/// of `main`'s, in the repo at `repo`, was shown what the head pins:
+/// each file its change pins or judges by, from the one commit it
+/// meets main at, is on main there as it was at the commit read from.
+/// From an older commit of main's, a pin main has since moved and the
+/// head put back reads as no change, and merging it undoes main's move
+/// unread: so such a round doesn't count as one that read the whole
+/// change, and the head is taken as any no round read. What this
+/// gives its writer: a head sent to take main in for a pin it kept
+/// over main's can't then merge as read by a round that never saw it.
+pub(super) fn shown_from(repo: &Path, main: &str, commit: &str, read_from: &str) -> bool {
+    let Ok(from) = base(repo, main, commit) else {
+        return false;
+    };
+    if from == read_from {
+        return true;
+    }
+    let Ok(pins) = pinning(repo, &from, commit) else {
+        return false;
+    };
+    let between = [
+        "diff",
+        "--no-renames",
+        "--name-only",
+        "-z",
+        read_from,
+        &from,
+    ];
+    names(repo, &between).is_ok_and(|moved| !pins.iter().any(|pin| moved.contains(pin)))
 }
 
 /// Whether every file `head`'s change pins or judges by, `pins`, as

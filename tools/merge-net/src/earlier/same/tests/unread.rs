@@ -48,6 +48,15 @@ fn an_unread_head_moving_pins_not_ours_waits() {
             .is_err_and(|why| why.contains("ask ready again")),
         "a lock whose change git couldn't read went on: {unreadable:?}"
     );
+    // Asked straight, as it is of a head that meets main at one commit
+    // and whose change git then can't read.
+    let unvouched = unvouched(&repo, (&head, "no-such-main", &[]), "unread");
+    assert!(
+        matches!(&unvouched, Unread::Held(why) if why.starts_with("unread; ")
+            && why.contains("'s change couldn't be read (")
+            && why.ends_with("ask ready again once it's collected")),
+        "a head whose change git couldn't read was vouched for: {unvouched:?}"
+    );
     fs::remove_dir_all(&repo).unwrap();
     let (repo, head) = pins::tests::pinned_to_b("taken-lock-beside", Some("module.nix"));
     let vouching = pins::tests::Fake::vouching();

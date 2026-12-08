@@ -390,6 +390,8 @@ kept over main's shows as no change at all. Where what it lands pins
 outside code, or changes a file that judges this, it is told to take main
 in, whether or not a round read it: a merge of main leaves it meeting main
 at that commit alone, where it waits for a round as any head that pins.
+The merge is the plain one, whatever the tree's attributes or the asker's
+config say of how a file merges, since that is the merge that lands.
 One that lands nothing of the kind goes on as any head, though its change
 read from one of them holds a pin main already has.
 
@@ -397,8 +399,9 @@ It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only
-when the range starts on main, or its diff is the head's whole change
-against main, as from a stacked parent since squashed into main, so one
+when the range starts on main, at a commit that held each file the head
+pins or judges by as main did where the head left it, or its diff is the
+head's whole change against main, as from a stacked parent since squashed into main, so one
 over the newest commit alone doesn't. A stack round's witness counts too
 when its diff from the witness below it in that round is the head's
 change against main, as for an upper change rebased once the lower

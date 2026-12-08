@@ -130,6 +130,9 @@ fn a_head_that_meets_main_at_two_commits_and_lands_a_pin_takes_main_in() {
     let again = git_in(&repo, &["rev-parse", "HEAD"]);
     let met = under::crossed(&repo, "main", &again);
     let waits = taken(&repo, (&again, "main", &["pin.nix"]), &unmerged());
+    // A round from the lower change's commit, now one of main's, saw
+    // no more of the pin than it did before.
+    let ranged = taken_past(&repo, &again, &[round(&again, Some(&lower))], &[], false);
     fs::remove_dir_all(&repo).unwrap();
     assert_eq!(
         from_lower, "",
@@ -143,6 +146,13 @@ fn a_head_that_meets_main_at_two_commits_and_lands_a_pin_takes_main_in() {
         );
     }
     assert_eq!(met, Ok(false), "a head that took main in met it at two");
+    assert!(
+        ranged
+            .as_ref()
+            .is_err_and(|why| why.contains("ask ready again")),
+        "a head that took main in merged as read by a round from the lower change's \
+         commit, which never showed the pin it put back: {ranged:?}"
+    );
     assert!(
         waits
             .as_ref()
@@ -192,6 +202,61 @@ fn a_head_that_meets_main_at_two_commits_and_lands_a_lock_or_a_judge_takes_main_
         }),
         "a head git can't say meets main was taken as one that meets it once: {unmet:?}"
     );
+}
+
+// The head marks the pin's file to merge by a driver that keeps main's
+// side, which this machine's config names, and main has moved another
+// line of the file. GitHub merges it plainly, the head's pin with it.
+#[test]
+fn a_head_that_names_a_merge_driver_for_its_pin_is_judged_by_the_plain_merge() {
+    let repo = scratch("crossed-driver");
+    let pin = |url: &str, last: &str| {
+        format!("{{ url = \"https://{url}\"; }}\n2\n3\n4\n5\n6\n7\n8\n# {last}\n")
+    };
+    fs::write(repo.join("pin.nix"), pin("old", "a")).unwrap();
+    committed(&repo, "base");
+    git_in(&repo, &["checkout", "-q", "-b", "pin"]);
+    fs::write(repo.join("lower.txt"), "ours\n").unwrap();
+    let lower = committed(&repo, "the lower");
+    main_moves(&repo, "other.txt", "main's\n");
+    takes_main_in(&repo);
+    fs::write(repo.join("pin.nix"), pin("mine", "a")).unwrap();
+    fs::write(repo.join(".gitattributes"), "pin.nix merge=ours\n").unwrap();
+    let head = committed(&repo, "the pin moved");
+    lands(&repo, &lower);
+    main_moves(&repo, "pin.nix", &pin("old", "b"));
+    git_in(&repo, &["config", "merge.ours.driver", "true"]);
+    let driven = git_in(&repo, &["merge-tree", "--write-tree", "main", &head]);
+    let kept = git_in(&repo, &["show", &format!("{driven}:pin.nix")]);
+    let by_name = taken(&repo, (&head, "main", &["pin.nix"]), &unmerged());
+    // The same driver as the asker's default for every file.
+    fs::remove_file(repo.join(".gitattributes")).unwrap();
+    git_in(&repo, &["config", "merge.default", "ours"]);
+    let by_default = taken(&repo, (&head, "main", &["pin.nix"]), &unmerged());
+    // And by the asker's own list of attributes, kept outside the tree.
+    git_in(&repo, &["config", "--unset", "merge.default"]);
+    let listed = repo.join(".git").join("listed");
+    fs::write(&listed, "pin.nix merge=ours\n").unwrap();
+    git_in(
+        &repo,
+        &["config", "core.attributesFile", listed.to_str().unwrap()],
+    );
+    let by_list = taken(&repo, (&head, "main", &["pin.nix"]), &unmerged());
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        kept.starts_with("{ url = \"https://old\"; }"),
+        "the driver doesn't keep main's pin here, so the case shows nothing: {kept}"
+    );
+    for (taken, how) in [
+        (by_name, "the head's attributes"),
+        (by_default, "the default"),
+        (by_list, "the asker's list"),
+    ] {
+        assert!(
+            sent_to_take_main_in(&taken, "what it lands pins or judges by \"pin.nix\", "),
+            "a head whose pin a merge driver named by {how} hides went on: {taken:?}"
+        );
+    }
 }
 
 // A head stacked on a change that pins, which landed after the head

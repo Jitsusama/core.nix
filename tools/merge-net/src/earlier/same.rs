@@ -431,7 +431,9 @@ pub(super) fn in_full<'a>(
 }
 
 /// Whether a range round of a commit, from a base, read that commit's
-/// whole change, in the repo at `repo`: from a base on `main`, or from one
+/// whole change, in the repo at `repo`: from a base on `main` that held
+/// what the commit pins or judges by as main did where the commit left
+/// it ([`under::shown_from`]), or from one
 /// whose diff to the commit is, by `id`, the very patch from the commit's
 /// base on main. A base off main, as a stacked change's parent left behind
 /// once the parent merged, still shows a reviewer the diff that merges; a
@@ -447,9 +449,6 @@ pub(super) fn whole_at<'a>(
     let mut changes: HashMap<String, Option<String>> = HashMap::new();
     let mut known = HashMap::new();
     move |commit: &str, base: &str| {
-        if on_main(base) {
-            return true;
-        }
         // One git would read as an option is no base, nor no commit.
         if [commit, base]
             .iter()
@@ -460,6 +459,9 @@ pub(super) fn whole_at<'a>(
         *known
             .entry((commit.to_owned(), base.to_owned()))
             .or_insert_with(|| {
+                if on_main(base) {
+                    return under::shown_from(repo, main, commit, base);
+                }
                 let change = changes.entry(commit.to_owned()).or_insert_with(|| {
                     let from = git_at(repo, &["merge-base", main, commit]).ok()?;
                     id(repo, &from, commit)
