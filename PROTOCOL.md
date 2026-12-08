@@ -17892,7 +17892,15 @@ is gone is asked a question no turn starts for, and stands in the
 way of the desk's next. A marker naming any other file, or a
 holder's or a host's whose holder or host is gone, is none: its
 cell is passed over, nothing is said to it or of it, and the
-desk's next stands in. Of a
+desk's next stands in. One thing is said of a host's: where a
+cell is passed over as one whose host is gone, and on that pass
+the hosts' folder couldn't be listed or the record named for a
+process that runs couldn't be taken, the host may run all the
+same, and the log says `a desk cell a host parked was passed over
+as one whose host is gone, and of the hosts' records in FOLDER,
+WHY`, once while that stays so and again once it was otherwise
+between. The folder is listed once a pass, and only where a
+marker is a host's. Of a
 desk's several the one whose presence was written last is taken,
 then the least by its session's id, and no other is fed. The wake is
 written by the marker of the session taken, so of the sessions

@@ -1210,9 +1210,21 @@ fn host_record(hosts: &Path, pid: i32, ticks: u64) -> Result<Value, String> {
 /// asked reads it as gone.
 const HOSTS_MOST: usize = 1 << 16;
 
-/// Whether a pi host keyed `key` runs now, after the harness's own
-/// rule for one (its `hostRunning`): some record in `hosts` named
-/// `<pid>-<ticks>.json` says that key and that process and start
+/// The pi hosts that run now: the keys of those found, and why a
+/// record of one that may run couldn't be read, where one couldn't.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(super) struct Hosts {
+    /// The key of each host that runs.
+    pub(super) keys: std::collections::BTreeSet<String>,
+    /// Why the folder couldn't be listed, or the record named for a
+    /// process that runs couldn't be taken, the last such found: a
+    /// host whose key isn't among `keys` may run all the same.
+    pub(super) unread: Option<String>,
+}
+
+/// The pi hosts that run now, after the harness's own rule for one
+/// (its `hostRunning`): a host keyed as a record in `hosts` named
+/// `<pid>-<ticks>.json` says, where it says that process and start
 /// as its owner's, read as [`host_record`] reads one, and process
 /// `pid` among `processes` is the one started `ticks` after boot.
 /// The harness takes a record under any name and holds it to this
@@ -1221,32 +1233,43 @@ const HOSTS_MOST: usize = 1 << 16;
 /// now has its id and start.
 /// The kernel is asked before a record is opened, so each record a
 /// host left behind costs a look at its name and one process's
-/// start. Which sessions a record lists isn't read, since a host
-/// may list none of those it holds parked. None where the
-/// machine's processes can't be read, as on a Mac, whose hosts
-/// name their records otherwise.
-pub(super) fn host_runs(hosts: &Path, processes: &Processes, key: &str) -> Option<bool> {
+/// start, and the folder is listed once for every key asked of.
+/// Which sessions a record lists isn't read, since a host may list
+/// none of those it holds parked. None where the machine's
+/// processes can't be read, as on a Mac, whose hosts name their
+/// records otherwise.
+pub(super) fn hosts_running(hosts: &Path, processes: &Processes) -> Option<Hosts> {
     let Processes::Folder(procs) = processes.kernel() else {
         return None;
     };
-    let Ok(names) = fs::read_dir(hosts) else {
-        return Some(false);
+    let mut found = Hosts::default();
+    let Ok(listed) = fs::read_dir(hosts) else {
+        found.unread = Some("the folder can't be listed".to_owned());
+        return Some(found);
     };
-    let runs = |name: &std::ffi::OsStr| {
-        let (pid, ticks) = name.to_str()?.strip_suffix(".json")?.split_once('-')?;
-        let (pid, ticks) = (pid.parse::<i32>().ok()?, ticks.parse::<u64>().ok()?);
+    for entry in listed.take(HOSTS_MOST).filter_map(Result::ok) {
+        let name = entry.file_name();
+        let named = (name.to_str())
+            .and_then(|name| name.strip_suffix(".json")?.split_once('-'))
+            .and_then(|(pid, ticks)| Some((pid.parse::<i32>().ok()?, ticks.parse::<u64>().ok()?)));
+        let Some((pid, ticks)) = named else { continue };
         if started(procs, pid) != Some(ticks) {
-            return None;
+            continue;
         }
-        let record = host_record(hosts, pid, ticks).ok()?;
+        let record = match host_record(hosts, pid, ticks) {
+            Ok(record) => record,
+            Err(why) => {
+                found.unread = Some(format!("{pid}-{ticks}.json: {why}"));
+                continue;
+            }
+        };
         let owner = |field: &str| record.pointer(field).and_then(Value::as_u64);
-        (record.get("key").and_then(Value::as_str) == Some(key)
-            && owner("/owner/pid") == u64::try_from(pid).ok()
-            && owner("/owner/startTicks") == Some(ticks))
-        .then_some(())
-    };
-    let found = (names.take(HOSTS_MOST).filter_map(Result::ok))
-        .any(|entry| runs(&entry.file_name()).is_some());
+        let its_own = owner("/owner/pid").is_some_and(|said| i32::try_from(said) == Ok(pid))
+            && owner("/owner/startTicks") == Some(ticks);
+        if let (true, Some(key)) = (its_own, record.get("key").and_then(Value::as_str)) {
+            found.keys.insert(key.to_owned());
+        }
+    }
     Some(found)
 }
 

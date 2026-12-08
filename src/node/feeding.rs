@@ -15,14 +15,19 @@
 //! a wake file a holder that still runs reads, or one of the shape
 //! a host of the harness's own keeps for its session where a host
 //! of that key still runs, is fed the same and then woken by that
-//! mark, as a sender here wakes a parked peer it questions. Nothing else is started or woken for a desk,
-//! and while
+//! mark, as a sender here wakes a parked peer it questions. Nothing
+//! else is started or woken for a desk, and while
 //! any running cell's quest is still unread no desk is fed, since what
 //! that quest claims isn't known; the wait ends once the quest was
 //! read for, whatever was found. What the node fed its desks it keeps
 //! in the receptors' folder as each pass ends, and takes up as it
 //! first reads a source, so a node started again feeds a desk only
 //! what the one before it hadn't.
+//!
+//! Long because a pass is one walk over a say: what a claimant, a
+//! desk's running cell and a desk's parked cell are each fed is
+//! decided from the same reading, and the words beside each rule say
+//! what it leaves out.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -162,18 +167,57 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let (folder, booted, held) = (self.parked.clone(), self.boot.began, self.held.clone());
         let (hosts, processes) = (self.hosts.clone(), self.processes.clone());
         let sat: BTreeSet<String> = at_a_desk.iter().map(|(_, id)| id.clone()).collect();
-        let marked = tokio::task::spawn_blocking(move || {
-            let runs = |key: &str| asker::host_runs(&hosts, &processes, key);
+        let (marked, asked, unread) = tokio::task::spawn_blocking(move || {
             let mut marked = crate::wake::parked(&folder, booted);
-            marked.retain(|park| sat.contains(&park.session) && may_be_woken(park, &held, runs));
-            marked
+            marked.retain(|park| sat.contains(&park.session));
+            // The hosts are asked of once a pass, and only for a
+            // host's mark.
+            let a_hosts_mark = marked.iter().any(|park| hosts_key(park, &held).is_some());
+            let running =
+                (a_hosts_mark.then(|| asker::hosts_running(&hosts, &processes))).flatten();
+            let runs = |key: &str| running.as_ref().map(|running| running.keys.contains(key));
+            let passed = (marked.iter().filter_map(|park| hosts_key(park, &held)))
+                .any(|key| runs(key) == Some(false));
+            marked.retain(|park| may_be_woken(park, &held, runs));
+            let asked = running.is_some();
+            let unread = running.and_then(|running| running.unread.filter(|_| passed));
+            (marked, asked, unread)
         })
         .await
         .unwrap_or_default();
+        if asked {
+            self.tells_of_hosts(unread);
+        }
         (at_a_desk.iter())
             .filter_map(|(_, session)| marked.iter().find(|park| park.session == *session))
             .cloned()
             .collect()
+    }
+
+    /// Tells the log that a desk's cell a host parked was passed
+    /// over on a pass where the hosts' records couldn't all be read,
+    /// and why: the cell's host may run all the same, and nothing
+    /// else would show that it goes unwoken. `unread` is what a pass
+    /// that asked of the hosts found unread behind a cell it passed
+    /// over, and a pass that didn't ask tells nothing. It is said
+    /// once while it stays so, and again once it was otherwise
+    /// between.
+    fn tells_of_hosts(&self, unread: Option<String>) {
+        let mut told = self
+            .hosts_unread
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if *told == unread {
+            return;
+        }
+        if let Some(why) = &unread {
+            said!(
+                "mycelium: a desk cell a host parked was passed over as one whose host is gone, \
+                 and of the hosts' records in {}, {why}",
+                self.hosts.display()
+            );
+        }
+        *told = unread;
     }
 
     /// Has the feeder of each of the sources `read` that this node
@@ -515,7 +559,7 @@ async fn read_items(
 /// program is parked, since one that runs reads the file when it
 /// next parks. Or a host's ([`a_hosts`]), where `runs` says of the
 /// key its shape gives that a host so keyed runs now
-/// ([`asker::host_runs`]), or can't say, as on a machine whose
+/// ([`asker::hosts_running`]), or can't say, as on a machine whose
 /// processes can't be read, where the shape alone is taken. That
 /// the host is the one holding the mark's session isn't looked at:
 /// any host of that key that runs stands for it, as the harness
@@ -528,6 +572,16 @@ fn may_be_woken(park: &Parked, held: &Path, runs: impl Fn(&str) -> Option<bool>)
         None => a_hosts(park).is_some_and(|key| runs(key) != Some(false)),
     };
     read && crate::wake::may_wake(park)
+}
+
+/// The key of the host `park`'s wake file is one of
+/// ([`a_hosts`]), where it isn't a holder's beside `held`, which
+/// is read as a holder's whatever its shape.
+fn hosts_key<'a>(park: &'a Parked, held: &Path) -> Option<&'a str> {
+    match crate::steer::holder_of(&park.wake, held) {
+        Some(_) => None,
+        None => a_hosts(park),
+    }
 }
 
 /// The key of the host `park`'s wake file is one of, where the

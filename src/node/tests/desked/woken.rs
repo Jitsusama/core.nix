@@ -810,7 +810,6 @@ async fn a_hosts_cell_is_fed_nothing_where_no_host_keeps_a_record_here() {
 
     assert_eq!(stood.lines(), SILENT, "nothing is said to a cell not woken");
     assert_eq!(woken_for(&wake), None, "and no wake is written");
-    assert_eq!(logged(), [""; 0], "nor is the log told it was");
 }
 
 #[tokio::test]

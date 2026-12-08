@@ -5391,6 +5391,10 @@ struct Shared<S> {
     receptors_at: Option<PathBuf>,
     /// What each receptor has fed to cells this run.
     feeders: Arc<Mutex<BTreeMap<receptor::Source, feed::Feeder>>>,
+    /// Why the hosts' records couldn't all be read on the last pass
+    /// that passed a desk's cell over for a host that is gone, which
+    /// the log is told once while it stays so.
+    hosts_unread: Arc<Mutex<Option<String>>>,
     /// Its cells' forages, as last read from the quest store.
     forages: forage::Held,
     /// Asks for a quest a cell works on to be read, when it hasn't been;
@@ -7698,6 +7702,7 @@ impl<S: Store> Shared<S> {
             notes_unread: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
+            hosts_unread: Arc::default(),
             forages,
             to_read,
             judging: Arc::default(),
