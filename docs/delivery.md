@@ -127,18 +127,45 @@ filled them was runs that told nobody anything new.
   What it asks of `nix-offload there` to build, it builds as `--here`
   would. Four gates run there at once, as a lent builder took four of
   one machine's: with no turn, a gate that took nine minutes alone took
-  14 to 33 beside three more. A fifth isn't run and doesn't wait: it
-  ends 75 at once, saying where to take it, which is the first line of
-  the machine's file where it has one, so the load is spread rather
-  than queued. One run with `NIX_OFFLOAD_WAITS_HERE=1` waits its turn
-  instead, as the merge train's candidate, `merge-net ready`'s run
-  again and main's keeper are: no session reads their words to take
-  them elsewhere. While it waits a session's run is turned away though
-  a turn is free, so the next turn let go is the waiting run's. It
-  says which runs hold the turns, by pid and for how long, as it
-  starts to wait and each minute after, and past an hour
+  14 to 33 beside three more. A fifth that builds nothing
+  (`--name-only`, as `merge-net needs` and the net's comparison ask)
+  isn't run and doesn't wait: it ends 75 at once, saying where to take
+  it, which is the first line of the machine's file where it has one.
+  One run with `NIX_OFFLOAD_WAITS_HERE=1` waits its turn instead, as
+  the merge train's candidate, `merge-net ready`'s run again and
+  main's keeper are: no session reads their words to take them
+  elsewhere. While it waits a run that doesn't wait is turned away
+  though a turn is free, so the next turn let go is the waiting run's.
+  It says which
+  runs hold the turns, by pid and for how long, as it starts to wait
+  and each minute after, and past an hour
   (`NIX_OFFLOAD_WAITS_HERE_LONGEST`, in seconds) it ends 75 too,
   naming them, so four runs that hang don't stall the train unheard.
+  A gate that builds waits too, behind those: changed-checks sets
+  `NIX_OFFLOAD_WAITS_HERE=after` for it where its asker set nothing
+  and `there --takes` says `waits-behind`, since on 8 December each
+  gate that met four held turns ended 75 to a script that read no
+  words and was asked again by hand. It takes no turn while a run
+  kept to the machine waits, nor while a gate that began to wait
+  before it does: each of the first four waiting writes when it came
+  into its mark, with its pid, and a fifth takes the mark the first
+  to go lets go, with the time it came. Beside who holds the turns it
+  says how many waiting behind came before it, by pid.
+  A run that doesn't wait is not turned away for those marks: one
+  that builds nothing takes a turn that is free as it looks, ahead of
+  the gates queued, since needs and the net's comparison read its
+  answer within a minute. The gate says as it starts to wait where
+  else it could go, and with `NIX_OFFLOAD_WAITS_HERE=0` set by its
+  asker it is turned away at once as before. A run so told not to
+  wait is turned away while a gate waits behind as well, though a
+  turn is free: that turn is the waiting gate's, and declining the
+  wait is a way out of the line and none past it. A waiting gate ends
+  75 once the program that started its nix-offload has ended, which
+  is changed-checks: a deadline or a stop that ends changed-checks
+  ends the wait. A script that ends alone and leaves its changed-checks
+  running is not seen, and that gate waits, up to the hour, and
+  builds. A gate sent `--first` is left as it was, turned away with
+  every turn held.
   `--lent-only` alone doesn't wait, as it did until 5 December: a
   fenced session's gate carries it too, and is told where to go.
   `there --takes` ends with `builds-itself` on such a machine, so

@@ -115,7 +115,7 @@ fn ready() -> Help {
     .argument("COMMIT", "the head about to merge")
     .exit(
         Exit::Failed,
-        "it may not merge yet, or already has; stderr says which",
+        "it may not merge yet, or already has; stderr says which, and what it did here",
     )
 }
 

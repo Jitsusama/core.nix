@@ -21,7 +21,9 @@
 //! or failed, or that hears nothing of whether one goes, keeps none
 //! (`rerun::Offered`), where until 7 December every ask kept one. A head
 //! behind main keeps none, since the head that takes main in keeps the
-//! one line its change counts. Until 7 December a head that boarded the
+//! one line its change counts: where `ready` takes main in itself, the
+//! ask that did keeps it for the head it made (`ready/brought.rs`).
+//! Until 7 December a head that boarded the
 //! merge train kept one too.
 
 use std::fs::{self, OpenOptions};

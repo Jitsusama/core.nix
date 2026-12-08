@@ -462,6 +462,15 @@ impl ready::stale::Asks for Stale<'_> {
         round_beside(self.commit, self.main, self.files)
     }
 
+    fn bring_up(&self) -> ready::brought::Brought {
+        ready::brought::here(self.commit, self.main).after(&format!(
+            "the same change passed at {}, but origin's main has since moved {}, which \
+             its run didn't see",
+            short(self.checked),
+            ready::plainly(&self.shared.join(", "))
+        ))
+    }
+
     fn take_main_in(&self) -> String {
         ready::passes::behind(self.commit, self.main, self.checked, self.shared)
     }
@@ -486,8 +495,12 @@ impl ready::stale::Asks for Stale<'_> {
     }
 
     fn keep(&self) {
+        self.keep_at(self.commit);
+    }
+
+    fn keep_at(&self, head: &str) {
         answers::keep(
-            self.commit,
+            head,
             answers::Verdict::Regate(answers::Rerun::Files),
             self.shared,
         );

@@ -21,7 +21,8 @@
 //! no head is made.
 //!
 //! It is done only where it weighs what a run at a head that took main
-//! in would (`weighs`). The head takes main in, as before, where:
+//! in would (`weighs`). The head takes main in, by `ready` itself where
+//! its tree is `ready`'s to move (`brought.rs`), where:
 //!
 //! - the machine doesn't build its own checks, or kept no pass of its
 //!   own. A pass sent to a lent builder, or brought from another

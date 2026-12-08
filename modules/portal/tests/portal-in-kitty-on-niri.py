@@ -133,6 +133,10 @@ PARTED = [
     "",
     "The gate runs on a room now. It builds the sandbox it will be judged in,",
 ]
+# The oldest line the cell wrote, where [ twice goes from the fold, and the
+# line ninety-nine under it, which has a window's rows over it and under.
+OLDEST = "1  the gate reads the room and says what it found, line 1"
+MIDWAY = "100  the gate reads the room and says what it found, line 100"
 # The key of - as wtype names it, since - alone means what it is piped.
 MINUS = ("-k", "minus")
 # The realm the portal is told it's in, by which it finds the node's socket
@@ -288,6 +292,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     out_and_in(desk, pictures)
     through_the_outline(desk, pictures)
     from_part_to_part(desk, pictures)
+    to_rows_of_the_view(desk, pictures)
     press(" ")
     press("f")
     held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
@@ -295,7 +300,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "19-a-cell-chosen")
+    shot(pictures, "21-a-cell-chosen")
     desk.closed()
 
 
@@ -334,6 +339,30 @@ def from_part_to_part(desk: Desk, pictures: Path) -> None:
     press("y")
     held(lambda: parted() == PARTED, f"the lines from part to part, {PARTED!r}, weren't yanked")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
+
+
+def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
+    """Go back to the oldest line and down to one midway, and put it first, between and last."""
+    held = desk.held
+
+    def rows() -> list[str]:
+        return [row.strip() for row in screen(desk.listening).splitlines()[:-1]]
+
+    def between() -> bool:
+        shown = rows()
+        return MIDWAY in shown and shown.index(MIDWAY) == (len(shown) - 1) // 2
+
+    press("[[")
+    held(lambda: rows()[:1] == [OLDEST], "[ twice hadn't brought the view to the oldest line")
+    press("99j")
+    press("zt")
+    held(lambda: rows()[:1] == [MIDWAY], "z and t hadn't put the cursor's line first in view")
+    shot(pictures, "19-brackets-back-99-j-z-t")
+    press("zz")
+    held(between, "z twice hadn't put the cursor's line in the middle of the view")
+    press("zb")
+    held(lambda: rows()[-1:] == [MIDWAY], "z and b hadn't put the cursor's line last in view")
+    shot(pictures, "20-z-z-z-b")
 
 
 def out_and_in(desk: Desk, pictures: Path) -> None:
@@ -407,7 +436,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "20-bare-again")
+    shot(pictures, "22-bare-again")
     desk.closed()
 
 

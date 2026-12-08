@@ -26,6 +26,7 @@
 //! - `select`: what Vim's `v` and `V` select on a cell's screen.
 //! - `theme`: the account's roles and marks.
 //! - `verbs`: the float that names the leader's verbs.
+//! - `view`: which rows of a cell's screen show, as Vim's `zt` sets them.
 //! - `window`: the loop that hears the terminal, the cell and the node.
 //! - `words`: where Vim's word keys take a cursor on a cell's screen.
 
@@ -55,6 +56,7 @@ pub mod select;
 pub mod talks;
 pub mod theme;
 pub mod verbs;
+mod view;
 mod watched;
 pub mod window;
 mod words;
