@@ -645,6 +645,7 @@ def a_watcher_killed_as_it_stops(desktop: Desktop) -> Iterator[Callable[[str], N
     """
     machine = desktop.machine
 
+    # What is stopped is the rest of systemctl's stop line: the units, after any option.
     def dies_as_these_stop(stopped: str) -> None:
         desktop.as_account(f"rm -f {HERE}")
         desktop.as_account("systemctl --user start swayidle-away")
@@ -740,7 +741,13 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
     units = "swayidle-away mark-goes-with-the-session graphical-session.target"
     try:
         with a_watcher_killed_as_it_stops(desktop) as dies_as_these_stop:
-            dies_as_these_stop("graphical-session.target")
+            # Stopped by jobs nothing replaces, the mode niri's session script ends a session
+            # in: it starts niri-shutdown.target so, which conflicts with this target. A start
+            # that needs the session up cancels a plain stop, and the portal's unit needs it:
+            # run alone, this test stops a session seconds old, where a program still starting
+            # asks for the portal, and about every other run the stop was cancelled, which
+            # left the session up and the mark's unit running.
+            dies_as_these_stop("--job-mode=replace-irreversibly graphical-session.target")
             try:
                 machine.wait_until_succeeds(desktop.in_session(down), timeout=timedelta(seconds=30))
             except Exception:
