@@ -33,6 +33,15 @@ reader.
   printing a `find` line and then the node's answer, or a `find` line
   that failed with the node's refusal; and an ordered carry to that
   machine, or the person's to another, asking no such carry
+- `claims.rs`: `mycelium claims` reading a folder of the claims a
+  harness keeps of the trees it cut and asking the node at the socket
+  named how each session they name stands: a tree said free to go only
+  where each ended by rules it takes and past the grace, every other
+  answer and a claim it can't read keeping it, a tree one claim keeps
+  kept for every claim of it, one that reads or not, and every tree
+  beside a claim that names none, the counts last, more ids than one ask
+  takes asked in several, no socket asked that isn't named, a node
+  that refuses any ask freeing nothing, and nothing removed
 - `cordoned.rs`: a node given `--cordon` reading the file it names as
   it weighs its machines, its journal saying why one naming two
   machines cordons none

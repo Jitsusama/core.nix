@@ -599,6 +599,41 @@ enum Action {
         #[command(flatten)]
         output: Output,
     },
+    /// Says which trees cut for sessions are still claimed.
+    ///
+    /// It reads each claim in FOLDER, a file of JSON a harness
+    /// keeps of a tree it cut, naming the tree's `path` and the
+    /// `sessions` it was cut for, and asks the node at `--socket`
+    /// how each of those stands here. A line each: the tree is
+    /// kept, or may go, and why; then the count of each. A tree
+    /// may go only where every session that claims it ended here
+    /// for good longer ago than the grace, by rules this takes;
+    /// one that runs, is parked, was carried away or isn't known
+    /// to have ended keeps it, as does a claim that can't be read,
+    /// and a tree one claim keeps is kept for every claim of it
+    /// by that path, of a tree within it and of one around it.
+    /// It removes nothing, and nothing is to remove on what it
+    /// says yet: a session carried away can still be noted ended
+    /// here, which the node's record of ends is to mend first.
+    /// `--socket` is always named: the node's own, or on a room
+    /// its worker socket, never one this process is only told
+    /// of. `-o json` prints each as a JSON line, the sessions as
+    /// the node said they stand.
+    #[command(after_help = "Example:\n  mycelium claims cut --socket work-worker.sock")]
+    Claims {
+        /// The folder of claims
+        folder: PathBuf,
+        /// How long ago an end must be, in hours
+        #[arg(
+            long,
+            value_name = "HOURS",
+            default_value_t = mycelium::claims::GRACE_HOURS,
+            value_parser = clap::value_parser!(u32).range(1..)
+        )]
+        grace: u32,
+        #[command(flatten)]
+        output: Output,
+    },
     /// Has a room this machine made stay on the build it runs.
     ///
     /// It lays the mark beside the room's link that has it take no
@@ -3978,6 +4013,11 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             lines: Lines,
         } => print_stood(reads, roomed.is_some(), machine),
         Action::Stands { sessions, output } => print_stands(reads, &sessions, output.json()),
+        Action::Claims {
+            folder,
+            grace,
+            output,
+        } => print_claims(named.as_deref(), &folder, grace, output.json()),
         Action::Stays { machine, lift } => {
             let from = None;
             print_stays(
@@ -9738,6 +9778,24 @@ fn print_stands(socket: &Path, sessions: &[String], json: bool) -> io::Result<()
         )),
         Err(why) => Err(io::Error::other(why)),
     }
+}
+
+/// Prints which trees the claims in `folder` still keep, each
+/// session they name asked of the node at `socket`, or nothing
+/// where that node doesn't answer of each. No socket named is
+/// refused: this process's account can say the variable that tells
+/// a worker socket, and where its node is another account's it may
+/// own the place a realm's socket goes, so a socket only told could
+/// say every session ended and every tree free to go.
+fn print_claims(socket: Option<&Path>, folder: &Path, grace: u32, json: bool) -> io::Result<()> {
+    let socket = socket.ok_or_else(|| {
+        asked_wrongly_by(
+            "name the node's socket with --socket, or on a room its worker socket: what says \
+             a tree may go asks no socket it is only told of",
+        )
+    })?;
+    let printed = mycelium::claims::printed(socket, folder, grace, json)?;
+    io::stdout().lock().write_all(printed.as_bytes())
 }
 
 /// Prints how a room's mark stands after `stay` was asked of the node

@@ -18043,6 +18043,65 @@ record keeps so may be answered so while the node can't read all the
 `end` kind needs. The answer names no address, title or quest, and an
 ask of more ids is refused in words.
 
+`mycelium claims FOLDER --socket SOCKET` is such a reader, and removes
+nothing: it says which trees may go, and what removes one is the harness
+that cut it. A claim is a file of JSON in FOLDER whose name ends
+`.json`, saying the tree's `path` and `sessions`, the ids it was cut
+for; it asks the node at SOCKET how each stands, 256 an ask and each ask
+on a connection of its own, its sending and its answer each given up on
+after thirty seconds once the node is connected to, and prints of each
+claim, in the order of their names, that its tree is kept or may go and
+why, then the count of each. `-o json` prints `{"claim", "tree", "is",
+"why", "sessions"}` a line, `is` being `kept` or `free` and `sessions`
+each id the claim names as the node said it stands, `unknown` where its
+answer left the id out and none where the claim is `unread`, and last
+`{"claims", "free", "kept", "runs", "parked", "carried", "unknown",
+"grace", "unjudged", "seat", "rules", "shared", "unnamed", "unread"}`,
+each a count of claims. Each session a claim names keeps its tree in one
+way or is an end taken: one `ended` with a `by` of exactly `own` and a
+`since` longer ago than `--grace HOURS`, a day unasked and never less
+than an hour. A tree is `free`, its `why` `ended`, only where every
+session its claim names is such an end, no other claim kept in its own
+right names that tree, one it is within or one within it, as their paths
+are written, and every claim in FOLDER reads far enough to name its
+tree. Else it is `kept` by the first of these that holds of its claim or
+of a session it names: `unread`, a claim that isn't a file of JSON of a
+megabyte at most, or names no tree by a path below the root with no `..`
+in it, or a session that is no id of 128 bytes at most; `unnamed`, one
+naming no session; `runs`; `parked`; `carried`; `unknown`, an id the
+answer leaves out among them; `grace`, an end by exactly `own` younger
+than that; `unjudged`, an end with no `by`, or one by exactly `own` with
+no `since` that reads; `seat`, an end whose `by` says `seat`, as a
+room's does, which frees no tree until a word says the node watched that
+seat's leaving through its whole hold; `rules`, an end by any other
+`by`, as a later node may say one; and `shared`, where only another
+claim keeps it: one of that tree, of one around it or of one within it,
+an `unread` one whose `path` reads among them, or one that names no tree
+that reads, which may claim any and so keeps every tree; a `shared`
+claim keeps no other's tree in its turn. Paths are compared by their
+names as written, with a slash at the end or doubled and a `.` part
+aside: no link is followed and no case folded. It asks no socket it
+isn't named: a process can be told any worker socket by whatever started
+it, and on a room the place a realm's socket goes may be its own
+account's to write, so a socket only told could say every session ended.
+The socket named is its caller's word all the same, as a claim's `path`
+is its writer's: what removes a tree names the node's own socket itself,
+holds the tree's path from the harness that cut it, follows that path's
+links before it compares it, and reads its claim again as it does. A
+folder it can't list and one holding more than 65,536 claims fail and
+print nothing, and so, where any claim that reads whole names a session,
+do a node that isn't there, one that refuses and one that takes any ask
+or answers it late; the connecting itself is bounded by nothing here.
+Where none does, no node is asked and every tree is kept. A session that
+ended before its node's record of ends began is `unknown` for good, so
+its tree is never said free here and is the harness's to judge by what
+else it knows. One end it can't tell from a true one is still noted
+where sessions run as the node's own account: a session carried away
+whose hold here ends more than an hour after its carry was ordered, once
+no other machine says anything of it, is noted ended by `own`; so
+nothing removes a tree on this answer until that is mended in the record
+of every end, as the command's help says.
+
 The `unanswered` kind holds what waits on the mesh, keyed by the
 message's id, as `mesh_read unanswered` and the hold leases judge it:
 each question of the last two hours still waiting on a peer it was put

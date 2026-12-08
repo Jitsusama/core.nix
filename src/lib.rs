@@ -99,6 +99,7 @@ pub mod balance;
 pub mod builders;
 pub mod busy;
 pub mod carry;
+pub mod claims;
 pub mod client;
 pub mod daemon;
 pub mod declared;
