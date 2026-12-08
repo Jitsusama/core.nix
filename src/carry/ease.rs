@@ -1481,6 +1481,17 @@ pub(super) mod tests {
         vec![machine("skiff", 86.0), machine("tern", 4.6)]
     }
 
+    /// `machines` as each says its facts were measured `at` a time,
+    /// as a node reads them the moment it looks: a look before
+    /// [`NOW`] would otherwise read facts dated ahead of it.
+    pub(in crate::carry) fn measured(machines: &[Machine], at: Timestamp) -> Vec<Machine> {
+        let mut machines = machines.to_vec();
+        for machine in &mut machines {
+            machine.measured_at = at.to_string();
+        }
+        machines
+    }
+
     /// Skiff past its memory limit, tern with room.
     pub(in crate::carry) fn short_realm() -> Vec<Machine> {
         vec![short("skiff"), machine("tern", 4.6)]
