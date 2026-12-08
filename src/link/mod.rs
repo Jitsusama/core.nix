@@ -27364,6 +27364,40 @@ mod tests {
         assert_eq!(asked, ["\"Machines\""], "which its node was asked");
     }
 
+    // KP0L6A's 517e9fc5 and 13501915, 8 December 2026: a room's
+    // end handed its node a carry back to the machine that made it,
+    // and a carry's steps tell each session to carry and end before
+    // any start is asked. That machine's end refuses such a start as
+    // a worker's
+    // (`a_carried_sessions_start_is_refused_a_worker_as_each_start_of_its_is`),
+    // so each would run nowhere. The room's end now refuses the
+    // carry before its node is asked anything, so no session is told.
+    #[tokio::test]
+    async fn a_room_carries_none_back_to_the_machine_that_made_it() {
+        let before = crate::lines::said().len();
+        let (why, asked) = carry_back_asked_of_skiff(Carrier::Maker).await;
+        let refused = "skiff carries none of QEST-20261115-HARBOR's sessions back to kestrel, \
+                       the machine that made it: kestrel starts nothing a worker asks but a \
+                       gate, so where it hears skiff as one each session would end on skiff \
+                       and start nowhere. None was told to carry, and each runs on where it is";
+        assert_eq!(
+            why, refused,
+            "the carry is refused, saying what it would cost"
+        );
+        assert_eq!(
+            asked,
+            Vec::<String>::new(),
+            "its node was asked nothing, so no session was told to carry or ended"
+        );
+        let said = format!(
+            "kestrel asked skiff to carry QEST-20261115-HARBOR to kestrel, refused: {refused}"
+        );
+        assert!(
+            carry_said("kestrel", before).contains(&said),
+            "and skiff's log says the carry it refused, and why"
+        );
+    }
+
     /// What a carry ends saying once skiff's node refused its takes,
     /// as the node in [`carry_asked_of_skiff`] refuses each.
     const UNTAKEN: &str = "can't start on wren now: it takes none now";
