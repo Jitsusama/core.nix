@@ -27,12 +27,17 @@ pub(crate) enum Unsynced {
     /// however long the disk takes, which is longest when agents
     /// write hardest. It holds so for whatever reads the folder;
     /// whoever placed it waits for the syncs all the same, and with it
-    /// what that does next, as a stop on everything's freeze, which
-    /// waits on the syncs of what it pauses besides. Until its sync
-    /// is done another machine may be given a copy of a record that a
-    /// power loss then leaves unreadable here, and that copy stands on
-    /// there.
+    /// what that does next. Until its sync is done another machine may
+    /// be given a copy of a record that a power loss then leaves
+    /// unreadable here, and that copy stands on there.
     Stands,
+    /// It takes its place and nothing is synced: whoever placed it
+    /// does first what can't wait on the disk, and then asks [`sync`].
+    /// So a stop on everything, whose record and what it pauses are
+    /// in place ahead of its freeze and synced behind it. Until then
+    /// it may be lost to a power loss as one that stands unsynced may,
+    /// for as long as what its placer does first takes.
+    Waits,
     /// It is synced first, and put in place all the same where that
     /// fails, which is said. So a stop being resumed, which Joel asked
     /// for: what a power loss leaves of it is the record before, to be
@@ -55,13 +60,14 @@ pub(crate) enum Unsynced {
 /// empty one; or, where `unsynced` has it stand first, once it is in
 /// place, so it may be lost to a power loss only until that sync is
 /// done. Its folder is synced after, so the record's name outlasts a
-/// power loss too. Where that last sync fails the record is in place
-/// all the same, as is one whose own sync failed where `unsynced` has
-/// it placed or standing, so each is said as a warning and isn't
-/// answered as a failure, which would have a caller take a stop that
-/// stands for one that doesn't. After a sync that failed the record
-/// may not last at all, power loss or none, which is what the warning
-/// says.
+/// power loss too. Where `unsynced` has it wait, neither is synced
+/// here, and [`sync`] syncs both. Where the folder's sync fails the
+/// record is in place all the same, as is one whose own sync failed
+/// where `unsynced` has it placed or standing, so each is said as a
+/// warning and isn't answered as a failure, which would have a caller
+/// take a stop that stands for one that doesn't. After a sync that
+/// failed the record may not last at all, power loss or none, which
+/// is what the warning says.
 ///
 /// # Errors
 ///
@@ -73,8 +79,10 @@ pub(crate) enum Unsynced {
 pub(crate) fn place(path: &Path, record: &Value, unsynced: Unsynced) -> io::Result<()> {
     let written = path.with_extension("new");
     let put = write(&written, record).and_then(|file| {
-        if unsynced == Unsynced::Stands {
-            return fs::rename(&written, path).map(|()| synced(&file).err());
+        if matches!(unsynced, Unsynced::Stands | Unsynced::Waits) {
+            fs::rename(&written, path)?;
+            let stands = unsynced == Unsynced::Stands;
+            return Ok(stands.then(|| synced(&file).err()).flatten());
         }
         match (synced(&file).err(), unsynced) {
             (Some(why), Unsynced::Left) => Err(io::Error::new(
@@ -100,6 +108,26 @@ pub(crate) fn place(path: &Path, record: &Value, unsynced: Unsynced) -> io::Resu
             return Err(error);
         }
     };
+    if unsynced != Unsynced::Waits {
+        folder_synced(path, failed);
+    }
+    Ok(())
+}
+
+/// Syncs the record in place at `path`, and then its folder, for
+/// whoever placed it to wait ([`Unsynced::Waits`]) and has done what
+/// couldn't wait on the disk. A sync that fails, a record that can't
+/// be opened to sync among them, is said as a warning, as [`place`]
+/// says one: the record is in place all the same.
+pub(crate) fn sync(path: &Path) {
+    let record = File::open(path).and_then(|record| synced(&record));
+    folder_synced(path, record.err());
+}
+
+/// Syncs the folder of the record in place at `path`, and says as a
+/// warning each sync that failed: the record's own, where `failed`
+/// says why, and the folder's.
+fn folder_synced(path: &Path, failed: Option<io::Error>) {
     let folder = File::open(folder_of(path)).and_then(|folder| synced(&folder));
     for (what, why) in [("it", failed), ("its folder", folder.err())] {
         if let Some(why) = why {
@@ -109,7 +137,6 @@ pub(crate) fn place(path: &Path, record: &Value, unsynced: Unsynced) -> io::Resu
             ));
         }
     }
-    Ok(())
 }
 
 /// Says `line` as a warning on the error output. Where this is built
@@ -135,8 +162,11 @@ fn write(written: &Path, record: &Value) -> io::Result<File> {
 /// first, on the thread that asks it, so a case of what keeps, resumes
 /// or widens a stop can see its record synced, and can have a sync
 /// refused: what the note answers then stands for the sync's own
-/// failure.
-fn synced(file: &File) -> io::Result<()> {
+/// failure. The record of what a stop on everything pauses is synced
+/// through this too, and its folder where that stop writes it, so a
+/// case of that stop sees each sync it waits on, and would see one
+/// ahead of its freeze.
+pub(crate) fn synced(file: &File) -> io::Result<()> {
     #[cfg(test)]
     tests::noted(file)?;
     file.sync_all()
@@ -182,6 +212,8 @@ mod tests {
     use std::cell::{Cell, RefCell};
     use std::os::fd::AsRawFd;
     use std::path::PathBuf;
+
+    mod stopping;
 
     /// What was there as a sync was asked.
     #[derive(Debug, PartialEq, Eq)]

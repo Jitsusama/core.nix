@@ -15,6 +15,7 @@ use serde_json::{Value, json};
 
 use crate::decide::{Decision, Reply};
 use crate::gate::{Gate, Sent};
+use crate::placed::Unsynced;
 
 /// Where a decision came from, as the log and a record name it.
 #[derive(Clone, Debug)]
@@ -306,12 +307,37 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 /// Why the record couldn't be written, or why what is already there
 /// couldn't be read, which is then left: it may be the stop, whole.
 pub fn keep(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> {
+    kept(folder, name, record, Unsynced::Stands)
+}
+
+/// As [`keep`], with nothing synced, so it answers as soon as the
+/// record is in place: for a stop on everything, which has agents'
+/// work to freeze before it waits on the disk, and asks [`sync`] once
+/// that is done. Until then the record may be lost to a power loss.
+///
+/// # Errors
+///
+/// As [`keep`] fails.
+pub(crate) fn keep_unsynced(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> {
+    kept(folder, name, record, Unsynced::Waits)
+}
+
+/// Syncs the record [`keep_unsynced`] kept under `name`, and then its
+/// folder. A sync that fails is said on the error output, as [`keep`]
+/// says one, and the stop is kept all the same.
+pub(crate) fn sync(folder: &Path, name: &str) {
+    crate::placed::sync(&folder.join(format!("{}.json", file_name(name))));
+}
+
+/// Keeps `record` under `name` as [`keep`] does, synced or not as
+/// `unsynced` has it.
+fn kept(folder: &Path, name: &str, record: &Value, unsynced: Unsynced) -> std::io::Result<bool> {
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
     if crate::placed::whole(&path)? {
         return Ok(false);
     }
-    crate::placed::place(&path, record, crate::placed::Unsynced::Stands)?;
+    crate::placed::place(&path, record, unsynced)?;
     Ok(true)
 }
 

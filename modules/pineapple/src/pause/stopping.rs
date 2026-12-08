@@ -1,6 +1,8 @@
 //! Saying a stop on everything: its record, what it pauses here written
-//! down and then done, and after that what it asks of mycelium.
+//! down and then done, both synced once it is, and after that what it
+//! asks of mycelium.
 
+use std::fs;
 use std::io;
 use std::path::Path;
 
@@ -8,13 +10,21 @@ use serde_json::{Value, json};
 
 use super::system::Runs;
 use super::words::{couldnt, named};
-use super::{Plan, Took, beyond, lock_written, standing, step, stood, units, write_paused};
+use super::{
+    PAUSED, Plan, Took, beyond, lock_written, paused_file, standing, step, stood, units,
+    write_paused,
+};
+use crate::placed::{self, Unsynced};
 use crate::record;
 
 /// Says the stop `id` on this machine, `host`, and on each other machine
 /// it reaches, under the state folder `state`: its record, then what it
-/// pauses, written down before any of it is done. Agents' timers and
-/// work here are stopped and frozen first, ahead of all it asks of
+/// pauses, written down before any of it is done. Both are put in
+/// place with nothing synced, so the stop and the freeze wait on no
+/// disk, which is slowest when agents write hardest; a power loss
+/// until they are synced may leave either unreadable, and it thaws
+/// what was frozen besides. Agents' timers and work here are
+/// stopped and frozen first, ahead of all it asks of
 /// mycelium ([`beyond`]), whose node may answer nothing for each ask's
 /// whole wait; so a systemd slow to answer holds those asks back by its
 /// own waits instead. Between the two `here` is called, once, with each
@@ -26,15 +36,20 @@ use crate::record;
 /// and a resume; and it is to ask the pause for nothing that takes the
 /// folder, as a resume does, which would wait on this stop for good.
 /// It isn't called where the stop fails, which is before anything here
-/// is stopped.
+/// is stopped. Once it has answered, the stop's record and what it
+/// pauses are synced, each with its folder, ahead of anything asked of
+/// mycelium, whose holds outlast a power loss; a sync that fails is
+/// said on the error output, as a stop's that a reader keeps is, and
+/// the stop holds all the same.
 ///
 /// # Errors
 ///
 /// Why the record or what it pauses here couldn't be written, with
 /// nothing stopped or frozen yet, and what stands all the same where
-/// the stop's own record was kept ([`stood`]); the steps after are
-/// taken whether or not each succeeds, and each one that fails is said
-/// in the answer.
+/// the stop's own record was kept ([`stood`]), which is synced before
+/// that is answered, with what it pauses where that was in place; the
+/// steps after are taken whether or not each succeeds, and each one
+/// that fails is said in the answer.
 pub fn stop_told(
     plan: &Plan,
     state: &Path,
@@ -46,7 +61,21 @@ pub fn stop_told(
 ) -> io::Result<Vec<Took>> {
     let _held = lock_written(state)?;
     let said = super::record(id, host, at);
-    record::keep(&state.join("stops"), id, &said)?;
+    let stops = state.join("stops");
+    let kept = record::keep_unsynced(&stops, id, &said)?;
+    // What this stop has put in place is synced only once nothing of
+    // it is left to come ahead of the disk: with agents' work frozen
+    // and that said, or as it fails with nothing to freeze. The stop's
+    // record where this stop kept it, since one already there is
+    // whoever kept it's to sync; and what it pauses, once `paused`.
+    let sync = |paused: bool| {
+        if kept {
+            record::sync(&stops, id);
+        }
+        if paused {
+            placed::sync(&paused_file(state, id));
+        }
+    };
     let mut paused = json!({
         "id": id,
         "at": at,
@@ -62,7 +91,10 @@ pub fn stop_told(
     // having listed neither agents' work nor their timers yet, so a stop
     // cut off here leaves a record that doesn't read as having.
     paused[standing::UNLISTED] = json!(["timers", "work"]);
-    write_paused(state, id, &paused).map_err(|error| stood(&error, false))?;
+    place_unsynced(state, id, &paused).map_err(|error| {
+        sync(false);
+        stood(&error, false)
+    })?;
     let mut failed = Vec::new();
     let (timers, work, unlisted, parted) = listed(plan, runs, &mut failed);
     standing::note_parted(&mut paused, parted.as_deref(), false, at);
@@ -77,7 +109,10 @@ pub fn stop_told(
     }
     // Written down, then done at once, with nothing asked of mycelium
     // between: each ask of it may wait its whole limit.
-    write_paused(state, id, &paused).map_err(|error| stood(&error, true))?;
+    place_unsynced(state, id, &paused).map_err(|error| {
+        sync(true);
+        stood(&error, true)
+    })?;
     if !timers.is_empty() {
         let asked = units::user(&["stop"], &timers);
         step(
@@ -92,6 +127,7 @@ pub fn stop_told(
         failed.push(couldnt(&format!("freeze {}", named(&running)), &why));
     }
     here(&failed);
+    sync(true);
     let keep = |paused: &Value| write_paused(state, id, paused);
     let others = beyond::asked(plan, host, &said, &keep, &mut paused, &mut failed, runs);
     let mut took = vec![Took {
@@ -103,6 +139,14 @@ pub fn stop_told(
     }];
     took.extend(others);
     Ok(took)
+}
+
+/// Puts `paused` in place as the record of what the stop `id` pauses
+/// with nothing synced, for [`stop_told`] to sync once agents' work
+/// is frozen.
+fn place_unsynced(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
+    fs::create_dir_all(state.join(PAUSED))?;
+    placed::place(&paused_file(state, id), paused, Unsynced::Waits)
 }
 
 /// Says the stop as [`stop_told`] does, telling nothing as it goes.
