@@ -650,7 +650,8 @@ impl Places {
     /// the session and let its arrival under no other name
     /// ([`asked_back::lets`]). Never where the names can't be a
     /// quest's and a machine's, or what is kept under the mark
-    /// can't be read, which the log then says with the file.
+    /// can't be read, which the log then says with the file, each
+    /// time it is asked.
     #[must_use]
     pub fn asked_back_lets(&self, from: &str, id: &str, (session, once): (&str, &str)) -> bool {
         let now = std::time::SystemTime::now();

@@ -55,9 +55,9 @@ const ASKED_AGAIN_AFTER: Duration = Duration::from_millis(500);
 /// answered, its connection there having ended first.
 ///
 /// These words are wire: the node that reads them may be another
-/// build than the link that says them, and tells a take that may have
-/// been asked from one refused by them alone, so they change only
-/// with a word both read.
+/// build than the link that says them, and tells a take or a carry
+/// that may have been asked from one refused by them alone, so they
+/// change only with a word both read.
 const DROPPED: &str = "the link dropped before it answered";
 
 /// How long a link waits for its node to answer that it carries the
@@ -511,7 +511,7 @@ pub async fn to_link<R, W>(
         machine,
         said,
         unanswered: HashMap::new(),
-        takes: HashSet::new(),
+        run_on: HashSet::new(),
         lending: HashMap::new(),
         running: HashMap::new(),
         gone,
@@ -548,9 +548,12 @@ struct Handing<'a> {
     machine: &'a str,
     said: Carries,
     unanswered: HashMap<u64, oneshot::Sender<Reply>>,
-    /// Which of those are takes, whose machine restarts on the build
-    /// and may drop its link before its answer crosses.
-    takes: HashSet<u64>,
+    /// Which of those run on at the other machine though its link
+    /// drops before the answer crosses: a take, whose machine
+    /// restarts on the build, and a carry, which goes on telling
+    /// and starting sessions there. The link's answer that it
+    /// dropped is no answer of that machine's to one of these.
+    run_on: HashSet<u64>,
     lending: HashMap<u64, mpsc::Sender<Lent>>,
     running: HashMap<u64, mpsc::Sender<Ran>>,
     /// Where a lend's handing says its reader hung up.
@@ -577,8 +580,8 @@ impl Handing<'_> {
             }
         };
         let ask = self.next;
-        if matches!(asked, Carried::Take { .. }) {
-            self.takes.insert(ask);
+        if matches!(asked, Carried::Take { .. } | Carried::Carry { .. }) {
+            self.run_on.insert(ask);
         }
         write(writing, &ToLink::Handed(Box::new(Handed { ask, asked }))).await?;
         self.unanswered.insert(ask, answer);
@@ -650,11 +653,16 @@ impl Handing<'_> {
                     self.running.remove(&ask);
                 }
                 // A machine that takes a build restarts on it, and its
-                // link may drop before its answer crosses. Its asker
-                // then hears that it was asked and no answer came, as
-                // where this machine dialled, and not that it refused.
+                // link may drop before its answer crosses; one asked
+                // to carry runs on, and its node listens for what
+                // the carry starts here over a link made again. The
+                // asker of either then hears that it was asked and
+                // no answer came, as where this machine dialled, and
+                // not that it refused. The other machine can say
+                // these words itself, and gains nothing it wouldn't
+                // by dropping its link.
                 let unanswered =
-                    self.takes.remove(&ask) && reply.as_ref().is_err_and(|why| why == DROPPED);
+                    self.run_on.remove(&ask) && reply.as_ref().is_err_and(|why| why == DROPPED);
                 if let Some(answer) = self.unanswered.remove(&ask)
                     && !unanswered
                 {
