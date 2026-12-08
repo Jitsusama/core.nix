@@ -27263,6 +27263,47 @@ mod tests {
         .await;
     }
 
+    /// Council 000042 (F13, F21), 8 December 2026: a link looked at no
+    /// ask until its opening was written, so a far end that read
+    /// slowly kept its machine's claim from a newer link, which was
+    /// refused when its ten seconds passed.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_still_writing_its_opening_lets_its_claim_go_to_a_newer_one() {
+        let skiff = Memory::default();
+        // The far end says it is kestrel, takes skiff's hello and
+        // reads no more, over a pipe too small for skiff's opening.
+        let (near, far) = tokio::io::duplex(8);
+        let first = end(&skiff, "skiff", near);
+        let (far_reading, mut far_writing) = tokio::io::split(far);
+        let mut far_lines = BufReader::new(far_reading).lines();
+        let hello = [Frame::Hello(member("kestrel").hello())];
+        let ((), heard) = tokio::join!(says(&mut far_writing, &hello), far_lines.next_line());
+        assert!(
+            matches!(heard, Ok(Some(_))),
+            "skiff's end says its hello: {heard:?}"
+        );
+
+        let kestrel = Memory::default();
+        kestrel.start_here("walgit", json!({"session": "walgit"}), true);
+        let _second = linked(&skiff, &kestrel, 1 << 16);
+        // Well inside the ten seconds the newer link asks for.
+        let ended = tokio::time::timeout(Duration::from_secs(5), first)
+            .await
+            .expect("the link in its opening ends before the newer one is refused")
+            .expect("its task runs to its end");
+        assert!(
+            ended.as_ref().is_err_and(|why| why
+                .to_string()
+                .contains("a newer link with kestrel took over")),
+            "it ends as one a newer link took over from: {ended:?}"
+        );
+        until(
+            &skiff,
+            |store| matches!(store.presences().as_slice(), [one] if one.session == "walgit"),
+        )
+        .await;
+    }
+
     #[tokio::test(start_paused = true)]
     async fn a_write_the_other_end_never_takes_ends_the_link() {
         let (mut near, _far) = tokio::io::duplex(8);
