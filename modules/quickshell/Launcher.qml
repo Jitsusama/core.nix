@@ -6081,6 +6081,9 @@ Scope {
             return false;
         const passing = walk?.passing === true;
         traces.began("step", { into: row.key ?? "", depth: held.length });
+        // A step reads its row's source before it's held, so a source still
+        // waiting to wake follows the open first (followRest).
+        followRest("a step", row.from ?? null);
         // A step is timed to its frame as a key is, named by the arrow and
         // the row, so a slow place shows in the journal and the trials
         // (Joel, 2026-10-28: "programs from the main launcher screen takes
@@ -13739,8 +13742,8 @@ Scope {
         wakeQueue = wakingOrder();
         // Each follows the open as it wakes, not in the turn the launcher
         // opens in (Provider.qml's followsOpen), unless its rows are wanted
-        // before then.
-        const late = !wantedEarly;
+        // before then, as a place a chord opens wants them as it's entered.
+        const late = !wantedEarly && openInto === "";
         for (const source of wakeQueue) {
             source.followsOpen = !late;
             source.asleep = true;
@@ -14022,19 +14025,31 @@ Scope {
     // for a find or a step while it still reads as shut. This is told of
     // each before any source's `wanted` is, as the launcher's own bindings
     // are, which a source says if it ever isn't (Provider.qml's wanted).
-    readonly property bool wantedEarly: typing || held.length > 0 || entering !== null
-        || cataloguing || Object.keys(becoming).length > 0
+    // Every one is read each time, never stopping at the first that holds:
+    // a binding hears only what it last read, in the order it first read
+    // it, so one that stopped at a word typed would hear of a step anew
+    // once the word went, after every source's `wanted` (a round's
+    // finding, 2026-12-08). A step follows by its own call, since it
+    // reads its row's source before it's held (enter).
+    readonly property bool wantedEarly: [typing, held.length > 0, entering !== null,
+        cataloguing, Object.keys(becoming).length > 0].some(wants => wants)
     onWantedEarlyChanged: {
         if (wantedEarly)
-            followRest();
+            followRest("rows wanted at once", null);
     }
-    function followRest() {
+    // Has every source still waiting to wake follow the open now, saying
+    // how many did, for what, and whether the source the rows are asked
+    // of was one; said for nothing where nothing's said why, as an opening
+    // shut before it opened, whose sources followed no open.
+    function followRest(why, asked) {
         const late = wakeQueue.filter(source => !source.followsOpen);
         for (const source of late)
             source.followsOpen = true;
-        if (late.length > 0)
-            console.info(`launcher: ${late.length} sources followed its open before their`
-                + " turn to wake");
+        if (late.length === 0 || why === undefined)
+            return;
+        const among = late.includes(asked) ? `, ${asked.settings.name} among them` : "";
+        console.info(`launcher: ${late.length} sources followed its open before their`
+            + ` turn to wake${among}, for ${why}`);
     }
 
     // Every source still asleep woken at once, as a closing wants none.
@@ -14122,9 +14137,11 @@ Scope {
             say([]);
         }
         opening = false;
-        // Nor does a source told to follow as it wakes wait into the next:
-        // no opening wakes it, so it follows again here, working nothing
-        // out while the launcher is shut (Provider.qml's followsOpen).
+        // Nor does a source told to follow as it wakes wait into the next.
+        // A fill opens in the call that tells it so, so only one that threw
+        // before opening leaves any; it follows again here, working
+        // nothing out while the launcher is shut (Provider.qml's
+        // followsOpen). No case reaches it.
         followRest();
         // Nor does a look link it was opened for wait into the next, nor
         // its word, which waited for this opening.

@@ -77,6 +77,10 @@ FILLED_SAID = b"launcher: filled the opening in "
 # What the launcher says as sources still waiting to wake follow its open for something that
 # wants their rows at once, and what it warns where one's rows were wanted before it followed.
 FOLLOWED_EARLY = b"followed its open before their turn to wake"
+# The same line where the source of the row stepped into, Keyboard's, was one of them.
+STEPPED_WAITING = b"keyboard among them, for a step"
+# The place stepped into for it, home's tenth row here, whose source is the twenty-sixth woken.
+STEPPED = "Keyboard"
 WANTED_UNFOLLOWED = b"rows were wanted before it followed the launcher's open"
 # How an opening's line says its first frame's drawing, apart by its render thread's times
 # (Thread.drawingApart), each part rounded apart, so the three may miss the whole by two: Joel's
@@ -2219,15 +2223,16 @@ def test_keys_typed_as_it_opens_land_and_are_found(shell: Shell) -> None:
 
 
 def wanted_as_sources_wake(
-    shell: Shell, want: Callable[[], None], wanted: Callable[[Json], bool]
+    shell: Shell, want: Callable[[], None], wanted: Callable[[Json], bool], waited: bytes
 ) -> None:
     """Want rows at once in a kept opening whose sources still wait, each following first.
 
     A source waiting its turn to wake follows the launcher's open as it wakes, not in the turn
     the launcher opened in (Provider.qml's followsOpen). Each source charges its slice the whole
     budget (wakeEachAlone), so most still wait as rows are wanted; tried a few times, as an
-    opening whose sources had all woken by then shows nothing. No source's rows may be wanted
-    before it follows, which it warns of, in any of them.
+    opening whose sources had woken by then shows nothing, and the launcher says `waited` only
+    where those the rows were wanted of still waited. No source's rows may be wanted before it
+    follows, which it warns of, in any of them.
     """
     shell.as_account(shell.ipc("wakeEachAlone", "true"))
     try:
@@ -2244,11 +2249,11 @@ def wanted_as_sources_wake(
                 f" {said.decode(errors='replace').splitlines()[-40:]}"
             )
             shell.close_launcher()
-            if FOLLOWED_EARLY in said:
+            if waited in said:
                 return
     finally:
         shell.as_account(shell.ipc("wakeEachAlone", "false"))
-    pytest.fail(f"no source still waited to wake in any of {WAKES_HELD} openings")
+    pytest.fail(f"in none of {WAKES_HELD} openings did the launcher say {waited!r}")
 
 
 def test_a_word_typed_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Shell) -> None:
@@ -2263,17 +2268,26 @@ def test_a_word_typed_as_a_kept_openings_sources_wake_has_each_follow_first(shel
         lambda shown: (
             shown["typed"] == "agents" and (shown["selected"] or {}).get("name") == "Agents"
         ),
+        FOLLOWED_EARLY,
     )
 
 
-def test_return_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Shell) -> None:
-    """Return at home while a kept opening's sources still wait has each follow its open first.
+def test_a_step_into_a_place_whose_source_still_waits_has_it_follow_first(shell: Shell) -> None:
+    """Return on a home row whose source still waits to wake has it follow the open first.
 
-    The step into a row's place asks its source what it holds as the step is held, so a source
-    still waiting follows before then (Y2YBTS's read of the change, 2026-12-08).
+    A step reads its row's source before the step is held, so that source follows before then
+    (Y2YBTS's read of the change and its round, 2026-12-08). Keyboard's is far down the waking
+    order, and the keys that reach its row and step in are sent with the shell held, so it
+    hears them in one turn, before that source's slice.
     """
+
+    def stepped_in() -> None:
+        down = shell.showing()["rows"].index(STEPPED)
+        with shell.frozen():
+            subprocess.run(["wtype", *["-k", "Down"] * down, "-k", "Return"], check=True)
+
     wanted_as_sources_wake(
-        shell, lambda: shell.send_key("ret"), lambda shown: len(shown["path"]) > 0
+        shell, stepped_in, lambda shown: shown["path"][-1:] == [STEPPED], STEPPED_WAITING
     )
 
 

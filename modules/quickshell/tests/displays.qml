@@ -635,7 +635,7 @@ ShellRoot {
         };
         const late = [woken(drawnFirst), woken(wantedFirst)];
         const follows = "woken, drawn true, wanted true";
-        Expect.expect("a source waiting its turn follows the open as it's woken, before wanted",
+        Expect.expect("a source waiting its turn follows the open only once told to, or never",
             late[0] === `${follows}, drawn false, wanted false, waits, woken`
                 && late[1] === `${follows}, wanted false, drawn false, waits, woken`,
             late.join("; "));
