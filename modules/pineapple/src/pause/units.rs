@@ -43,9 +43,10 @@ pub struct Shown {
 /// did; one that answers every part costs what it takes to, at most a
 /// limit a part, and all of it is spent under the stop's lock.
 ///
-/// Nothing is kept from one listing to the next, so that is paid at
-/// the stop and again at every look, for each stop that stands, in
-/// the daemon's one loop, for as long as the one show fails; and a
+/// A stop's record keeps that the one show got no answer, so the looks
+/// of the hour after ask the parts at once and don't wait on it again;
+/// the parts are still paid at every look, for each stop that stands,
+/// in the daemon's one loop, for as long as the one show fails, and a
 /// look freezes nothing until its last part is asked. A look that had
 /// to show them in parts says so, though every part was shown.
 const PART: usize = 32;
@@ -158,7 +159,16 @@ pub fn active_timers(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<String>, St
 /// to list: the work among the parts shown is answered, with the units
 /// that weren't and why; and where every part is shown, all of it is,
 /// with why the one show failed.
-pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
+///
+/// Where the one show is known to have got no answer of late, and
+/// `parted` says what it came to, the parts are asked at once and
+/// answered with that; the one show is asked after them only where no part is
+/// shown, or where so few run now that a part would be that show.
+pub fn agents_work(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    parted: Option<&str>,
+) -> Result<Work, Unlisted> {
     let listed = user(
         &[
             "list-units",
@@ -177,16 +187,26 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
     if units.is_empty() {
         return Ok(Work::default());
     }
-    let (all, parted) = match show(plan, runs, &units) {
-        Ok(all) => (all, None),
-        Err(why) => match in_parts(plan, runs, &units) {
-            Some((all, unshown)) => (all, Some(Parted { why, unshown })),
-            None if unanswered(&why) => {
-                let why =
-                    format!("systemd named the running units, and showing them all got {why}");
-                return Err(Unlisted::Shown(why));
-            }
-            None => return Err(Unlisted::Shown(why)),
+    let unshown = |why: String| {
+        if unanswered(&why) {
+            let why = format!("systemd named the running units, and showing them all got {why}");
+            return Unlisted::Shown(why);
+        }
+        Unlisted::Shown(why)
+    };
+    let kept = parted.and_then(|why| Some((why, in_parts(plan, runs, &units)?)));
+    let (all, parted) = match kept {
+        Some((why, (all, unshown))) => {
+            let why = why.to_owned();
+            (all, Some(Parted { why, unshown }))
+        }
+        None => match show(plan, runs, &units) {
+            Ok(all) => (all, None),
+            Err(why) if parted.is_some() => return Err(unshown(why)),
+            Err(why) => match in_parts(plan, runs, &units) {
+                Some((all, unshown)) => (all, Some(Parted { why, unshown })),
+                None => return Err(unshown(why)),
+            },
         },
     };
     let shown = all

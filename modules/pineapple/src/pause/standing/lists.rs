@@ -5,10 +5,56 @@
 
 use std::io;
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use super::super::system::unanswered;
 use super::super::{Unheld, couldnt, names, units};
 use super::{TIMERS_LISTED, WORK, WORK_LISTED, WORK_PARTED, WORK_SHOWN};
+
+/// Under this a stop's record keeps that one show of the running units
+/// got no answer: when it was last asked, and what it came to. A show
+/// systemd refused is kept by none, as asking it again costs no wait.
+const PARTED: &str = "parted";
+
+/// How long a look takes a record's word that the one show gets no
+/// answer, and asks the parts at once: an hour, in milliseconds.
+const SHOW_AGAIN_MS: u64 = 3_600_000;
+
+/// What one show of the running units came to, where the record
+/// `paused` says it got no answer within the hour before `at`, so the
+/// look asks the parts at once and doesn't wait on it again. None where
+/// it says nothing of it, where the hour is up, and where the clock
+/// reads earlier than when it was noted, so the one show is asked.
+pub(super) fn parted(paused: &Value, at: u64) -> Option<String> {
+    let kept = &paused[PARTED];
+    let since = at.checked_sub(kept["at"].as_u64()?)?;
+    let why = kept["why"].as_str()?;
+    (since < SHOW_AGAIN_MS).then(|| why.to_owned())
+}
+
+/// Notes in `noted`, a stop's record, how the running units were shown
+/// at `at`: that the one show got no answer, where they were shown as
+/// `parted` for that; and nothing of it where one show answered, were
+/// it to refuse. Where the look took the record's word, `kept`, the
+/// one show wasn't asked, and what the record says of it stands.
+/// Answers whether that changed the record.
+pub(in crate::pause) fn note_parted(
+    noted: &mut Value,
+    parted: Option<&units::Parted>,
+    kept: bool,
+    at: u64,
+) -> bool {
+    match parted {
+        Some(_) if kept => false,
+        Some(parted) if unanswered(&parted.why) => {
+            noted[PARTED] = json!({"at": at, "why": parted.why});
+            true
+        }
+        _ => noted
+            .as_object_mut()
+            .is_some_and(|record| record.remove(PARTED).is_some()),
+    }
+}
 
 /// What the other stops standing hold beside the one a look holds
 /// again: whether any stands, and whether the record of any names
@@ -69,8 +115,7 @@ pub(super) fn unnoted(missed: bool, error: &io::Error) -> Unheld {
 /// The work to freeze again at a look that listed `found`, those of it
 /// new to the record, which names `froze`, and what is told of a show
 /// that took parts: where a part went unshown, that; and where every
-/// part was shown, that the one show failed and looks take longer,
-/// as a thing of its own, since all the work is listed. It says no
+/// part was shown, what [`parts_taken`] says. It says no
 /// more than that of the work, as it is worded before any of it is
 /// noted or frozen, which have lines of their own where they fail.
 /// Where another stop stands `beside`, a part unshown is told as
@@ -94,16 +139,30 @@ pub(super) fn shown_again(
                 why: part_shown(&unshown, true, beside),
             }
         }
-        None => Unheld {
-            what: WORK_PARTED.to_owned(),
-            why: format!(
-                "{}, so each look shows them in parts and takes longer, though none of \
-                 agents' work goes unlisted; one ask is tried again at each look",
-                couldnt("show the running units in one ask", &parted.why)
-            ),
-        },
+        None => parts_taken(&parted.why),
     });
     (again, new, told)
+}
+
+/// What a look tells where every part was shown: that the one show
+/// failed for `why` and looks take longer, as a thing of its own,
+/// since all the work is listed; and when the one show is asked again,
+/// which is within the hour where it got no answer, as the stop's
+/// record keeps that, and at each look where systemd refused it.
+fn parts_taken(why: &str) -> Unheld {
+    let when = if unanswered(why) {
+        "within the hour"
+    } else {
+        "at each look"
+    };
+    Unheld {
+        what: WORK_PARTED.to_owned(),
+        why: format!(
+            "{}, so each look shows them in parts and takes longer, though none of \
+             agents' work goes unlisted; one ask is tried again {when}",
+            couldnt("show the running units in one ask", why)
+        ),
+    }
 }
 
 /// What is told where systemd showed some of the running units and

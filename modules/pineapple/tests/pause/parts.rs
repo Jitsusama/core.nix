@@ -13,26 +13,26 @@ use super::standing::{tended, whys};
 use super::{FROZEN, Machine, asked_with, json, machine, plan, running, scratch};
 
 /// Agents' work the second part's show starts with.
-const LATE: &str = "work-33-1.scope";
+pub(super) const LATE: &str = "work-33-1.scope";
 /// Words only the show of them all holds; those it shares with the
 /// first part's show alone; and those with the second's alone.
-const ALL: &str = "kitty-s.scope work-33-1.scope";
+pub(super) const ALL: &str = "kitty-s.scope work-33-1.scope";
 const FIRST: &str = "LoadState -- ox4wfv-gate.service";
-const SECOND: &str = "work-33-1.scope kitty-z.scope";
+pub(super) const SECOND: &str = "work-33-1.scope kitty-z.scope";
 
 /// What a look tells where a part went unshown, and where every part
 /// was shown.
 const IN_PARTS: &str = "couldn't show the running units in one ask: refused here, so each \
                         look shows them in parts and takes longer, though none of agents' \
                         work goes unlisted; one ask is tried again at each look";
-const AT_LOOK: &str = "couldn't show every running unit: refused here, so agents' work among \
-                       those not shown runs on, but for what the stop's record names; it is \
-                       listed again at each look";
+pub(super) const AT_LOOK: &str = "couldn't show every running unit: refused here, so agents' \
+                                  work among those not shown runs on, but for what the \
+                                  stop's record names; it is listed again at each look";
 
 /// A machine running two units more than a part holds: the thirteen of
 /// [`machine`], Joel's own to fill the first part, and in the second
 /// one of agents' work and one of his.
-fn crowded() -> Machine {
+pub(super) fn crowded() -> Machine {
     const FILL: [&str; 19] = [
         "kitty-a.scope",
         "kitty-b.scope",
@@ -108,7 +108,7 @@ impl Runs for Whole {
 }
 
 /// The units a stop's record says it froze.
-fn froze(state: &Path) -> Vec<String> {
+pub(super) fn froze(state: &Path) -> Vec<String> {
     json(&state.join("paused/stop-all-1.json"))["froze"]
         .as_array()
         .expect("the work the stop froze")
@@ -118,7 +118,7 @@ fn froze(state: &Path) -> Vec<String> {
 }
 
 /// The work [`machine`] has, as a record names it, and then `more`.
-fn work_and(more: &[&str]) -> Vec<String> {
+pub(super) fn work_and(more: &[&str]) -> Vec<String> {
     let first = FROZEN.split(' ');
     first
         .chain(more.iter().copied())
@@ -127,7 +127,7 @@ fn work_and(more: &[&str]) -> Vec<String> {
 }
 
 /// How many shows the machine was asked.
-fn shows(here: &Machine) -> usize {
+pub(super) fn shows(here: &Machine) -> usize {
     asked_with(here, "systemctl --user show").len()
 }
 

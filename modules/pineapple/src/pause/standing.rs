@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 mod lists;
 
-pub(super) use lists::{Beside, part_shown, unlisted_at_stop};
-use lists::{shown_again, unlisted, unnoted};
+pub(super) use lists::{Beside, note_parted, part_shown, unlisted_at_stop};
+use lists::{parted, shown_again, unlisted, unnoted};
 
 use super::system::unanswered;
 use super::{
@@ -90,14 +90,19 @@ pub(super) fn hold(
     state: &Path,
     paused: &mut Value,
     beside: Beside,
+    at: u64,
     runs: &mut dyn Runs,
 ) -> Held {
     let froze = names(paused, "froze");
     let stopped = names(paused, "timers");
     let unsure = names(paused, UNLISTED);
     let (mut unheld, mut whole) = (Vec::new(), Vec::new());
-    let (mut again, work) = match units::agents_work(plan, runs) {
+    let kept = parted(paused, at);
+    let mut noted = paused.clone();
+    let mut reshown = false;
+    let (mut again, work) = match units::agents_work(plan, runs, kept.as_deref()) {
         Ok(found) => {
+            reshown = note_parted(&mut noted, found.parted.as_ref(), kept.is_some(), at);
             let (again, new, told) = shown_again(found, &froze, beside.stands);
             if told.as_ref().is_none_or(|told| told.what != WORK_SHOWN) {
                 whole.push("work");
@@ -136,9 +141,8 @@ pub(super) fn hold(
     let fresh = !work.is_empty() || timers.iter().any(|timer| unnamed(&timer));
     let of = |one: &String| if work.contains(one) { "work" } else { "timers" };
     let missed = |one: &String| unsure.iter().any(|thing| thing == of(one));
-    if fresh || left.len() < unsure.len() {
+    if fresh || reshown || left.len() < unsure.len() {
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
-        let mut noted = paused.clone();
         if left.is_empty() {
             noted.as_object_mut().map(|record| record.remove(UNLISTED));
         } else {

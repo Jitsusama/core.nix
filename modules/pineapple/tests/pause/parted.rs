@@ -1,0 +1,363 @@
+//! What a stop's record keeps of a show in parts. Where one show of
+//! the running units gets no answer, the record says when it was asked
+//! and what it came to, so the looks of the hour after ask the parts at
+//! once and don't wait on it again; a show systemd refuses costs no
+//! wait, and is kept by none.
+
+use std::fs;
+use std::path::Path;
+
+use pineapple::pause::{self, Tending};
+use serde_json::Value;
+
+use super::parts::{ALL, AT_LOOK, LATE, SECOND, crowded, froze, shows, work_and};
+use super::standing::{tended, whys};
+use super::{Machine, asked_with, json, plan, scratch};
+
+/// What a show killed at its limit comes to.
+const UNANSWERED: &str = "no answer in 6 s";
+
+/// What a look tells where every part was shown and the one show got
+/// no answer, at that look or as the record keeps it.
+const KEPT: &str = "couldn't show the running units in one ask: no answer in 6 s, so each \
+                    look shows them in parts and takes longer, though none of agents' work \
+                    goes unlisted; one ask is tried again within the hour";
+
+/// How long a record's word of the one show is taken, in milliseconds.
+const HOUR: u64 = 3_600_000;
+
+/// [`crowded`], whose show of them all gets no answer while each part
+/// is shown.
+fn slow() -> Machine {
+    let mut here = crowded();
+    here.refusing = Some(ALL);
+    here.refusal = Some(UNANSWERED);
+    here
+}
+
+/// What the stop's record keeps of the one show.
+fn kept(state: &Path) -> Value {
+    json(&state.join("paused/stop-all-1.json"))["parted"].clone()
+}
+
+/// What the record would keep of a show unanswered at `at`.
+fn unanswered_at(at: u64) -> Value {
+    serde_json::json!({"at": at, "why": UNANSWERED})
+}
+
+/// A look at `at`: how many shows it asked, and what it told.
+fn look(state: &Path, at: u64, here: &mut Machine) -> (usize, Vec<String>) {
+    let tended = tended(&plan(), state, at, here);
+    let told = whys(&tended).into_iter().map(str::to_owned).collect();
+    (shows(here), told)
+}
+
+#[test]
+fn a_stop_keeps_that_one_show_got_no_answer_and_its_looks_ask_the_parts_at_once() {
+    let state = scratch("parted-kept");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    assert_eq!(
+        (shows(&here), kept(&state), froze(&state)),
+        (3, unanswered_at(1), work_and(&[LATE])),
+        "the stop waits on the one show, takes two parts, and its record keeps when \
+         that show was asked and what it came to"
+    );
+    assert_eq!(
+        (look(&state, 2, &mut here), kept(&state)),
+        ((2, vec![KEPT.to_owned()]), unanswered_at(1)),
+        "the look after asks two shows, tells what the one show came to from the \
+         record, and leaves when it was asked as it was"
+    );
+    let asked = asked_with(&here, "systemctl --user show");
+    assert!(
+        !asked.iter().any(|ask| ask.contains(ALL)),
+        "and neither is the show of them all, so the look doesn't wait on it: {asked:?}"
+    );
+    let frozen = asked_with(&here, "--user freeze");
+    assert!(
+        frozen.len() == 1 && frozen[0].contains(LATE),
+        "the work the parts show is frozen again as ever: {frozen:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_show_systemd_refuses_is_kept_by_none_and_asked_again_at_each_look() {
+    let state = scratch("parted-refused");
+    let mut here = crowded();
+    here.refusing = Some(ALL);
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let (asked, told) = look(&state, 2, &mut here);
+    assert_eq!(
+        (asked, kept(&state)),
+        (3, Value::Null),
+        "a refusal costs no wait, so neither the stop nor its look keeps it, and the \
+         look asks the one show before the parts"
+    );
+    assert!(
+        told.len() == 1 && told[0].ends_with("one ask is tried again at each look"),
+        "and says that it does: {told:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+    let state = scratch("parted-refused-later");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusal = None;
+    let (asked, told) = look(&state, HOUR + 1, &mut here);
+    assert_eq!(
+        (asked, kept(&state)),
+        (3, Value::Null),
+        "a one show kept as unanswered and refused when asked an hour on is kept no more"
+    );
+    assert!(
+        told.len() == 1
+            && told[0].contains(": refused here, so each look")
+            && told[0].ends_with("one ask is tried again at each look"),
+        "and the look tells the refusal, and that each look asks it again: {told:?}"
+    );
+    assert_eq!(
+        look(&state, HOUR + 2, &mut here).0,
+        3,
+        "as the look after does"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn the_one_show_is_asked_again_once_an_hour_is_up_and_kept_anew_where_it_fails() {
+    let state = scratch("parted-hour");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    assert_eq!(
+        (look(&state, HOUR, &mut here).0, kept(&state)),
+        (2, unanswered_at(1)),
+        "a look a millisecond short of an hour after the one show was asked takes \
+         the record's word"
+    );
+    assert_eq!(
+        (look(&state, HOUR + 1, &mut here), kept(&state)),
+        ((3, vec![KEPT.to_owned()]), unanswered_at(HOUR + 1)),
+        "an hour after, it is asked again before the parts, and the record keeps that \
+         it got no answer as of this look"
+    );
+    assert_eq!(
+        (look(&state, HOUR + 2, &mut here).0, kept(&state)),
+        (2, unanswered_at(HOUR + 1)),
+        "so the look after takes the record's word anew"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_one_show_that_would_answer_again_is_asked_and_forgotten_once_the_hour_is_up() {
+    let state = scratch("parted-answers");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let mut tending = Tending::default();
+    let mut told = |at: u64, here: &mut Machine| {
+        let look = tended(&plan(), &state, at, here);
+        tending.lines(&look, at)
+    };
+    assert_eq!(
+        told(2, &mut here),
+        [format!(
+            "<4>{KEPT}; told again hourly while it fails the same way, line 1 of at most \
+             4 in the last hour"
+        )],
+        "a look that takes the record's word is journalled as one that asked"
+    );
+    here.refusing = None;
+    assert_eq!(
+        (told(3, &mut here), shows(&here), kept(&state)),
+        (Vec::new(), 2, unanswered_at(1)),
+        "within the hour the one show isn't asked, though it would answer: the look \
+         takes parts still, and has nothing new to say"
+    );
+    assert_eq!(
+        (told(HOUR + 1, &mut here), shows(&here), kept(&state)),
+        (
+            vec!["systemd shows the running units in one ask again".to_owned()],
+            1,
+            Value::Null
+        ),
+        "an hour on it is asked, answers, and is the only show: the record keeps \
+         nothing of it, and the journal is told that it ended"
+    );
+    assert_eq!(
+        (told(HOUR + 2, &mut here), shows(&here)),
+        (Vec::new(), 1),
+        "and the look after asks it alone, as one at a stop that kept nothing"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_clock_that_reads_earlier_than_the_record_keeps_asks_the_one_show() {
+    let state = scratch("parted-clock-back");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 100, &mut here).expect("stops");
+    assert_eq!(
+        (look(&state, 50, &mut here).0, kept(&state)),
+        (3, unanswered_at(50)),
+        "an hour can't be counted from a time yet to come, so the one show is asked, \
+         and kept as of the clock's reading now"
+    );
+    assert_eq!(
+        look(&state, 51, &mut here).0,
+        2,
+        "from which the look after counts"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_that_first_finds_the_one_show_unanswered_keeps_it_though_nothing_is_new() {
+    let state = scratch("parted-at-look");
+    let mut here = crowded();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    assert_eq!(
+        kept(&state),
+        Value::Null,
+        "a stop whose one show answered keeps nothing of it"
+    );
+    here.refusing = Some(ALL);
+    here.refusal = Some(UNANSWERED);
+    assert_eq!(
+        (look(&state, 2, &mut here), kept(&state)),
+        ((3, vec![KEPT.to_owned()]), unanswered_at(2)),
+        "the look that waits on it writes the record for that alone, no work or \
+         timer being new to it"
+    );
+    assert_eq!(
+        look(&state, 3, &mut here).0,
+        2,
+        "so the look after asks the parts at once"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_record_that_cant_be_written_costs_only_the_one_show_asked_again() {
+    let state = scratch("parted-unwritten");
+    let mut here = crowded();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let blocked = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&blocked).expect("a folder in the way of the record's write");
+    here.refusing = Some(ALL);
+    here.refusal = Some(UNANSWERED);
+    for at in [2, 3] {
+        assert_eq!(
+            (look(&state, at, &mut here), kept(&state)),
+            ((3, vec![KEPT.to_owned()]), Value::Null),
+            "nothing runs on for want of the note, so the look tells nothing of the \
+             write that failed, and the one show is asked at the look after, which is \
+             within the hour as it says"
+        );
+    }
+    fs::remove_dir(&blocked).expect("the folder out of the way");
+    assert_eq!(
+        (look(&state, 4, &mut here).0, kept(&state)),
+        (3, unanswered_at(4)),
+        "a look that can write the record keeps it"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn where_the_record_keeps_it_and_no_part_is_shown_the_one_show_is_asked_once_after_them() {
+    let state = scratch("parted-none-shown");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusing = Some("--user show");
+    here.refusal = Some("the bus is gone");
+    assert_eq!(
+        (look(&state, 2, &mut here), kept(&state)),
+        (
+            (
+                3,
+                vec![
+                    "couldn't list agents' work: the bus is gone, so any started since the \
+                     stop runs on; it is listed again at each look"
+                        .to_owned()
+                ]
+            ),
+            unanswered_at(1)
+        ),
+        "both parts are refused, so the one show is asked after them, once, with no \
+         part asked over again; what is told is why it failed now, not what the record \
+         keeps, which stands"
+    );
+    here.refusal = Some(UNANSWERED);
+    assert_eq!(
+        look(&state, 3, &mut here),
+        (
+            2,
+            vec![
+                "couldn't list agents' work: systemd named the running units, and showing \
+                 them all got no answer in 6 s, so any started since the stop runs on; it \
+                 is listed again at each look"
+                    .to_owned()
+            ]
+        ),
+        "and where the first part gets no answer, the asking of parts ends there and \
+         the one show's wait is told as at a look that keeps nothing"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn where_the_record_keeps_it_and_one_part_would_hold_them_all_the_one_show_is_asked() {
+    let state = scratch("parted-few");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.units.truncate(32);
+    assert_eq!(
+        (look(&state, 2, &mut here), kept(&state)),
+        ((1, Vec::new()), Value::Null),
+        "no more run than a part holds, so a part would be the show of them all: it \
+         is asked, answers, and the record keeps nothing of it"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_part_unshown_at_a_look_that_takes_the_records_word_is_told_with_its_own_reason() {
+    let state = scratch("parted-part-unshown");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusing = Some(SECOND);
+    here.refusal = None;
+    assert_eq!(
+        (look(&state, 2, &mut here), kept(&state)),
+        ((2, vec![AT_LOOK.to_owned()]), unanswered_at(1)),
+        "the second part is refused: the look tells that and why, asks no show of \
+         them all, and the record's word stands"
+    );
+    let frozen = asked_with(&here, "--user freeze");
+    assert!(
+        frozen.len() == 1 && frozen[0].contains(LATE),
+        "and the record's work in the part unshown is frozen again unseen: {frozen:?}"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_shown_only_a_part_keeps_that_the_one_show_got_no_answer() {
+    let state = scratch("parted-stop-part");
+    let mut here = crowded();
+    here.refusing = Some(SECOND);
+    here.refusal = Some(UNANSWERED);
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    assert_eq!(
+        (shows(&here), kept(&state)),
+        (3, unanswered_at(1)),
+        "the one show and the second part got no answer: the record keeps the first"
+    );
+    assert_eq!(
+        look(&state, 2, &mut here).0,
+        2,
+        "so its look waits on the second part alone"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
