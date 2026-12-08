@@ -61,12 +61,17 @@ pub const CELL_AN_HOUR: usize = 160;
 /// hour before the person's stop: 1,408, where it was 384.
 pub const NODE_AN_HOUR: usize = 640;
 
-/// The most sessions the relays counted by machine ([`Kept::relay`])
-/// may start together through one node in an hour: three machines'
-/// whole hours, so a cell's number of the [`NODE_AN_HOUR`] is left
-/// for the cells that live here. Until 8 December 2026 four busy
-/// rooms beside a node could spend its whole hour between them, and a
-/// cell of its own was refused for starts none of its machine asked.
+/// The most sessions the agents no cell is charged for may start
+/// together through one node in an hour, the relays counted by
+/// machine ([`Kept::relay`]) and the agents of no known cell alike:
+/// three cells' whole numbers, so a cell's number of the
+/// [`NODE_AN_HOUR`] is left for the cells that live here. Until 8
+/// December 2026 four busy rooms beside a node could spend its whole
+/// hour between them, and a cell of its own was refused for starts
+/// none of its machine asked. The first mend of that day held the
+/// relays counted by machine alone, so three such rooms and the
+/// agents of no known cell, who kept a cell's number beside them,
+/// still could.
 pub const RELAYED_AN_HOUR: usize = 480;
 
 const _: () = assert!(
@@ -238,10 +243,11 @@ pub struct Kept {
     /// Whether a link's key proved that relay and the link's own end
     /// asked it, one holding the node's claim on that machine, as the
     /// node that wrote this line read both. Only then is the start
-    /// counted beside its machine's relays alone ([`Kept::relay`]),
-    /// and with every machine's toward the [`RELAYED_AN_HOUR`]: any
-    /// other asker chose the machine its relay names, and a name
-    /// must buy no hour. An agent's start alone says it: the
+    /// counted beside its machine's relays alone ([`Kept::relay`]):
+    /// any other asker chose the machine its relay names, and a name
+    /// must buy no hour. Said or not, it counts with every start no
+    /// cell is charged for toward the [`RELAYED_AN_HOUR`]. An
+    /// agent's start alone says it: the
     /// person's relay, booked only over a link a key proved, counts
     /// toward no number and leaves it unsaid.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1041,10 +1047,12 @@ impl Starts {
             .map(|one| one.at)
             .collect();
         let all: Vec<i64> = counted.iter().map(|one| one.at).collect();
-        // Every machine's relays, which only another relay is held by.
-        let relayed: Vec<i64> = counted
+        // Every start no cell is charged for, each machine's relays
+        // and the agents of no known cell alike, which only another
+        // such start is held by.
+        let uncharged: Vec<i64> = counted
             .iter()
-            .filter(|one| asked.relay().is_some() && one.relay().is_some())
+            .filter(|one| asked.started_by.is_none() && one.started_by.is_none())
             .map(|one| one.at)
             .collect();
         let cell = match (asked.started_by.as_deref(), asked.relay()) {
@@ -1053,7 +1061,8 @@ impl Starts {
             (None, None) => "agents of no known cell".to_owned(),
         };
         // Room comes once enough of the oldest have passed the hour: the
-        // node's for every start, and the cell's for its own.
+        // node's for every start, the cell's for its own, and for a
+        // start no cell is charged for the number all such share.
         let cell_limit = room_after(begun.clone(), CELL_AN_HOUR).map(|room| {
             let why = format!(
                 "{cell} started {} sessions in the last hour, and a cell starts at most \
@@ -1070,18 +1079,18 @@ impl Starts {
             );
             (why, room)
         });
-        let relays_limit = room_after(relayed.clone(), RELAYED_AN_HOUR).map(|room| {
+        let uncharged_limit = room_after(uncharged.clone(), RELAYED_AN_HOUR).map(|room| {
             let why = format!(
-                "machines beside this one relayed {} starts for agents of no known cell in \
-                 the last hour, and their relays together start at most {RELAYED_AN_HOUR} an \
-                 hour",
-                relayed.len()
+                "agents of no known cell started {} sessions through this node in the last \
+                 hour, counting those each machine beside it relayed, and together they \
+                 start at most {RELAYED_AN_HOUR} an hour",
+                uncharged.len()
             );
             (why, room)
         });
         // The limit said is the one whose room comes last, and of two
         // that come together the narrower.
-        [cell_limit, relays_limit, node_limit]
+        [cell_limit, uncharged_limit, node_limit]
             .into_iter()
             .flatten()
             .reduce(|said, next| if next.1 > said.1 { next } else { said })
@@ -3104,7 +3113,7 @@ mod tests {
     // it, and a count for each machine moves none of it: the relays'
     // whole number and one cell's fill it.
     #[test]
-    fn relays_counted_by_machine_stay_within_the_nodes_number() {
+    fn relays_counted_by_machine_count_toward_the_nodes_number() {
         let (_dir, starts) = book();
         let machines = ["wren", "tern", "heron"];
         assert_eq!(machines.len() * CELL_AN_HOUR, RELAYED_AN_HOUR);
@@ -3200,9 +3209,9 @@ mod tests {
             .expect_err("the relays' hour is spent");
         assert!(
             why.contains(&format!(
-                "machines beside this one relayed {most} starts for agents of no known cell"
+                "agents of no known cell started {most} sessions through this node"
             )),
-            "a fourth machine's relay is held by the relays' number: {why}"
+            "a fourth machine's relay is held by the number they share: {why}"
         );
         // What is left is a cell's whole number.
         kept_each(&starts, CELL_AN_HOUR, |_, at| agent("OSPREY", at + 900));
@@ -3212,20 +3221,107 @@ mod tests {
         assert!(why.contains(&osprey_full()), "its own, whole: {why}");
     }
 
-    // And that number holds a relay counted by its machine alone: a
-    // cell's start, a cell's relay and a start counted with the
-    // agents no cell is charged for each go ahead past it.
+    // And that number holds no start a cell is charged for: a cell's
+    // start and a cell's relay each go ahead past it.
     #[test]
-    fn the_relays_number_holds_no_start_but_a_relay_counted_by_its_machine() {
+    fn the_number_they_share_holds_no_start_a_cell_is_charged_for() {
         let (_dir, starts) = book();
         three_rooms_hours(&starts);
         started(&starts, agent("OSPREY", NOW + 900), "h");
-        started(&starts, relayed(Some("gull"), false, NOW + 900), "h");
-        started(&starts, relayed(None, false, NOW + 900), "h");
         let of_cell = Kept {
             started_by: Some("OAR001".to_owned()),
             ..relayed(Some("gull"), true, NOW + 900)
         };
         started(&starts, of_cell, "h");
+    }
+
+    // Our council 000133, 8 December 2026: the number held the relays
+    // counted by machine alone, and the agents of no known cell kept
+    // a cell's number of their own beside it. So three busy rooms and
+    // one asker counted with the rest still filled the node's hour,
+    // and a cell that lives there was refused for starts none of its
+    // machine asked. Every start no cell is charged for is held by
+    // the one number, whichever of them spent it.
+    #[test]
+    fn starts_no_cell_is_charged_for_share_one_number_that_leaves_a_cells() {
+        let (_dir, starts) = book();
+        let most = three_rooms_hours(&starts);
+        for (from, proven) in [(Some("kite"), false), (None, false), (None, true)] {
+            let why = starts
+                .admit(relayed(from, proven, NOW + 900))
+                .expect_err("the hour they share is spent");
+            assert!(
+                why.contains(&format!(
+                    "agents of no known cell started {most} sessions through this node"
+                )),
+                "{from:?}, proven {proven}, is held with the relays: {why}"
+            );
+        }
+
+        // And the other way: what the agents of no known cell spent
+        // is no longer there for a room's relays.
+        let (_dir, starts) = book();
+        kept_each(&starts, CELL_AN_HOUR, |_, at| relayed(None, false, at));
+        let machines = ["wren", "tern"];
+        kept_each(&starts, machines.len() * CELL_AN_HOUR, |number, at| {
+            relayed(Some(machines[number % machines.len()]), true, at)
+        });
+        let why = starts
+            .admit(relayed(Some("heron"), true, NOW + 900))
+            .expect_err("the hour they share is spent");
+        assert!(
+            why.contains(&format!("at most {RELAYED_AN_HOUR} an hour")),
+            "a third room's relay is held by what the rest spent: {why}"
+        );
+        // What is left is a cell's whole number.
+        kept_each(&starts, CELL_AN_HOUR, |_, at| agent("OSPREY", at + 900));
+        let why = starts
+            .admit(agent("OSPREY", NOW + 2000))
+            .expect_err("its own hour is spent");
+        assert!(why.contains(&osprey_full()), "its own, whole: {why}");
+    }
+
+    // The same council: nothing held that the number they share
+    // counts no start a cell is charged for, so one that counted
+    // every start would have the cells that live here spend the
+    // rooms' hour, the fault of 8 December turned about.
+    #[test]
+    fn starts_cells_are_charged_for_spend_none_of_the_number_the_rest_share() {
+        let (_dir, starts) = book();
+        let cells = ["OSPREY", "KESTREL", "HERON1", "WREN01"];
+        kept_each(&starts, RELAYED_AN_HOUR, |number, at| {
+            agent(cells[number % cells.len()], at)
+        });
+        started(&starts, relayed(Some("gull"), true, NOW + 900), "h");
+        started(&starts, relayed(None, false, NOW + 900), "h");
+    }
+
+    // The same council: which limit a refusal says where two bind at
+    // once was held by no case. It says the one whose room comes
+    // last, and of two that come together the narrower: a machine's
+    // own number before the one all such starts share, and that one
+    // before the node's.
+    #[test]
+    fn of_two_limits_whose_room_comes_together_the_narrower_is_said() {
+        let (_dir, starts) = book();
+        three_rooms_hours(&starts);
+        let why = starts
+            .admit(relayed(Some("wren"), true, NOW + 900))
+            .expect_err("wren's hour and the shared one are spent");
+        assert!(
+            why.contains(&format!(
+                "agents of no known cell relayed from wren started {CELL_AN_HOUR} sessions"
+            )),
+            "its own machine's number is said: {why}"
+        );
+
+        kept_each(&starts, CELL_AN_HOUR, |_, at| agent("OSPREY", at));
+        let why = starts
+            .admit(relayed(Some("gull"), true, NOW + 900))
+            .expect_err("the shared hour and the node's are spent");
+        assert!(
+            why.contains(&format!("at most {RELAYED_AN_HOUR} an hour")),
+            "the number such starts share is said, not the node's: {why}"
+        );
     }
 }
