@@ -1,0 +1,246 @@
+//! How a room's word of a session on the room beside it is weighed
+//! before a list shows it ([`super::shown_alone`]): as a room's end
+//! says it, against every name a session held goes by, by its newest
+//! word alone, said once where it is let go, and answered apart from
+//! the node's one thread.
+
+use super::shown_alone::{home, names, tells, told};
+use super::*;
+
+/// This node's own session `s-own`, going by OWNADR.
+fn holds_its_own(store: &Memory) {
+    let own = json!({"session": "s-own", "addresses": ["OWNADR"], "groups": [],
+                     "busy": false, "state": "listening",
+                     "at": jiff::Timestamp::now().to_string(),
+                     "owner": {"pid": P7003, "startTicks": started_at(P7003)}});
+    store.start_here("s-own", own, true);
+}
+
+// A room's end says each presence with the leases it holds, which for
+// a stub are none, said as a list of none. The first head took only a
+// frame that said no list at all as saying nothing beside who the
+// session is, which no end says: every word a real room told would
+// have been let go.
+#[tokio::test]
+async fn one_told_as_a_rooms_end_says_it_with_a_list_of_no_leases_is_listed() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+
+    let link::Frame::Presence { session, body, .. } = tells("s-wren", "WRENAA", "wren") else {
+        panic!("a room's word is a presence");
+    };
+    let as_said = link::Frame::Presence {
+        session,
+        body,
+        leases: Some(Vec::new()),
+        held: None,
+        started_by: None,
+    };
+    tern.says(&[as_said]).await;
+
+    let listed = skiff.lists_one("s-wren").await;
+    assert_eq!(
+        (&listed.machine[..], &listed.address[..]),
+        ("wren", "WRENAA"),
+        "it is listed as living on wren: {listed:?}"
+    );
+}
+
+// The same of each word that says more, which the first head's case
+// held with a list of no leases among them: a fence, a time, a group,
+// a lease, a holder or a starter is no word of who a session is, and
+// a list of no leases is no lease.
+#[tokio::test]
+async fn one_that_says_a_lease_or_more_is_listed_nowhere_and_one_of_no_leases_is() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+    let more = |session: &str, field: &str, value: Value| {
+        let mut body = json!({"session": session, "addresses": [session], "groups": [],
+                              "relayedFrom": "wren"});
+        body[field] = value;
+        told(body)
+    };
+    let beside = |session: &str, leases: Option<Vec<Value>>, held: bool, started_by: bool| {
+        let body = json!({"session": session, "addresses": [session], "groups": [],
+                          "relayedFrom": "wren"});
+        link::Frame::Presence {
+            session: session.to_owned(),
+            body,
+            leases,
+            held: held.then(|| "e0d4".to_owned()),
+            started_by: started_by.then(|| "OAR001".to_owned()),
+        }
+    };
+    let lease = json!({"kind": "changing", "what": "src/link/shown.rs"});
+
+    let said = [
+        more("s-fenced", "fence", json!("strict")),
+        more("s-timed", "at", json!(jiff::Timestamp::now().to_string())),
+        more("s-grouped", "groups", json!(["#repo/mycelium"])),
+        beside("s-leased", Some(vec![lease]), false, false),
+        beside("s-held", None, true, false),
+        beside("s-started", None, false, true),
+        beside("s-unleased", Some(Vec::new()), false, false),
+        tells("s-wren", "WRENAA", "wren"),
+    ];
+    tern.says(&said).await;
+
+    skiff.lists_one("s-wren").await;
+    let all = skiff.lists().await;
+    let mut listed: Vec<_> = (all.iter())
+        .filter(|one| one.machine == "wren")
+        .map(|one| &one.id[..])
+        .collect();
+    listed.sort_unstable();
+    assert_eq!(
+        listed,
+        ["s-unleased", "s-wren"],
+        "one that says a fence, a time, a group, a lease, a holder or a starter is no \
+         word of who a session is, and one that says a list of no leases says no more"
+    );
+}
+
+// Council 000166 (F2, F19): a session goes by a name in either case
+// (`Session::goes_by`), and the first head matched byte for byte, so a
+// room could list a row as `ownadr` beside this node's own OWNADR.
+#[tokio::test]
+async fn one_going_by_a_held_sessions_address_in_another_case_is_listed_nowhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    holds_its_own(&store);
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+
+    let said = [
+        tells("s-else", "ownadr", "wren"),
+        tells("s-wren", "WRENAA", "wren"),
+    ];
+    tern.says(&said).await;
+
+    skiff.lists_one("s-wren").await;
+    let all = skiff.lists().await;
+    assert!(
+        !names(&all, "s-else"),
+        "none is listed by the address its own goes by, in whatever case: {all:?}"
+    );
+}
+
+// Council 000166 (F3, F12, F19): a session that says no address is
+// listed by its id, and one answers to its id as to an address. So a
+// row's id is weighed against the addresses held, and its addresses
+// against the ids held.
+#[tokio::test]
+async fn one_whose_id_or_address_is_another_name_of_a_session_held_is_listed_nowhere() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    holds_its_own(&store);
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+
+    let by_its_id = told(json!({
+        "session": "OWNADR", "addresses": [], "groups": [], "relayedFrom": "wren",
+    }));
+    let said = [
+        by_its_id,
+        tells("s-other", "S-OWN", "wren"),
+        tells("s-wren", "WRENAA", "wren"),
+    ];
+    tern.says(&said).await;
+
+    skiff.lists_one("s-wren").await;
+    let all = skiff.lists().await;
+    assert!(
+        !names(&all, "OWNADR"),
+        "none is listed under an id its own session goes by as an address: {all:?}"
+    );
+    assert!(
+        !names(&all, "s-other"),
+        "nor by an address that is its own session's id: {all:?}"
+    );
+}
+
+// HBZALA's row on the first head (its 125e6edb): a row once kept stood
+// on when the same room's later word of that session was let go at the
+// door, so the list showed what the room no longer said.
+#[tokio::test]
+async fn one_whose_later_word_is_let_go_leaves_the_list() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+    tern.says(&[tells("s-wren", "WRENAA", "wren")]).await;
+    skiff.lists_one("s-wren").await;
+
+    let fenced = told(json!({
+        "session": "s-wren", "addresses": ["WRENAA"], "groups": [],
+        "relayedFrom": "wren", "fence": "agent",
+    }));
+    tern.says(&[fenced, tells("s-mark", "MARKAA", "wren")])
+        .await;
+
+    skiff.lists_one("s-mark").await;
+    let all = skiff.lists().await;
+    assert!(
+        !names(&all, "s-wren"),
+        "its newest word said more than who it is, so no word of it is listed: {all:?}"
+    );
+}
+
+// Council 000166 (F31): each word let go was a line in the node's log,
+// and a room says its word of a session again each time that
+// session's state moves. On Joel's laptop, with some seventy rooms
+// linked, that is a line for every such move of every session a room
+// tells of that the node can't take.
+#[tokio::test]
+async fn a_word_let_go_is_said_once_however_often_its_room_says_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
+    let tern = &mut rooms[0];
+    tern.opens(&["wren"]).await;
+    let before = crate::lines::said().len();
+
+    let on_skiff = |state: &str| {
+        told(json!({
+            "session": "s-here-7q", "addresses": ["HEREAA"], "groups": [],
+            "relayedFrom": "skiff", "state": state,
+        }))
+    };
+    let said = [
+        on_skiff("working"),
+        on_skiff("listening"),
+        on_skiff("working"),
+        tells("s-mark", "MARKAA", "wren"),
+    ];
+    tern.says(&said).await;
+
+    skiff.lists_one("s-mark").await;
+    let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
+        .filter(|line| line.contains("tern told of s-here-7q "))
+        .collect();
+    assert_eq!(
+        said.len(),
+        1,
+        "the log says once that tern's word of it isn't taken: {said:?}"
+    );
+}
+
+// Council 000166 (F4, F22, F29): a list asks for these as often as it
+// asks for the sessions held, and reads as much; answered on the
+// node's one thread, every link's hearing and sending waits behind it.
+#[test]
+fn a_lists_ask_for_these_is_answered_apart_from_the_nodes_one_thread() {
+    assert!(
+        read_apart(&Request::Shown),
+        "what a list asks is read apart, as the sessions held are"
+    );
+}

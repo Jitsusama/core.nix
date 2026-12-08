@@ -38,7 +38,7 @@ impl Dial for PlayedRoom {
 }
 
 /// A room the test plays: what it says to skiff, once it opens.
-struct Room {
+pub(super) struct Room {
     name: &'static str,
     dials: mpsc::UnboundedReceiver<tokio::io::DuplexStream>,
     writing: Option<tokio::io::WriteHalf<tokio::io::DuplexStream>>,
@@ -47,7 +47,7 @@ struct Room {
 impl Room {
     /// Opens its link as the room would, saying it links each of
     /// `links` itself: who it is, and that none of its own lives yet.
-    async fn opens(&mut self, links: &[&str]) {
+    pub(super) async fn opens(&mut self, links: &[&str]) {
         let far = tokio::time::timeout(PATIENCE, self.dials.recv())
             .await
             .expect("skiff dials the room")
@@ -75,7 +75,7 @@ impl Room {
     }
 
     /// Its machine, saying it links each of `links` itself.
-    fn links(&self, links: &[&str]) -> link::Frame {
+    pub(super) fn links(&self, links: &[&str]) -> link::Frame {
         let mut room = facts::measure(self.name, &facts::Sources::nowhere());
         room.state = Readiness::Ready;
         room.links = links.iter().map(|&one| one.to_owned()).collect();
@@ -83,13 +83,13 @@ impl Room {
     }
 
     /// Says each of `frames` to skiff.
-    async fn says(&mut self, frames: &[link::Frame]) {
+    pub(super) async fn says(&mut self, frames: &[link::Frame]) {
         let writing = self.writing.as_mut().expect("the room opened its link");
         says(writing, frames).await;
     }
 
     /// Ends its link, as a room that stops does.
-    async fn stops(&mut self) {
+    pub(super) async fn stops(&mut self) {
         let mut writing = self.writing.take().expect("the room opened its link");
         writing.shutdown().await.expect("its end closes");
     }
@@ -97,7 +97,12 @@ impl Room {
 
 /// Skiff's node, nobody's worker, dialling each of `rooms` as a worker,
 /// with each of `book` a worker in its book, and the rooms to play.
-fn home(dir: &Path, store: &Memory, rooms: &[&'static str], book: &[&str]) -> (Home, Vec<Room>) {
+pub(super) fn home(
+    dir: &Path,
+    store: &Memory,
+    rooms: &[&'static str],
+    book: &[&str],
+) -> (Home, Vec<Room>) {
     for worker in book {
         store.mark_worker(worker, true);
     }
@@ -123,33 +128,33 @@ fn home(dir: &Path, store: &Memory, rooms: &[&'static str], book: &[&str]) -> (H
 }
 
 /// Skiff's node as [`home`] runs it.
-struct Home {
+pub(super) struct Home {
     _node: Running,
     socket: PathBuf,
 }
 
 impl Home {
     /// Every session the node holds, as each client that judges asks.
-    async fn holds(&self) -> Vec<Session> {
+    pub(super) async fn holds(&self) -> Vec<Session> {
         let socket = self.socket.clone();
         let asked = tokio::task::spawn_blocking(move || held_at(&socket));
         asked.await.expect("the client asks")
     }
 
     /// Every session a list holds now ([`listed_at`]).
-    async fn lists(&self) -> Vec<Session> {
+    pub(super) async fn lists(&self) -> Vec<Session> {
         let socket = self.socket.clone();
         let asked = tokio::task::spawn_blocking(move || listed_at(&socket));
         asked.await.expect("the list asks")
     }
 
     /// Session `id` once a list holds it.
-    async fn lists_one(&self, id: &'static str) -> Session {
+    pub(super) async fn lists_one(&self, id: &'static str) -> Session {
         listed_one(self.socket.clone(), id).await
     }
 
     /// Returns once a list holds no session `id`.
-    async fn lists_no_more(&self, id: &'static str) {
+    pub(super) async fn lists_no_more(&self, id: &'static str) {
         let socket = self.socket.clone();
         let gone = tokio::task::spawn_blocking(move || {
             while listed_at(&socket).iter().any(|one| one.id == id) {
@@ -212,7 +217,7 @@ fn listed_at(socket: &Path) -> Vec<Session> {
 
 /// A room's word of `session`, going by `address`, living on `on`,
 /// another room: who it is and nothing else, as a stub says it.
-fn tells(session: &str, address: &str, on: &str) -> link::Frame {
+pub(super) fn tells(session: &str, address: &str, on: &str) -> link::Frame {
     told(json!({
         "session": session, "addresses": [address], "groups": [],
         "relayedFrom": on, "state": "listening", "title": "Draws the lane",
@@ -220,7 +225,7 @@ fn tells(session: &str, address: &str, on: &str) -> link::Frame {
 }
 
 /// A room's word of the session `body` names, with nothing beside it.
-fn told(body: Value) -> link::Frame {
+pub(super) fn told(body: Value) -> link::Frame {
     link::Frame::Presence {
         session: body["session"].as_str().expect("it names one").to_owned(),
         body,
@@ -231,7 +236,7 @@ fn told(body: Value) -> link::Frame {
 }
 
 /// A room's word of `session` of its own, going by `address`.
-fn runs(session: &str, address: &str) -> link::Frame {
+pub(super) fn runs(session: &str, address: &str) -> link::Frame {
     told(json!({
         "session": session, "addresses": [address], "groups": [], "busy": true,
         "state": "working", "at": jiff::Timestamp::now().to_string(),
@@ -239,7 +244,7 @@ fn runs(session: &str, address: &str) -> link::Frame {
 }
 
 /// Whether `sessions` lists `id` at all.
-fn names(sessions: &[Session], id: &str) -> bool {
+pub(super) fn names(sessions: &[Session], id: &str) -> bool {
     sessions.iter().any(|one| one.id == id)
 }
 
@@ -424,56 +429,6 @@ async fn one_on_a_room_this_node_links_is_listed_only_by_that_rooms_word() {
         names(&skiff.lists().await, "s-wren"),
         "and what tern told of a room it links goes as that room's own link opens, \
          with nothing else"
-    );
-}
-
-#[tokio::test]
-async fn one_that_says_more_than_who_it_is_is_listed_nowhere() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let store = Memory::default();
-    let (skiff, mut rooms) = home(dir.path(), &store, &["tern"], &["wren"]);
-    let tern = &mut rooms[0];
-    tern.opens(&["wren"]).await;
-    let more = |session: &str, field: &str, value: Value| {
-        let mut body = json!({"session": session, "addresses": [session], "groups": [],
-                              "relayedFrom": "wren"});
-        body[field] = value;
-        told(body)
-    };
-    let beside = |session: &str, leases: bool, held: bool, started_by: bool| {
-        let body = json!({"session": session, "addresses": [session], "groups": [],
-                          "relayedFrom": "wren"});
-        link::Frame::Presence {
-            session: session.to_owned(),
-            body,
-            leases: leases.then(Vec::new),
-            held: held.then(|| "e0d4".to_owned()),
-            started_by: started_by.then(|| "OAR001".to_owned()),
-        }
-    };
-
-    let said = [
-        more("s-fenced", "fence", json!("strict")),
-        more("s-timed", "at", json!(jiff::Timestamp::now().to_string())),
-        more("s-grouped", "groups", json!(["#repo/mycelium"])),
-        beside("s-leased", true, false, false),
-        beside("s-held", false, true, false),
-        beside("s-started", false, false, true),
-        tells("s-wren", "WRENAA", "wren"),
-    ];
-    tern.says(&said).await;
-
-    skiff.lists_one("s-wren").await;
-    let all = skiff.lists().await;
-    let listed: Vec<_> = (all.iter())
-        .filter(|one| one.machine == "wren")
-        .map(|one| &one.id[..])
-        .collect();
-    assert_eq!(
-        listed,
-        ["s-wren"],
-        "one that says a fence, a time, a group, a lease, a holder or a starter is no \
-         word of who a session is"
     );
 }
 

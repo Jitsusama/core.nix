@@ -43269,6 +43269,210 @@ mod tests {
         );
     }
 
+    /// A skiff whose own link with wren stands, holding each of
+    /// `sessions` as wren's node says it: at work behind a fence, in
+    /// a group, going by its id in upper case.
+    fn skiff_beside_wren(sessions: &[&str]) -> Memory {
+        let skiff = Memory::default();
+        skiff.mark_worker("wren", true);
+        skiff
+            .mark_admitted("wren", now() - 1_000)
+            .expect("wren's link let in");
+        for session in sessions {
+            let said = json!({
+                "session": session, "addresses": [session.to_ascii_uppercase()],
+                "groups": ["#weir"], "state": "working", "title": "Mends the weir",
+                "fence": "agent", "at": jiff::Timestamp::now().to_string(),
+            });
+            skiff
+                .put_presence(session, "wren", &said)
+                .expect("wren's session kept");
+        }
+        skiff
+    }
+
+    /// The machine `frame` says its session lives on, where it is a
+    /// presence that says one.
+    fn said_to_live_on(frame: &Frame) -> Option<&str> {
+        match frame {
+            Frame::Presence { body, .. } => body.get(stubs::RELAYED_FROM).and_then(Value::as_str),
+            _ => None,
+        }
+    }
+
+    /// Tern's machine, saying its own links reach each of `links`.
+    fn tern_linking(links: &[&str]) -> Frame {
+        let Frame::Machine(mut machine) = HOME.declaring() else {
+            panic!("tern declares its machine");
+        };
+        machine.links = links.iter().map(|&one| one.to_owned()).collect();
+        Frame::Machine(machine)
+    }
+
+    // Joel on 8 December 2026: «we should not be relying on my laptop,
+    // it is heavily loaded». His node links every room itself, 73 of
+    // them, so that his lists hold every session. A room that links
+    // the room beside it tells the machine that made it who lives
+    // there, which that machine's node keeps for its list alone
+    // (`shown`): as a stub says a session, who it is and no more.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_the_machine_that_made_it_who_lives_on_a_room_it_links() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_beside_wren(&["wren01"]);
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let heard = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
+
+        let Some(Frame::Presence {
+            body,
+            leases,
+            held,
+            started_by,
+            ..
+        }) = heard.last()
+        else {
+            panic!("skiff tells tern of wren's session");
+        };
+        let who = json!({
+            "session": "wren01", "addresses": ["WREN01"], "groups": [],
+            "relayedFrom": "wren", "state": "working", "title": "Mends the weir",
+        });
+        assert_eq!(
+            *body, who,
+            "who it is and where it lives, with no fence, group or time"
+        );
+        let leases = leases.as_ref().map(Vec::len);
+        assert!(
+            leases.unwrap_or(0) == 0 && held.is_none() && started_by.is_none(),
+            "and with no lease, holder or starter beside it: {heard:?}"
+        );
+    }
+
+    // The machine that made a room says back which of the machines the
+    // room links its own links reach too. Of those it hears each
+    // session from the session's own machine, so the room tells it
+    // none, ends what it told, and tells again once that machine says
+    // it reaches the room beside no longer.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_its_maker_of_no_room_the_makers_own_links_reach() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_beside_wren(&["wren01"]);
+        let room = dir.path().join("room");
+        let (_end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
+
+        says(&mut writing, &[tern_linking(&["wren"])]).await;
+        let ended =
+            |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "wren01");
+        heard_until(&mut lines, ended).await;
+
+        says(&mut writing, &[tern_linking(&[])]).await;
+        let again = heard_until(&mut lines, |frame| presence_of(frame, "wren01")).await;
+        assert_eq!(
+            again.last().and_then(said_to_live_on),
+            Some("wren"),
+            "tern reaches wren no longer, so skiff tells it of wren's session again"
+        );
+    }
+
+    // A room can hold many lanes, and a home node keeps no more of one
+    // machine's sessions from one room than a link is told of one
+    // machine's (`stubs::MOST_FROM`). So a room tells no more, the
+    // first by their ids.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_tells_its_maker_of_no_more_of_one_room_than_a_link_is_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let ids: Vec<String> = (0..=stubs::MOST_FROM)
+            .map(|nth| format!("wren{nth:03}"))
+            .collect();
+        let ids: Vec<&str> = ids.iter().map(|id| &id[..]).collect();
+        let skiff = skiff_beside_wren(&ids);
+        let room = dir.path().join("room");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+
+        let mut heard = heard_until(&mut lines, |frame| presence_of(frame, "wren063")).await;
+        heard.extend(said_before(&skiff, &mut lines, "tide01").await);
+
+        let told = heard.iter().filter_map(said_to_live_on).count();
+        assert_eq!(
+            told,
+            stubs::MOST_FROM,
+            "skiff tells tern of as many of wren's sessions as a link is told, not one more"
+        );
+        assert!(
+            !heard.iter().any(|frame| presence_of(frame, "wren064")),
+            "the last by its id is the one left"
+        );
+    }
+
+    /// Skiff's end with kestrel, a room it made, on a skiff that tells
+    /// stubs and whose own links reach wren and tern, a session of
+    /// each held as its machine says it: heard up to its saying which
+    /// of the machines kestrel said it links, gull and wren, its own
+    /// links reach too.
+    async fn skiff_saying_back(skiff: &Memory, dir: &std::path::Path) -> SkiffEnding {
+        let seat = |session: &str| json!({"session": session, "addresses": [], "groups": []});
+        for (session, machine) in [("wren01", "wren"), ("tern01", "tern")] {
+            skiff.mark_worker(machine, true);
+            skiff
+                .mark_admitted(machine, now() - 1_000)
+                .expect("its link let in");
+            skiff
+                .put_presence(session, machine, &seat(session))
+                .expect("its session kept");
+        }
+        let (skiff_end, far_reading, mut far) = home_over(skiff.clone(), true, dir);
+        says(&mut far, &opening("kestrel")).await;
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let mut machine = serde_json::to_value(kestrel).expect("a machine says itself");
+        machine["links"] = json!(["gull", "wren"]);
+        let said = serde_json::from_value::<Frame>(json!({"Machine": machine})).expect("a frame");
+        says(&mut far, &[said]).await;
+        let mut lines = BufReader::new(far_reading).lines();
+        let wren = Some(vec!["wren".to_owned()]);
+        heard_until(&mut lines, |frame| links_said(frame) == wren).await;
+        (lines, far, skiff_end)
+    }
+
+    // A room tells the machine that made it who lives on the rooms it
+    // links, but for those that machine says its own links reach. So a
+    // node that tells stubs says back, of the machines a room said it
+    // links, each its own links reach, and no machine the room didn't
+    // name: it is told of no session it hears of itself, and a room
+    // learns no machine's name by it.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_says_back_which_of_a_rooms_links_its_own_links_reach() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_lines, _far, _ended) = skiff_saying_back(&skiff, dir.path()).await;
+    }
+
+    // Three rooms' links at Joel's node dropped together at 19:29:19Z
+    // on 8 December 2026 and were back 9 to 11 seconds on. Through a
+    // drop that short the node holds the room's sessions out of reach,
+    // so a room's word of them would be let go, each said in its log,
+    // and taken back as the link returned: it says the room still for
+    // as long as an end is held, and then no longer.
+    #[tokio::test(start_paused = true)]
+    async fn a_home_end_says_a_room_still_whose_own_link_dropped_until_an_end_would_be_held() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (mut lines, _far, _ended) = skiff_saying_back(&skiff, dir.path()).await;
+
+        let (began, left) = (tokio::time::Instant::now(), now());
+        skiff.mark_ended("wren", left).expect("the drop marked");
+        store::out_of_reach(&skiff, "wren", left, Some(left));
+        heard_until(&mut lines, |frame| links_said(frame) == Some(Vec::new())).await;
+
+        let took = began.elapsed();
+        assert!(
+            took >= ENDS_AFTER && took < ENDS_AFTER + 2 * LOOK_EVERY,
+            "skiff says it reaches wren no longer once an end would be held, at the \
+             first look after: {took:?}"
+        );
+    }
+
     // A sibling's node that takes a build says each session ended and
     // then drops its link: nothing is held through it by then, and the
     // room is still not left the time an end is held with no word of

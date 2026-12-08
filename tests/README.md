@@ -224,6 +224,9 @@ reader.
   own account's that ended still told how it ended
 - `shared.rs`: a quest shared and waited for, printing one JSON line
   however the wait ends and failing unless the machine holds it
+- `shown.rs`: `mycelium shown` asking the node, by a word of its
+  own, for the sessions rooms told it of that live on rooms beside
+  them, and printing its answer as one line
 - `receptors.rs`: what `mycelium receptors say` leaves on disk, its
   owner's alone, and each word it refuses, so nothing a receptor read can
   reach the file, each ending 64 but a process that isn't running;
