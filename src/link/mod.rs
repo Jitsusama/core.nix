@@ -45804,6 +45804,27 @@ mod tests {
         makers: &[Option<&str>],
         runs: Vec<Run>,
     ) -> (Vec<String>, Vec<Run>) {
+        let machines = makers.iter().map(|maker| tern_made_by(*maker)).collect();
+        runs_asked_by_a_room_whose_end_says(word, reached, machines, runs).await
+    }
+
+    /// tern's machine as its node says it, declaring, and saying
+    /// `maker` as the machine that made it.
+    fn tern_made_by(maker: Option<&str>) -> Machine {
+        let mut tern = tern_undeclared();
+        tern.declared = Some(declares(true));
+        tern.made_by = maker.map(str::to_owned);
+        tern
+    }
+
+    /// As [`runs_asked_of_skiff`], tern's end saying each of
+    /// `machines` of its machine in turn before it asks.
+    async fn runs_asked_by_a_room_whose_end_says(
+        word: Word,
+        reached: Reached,
+        machines: Vec<Machine>,
+        runs: Vec<Run>,
+    ) -> (Vec<String>, Vec<Run>) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("room");
         std::fs::create_dir_all(&kept).expect("its folder");
@@ -45839,12 +45860,11 @@ mod tests {
         let (far_reading, mut far_writing) = tokio::io::split(far);
         let mut lines = BufReader::new(far_reading).lines();
         let mut opening = tern_opens_taking(true);
-        opening.extend(makers.iter().map(|maker| {
-            let mut tern = tern_undeclared();
-            tern.declared = Some(declares(true));
-            tern.made_by = maker.map(str::to_owned);
-            Frame::Machine(Box::new(tern))
-        }));
+        opening.extend(
+            machines
+                .into_iter()
+                .map(|tern| Frame::Machine(Box::new(tern))),
+        );
         says(&mut far_writing, &opening).await;
         heard_until(&mut lines, |frame| matches!(frame, Frame::Machine(_))).await;
         let frames: Vec<Frame> = (1..)
@@ -46304,6 +46324,50 @@ mod tests {
                 &said[before..]
             );
         }
+    }
+
+    // 20JEF4 2b517352: a node too slow to answer one keep has its
+    // end say its machine as the end measures it, which reads no
+    // maker, and the room so loaded is the one that asks a run of
+    // the room beside it. So only a frame its node answered takes
+    // back the maker it said: one that declares, or that says it
+    // declares nothing, which is taken at its word at once.
+    #[tokio::test]
+    async fn a_sibling_rooms_word_of_its_maker_stands_past_a_frame_its_node_never_answered() {
+        let unanswered = tern_undeclared();
+        let machines = vec![tern_made_by(Some("kestrel")), unanswered];
+        let runs = vec![packed(Some(GIVEN))];
+        let (failed, handed) =
+            runs_asked_by_a_room_whose_end_says(Word::Ungiven, Reached::ByKey, machines, runs)
+                .await;
+        assert_eq!(failed, [HANDED], "it goes to the node");
+        let marks: Vec<(bool, bool)> = handed
+            .iter()
+            .map(|run| (run.proven, says_made_alike(run)))
+            .collect();
+        assert_eq!(
+            marks,
+            [(false, true)],
+            "on the maker its node last said, which no frame of its node's took back"
+        );
+
+        let before = crate::lines::said().len();
+        let mut nothing = tern_undeclared();
+        nothing.declares_nothing = true;
+        let machines = vec![tern_made_by(Some("kestrel")), nothing];
+        let runs = vec![packed(Some(GIVEN))];
+        let (failed, handed) =
+            runs_asked_by_a_room_whose_end_says(Word::Ungiven, Reached::ByKey, machines, runs)
+                .await;
+        assert_eq!(failed.len(), 1, "it is refused: {failed:?}");
+        assert!(handed.is_empty(), "its node is asked nothing: {handed:?}");
+        let logged = format!("{NOT_ALIKE}tern has said no machine made it");
+        let said = crate::lines::said();
+        assert!(
+            said[before..].iter().any(|line| line.contains(&logged)),
+            "a node that answered saying no maker is taken at its word: {:?}",
+            &said[before..]
+        );
     }
 
     // A record of its maker kept on the first word of an end that
