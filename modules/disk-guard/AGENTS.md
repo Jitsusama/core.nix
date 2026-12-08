@@ -114,6 +114,16 @@ or launchd, and [`home.nix`][2] the account's.
   than six hours ago is walked again, oldest first, a tenth of the record
   or a minute of walking per survey at most, which is what counts a
   change deeper than the stamp reads.
+- **Dating quests' scratch.** An entry of a working quest's scratch is
+  dated by its newest write four levels down, and a survey that finds it
+  too young to offer keeps that date, in `sizes.json` too: only a write
+  moves it, and only later, so the entry is read again only once its
+  window from that date is up, six hours in `tmp/`, twelve beside it, two
+  days where a live session works. On 8 December a laptop's guard read
+  3 GB every hourly survey dating every entry afresh. An entry whose times
+  are set back, or one swapped for an older by its name, stays as young
+  as the one found: kept for longer, never shorter. `src/scratch.rs`
+  holds it.
 - **Windows.** How long a thing has to sit idle before it goes narrows with
   each band, and counts only time the machine was awake. Even while healthy,
   waste goes, and so does what nobody has used for long: a build after a
