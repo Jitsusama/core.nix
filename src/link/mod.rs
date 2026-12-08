@@ -52718,6 +52718,63 @@ mod tests {
         );
     }
 
+    // The council on the mend before this one (000108): no test
+    // showed where its refusal stops, so it could have refused every
+    // carry back from a room made for the person and stayed green. A
+    // machine that says it declares itself no worker, as a person's
+    // own does, asks the room it made for the person the carry back
+    // as it always did; asked before it has said, it answers to ask
+    // again, and is asked again here.
+    #[tokio::test]
+    async fn a_maker_that_declares_no_worker_asks_the_room_it_made_the_carry_back() {
+        let made = Back {
+            heard: Heard::Made,
+            ..Back::ASKED
+        };
+        let mut link = skiff_linked_back(made).await;
+        let a_carry = |frame: &Frame| matches!(frame, Frame::Carry { .. });
+        let heard = loop {
+            let mut asking = asks_the_carry(&link.asks, made).expect("a carry to ask");
+            tokio::select! {
+                heard = heard_until(&mut link.lines, &a_carry) => break heard,
+                refused = &mut asking => {
+                    assert!(
+                        matches!(&refused, Ok(Ok(Err(why))) if why.contains("has yet to say")),
+                        "refused only while skiff has yet to say what it declares: {refused:?}"
+                    );
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+            }
+        };
+        assert!(
+            matches!(heard.last(), Some(Frame::Carry { to, checked: true, .. }) if to == "skiff"),
+            "tern is asked the carry back: {heard:?}"
+        );
+    }
+
+    // HBZALA's pin, 8 December 2026: the mark of the person's carry
+    // passes an unproven dial only for a session a carry this end
+    // asked back listed. A room beside this one, heard so by what
+    // both machines declare over such a dial, gains nothing by it:
+    // its marked arrival is refused as it was, and nothing is handed
+    // on with a mark.
+    #[tokio::test]
+    async fn a_room_besides_marked_arrival_over_an_unproven_dial_gains_no_mark() {
+        let beside = Back {
+            heard: Heard::Declared,
+            carry: None,
+            ..Back::ASKED
+        };
+        let home = arrival("tern", "skiff", "01b2");
+        assert!(home.carries, "marked as the person's carry as it is asked");
+        let (reply, handed) = start_asked_back(beside, home).await;
+        assert!(reply.is_err(), "skiff refuses it: {reply:?}");
+        assert!(
+            handed.iter().all(|(_, start, _)| !start.carries),
+            "and hands on no mark: {handed:?}"
+        );
+    }
+
     /// A node at `socket` that answers each start relayed to it as
     /// started on skiff, telling of it, and refuses all else.
     fn relays_node(socket: &std::path::Path) -> mpsc::UnboundedReceiver<crate::wire::Request> {
