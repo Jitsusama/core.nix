@@ -78,7 +78,11 @@ impl Slices {
 /// didn't read, as on a machine that has neither.
 #[must_use]
 pub fn read() -> Option<Slices> {
+    // A machine with no name for its boot keeps no cgroup tree either,
+    // so there is no count to read and the day says nothing by slice.
     let boot = fs::read_to_string(BOOT).ok()?;
+    // With no cgroup of its own to read, user.slice is left whole, as it
+    // is for a process outside any account's manager.
     let own = fs::read_to_string("/proc/self/cgroup").unwrap_or_default();
     Some(Slices {
         boot: boot.trim().to_owned(),
@@ -93,6 +97,8 @@ pub fn read() -> Option<Slices> {
 /// to none of them. None where the root's `io.stat` names no drive.
 #[must_use]
 pub fn read_in(root: &Path, own: &str) -> Option<BTreeMap<String, u64>> {
+    // A tree with no io.stat at its root counts no bytes by device, as
+    // an older kernel's doesn't, so nothing is said by slice.
     let (device, took) = drive(&fs::read_to_string(root.join("io.stat")).ok()?)?;
     let mut wrote = children(root, &device, "");
     let account = records::account(own);
@@ -146,6 +152,9 @@ fn children(folder: &Path, device: &str, prefix: &str) -> BTreeMap<String, u64> 
     entries
         .filter_map(Result::ok)
         .filter_map(|entry| {
+            // A file beside the cgroups has no io.stat under it, and a
+            // cgroup that ended since the folder was listed wrote nothing
+            // more, so its bytes fall to the share charged to no slice.
             let stat = fs::read_to_string(entry.path().join("io.stat")).ok()?;
             let bytes = stat
                 .lines()
