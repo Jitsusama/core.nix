@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::system::Runs;
 use super::words::{couldnt, named};
-use super::{Plan, Took, beyond, lock, standing, step, stood, units, write_paused};
+use super::{Plan, Took, beyond, lock_written, standing, step, stood, units, write_paused};
 use crate::record;
 
 /// Says the stop `id` on this machine, `host`, and on each other machine
@@ -44,7 +44,7 @@ pub fn stop_told(
     runs: &mut dyn Runs,
     here: &mut dyn FnMut(&[String]),
 ) -> io::Result<Vec<Took>> {
-    let _held = lock(state)?;
+    let _held = lock_written(state)?;
     let said = super::record(id, host, at);
     record::keep(&state.join("stops"), id, &said)?;
     let mut paused = json!({

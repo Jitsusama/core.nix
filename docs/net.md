@@ -157,18 +157,22 @@ derivation it has at the head: nothing main moved reaches it, so its pass
 at the head stands.
 
 Where main's moves do reach one, it runs again at a
-head that holds main, but for `vm-desktop-keeps-pace`, the one test
-`tools/merge-net/must-run.txt` says a revert mends. For a head whose pass
-main's moves left stale, that test's pass at the head stands while the
+head that holds main only where a revert comes too late for it: a test
+named to run whole, but for `vm-desktop-keeps-pace`, the one test
+`tools/merge-net/must-run.txt` says a revert mends, and a test of an area
+on that list that main itself moved since the head parted from it, which
+nothing has run with both changes. That test's pass at
+the head, and the pass of any other test named by its subtests, stands while the
 head is no more than ninety minutes behind main, counted from the first
-merge main made that the head lacks: a test of 26 minutes can't pass at
-the main of the minute while main moves every few, so the net runs it
-after the merge and holds a merge it fails at. How far behind the head is
+merge main made that the head lacks: a test of 26 minutes, or fifty
+minutes of subtests, can't pass at the main of the minute while main moves
+every few, so the net runs them after the merge and holds a merge they
+fail at. How far behind the head is
 gets read once, when `ready` first weighs it, and that answer holds for
 ninety minutes of the weighings and asks that follow, so the time `ready`
 itself takes, weighing again as main moves, never runs a writer's ninety
 out. Past either ninety, or
-where git doesn't say when that merge was made, it too runs again at a
+where git doesn't say when that merge was made, each runs again at a
 head that holds main.
 
 A VM test main has since made read the change is not

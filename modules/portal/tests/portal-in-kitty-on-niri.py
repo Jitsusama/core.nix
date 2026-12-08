@@ -256,6 +256,11 @@ def screen(listening: str) -> str:
     return said.stdout.decode() if said.returncode == 0 else ""
 
 
+def copied() -> list[str]:
+    """Give each line on the clipboard, without the blanks a box ends its rows in."""
+    return [yanked.strip() for yanked in clipboard().splitlines()]
+
+
 def line(listening: str) -> str:
     """Give the last row of kitty's screen that holds anything, which is the portal's line."""
     rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
@@ -363,17 +368,13 @@ def through_the_outline(desk: Desk, pictures: Path) -> None:
 def from_part_to_part(desk: Desk, pictures: Path) -> None:
     """Go back to the start of the fold he is in, and select on to the part under it."""
     held, opens = desk.held, desk.opens
-
-    def parted() -> list[str]:
-        return [yanked.strip() for yanked in clipboard().splitlines()]
-
     press("[[")
     press("V")
     held(lambda: opens(LINES), "V hadn't selected the line [ twice went to")
     press("]]")
     shot(pictures, "21-brackets-back-capital-v-brackets-on")
     press("y")
-    held(lambda: parted() == PARTED, f"the lines from part to part, {PARTED!r}, weren't yanked")
+    held(lambda: copied() == PARTED, f"the lines from part to part, {PARTED!r}, weren't yanked")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
 
 
@@ -457,6 +458,16 @@ def through_folds(desk: Desk, pictures: Path) -> None:
     press("za")
     held(folded, "z and a hadn't closed the fold the cursor is in")
     shot(pictures, "28-z-a")
+    # A selection on the closed fold holds its four lines, and copies them.
+    press("V")
+    held(
+        lambda: opens(LINES) and "4 lines" in line(desk.listening),
+        "V on a closed fold hadn't selected the four lines it holds",
+    )
+    shot(pictures, "28a-capital-v")
+    press("y")
+    held(lambda: copied() == PARTED[:4], f"the fold's lines, {PARTED[:4]!r}, weren't yanked whole")
+    held(lambda: opens(NORMAL) and folded(), "y hadn't gone back to Normal, the fold closed still")
     press("zR")
     held(unfolded, "z and R hadn't opened every fold again")
 

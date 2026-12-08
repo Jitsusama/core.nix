@@ -11,17 +11,26 @@
 //! it is the same build: nothing main moved reaches it, and its pass at
 //! the head stands, which `ready` asks for as of any head (`own.rs`).
 //! Where they differ the test is named, and passes only at a head that
-//! holds main, as before, but for the desktop's pace test, the one
-//! `tools/merge-net/must-run.txt` says a revert mends: its pass at the
-//! head stands while the head is no more than ninety minutes behind
-//! main (`STANDS_FOR`), read when `ready` first weighs that pass
-//! (`first_weighed`). It takes 26 minutes, so it can't pass at the
-//! main of the minute while main moves every seven, and on 7 December
-//! a change nearly every crate reads was refused for it through two
-//! hours of runs. The net runs it after the merge and holds a merge it
-//! fails at. Every other test `needs` names is there because a revert
-//! comes too late for a machine that switched, so none stands this
-//! way.
+//! holds main where a revert comes too late for it: a test `needs`
+//! named to run whole (`tools/merge-net/must-run.txt`), the desktop's
+//! pace test aside, which that list says a revert mends, and a test
+//! of an area on that list that main itself moved (`late.rs`). Any
+//! other test's pass at the head stands while the head is no more than
+//! ninety minutes behind main (`STANDS_FOR`), read when `ready` first
+//! weighs that pass (`first_weighed`): the pace test's, and that of a
+//! test named by its subtests, which is named because it owns a file
+//! the change touched. The net runs each after the merge and holds a
+//! merge it fails at.
+//!
+//! The pace test takes 26 minutes, so it can't pass at the main of
+//! the minute while main moves every seven, and on 7 December a
+//! change nearly every crate reads was refused for it through two
+//! hours of runs. A test named by its subtests was held to main all
+//! the same, as one a revert comes too late for. On 8 December a
+//! change to the shell's own pages had 31 of the desktop's tests
+//! named so, fifty minutes of runs, and main moved the shell's
+//! folder seven times in six hours: each move sent every one of them
+//! to run again, so it found no fifty quiet minutes to merge in.
 //!
 //! The derivations are asked of nix at the head and at the merge at
 //! once, each commit's tests in up to four parts where they are many,
@@ -244,7 +253,7 @@ fn at_the_merge(commit: &str, main: &str, named: &Named) -> Result<Option<String
     at_the_merge_by(&stopped_within, at, (commit, main), named, weighed)
 }
 
-/// When `ready` first weighed the pace test's pass at `commit`, a head
+/// When `ready` first weighed a pass that may stand at `commit`, a head
 /// that has lacked a merge of main's since `parted`, in seconds since
 /// the epoch, kept under the net's state folder at `root`: `now` where
 /// it never did, which is kept for the asks that follow.
@@ -327,17 +336,12 @@ pub(super) fn forget(folder: &Path, old: &dyn Fn(&str) -> bool) {
 /// the weighings and asks that follow. On 7 December the desktop's
 /// pace test took 26 minutes and a merge's build is allowed an hour.
 ///
-/// What the bound gives: a change lands on a pace pass made no more
-/// than three hours of main's merges ago, so a slowed desktop is one
-/// of a few dozen merges to revert, and `ready`'s own weighings never
-/// use up the time a writer had when it asked.
+/// What the bound gives: a change lands on a pass made no more than
+/// three hours of main's merges ago, so a slowed desktop, or a test
+/// the net then fails on main, is one of a few dozen merges to
+/// revert, and `ready`'s own weighings never use up the time a writer
+/// had when it asked.
 const STANDS_FOR: u64 = 90 * 60;
-
-/// The VM tests whose pass at a head stands so: those
-/// `tools/merge-net/must-run.txt` runs before a merge though a revert
-/// mends what they find. Every other is there because a revert comes
-/// too late for a machine that switched to a main it fails at.
-const A_REVERT_MENDS: [&str; 1] = ["vm-desktop-keeps-pace"];
 
 /// How far ahead of this machine's clock main's merge may be dated and
 /// still be read as made now, in seconds: two clocks drift by seconds,
@@ -461,8 +465,19 @@ fn cut<'a, 'b>(tests: &'a [&'b str]) -> Vec<&'a [&'b str]> {
     (0..count).map(part).collect()
 }
 
+/// How many bytes of free memory a nix wants that says `tests` VM
+/// tests: 1 GB for each and one more. On 8 December a nix that said
+/// eight of the desktop's held 6.2 GB at its most, and took 90
+/// seconds; one that said one held 1.2 GB, and took 15. The 4 GB to
+/// a nix that the builds at the merge go by was measured over plain
+/// checks, and eight such nix would have held 50 GB between them.
+fn memory_to(tests: usize) -> u64 {
+    let tests = u64::try_from(tests).unwrap_or(u64::MAX);
+    tests.saturating_add(1).saturating_mul(1 << 30)
+}
+
 /// Makes the command that runs nix, told how many seconds it may
-/// take; by a thread for each part of the tests at each commit.
+/// take; by each thread that asks a part of the tests at a commit.
 type Timed<'a> = &'a (dyn Fn(&str) -> Command + Sync);
 
 /// The derivation of each of `tests`, in their order, at the head and
@@ -561,7 +576,13 @@ fn at_the_merge_by(
     let ((repo, top), (commit, main), (root, now)) = (at, of, weighed);
     let lands = lands_as(repo, main, commit).map_err(Uncarried::owed)?;
     let tests = tests(named);
-    let at_once = parts::at_once().0;
+    let (at_once, by_cores) = parts::at_once_with(memory_to(cut(&tests)[0].len()));
+    if at_once < by_cores {
+        eprintln!(
+            "merge-net: free memory holds the ask to {at_once} nix at once, where this \
+             machine's cores allow {by_cores}, so its parts go in turns"
+        );
+    }
     let (at_head, at_merge) = at_both(nix, top, (commit, &lands), &tests, at_once)?;
     let moved = moved(&tests, &at_head, &at_merge);
     if moved.is_empty() {
@@ -571,13 +592,19 @@ fn at_the_merge_by(
         "what main moved reaches what these VM tests are built from: {}",
         moved.join(", ")
     );
-    if let Some(early) = moved.iter().find(|test| !A_REVERT_MENDS.contains(*test)) {
-        return Err(Uncarried::owed(format!(
-            "{said}; a revert comes too late for {early}, so each passes only at a head \
-             that holds main"
-        )));
+    // What a revert comes too late for holds the head to main: a test
+    // named whole, or one of an area main itself moved (`late.rs`).
+    let to_main = |why: String| {
+        Uncarried::owed(format!(
+            "{said}; {why}, so each passes only at a head that holds main"
+        ))
+    };
+    let mains = late::mains_moves(repo, commit, &lands)
+        .map_err(|why| to_main(format!("which files main moved couldn't be read ({why})")))?;
+    if let Some(early) = late::late(&crate::rules::areas(), named, &moved, &mains) {
+        return Err(to_main(early));
     }
-    // Read here, where the pace test's pass is weighed and not before:
+    // Read here, where a pass that may stand is weighed and not before:
     // an ask that nix didn't answer, or that main's moves don't reach,
     // begins no count.
     let Some(parted) = parted_at(repo, commit, main) else {
@@ -738,5 +765,6 @@ fn moved<'a>(tests: &[&'a str], at_head: &[String], at_merge: &[String]) -> Vec<
     moved.map(|(test, _)| *test).collect()
 }
 
+mod late;
 #[cfg(test)]
 mod tests;
