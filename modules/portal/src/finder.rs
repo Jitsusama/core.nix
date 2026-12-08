@@ -74,6 +74,8 @@ pub enum Lists {
     Cells,
     /// The cells that need Joel, each with what it asks.
     Needing,
+    /// The cells he was in that have taken a turn since.
+    Changed,
     /// The quests that have a cell, each a list of its cells.
     Quests,
     /// The cells of one quest, a level in from the quests.
@@ -90,9 +92,10 @@ pub enum Lists {
 impl Lists {
     /// The lists a level in from the one that names them, in the order
     /// it names them.
-    pub const WITHIN: [Self; 6] = [
+    pub const WITHIN: [Self; 7] = [
         Self::Cells,
         Self::Needing,
+        Self::Changed,
         Self::Quests,
         Self::Receptors,
         Self::Said,
@@ -107,6 +110,7 @@ impl Lists {
             Self::All => "Portal",
             Self::Cells => "Cells",
             Self::Needing => "Needs you",
+            Self::Changed => "Changed",
             Self::Quests => "Quests",
             Self::Quest => "Quest",
             Self::Receptors => "Receptors",
@@ -121,6 +125,7 @@ impl Lists {
             Self::All => None,
             Self::Cells
             | Self::Needing
+            | Self::Changed
             | Self::Quests
             | Self::Receptors
             | Self::Said
@@ -135,6 +140,7 @@ impl Lists {
             Self::All => "what the finder lists",
             Self::Cells => "every cell, by how it stands",
             Self::Needing => "the cells that wait on you, and what each asks",
+            Self::Changed => "the cells you were in that took a turn since",
             Self::Quests => "each quest with a cell, by its worst cell",
             Self::Quest => "the cells of one quest",
             Self::Receptors => "what takes in from outside, and how much today",
@@ -151,7 +157,8 @@ impl Lists {
             Self::Needing if typed.trim().is_empty() => "no cell needs you",
             Self::Quests if typed.trim().is_empty() => "no cell says its quest",
             Self::Quest if typed.trim().is_empty() => "no cell works on it now",
-            Self::Cells | Self::Needing | Self::Quest => "no cell answers that",
+            Self::Changed if typed.trim().is_empty() => "no cell you were in took a turn since",
+            Self::Cells | Self::Needing | Self::Changed | Self::Quest => "no cell answers that",
             Self::Quests => "no quest answers that",
             Self::Receptors if typed.trim().is_empty() => "the node says no receptor",
             Self::Receptors => "no receptor answers that",
@@ -2025,6 +2032,7 @@ mod tests {
     fn the_list_a_level_out_names_each_list_a_level_in_with_how_many_rows_it_holds() {
         let holds = |lists: Lists| match lists {
             Lists::Needing => 2,
+            Lists::Changed => 7,
             Lists::Quests => 3,
             Lists::Receptors => 4,
             Lists::Said => 5,
@@ -2034,6 +2042,7 @@ mod tests {
         let each = [
             Found::List(Lists::Cells, 1012),
             Found::List(Lists::Needing, 2),
+            Found::List(Lists::Changed, 7),
             Found::List(Lists::Quests, 3),
             Found::List(Lists::Receptors, 4),
             Found::List(Lists::Said, 5),
@@ -2044,7 +2053,7 @@ mod tests {
         assert_eq!(lists("cells lanes", holds), [], "a word no title holds");
         let shows = Shows {
             lists: Lists::All,
-            all: 6,
+            all: 7,
             ..resting(&each, None)
         };
         let (rows, _) = drawn(80, 24, &shows);
@@ -2054,13 +2063,14 @@ mod tests {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
-        assert_eq!(rows[3].trim(), across("Portal", "6 of 6"));
+        assert_eq!(rows[3].trim(), across("Portal", "7 of 7"));
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
-        assert_eq!(rows[8].trim(), across("Quests", "3"));
-        assert_eq!(rows[9].trim(), across("Receptors", "4"));
-        assert_eq!(rows[10].trim(), across("Said", "5"));
-        assert_eq!(rows[11].trim(), across("Outline", "6"));
+        assert_eq!(rows[8].trim(), across("Changed", "7"));
+        assert_eq!(rows[9].trim(), across("Quests", "3"));
+        assert_eq!(rows[10].trim(), across("Receptors", "4"));
+        assert_eq!(rows[11].trim(), across("Said", "5"));
+        assert_eq!(rows[12].trim(), across("Outline", "6"));
         assert_eq!(rows[14].trim(), "Needs you");
         assert_eq!(
             rows[15].trim(),

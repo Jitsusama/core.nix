@@ -15,7 +15,11 @@
 //! path git names as committed, or an empty folder, is clear. Git
 //! saying nothing to both is no answer: a file under another case of
 //! the name, on a filesystem that folds case, and a file in a checkout
-//! nested in the tree are named by neither.
+//! nested in the tree are named by neither. Git isn't asked here by a
+//! name that isn't text. What stands under one where the merge adds a
+//! file is in the way with no asking: the head holds no such path and
+//! the tree holds no change, so it isn't committed. What stands under
+//! one on the way to such a file can't be told, and the tree is left.
 //!
 //! Git guards the move as well (`brought.rs`), so a file that appears
 //! between this reading and the move isn't lost. This reading is what
@@ -44,11 +48,14 @@ pub(super) struct Weighed {
     pub clash: Option<String>,
 }
 
-/// What merging `main` into the head of the tree at `folder` makes, or
-/// what its writer is told where git can't say. A merge that clashes
-/// writes too, its marks and what either side left, so its paths are
-/// read all the same.
-pub(super) fn weighed(folder: &Path, main: &str) -> Result<Weighed, String> {
+/// What merging `main` into `head`, the commit asked of, makes in the
+/// tree at `folder`, or what its writer is told where git can't say.
+/// The commit is named, never read as the tree's head: the merge is
+/// committed with it as a parent, and a head that moved since the tree
+/// was read would give a tree that leaves the commit's own work out. A
+/// merge that clashes writes too, its marks and what either side left,
+/// so its paths are read all the same.
+pub(super) fn weighed(folder: &Path, head: &str, main: &str) -> Result<Weighed, String> {
     let unweighed = |why: &str| {
         format!(
             "merge-net couldn't weigh the merge of origin's main here, so it takes main \
@@ -69,7 +76,7 @@ pub(super) fn weighed(folder: &Path, main: &str) -> Result<Weighed, String> {
         "--write-tree",
         "--name-only",
         "-z",
-        "HEAD",
+        head,
         main,
     ])?;
     let said = String::from_utf8_lossy(&merged.stdout);
@@ -90,7 +97,7 @@ pub(super) fn weighed(folder: &Path, main: &str) -> Result<Weighed, String> {
         "-z",
         "--diff-filter=A",
         "--ignore-submodules=none",
-        "HEAD",
+        head,
         tree,
         "--",
     ])?;
@@ -141,9 +148,16 @@ pub(super) fn clear(git: &Git, folder: &Path, writes: &[PathBuf]) -> Result<Vec<
                 continue;
             }
             let Some(name) = at.to_str() else {
-                return Err(unread(format!(
-                    "{shown} stands there, under a name that isn't text"
-                )));
+                if at != file.as_path() {
+                    return Err(unread(format!(
+                        "{shown} stands there, under a name that isn't text"
+                    )));
+                }
+                let clear = found.is_dir() && empty(&folder.join(at));
+                if !clear && !way.contains(&shown) {
+                    way.push(shown);
+                }
+                break;
             };
             let asked = |which: &[&str]| {
                 let listed = [

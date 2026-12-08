@@ -212,26 +212,65 @@ fn files_not_committed_out_of_the_merges_way_keep_no_tree_from_being_moved() {
 
 #[cfg(target_os = "linux")]
 #[test]
-fn a_name_that_isnt_text_that_stands_nowhere_keeps_no_tree_from_being_moved() {
+fn a_name_that_isnt_text_keeps_a_tree_from_being_moved_only_where_something_stands_there() {
     use std::os::unix::ffi::OsStrExt;
     let (repo, head, _) = tree("brought-bytes", "ours", "theirs");
+    let odd = repo.join(std::ffi::OsStr::from_bytes(b"caf\xe9"));
     git_in(&repo, &["checkout", "-q", "main"]);
-    fs::write(
-        repo.join(std::ffi::OsStr::from_bytes(b"caf\xe9")),
-        "main's\n",
-    )
-    .unwrap();
+    fs::write(&odd, "main's\n").unwrap();
     git_in(&repo, &["add", "-A"]);
     git_in(&repo, &["commit", "-qm", "a name that isn't text"]);
     let main = git_in(&repo, &["rev-parse", "HEAD"]);
     git_in(&repo, &["checkout", "-q", "head"]);
+    // Something of nobody's stands there, which git can't be asked
+    // of by a name that isn't text.
+    fs::write(&odd, "nobody's\n").unwrap();
+    let (stood, ran) = brought(&repo, &head, &main, [false, false]);
+    let stays = [
+        git_in(&repo, &["rev-parse", "HEAD"]),
+        fs::read_to_string(&odd).unwrap_or_default(),
+    ];
+    fs::remove_file(&odd).unwrap();
     let (did, _) = brought(&repo, &head, &main, [false, false]);
     let parents = git_in(&repo, &["log", "-1", "--format=%P"]);
     let _ = fs::remove_dir_all(&repo);
+    assert_eq!(
+        stood,
+        told("caf\u{fffd}", ""),
+        "a file in the way under a name that isn't text wasn't the last thing said, \
+         named as nearly as text can, or its writer was sent to a merge by hand"
+    );
+    assert_eq!(
+        (stays, ran),
+        (
+            [head.clone(), "nobody's\n".to_owned()],
+            Vec::<String>::new()
+        ),
+        "a tree holding a file in the way under a name that isn't text was moved, the \
+         file written over, or a run started"
+    );
     assert!(
         matches!(did, Brought::Taken { .. }) && parents == format!("{head} {main}"),
         "a file main adds under a name that isn't text, where nothing stands, kept \
          main from being taken in: {did:?}"
+    );
+}
+
+#[test]
+fn a_link_not_committed_on_the_way_to_what_main_adds_keeps_the_tree_from_being_moved() {
+    // Main adds a file in a folder; the tree holds a link under the
+    // folder's name, to a folder of its writer's own.
+    let (repo, head, _) = tree("brought-linked", "ours", "theirs");
+    let main = main_gains(&repo, &[], &[("d/f", "main's\n")]);
+    write(&repo, "kept/f", "nobody's\n");
+    ignore(&repo, "kept\n");
+    std::os::unix::fs::symlink("kept", repo.join("d")).unwrap();
+    let (did, after) = tried(&repo, &head, &main, "kept/f");
+    assert_eq!(
+        (did, after),
+        (told("d", ""), kept(head)),
+        "a link in the way of a folder main makes didn't keep the tree from being \
+         moved, or what it leads to was written over"
     );
 }
 

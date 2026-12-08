@@ -156,13 +156,27 @@ pub fn asked_tree(
     Ok(!lands.is_empty() && lands == holds)
 }
 
-/// Whether the pass at `candidate` is carried to `head`, each cut from
-/// its own base on `main`, in the repo at `repo` ([`same_tree`]).
+/// Whether what stood at `candidate` is carried to `head`, each cut
+/// from its own base on `main`, in the repo at `repo` ([`same_tree`]).
+/// Where git can't say, it isn't, which is said.
 pub fn carried(repo: &Path, main: &str, candidate: &str, head: &str) -> bool {
-    let base_on = |commit: &str| crate::git_at(repo, &["merge-base", main, commit]).ok();
-    base_on(candidate)
-        .zip(base_on(head))
-        .is_some_and(|(base, branched)| same_tree(repo, (&base, candidate), (&branched, head)))
+    asked_carried(repo, main, candidate, head).unwrap_or_else(|why| {
+        eprintln!("merge-net: {}", unsaid(candidate, head, &why));
+        false
+    })
+}
+
+/// As [`carried`], or why git couldn't say. A head carries its own
+/// whatever git can say of a base: until 8 December one whose base on
+/// main git couldn't give lost what stood at the head itself, and
+/// nothing was said of why.
+fn asked_carried(repo: &Path, main: &str, candidate: &str, head: &str) -> Result<bool, String> {
+    if candidate == head {
+        return Ok(true);
+    }
+    let base_on = |commit: &str| crate::git_at(repo, &["merge-base", main, commit]);
+    let (base, branched) = (base_on(candidate)?, base_on(head)?);
+    asked_tree(repo, (&base, candidate), (&branched, head))
 }
 
 /// The id `git patch-id` gives, taken `kind`, of the diff from `base` to
@@ -391,7 +405,10 @@ mod tests {
             carried(&repo, &main, &gated, &rebased),
             carried(&repo, &main, &gated, &amended),
             carried(&repo, "no-such-main", &gated, &rebased),
+            carried(&repo, "no-such-main", &rebased, &rebased),
         ];
+        let unbased = asked_carried(&repo, "no-such-main", &gated, &rebased)
+            .map_err(|why| why.contains("no-such-main"));
         let ids = [
             patch_id(&repo, &base, &gated),
             patch_id(&repo, &base, &amended),
@@ -418,9 +435,15 @@ mod tests {
         );
         assert_eq!(
             carries,
-            [true, false, false],
+            [true, false, false, true],
             "a pass isn't carried to a rebase by each one's own base on main, or is \
-             carried to an amend or where git can't give the bases"
+             carried to an amend or where git can't give the bases, or a head doesn't \
+             carry its own where git can't"
+        );
+        assert_eq!(
+            unbased,
+            Err(true),
+            "a base git couldn't give wasn't said with the name git couldn't read"
         );
     }
 

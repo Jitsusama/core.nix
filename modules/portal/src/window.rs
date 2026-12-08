@@ -56,6 +56,7 @@ use crate::line::{self, Says};
 use crate::modes::{Does, Mode, Modes, Step};
 use crate::node::Heard;
 use crate::reach::{self, Answered, Asked, Reach};
+use crate::seen::Seen;
 use crate::theme::Theme;
 use crate::verbs;
 
@@ -131,6 +132,9 @@ pub struct Opens {
     /// Where the cell he was in last is kept, for the next bare
     /// portal to open on.
     pub last: Last,
+    /// What he has seen of each cell, by which the finder lists the
+    /// ones that changed since.
+    pub seen: Seen,
 }
 
 /// How a window came by the cell it opens on.
@@ -255,6 +259,9 @@ pub struct Window<Out: Write> {
     /// Where the cell he was in last is kept: each cell this window
     /// gives the keys to, as it's given them.
     where_he_was: Last,
+    /// What he has seen of each cell: the turn each had last taken
+    /// as this window showed it.
+    seen: Seen,
 }
 
 /// What asked for a cell to be opened.
@@ -349,7 +356,9 @@ impl<Out: Write> Window<Out> {
             unread: matches!(opens.came, Came::Needing | Came::Back),
             leaves: opens.leaves,
             where_he_was: opens.last,
+            seen: opens.seen,
         };
+        window.sees();
         window.read_waits();
         if opens.came != Came::Named {
             // The terminal's keys are read from here on, and stamped as
@@ -419,6 +428,16 @@ impl<Out: Write> Window<Out> {
         } else {
             self.where_he_was.taken();
         }
+    }
+
+    /// Notes the turn the cell shown has last taken as one he has
+    /// seen: as the window opens on it, as it takes another cell's
+    /// place, and at each turn it takes while it's the one shown.
+    /// Whatever the keys are, it's before him: a cell he only reads
+    /// has still been read.
+    pub(super) fn sees(&mut self) {
+        let turn = self.order.turns.get(&self.cell.address);
+        self.seen.saw(&self.cell.address, turn.map(String::as_str));
     }
 
     fn heard(&mut self, told: Told) -> io::Result<Option<Ended>> {
@@ -510,6 +529,7 @@ impl<Out: Write> Window<Out> {
                     self.modes.counted();
                 }
                 self.order.turns = cells::turns(&self.held);
+                self.sees();
                 self.read_waits();
                 self.found_again();
             }
@@ -1313,6 +1333,7 @@ mod tests {
             // The mirror, which needs him from the start, says no time.
             waits: Some(Waits::new()),
             last: Last::default(),
+            seen: Seen::default(),
         }
     }
 
@@ -1836,7 +1857,7 @@ mod tests {
         opened.type_in("-");
         assert_eq!(opened.asked(), ["look away"]);
         let (titled, needing) = (row(&opened, "Portal  "), row(&opened, "Needs you  "));
-        assert!(titled.ends_with("  6 of 6"), "six lists: {titled}");
+        assert!(titled.ends_with("  7 of 7"), "seven lists: {titled}");
         assert!(needing.ends_with("  1"), "one needs him: {needing}");
         assert!(
             chosen(&opened).starts_with("Cells  "),
@@ -1883,6 +1904,99 @@ mod tests {
         assert_eq!(opened.asked(), [""; 0], "Return held opened a cell");
         opened.returns(went + Duration::from_secs(2));
         assert_eq!(opened.asked(), ["look away", "join MIRROR"]);
+    }
+
+    /// The gate, the mirror and the rooms as the node says them, each
+    /// having last taken a turn at `minute`.
+    fn all_turned(minute: u8) -> [Value; 3] {
+        [
+            turned("GATE01", "Gate on a Room", "moving", minute),
+            turned("MIRROR", "The Mirror Builds", "needs-you", minute),
+            turned("ROOMS1", "Rooms Link to Rooms", "moving", minute),
+        ]
+    }
+
+    /// Goes from the gate a window opened on to the rooms, has every
+    /// cell take a turn then, the gate he left, the rooms before him
+    /// and the mirror no window has shown, and gives what the finder,
+    /// a level out, says of its list of the cells that changed.
+    fn left_the_gate_for_a_turn(opened: &mut Opened) -> String {
+        node_says(opened, &all_turned(10));
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(opened, "bn");
+        assert_eq!(opened.asked(), ["join ROOMS1"]);
+        opened.hears_joined("ROOMS1", "echo at the rooms; sleep 30");
+        opened.until("at the rooms");
+        node_says(opened, &all_turned(30));
+        opened.type_in(" f");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-");
+        opened.starting("Changed  ")
+    }
+
+    #[test]
+    fn a_cell_he_left_is_listed_as_changed_once_it_takes_a_turn_and_until_it_s_shown_again() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        let counted = left_the_gate_for_a_turn(&mut opened);
+        assert!(counted.ends_with("  1"), "one he left changed: {counted}");
+        opened.type_in("jj");
+        let went = Instant::now();
+        opened.returns(went);
+        let titled = opened.starting("Changed  ");
+        assert!(titled.ends_with("  1 of 1"), "the gate alone: {titled}");
+        let gate = opened.rested_on();
+        assert!(gate.contains("Gate on a Room"), "not the gate: {gate}");
+        // Shown again it has changed no more, and the rooms he left
+        // for it have taken no turn since he saw them.
+        opened.returns(went + Duration::from_secs(2));
+        let asked = opened.asked();
+        assert_eq!(asked.last().map(String::as_str), Some("join GATE01"));
+        opened.hears_joined("GATE01", "echo at the gate; sleep 30");
+        opened.until("at the gate");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-");
+        let counted = opened.starting("Changed  ");
+        assert!(counted.ends_with("  0"), "none changed now: {counted}");
+        opened.type_in("jj");
+        opened.returns(Instant::now() + Duration::from_secs(4));
+        let none = opened.starting("no cell you were in");
+        assert_eq!(none, "no cell you were in took a turn since");
+    }
+
+    #[test]
+    fn the_cell_a_window_opens_on_is_seen_before_the_node_says_any_more_of_it() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        let later = opened.window.seen.changed("GATE01", Some("9"));
+        assert!(later, "the gate it opened on would take a turn unseen");
+        let other = opened.window.seen.changed("MIRROR", Some("9"));
+        assert!(!other, "the mirror, which no window has shown, was seen");
+    }
+
+    #[test]
+    fn a_cell_another_window_of_the_realm_s_showed_since_is_listed_as_changed_no_more() {
+        let state = State::of("seen-by-another");
+        let seen = || Seen::of(Some(&state.0), Some("harbour"));
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        opened.window.seen = seen();
+        let counted = left_the_gate_for_a_turn(&mut opened);
+        assert!(
+            counted.ends_with("  1"),
+            "the gate he left changed: {counted}"
+        );
+        // Another window of the realm's shows the gate at the turn it
+        // has taken, which this one reads as the node next speaks.
+        let turn = opened.window.order.turns.get("GATE01").cloned();
+        seen().saw("GATE01", turn.as_deref());
+        node_says(&mut opened, &all_turned(30));
+        let counted = opened.starting("Changed  ");
+        assert!(
+            counted.ends_with("  0"),
+            "the gate was seen there: {counted}"
+        );
     }
 
     #[test]
@@ -4371,6 +4485,7 @@ mod tests {
             leaves: None,
             waits: Some(Waits::new()),
             last: Last::default(),
+            seen: Seen::default(),
         };
         let outs = (Vec::new(), Vec::new());
         let window = Window::open(outs, opens, (60, 1), (0, 0), tell).expect("a shell joins");

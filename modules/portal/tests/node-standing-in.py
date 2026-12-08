@@ -11,7 +11,9 @@ key, which is told a few seconds on that what the session does now has moved,
 so a finder left open is seen to follow it. The cells are made up, one needing
 Joel, for two and a half hours by whatever clock the check runs on, and some
 stuck, so a portal given no name has the one cell to open, its line has counts
-to say and its finder a wait. Once a file is there beside SOCKET, named as
+to say and its finder a wait. Every cell says it last took a turn at the one
+instant, so a cell is one that changed only where a window saw it before
+that. Once a file is there beside SOCKET, named as
 it is but ending .answered, Joel has answered that cell and none needs him,
 so a portal given no name has only where he was to go by. It serves until
 it's ended.
@@ -67,6 +69,9 @@ SAID = [
     ("KEYS02", "Cut the keys again", 40, ["failed"], "the turn ended with no answer"),
     ("MIRROR", "Run it in the sandbox", 180, ["taken_up", "answered"], ""),
 ]
+# When every cell last took a turn: the same instant, so the order they are
+# listed in rests on none, and a cell a window showed before it has changed.
+TURNED = "2026-12-08T10:00:00Z"
 # What the cell that needs Joel asks him, in a line, as its record says it
 # for as long as it needs him.
 ASKS = "Which room does it run in?"
@@ -84,7 +89,7 @@ WAITS_ON = "Joel, to say which room it runs in"
 MOVES = 5.0
 
 
-def cells(*, needing: bool) -> list[dict[str, str]]:
+def cells(*, needing: bool) -> list[dict[str, object]]:
     """Give each cell's record, as the node's watch of its cells does.
 
     The one that needs Joel is moving instead once he has answered it.
@@ -100,6 +105,7 @@ def cells(*, needing: bool) -> list[dict[str, str]]:
             "standing": standing if needing or standing != NEEDS else "moving",
             "asks": ASKS if needing and standing == NEEDS else "",
             "quest": quest,
+            "usage": {"last_turn": TURNED},
         }
         for address, name, standing, quest in CELLS
     ]
