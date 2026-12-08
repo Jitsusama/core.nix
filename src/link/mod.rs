@@ -208,8 +208,8 @@ const HELD_FOR: Duration = Duration::from_secs(60 * 60);
 const READ_BACK: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// How many of those lines a reading sends at once, the oldest
-/// first, as it begins and then a keep ([`End::read_on`]): a busy
-/// room's own sessions said twelve
+/// first, as it begins and then as many at each keep
+/// ([`End::read_on`]): a busy room's own sessions said twelve
 /// thousand lines in a day, counted on one on 7 December 2026, and
 /// a day sent as one burst by each room as it took a build was half
 /// a million frames in a minute at the one node every room's link
