@@ -25,6 +25,7 @@
   and only the slashes a folder's path ends in are taken off, walked from its end, a run of
   two million inside it or ending it read at once; and the word a login shell starts a
   session's pi by is its name where none is named, else the path named as one word, a start
-  kept by its realm's holder or run as it is where there's none, and the journal's line says
-  which pi the sessions start, and that one named can't be run
+  kept by its realm's holder or run as it is where there's none, a pi named tried as a file
+  the account may run and never a folder, and the journal's line says which pi the sessions
+  start, and that one named can't be run
 ''

@@ -256,11 +256,12 @@
   # the shell starts here runs (Sessions.qml's piWord), and told nothing
   # where the account names none or has no pi, so those start pi by name
   # as before, whatever the login's environment holds under the name. The
-  # path is quoted as systemd reads an entry, and the name is the one
-  # Sessions.qml reads. The Ask row carries a question on under no program
-  # of its own, so in the machine's pi too. The machines with pi are their
-  # own, since the shell comes with the graphical role and pi with the
-  # workstation's.
+  # path is quoted as systemd reads an entry, and the name is the one the
+  # sessions' own check tells its shell, whose starts then run the path
+  # (a-spawn-kept-in-the-background-opens-no-window). The Ask row carries
+  # a question on under no program of its own, so in the machine's pi too.
+  # The machines with pi are their own, since the shell comes with the
+  # graphical role and pi with the workstation's.
   the-shell-is-told-the-machines-pi =
     let
       service = home: home.systemd.user.services.quickshell.Service;

@@ -203,7 +203,7 @@ Singleton {
     }
     Process {
         id: piTried
-        command: ["test", "-x", root.machinesPi]
+        command: SessionStarts.trying(root.machinesPi)
         onExited: code => {
             root.piRuns = code === 0;
             if (!root.piRuns)
