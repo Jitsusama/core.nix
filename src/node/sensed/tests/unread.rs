@@ -492,3 +492,80 @@ fn an_ask_only_named_is_a_word_of_the_records_every_cell_may_read_and_no_other()
         "it has the one it was shown, and says nothing of the one it wasn't"
     );
 }
+
+// Pins of four edges of the read proof. An ask by exactly the count
+// of a record set aside is its reader's word that it has it. An ask
+// by a count past the node's own, read as one after nought, is no
+// such word of a record, standing or set aside. And an ask from
+// beneath leaves a record set aside unread again whoever asks, one
+// only named too: that costs a telling and never loses one, where
+// the cell's own reader, proved by name alone for a while, starts
+// over after an answer it never got.
+#[test]
+fn an_ask_by_the_count_of_a_record_set_aside_is_its_readers_word_that_it_has_it() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    assert_eq!(shown(&tray, 3).len(), 1, "an ask by its first's count");
+    tray.stand(&both, 5_000);
+    assert_eq!(first_at(&tray), json!(3), "it stands as it stood");
+}
+
+#[test]
+fn an_ask_by_a_count_past_the_nodes_own_is_no_word_that_its_reader_has_a_record() {
+    let (dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+    assert_eq!(shown(&tray, 9).len(), 2, "one past the node's count");
+
+    let again = started_again(&dir, &tray, |_| {});
+    again.stand(&second, 61_000);
+    let top = read(&again, 0)[0]["seq"].as_u64().expect("a count");
+    again.stand(&both, 62_000);
+    let told = read(&again, top);
+    assert_eq!(
+        told.len(),
+        1,
+        "a count the node never gave is read as nought, which says nothing: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}
+
+#[test]
+fn an_ask_by_a_count_past_the_nodes_own_leaves_a_record_set_aside_unread_again() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    assert_eq!(shown(&tray, 9).len(), 1, "one past the node's count");
+    tray.stand(&both, 5_000);
+    let told = shown(&tray, 4);
+    assert_eq!(
+        told.len(),
+        1,
+        "read as one after nought, it is beneath what was set aside: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}
+
+#[test]
+fn an_ask_only_named_from_beneath_leaves_a_record_set_aside_unread_again() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    assert_eq!(asked_by_name(&tray, 0).len(), 0, "one named starts over");
+    assert_eq!(shown(&tray, 4).len(), 0, "its own reader asks on");
+    tray.stand(&both, 5_000);
+    let told = shown(&tray, 4);
+    assert_eq!(
+        told.len(),
+        1,
+        "an ask from beneath, whoever made it, tells it once more: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}
