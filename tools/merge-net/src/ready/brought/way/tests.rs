@@ -234,14 +234,11 @@ fn a_name_that_isnt_text_keeps_a_tree_from_being_moved_only_where_something_stan
     let (did, _) = brought(&repo, &head, &main, [false, false]);
     let parents = git_in(&repo, &["log", "-1", "--format=%P"]);
     let _ = fs::remove_dir_all(&repo);
-    let Brought::Left(Some(said)) = stood else {
-        panic!("a file under a name that isn't text, in the merge's way, let it by: {stood:?}");
-    };
-    assert!(
-        said.starts_with(
-            "merge-net couldn't read what stands where the merge of origin's main writes"
-        ) && said.ends_with("stands there, under a name that isn't text"),
-        "a file in the way under a name that isn't text wasn't said as that: {said}"
+    assert_eq!(
+        stood,
+        told("caf\u{fffd}", ""),
+        "a file in the way under a name that isn't text wasn't the last thing said, \
+         named as nearly as text can, or its writer was sent to a merge by hand"
     );
     assert_eq!(
         (stays, ran),

@@ -15,7 +15,11 @@
 //! path git names as committed, or an empty folder, is clear. Git
 //! saying nothing to both is no answer: a file under another case of
 //! the name, on a filesystem that folds case, and a file in a checkout
-//! nested in the tree are named by neither.
+//! nested in the tree are named by neither. Git isn't asked here by a
+//! name that isn't text. What stands under one where the merge adds a
+//! file is in the way with no asking: the head holds no such path and
+//! the tree holds no change, so it isn't committed. What stands under
+//! one on the way to such a file can't be told, and the tree is left.
 //!
 //! Git guards the move as well (`brought.rs`), so a file that appears
 //! between this reading and the move isn't lost. This reading is what
@@ -144,9 +148,16 @@ pub(super) fn clear(git: &Git, folder: &Path, writes: &[PathBuf]) -> Result<Vec<
                 continue;
             }
             let Some(name) = at.to_str() else {
-                return Err(unread(format!(
-                    "{shown} stands there, under a name that isn't text"
-                )));
+                if at != file.as_path() {
+                    return Err(unread(format!(
+                        "{shown} stands there, under a name that isn't text"
+                    )));
+                }
+                let clear = found.is_dir() && empty(&folder.join(at));
+                if !clear && !way.contains(&shown) {
+                    way.push(shown);
+                }
+                break;
             };
             let asked = |which: &[&str]| {
                 let listed = [
