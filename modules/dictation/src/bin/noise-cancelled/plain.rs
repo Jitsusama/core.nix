@@ -10,11 +10,11 @@
 //! or through a filter, is told to pipe.rs, which wakes its capture so the
 //! worker hears it (worker.rs), and it's told no longer a few seconds
 //! after no call does, since that capture alone would keep it running to
-//! the call's end, and a filter before it. Nothing is cleaned while it's heard, and nothing
-//! it hears leaves memory but the scorer's numbers. A microphone whose
-//! twin is recorded from is the twin's call, and judged as that. Which
-//! app the call is in, and what it records from, is said in the journal,
-//! so each app's calls show whether it hears a twin.
+//! the call's end, and a filter before it. Nothing is cleaned while it's
+//! heard, and nothing it hears leaves memory but the scorer's numbers. A
+//! microphone whose twin is recorded from is the twin's call, and judged
+//! as that. Which app the call is in, and what it records from, is said
+//! in the journal, so each app's calls show whether it hears a twin.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufReader;
@@ -33,7 +33,11 @@ const AGAIN: Duration = Duration::from_mins(1);
 /// How long a microphone stays heard once no call records from it, as
 /// long as a call that stops recording counts as on: a call between
 /// microphones, or one whose app reconnects, is heard as one call, and
-/// two pieces would each need a minute of their own to be judged.
+/// two pieces would each need a minute of their own to be judged. One
+/// fall-back of two seconds is so heard twelve at most, its two, a
+/// call's five in ending and these five, far short of that minute. A
+/// call that keeps coming back to a microphone inside the hold is heard
+/// there throughout, as one made at it.
 const HELD: Duration = calls::ENDS_AFTER;
 
 /// The graph and the call, the microphones told to be heard, when each
@@ -69,9 +73,10 @@ impl Follower {
     /// they've changed: those a call records from while one is on, each
     /// for `HELD` longer, and until a call that is ending is over.
     pub fn stepped(&mut self, now: Instant) -> Option<BTreeSet<String>> {
+        let was_ending = matches!(self.call, Call::Ending(_));
         self.call.step(self.graph.call().is_some(), now);
         let (on, ending) = match self.call {
-            Call::On => (true, false),
+            Call::On => (true, was_ending),
             Call::Ending(_) => (true, true),
             Call::Off | Call::Starting(_) => (false, false),
         };
@@ -82,10 +87,16 @@ impl Follower {
                 self.left.entry(microphone.clone()).or_insert(now);
             }
             // A call that is ending keeps what it heard until it's over,
-            // so an app reconnecting is the one call, as modules/calls
-            // counts it.
+            // and each hold starts over as its app comes back, so an app
+            // reconnecting, its link an array after it, is the one call,
+            // as modules/calls counts it.
+            if ending {
+                for since in self.left.values_mut() {
+                    *since = now;
+                }
+            }
             self.left.retain(|microphone, since| {
-                !heard.contains(microphone) && (ending || now.duration_since(*since) < HELD)
+                !heard.contains(microphone) && now.duration_since(*since) < HELD
             });
             heard.extend(self.left.keys().cloned());
         } else {
@@ -121,9 +132,10 @@ impl Follower {
     /// How long until the call starts or ends, or a microphone no call
     /// records from is heard no longer, if nothing changes.
     pub fn due(&self, now: Instant) -> Option<Duration> {
-        let held = matches!(self.call, Call::On)
-            .then(|| self.left.values().min())
-            .flatten()
+        let held = self
+            .left
+            .values()
+            .min()
             .map(|since| (*since + HELD).saturating_duration_since(now));
         self.call.due(now).or(held)
     }

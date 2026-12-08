@@ -155,6 +155,8 @@ fn a_microphone_running_once_a_call_is_on_is_heard_then() {
 // pw-dump may print a call's link gone an array before its recorder, and
 // its app back an array before its link: one call still, heard
 // throughout, where two pieces would each need a minute of their own.
+// The app is back here as the hold from the link's going runs out, so
+// the hold starts over then, and is over once the link is back.
 #[test]
 fn a_call_whose_link_goes_first_and_comes_back_last_is_heard_throughout() {
     let mut follower = Follower::default();
@@ -177,16 +179,27 @@ fn a_call_whose_link_goes_first_and_comes_back_last_is_heard_throughout() {
         "a call a moment away was heard no longer"
     );
     follower.take(&json!([chrome()]));
+    let back = on + Duration::from_millis(6500);
     assert_eq!(
-        follower.stepped(on + Duration::from_secs(4)),
+        follower.stepped(back),
         None,
         "a call back before its link was heard no longer"
     );
+    assert_eq!(
+        follower.due(back),
+        Some(HELD),
+        "a call back before its link wasn't held a whole moment more"
+    );
     follower.take(&wired_from(31));
     assert_eq!(
-        follower.stepped(on + Duration::from_secs(5)),
+        follower.stepped(back + Duration::from_secs(1)),
         None,
         "a call back on its microphone was told again"
+    );
+    assert_eq!(
+        follower.due(back + Duration::from_secs(1)),
+        None,
+        "a microphone the call is back on was still held"
     );
 }
 
@@ -225,7 +238,7 @@ fn a_call_linked_from_nothing_holds_its_microphone_a_moment_and_no_longer() {
     );
     assert_eq!(
         follower.due(left + Duration::from_secs(1)),
-        Some(HELD - Duration::from_secs(1)),
+        Some(HELD.saturating_sub(Duration::from_secs(1))),
         "nothing wakes the follower as the hold ends"
     );
     assert_eq!(
@@ -236,50 +249,103 @@ fn a_call_linked_from_nothing_holds_its_microphone_a_moment_and_no_longer() {
     assert_eq!(follower.due(left + HELD), None);
 }
 
-/// Noise-cancelled's own capture recording from the MV7's port, which
-/// keeps the MV7 running for as long as it's heard.
-fn our_capture() -> Value {
+/// The laptop's own microphone and its one port, and noise-cancelled's
+/// own capture recording from it, which keeps it running for as long as
+/// it's heard.
+fn the_laptops_with_our_capture() -> Value {
     json!([
+        {"id": 60, "type": "PipeWire:Interface:Node", "info": {"state": "running", "props": {
+            "media.class": "Audio/Source", "node.name": "alsa_input.laptop", "device.id": 71,
+        }}},
+        {"id": 61, "type": "PipeWire:Interface:Port",
+         "info": {"direction": "output", "props": {"node.id": 60}}},
         {"id": 50, "type": "PipeWire:Interface:Node", "info": {"state": "running", "props": {
             "media.class": "Stream/Input/Audio",
-            "node.name": "noise-cancelled.alsa_input.mv7.capture",
+            "application.process.binary": "noise-cancelled",
+            "node.name": "noise-cancelled.alsa_input.laptop.capture",
         }}},
         {"id": 51, "type": "PipeWire:Interface:Port",
          "info": {"direction": "input", "props": {"node.id": 50}}},
         {"id": 52, "type": "PipeWire:Interface:Link",
-         "info": {"output-port-id": 31, "input-port-id": 51}},
+         "info": {"output-port-id": 61, "input-port-id": 51}},
     ])
 }
 
-// 8 December: a call fell back to the laptop's microphone for two
-// seconds, and noise-cancelled's capture kept it running and heard for
-// the 41 minutes the call went on, which then offered Choose by Ear for
-// a microphone no call was made on.
-#[test]
-fn a_microphone_the_call_leaves_is_heard_no_longer_though_our_capture_runs_it() {
+fn both() -> BTreeSet<String> {
+    BTreeSet::from(["alsa_input.laptop".to_owned(), "alsa_input.mv7".to_owned()])
+}
+
+/// A call a minute on the MV7 that has just fallen back to the laptop's
+/// microphone, and when it fell.
+fn fallen_back() -> (Follower, Instant) {
     let mut follower = Follower::default();
     let start = Instant::now();
     follower.take(&json!([mv7("running"), chrome()]));
     follower.take(&wired_from(31));
     follower.stepped(start);
-    let on = start + Duration::from_secs(3);
-    assert_eq!(follower.stepped(on), Some(the_mv7()));
-    follower.take(&our_capture());
     assert_eq!(
-        follower.stepped(on + Duration::from_secs(1)),
-        None,
-        "our capture beside the call changed what's heard"
+        follower.stepped(start + Duration::from_secs(3)),
+        Some(the_mv7())
     );
-    follower.take(&wired_from(36));
-    let left = on + Duration::from_secs(2);
+    follower.take(&the_laptops_with_our_capture());
+    follower.take(&wired_from(61));
+    let fell = start + Duration::from_mins(1);
     assert_eq!(
-        follower.stepped(left),
+        follower.stepped(fell),
+        Some(both()),
+        "the microphone the call fell back to wasn't heard beside the one held"
+    );
+    (follower, fell)
+}
+
+// 8 December: a call on the MV7 fell back to the laptop's microphone for
+// two seconds and went back, and noise-cancelled's capture kept the
+// laptop's running and heard for the 41 minutes the call went on, which
+// then offered Choose by Ear for a microphone no call was made on.
+#[test]
+fn a_two_second_fall_back_is_heard_a_moment_and_the_calls_own_stays_heard() {
+    let (mut follower, fell) = fallen_back();
+    follower.take(&wired_from(31));
+    let back = fell + Duration::from_secs(2);
+    assert_eq!(
+        follower.stepped(back),
         None,
         "a microphone the call left wasn't held a moment"
     );
     assert_eq!(
-        follower.stepped(left + HELD),
-        Some(BTreeSet::new()),
+        follower.due(back),
+        Some(HELD),
+        "the microphone the call is back on was still held, or the one it left has no wake"
+    );
+    assert_eq!(
+        follower.stepped(back + HELD),
+        Some(the_mv7()),
         "a microphone the call left was heard on, kept running by our capture alone"
+    );
+    assert_eq!(follower.due(back + HELD), None);
+}
+
+// Each microphone a call leaves is held from its own leaving: the MV7
+// from the fall-back, the laptop's from the call's move to the twin.
+#[test]
+fn two_microphones_a_call_left_are_each_held_their_own_moment() {
+    let (mut follower, fell) = fallen_back();
+    follower.take(&wired_from(36));
+    let moved = fell + Duration::from_secs(2);
+    assert_eq!(follower.stepped(moved), None);
+    assert_eq!(
+        follower.due(moved),
+        Some(HELD.saturating_sub(Duration::from_secs(2))),
+        "the wake isn't for the hold that ends first"
+    );
+    assert_eq!(
+        follower.stepped(fell + HELD),
+        Some(BTreeSet::from(["alsa_input.laptop".to_owned()])),
+        "the MV7 wasn't dropped at its own hold's end, alone"
+    );
+    assert_eq!(
+        follower.stepped(moved + HELD),
+        Some(BTreeSet::new()),
+        "the laptop's microphone wasn't dropped at its own hold's end"
     );
 }

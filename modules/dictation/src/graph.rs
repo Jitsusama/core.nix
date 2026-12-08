@@ -530,9 +530,9 @@ mod tests {
     }
 
     // Two filters that each record from the other's source are a ring:
-    // the walk goes round it once and ends.
+    // the walk goes round it once, to the microphone the far one hears.
     #[test]
-    fn a_ring_of_filters_is_walked_once() {
+    fn a_ring_of_filters_is_walked_once_to_the_microphone_behind_it() {
         let mut graph = Graph::default();
         let records = |id| node(id, "Stream/Input/Audio", "pipewire", 1, "running");
         graph.take(&json!([
@@ -541,14 +541,18 @@ mod tests {
             half_of(source(62, "other", None, "running"), "other"),
             half_of(records(63), "other"),
             chrome(40),
+            source(30, "alsa_input.mv7", Some(70), "running"),
+            port(700, 30, "output"),
+            port(701, 63, "input"),
+            link(702, 700, 701),
         ]));
         graph.take(&recording(61, 62));
         graph.take(&recording(63, 60));
         graph.take(&recording(40, 60));
         assert_eq!(
             graph.calls_microphones(),
-            BTreeSet::new(),
-            "a ring of filters gave a microphone"
+            names(&["alsa_input.mv7"]),
+            "the walk didn't go round a ring of filters to the microphone behind it"
         );
     }
 
