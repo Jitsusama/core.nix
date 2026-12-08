@@ -998,6 +998,38 @@ mod tests {
     }
 
     #[test]
+    fn a_look_asking_nothing_back_leaves_its_session_needing_nobody() {
+        let look = |choices: Value| {
+            let record = json!({"presence": {"addresses": ["P"], "worksOn": "x",
+                "wants": {"kind": "approval", "said": "Look: A review posted",
+                    "since": "2026-12-08T20:27:17.701Z",
+                    "ask": {"choices": choices, "look": {"kind": "pr",
+                        "target": "https://example.com/a/b/pull/1",
+                        "title": "A review posted"}}}}});
+            let row = made(&record, Place::default(), &given());
+            (row.waits_on_joel, row.side, row.note, row.wants)
+        };
+        let kept = Some("approval".to_owned());
+        assert_eq!(
+            [
+                look(json!([{"value": "seen", "label": "Just See"}])),
+                look(json!([{"value": "Post It"}, {"value": "Hold It"}])),
+            ],
+            [
+                (false, "listening".to_owned(), "x".to_owned(), kept.clone()),
+                (
+                    true,
+                    "needs your yes".to_owned(),
+                    "Look: A review posted".to_owned(),
+                    kept
+                ),
+            ],
+            "one that only shows him something stands as it would wanting nothing, its note \
+             what it works on, though the node counts its want; one with choices needs his yes"
+        );
+    }
+
+    #[test]
     fn a_row_keeps_the_kind_of_any_want_whoever_it_is_put_to() {
         let asking = |wants: Value| {
             let record = json!({"presence": {"addresses": ["B"], "orchestratedBy": "O",

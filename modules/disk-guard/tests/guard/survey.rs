@@ -9,13 +9,13 @@ use disk_guard::replaced::Uses;
 use disk_guard::shared::Ledgers;
 use disk_guard::sizes::Sizes;
 use disk_guard::snapshots::Boot;
-use disk_guard::survey::{Action, LedgerNotes, Offer, World, survey};
+use disk_guard::survey::{Action, LedgerNotes, Offer};
 use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-const BOOT: Boot = Boot {
+pub const BOOT: Boot = Boot {
     wall: 0.0,
     ticks: 100.0,
 };
@@ -210,43 +210,15 @@ pub fn surveyed_asking(
     LedgerNotes,
     BTreeMap<String, String>,
 ) {
-    // As the daemon does before each survey.
-    let mut sizes = sizes;
-    sizes.began(at);
-    let mut finished = |dir: &Path| finished(dir);
-    let said = BTreeMap::new();
-    let mut world = World {
+    let mut marks = disk_guard::marks::Marks::default();
+    let (found, walked, sizes, notes, unoffered, _) = crate::survey_spares::surveyed_marking(
+        config,
         processes,
-        me: std::process::id(),
-        uid: unsafe { libc::geteuid() },
-        home: None,
-        boot: BOOT,
-        awake,
-        now: at,
-        finished: &mut finished,
-        pinned,
-        ran,
-        said: &said,
-        uses,
-        kept: Vec::new(),
-        ledger_notes: std::cell::RefCell::default(),
-        unoffered: std::cell::RefCell::default(),
-        counted: std::cell::RefCell::default(),
-        sizes: std::cell::RefCell::new(sizes),
-        walked: 0,
-        only,
-        marks: &mut disk_guard::marks::Marks::default(),
-        stop,
-    };
-    let mut found = survey(config, &mut world);
-    found.sort_by(|a, b| a.candidate.path.cmp(&b.candidate.path));
-    let (walked, notes) = (world.walked, world.ledger_notes.take());
-    let unoffered = world.unoffered.take();
-    // As the daemon does after each whole survey a stop didn't cut short.
-    let mut sizes = world.sizes.take();
-    if !stop() {
-        sizes.ended();
-    }
+        (finished, pinned),
+        (ran, uses),
+        (at, sizes, awake, stop, only),
+        (&mut marks, false),
+    );
     (found, walked, sizes, notes, unoffered)
 }
 

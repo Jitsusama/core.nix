@@ -271,7 +271,10 @@ or launchd, and [`home.nix`][2] the account's.
   on a filling or nearly full disk that finds nothing left to clear, after
   one before it that found nothing too and whose rest ended at most the
   band's longest rest before, or whose survey's spacing did where that
-  held this pass off longer, rests it until what frees a gigabyte of what its survey offered
+  survey had begun as the rest ended, walking yet or walked, and held
+  this pass off longer (one begun later, by another disk's survey while
+  a hold kept this pass waiting, moves nothing), rests it until what
+  frees a gigabyte of what its survey offered
   there, by each kind's learned share of its size, has idled into the
   band's windows, at least a minute and at most six hours
   (six too when less ever will, and offers of no size count for nothing),
@@ -502,7 +505,13 @@ or launchd, and [`home.nix`][2] the account's.
   folders on no disk watched, journals no walk either. A survey whose
   start is on one disk and whose pass ran on another journals both, and
   the pass's `surveyed` and `survey_read` are the walk's own seconds
-  and read again, not a second walk. A producer whose news its survey
+  and read again, not a second walk. A whole survey for the passes
+  journals a `survey` line as well, where it walked a root or can tell
+  of a read: how many roots it walked for builds (`walked`), how many
+  folders under them it spared (`spared`), what those walks read
+  (`walk_read`) and what each source read beside them, by name
+  (`reads`), a source that read nothing left out. On 8 December a
+  survey read 10 GB and no line said of what. A producer whose news its survey
   offered nothing, its folder gone, no folder, kept or holding a keep,
   keeps what it heard but is heard again only an hour on, as after a
   run; else each minute's look would survey it again for nothing. A
@@ -676,24 +685,54 @@ or launchd, and [`home.nix`][2] the account's.
   took any journals a `replaced` line per target, saying how many went and
   their bytes. The marks come hourly, but walk a cargo root for its
   targets only once its stamp, read as a size's is, moved since the last
-  walk of it, a survey's or their own, or that walk is six hours old;
+  walk of it, a survey's or their own, or that walk is a day old;
   otherwise they mark again every target that walk found. A root whose
   stamp moved is walked only into the folders straight under it whose
-  own stamp moved since a survey or the marks walked them, or whose walk
-  is six hours old; the rest keep the targets that walk found, and the
-  journal's walk line says how many were spared. A walk that spared any
-  is dated by the oldest walk it reused, so no folder goes unwalked past
-  six hours. A work tree cut or taken moves its
+  own stamp moved since a walk kept what they held; the rest keep the
+  targets that walk found, and the journal's walk line says how many
+  were spared. A survey walks each root so too, and the marks and the
+  surveys go on from each other's walks: what a spared folder held, its
+  targets and its installs, is offered only where a walk would find it
+  still, each asked again as the walk asks (a folder that is a target
+  or an install yet, reached through no link, with every folder from
+  the root down on its parent's filesystem or a subvolume a walk goes
+  into, so a mount made over one since offers nothing), since a stamp
+  reads two levels down and a walk goes deeper; a target's checkout is
+  read afresh. A folder a walk couldn't list all of, three levels down
+  or anywhere, leaves its tree kept by no walk, and its root walked
+  again at the marks' next hour, so what lies past a failed read is
+  looked for again rather than taken as nothing for a day. On 8 December the marks spared all
+  but the 23 trees at work, while 17 surveys still walked about 1,700
+  trees each, reading 170 GB. A folder kept a day is walked again
+  though its stamp holds, a tenth of those kept under its root a walk
+  at most, oldest first, as a tenth of the sizes are: every folder a
+  survey walked turns a day old together. One kept a day and ten hours
+  is walked whatever share that makes: the hourly marks take their
+  tenth an hour, so on Linux none grows that old, while a Mac has no
+  marks and its surveys six hours apart would leave the last tenth two
+  days more. It was six hours while each
+  survey walked them all anyway; walked for their age alone, that would
+  be four walks of everything a day. A survey while a disk is nearly
+  full or worse spares a folder only an hour from its last walk, as
+  the marks walked every tree hourly before any was spared: a build
+  no walk has found is one the pass such a disk needs can't take, and
+  the survey of the pass that goes as a disk turns nearly full in a
+  hold finds it itself, where the marks' own walk waits a step. A walk that spared any
+  is dated by the oldest walk it reused, so the marks go on walking
+  the root while a folder in it waits its turn. A work tree cut or taken moves its
   root's stamp each hour, and on 29 and 30 November each hourly walk of
   every tree read 7.1 to 8.6 GiB. A walk a stop
   cut short is kept by neither. What's kept is saved in `marks.json`,
   so a guard started again marks at once from it rather than walking
-  every root, which read 7 GB at each switch on 3 December. It's
+  every root, which read 7 GB at each switch on 3 December; one kept
+  by a guard from before the surveys spared folders names no installs,
+  so each folder is walked once more. It's
   written only when it changed, and a walk whose paths aren't text,
   which JSON can't hold, is left out and walked again. A
   target made deeper than the stamp reads, as a crate's own target three
-  levels into a work tree is, waits for the next survey or the six-hour
-  walk, its builds keeping the hour meanwhile. On 27 November three
+  levels into a work tree is, waits for its folder's walk, a day to a
+  day and ten hours on, or an hour where a disk is nearly full, its
+  builds keeping the hour meanwhile and no survey offering it. On 27 November three
   hourly marking walks read about 12.7 GB each, the roots a survey had
   just walked. `src/marks.rs` holds it.
 - **Freezing.** Once critically full with nothing left to take, the account's guard
@@ -1124,18 +1163,42 @@ or launchd, and [`home.nix`][2] the account's.
   of them exists, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
   news keeps for the hold's end, since each writes the disk for minutes.
-  Nor does it begin a measure of what holds the disks or its hourly
-  marks, which read it for as long, though a guard's first marks come
-  whatever, as it hears no build's use without them. A call holds as a
+  Nor does it begin a measure of what holds the disks or a walk for its
+  hourly marks, which read it for as long: the marks still mark again
+  what the last walks kept, which reads nothing, and come to walk as the
+  hold ends, not an hour on. A guard's first marks walk whatever, as it
+  hears no build's use without them. A call holds as a
   mark does: `calls_heard` names the folder of the accounts' runtime
   folders, `/run/user` on Linux by default, in each of which calls-heard
-  (`modules/calls`) keeps `on` or `off` in a file it writes every two
-  seconds, where a machine runs it. A plain file written in the last ten
-  seconds counts, a link is never followed, and a folder the guard can't
-  read says nothing, as another account's is to an account's guard. A
-  call heard on goes on through a minute of nothing said, since
-  calls-heard starts again with PipeWire, and no longer, or a follower
-  that stopped mid-call would hold the disks for good. On 8 December a
+  (`modules/calls`, started by `modules/shaper`) keeps `on` or `off` in
+  a file it writes every two seconds, where a machine runs it. A plain
+  file dated within ten seconds of now, before or after, counts; a link
+  is never followed, nothing that isn't a file is waited on, and a
+  folder the guard can't read says nothing, as another account's is to
+  an account's guard, which reads every one it can. A
+  call heard on goes on through a minute of its file saying nothing,
+  since calls-heard starts again with PipeWire, and no longer, or a
+  follower that stopped mid-call would hold the disks for good; what
+  another account's file says ends none. It ends once its file has
+  said `off` at every look for fifteen seconds: calls-heard started
+  again says so for its first two, mid-call too, and the guard looks
+  every five; a look at which the file says nothing starts the count
+  again, as a follower started twice says `off` twice with nothing
+  between. Each account's call is timed by itself, and one on
+  past four hours holds nothing more until it has ended once, so a
+  file that says `on` for good, which on a machine's guard any account
+  can keep, holds the tidying four hours and ends no hold another
+  account's call asks for. Four things are known
+  and left: a guard started while its call's file says nothing knows of
+  no call until the file says `on` again, seconds later, as the call is
+  kept in memory alone; for the same reason a file stuck at `on` holds
+  four hours again after each restart of the guard; an account that
+  says `off` for fifteen seconds every four hours holds a machine's
+  guard short of nearly full for as long as it likes, where a nearly
+  full disk's pass goes whatever; and an account that mounts a
+  filesystem of its own over its runtime folder could stall a machine
+  guard's look there, which takes that account being allowed mounts
+  other accounts may read. On 8 December a
   reach that surveyed ten minutes and a measure that read 23 GB in
   seventeen both ran inside one call. A
   user daemon's ask to collect is answered as waiting, as the deletes'
@@ -1190,7 +1253,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/plan.rs`, `pass.rs`  | the order, the windows, and a pass that measures as it goes |
 | `src/pace.rs`             | resting between batches, by the disk's own feel          |
 | `src/survey.rs`           | each source's candidates                                 |
-| `src/survey/`             | what builds and every other kind of source offer         |
+| `src/survey/`             | what builds and every other kind of source offer, what a survey read, and one narrowed to some folders |
 | `src/store_roots.rs`      | the links a tool keeps its builds by, found through Nix  |
 | `src/surveyed.rs`         | the last pass's survey, kept for `disk-guard plan` to read |
 | `src/state.rs`            | what the guard keeps between runs, each file written whole |
@@ -1223,6 +1286,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
+| `src/daemon/survey_says.rs` | what a daemon's own survey says once it ends, in the journal and the log |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |
 | `src/daemon/wont_run.rs`  | what the status tells of the commands that won't run     |
 | `src/socket.rs`, `vouch.rs` | what the two daemons say to each other                 |

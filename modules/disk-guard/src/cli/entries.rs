@@ -58,6 +58,27 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                 .as_f64()
                 .map_or_else(String::new, |seconds| format!("in {}", span(seconds))),
         ],
+        // A survey frees nothing either, so its size is what it can tell
+        // it read from disk, and its kind the source that read most.
+        Some("survey") => {
+            let sources = entry["reads"].as_object();
+            let read = |(_, read): (&String, &Value)| read.as_u64().unwrap_or(0);
+            let most = sources.and_then(|sources| sources.iter().max_by_key(|one| read(*one)));
+            let walking = entry["walk_read"].as_u64().unwrap_or(0);
+            let all = walking + sources.map_or(0, |sources| sources.iter().map(read).sum());
+            [
+                "surveyed".to_owned(),
+                most.filter(|one| read(*one) > walking)
+                    .map_or("walks", |(name, _)| name.as_str())
+                    .to_owned(),
+                if all > 0 { size(all) } else { String::new() },
+                format!(
+                    "{} roots, {} folders spared",
+                    entry["walked"].as_u64().unwrap_or(0),
+                    entry["spared"].as_u64().unwrap_or(0),
+                ),
+            ]
+        }
         // A rest frees nothing, so its size is left empty; its kind says
         // what it waits for.
         Some("rest") => [

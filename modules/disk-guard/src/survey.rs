@@ -8,12 +8,16 @@
 //! what a survey judges by, and how an entry is sized, is here.
 
 mod builds;
+mod reads;
+mod scope;
 mod sources;
 
 pub use builds::{
     BUDGET_LOOKS_EVERY, BUDGET_RECENT, BUDGET_UNHEARD, REPLACED_UNUSED, budget_bytes, past_budget,
 };
 use builds::{Walks, hold_to_budget, trees_under};
+pub use reads::Reads;
+pub use scope::{inside, within};
 use sources::{
     Worked, offer_cache, offer_coredumps, offer_git, offer_logs, offer_nix_builds, offer_podman,
     offer_producer, offer_scratch, offer_snapshots, offer_store_roots, offer_temp, offer_trash,
@@ -277,6 +281,11 @@ pub struct World<'a> {
     pub sizes: RefCell<Sizes>,
     /// How many times the survey walked a root for targets and installs.
     pub walked: usize,
+    /// How many folders straight under a root those walks went no further
+    /// into, unchanged since a walk kept what they held.
+    pub spared: usize,
+    /// What the survey read from disk, as far as that can be told.
+    pub reads: Reads,
     /// The folders, resolved, each root is walked within, when only they
     /// are surveyed: a folder straight under a root that neither holds one
     /// nor lies in one isn't gone into, and the walk keeps no marks, which
@@ -286,50 +295,14 @@ pub struct World<'a> {
     /// folder straight under it, kept for the marks a daemon places
     /// hourly, so they walk only what changed.
     pub marks: &'a mut crate::marks::Marks,
+    /// Whether a disk is nearly full or worse, so the walks spare a
+    /// folder an hour and no longer: a build no walk has found is one
+    /// the pass such a disk needs can't take.
+    pub pressed: bool,
     /// Whether the daemon has been told to stop, asked as the survey walks,
     /// so a stop never waits on a walk. A stopped survey offers nothing
     /// more, and what it offered is acted on by nobody.
     pub stop: &'a dyn Fn() -> bool,
-}
-
-/// The config with only the sources that could offer something inside
-/// one of `folders`: those lying inside one, or holding one. A clear
-/// surveys only these, so it starts in seconds rather than after a walk
-/// of everything. A source that offers from no folder of its own stays.
-pub fn within(config: &Config, folders: &[PathBuf]) -> Config {
-    let touches = |source: &Source| {
-        let paths = source.under();
-        paths.is_empty()
-            || paths.iter().any(|path| {
-                let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-                folders
-                    .iter()
-                    .any(|folder| folder.starts_with(&path) || path.starts_with(folder))
-            })
-    };
-    let mut scoped = config.clone();
-    scoped.sources.retain(|_, source| touches(source));
-    scoped
-}
-
-/// The config with only the sources that could offer something lying
-/// inside one of `folders`: those `within` keeps that walk roots for
-/// builds or list a store's roots, and, of those offering from a folder of
-/// their own, as a cache or a temp folder does, only one lying wholly
-/// inside one. A tree's end surveys only these, walked within the tree.
-pub fn inside(config: &Config, folders: &[PathBuf]) -> Config {
-    let mut scoped = within(config, folders);
-    scoped.sources.retain(|_, source| match source {
-        Source::Cargo { .. }
-        | Source::Installs { .. }
-        | Source::StoreRoots { .. }
-        | Source::Finished { .. } => true,
-        _ => source.under().iter().all(|path| {
-            let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-            folders.iter().any(|folder| path.starts_with(folder))
-        }),
-    });
-    scoped
 }
 
 /// Every candidate the sources offer now.
@@ -342,86 +315,101 @@ pub fn survey(config: &Config, world: &mut World) -> Vec<Offer> {
         if (world.stop)() {
             return offers;
         }
-        match source {
-            Source::Cargo {
-                roots,
-                depth,
-                budget,
-            } => {
-                let start = offers.len();
-                let bytes = budget_bytes(*budget, roots);
-                for root in roots {
-                    if let Some((root, device, found)) = walks.under(root, *depth, world) {
-                        let (at, budgeted) = ((root.as_path(), device), bytes.is_some());
-                        trees_under(at, &found, Kind::Target, budgeted, world, &mut offers);
-                    }
-                }
-                if let Some(bytes) = bytes {
-                    hold_to_budget(
-                        &mut offers[start..],
-                        bytes,
-                        world.uses,
-                        world.awake,
-                        world.now,
-                    );
-                }
-            }
-            Source::Installs { roots, depth } => {
-                for root in roots {
-                    if let Some((root, device, found)) = walks.under(root, *depth, world) {
-                        let at = (root.as_path(), device);
-                        trees_under(at, &found, Kind::Install, false, world, &mut offers);
-                    }
-                }
-            }
-            Source::Cache {
-                path,
-                from,
-                protocol,
-                rank,
-            } => offer_cache(path, *from, *protocol, *rank, world, &mut offers),
-            Source::Scratch { path, healthy } => {
-                offer_scratch(path, *healthy, world, &mut offers);
-            }
-            Source::Snapshots {
-                path,
-                pattern,
-                command,
-            } => offer_snapshots(path, pattern, command, world, &mut offers),
-            Source::Git { repos } => {
-                for repo in repos {
-                    offer_git(repo, world, &mut offers);
-                }
-            }
-            Source::Workspaces {
-                path,
-                quests,
-                sessions,
-                rosters,
-                shared,
-                ..
-            } => {
-                let worked = Worked::read(sessions.as_deref(), rosters.as_deref(), world);
-                offer_workspaces(path, quests, &worked, shared, world, &mut offers);
-            }
-            Source::Temp { path } => offer_temp(path, world, &mut offers),
-            Source::Trash { path } => offer_trash(path, world, &mut offers),
-            Source::Coredumps { path } => offer_coredumps(path, world, &mut offers),
-            Source::NixBuilds { path } => offer_nix_builds(path, world, &mut offers),
-            Source::StoreRoots {
-                roots,
-                pattern,
-                unused,
-            } => offer_store_roots(roots, pattern, *unused, &config.nix, world, &mut offers),
-            Source::Logs { path } => offer_logs(path, &mut offers),
-            Source::Producer { .. } => offer_producer(name, source, world, &mut offers),
-            Source::Podman { command, path } => {
-                offer_podman(name, command, path, world, &mut offers);
-            }
-            Source::Finished { .. } => {}
-        }
+        let (began, walked) = (crate::disk_reads::so_far(), world.reads.walks);
+        offer_source((name, source), config, &mut walks, world, &mut offers);
+        let read = (began, crate::disk_reads::so_far());
+        world.reads.count(name, read, walked);
     }
     offers
+}
+
+/// Adds to `offers` what the source `name` offers now, walking a root
+/// through `walks` so two sources that share one walk it once.
+fn offer_source(
+    (name, source): (&str, &Source),
+    config: &Config,
+    walks: &mut Walks,
+    world: &mut World,
+    offers: &mut Vec<Offer>,
+) {
+    match source {
+        Source::Cargo {
+            roots,
+            depth,
+            budget,
+        } => {
+            let start = offers.len();
+            let bytes = budget_bytes(*budget, roots);
+            for root in roots {
+                if let Some((root, device, found)) = walks.under(root, *depth, world) {
+                    let (at, budgeted) = ((root.as_path(), device), bytes.is_some());
+                    trees_under(at, &found, Kind::Target, budgeted, world, offers);
+                }
+            }
+            if let Some(bytes) = bytes {
+                hold_to_budget(
+                    &mut offers[start..],
+                    bytes,
+                    world.uses,
+                    world.awake,
+                    world.now,
+                );
+            }
+        }
+        Source::Installs { roots, depth } => {
+            for root in roots {
+                if let Some((root, device, found)) = walks.under(root, *depth, world) {
+                    let at = (root.as_path(), device);
+                    trees_under(at, &found, Kind::Install, false, world, offers);
+                }
+            }
+        }
+        Source::Cache {
+            path,
+            from,
+            protocol,
+            rank,
+        } => offer_cache(path, *from, *protocol, *rank, world, offers),
+        Source::Scratch { path, healthy } => {
+            offer_scratch(path, *healthy, world, offers);
+        }
+        Source::Snapshots {
+            path,
+            pattern,
+            command,
+        } => offer_snapshots(path, pattern, command, world, offers),
+        Source::Git { repos } => {
+            for repo in repos {
+                offer_git(repo, world, offers);
+            }
+        }
+        Source::Workspaces {
+            path,
+            quests,
+            sessions,
+            rosters,
+            shared,
+            ..
+        } => {
+            let worked = Worked::read(sessions.as_deref(), rosters.as_deref(), world);
+            offer_workspaces(path, quests, &worked, shared, world, offers);
+        }
+        Source::Temp { path } => offer_temp(path, world, offers),
+        Source::Trash { path } => offer_trash(path, world, offers),
+        Source::Coredumps { path } => offer_coredumps(path, world, offers),
+        Source::NixBuilds { path } => offer_nix_builds(path, world, offers),
+        Source::StoreRoots {
+            roots,
+            pattern,
+            unused,
+        } => offer_store_roots(roots, pattern, *unused, &config.nix, world, offers),
+        Source::Logs { path } => offer_logs(path, offers),
+        Source::Producer { .. } => offer_producer(name, source, world, offers),
+        Source::Podman { command, path } => {
+            offer_podman(name, command, path, world, offers);
+        }
+        Source::Finished { .. } => {}
+    }
 }
 
 /// A command's candidate, named for where it runs and what it is, since

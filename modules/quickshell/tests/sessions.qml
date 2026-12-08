@@ -225,6 +225,13 @@ ShellRoot {
             JSON.stringify(Sessions.wanting.map(session => session.address)));
         expect("the want left off is named for the journal", Sessions.unreached === "OUTRCH",
             Sessions.unreached);
+        // One whose want only shows him something is his to read, so For You hears it
+        // (`wanting`), and it needs him for nothing: no mark on its window, none in the margin.
+        expect("a want that only shows Joel something is heard and needs him for nothing",
+            Sessions.wanting.map(session => session.address).join(" ") === "OTHER2"
+                && Sessions.needing.length === 0 && Sessions.waitingWindows === "",
+            JSON.stringify([Sessions.wanting.map(session => session.address),
+                Sessions.needing.map(session => session.address), Sessions.waitingWindows]));
         // One elsewhere with no way in is his to act on where the daemon serves its answers,
         // as it does OTHER2's, whatever the address's case, and not where it serves none.
         const noWayIn = address => ({ address: address, here: false, attach: null });
@@ -3919,7 +3926,11 @@ ShellRoot {
                 title: "\u03c0 - Lighth\u2026 - wrong",
                 questInfo: { id: "QEST-20261106-OTHER2", title: "Lighthouse - Keep It Lit",
                     short: "OTHER2", status: "active" },
-                cwd: "/home/me/lamp/", terminal: terminal("unix:@kitty-600", "4")
+                cwd: "/home/me/lamp/", terminal: terminal("unix:@kitty-600", "4"),
+                // Showing Joel a look that asks nothing back, as a session raises one
+                // no launcher reads from its folder.
+                wants: { kind: "approval", said: "Look: A review posted", since: now,
+                    ask: { choices: [{ value: "seen", label: "Just See" }] } }
             }), { window: { terminal: "kitty", id: "4", within: "unix:@kitty-600",
                 app_id: "pi-session.7" } }),
             // In a kitty niri shows no window of, asking Joel what he put

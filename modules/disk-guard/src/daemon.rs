@@ -16,6 +16,7 @@ mod runaways;
 mod spacing;
 mod status;
 mod steps;
+mod survey_says;
 mod surveying;
 mod wont_run;
 
@@ -233,12 +234,14 @@ pub struct Guard {
     listing_failed: bool,
     /// Whether a writers' hold stood when the step began, by a mark or
     /// by a call: no pass, listing, collection, measure of what holds the
-    /// disks or hourly marks starts short of nearly full while one does.
+    /// disks or walk for the hourly marks starts short of nearly full
+    /// while one does.
     /// Not `held_ended`, a process that held store paths having ended.
     writers_held: bool,
-    /// When an account's calls-heard last said a call is on, on the
-    /// monotonic clock, so one that says nothing for a moment ends none.
-    call_heard: Option<f64>,
+    /// The calls the accounts' calls-heard say are on, kept from look to
+    /// look, so one that says nothing for a moment, or `off` as it starts
+    /// again, ends none.
+    call: crate::calls::Call,
     /// Since when a listing that's due has waited for the machine to have
     /// room.
     room_awaited: Option<f64>,
@@ -401,6 +404,9 @@ pub struct Guard {
     /// or the keep that held it off. For the daemon's own surveys to
     /// say: a plan's survey finds them too, and says nothing.
     unoffered: BTreeMap<String, String>,
+    /// What the last whole survey did, as its journal line, until a
+    /// daemon's own survey says it.
+    survey_said: Option<crate::journal::Line>,
     /// What the last survey offered, less what passes took since, so a
     /// holder can say how much of it the guard may clear, and how much a
     /// clear would take now; none before the first survey, which a disk

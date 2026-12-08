@@ -146,6 +146,17 @@ ShellRoot {
         Expect.run(() => {
             const served = theEmoji.served;
             const link = served.link;
+            // Searched again with the history still gone, as a refresh searches what's typed:
+            // the link answers that ask at once, with nothing, and the words are lost again.
+            // Stamped there, the hello's answers below were timed from this search, not from
+            // their key a tenth of a second ago, and read as their key's own. What's typed in
+            // the group, listed again, asks nothing: unanswered, it stands as answered with
+            // nothing till its hello.
+            theEmoji.search("turt");
+            const unasked = link.asked;
+            theEmoji.typedInGroup(root.group, "smil");
+            Expect.expect("the history still gone, what's typed in a group isn't asked again",
+                link.asked === unasked && served.typedLost?.words === "smil", root.said());
             link.wire = { write: line => {}, flush: () => {} };
             const before = link.asked;
             link.said(JSON.stringify({ id: "hello" }));
@@ -180,6 +191,18 @@ ShellRoot {
             Expect.expect("and words answered at once are timed from their ask, their key's own",
                 waits === true && link.asked === weighed + 1 && root.fresh.length === 1
                     && root.fresh[0] === true, JSON.stringify(root.fresh));
+            // The same of words a key asked, with no hello between: the case above them is of
+            // words asked again at a hello, which keep their time by that alone. The ask is
+            // set a second back rather than waited out.
+            root.fresh = [];
+            const keyed = link.asked;
+            theEmoji.search("turtle");
+            served.askedAt = Date.now() - 1000;
+            theEmoji.search("turtle");
+            link.said(JSON.stringify({ id: `find-${keyed + 1}`, keys: [], rows: {} }));
+            Expect.expect("a key's words searched again while asked keep the time of their ask",
+                link.asked === keyed + 1 && root.fresh.length === 1 && root.fresh[0] === false,
+                JSON.stringify([link.asked - keyed, root.fresh]));
 
             // An emoji's row is keyed by its thing where it has one, kept under `row:` where
             // that claims the launcher's own kind, and by its key where it has none.

@@ -566,7 +566,11 @@ impl Carrier {
 /// The script a machine runs to hold the stop `record` under `name`, given
 /// it from the machine `from`: the record written whole beside its stops
 /// and renamed into place, so its guard never reads half of one, naming
-/// in `carried_from` the machine whose reader heard it.
+/// in `carried_from` the machine whose reader heard it. It and its
+/// folder are synced behind the script once it is in place, as
+/// `stop.sh` syncs its own, for its reasons and within its limits:
+/// waited for by nothing, and kept all the same, unsaid, where there
+/// is no sync or it fails.
 #[must_use]
 pub fn script(name: &str, record: &Value, from: &str) -> String {
     let mut copy = record.clone();
@@ -577,7 +581,8 @@ pub fn script(name: &str, record: &Value, from: &str) -> String {
          d=\"${{XDG_STATE_HOME:-$HOME/.local/state}}/pineapple/stops\"\n\
          mkdir -p \"$d\"\n\
          printf '%s\\n' {record} > \"$d/{name}.new\"\n\
-         mv \"$d/{name}.new\" \"$d/{name}.json\"\n",
+         mv \"$d/{name}.new\" \"$d/{name}.json\"\n\
+         sync \"$d/{name}.json\" \"$d\" >/dev/null 2>&1 </dev/null &\n",
         begun = reach::BEGUN,
         record = quoted(&copy.to_string()),
     )

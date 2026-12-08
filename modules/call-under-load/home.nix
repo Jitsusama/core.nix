@@ -21,7 +21,7 @@ let
   # it's imported, and otherwise the machine's.
   device = config.jitsusama.camera.device or osConfig.jitsusama.camera.device or null;
   # The minute past each hour, UTC, that the test call's timer ticks at.
-  # The run is told it, and skips a tick stamped off it (src/gate.rs).
+  # The run is told it, and skips a tick of its timer's off it (src/gate.rs).
   minute = 35;
 in
 {
@@ -51,8 +51,9 @@ in
       # systemd counts a started timer's next tick from its last, so one
       # stopped over its minute ticks the moment it starts, and a switch
       # starts a timer it finds stopped: on 7 December two switches each
-      # began a test call in their own minute. The run knows its minute
-      # and skips such a tick; one started by hand still runs.
+      # began a test call in their own minute. The run knows its minute,
+      # asks the timer when it last ticked and skips such a tick; one
+      # started by hand still runs.
       Environment = [ "CALL_UNDER_LOAD_MINUTE=${toString minute}" ];
       # It exits 69 when what it needs isn't there: the calendar unread (an
       # account signed out of Google, a VM test), Chrome missing, or no word
