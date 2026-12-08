@@ -8,9 +8,11 @@ usage: open-quests-test.py OPEN-QUESTS
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
+import stat
 import subprocess
 import sys
 import tempfile
@@ -23,6 +25,8 @@ Json = dict[str, Any]
 # How large a part may be, and how long a line's words may run before they are cut.
 PART = 200 * 1024
 MOST = 600
+# The mode of a file the account alone reads.
+ALONE = 0o600
 OPEN = "QEST-20261201-OPENED"
 ENDED = "QEST-20261202-ENDED0"
 HOME = "QEST-20261203-ATHOME"
@@ -71,7 +75,7 @@ class Kept:
         found: dict[str, Json] = {}
         for part in self.index()["parts"]:
             holds = (self.into / part["name"]).read_bytes()
-            assert len(holds) == part["bytes"] <= PART
+            assert len(holds) == part["bytes"] < PART
             assert hashlib.sha256(holds).hexdigest() == part["sha256"]
             quests = json.loads(holds)
             assert len(quests) == part["quests"]
@@ -194,11 +198,19 @@ def a_quest_kept_home_says_only_how_much_it_leaves_open(kept: Kept) -> None:
     assert kept.run().returncode == 0
     quest = kept.listed()[HOME]
     assert (quest["home"], quest["open"], quest["priority"]) == (True, 2, "queued")
-    assert "title" not in quest
-    assert "documents" not in quest
+    assert sorted(quest) == ["home", "id", "kind", "moved", "open", "parent", "priority", "status"]
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert b"rivate" not in written
     assert kept.index()["kept_home"] == 1
+    # What a pass keeps to read less the next time holds those lines, for the account alone.
+    seen = kept.root / "state" / "seen.json"
+    for _ in range(2):
+        assert kept.run("--seen", str(seen)).returncode == 0
+        assert sorted(kept.listed()[HOME]) == sorted(quest)
+        assert stat.S_IMODE(seen.stat().st_mode) == ALONE
+        written = b"".join(path.read_bytes() for path in kept.into.iterdir())
+        assert b"rivate" not in written
+    assert kept.index()["files_read"] == 0
 
 
 def any_word_for_documents_keeps_a_quest_home(kept: Kept) -> None:
@@ -209,9 +221,23 @@ def any_word_for_documents_keeps_a_quest_home(kept: Kept) -> None:
     kept.quest(OPEN, readme(OPEN, "A Private Word", "- [ ] A private line", documents="Local"))
     # No front matter to say its documents may go: it is held to the same.
     kept.quest(ENDED, "# A Private Tear\n\n- [ ] A private line\n")
+    # However the field is spelled, and where no field sits at the left edge at all.
+    plain = readme(HOME, "A Private Matter", "- [ ] A private line")
+    spelled = [
+        plain.replace("status: active\n", 'status: active\n"documents": home\n', 1),
+        plain.replace("status: active\n", "status: active\ndocuments : home\n", 1),
+        plain.replace("status: active\n", "status: active\nkeeps: {Documents: home}\n", 1),
+        plain.replace("\nid:", "\n id:", 1)
+        .replace("\nkind:", "\n kind:", 1)
+        .replace("\nparent:", "\n parent:", 1)
+        .replace("\nstatus:", "\n status:", 1),
+    ]
+    for at, text in enumerate(spelled):
+        kept.quest(f"QEST-20261206-SPELT{at}", text)
     assert kept.run().returncode == 0
     listed = kept.listed()
-    assert [(quest["home"], quest["open"]) for quest in listed.values()] == [(True, 1)] * 3
+    held = [(quest["home"], quest["open"]) for quest in listed.values()]
+    assert held == [(True, 1)] * (3 + len(spelled))
     assert listed[ENDED]["torn"], "a README with no front matter it can read is marked torn"
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert b"rivate" not in written
@@ -234,6 +260,10 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "google gave " + "ya29" + "." + "a0AfH6SMBx" * 3,
         "refresh with " + "ghr" + "_" + "A1b2C3d4" * 3,
         "age says " + "AGE-SECRET-KEY-1" + "QPZRY9X8" * 5,
+        "export DB_PASSWORD=" + "hunter8a" * 2,
+        "client_secret: " + "hunter8b" * 2,
+        "AWS_SECRET_ACCESS_KEY=" + "hunter8c" * 2,
+        "dbPassword = " + "hunter8d" * 2,
     ]
     lines = [f"- [ ] {secret}" for secret in secrets]
     kept.quest(
@@ -242,7 +272,28 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         plans__PLAN_1=plan("build", "## Rotate password=hunter6hunter6", "", "- [ ] 1. Do it"),
     )
     kept.quest(HOME, readme(HOME, "Log in with password: hunter7hunter7", "- [ ] 1. Plain"))
+    # A secret on a line that carries a box on, one past where a line is cut, one in a field,
+    # and a document named like one.
+    named = "sk-" + "a1b2c3d4" * 3
+    kept.quest(
+        ENDED,
+        readme(
+            ENDED,
+            "Carries",
+            "- [ ] carried on",
+            "  with password: hunter9hunter9",
+            "- [ ] " + "word " * 130 + "password: hunterAhunterA",
+            updated="token: hunterBhunterB",
+        ),
+        **{f"plans__{named}": plan("build", "- [ ] 1. Under a secret's name")},
+    )
     assert kept.run().returncode == 0
+    carries = kept.listed()[ENDED]
+    assert "updated" not in carries
+    assert (carries["open"], carries["unread_documents"]) == (2, 1)
+    assert [sorted(item) for item in carries["documents"][0]["items"]] == [
+        ["heading", "line", "withheld"]
+    ] * 2
     said, planned = kept.listed()[OPEN]["documents"]
     assert planned["items"] == [{"line": 9, "heading": "", "text": "1. Do it"}]
     titled = kept.listed()[HOME]
@@ -250,8 +301,9 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     items = said["items"]
     assert [sorted(item) for item in items[:-1]] == [["heading", "line", "withheld"]] * len(secrets)
     assert items[-1]["text"] == "a plain line about a secret"
-    assert kept.index()["withheld"] == len(secrets) + 1
+    assert kept.index()["withheld"] == len(secrets) + 1 + 2
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
+    assert named.encode() not in written
     leaked = [secret for secret in secrets if max(secret.split(), key=len).encode() in written]
     assert leaked == []
     assert b"hunter" not in written
@@ -270,12 +322,49 @@ def a_box_inside_a_fence_is_no_open_line(kept: Kept) -> None:
     body = ["## Shape", "", "```markdown", "## An Example", "- [ ] an example", "```"]
     # A fence nothing closes hides nothing under it.
     after = ["- [ ] 1. Real", "~~~", "- [ ] 2. Under a stray mark"]
+    # A fence closes at its own mark alone, so the stray one above pairs with none of these;
+    # a longer fence holds a shorter; and prose that opens with code is no fence.
+    after += ["```sh", "- [ ] an example under the stray mark", "```"]
+    after += ["````", "```", "- [ ] an example in a block in a block", "```", "````"]
+    after += ["```code``` in prose", "- [ ] 3. Under prose"]
     kept.quest(OPEN, readme(OPEN, "Shows a Shape", *body, *after))
     assert kept.run().returncode == 0
     assert kept.listed()[OPEN]["documents"][0]["items"] == [
         {"line": 15, "heading": "Shape", "text": "1. Real"},
         {"line": 17, "heading": "Shape", "text": "2. Under a stray mark"},
+        {"line": 27, "heading": "Shape", "text": "3. Under prose"},
     ]
+
+
+def what_shows_as_nothing_is_left_out(kept: Kept) -> None:
+    kept.quest(OPEN, readme(OPEN, "Tit\u202ele\x1b[31m", "- [ ] 1.\tA\u200b line\x07"))
+    assert kept.run().returncode == 0
+    quest = kept.listed()[OPEN]
+    assert quest["title"] == "Title[31m"
+    assert quest["documents"][0]["items"][0]["text"] == "1. A line"
+
+
+def a_part_is_under_its_most_at_every_size(kept: Kept) -> None:
+    # One quest alone in its part, grown a byte at a time across the most a part may be.
+    def size(lines: int, last: int) -> tuple[int, bool]:
+        body = [f"- [ ] {at}. a line of some length" for at in range(lines)]
+        kept.quest(OPEN, readme(OPEN, "Wide", *body, "- [ ] " + "x" * last))
+        assert kept.run().returncode == 0
+        (part,) = kept.index()["parts"]
+        assert part["bytes"] < PART
+        return part["bytes"], "unlisted" in kept.listed()[OPEN]
+
+    some = 2000
+    small, _ = size(some, 1)
+    each = size(some + 1, 1)[0] - small
+    lines = some + (PART - 300 - small) // each
+    near, cut = size(lines, 1)
+    assert not cut, "a quest three hundred bytes under a part is listed whole"
+    assert PART - 600 < near < PART - 10
+    told = [size(lines, last)[1] for last in range(PART - near - 12, PART - near + 3)]
+    assert told == sorted(told), "once a quest is too large for a part it stays cut as it grows"
+    assert told[0] is False
+    assert told[-1] is True
 
 
 def a_quest_larger_than_a_part_lists_what_fits(kept: Kept) -> None:
@@ -327,6 +416,11 @@ budget: none
     }
     (folder / "attachments" / "sessions-from-room-7.json").write_text(json.dumps(room))
     (folder / "attachments" / "sessions-from-torn.json").write_text("{")
+    # What a room took out is the README's own: never a session another room holds. A file
+    # of another shape, or nested past reading, says nothing and costs nothing.
+    (folder / "attachments" / "sessions-from-zeta.json").write_text('{"gone": ["01a2f00d"]}')
+    (folder / "attachments" / "sessions-from-odd.json").write_text('{"sessions": 1, "gone": 2}')
+    (folder / "attachments" / "sessions-from-deep.json").write_text("[" * 200_000)
     assert kept.run().returncode == 0
     assert kept.listed()[OPEN]["seats"] == [
         {"id": "01a1f4ec", "host": "a-machine"},
@@ -347,7 +441,9 @@ def many_quests_go_in_parts_no_larger_than_one_may_be(kept: Kept) -> None:
     (kept.into / ".open-quests-a-00.json.4242.new").write_text("[")
     (kept.into / ".open-quests.json.4242.new").write_text("{")
     (kept.into / "another-file.json").write_text("{}")
-    # Each pass lays its parts under the letter the last didn't, and takes the last's away.
+    # Each pass lays its parts under the letter the last didn't, and leaves the last's whole
+    # until the pass after lays over them, for one still copying them as the index turned.
+    last = ["open-quests-b-07.json"]
     for letter in ("a", "b", "a"):
         assert kept.run().returncode == 0
         assert list(kept.listed()) == names
@@ -356,9 +452,11 @@ def many_quests_go_in_parts_no_larger_than_one_may_be(kept: Kept) -> None:
         assert len(parts) > 1
         astray = [name for name in parts if not name.startswith(f"open-quests-{letter}-")]
         assert astray == []
+        ours = [*parts, f"open-quests-ended-{letter}.json"]
         assert sorted(path.name for path in kept.into.iterdir()) == sorted(
-            [*parts, "another-file.json", f"open-quests-ended-{letter}.json", "open-quests.json"]
+            [*ours, *last, "another-file.json", "open-quests.json"]
         )
+        last = ours
 
 
 def a_pass_that_stops_midway_leaves_the_last_list_whole(kept: Kept) -> None:
@@ -370,6 +468,7 @@ def a_pass_that_stops_midway_leaves_the_last_list_whole(kept: Kept) -> None:
     (in_the_way / "held").mkdir(parents=True)
     assert kept.run().returncode != 0
     assert kept.listed()[OPEN]["open"] == 1
+    assert [path.name for path in kept.into.iterdir() if path.name.endswith(".new")] == []
     (in_the_way / "held").rmdir()
     in_the_way.rmdir()
     assert kept.run().returncode == 0
@@ -472,6 +571,54 @@ def no_quests_to_read_is_a_failure_that_writes_nothing(kept: Kept) -> None:
     assert ran.returncode == 1
     assert "is no folder" in ran.stderr
     assert not kept.into.exists(), "a pass with no quests to read writes no folder"
+    # An account that has kept no quest yet lists none; quests gone from under a list don't.
+    kept.quests.mkdir()
+    assert kept.run().returncode == 0
+    assert kept.index()["quests"] == 0
+    kept.quest(OPEN, readme(OPEN, "Here Now", "- [ ] 1. Here"))
+    assert kept.run().returncode == 0
+    (kept.quests / OPEN).rename(kept.root / "astray")
+    ran = kept.run()
+    assert ran.returncode == 1
+    assert "holds no quest now" in ran.stderr
+    assert kept.listed()[OPEN]["open"] == 1
+
+
+def one_pass_writes_at_a_time(kept: Kept) -> None:
+    kept.quest(OPEN, readme(OPEN, "Listed Once", "- [ ] 1. First"))
+    assert kept.run().returncode == 0
+    kept.quest(OPEN, readme(OPEN, "Listed Once", "- [ ] 1. First", "- [ ] 2. Second"))
+    held = os.open(kept.into, os.O_RDONLY)
+    try:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        ran = kept.run()
+    finally:
+        os.close(held)
+    assert ran.returncode == 1
+    assert "another pass is writing it" in ran.stderr
+    assert kept.listed()[OPEN]["open"] == 1
+    assert kept.run().returncode == 0
+    assert kept.listed()[OPEN]["open"] == 1 + 1
+
+
+def a_linked_folder_is_no_quests_own(kept: Kept) -> None:
+    private = kept.quest(
+        HOME,
+        readme(HOME, "A Private Matter", documents="home"),
+        plans__PLAN_1=plan("build", "- [ ] 1. A private line"),
+    )
+    (private / "attachments").mkdir()
+    seat = {"sessions": [{"id": "01a2f00d", "status": "active"}]}
+    (private / "attachments" / "sessions-from-room-7.json").write_text(json.dumps(seat))
+    folder = kept.quest(OPEN, readme(OPEN, "Reaches Over", "- [ ] 1. Its own"))
+    (folder / "plans").symlink_to(private / "plans")
+    (folder / "attachments").symlink_to(private / "attachments")
+    assert kept.run().returncode == 0
+    quest = kept.listed()[OPEN]
+    assert (quest["open"], quest["seats"]) == (1, [])
+    assert [document["name"] for document in quest["documents"]] == ["README.md"]
+    written = b"".join(path.read_bytes() for path in kept.into.iterdir())
+    assert b"rivate" not in written
 
 
 def main() -> None:
@@ -487,6 +634,8 @@ def main() -> None:
         a_line_shaped_like_a_secret_is_withheld,
         a_long_line_is_cut_and_says_so,
         a_box_inside_a_fence_is_no_open_line,
+        what_shows_as_nothing_is_left_out,
+        a_part_is_under_its_most_at_every_size,
         a_quest_larger_than_a_part_lists_what_fits,
         a_quests_seats_are_the_sessions_its_record_calls_active,
         many_quests_go_in_parts_no_larger_than_one_may_be,
@@ -496,6 +645,8 @@ def main() -> None:
         what_cant_be_read_is_said_and_costs_only_itself,
         a_document_that_cant_be_read_is_counted_as_unread,
         no_quests_to_read_is_a_failure_that_writes_nothing,
+        one_pass_writes_at_a_time,
+        a_linked_folder_is_no_quests_own,
     ]
     for case in cases:
         with tempfile.TemporaryDirectory() as root:

@@ -68,8 +68,10 @@ onLinux {
             "-/kept/ledger"
             "%S/open-quests"
           ]
+        && services.open-quests.Service.StateDirectory == "open-quests"
         && services.open-quests.Service.StateDirectoryMode == "0700"
         && services.open-quests.Service.PrivateNetwork
+        && services.open-quests.Service.PrivateUsers
         && lib.hasInfix " write --quests ${named.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests --into /kept/ledger --seen %S/open-quests/seen.json" line
         && timers.open-quests.Timer.OnCalendar == "*:10"
         && timers.open-quests.Timer.Persistent

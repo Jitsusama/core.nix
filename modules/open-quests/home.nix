@@ -88,6 +88,10 @@ in
         # A user unit can't hold IP filters, so a network namespace of its
         # own is what keeps it off the network.
         PrivateNetwork = true;
+        # An account's manager makes those two through a user namespace,
+        # and where the kernel refuses one it logs that and runs the pass
+        # unheld. Asked for by name, the refusal fails the unit.
+        PrivateUsers = true;
         # The first pass reads every quest's README and documents, which
         # stay in the kernel's cache against this unit; the program itself
         # holds what it writes, a few megabytes.
