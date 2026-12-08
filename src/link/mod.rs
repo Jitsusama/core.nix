@@ -34238,6 +34238,75 @@ mod tests {
         );
     }
 
+    // Only the worker that ran a session says its last words: a line
+    // signed by a session gone from another machine waits for a
+    // presence of its sender's, as any signed by a name the worker
+    // holds none for.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_signed_as_a_session_gone_from_another_machine_waits_on() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_wren_end, _wren_reading, mut wren_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut wren_writing, &opening("wren")).await;
+        says(&mut wren_writing, &[lane()]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        says(&mut wren_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        assert!(
+            (skiff.gone().iter())
+                .any(|one| one.session == "lane01" && one.elsewhere.as_deref() == Some("wren")),
+            "the session that ended isn't kept as gone from its machine"
+        );
+
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let (last, after) = (recent(0, "SAK9FZ", 1), recent(0, "third", 2));
+        let lines = [
+            signed(&last, "SAK9FZ"),
+            present("third"),
+            signed(&after, "third"),
+        ];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&last).is_none(),
+            "a worker said the last words of a session another machine ran"
+        );
+    }
+
+    // A name a session living elsewhere answers to now is that
+    // session's, whoever held it before: a line a worker signs with
+    // it is refused though a session gone from that worker answered
+    // to it.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_signed_by_a_gone_sessions_name_held_elsewhere_now_is_refused() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        says(&mut tern_writing, &[lane()]).await;
+        until(&skiff, |store| standing(store, "lane01")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let hub = json!({"session": "hub", "addresses": ["SAK9FZ"]});
+        skiff.miss_start("hub", hub, true);
+
+        let (last, after) = (recent(0, "SAK9FZ", 1), recent(0, "another", 2));
+        let lines = [signed(&last, "SAK9FZ"), signed(&after, "another")];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        let logged = said_holding("which a session living elsewhere answers to").await;
+        let whose = format!("tern said {last} as SAK9FZ");
+        assert!(logged.contains(&whose), "why it was refused: {logged}");
+        assert!(
+            skiff.message(&last).is_none(),
+            "a worker spoke by a name a session elsewhere holds"
+        );
+    }
+
     // The owner's finding of 4 December 2026: a worker's node replaced
     // as it runs says its sessions ended, drops its link, and opens
     // the next naming none, its sessions saying their presence again
