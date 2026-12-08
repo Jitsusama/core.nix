@@ -26,6 +26,7 @@ use terminal_kit::{Exit, Failure};
 use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::line::{marked, standing_mark};
+use crate::outline::Part;
 use crate::quests::Quest;
 use crate::receptors::Receptor;
 use crate::talks::{Became, Talk};
@@ -81,17 +82,21 @@ pub enum Lists {
     Receptors,
     /// What he said to cells from outside their windows.
     Said,
+    /// The parts the screen of the cell shown falls into, each a row
+    /// to go to it from.
+    Outline,
 }
 
 impl Lists {
     /// The lists a level in from the one that names them, in the order
     /// it names them.
-    pub const WITHIN: [Self; 5] = [
+    pub const WITHIN: [Self; 6] = [
         Self::Cells,
         Self::Needing,
         Self::Quests,
         Self::Receptors,
         Self::Said,
+        Self::Outline,
     ];
 
     /// What the float's title calls it, which is its row a level out.
@@ -106,6 +111,7 @@ impl Lists {
             Self::Quest => "Quest",
             Self::Receptors => "Receptors",
             Self::Said => "Said",
+            Self::Outline => "Outline",
         }
     }
 
@@ -113,9 +119,12 @@ impl Lists {
     pub fn parent(self) -> Option<Self> {
         match self {
             Self::All => None,
-            Self::Cells | Self::Needing | Self::Quests | Self::Receptors | Self::Said => {
-                Some(Self::All)
-            }
+            Self::Cells
+            | Self::Needing
+            | Self::Quests
+            | Self::Receptors
+            | Self::Said
+            | Self::Outline => Some(Self::All),
             Self::Quest => Some(Self::Quests),
         }
     }
@@ -130,6 +139,7 @@ impl Lists {
             Self::Quest => "the cells of one quest",
             Self::Receptors => "what takes in from outside, and how much today",
             Self::Said => "what you said to cells from outside them, newest first",
+            Self::Outline => "the parts of the screen of the cell shown, its boxes folded",
         }
     }
 
@@ -150,6 +160,8 @@ impl Lists {
             // none, which he might take as a steer that never left.
             Self::Said if typed.trim().is_empty() => "nothing you said has come from the node",
             Self::Said => "nothing you said answers that",
+            Self::Outline if typed.trim().is_empty() => "the cell shown has written nothing",
+            Self::Outline => "no part of its screen answers that",
             Self::All => "nothing answers that",
         }
     }
@@ -167,6 +179,8 @@ pub enum Found {
     Receptor(Receptor),
     /// Something he said, which opens the cell it went to.
     Said(Talk),
+    /// A part of the screen of the cell shown, which Return goes to.
+    Part(Part),
 }
 
 impl Found {
@@ -174,7 +188,9 @@ impl Found {
     pub fn cell(&self) -> Option<&Cell> {
         match self {
             Self::Cell(cell) => Some(cell),
-            Self::List(..) | Self::Quest(_) | Self::Receptor(_) | Self::Said(_) => None,
+            Self::List(..) | Self::Quest(_) | Self::Receptor(_) | Self::Said(_) | Self::Part(_) => {
+                None
+            }
         }
     }
 }
@@ -199,6 +215,7 @@ impl Keyed for Found {
             Self::Quest(quest) => &quest.id,
             Self::Receptor(receptor) => &receptor.name,
             Self::Said(talk) => &talk.key,
+            Self::Part(part) => &part.key,
         }
     }
 }
@@ -861,6 +878,15 @@ fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
             waited: Some(talk.ago.as_str()).filter(|ago| !ago.is_empty()),
             asks: None,
         },
+        // A part is a line of his buffer: its first line, after what
+        // Vim says of a closed fold where it's one, and no more.
+        Found::Part(part) => Row {
+            standing: None,
+            name: &part.says,
+            hint: String::new(),
+            waited: None,
+            asks: None,
+        },
     }
 }
 
@@ -1004,6 +1030,15 @@ fn preview(
         }
         Some(Found::Said(talk)) => {
             spoken(frame, (first, top), across, talk, theme, inks);
+            return;
+        }
+        Some(Found::Part(part)) => {
+            // A part is said by its own lines, from the one Return
+            // goes to: its first, or the first to hold what's typed.
+            let lines = part.lines.iter().skip(part.from(shows.typed));
+            for (row, (_, line)) in (top..top + PREVIEW).zip(lines) {
+                frame.write(first, row, &cut(line, room), inks.text, across);
+            }
             return;
         }
         None => return,
@@ -1992,6 +2027,7 @@ mod tests {
             Lists::Quests => 3,
             Lists::Receptors => 4,
             Lists::Said => 5,
+            Lists::Outline => 6,
             _ => 1012,
         };
         let each = [
@@ -2000,13 +2036,14 @@ mod tests {
             Found::List(Lists::Quests, 3),
             Found::List(Lists::Receptors, 4),
             Found::List(Lists::Said, 5),
+            Found::List(Lists::Outline, 6),
         ];
         assert_eq!(lists("", holds), each);
         assert_eq!(lists("NEED  you", holds), each[1..2]);
         assert_eq!(lists("cells lanes", holds), [], "a word no title holds");
         let shows = Shows {
             lists: Lists::All,
-            all: 5,
+            all: 6,
             ..resting(&each, None)
         };
         let (rows, _) = drawn(80, 24, &shows);
@@ -2016,12 +2053,13 @@ mod tests {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
-        assert_eq!(rows[3].trim(), across("Portal", "5 of 5"));
+        assert_eq!(rows[3].trim(), across("Portal", "6 of 6"));
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
         assert_eq!(rows[8].trim(), across("Quests", "3"));
         assert_eq!(rows[9].trim(), across("Receptors", "4"));
         assert_eq!(rows[10].trim(), across("Said", "5"));
+        assert_eq!(rows[11].trim(), across("Outline", "6"));
         assert_eq!(rows[14].trim(), "Needs you");
         assert_eq!(
             rows[15].trim(),

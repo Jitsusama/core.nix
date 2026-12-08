@@ -486,6 +486,7 @@ mod tests {
             "select-lines" => (vec![Does::Select(Span::Lines)], Mode::Normal),
             "copy-selection" => (vec![Does::Yank], Mode::Normal),
             "open" => (vec![Does::Open], from.clone()),
+            "outline" => (vec![Does::Outline], Mode::Listed(String::new())),
             "next-row" => chose(1),
             "previous-row" => chose(-1),
             "delete-letter" => left(|typed| typed.len() - 1),

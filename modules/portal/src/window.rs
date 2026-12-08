@@ -472,6 +472,7 @@ impl<Out: Write> Window<Out> {
                         Does::Leave => return Ok(Some(Ended::Left)),
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
+                        Does::Outline => self.outlines(),
                         Does::Out => self.out(),
                         Does::Back => self.back(),
                         Does::Next => self.next(),
@@ -1834,7 +1835,7 @@ mod tests {
         opened.type_in("-");
         assert_eq!(opened.asked(), ["look away"]);
         let (titled, needing) = (row(&opened, "Portal  "), row(&opened, "Needs you  "));
-        assert!(titled.ends_with("  5 of 5"), "five lists: {titled}");
+        assert!(titled.ends_with("  6 of 6"), "six lists: {titled}");
         assert!(needing.ends_with("  1"), "one needs him: {needing}");
         assert!(
             chosen(&opened).starts_with("Cells  "),
@@ -2068,6 +2069,116 @@ mod tests {
         assert!(titled.ends_with("  1 of 2"), "one answers: {titled}");
         opened.returns(went + Duration::from_secs(4));
         assert_eq!(opened.asked(), ["join MIRROR"]);
+    }
+
+    /// A shell that writes as a session does: an answer on the plain
+    /// ground, two rows of a box on a ground of their own, and an
+    /// answer after them.
+    const TALKED: &str = "printf 'I looked at it.\\n\\n'; \
+        printf '\\033[48;5;236m $ ls \\033[m\\n\\033[48;5;236m src \\033[m\\n'; \
+        printf 'It is the key.\\nready\\n'; sleep 30";
+
+    /// The window's rows as the float over them reads, without the
+    /// six squares of the cell that show at its left in a window of
+    /// sixty.
+    fn floated(opened: &Opened) -> Vec<String> {
+        let within = |row: &String| {
+            let within: String = row.chars().skip(6).collect();
+            within.trim().to_owned()
+        };
+        opened.rows().iter().map(within).collect()
+    }
+
+    /// The float's title, with how many rows it lists, and the row
+    /// its choice rests on.
+    fn outlined(opened: &Opened) -> (String, String) {
+        let rows = floated(opened);
+        let caret = opened.window.frame().caret.expect("a caret");
+        let titled = rows.iter().find(|row| row.starts_with("Outline  "));
+        let chosen = rows[usize::from(caret.row)].clone();
+        (titled.cloned().unwrap_or_default(), chosen)
+    }
+
+    /// The rows of the finder's preview, which is under its list in
+    /// a window of sixty: those from the last that reads as `first`
+    /// alone.
+    fn previewed(opened: &Opened, first: &str) -> Vec<String> {
+        let rows = floated(opened);
+        let from = rows.iter().rposition(|row| row == first);
+        rows[from.unwrap_or(rows.len())..].to_vec()
+    }
+
+    #[test]
+    fn g_o_lists_the_parts_of_the_cell_s_screen_and_return_goes_to_the_one_chosen() {
+        let mut opened = opened_in(TALKED, (60, 24));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("gO");
+        // The keys are the list's from the first, and the choice is
+        // on the part he stands in: the cell's cursor is under its
+        // last answer.
+        let (titled, chosen) = outlined(&opened);
+        assert!(titled.ends_with("  3 of 3"), "three parts: {titled}");
+        assert_eq!(chosen, "It is the key.");
+        let asked = opened.asked();
+        assert!(asked.is_empty(), "a part has no session: {asked:?}");
+        assert_eq!(previewed(&opened, "It is the key.")[1], "ready");
+        // The box between the answers is one row, said as a closed
+        // fold is, and its lines are the preview.
+        opened.type_in("k");
+        assert_eq!(outlined(&opened).1, "+--  2 lines: $ ls");
+        assert_eq!(previewed(&opened, "$ ls")[..2], ["$ ls", "src"]);
+        opened.type_in("k");
+        assert_eq!(outlined(&opened).1, "I looked at it.");
+        // What's typed finds the parts that hold it in any line, and
+        // one is shown from the line that does.
+        opened.type_in("/SRC");
+        let (titled, _) = outlined(&opened);
+        assert!(titled.ends_with("  1 of 3"), "one part holds it: {titled}");
+        assert_eq!(previewed(&opened, "src")[..2], ["src", ""]);
+        // Return puts the list away and goes to that line, the keys
+        // the window's still.
+        let went = Instant::now();
+        opened.returns(went);
+        let rows = opened.rows();
+        assert_eq!(rows[0], "I looked at it.", "the finder still floats");
+        assert!(rows[23].starts_with(" NOR "), "{:?}", rows[23]);
+        let caret = opened.window.frame().caret.expect("a caret");
+        assert_eq!((caret.column, caret.row), (1, 3), "the line that holds it");
+        // The outline floats again on the part he is in now. `-` goes
+        // out to the list that names it, on its row, and Return goes
+        // in to it again, on its first part.
+        opened.type_in("gO");
+        assert_eq!(outlined(&opened).1, "+--  2 lines: $ ls");
+        opened.type_in("-");
+        let (_, named) = outlined(&opened);
+        assert!(named.starts_with("Outline  "), "{named}");
+        assert!(named.ends_with("  3"), "three parts: {named}");
+        opened.returns(went + Duration::from_secs(4));
+        assert_eq!(outlined(&opened).1, "I looked at it.");
+        opened.returns(went + Duration::from_secs(8));
+        let caret = opened.window.frame().caret.expect("a caret");
+        assert_eq!((caret.column, caret.row), (0, 0), "the first part's start");
+    }
+
+    #[test]
+    fn g_o_in_a_window_with_no_room_for_a_finder_says_so_and_the_next_finder_lists_cells() {
+        let mut opened = opened_in(TALKED, (60, 8));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in("gO");
+        let rows = opened.rows();
+        assert!(
+            rows[7].starts_with(" NOR ") && rows[7].contains("no room"),
+            "{:?}",
+            rows[7]
+        );
+        let grown = Told::Terminal(Event::Resize(60, 24), Instant::now());
+        opened.window.hear(grown).expect("it hears");
+        opened.type_in(" f");
+        let rows = floated(&opened);
+        let titled = rows.iter().find(|row| row.starts_with("Cells  "));
+        assert!(titled.is_some(), "the finder lists no cells: {rows:#?}");
     }
 
     #[test]

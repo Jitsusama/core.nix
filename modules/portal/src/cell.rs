@@ -34,6 +34,7 @@ use crossterm::style::Color;
 
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
 use crate::modes::{Motion, Move, Seek, Span};
+use crate::outline::{self, Part};
 use crate::pty::Patient;
 use crate::seek::{Found, Place, Seeking};
 use crate::select::{self, Picked};
@@ -641,6 +642,26 @@ impl Joined {
                 rest(&mut screen);
             }
         }
+        select::follow(&mut screen);
+        self.left(&screen, owed);
+    }
+
+    /// The parts the cell's screen falls into, with all that scrolled
+    /// off it, and the row the window's own cursor stands on, as many
+    /// down from the first the screen keeps as a part says its own.
+    pub fn outline(&self) -> (Vec<Part>, usize) {
+        let screen = self.screen.lock();
+        (outline::of(&screen), outline::stands(&screen))
+    }
+
+    /// Takes the window's own cursor to a row of the outline's, the
+    /// view with it, as his editor goes to the line of a list's row.
+    pub fn goes_to(&self, row: usize) {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        self.moved.store(true, Ordering::Relaxed);
+        self.wanted.store(NOWHERE, Ordering::Relaxed);
+        outline::go(&mut screen, row);
         select::follow(&mut screen);
         self.left(&screen, owed);
     }
@@ -1448,6 +1469,30 @@ mod tests {
             ((7, 5), 0),
             "the line's end was left out of sight"
         );
+    }
+
+    #[test]
+    fn an_outline_s_rows_are_counted_from_the_first_kept_and_one_gone_to_is_first_shown() {
+        // Thirteen rows on a screen of six: seven scrolled off it.
+        let script = "for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo line $n; done; \
+                      printf end; sleep 30";
+        let (joined, _, _) = shown(script, "end");
+        joined.stand(true);
+        let (parts, stands) = joined.outline();
+        let whole = parts.first().expect("the screen holds a part");
+        assert_eq!((parts.len(), whole.says.as_str()), (1, "line 1"));
+        assert_eq!((whole.down, whole.rows), (0, 13));
+        assert_eq!(stands, 12, "the cell's cursor is on its last row");
+        joined.goes_to(2);
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        let caret = joined.draw(&mut frame).expect("the window's own cursor");
+        assert_eq!(
+            frame.row_text(0),
+            "line 3",
+            "the row gone to is first shown"
+        );
+        assert_eq!((caret.column, caret.row), (0, 0));
+        assert_eq!(joined.outline().1, 2, "and the cursor is on it");
     }
 
     #[test]

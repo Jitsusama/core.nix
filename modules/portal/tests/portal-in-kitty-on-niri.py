@@ -23,6 +23,10 @@ by its deadline:
 - after Escape and - the finder names each thing it lists, and after j and
   Return it lists the cell that needs Joel with what that cell asks him,
   and `:q` and Return put the finder away;
+- after g and O the finder lists the parts of the cell's screen, its two
+  boxes one row said as a closed fold is; after / and a word of the second
+  box one part answers, and after Return, V and y the clipboard holds that
+  box's line, which takes the portal going to the line that holds the word;
 - after Space and f again, the name of a cell that doesn't need him and
   Return, the window is titled by that cell and the keys are its own;
 - Shift+Escape, `:q` and Return close the window, and the portal and kitty
@@ -109,6 +113,15 @@ NOTHING = "nothing to open: mail@kestrel is a receptor"
 # says he said, which no row has room for and its preview says whole.
 SAID = "what you said to cells"
 SPOKEN = "occupied"
+# What the outline's row says of the stand-in cell's two boxes, which is
+# how his editor says a closed fold: how many rows, and the first's words.
+# Then a word of the second box's first line, how the finder's title counts
+# the parts that hold it, and that line as it's yanked, without the blanks
+# the box is painted with.
+FOLDED = "+--  4 lines: Does the gate run on a room yet?"
+WITHIN_IT = "room-7"
+NARROWED = "1 of 3"
+WENT = "$ gate --on room-7"
 # The key of - as wtype names it, since - alone means what it is piped.
 MINUS = ("-k", "minus")
 # The realm the portal is told it's in, by which it finds the node's socket
@@ -262,6 +275,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "5-y")
     out_and_in(desk, pictures)
+    through_the_outline(desk, pictures)
     press(" ")
     press("f")
     held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
@@ -269,8 +283,28 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "15-a-cell-chosen")
+    shot(pictures, "18-a-cell-chosen")
     desk.closed()
+
+
+def through_the_outline(desk: Desk, pictures: Path) -> None:
+    """List the parts of the cell's screen, find one by a word in it, and go to that line."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+    press("gO")
+    held(lambda: shows(FOLDED), "g and O hadn't listed the cell's boxes as one fold")
+    shot(pictures, "15-g-capital-o")
+    press(f"/{WITHIN_IT}")
+    held(lambda: shows(NARROWED), "a word of a box hadn't found the one part that holds it")
+    shot(pictures, "16-slash-a-word")
+    press("-k", "Return")
+    held(lambda: not shows(FOLDED), "Return on a part hadn't put the outline away")
+    held(lambda: opens(NORMAL), "the outline put away hadn't left Normal")
+    press("V")
+    held(lambda: opens(LINES), "V hadn't selected the line gone to")
+    press("y")
+    held(lambda: clipboard().strip() == WENT, f"the line gone to, {WENT!r}, wasn't yanked")
+    held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
+    shot(pictures, "17-return-capital-v-y")
 
 
 def out_and_in(desk: Desk, pictures: Path) -> None:
@@ -344,7 +378,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "16-bare-again")
+    shot(pictures, "19-bare-again")
     desk.closed()
 
 

@@ -15,6 +15,7 @@ use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
 use crate::modes::{Mode, Move, Step};
+use crate::outline;
 use crate::reach::{Answered, Asked};
 
 mod levels;
@@ -270,8 +271,17 @@ impl<Out: Write> Window<Out> {
     /// in, Return goes in to it. A receptor has no window to open and
     /// nothing a level in, which Return on one says, changing nothing.
     /// On something he said, Return opens the cell it went to, or
-    /// says that the node holds that cell no more.
+    /// says that the node holds that cell no more. On a part of the
+    /// cell's screen, Return puts the list away and takes the
+    /// window's own cursor to that part, the keys the window's still.
     pub(super) fn open_chosen(&mut self) {
+        if self.finding.lists == Lists::Outline {
+            // A cell goes on writing under its outline, and a screen
+            // that keeps no more rows loses one at its top for each:
+            // where a part is now is read as he goes to it.
+            self.find();
+            self.finding.choice.settle(&self.finding.found);
+        }
         let chosen = self.finding.choice.row(&self.finding.found);
         let cell = match chosen.cloned() {
             Some(Found::Cell(cell)) => cell,
@@ -298,6 +308,14 @@ impl<Out: Write> Window<Out> {
                 };
                 cell
             }
+            Some(Found::Part(part)) => {
+                let row = part.row(self.sought().unwrap_or_default());
+                self.forgets();
+                self.modes.stand(&[]);
+                self.modes.note = None;
+                self.joined.goes_to(row);
+                return;
+            }
             None => return,
         };
         let listed = matches!(self.modes.mode, Mode::Listed(_));
@@ -314,6 +332,20 @@ impl<Out: Write> Window<Out> {
             return;
         }
         self.ask_to_open(cell, By::Return);
+    }
+
+    /// Floats the finder on the outline of the cell shown, as `gO`
+    /// lists a page's headings in his editor: the choice rests on the
+    /// part the window's own cursor stands in, so the list opens on
+    /// where he is, and on the first part where he stands over it.
+    pub(super) fn outlines(&mut self) {
+        self.finding.lists = Lists::Outline;
+        self.choose(Step::First);
+        let (parts, stands) = self.joined.outline();
+        if let Some(part) = outline::holding(&parts, stands) {
+            let choice = &mut self.finding.choice;
+            choice.rest_on(&part.key, &self.finding.found);
+        }
     }
 
     /// Opens the cell this window showed before the one it shows now,

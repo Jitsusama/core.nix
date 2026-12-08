@@ -8,6 +8,7 @@ use super::super::Window;
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
 use crate::modes::Step;
+use crate::outline;
 use crate::quests::{self, Quest};
 use crate::receptors;
 use crate::talks;
@@ -36,6 +37,13 @@ impl<Out: Write> Window<Out> {
         // row calls it.
         let named = |address: &str| cells::at(&self.held, address).map(|cell| cell.name);
         let talked = || talks::among(self.said.records(), cells::now(), named);
+        let lists = self.finding.lists;
+        // The screen of the cell shown is read once, and only where
+        // its parts are listed or counted: it holds ten thousand rows.
+        let parted = match lists {
+            Lists::Outline | Lists::All => self.joined.outline().0,
+            _ => Vec::new(),
+        };
         let holds = |lists: Lists| match lists {
             Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
             Lists::Cells => all.len(),
@@ -43,9 +51,9 @@ impl<Out: Write> Window<Out> {
             Lists::Quest => all.iter().filter(|cell| works(cell)).count(),
             Lists::Receptors => sensing().len(),
             Lists::Said => talked().len(),
+            Lists::Outline => parted.len(),
             Lists::All => Lists::WITHIN.len(),
         };
-        let lists = self.finding.lists;
         let cells = || ordered(typed).into_iter();
         let found = match lists {
             Lists::All => finder::lists(typed, holds),
@@ -67,6 +75,11 @@ impl<Out: Write> Window<Out> {
                 let answering = |talk: &_| talks::answers(talk, typed);
                 let answering = talked().into_iter().filter(answering);
                 answering.map(Found::Said).collect()
+            }
+            Lists::Outline => {
+                let answering = |part: &&_| outline::answers(part, typed);
+                let answering = parted.iter().filter(answering).cloned();
+                answering.map(Found::Part).collect()
             }
         };
         // A quest's name follows its cells, so the title over them

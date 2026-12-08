@@ -7,7 +7,9 @@
   and in at Return to the cell that needs him with what it asks, and out and in again to the
   quests its cells work on and to the cells of the first, and to the receptors, where Return
   on one says it has nothing to open, and to what he said, the newest said whole beside
-  the list, gives a cell chosen the keys, and
+  the list, lists at g and O the parts of the cell's screen with its boxes one row said as a
+  closed fold, finds the one part that holds a word typed and goes at Return to the line that
+  holds it, which V and y put on the clipboard, gives a cell chosen the keys, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it;
   the screen after each step is kept as a picture, and no step is held to what one shows
