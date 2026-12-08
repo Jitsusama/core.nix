@@ -535,27 +535,66 @@ pub fn asked_as_stopped(shares: &Places) {
 /// that made a worker asks it for nothing of a quest's scratch but
 /// a gate's, a lend's and an outbox's files, so unmarked, what the
 /// worker's sessions hand over stayed there, and each ended there
-/// and started nowhere. Answers whether this ask
-/// made the mark ([`takes_home_no_more`]). `there` is `from` as this
-/// node's record holds it, read as a seat's machine is
-/// ([`seat_for_asked`]): what a machine served as no worker hands
-/// over crosses as the rest of its quest does, with no mark, so a
-/// mark that can't be made for one is only said in the log.
+/// and started nowhere. The mark is made whatever `from` is to this
+/// node. `there` is `from` as this node's record holds it, read as
+/// a seat's machine is ([`seat_for_asked`]): what a machine served
+/// as no worker hands over crosses as the rest of its quest does,
+/// by no mark, so one that can't be made for it is only said in
+/// the log. Where the quest's handover here isn't yet named for
+/// sharing ([`Places::names_handover_anew`]), it is looked through
+/// for a file that names a secret ([`secrets::first_in`]), as a
+/// carry made from here and a seat given look through it, and
+/// named on that one reading, before the mark: named, the whole of
+/// it is served to each worker given the quest to write.
 ///
 /// # Errors
 ///
-/// When the mark can't be made for a machine this node's record
-/// holds as a worker, so nothing is asked of it. What the refusal
-/// gives the person: no session is told to carry, where each could
-/// have ended there with nothing to start it here.
+/// When that look finds such a file or can't be made, whatever
+/// `from` is: nothing is named or marked, and nothing asked. What
+/// the refusal gives the person: no file named as a secret is sent
+/// to a worker, and no session is told to carry. Or when the mark
+/// can't be made, or the handover named, for a machine this
+/// node's record holds as a worker, so nothing is asked of it.
+/// What that refusal gives the person: no session is told to
+/// carry, where each could have ended there with nothing to start
+/// it here.
 pub fn takes_home(
     shares: &Places,
     (quest, from): (&str, &str),
     there: Option<&crate::facts::Machine>,
-) -> Result<bool, String> {
-    let error = match shares.take_home_for_a_carry(from, quest) {
-        Ok(marked) => return Ok(marked),
-        Err(error) => error,
+) -> Result<(), String> {
+    let runs_on = "None was told to carry, and each runs on where it is";
+    let anew = shares.names_handover_anew(quest);
+    if anew {
+        let handover = shares.scratch.join(quest).join("handover");
+        let asked = crate::declared::controls_escaped(from);
+        match secrets::first_in(&handover) {
+            Ok(None) => {}
+            Ok(Some(secret)) => {
+                return Err(format!(
+                    "{quest} isn't asked back from {asked}: {} names a secret, and taking \
+                     what {asked} hands over shares the quest's whole handover here, which \
+                     a worker given the quest to write is then sent. {runs_on}; take the \
+                     secret out and ask again",
+                    secret.display()
+                ));
+            }
+            Err(error) => {
+                return Err(format!(
+                    "{quest} isn't asked back from {asked}: its handover here can't be \
+                     told free of secrets ({error}), and taking what {asked} hands over \
+                     shares the whole of it. {runs_on}"
+                ));
+            }
+        }
+    }
+    let named = if anew {
+        shares.name_handover(quest)
+    } else {
+        Ok(())
+    };
+    let Err(error) = named.and_then(|()| shares.take_home_for_a_carry(from, quest)) else {
+        return Ok(());
     };
     let worker = there.is_some_and(|one| {
         ground::kept_as_lent(one) || one.held_for == crate::facts::HeldFor::Agents
@@ -566,8 +605,7 @@ pub fn takes_home(
             "{quest} isn't asked back from {from}, which this machine's record holds as a \
              worker: its handover couldn't be marked as taken from {from} for the carry \
              ({error}), and unmarked, what a worker's sessions hand over isn't taken \
-             here, so each could end on {from} and start nowhere. None was told to \
-             carry, and each runs on where it is"
+             here, so each could end on {from} and start nowhere. {runs_on}"
         ));
     }
     said!(
@@ -575,13 +613,12 @@ pub fn takes_home(
          asked of it: {error}; where {from} is served as no worker here, it crosses as the \
          rest of the quest does"
     );
-    Ok(false)
+    Ok(())
 }
 
 /// Takes away the mark of `quest`'s handover as taken from `from`
 /// ([`takes_home`]) once the carry back asked of `from` is answered
-/// as carried, or refused before any start was asked
-/// ([`Places::take_home_no_more`]). One that can't be taken away
+/// as carried ([`Places::take_home_no_more`]). One that can't be taken away
 /// stands, which the log says: `from` then goes on handing over
 /// under its own folder of that handover until the quest is taken
 /// back from it or a later carry back from it is answered.
@@ -2615,6 +2652,154 @@ mod tests {
             sessions(handover),
             ["s-first"],
             "it is passed over, and what is beside it is carried"
+        );
+    }
+
+    /// Whether `places` marks `quest`'s handover as taken from `from`
+    /// for a carry asked back.
+    fn marked_home(places: &super::Places, from: &str, quest: &str) -> bool {
+        places.takes_home(from, quest)
+    }
+
+    // Council 000113: marking named the quest's handover here for
+    // sharing with no look through it, where a carry made from here
+    // and a seat given both look first, so a file named as a secret
+    // in it was sent to each worker given the quest to write.
+    #[test]
+    fn a_carry_asked_back_names_no_handover_that_holds_a_file_named_as_a_secret() {
+        use super::Places;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261208-SECRET";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        places.offer(quest, &[]).expect("shared here");
+        let secret = places
+            .scratch
+            .join(quest)
+            .join("handover/skiff/github-token");
+        fs::create_dir_all(secret.parent().expect("a folder")).expect("a handover");
+        fs::write(&secret, "no token at all").expect("a file");
+        let named = || {
+            let ledger = places.ledgers().read(quest).expect("its ledger read");
+            ledger.scratch.contains("handover")
+        };
+        let marked = || marked_home(&places, "tern", quest);
+
+        let refused = super::takes_home(&places, (quest, "tern"), None)
+            .expect_err("no carry back is asked over such a handover");
+        assert!(
+            refused.contains("github-token") && refused.contains("names a secret"),
+            "the refusal names the file and why: {refused}"
+        );
+        assert!(
+            refused.contains("None was told to carry"),
+            "and that no session was told: {refused}"
+        );
+        assert!(
+            !named() && !marked(),
+            "the handover is neither named for sharing nor marked as taken"
+        );
+        fs::remove_file(&secret).expect("the file taken out");
+        let asked = super::takes_home(&places, (quest, "tern"), None);
+        assert!(
+            asked.is_ok(),
+            "asked again once it is out, the carry goes on: {asked:?}"
+        );
+        assert!(
+            named() && marked(),
+            "with the handover named and marked as taken from tern"
+        );
+    }
+
+    // Council 000115: the look fails shut. A handover that can't be
+    // looked through is named for no sharing, and its carry back is
+    // asked of nobody.
+    #[test]
+    fn a_carry_asked_back_names_no_handover_it_cant_look_through() {
+        use super::Places;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261208-UNSEEN";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        places.offer(quest, &[]).expect("shared here");
+        // Deeper than the look goes.
+        let mut deep = places.scratch.join(quest).join("handover");
+        for _ in 0..20 {
+            deep.push("deeper");
+        }
+        fs::create_dir_all(&deep).expect("a deep handover");
+        let refused = super::takes_home(&places, (quest, "tern"), None)
+            .expect_err("no carry back is asked over a handover not looked through");
+        assert!(
+            refused.contains("can't be told free of secrets")
+                && refused.contains("None was told to carry"),
+            "the refusal says why, and that none was told: {refused}"
+        );
+        let ledger = places.ledgers().read(quest).expect("its ledger read");
+        assert!(
+            !ledger.scratch.contains("handover") && !marked_home(&places, "tern", quest),
+            "the handover is neither named for sharing nor marked as taken"
+        );
+    }
+
+    // A mark that can't be made: for a machine the record holds as
+    // a worker the carry is refused before anything is asked, and
+    // for any other it is only said.
+    #[test]
+    fn a_mark_that_cant_be_made_refuses_a_worker_and_is_only_said_of_another() {
+        use super::Places;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261208-UNMARK";
+        // A file where the folder of such marks would be made.
+        fs::create_dir_all(&places.state).expect("its state");
+        fs::write(places.state.join("siblings"), "no folder").expect("a file");
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let lasting = facts::measure("tern", &facts::Sources::nowhere());
+
+        let refused = super::takes_home(&places, (quest, "tern"), Some(&room))
+            .expect_err("a worker isn't asked where nothing is marked");
+        assert!(
+            refused.contains("isn't asked back from tern")
+                && refused.contains("None was told to carry"),
+            "the refusal says none was told: {refused}"
+        );
+        let before = crate::lines::said().len();
+        for there in [Some(&lasting), None] {
+            let asked = super::takes_home(&places, (quest, "tern"), there);
+            assert!(
+                asked.is_ok(),
+                "a machine the record holds as no worker, or not at all, is asked all \
+                 the same: {asked:?}"
+            );
+        }
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(quest) && line.contains("isn't marked as taken"))
+            .count();
+        assert_eq!(
+            said, 2,
+            "and the log says each time that nothing was marked"
         );
     }
 

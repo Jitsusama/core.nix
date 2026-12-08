@@ -441,10 +441,13 @@ impl Places {
         // carry ([`Self::take_for_a_carry`]) goes with it, whichever
         // of the two stood.
         let marked = fs::remove_file(carry.join(CARRY));
+        // So does what marks it as taken for a carry asked back
+        // ([`Self::take_home_for_a_carry`]).
+        let home = fs::remove_file(carry.join(CARRY_HOME));
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
-        [again, given, marked]
+        [again, given, marked, home]
             .into_iter()
             .find(|taken| {
                 taken
@@ -489,68 +492,103 @@ impl Places {
 
     /// Marks quest `id`'s handover as taken from `from`, a worker
     /// this machine made, for a carry the person's own login here
-    /// asked it to make back to this machine
-    /// ([`Self::take_for_a_carry`]). The end that made a worker asks
+    /// asked it to make back to this machine. The end that made a
+    /// worker asks
     /// it for nothing of a quest's scratch but a gate's, a lend's
     /// and an outbox's files, so unmarked, what the worker's
     /// sessions hand over stayed there, and each ended there and
     /// started nowhere. Marked, that end asks for and takes what
     /// `from` holds under its own folder of the quest's handover,
     /// where the quest is `from`'s to write here, and nothing else
-    /// of its scratch ([`Exchange::handed_home`]). The handover is
-    /// named among what the quest shares of its scratch where it
-    /// wasn't, its folder made where there is none, since a file is
-    /// written only into a folder shared; a quest not shared here is
-    /// only marked. Answers whether the mark was made now: one that
-    /// stood is another ask's ([`Self::take_home_no_more`]), and is
-    /// made again all the same, so its time is this ask's
-    /// ([`Self::takes_home`]).
+    /// of its scratch ([`Exchange::handed_home`]). The mark is one
+    /// of its own ([`CARRY_HOME`]), holding when it was made, which
+    /// that end alone reads: the end of a worker beside this
+    /// machine takes a handover by another
+    /// ([`Self::take_for_a_carry`]), which only an arrival's
+    /// judging makes, so an ask makes nothing that end takes by,
+    /// whatever made this machine. One that stood is made again,
+    /// at this ask's time ([`Self::takes_home`]). A file is written
+    /// only into a folder shared, so whoever asks the mark names
+    /// the handover first where it isn't ([`Self::name_handover`]);
+    /// a quest not shared here is only marked.
     ///
     /// # Errors
     ///
-    /// As [`Self::take_for_a_carry`], which makes no mark; or when
-    /// the mark can't be looked for or the handover can't be named
-    /// ([`Self::name_scratch`]), which makes none either.
-    pub fn take_home_for_a_carry(&self, from: &str, id: &str) -> io::Result<bool> {
+    /// As [`Self::take_for_a_carry`] where `id` isn't a quest's id
+    /// or `from` can't be a machine's name, which makes no mark; or
+    /// when the mark can't be written, which leaves an earlier one
+    /// as it stood.
+    pub fn take_home_for_a_carry(&self, from: &str, id: &str) -> io::Result<()> {
         if !is_quest(id) || !may_be_machine(from) {
-            return self.take_for_a_carry(from, id).map(|()| false);
+            return self.take_for_a_carry(from, id);
         }
-        let stood = self.takes_carry(from, id)?;
+        let carry = self.carry_from(from, id);
+        fs::create_dir_all(&carry)?;
+        // Written aside and put in place, so whoever reads the mark
+        // finds an earlier time or this one, never half of one.
+        let aside = carry.join(format!(".{CARRY_HOME}.{}.tmp", std::process::id()));
+        fs::write(&aside, format!("{}\n", clock()))?;
+        fs::rename(aside, carry.join(CARRY_HOME))
+    }
+
+    /// Whether marking quest `id`'s handover as taken for a carry
+    /// asked back ([`Self::take_home_for_a_carry`]) needs the
+    /// handover named first among what the quest shares of its
+    /// scratch: the quest is shared here and its ledger names no
+    /// handover yet. A handover named is served whole, every
+    /// machine's folder of it, to each end the quest's scratch is,
+    /// so whoever asks this looks through it before naming it
+    /// ([`Self::name_handover`]).
+    #[must_use]
+    pub fn names_handover_anew(&self, id: &str) -> bool {
         let ledgers = self.ledgers();
         let named = ledgers
             .read(id)
             .is_ok_and(|ledger| ledger.scratch.contains(HANDOVER));
-        if ledgers.shares(id) && !named {
-            fs::create_dir_all(self.scratch.join(id).join(HANDOVER))?;
-            self.name_scratch(id, HANDOVER)?;
-        }
-        self.take_for_a_carry(from, id)?;
-        Ok(!stood)
+        ledgers.shares(id) && !named
+    }
+
+    /// Names quest `id`'s handover among what the quest shares of
+    /// its scratch, making its folder where there is none, for a
+    /// carry asked back: asked only on the reading that it wasn't
+    /// named ([`Self::names_handover_anew`]), by whoever looked
+    /// through it on that same reading.
+    ///
+    /// # Errors
+    ///
+    /// When the folder can't be made or the handover can't be named
+    /// ([`Self::name_scratch`]).
+    pub fn name_handover(&self, id: &str) -> io::Result<()> {
+        fs::create_dir_all(self.scratch.join(id).join(HANDOVER))?;
+        self.name_scratch(id, HANDOVER)
     }
 
     /// Whether quest `id`'s handover is marked as taken from `from`
-    /// ([`Self::takes_carry`]) by a mark last made within
-    /// [`TAKEN_HOME_FOR`], which is what the end that made a worker
-    /// takes that worker's handover by ([`Exchange::handed_home`]):
-    /// never where the names can't be a quest's and a machine's or
-    /// the mark's time can't be read. A time ahead of this machine's
-    /// clock, as one made before the clock stepped back is, counts
-    /// as made now.
-    fn takes_home(&self, from: &str, id: &str) -> bool {
+    /// for a carry asked back ([`Self::take_home_for_a_carry`]) by
+    /// a mark last made within [`TAKEN_HOME_FOR`], which is what
+    /// the end that made a worker takes that worker's handover by
+    /// ([`Exchange::handed_home`]): never where the names can't be
+    /// a quest's and a machine's or the mark's time can't be read.
+    /// A time ahead of this machine's clock, as one made before the
+    /// clock stepped back is, counts as made now.
+    #[must_use]
+    pub fn takes_home(&self, from: &str, id: &str) -> bool {
         if !is_quest(id) || !may_be_machine(from) {
             return false;
         }
-        let mark = self.carry_from(from, id).join(CARRY);
-        let made = fs::metadata(mark).and_then(|mark| mark.modified());
-        made.is_ok_and(|made| made.elapsed().map_or(true, |since| since <= TAKEN_HOME_FOR))
+        let mark = self.carry_from(from, id).join(CARRY_HOME);
+        let made = fs::read_to_string(mark)
+            .ok()
+            .and_then(|made| made.trim().parse::<u128>().ok());
+        made.is_some_and(|made| clock().saturating_sub(made) <= TAKEN_HOME_FOR.as_nanos())
     }
 
     /// Takes away the mark of quest `id`'s handover as taken from
     /// `from` that a carry asked back made
     /// ([`Self::take_home_for_a_carry`]), where one stands: asked
-    /// once that carry is answered as carried, or refused before any
-    /// start was asked, so no arrival here waits on the handover.
-    /// What crossed stays.
+    /// once that carry is answered as carried, so no arrival here
+    /// waits on the handover. What crossed stays, and so does a
+    /// mark an arrival's judging made ([`Self::take_for_a_carry`]).
     ///
     /// # Errors
     ///
@@ -560,7 +598,7 @@ impl Places {
             return Ok(());
         }
         let carry = self.carry_from(from, id);
-        let marked = fs::remove_file(carry.join(CARRY));
+        let marked = fs::remove_file(carry.join(CARRY_HOME));
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
@@ -2354,6 +2392,14 @@ pub const HANDOVER: &str = "handover";
 /// The name of the mark saying a quest's handover is taken from a
 /// worker for a carry ([`Places::take_for_a_carry`]).
 const CARRY: &str = "carry";
+
+/// The name of the mark saying a quest's handover is taken from a
+/// worker this machine made, for a carry asked back
+/// ([`Places::take_home_for_a_carry`]): beside [`CARRY`] and apart
+/// from it, read by the end that made a worker alone
+/// ([`Exchange::handed_home`]). It holds when it was last made, as
+/// [`clock`] counts, so nothing rests on a file's own time.
+const CARRY_HOME: &str = "carry-home";
 
 /// How long the mark of a handover as taken from a worker this
 /// machine made, for a carry asked back, opens anything from when it
@@ -11884,9 +11930,17 @@ impl Exchange {
     /// wrote is put beside this end's copy, never merged in or over it,
     /// unless one copy only begins the other ([`Self::read_settled`]).
     /// A worker beside this one settles as [`settle`] says, but that
-    /// its copy written apart is taken, never merged or put beside,
-    /// and so does what a worker this machine made hands over under
-    /// its own folder of a handover.
+    /// its copy written apart is taken, never merged or put beside.
+    /// What a worker this machine made hands over under its own
+    /// folder of a handover is taken wherever it differs from this
+    /// end's, whatever version it says and whatever this end held
+    /// of the file before, one it removed among them: its ledger of
+    /// the quest may have begun anew since this end last took the
+    /// file, as one given the quest again does, and the done file
+    /// of a session's next carry back comes under the name of the
+    /// last. A copy of this end's own is never asked of it
+    /// ([`only_behind`]). So a file removed here that the worker
+    /// still holds is taken again while the mark stands.
     fn settled(
         &self,
         shared: &Shared,
@@ -11894,6 +11948,21 @@ impl Exchange {
         theirs: &State,
         (ledger, key): (&Ledger, &str),
     ) -> Settled {
+        // A worker this machine made writes nothing of a quest's
+        // scratch here but its own folder of the handover, for a
+        // carry asked back ([`Self::may_write`]). It is that
+        // folder's one writer, so what it hands over is taken
+        // wherever it differs, before anything this end forgot or
+        // let go of the file is asked: those judge by the version
+        // it says, which may count nothing this end knows.
+        let made = self.worker && key.starts_with(&handover_of(&self.other));
+        if made && !self.sibling() {
+            return if theirs.hash.is_none() || ours.hash == theirs.hash {
+                Settled::Keep
+            } else {
+                Settled::Take
+            };
+        }
         // A copy as old as a deletion forgotten here is never taken,
         // nor one behind what was held of a file before its folder was
         // taken away. One written apart from that goes beside where
@@ -11903,17 +11972,14 @@ impl Exchange {
         if ledger.forgotten_over(key, theirs).is_some() {
             return Settled::Keep;
         }
-        // A worker this machine made writes nothing of a quest's
-        // scratch here but its own folder of the handover, for a
-        // carry asked back ([`Self::may_write`]).
-        let hands = self.sibling() || (self.worker && key.starts_with(&handover_of(&self.other)));
+        let hands = self.sibling();
         match ledger.kept_unseen(key, theirs) {
             Some(Unseen::Behind) => return Settled::Keep,
             Some(Unseen::Apart) if !hands => return Settled::Beside,
             Some(Unseen::Apart) | None => {}
         }
         // A worker beside this one is the one writer of its folder of
-        // a handover, as one this machine made is of its own, so its
+        // a handover, so its
         // copy written apart from this end's is taken over it: a copy
         // put beside is counted by no bound on the handover, and is
         // told to sessions by a name it chose.
@@ -36596,6 +36662,11 @@ mod tests {
     /// Marks on `home` that the person's own login there asked `room`
     /// to carry [`QUEST`] back to it, as its node does before it asks.
     fn asked_back(home: &Machine, room: &str) {
+        if home.places.names_handover_anew(QUEST) {
+            home.places
+                .name_handover(QUEST)
+                .expect("named, as the node names it once it looked through it");
+        }
         home.places
             .take_home_for_a_carry(room, QUEST)
             .expect("marked, as a carry asked back of the room");
@@ -36760,20 +36831,27 @@ mod tests {
             None,
             "and a file of that folder pushed unasked isn't taken"
         );
+        assert_eq!(
+            said(&mut near, &["scratch/handover/tern/s-early.done.json"]),
+            1,
+            "while one of that folder the room says it holds is asked of it"
+        );
 
         // A mark from longer ago than a carry runs: its ask never
         // took it away, as where the node stopped before the answer.
-        let mark = skiff.places.carry_from("tern", QUEST).join(CARRY);
-        let long_ago = std::time::SystemTime::now() - Duration::from_secs(7 * 60 * 60);
-        fs::File::options()
-            .write(true)
-            .open(mark)
-            .and_then(|mark| mark.set_modified(long_ago))
-            .expect("its time set");
+        let mark = skiff.places.carry_from("tern", QUEST).join(CARRY_HOME);
+        let long_ago = clock() - Duration::from_secs(7 * 60 * 60).as_nanos();
+        fs::write(mark, format!("{long_ago}\n")).expect("its time written");
         assert_eq!(
             said(&mut near, &[DONE_BACK]),
             0,
             "and a mark made longer ago than a carry runs opens nothing"
+        );
+        asked_back(&skiff, "tern");
+        assert_eq!(
+            said(&mut near, &["scratch/handover/tern/s-late.done.json"]),
+            1,
+            "until a carry is asked back again, whose mark is as new as its ask"
         );
 
         let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
@@ -36785,6 +36863,45 @@ mod tests {
             said(&mut near, &[DONE_BACK]),
             0,
             "nor is anything of a quest the room was only given to read"
+        );
+    }
+
+    // The deletion a room can reach: a file this end asked for, which
+    // the room then answers as gone.
+    #[test]
+    fn a_file_asked_of_a_room_and_answered_as_gone_takes_nothing_away_here() {
+        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        handed_back(&tern, b"its talk\n");
+        asked_back(&skiff, "tern");
+        talk(&mut near, &mut far);
+        let files = BTreeMap::from([(DONE_BACK.to_owned(), holding(b"another\n"))]);
+        let wants = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("skiff hears what tern holds");
+        assert_eq!(
+            asked(&wants),
+            [(QUEST, DONE_BACK)],
+            "the done file the room says it holds anew is asked of it"
+        );
+        let gone = State {
+            hash: None,
+            version: Version::default(),
+        };
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: DONE_BACK.to_owned(),
+            state: gone,
+            body: None,
+            mode: None,
+        })
+        .expect("the room's answer is heard");
+        assert_eq!(
+            in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
+            Some(&b"{}\n"[..]),
+            "answered as gone, the one here stands: a room hands over no deletion"
         );
     }
 
@@ -36840,6 +36957,46 @@ mod tests {
         );
     }
 
+    // The security register's door on a handover taken home: a
+    // session here could lay the handover, or the room's folder of
+    // it, as a link to a folder outside the quest.
+    #[test]
+    fn a_file_handed_back_is_never_written_through_a_link_laid_in_the_handover() {
+        for linked in ["handover/tern", "handover"] {
+            let (skiff, _tern, mut near, _far) = given_to_a_room(true);
+            asked_back(&skiff, "tern");
+            let outside = tempfile::tempdir().expect("a folder outside the quest");
+            let scratch = skiff.places.scratch.join(QUEST);
+            if linked == "handover" {
+                fs::rename(scratch.join(linked), scratch.join("handover-aside"))
+                    .expect("the handover moved aside");
+            }
+            std::os::unix::fs::symlink(outside.path(), scratch.join(linked))
+                .expect("a link laid in its place");
+            let files = BTreeMap::from([(DONE_BACK.to_owned(), holding(b"{}\n"))]);
+            near.hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("skiff hears what tern holds");
+            // Refused or not, what matters is where the bytes went.
+            let _ = near.hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: DONE_BACK.to_owned(),
+                state: holding(b"{}\n"),
+                body: Some(STANDARD.encode("{}\n")),
+                mode: None,
+            });
+            let through = fs::read_dir(outside.path())
+                .expect("the folder outside listed")
+                .count();
+            assert_eq!(
+                through, 0,
+                "nothing is written through a link laid at {linked} of the quest's scratch"
+            );
+        }
+    }
+
     // A handover is never swept, so what a room hands back is counted
     // with all that stands in the quest's handover here.
     #[test]
@@ -36879,6 +37036,148 @@ mod tests {
             sent(&mut near).as_deref(),
             Some(&b"{}\n"[..]),
             "and said again once there is room, it is"
+        );
+    }
+
+    // Council 000113: what the room hands back was settled by the
+    // version the room says, so a room whose ledger of the quest
+    // began anew, as one given the quest again is, was answered
+    // that this end's older copy stands, and the done file of the
+    // session's next carry back never landed.
+    #[test]
+    fn a_file_the_room_hands_back_again_is_taken_whatever_version_it_says() {
+        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        handed_back(&tern, b"its talk\n");
+        asked_back(&skiff, "tern");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
+            Some(&b"{}\n"[..]),
+            "the done file of a first carry back stands here"
+        );
+        // As tern says it once its ledger began anew: another done
+        // file, under a version that counts nothing this end knows.
+        let again = holding(b"{\"again\": true}\n");
+        let files = BTreeMap::from([(DONE_BACK.to_owned(), again.clone())]);
+        let wants = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("skiff hears what tern holds");
+        assert_eq!(
+            asked(&wants),
+            [(QUEST, DONE_BACK)],
+            "the done file the room says again is asked of it"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: DONE_BACK.to_owned(),
+            state: again,
+            body: Some(STANDARD.encode("{\"again\": true}\n")),
+            mode: None,
+        })
+        .expect("the room's answer is heard");
+        assert_eq!(
+            in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
+            Some(&b"{\"again\": true}\n"[..]),
+            "and taken over the copy here, which only the room writes"
+        );
+    }
+
+    // Council 000115: taken whatever version it says, but only once
+    // two looks at what this end forgot or let go of had passed it,
+    // and those judge by the version too. So a done file handed
+    // again after this end removed the first and forgot it was
+    // kept out, and the arrival waited.
+    #[test]
+    fn a_done_file_handed_again_after_this_end_forgot_the_first_is_taken() {
+        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        handed_back(&tern, b"its talk\n");
+        asked_back(&skiff, "tern");
+        talk(&mut near, &mut far);
+        let done = skiff.places.scratch.join(QUEST);
+        fs::remove_file(done.join("handover/tern/s-harbour.done.json")).expect("removed here");
+        {
+            let mut held = skiff.places.ledgers().hold(QUEST).expect("held");
+            let entry = held.ledger.files.remove(DONE_BACK).expect("its entry");
+            held.ledger
+                .forgotten
+                .insert(DONE_BACK.to_owned(), entry.version);
+            held.keep().expect("kept");
+        }
+        let again = holding(b"{\"again\": true}\n");
+        let files = BTreeMap::from([(DONE_BACK.to_owned(), again.clone())]);
+        let wants = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("skiff hears what tern holds");
+        assert_eq!(
+            asked(&wants),
+            [(QUEST, DONE_BACK)],
+            "the done file the room says again is asked of it"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: DONE_BACK.to_owned(),
+            state: again,
+            body: Some(STANDARD.encode("{\"again\": true}\n")),
+            mode: None,
+        })
+        .expect("the room's answer is heard");
+        assert_eq!(
+            in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
+            Some(&b"{\"again\": true}\n"[..]),
+            "and taken, whatever this end held of the file before"
+        );
+    }
+
+    // Councils 000113 and 000115: the ask's mark was the file a
+    // worker beside this one's handover is taken by, which only an
+    // arrival's judging makes. Told apart by the record of which
+    // machine made this one, an ask marked nothing, and said
+    // nothing, wherever any end's word had laid that record. So the
+    // ask's mark is one of its own, whatever made this machine.
+    #[test]
+    fn a_carry_asked_back_makes_no_mark_a_room_besides_end_takes_by() {
+        let skiff = Machine::new("skiff");
+        shared(&skiff, QUEST, "# Beside\n");
+        for made in [false, true] {
+            if made {
+                skiff
+                    .places
+                    .made_by("osprey", true)
+                    .expect("kept as made by osprey");
+            }
+            asked_back(&skiff, "tern");
+            assert!(
+                skiff.places.takes_home("tern", QUEST),
+                "asked back, the handover is marked as taken from tern for the end that \
+                 made it (made by another: {made})"
+            );
+            assert!(
+                !skiff.places.takes_carry("tern", QUEST).expect("looked for"),
+                "by no mark a worker beside this one's handover is taken by (made by \
+                 another: {made})"
+            );
+        }
+        skiff
+            .places
+            .take_for_a_carry("tern", QUEST)
+            .expect("marked, as an arrival's judging marks it");
+        skiff
+            .places
+            .take_home_no_more("tern", QUEST)
+            .expect("asked, as the carry's answer asks it");
+        assert!(
+            skiff.places.takes_carry("tern", QUEST).expect("looked for"),
+            "the mark an arrival made isn't the ask's to take away"
+        );
+        assert!(
+            !skiff.places.takes_home("tern", QUEST),
+            "and the ask's own is gone"
         );
     }
 
