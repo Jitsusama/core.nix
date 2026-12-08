@@ -983,6 +983,42 @@ mod tests {
         );
     }
 
+    // What a row says of runs is what one read back says: a row kept
+    // and read again, as a replay reads a ledger's, loses neither that
+    // runs go there still nor that none was said to.
+    #[test]
+    fn a_row_read_back_says_of_runs_what_it_said() {
+        let mut own = machine("tern", 16, 64, 40, 4.6, 20);
+        own.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        let reading = read(&[own, machine("gull", 16, 64, 40, 4.6, 20)], &[], now());
+        let kept = serde_json::to_string(&reading).expect("a reading kept");
+        let back: Reading = serde_json::from_str(&kept).expect("a reading read back");
+        assert_eq!(back, reading, "the reading read back is the reading kept");
+        let said = |name: &str| serde_json::to_value(of(&back, name)).expect("a row");
+        assert_eq!(
+            (
+                said("tern").get("takes_runs"),
+                said("gull").get("takes_runs")
+            ),
+            (Some(&json!(true)), None),
+            "runs still go to the room that lacks a thing, and the other says none of it"
+        );
+        // A row kept before any said it reads as one that says none.
+        let mut older = serde_json::to_value(of(&back, "tern")).expect("a row");
+        older
+            .as_object_mut()
+            .expect("a row's parts")
+            .remove("takes_runs");
+        let older: Load = serde_json::from_value(older).expect("an older row read");
+        assert_eq!(
+            serde_json::to_value(&older)
+                .expect("a row")
+                .get("takes_runs"),
+            None,
+            "a row with no word of runs says none when it is said again"
+        );
+    }
+
     // Council 000120: a machine that refuses by the cordon's key takes
     // no new work at all, whatever else it says by the key, so saying
     // it merely kept off while another fits would understate it.
