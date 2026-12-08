@@ -3176,4 +3176,21 @@ mod tests {
             .expect_err("its own hour is spent");
         assert!(why.contains(&osprey_full()), "its own, whole: {why}");
     }
+
+    // And that number holds a relay counted by its machine alone: a
+    // cell's start, a cell's relay and a start counted with the
+    // agents no cell is charged for each go ahead past it.
+    #[test]
+    fn the_relays_number_holds_no_start_but_a_relay_counted_by_its_machine() {
+        let (_dir, starts) = book();
+        three_rooms_hours(&starts);
+        started(&starts, agent("OSPREY", NOW + 900), "h");
+        started(&starts, relayed(Some("gull"), false, NOW + 900), "h");
+        started(&starts, relayed(None, false, NOW + 900), "h");
+        let of_cell = Kept {
+            started_by: Some("OAR001".to_owned()),
+            ..relayed(Some("gull"), true, NOW + 900)
+        };
+        started(&starts, of_cell, "h");
+    }
 }
