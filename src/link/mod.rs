@@ -53054,6 +53054,113 @@ mod tests {
         );
     }
 
+    /// A line `from` said to wren's session three hours ago, the `n`th
+    /// and `n` seconds after the first, kept as a session's own
+    /// machine keeps one: with no word of a link it was heard over.
+    fn raw_said(skiff: &Memory, from: &str, n: usize) -> String {
+        let later = 1_000 * i64::try_from(n).expect("a small count");
+        let id = recent(3 * HOUR - later, from, n);
+        let body = json!({"id": id, "from": from, "to": ["@WREN09"], "text": "a line"});
+        skiff.send_here(&id, body);
+        id
+    }
+
+    // KP0L6A's ruling (22c6add3), 8 December 2026, on the lines its
+    // home refused in bursts that morning: a link's end of an older
+    // build, on eleven rooms, read its machine as no worker, so it
+    // kept what its home's and its sibling rooms' sessions said
+    // with no word of where each was heard, and a day's reading
+    // said each to its home as the room's own: 2,895 of one room's
+    // day, counted on it. A reading leaves out a line whose sender
+    // answers to a session held as another machine's and to none
+    // of this machine's. One a session here answers to as well
+    // goes, as two lanes of one quest say one name, and so does
+    // one no presence held answers to, as a session swept since.
+    #[tokio::test(start_paused = true)]
+    async fn a_days_reading_leaves_out_what_a_session_of_another_machine_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let lane = |session: &str| json!({"session": session, "addresses": ["QUEST1"]});
+        skiff.start_here("tide02", lane("tide02"), true);
+        skiff
+            .put_presence("lane-8", "wren", &lane("lane-8"))
+            .expect("a memory store puts");
+        let said = [
+            raw_said(&skiff, "TIDE01", 0),
+            raw_said(&skiff, "WREN09", 1),
+            raw_said(&skiff, "QUEST1", 2),
+            raw_said(&skiff, "wren09", 3),
+            raw_said(&skiff, "G0NE01", 4),
+            own_said_ago(&skiff, 3 * HOUR - 5_000, 5),
+        ];
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        // The oldest goes first, so each has gone that goes at all
+        // once the newest has.
+        let read = |heard: &[Frame]| times(heard, &said[5]) > 0;
+        let heard = keeps_until(&mut lines, read).await;
+        assert_eq!(
+            own_among(&heard, &said),
+            [0, 2, 4, 5],
+            "its own, one of a name shared, one of a session gone and one that names no \
+             sender go, the oldest first, and neither that wren's session said: {heard:?}"
+        );
+        let wanted = "skiff read back 4 of its own sessions' lines from before this link's \
+                      reach, a day back at most, and sent tern the 4 of them it isn't known to \
+                      hold; 2 more of that time were said by sessions of other machines, as \
+                      the presences held here say, and are left to those machines";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "the log says how many it left to other machines"
+        );
+    }
+
+    // What tells a sender as another machine's is the presences
+    // held, so a reading of them that came up short, or that left
+    // a file out, tells of none: the session it left out may be
+    // this machine's own, answering to the name. Each line then
+    // goes as it did, and the log says why none was left out.
+    #[tokio::test(start_paused = true)]
+    async fn a_days_reading_leaves_out_none_where_the_presences_held_were_not_all_read() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        for (which, refused) in [("refused", true), ("given-up", false)] {
+            let room = dir.path().join(which);
+            made_by_tern(&room);
+            let skiff = skiff_among_rooms();
+            let gull = json!({"session": "lane-7", "addresses": ["GU11ED"]});
+            skiff
+                .put_presence("lane-7", "osprey", &gull)
+                .expect("a memory store puts");
+            let said = [raw_said(&skiff, "TIDE01", 0), raw_said(&skiff, "WREN09", 1)];
+            if refused {
+                skiff.refuse_presences(&["lane-7"]);
+            } else {
+                skiff.give_up_presences(&["lane-7"]);
+            }
+            let before = crate::lines::said().len();
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+            let read = |heard: &[Frame]| times(heard, &said[1]) > 0;
+            let heard = keeps_until(&mut lines, read).await;
+            assert_eq!(
+                own_among(&heard, &said),
+                [0, 1],
+                "a line went other than once with a presence {which}: {heard:?}"
+            );
+            let wanted = "skiff read back 2 of its own sessions' lines from before this \
+                          link's reach, a day back at most, and sent tern the 2 of them it \
+                          isn't known to hold; none of that time was left to another machine, \
+                          since the presences held here weren't all read";
+            assert_eq!(
+                said_read_back(before),
+                [wanted],
+                "the log says why none was left out, with a presence {which}"
+            );
+        }
+    }
+
     // Council 000110 (F2, F13, F24 and F26), 8 December 2026: a
     // slice went behind every catch-up, and a keep is one of three
     // things that start one. A watch that overflows, as a busy
