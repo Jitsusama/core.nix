@@ -91,6 +91,7 @@
     "Places.js"
     "Reopening.js"
     "SessionLines.js"
+    "SessionStarts.js"
     "SessionWindows.js"
     "Viewers.js"
     "Waiting.js"
