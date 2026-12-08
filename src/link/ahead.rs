@@ -393,4 +393,20 @@ mod tests {
             "by the time each was sent, and by a name in either case"
         );
     }
+
+    // Council 000146: the lines a keep's worth gave were in no
+    // count while they were being said, so a link that died on a
+    // write forgot them and said fewer.
+    #[test]
+    fn the_lines_just_given_that_went_not_are_among_those_a_link_forgets() {
+        let mut ahead = Ahead::default();
+        let ids = went(&mut ahead, 3);
+        ahead.behind(&ebb());
+        assert_eq!(ahead.next(), ids, "the three are given to be said");
+        assert_eq!(
+            ahead.forgotten(),
+            Some((3, 3)),
+            "each given and not yet said is forgotten by a link that ends now, and was owed"
+        );
+    }
 }

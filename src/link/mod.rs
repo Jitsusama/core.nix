@@ -56255,6 +56255,56 @@ mod tests {
         );
     }
 
+    // Council 000146: a link that died as it said lines again had
+    // taken its keep's worth out of what it owed before it wrote
+    // any, so those unwritten were in no count as it ended, and
+    // nothing said how many had gone: the loss #1759 was to end,
+    // with a count that hid it.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_that_dies_saying_lines_again_says_those_that_went_and_counts_the_rest() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        // Long enough that the far end's pipe fills before all go
+        // again, and said once the link stands: nothing reads that
+        // pipe as the link opens.
+        let long = "a line ".repeat(300);
+        let ahead: Vec<String> = (0..60)
+            .map(|n| {
+                let (id, mut said) = line_to(n, "EBB002", "@WREN09");
+                said["text"] = json!(long);
+                skiff.send_here(&id, said);
+                id
+            })
+            .collect();
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(times_in_all(&heard, &ahead), 60, "each went once");
+
+        // Its seat comes back, and the far end reads no more.
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let ended = tokio::time::timeout(SILENT_AFTER + PATIENCE, end).await;
+        assert!(ended.is_ok(), "the link ended on a write nothing took");
+        let went = said_holding("of its own sessions' lines to tern again").await;
+        let forgot = said_holding("ahead of their sayer as this link ends").await;
+        let count = |line: &str| line.split(' ').nth(2).and_then(|n| n.parse::<usize>().ok());
+        let (went, forgotten) = (count(&went), count(&forgot));
+        assert!(
+            went.is_some_and(|went| (1..60).contains(&went)),
+            "some went and not all: {went:?}"
+        );
+        assert_eq!(
+            went.zip(forgotten)
+                .map(|(went, forgotten)| went + forgotten),
+            Some(60),
+            "each that went not is forgotten, and counted: {forgot}"
+        );
+        let owed = forgotten.map(|owed| format!("ends, {owed} of them owed again"));
+        assert!(
+            owed.is_some_and(|owed| forgot.contains(&owed)),
+            "and each was owed again: {forgot}"
+        );
+    }
+
     // HBZALA's pin (7448b934) and council 000143: an end whose node
     // has yet to say what its machine is says no line again, since a
     // lasting machine's are not all its own, and nothing said that
