@@ -127,15 +127,21 @@ SECRET = re.compile(
 ASSIGNED = re.compile(
     r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*]{0,4}\s*[\"'`*]{0,4}\S{8,})"
 )
-# The words that make a key a secret's, joined to it in a name (PRIVATE_KEY, signingKey) or,
-# as prose spaces a name (the API key: ...), standing before a bare `key`.
+# The words that make a key a secret's, joined to it in a name (PRIVATE_KEY, signingKey) or
+# standing before a bare `key`: spaced as prose spaces a name (the API key: ...), or dotted
+# as a file of settings dots one (api.key=).
 OF_KEYS = "api|access|secret|private|auth|signing"
 NAMES = re.compile(
     rf"(?i)passw(?:or)?d|pass[_-]?phrase|secret|token|(?:{OF_KEYS})[_-]?key"
     r"|(?<![a-z0-9])pass(?![a-z0-9])"
 )
 KEY = re.compile(r"(?i)key")
-KEYS = re.compile(rf"(?i)(?:{OF_KEYS})[\s\"'`*]{{1,4}}$")
+KEYS = re.compile(rf"(?i)(?:{OF_KEYS})[\s\"'`*.]{{1,4}}$")
+# Markdown's escapes, and its marks for bold, emphasis and code. Taken off in that order, a
+# line reads as its page shows it, where `_API_ key:`, `__Password:__` and `SECRET\_KEY=`
+# name what they name: an underscore inside a name stays, and one on a word's edge goes.
+ESCAPES = re.compile(r"\\(?=[!-/:-@\[-`{-~])")
+MARKS = re.compile(r"[*`]|(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])")
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -150,7 +156,13 @@ class UnreadError(Exception):
 
 
 def secret(words: str) -> bool:
-    """Say whether words hold something shaped like a secret."""
+    """Say whether words hold something shaped like a secret, as written or as a page shows."""
+    shown_as = MARKS.sub("", ESCAPES.sub("", words))
+    return weighed(words) or (shown_as != words and weighed(shown_as))
+
+
+def weighed(words: str) -> bool:
+    """Say whether words, read as they stand, hold something shaped like a secret."""
     if SECRET.search(words):
         return True
     for name in ASSIGNED.finditer(words):

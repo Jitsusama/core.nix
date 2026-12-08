@@ -32,6 +32,10 @@ MOST_BOXES = 5000
 UNCOUNTED = 2
 # The seconds a pass may take here; the timer gives it five minutes.
 LONGEST = 120
+# Each word a token is told by, where it opens one.
+OPENERS = ["sk", "rk", "gh" + "p", "gho", "ghs", "ghu", "ghr", "github" + "_pat", "glpat"]
+OPENERS += ["shpat", "shpss", "shpca", "shppa", "xapp", *[f"xox{of}" for of in "abeprs"]]
+OPENERS += ["ops", "npm", "hf", "tskey", "dop" + "_v1"]
 # The mode of a file the account alone reads.
 ALONE = 0o600
 OPEN = "QEST-20261201-OPENED"
@@ -296,14 +300,38 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "export PRIVATE_" + "KEY=" + "9f8e7d6e" * 3,
         "rotate signing-" + "key: " + "9f8e7d6f" * 3,
         '"private' + 'Key": "' + "9f8e7d70" * 3 + '"',
+        # Each word that makes a key a secret's, joined and spaced, and each name for a password.
+        "the access key: " + "9f8e7d71" * 3,
+        "auth_" + "key=" + "9f8e7d72" * 3,
+        "DB_PASS=" + "hunter8m" * 2,
+        "passwd: " + "hunter8n" * 2,
+        # A name dotted as a file of settings dots one, and one in underscores for emphasis
+        # or with its underscore escaped.
+        "set api." + "key=" + "9f8e7d76" * 3,
+        "_API key_: " + "9f8e7d78" * 3,
+        "Log in. __Password:__ " + "hunter8o" * 2,
+        "export SECRET\\_" + "KEY=" + "9f8e7d79" * 3,
+        "export SECRET\\_" + "KEY\\_BASE=" + "9f8e7d7a" * 3,
+        "DB\\_" + "PASS=" + "hunter8p" * 2,
+        "__API__ key: " + "9f8e7d7b" * 3,
+        "_**Password**_: " + "hunter8q" * 2,
+        "the API _key_: " + "9f8e7d7c" * 3,
+        "the **API** **key**: " + "9f8e7d7d" * 3,
+        # Tokens told by how they open, each with no name before it.
+        "the token is eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0" + ".abc",
+        *[f"use {opener}" + "_" + "a1B2c3D4" * 4 for opener in OPENERS],
+        "maps use AI" + "za" + "a1B2c3D4" * 4,
+        "a session's AS" + "IA" + "A1B2C3D4" * 2,
         # Split by a mark that shows as nothing, which goes out joined.
         "set pass" + "\u200b" + "word: " + "hunter8h" * 2,
         "push with gh" + "\u200d" + "p_" + "A1b2C3d4" * 3,
     ]
     lines = [f"- [ ] {secret}" for secret in secrets]
+    # Words that name no secret: `pass` inside a word, and a key no word makes a secret's.
+    plain = ["a plain secret, to bypass: everything", "the keyboard's home key: everything-else"]
     kept.quest(
         OPEN,
-        readme(OPEN, "Holds a Key", *lines, "- [ ] a plain secret, to bypass: everything"),
+        readme(OPEN, "Holds a Key", *lines, *[f"- [ ] {line}" for line in plain]),
         plans__PLAN_1=plan("build", "## Rotate password=hunter6hunter6", "", "- [ ] 1. Do it"),
     )
     kept.quest(HOME, readme(HOME, "Log in with password: hunter7hunter7", "- [ ] 1. Plain"))
@@ -334,8 +362,10 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     titled = kept.listed()[HOME]
     assert (titled["title"], "title_withheld" in titled) == ("", True)
     items = said["items"]
-    assert [sorted(item) for item in items[:-1]] == [["heading", "line", "withheld"]] * len(secrets)
-    assert items[-1]["text"] == "a plain secret, to bypass: everything"
+    withheld = [sorted(item) for item in items[: len(secrets)]]
+    kept_back = [secret for secret, item in zip(secrets, withheld, strict=True) if "text" in item]
+    assert kept_back == []
+    assert [item["text"] for item in items[len(secrets) :]] == plain
     assert kept.index()["withheld"] == len(secrets) + 1 + 2
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert named.encode() not in written
@@ -354,7 +384,8 @@ def a_long_line_is_cut_and_says_so(kept: Kept) -> None:
 
 
 def a_box_inside_a_fence_is_no_open_line(kept: Kept) -> None:
-    body = ["## Shape", "", "```markdown", "## An Example", "- [ ] an example", "```"]
+    # A fence line with a word after it closes nothing, so the example stays in its block.
+    body = ["## Shape", "", "```markdown", "## An Example", "```sh", "- [ ] an example", "```"]
     # A fence nothing closes hides nothing under it.
     after = ["- [ ] 1. Real", "~~~", "- [ ] 2. Under a stray mark"]
     # A fence closes at its own mark alone, so the stray one above pairs with none of these;
@@ -362,12 +393,15 @@ def a_box_inside_a_fence_is_no_open_line(kept: Kept) -> None:
     after += ["```sh", "- [ ] an example under the stray mark", "```"]
     after += ["````", "```", "- [ ] an example in a block in a block", "```", "````"]
     after += ["```code``` in prose", "- [ ] 3. Under prose"]
+    # Were that prose a fence, the close of the block under it would hide the box between.
+    after += ["```sh", "- [ ] an example in a last block", "```", "- [ ] 4. After a block"]
     kept.quest(OPEN, readme(OPEN, "Shows a Shape", *body, *after))
     assert kept.run().returncode == 0
     assert kept.listed()[OPEN]["documents"][0]["items"] == [
-        {"line": 15, "heading": "Shape", "text": "1. Real"},
-        {"line": 17, "heading": "Shape", "text": "2. Under a stray mark"},
-        {"line": 27, "heading": "Shape", "text": "3. Under prose"},
+        {"line": 16, "heading": "Shape", "text": "1. Real"},
+        {"line": 18, "heading": "Shape", "text": "2. Under a stray mark"},
+        {"line": 28, "heading": "Shape", "text": "3. Under prose"},
+        {"line": 32, "heading": "Shape", "text": "4. After a block"},
     ]
 
 
