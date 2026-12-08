@@ -106,7 +106,7 @@ ASKS = "Which room does it run in?"
 # those two an hour before it. The second's session has ended, so Return on
 # it says this on the portal's line, and the list then counts the first alone.
 CHANGED = "the cells you were in that took a turn since"
-TWO = "1 of 2"
+TWO = "2 of 2"
 ONE = "1 of 1"
 SINCE = "Rooms Link to Rooms"
 ENDED = "An Old Room Nobody Has Opened"
