@@ -145,7 +145,11 @@ file outside every crate but Markdown
 (`tools/merge-net/src/ready/weighed.rs`). For such a head behind main whose
 `needs` named VM tests, and that nothing cheaper refuses, it evaluates those
 tests too, at the head and at the merge, to say whether each is the same build
-there (`tools/merge-net/src/ready/carried.rs`).
+there (`tools/merge-net/src/ready/carried.rs`). Where such a head is behind main and
+isn't weighed at the merge, `ready` commits in the asking tree: at the head asked of,
+on a branch other than main, asked from its top, with nothing uncommitted and no run
+going, it merges origin's main in, starts the run at the head that makes and pushes
+nothing (`tools/merge-net/src/ready/brought.rs`).
 
 Prove a change with the cheapest check that shows it while editing, and run
 everything once, before pushing, never after each edit:
