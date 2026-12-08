@@ -592,6 +592,15 @@ fn a_stop_found_standing_has_its_own_resume_told_again_within_the_hours_lines() 
          comes, once, the try a minute after held back as before, until the hour's \
          four lines are spent"
     );
+    let finished = Tended {
+        took: vec![resuming("stop-all-1", None)],
+        ..Tended::default()
+    };
+    assert_eq!(
+        tending.lines(&finished, 18 * MINUTE),
+        vec!["resuming every session on here and mac".to_owned()],
+        "and a resume that finishes is told all the same, those four lines spent"
+    );
 }
 
 #[test]
