@@ -3228,4 +3228,50 @@ mod tests {
         };
         started(&starts, of_cell, "h");
     }
+
+    // Our council 000133, 8 December 2026: the number held the relays
+    // counted by machine alone, and the agents of no known cell kept
+    // a cell's number of their own beside it. So three busy rooms and
+    // one asker counted with the rest still filled the node's hour,
+    // and a cell that lives there was refused for starts none of its
+    // machine asked. Every start no cell is charged for is held by
+    // the one number, whichever of them spent it.
+    #[test]
+    fn starts_no_cell_is_charged_for_share_one_number_that_leaves_a_cells() {
+        let (_dir, starts) = book();
+        let most = three_rooms_hours(&starts);
+        for (from, proven) in [(Some("kite"), false), (None, false), (None, true)] {
+            let why = starts
+                .admit(relayed(from, proven, NOW + 900))
+                .expect_err("the hour they share is spent");
+            assert!(
+                why.contains(&format!(
+                    "agents of no known cell started {most} sessions through this node"
+                )),
+                "{from:?}, proven {proven}, is held with the relays: {why}"
+            );
+        }
+
+        // And the other way: what the agents of no known cell spent
+        // is no longer there for a room's relays.
+        let (_dir, starts) = book();
+        kept_each(&starts, CELL_AN_HOUR, |_, at| relayed(None, false, at));
+        let machines = ["wren", "tern"];
+        kept_each(&starts, machines.len() * CELL_AN_HOUR, |number, at| {
+            relayed(Some(machines[number % machines.len()]), true, at)
+        });
+        let why = starts
+            .admit(relayed(Some("heron"), true, NOW + 900))
+            .expect_err("the hour they share is spent");
+        assert!(
+            why.contains(&format!("at most {RELAYED_AN_HOUR} an hour")),
+            "a third room's relay is held by what the rest spent: {why}"
+        );
+        // What is left is a cell's whole number.
+        kept_each(&starts, CELL_AN_HOUR, |_, at| agent("OSPREY", at + 900));
+        let why = starts
+            .admit(agent("OSPREY", NOW + 2000))
+            .expect_err("its own hour is spent");
+        assert!(why.contains(&osprey_full()), "its own, whole: {why}");
+    }
 }
