@@ -159,3 +159,64 @@ impl Ahead {
         self.lines = self.of.values().map(BTreeSet::len).sum();
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+
+    /// A time, in milliseconds since the epoch.
+    const NOW: i64 = 1_796_700_000_000;
+
+    /// A minute, and a minute short of an hour.
+    const MINUTE: Duration = Duration::from_secs(60);
+    const SHORT_OF_AN_HOUR: Duration = Duration::from_secs(59 * 60);
+
+    /// The id of the line EBB002 said at `at`, its `n`th.
+    fn said_at(at: i64, n: usize) -> String {
+        format!("{at}-EBB002-1-{n}")
+    }
+
+    /// What a session answering to EBB002 answers to.
+    fn ebb() -> Vec<String> {
+        vec!["ebb002".to_owned(), "EBB002".to_owned()]
+    }
+
+    // Council 000143: a line was remembered a day, so one said
+    // again behind a seat that started hours later reached a far
+    // end as live. It is remembered an hour from when it went.
+    #[tokio::test(start_paused = true)]
+    async fn a_keep_lets_go_a_line_that_went_an_hour_ago_and_keeps_one_that_went_since() {
+        let mut ahead = Ahead::default();
+        let (old, young) = (said_at(NOW, 0), said_at(NOW, 1));
+        ahead.went("EBB002", &old);
+        tokio::time::advance(MINUTE).await;
+        ahead.went("EBB002", &young);
+        tokio::time::advance(SHORT_OF_AN_HOUR).await;
+        ahead.keep(0);
+        ahead.behind(&ebb());
+        assert_eq!(
+            ahead.next(),
+            [young],
+            "the one that went within the hour is owed again, and the one before it let go"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_keep_lets_go_a_line_owed_again_that_went_an_hour_ago() {
+        let mut ahead = Ahead::default();
+        let (old, young) = (said_at(NOW, 0), said_at(NOW, 1));
+        ahead.went("EBB002", &old);
+        tokio::time::advance(MINUTE).await;
+        ahead.went("EBB002", &young);
+        ahead.behind(&ebb());
+        tokio::time::advance(SHORT_OF_AN_HOUR).await;
+        ahead.keep(0);
+        assert_eq!(
+            ahead.next(),
+            [young],
+            "what is owed ages as what is awaited does"
+        );
+    }
+}

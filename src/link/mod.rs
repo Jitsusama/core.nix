@@ -56063,6 +56063,199 @@ mod tests {
         }
     }
 
+    /// [`skiff_linking`] with its home, of a skiff whose node never
+    /// answers what its machine declares, so its end stays one that
+    /// has yet to say what it is.
+    async fn skiff_linking_unanswered(skiff: &Memory, kept: &std::path::Path) -> SkiffsLink {
+        let (near, pipe) = tokio::io::duplex(1 << 16);
+        std::fs::create_dir_all(kept).expect("its folder");
+        let starting = Starting {
+            sources: None,
+            ..steering(kept)
+        };
+        let by = Proven {
+            by: member("skiff"),
+            far: HOME.machine.to_owned(),
+        };
+        let (store, shares) = (skiff.clone(), places_in(kept));
+        let (reading, writing) = tokio::io::split(near);
+        let end = tokio::spawn(async move {
+            let end = connection(reading, writing);
+            run(store, &by, end, Some(shares), Some(starting)).await
+        });
+        let (reading, mut writing) = tokio::io::split(pipe);
+        let lines = BufReader::new(reading).lines();
+        let mark = "link-unanswered";
+        says(&mut writing, &HOME.opening(&["lane-9"], mark)).await;
+        until(skiff, |store| {
+            store.presences().iter().any(|one| one.session == mark)
+        })
+        .await;
+        (end, lines, writing)
+    }
+
+    /// What skiff says over `lines` until `many` of the lines `ids`
+    /// have gone, with no keep between.
+    async fn until_went(
+        lines: &mut tokio::io::Lines<BufReader<ReadHalf<DuplexStream>>>,
+        ids: &[String],
+        many: usize,
+    ) -> Vec<Frame> {
+        let went = Cell::new(0_usize);
+        heard_until(lines, |frame| {
+            if ids.iter().any(|id| message_of(frame, id)) {
+                went.set(went.get() + 1);
+            }
+            went.get() == many
+        })
+        .await
+    }
+
+    // Council 000143: a line was remembered a day, and the far end's
+    // guard against old talk is measured from its link's reach, so
+    // on a link standing for hours a line said again behind a seat
+    // that started hours later was taken there as live. A line is
+    // remembered an hour from when it went, as long as one is held
+    // back. Sixty-three keeps are over an hour of them, whatever
+    // else said the machine between (`until_kept_as_held`).
+    #[tokio::test(start_paused = true)]
+    async fn a_line_that_went_ahead_over_an_hour_before_its_sayer_came_isnt_said_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let (old, said) = line_to(0, "EBB002", "@WREN09");
+        skiff.send_here(&old, said);
+        let heard = through_keeps(&mut lines, 63).await;
+        assert_eq!(times(&heard, &old), 1, "it went once: {heard:?}");
+        let (young, said) = line_to(1, "EBB002", "@WREN09");
+        skiff.send_here(&young, said);
+        heard_until(&mut lines, |frame| message_of(frame, &young)).await;
+
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(
+            times(&heard, &young),
+            1,
+            "a line that went within the hour went again behind its sayer: {heard:?}"
+        );
+        assert_eq!(
+            times(&heard, &old),
+            0,
+            "a line that went over an hour before went again, to be taken as live: {heard:?}"
+        );
+    }
+
+    // Council 000143: a line owed past a keep's two hundred went at
+    // a later keep though its sayer had ended meanwhile, to a far
+    // end holding no presence for it by then, and was remembered no
+    // more. It waits for its sayer's presence to be said anew.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_owed_again_whose_sayer_ended_waits_for_its_presence_anew() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let ahead = lines_of_ebb(&skiff, 201);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(times_in_all(&heard, &ahead), 201, "each went once");
+
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        until_went(&mut lines, &ahead, 200).await;
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), false);
+        let heard = through_keeps(&mut lines, 2).await;
+        let ended =
+            |frame: &Frame| matches!(frame, Frame::Ended { session } if session == "ebb002");
+        assert!(
+            heard.iter().any(ended),
+            "its sayer was said ended: {heard:?}"
+        );
+        assert_eq!(
+            times_in_all(&heard, &ahead),
+            0,
+            "the line still owed went behind no presence, its sayer ended: {heard:?}"
+        );
+
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(
+            times_in_all(&heard, &ahead),
+            1,
+            "it went behind its sayer's presence, said anew: {heard:?}"
+        );
+    }
+
+    // Council 000143: a link that ended with lines remembered or
+    // still owed forgot them and said nothing, so a link dropped
+    // while a room came back was the old loss with no trace of it.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_that_ends_says_how_many_lines_sent_ahead_it_forgets() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let ahead = lines_of_ebb(&skiff, 201);
+        let (gone, said) = line_to(201, "G0NE01", "@WREN09");
+        skiff.send_here(&gone, said);
+        let (end, mut lines, writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        through_keeps(&mut lines, 2).await;
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        until_went(&mut lines, &ahead, 200).await;
+
+        drop((lines, writing));
+        let ended = tokio::time::timeout(PATIENCE, end).await;
+        assert!(ended.is_ok(), "the link ended as its far end went");
+        let said = said_holding("ahead of their sayer as this link ends").await;
+        assert_eq!(
+            said,
+            "skiff forgets 2 of its own sessions' lines it sent tern ahead of their sayer as \
+             this link ends, 1 of them owed again behind a presence said since: the link \
+             after this says again only those within its reach",
+        );
+    }
+
+    // HBZALA's pin (7448b934) and council 000143: an end whose node
+    // has yet to say what its machine is says no line again, since a
+    // lasting machine's are not all its own, and nothing said that
+    // lines were owed and waiting on that word.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_owed_again_waits_for_its_nodes_word_and_the_log_says_so_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        // To a group, which an end not known to be a worker sends
+        // whoever lives at the far end.
+        let ahead = [0, 1].map(|n| {
+            let (id, said) = line_to(n, "EBB002", "#nobody");
+            skiff.send_here(&id, said);
+            id
+        });
+        let (_end, mut lines, _writing) = skiff_linking_unanswered(&skiff, dir.path()).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(times_in_all(&heard, &ahead), 2, "each went once");
+
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let mut heard = through_keeps(&mut lines, 2).await;
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "busy"), true);
+        heard.extend(through_keeps(&mut lines, 2).await);
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, "ebb002")),
+            "their sayer's presence was said: {heard:?}"
+        );
+        assert_eq!(
+            times_in_all(&heard, &ahead),
+            0,
+            "a line went again from an end whose node has yet to say what it is: {heard:?}"
+        );
+        let waits = said_holding("it owes tern again until").await;
+        assert_eq!(
+            waits,
+            "skiff holds 2 of its own sessions' lines it owes tern again until this \
+             machine's node says what it declares: one known to be a worker says them, and \
+             one known to be lasting forgets them",
+        );
+        let said = crate::lines::said();
+        let held = said
+            .iter()
+            .filter(|line| line.contains("it owes tern again until"));
+        assert_eq!(held.count(), 1, "said once a link: {said:?}");
+    }
+
     /// A line skiff's own session said to wren's `ms_ago`, the `n`th.
     fn own_said_ago(skiff: &Memory, ms_ago: i64, n: usize) -> String {
         let own = recent(ms_ago, "TIDE01", n);
