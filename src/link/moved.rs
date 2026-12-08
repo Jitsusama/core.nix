@@ -15,6 +15,9 @@
 //! is one kind of socket on Linux and another on a Mac, where the
 //! asking is the same few calls on both, sends nothing, and is late
 //! by three seconds while the node's one thread is free to look.
+//! A kernel that can't be asked, as one whose machine is out of
+//! files can't, has said nothing: what it said last stands, and
+//! that is no move.
 //!
 //! A move is the kernel choosing another address to send from, and
 //! many a move leaves every path standing: a wired address joining
@@ -30,10 +33,10 @@
 mod minding;
 mod path;
 
-use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, UdpSocket};
 use std::sync::Arc;
 use std::time::Duration;
+use std::{fmt, io};
 
 use tokio::sync::watch;
 
@@ -60,12 +63,21 @@ pub struct Sends {
 }
 
 impl Sends {
-    /// What the kernel says now.
+    /// What the kernel says now, where it said `last` before. A kind
+    /// it can't be asked of, as on a machine out of files, stands
+    /// as `last` held it: an asking that failed tells of no move.
+    /// So a machine that has none of a kind keeps none of it.
     #[must_use]
-    pub fn now() -> Self {
+    pub fn now(last: Self) -> Self {
+        Self::by(last, sends_from)
+    }
+
+    /// As [`Self::now`], by what `asked` answers of the address a
+    /// socket is bound to and the far one it would send to.
+    fn by(last: Self, asked: impl Fn(IpAddr, IpAddr) -> io::Result<Option<IpAddr>>) -> Self {
         Self {
-            v4: sends_from(IpAddr::V4(Ipv4Addr::UNSPECIFIED), FAR_V4),
-            v6: sends_from(IpAddr::V6(Ipv6Addr::UNSPECIFIED), FAR_V6),
+            v4: asked(IpAddr::V4(Ipv4Addr::UNSPECIFIED), FAR_V4).unwrap_or(last.v4),
+            v6: asked(IpAddr::V6(Ipv6Addr::UNSPECIFIED), FAR_V6).unwrap_or(last.v6),
         }
     }
 }
@@ -83,12 +95,22 @@ impl fmt::Display for Sends {
 /// The address the kernel would send from to `far`, out of a socket
 /// bound to `near`; none where it has no way there. Nothing is sent:
 /// a datagram socket only notes where it would send, and the kernel
-/// answers which of the machine's addresses that leaves from.
-fn sends_from(near: IpAddr, far: IpAddr) -> Option<IpAddr> {
-    let socket = UdpSocket::bind(SocketAddr::new(near, 0)).ok()?;
-    socket.connect(SocketAddr::new(far, 9)).ok()?;
-    let from = socket.local_addr().ok()?.ip();
-    (!from.is_unspecified()).then_some(from)
+/// answers which of the machine's addresses that leaves from. A
+/// socket the kernel won't point at `far` is its answer that no way
+/// leads there.
+///
+/// # Errors
+///
+/// Where the kernel can't be asked: no socket is to be had bound to
+/// `near`, as on a machine out of files or one that holds no such
+/// address, or the socket won't say where it is bound.
+fn sends_from(near: IpAddr, far: IpAddr) -> io::Result<Option<IpAddr>> {
+    let socket = UdpSocket::bind(SocketAddr::new(near, 0))?;
+    if socket.connect(SocketAddr::new(far, 9)).is_err() {
+        return Ok(None);
+    }
+    let from = socket.local_addr()?.ip();
+    Ok((!from.is_unspecified()).then_some(from))
 }
 
 /// How often this machine's addresses have moved to where it has one
@@ -111,34 +133,40 @@ impl Moved {
     }
 
     /// Watches this machine's addresses until what is returned is
-    /// dropped, as the kernel says them ([`Sends::now`]).
+    /// dropped, as the kernel says them ([`Sends::now`]). A node
+    /// watches once: every watch counts each move it sees, so a
+    /// second would count each twice.
     #[must_use]
     pub fn watch(&self) -> Watching {
         self.watch_by(Sends::now, LOOKED_EVERY)
     }
 
-    /// Watches what `sends` says every `every`: each answer other than
-    /// the one before is a move, said in the log, and counted where
-    /// it leaves the machine an address to send from. A move to none
-    /// is counted when an address is back, the same or another: no
-    /// path can be asked after while there is none to ask over, and
-    /// one that comes back as it was should find its links standing.
-    /// The first answer, taken as the watch is asked for, is where
-    /// the machine stands, and no move. Open to the crate for a test
-    /// to say the addresses itself.
+    /// Watches what `sends` says every `every`, handed what it said
+    /// the time before: each answer other than that one is a move,
+    /// said in the log, and counted where it leaves the machine an
+    /// address to send from. A move to none is counted when an
+    /// address is back, the same or another: no path can be asked
+    /// after while there is none to ask over, and one that comes
+    /// back as it was should find its links standing. The first
+    /// answer, taken as the watch is asked for, is where the machine
+    /// stands, and no move: the watch says it in the log as it first
+    /// looks, so one that sees nothing is told from a machine that
+    /// never moved. Open to the crate for a test to say the
+    /// addresses itself.
     pub(crate) fn watch_by(
         &self,
-        sends: impl Fn() -> Sends + Send + 'static,
+        sends: impl Fn(Sends) -> Sends + Send + 'static,
         every: Duration,
     ) -> Watching {
         let moved = self.0.clone();
-        let mut from = sends();
+        let mut from = sends(Sends::default());
         Watching(tokio::spawn(async move {
+            said!("this machine's own addresses are watched: it sends from {from}");
             let mut looking = tokio::time::interval(every);
             looking.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
                 looking.tick().await;
-                let now = sends();
+                let now = sends(from);
                 if now == from {
                     continue;
                 }
@@ -167,7 +195,6 @@ impl Drop for Watching {
 
 #[cfg(test)]
 mod tests {
-    use std::io;
     use std::sync::{Mutex, OnceLock};
 
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -193,7 +220,7 @@ mod tests {
     fn watched(said: &Arc<Mutex<Sends>>) -> (Watching, watch::Receiver<u64>) {
         let (moved, said) = (Moved::default(), Arc::clone(said));
         let count = moved.moves();
-        let sends = move || *said.lock().expect("what it sends from");
+        let sends = move |_| *said.lock().expect("what it sends from");
         (moved.watch_by(sends, Duration::from_secs(1)), count)
     }
 
@@ -301,7 +328,7 @@ mod tests {
         };
         let sends = Arc::new(Mutex::new(at([192, 0, 2, 9])));
         let (moved, said, asks) = (Moved::default(), Arc::clone(&sends), Asks::default());
-        let sent = move || *said.lock().expect("what it sends from");
+        let sent = move |_| *said.lock().expect("what it sends from");
         let watching = moved.watch_by(sent, Duration::from_secs(1));
         let minding = moved.minds_by(&mut connection, asks.clone());
         let link = Minded {

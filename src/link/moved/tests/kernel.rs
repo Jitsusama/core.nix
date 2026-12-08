@@ -5,20 +5,10 @@
 
 use super::*;
 
-/// What the kernel's asking returned, as an answer it may also
-/// refuse to give.
-struct Answer(io::Result<Option<IpAddr>>);
-
-impl From<Option<IpAddr>> for Answer {
-    fn from(answer: Option<IpAddr>) -> Self {
-        Self(Ok(answer))
-    }
-}
-
 /// What the kernel answers of a socket bound to `near` and sending
 /// to `far`, or that it can't be asked.
 fn kernel_says(near: IpAddr, far: IpAddr) -> io::Result<Option<IpAddr>> {
-    Answer::from(sends_from(near, far)).0
+    sends_from(near, far)
 }
 
 /// A newer kind of address, of those kept for documents.
@@ -116,16 +106,9 @@ fn what_a_machine_sends_from_is_said_by_each_kind_it_has() {
 }
 
 /// What a machine that last sent from `last` is taken to send from
-/// once `asked` has answered for each kind. Nothing here can yet
-/// say a kernel that can't be asked, so this stands in for how such
-/// an asking is read: whatever fails is no address.
+/// once `asked` has answered for each kind.
 fn taken(last: Sends, asked: impl Fn(IpAddr, IpAddr) -> io::Result<Option<IpAddr>>) -> Sends {
-    let _ = last;
-    let kind = |near, far| asked(near, far).ok().flatten();
-    Sends {
-        v4: kind(IpAddr::V4(Ipv4Addr::UNSPECIFIED), FAR_V4),
-        v6: kind(IpAddr::V6(Ipv6Addr::UNSPECIFIED), FAR_V6),
-    }
+    Sends::by(last, asked)
 }
 
 // A socket can't be bound to an address the machine doesn't hold, so

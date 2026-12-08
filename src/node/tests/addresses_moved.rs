@@ -118,7 +118,7 @@ async fn dialled_again_after_a_move(answering: bool, within: Duration) -> Option
     let moved = Moved::default();
     let said = Arc::clone(&sends);
     let _watching = moved.watch_by(
-        move || *said.lock().expect("what it sends from"),
+        move |_| *said.lock().expect("what it sends from"),
         Duration::from_secs(1),
     );
     let refusals = Refusals {
@@ -303,7 +303,7 @@ fn kept(fails: Fails) -> Undialled {
     let moved = Moved::default();
     let said = Arc::clone(&sends);
     let watching = moved.watch_by(
-        move || *said.lock().expect("what it sends from"),
+        move |_| *said.lock().expect("what it sends from"),
         Duration::from_secs(1),
     );
     let refusals = Refusals {
