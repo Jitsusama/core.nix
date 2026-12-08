@@ -28906,7 +28906,8 @@ mod tests {
     }
 
     /// The frames `lines` gives through two keeps, each of which hands
-    /// over if nothing runs; the far end stays open, so the wait ends
+    /// over if nothing runs and the far end's word that it releases
+    /// this machine stands; the far end stays open, so the wait ends
     /// as its time runs out or as the end that says them goes.
     async fn said_through_two_keeps(
         lines: &mut tokio::io::Lines<BufReader<impl AsyncRead + Unpin>>,
