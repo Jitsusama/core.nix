@@ -561,7 +561,11 @@ pub const STARTED_BY_AS: &str = "startedByAs";
 /// the process of the pi that parked, a number another holder's program
 /// may have been given since, so one that names a wake file is its
 /// wake file's holder's alone, and nobody's where that one isn't held
-/// here. Only one that names none is its process's holder's.
+/// here. Only one that names none is its process's holder's, and only
+/// while that process lives, as while its pi is yet to go: once it has
+/// gone, whatever has its number is another's. Where a process's start
+/// can't be read, as on a Mac, one that took the number reads as the
+/// writer still, and so does this.
 pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
     if presence.elsewhere.is_some() || presence.body.get("hosted").is_some_and(Value::is_object) {
         return None;
@@ -585,6 +589,7 @@ pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
     let parked = presence.body.get("state").and_then(Value::as_str) == Some("parked");
     match (parked, woken_by) {
         (true, Some(_)) => by_wake(),
+        (true, None) if !presence.lives => None,
         _ => by_process().or_else(by_wake),
     }
 }
