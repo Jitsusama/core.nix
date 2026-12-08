@@ -209,6 +209,14 @@ pub struct Hello {
     /// name.
     #[serde(default)]
     pub brakes: bool,
+    /// Whether its end hands its node the start of a session that a
+    /// room its machine made carries back to it, while a carry it
+    /// asked that room itself for the person stands unanswered, and
+    /// asks no carry back of a worker it would start nothing for; an
+    /// end older than this refuses that start as each a worker asks,
+    /// so a room asked to carry back to it carries none.
+    #[serde(default)]
+    pub homes: bool,
 }
 
 /// Which machines a node links with.
@@ -481,6 +489,7 @@ impl Membership for Realm {
             many: true,
             seats: true,
             brakes: true,
+            homes: true,
         }
     }
 
