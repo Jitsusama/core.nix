@@ -254,12 +254,39 @@ pub fn answering(all: Vec<Under>, typed: &str, quest: impl Fn(&Cell) -> String) 
     all.into_iter().filter_map(within).collect()
 }
 
+/// The cells of one quest that answer what's typed, in the order
+/// `lane` has them: each of `named`, the ones that go by what's
+/// typed, and each that says something that answers. Under a cell
+/// are those of its lines in `said`, which is `answering`'s of every
+/// cell, that hold a word typed themselves. So a cell's name alone
+/// finds the cell and unfolds nothing it says, the list being where
+/// he picks one of a quest's cells, and its name with a word finds
+/// what it says that holds the word. With nothing typed no line is
+/// under any: the quest's cells alone.
+pub fn within(lane: &[Cell], named: &[Cell], said: Vec<Under>, typed: &str) -> Vec<Under> {
+    let words: Vec<String> = typed.split_whitespace().map(str::to_lowercase).collect();
+    let holds = |line: &Line| {
+        let says = line.says.to_lowercase();
+        words.iter().any(|word| says.contains(word))
+    };
+    let mut said: HashMap<String, Vec<Line>> = said
+        .into_iter()
+        .map(|(cell, lines)| (cell.address, lines.into_iter().filter(holds).collect()))
+        .collect();
+    let goes_by = |cell: &Cell| named.iter().any(|held| held.address == cell.address);
+    let answers = |cell: &Cell| {
+        let lines = said.remove(&cell.address).unwrap_or_default();
+        (!lines.is_empty() || goes_by(cell)).then(|| (cell.clone(), lines))
+    };
+    lane.iter().filter_map(answers).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::cells::{Standing, Want};
+    use crate::cells::{Order, Standing, Want};
 
     fn cell(address: &str, name: &str, quest: &str) -> Cell {
         Cell {
@@ -492,6 +519,39 @@ mod tests {
         assert_eq!(both[2..4], over, "what it asks, then did");
         let last = "  did weighing in The gate's hinges  core.nix";
         assert_eq!(both[8..11], [last, gate[4], gate[5]], "then what he said");
+    }
+
+    #[test]
+    fn a_word_is_looked_for_across_one_quest_s_cells_with_what_each_says_under_it() {
+        let cells = three();
+        let lane = &cells[..2];
+        // The cells that go by what's typed are the finder's own.
+        let find = |typed: &str| {
+            let all = among(&cells, &listed(), &wants(), &told());
+            let said = answering(all, typed, |_| String::new());
+            let named = crate::finder::matching(lane, typed, &Order::default());
+            rows(&within(lane, &named, said, typed))
+        };
+        // Nothing typed, every cell of the quest goes by it, and no
+        // line is under any.
+        let bare = ["Gate Keeper", "The Mirror Builds"];
+        assert_eq!(find(""), bare, "its cells alone");
+        assert_eq!(find("  "), bare, "blanks are nothing typed");
+        // A word one says keeps that cell with the line, though no
+        // cell goes by it; another quest's cell that says it is none.
+        let says = ["Gate Keeper", "  now       Reading the room's log"];
+        assert_eq!(find("reading"), says, "by what a cell says");
+        assert_eq!(find("zones"), [""; 0], "said to another quest's cell");
+        // What a cell goes by finds the cell and unfolds nothing it
+        // says; with a word beside it, the lines that hold the word.
+        assert_eq!(find("keeper"), bare[..1], "by its name alone");
+        assert_eq!(find("builds"), bare[1..], "the next by its name");
+        let hourly = ["Gate Keeper", "  landed    The hourly build is green"];
+        assert_eq!(find("keeper hourly"), hourly, "its name with a word");
+        // A word one says and another goes by finds both, in the
+        // quest's order.
+        let both = [hourly[0], hourly[1], bare[1]];
+        assert_eq!(find("build"), both, "one by a line, one by name");
     }
 
     /// What the node lists of what the cells murmured, each said at

@@ -746,6 +746,7 @@ impl<Out: Write> Window<Out> {
             seen: seen.map(|(_, session)| session),
             waited: &waited,
             asks: &asks,
+            unread: self.finding.lines.is_none(),
             moving: matches!(self.modes.mode, Mode::Listed(_)),
         };
         finder::draw(frame, self.rows.saturating_sub(1), &shows, &self.theme)

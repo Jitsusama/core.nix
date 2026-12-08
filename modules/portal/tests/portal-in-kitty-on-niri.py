@@ -26,6 +26,9 @@ by its deadline:
   the realm's showed before the turn each last took, and no other; after j
   and Return on the one whose session ended the portal's line says it has
   nothing to join, and the list gone in to again holds the other alone;
+  after Return on a quest, / and a word it lists the cell of that quest
+  that was told the word with that row under it, and no cell of another
+  quest that goes by it;
   after -, j, j and Return from what he said it lists what every cell says
   of itself, did, was told by him and murmured under each cell, and after /
   and a word the two cells that say it, were told it or murmured it with the
@@ -128,6 +131,13 @@ SEEN = "ROOMS1 2026-12-08T09:00:00\nOLDONE 2026-12-08T09:00:00\n"
 QUESTS = "each quest with a cell"
 QUEST = "QEST-20261203-BLD7HR"
 WITHIN = "DRAWER"
+# A word he said to one of that quest's two cells, which neither goes by and
+# a cell of another quest does; the row of what he said; and how the title
+# counts that cell and that row, of the quest's two cells and the eight
+# lines they say.
+LANE = "sandbox"
+LANED = "you said  Run it in the sandbox"
+OF_LANE = " 2 of 10"
 # What the list a level out says of its list of receptors once the choice
 # is on it, what the row of the stand-in node's receptor that fails ends in,
 # and what the portal's line says of that receptor at Return.
@@ -600,6 +610,13 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
         "Return on a quest hadn't gone in to the cells that work on it",
     )
     shot(pictures, "14-return")
+    press(f"/{LANE}")
+    held(
+        lambda: shows(LANED) and shows(OF_LANE),
+        "a word typed over a quest's cells hadn't found what one was told, under it alone",
+    )
+    shot(pictures, "14a-slash-a-word")
+    press("-k", "Escape")
     to_the_receptors(desk, pictures)
     to_what_he_said(desk, pictures)
     across_what_cells_say(desk, pictures)
