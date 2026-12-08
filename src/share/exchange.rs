@@ -211,6 +211,10 @@ impl Places {
     /// Gives quest `id` to worker `worker`, so it is served the quest over
     /// their link to read; a worker is otherwise given none of this
     /// machine's quests, and nothing it writes to one is taken back.
+    /// What a carry noted of a gift it made the worker
+    /// ([`Self::give_to_write_for_a_carry`]) ends with this, as with
+    /// each word of a person's that gives the quest: the gift is
+    /// theirs from then.
     ///
     /// # Errors
     ///
@@ -220,6 +224,7 @@ impl Places {
     /// ([`Self::holds_gifts`]).
     pub fn give(&self, worker: &str, id: &str) -> io::Result<()> {
         let _gifts = self.holds_gifts()?;
+        self.stands_held(worker, id)?;
         self.give_held(worker, id)
     }
 
@@ -447,10 +452,14 @@ impl Places {
         // And what that carry listed, kept beside its mark
         // ([`Self::keep_asked_back`]).
         let listed = asked_back::ended(&carry.join(asked_back::FILE));
+        // And what a carry noted of a gift it made
+        // ([`Self::give_to_write_for_a_carry`]): once a person has
+        // taken the quest back, none given after is that carry's.
+        let noted = fs::remove_file(carry.join(CARRYS_GIFT));
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
-        [again, given, marked, home, listed]
+        [again, given, marked, home, listed, noted]
             .into_iter()
             .find(|taken| {
                 taken
@@ -1142,13 +1151,24 @@ impl Places {
     /// ([`Self::give_a_seat`]) is given the rest so, which the log
     /// says. Giving it again with
     /// [`Self::give`] takes the writing back; sharing it again with
-    /// [`Self::offer_to`] doesn't.
+    /// [`Self::offer_to`] doesn't. One a carry made and has yet to
+    /// say stands ([`Self::give_to_write_for_a_carry`]) stands from
+    /// this, whatever comes of that carry.
     ///
     /// # Errors
     ///
     /// As [`Self::give`], or when the mark can't be written.
     pub fn give_to_write(&self, worker: &str, id: &str) -> io::Result<()> {
         let _gifts = self.holds_gifts()?;
+        self.stands_held(worker, id)?;
+        self.write_held(worker, id)
+    }
+
+    /// Gives quest `id` to worker `worker` to write as
+    /// [`Self::give_to_write`] does, for one that holds this
+    /// machine's gifts already, leaving what a carry noted of a
+    /// gift it made.
+    fn write_held(&self, worker: &str, id: &str) -> io::Result<()> {
         // Given so already, its mark is left as it stands: written again
         // it would read for a moment as given only to read, and a link
         // looking then would drop all it asks of the worker.
@@ -1178,6 +1198,180 @@ impl Places {
         is_quest(id) && fs::read(self.given_to(worker).join(id)).is_ok_and(|mark| mark == WRITES)
     }
 
+    /// Gives quest `id` to worker `worker` to write, whole, as
+    /// [`Self::give_to_write`] does, for the carry that goes by
+    /// `carry` and has yet to share it there, and answers whether
+    /// the gift is that carry's own: one it makes where the worker
+    /// was given nothing of the quest. Its own is marked exactly as
+    /// one made by hand is, so every look serves it as a gift to
+    /// write, a node's of a build before this one too. That this
+    /// carry made it is noted beside what else stands between the
+    /// two machines of the quest, and before the mark is written,
+    /// so a carry stopped between the two leaves a note of no gift
+    /// and never a gift nobody noted. A carry whose share fails
+    /// then takes back what it gave and nothing else
+    /// ([`Self::take_back_a_carrys_gift`]), and one that shared the
+    /// quest says its gift stands ([`Self::carrys_gift_stands`]).
+    /// Without that a failed carry left a worker given the quest to
+    /// write until a person took it back by hand, and a carry made
+    /// by software has nobody to (KP0L6A's abb0a17b, 8 December
+    /// 2026).
+    ///
+    /// A mark that stands already is given to write as
+    /// [`Self::give_to_write`] gives it and is none of this
+    /// carry's, another carry's own included: taken up, one's
+    /// failure would take the gift from under the other, or from
+    /// under a session that came to rely on what a carry killed in
+    /// its wait had left (the council on #1844, 8 December 2026).
+    /// One this same carry made and asks for again is its own
+    /// still.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::give_to_write`], or when the note can't be kept.
+    pub fn give_to_write_for_a_carry(
+        &self,
+        worker: &str,
+        id: &str,
+        carry: &str,
+    ) -> io::Result<bool> {
+        let _gifts = self.holds_gifts()?;
+        if may_be_machine(worker) && self.given(worker, id) {
+            let own = self.written_for(worker, id, carry);
+            return self.write_held(worker, id).map(|()| own);
+        }
+        self.gift_folder(worker, id)?;
+        let pair = self.carry_from(worker, id);
+        fs::create_dir_all(&pair)?;
+        // Aside and renamed, as a carry's seat is marked
+        // ([`Self::seat_for_a_carry`]), so no stop finds the note
+        // half written: it would name no carry, and its gift would
+        // be nobody's to take back.
+        let aside = self.state.join("given.new");
+        let noted =
+            fs::write(&aside, carry).and_then(|()| fs::rename(&aside, pair.join(CARRYS_GIFT)));
+        if noted.is_err() {
+            let _ = fs::remove_file(&aside);
+        }
+        noted?;
+        let written = self.write_held(worker, id);
+        if written.is_err() {
+            let _ = self.stands_held(worker, id);
+        }
+        written.map(|()| true)
+    }
+
+    /// Whether the gift of quest `id` worker `worker` holds to write
+    /// is one the carry that goes by `carry` made
+    /// ([`Self::give_to_write_for_a_carry`]), which neither a carry
+    /// nor a person has said stands since.
+    fn written_for(&self, worker: &str, id: &str, carry: &str) -> bool {
+        let noted = || fs::read(self.carry_from(worker, id).join(CARRYS_GIFT));
+        may_be_machine(worker)
+            && !carry.is_empty()
+            && self.given_to_write(worker, id)
+            && noted().is_ok_and(|by| by == carry.as_bytes())
+    }
+
+    /// Says the gift of quest `id` worker `worker` holds to write
+    /// stands, whichever carry made it: the carry that says so has
+    /// shared the quest and asks its starts next, and a session
+    /// started there writes the quest, so no carry that fails after
+    /// takes the gift from under it.
+    ///
+    /// # Errors
+    ///
+    /// When this machine's gifts can't be held
+    /// ([`Self::holds_gifts`]) or the note can't be taken away; and
+    /// as [`io::ErrorKind::NotFound`] where the worker is no longer
+    /// given the quest to write, a person or another carry's
+    /// failure having taken it back as this carry waited, so that
+    /// no session is started under a gift that isn't there.
+    pub fn carrys_gift_stands(&self, worker: &str, id: &str) -> io::Result<()> {
+        let _gifts = self.holds_gifts()?;
+        if !(may_be_machine(worker) && self.given_to_write(worker, id)) {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                format!("{worker} is no longer given {id} to write"),
+            ));
+        }
+        self.stands_held(worker, id)
+    }
+
+    /// Says the gift of quest `id` worker `worker` holds is a
+    /// person's, whatever carry made it
+    /// ([`Self::give_to_write_for_a_carry`]): for a word of theirs
+    /// that finds the gift standing and leaves its mark as it is,
+    /// as `mycelium share --read --attachments` does of a writing
+    /// given while it waited. No gift, or none a carry noted, is
+    /// left as it is.
+    ///
+    /// # Errors
+    ///
+    /// When this machine's gifts can't be held
+    /// ([`Self::holds_gifts`]) or the note can't be taken away.
+    pub fn gift_by_hand(&self, worker: &str, id: &str) -> io::Result<()> {
+        let _gifts = self.holds_gifts()?;
+        self.stands_held(worker, id)
+    }
+
+    /// Takes away what a carry noted of a gift of quest `id` it
+    /// made worker `worker` ([`Self::give_to_write_for_a_carry`]),
+    /// for one that holds this machine's gifts already, so the gift
+    /// is no carry's to take back: as a carry that shared the quest
+    /// says ([`Self::carrys_gift_stands`]), and as each word of a
+    /// person's that gives the worker the quest does, which is
+    /// theirs from then. None noted, nothing is done, nor for names
+    /// that can't be a quest's and a machine's.
+    fn stands_held(&self, worker: &str, id: &str) -> io::Result<()> {
+        if !is_quest(id) || !may_be_machine(worker) {
+            return Ok(());
+        }
+        let pair = self.carry_from(worker, id);
+        match fs::remove_file(pair.join(CARRYS_GIFT)) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => {
+                // The folder holds another's mark too, so it goes
+                // only once empty, and one that stays is let be.
+                let _ = fs::remove_dir(&pair);
+                Ok(())
+            }
+        }
+    }
+
+    /// Takes back from worker `worker` the gift of quest `id` the
+    /// carry that goes by `carry` made it
+    /// ([`Self::give_to_write_for_a_carry`]): only where the note
+    /// still names that carry and the worker is still given the
+    /// quest to write, looked at and taken holding this machine's
+    /// gifts, and keeping no time, since it is no person's word
+    /// that the quest was taken back. The mark and the note alone
+    /// go. What else stands between the two machines of the quest
+    /// is a carry's that comes from the worker, its handover taken
+    /// from there or asked back, which a person's taking back ends
+    /// ([`Self::take_back`]) and a carry out has no word on: taken
+    /// too, that carry's arrivals would be refused, and sessions
+    /// told to end there would start nowhere (G2E0EI's a3674d10, 8
+    /// December 2026). What the worker holds already stays there,
+    /// so a carry made again goes on from it. Answers whether it
+    /// was taken.
+    ///
+    /// # Errors
+    ///
+    /// When this machine's gifts can't be held
+    /// ([`Self::holds_gifts`]), or the mark can't be taken away.
+    pub fn take_back_a_carrys_gift(&self, worker: &str, id: &str, carry: &str) -> io::Result<bool> {
+        let _gifts = self.holds_gifts()?;
+        if !self.written_for(worker, id, carry) {
+            return Ok(false);
+        }
+        // The gift first: stopped between the two, a note of no
+        // gift is nobody's, and the next gift there writes over it.
+        fs::remove_file(self.given_to(worker).join(id))?;
+        let _ = self.stands_held(worker, id);
+        Ok(true)
+    }
+
     /// Gives worker `worker` a seat on quest `id`: what it writes of the
     /// quest's record comes home as from one given it to write
     /// ([`Self::give_to_write`]), and it is sent what a worker given the
@@ -1199,6 +1393,7 @@ impl Places {
     pub fn give_a_seat(&self, worker: &str, id: &str) -> io::Result<()> {
         let _gifts = self.holds_gifts()?;
         self.seat_by_hand(worker, id)?;
+        self.stands_held(worker, id)?;
         // Either mark is left as it stands, as a writer's is.
         let stands = self.given_a_seat(worker, id) || self.given_to_write(worker, id);
         if may_be_machine(worker) && stands {
@@ -1436,6 +1631,7 @@ impl Places {
         // it would read for a moment as given none of them, and a link
         // looking then would leave home what it is owed.
         let _gifts = self.holds_gifts()?;
+        self.stands_held(worker, id)?;
         if self.given_attachments(worker, id) {
             return Ok(());
         }
@@ -2390,6 +2586,16 @@ impl Places {
                 ),
             )
         })?;
+        self.stands_held(to, quest).map_err(|error| {
+            io::Error::new(
+                error.kind(),
+                format!(
+                    "{quest} is shared with this machine's links, but what a carry gave \
+                     {to} of it to write couldn't be marked as standing, so that carry \
+                     may yet take it back: {error}"
+                ),
+            )
+        })?;
         let writes = |to: &str| self.given_to_write(to, quest) || self.given_a_seat(to, quest);
         let stands = |to: &str| writes(to) || self.given_attachments(to, quest);
         if may_be_machine(to) && stands(to) {
@@ -2595,6 +2801,13 @@ const SEATED: &[u8] = b"seat\n";
 /// a seat on it for a carry this node asked another to make there
 /// ([`Places::seat_for_a_carry`]), until a person gives it the quest.
 const ASKED: &[u8] = b"seat for a carry\n";
+
+/// The name, beside what else stands between this machine and a
+/// worker of a quest ([`Places::carry_from`]), of the note a carry
+/// keeps of a gift to write it made that worker
+/// ([`Places::give_to_write_for_a_carry`]): what that one carry
+/// goes by, until it or a person says the gift stands.
+const CARRYS_GIFT: &str = "carrys-gift";
 
 /// The second line of a carry's mark under `asking` where its ask
 /// marked the machine carried to as beginning the quest too
@@ -39538,5 +39751,293 @@ mod tests {
             "the room is told the machine that made it holds the done file of a carry \
              back, so its carry's wait for that ends too"
         );
+    }
+
+    /// Gives `worker` [`QUEST`] to write for a carry out of `places`
+    /// ([`Places::give_to_write_for_a_carry`]), answering whether the
+    /// gift is the carry's own.
+    fn carry_gives(places: &Places, worker: &str) -> bool {
+        carry_gives_as(places, worker, "a carry")
+    }
+
+    /// Whether a carry out of `places` took back the gift it made
+    /// `worker` ([`Places::take_back_a_carrys_gift`]).
+    fn carry_takes_back(places: &Places, worker: &str) -> bool {
+        carry_takes_back_as(places, worker, "a carry")
+    }
+
+    /// Says the gift a carry out of `places` made wren stands
+    /// ([`Places::carrys_gift_stands`]).
+    fn carry_shared(places: &Places) {
+        places
+            .carrys_gift_stands("wren", QUEST)
+            .expect("said to stand");
+    }
+
+    // KP0L6A's abb0a17b (8 December 2026): a carry whose share failed
+    // left the worker it went to given the quest to write until a
+    // person took it back by hand; the mark it wrote was a person's
+    // own, so nothing could tell it was the carry's to take back.
+    #[test]
+    fn a_carrys_own_gift_to_write_is_its_own_to_take_back() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(
+            carry_gives(places, "wren"),
+            "given nothing of it before, the gift is the carry's own"
+        );
+        assert!(
+            places.given_to_write("wren", QUEST) && places.given_by_a_person("wren", QUEST),
+            "and is served as any gift to write is"
+        );
+        assert!(
+            carry_gives(places, "wren"),
+            "asked again of the same carry, it is its own still"
+        );
+        assert!(
+            carry_takes_back(places, "wren"),
+            "its share failing, the carry takes it back"
+        );
+        assert!(!places.given("wren", QUEST), "so wren is given nothing");
+        assert_eq!(
+            places.taken_back("wren", QUEST).expect("it reads"),
+            None,
+            "by no person's word that the quest was taken back"
+        );
+        assert!(
+            !carry_takes_back(places, "wren"),
+            "and there is none to take back twice"
+        );
+
+        assert!(
+            !carry_gives(places, "tern"),
+            "a gift that stood before a carry is none of its own"
+        );
+        assert!(
+            places.given_to_write("tern", QUEST),
+            "though it is given to write, as a carry gives it"
+        );
+        assert!(
+            !carry_takes_back(places, "tern") && places.given("tern", QUEST),
+            "and it stays as the carry's share fails"
+        );
+    }
+
+    /// What says, of `places`, that a carry's gift to wren stands.
+    type Stands = fn(&Places);
+
+    #[test]
+    fn a_carrys_gift_said_to_stand_or_given_by_hand_is_taken_back_no_more() {
+        let stands: [(&str, Stands); 4] = [
+            ("the carry shared the quest", carry_shared),
+            ("a person gave it to write", |places| {
+                places.give_to_write("wren", QUEST).expect("given to write");
+            }),
+            ("a person gave it a seat", |places| {
+                places.give_a_seat("wren", QUEST).expect("given a seat");
+            }),
+            ("a person shared the quest with it again", |places| {
+                places.offer_to("wren", QUEST, &[]).expect("shared again");
+            }),
+        ];
+        for (how, said) in stands {
+            let (skiff, _tern) = given_to_tern();
+            let places = &skiff.places;
+            assert!(carry_gives(places, "wren"), "the carry's own, before {how}");
+            said(places);
+            assert!(
+                !carry_takes_back(places, "wren"),
+                "once {how}, it is no carry's to take back"
+            );
+            assert!(
+                places.given_to_write("wren", QUEST),
+                "and stands, given to write, once {how}"
+            );
+        }
+    }
+
+    // G2E0EI's a3674d10 (8 December 2026): the marks kept between two
+    // machines of a quest are those of a carry coming FROM the other,
+    // which a person's taking back ends on purpose; a carry out that
+    // takes its own gift back has no word on them, and taking them
+    // would refuse that carry's arrivals.
+    #[test]
+    fn a_carrys_taking_back_of_its_gift_leaves_what_a_carry_from_there_marked() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        fs::write(places.state.join(MADE_BY), "kestrel").expect("a maker kept");
+        assert!(carry_gives(places, "wren"), "the carry's own gift");
+        places.take_for_a_carry("wren", QUEST).expect("marked");
+        assert!(
+            carry_takes_back(places, "wren") && !places.given("wren", QUEST),
+            "the carry takes its gift back"
+        );
+        assert!(
+            places.takes_carry("wren", QUEST).expect("looked for"),
+            "and the handover stays taken from wren for the carry that comes from it"
+        );
+    }
+
+    /// Gives `worker` [`QUEST`] to write for the carry out of
+    /// `places` that goes by `carry`
+    /// ([`Places::give_to_write_for_a_carry`]), answering whether the
+    /// gift is that carry's own.
+    fn carry_gives_or(places: &Places, worker: &str, carry: &str) -> io::Result<bool> {
+        places.give_to_write_for_a_carry(worker, QUEST, carry)
+    }
+
+    /// Whether the carry out of `places` that goes by `carry` took
+    /// back the gift it made `worker`
+    /// ([`Places::take_back_a_carrys_gift`]).
+    fn carry_takes_back_or(places: &Places, worker: &str, carry: &str) -> io::Result<bool> {
+        places.take_back_a_carrys_gift(worker, QUEST, carry)
+    }
+
+    /// What a carry out of `places` is answered as it says the gift
+    /// `worker` holds to write stands
+    /// ([`Places::carrys_gift_stands`]).
+    fn carry_says_stands(places: &Places, worker: &str) -> io::Result<()> {
+        places.carrys_gift_stands(worker, QUEST)
+    }
+
+    /// [`carry_gives_or`], which must be answered.
+    fn carry_gives_as(places: &Places, worker: &str, carry: &str) -> bool {
+        carry_gives_or(places, worker, carry).expect("given for a carry")
+    }
+
+    /// [`carry_takes_back_or`], which must be answered.
+    fn carry_takes_back_as(places: &Places, worker: &str, carry: &str) -> bool {
+        carry_takes_back_or(places, worker, carry).expect("looked at")
+    }
+
+    // The council on #1844 (000003, 8 December 2026): the gift was
+    // owned by its mark, so any carry that found one a carry had made
+    // took it up as its own, and one's failure took the gift from
+    // under another that still waited, or under a session that came
+    // to rely on a gift a killed carry had left.
+    #[test]
+    fn a_carry_takes_back_only_the_gift_it_made_itself() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(
+            carry_gives_as(places, "wren", "one"),
+            "given nothing of it before, the gift is the first carry's own"
+        );
+        assert!(
+            !carry_gives_as(places, "wren", "two"),
+            "a second carry finds a gift that stands, none of its own"
+        );
+        assert!(
+            !carry_takes_back_as(places, "wren", "two") && places.given_to_write("wren", QUEST),
+            "so its failure takes nothing from under the first"
+        );
+        assert!(
+            carry_takes_back_as(places, "wren", "one") && !places.given("wren", QUEST),
+            "and the first takes back what it gave"
+        );
+    }
+
+    // The same council, and HBZALA's 08b69f52: a mark that read
+    // `write for a carry` was served by a node of the build before
+    // as a gift to read alone, so its worker was sent no handover
+    // and the carry's wait failed until the node was started again.
+    #[test]
+    fn a_carrys_own_gift_is_marked_as_one_made_by_hand_is() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(carry_gives_as(places, "wren", "one"), "the carry's own");
+        assert_eq!(
+            fs::read(places.given_to("wren").join(QUEST))
+                .ok()
+                .as_deref(),
+            Some(&b"write\n"[..]),
+            "what every build reads as a gift to write, whole"
+        );
+        assert!(
+            places.given_to_write("wren", QUEST) && places.given_by_a_person("wren", QUEST),
+            "and is served so"
+        );
+    }
+
+    // The same council: a carry said its gift stands where none
+    // stood any more, and its sessions were started on a worker
+    // given nothing of the quest.
+    #[test]
+    fn a_gift_taken_back_by_hand_as_its_carry_waits_cant_be_said_to_stand() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(carry_gives_as(places, "wren", "one"), "the carry's own");
+        places.take_back("wren", QUEST).expect("taken back by hand");
+        let gone = carry_says_stands(places, "wren").expect_err("no gift stands");
+        assert_eq!(gone.kind(), io::ErrorKind::NotFound, "{gone}");
+        places.give_to_write("wren", QUEST).expect("given by hand");
+        assert!(
+            !carry_takes_back_as(places, "wren", "one") && places.given_to_write("wren", QUEST),
+            "and one given by hand since is none of that carry's to take back"
+        );
+    }
+
+    #[test]
+    fn a_gift_to_read_made_by_hand_as_a_carry_waits_ends_what_was_that_carrys() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(carry_gives_as(places, "wren", "one"), "the carry's own");
+        places.give("wren", QUEST).expect("given to read by hand");
+        assert!(
+            !carry_gives_as(places, "wren", "two"),
+            "a second carry gives it to write, and finds a gift that stood"
+        );
+        assert!(
+            !carry_takes_back_as(places, "wren", "one") && places.given_to_write("wren", QUEST),
+            "which the first carry's failure leaves"
+        );
+    }
+
+    // The same council: nothing would have noticed the gifts' lock
+    // missing from the carry's three words.
+    #[test]
+    fn a_carrys_gift_is_given_said_to_stand_and_taken_back_holding_the_gifts() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(carry_gives_as(places, "wren", "one"), "the carry's own");
+        gifts_wait_here(Duration::from_millis(50));
+        let held = places
+            .holds_gifts()
+            .expect("held, as a person's word holds them");
+        assert!(
+            carry_gives_or(places, "wren", "two").is_err(),
+            "no carry gives while another holds the gifts"
+        );
+        assert!(
+            carry_says_stands(places, "wren").is_err(),
+            "nor says its gift stands"
+        );
+        assert!(
+            carry_takes_back_or(places, "wren", "one").is_err(),
+            "nor takes it back"
+        );
+        drop(held);
+        assert!(
+            carry_takes_back_as(places, "wren", "one"),
+            "which it does once they are let go"
+        );
+    }
+
+    // A person's taking back ends what a carry noted of its gift, as
+    // it ends each mark kept between the two machines of the quest.
+    #[test]
+    fn a_quest_taken_back_by_hand_leaves_nothing_a_carry_noted_of_its_gift() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        let noted = || {
+            places
+                .carry_from("wren", QUEST)
+                .join("carrys-gift")
+                .exists()
+        };
+        assert!(carry_gives_as(places, "wren", "one"), "the carry's own");
+        assert!(noted(), "noted as that carry's");
+        places.take_back("wren", QUEST).expect("taken back by hand");
+        assert!(!noted(), "and the note goes with the gift");
     }
 }

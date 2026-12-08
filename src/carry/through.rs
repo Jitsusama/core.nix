@@ -107,6 +107,12 @@ pub struct Through {
     /// is asked each start before it holds a done file
     /// ([`started_first`]), as that share read the two machines.
     first: Option<String>,
+    /// What this one carry goes by among this machine's carries
+    /// ([`carrys_name`]), which a gift it makes is noted under.
+    carry: String,
+    /// What the last [`Hands::share`] gave the machine it shared
+    /// with of the quest to write.
+    gave: Gave,
     /// Whether these hands say of the tell and the takes they put to
     /// the node that a link proved them ([`Self::proven`]).
     proven: bool,
@@ -127,6 +133,37 @@ pub struct Through {
     /// The sessions whose refusals [`Hands::refused`] last found but
     /// couldn't read, each with why.
     refusals_unread: Vec<(String, String)>,
+}
+
+/// What a carry's share gave the machine it went to of the quest to
+/// write, which says what the carry owes that gift after: nothing
+/// asks this machine's gifts of a carry that gave none.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Gave {
+    /// Nothing: the machine is one of the person's own, or a room
+    /// the quest is only shared with.
+    Nothing,
+    /// To write, where the machine was given the quest already, by
+    /// a person or by another carry: none of this carry's to take
+    /// back.
+    Stood,
+    /// To write, where the machine was given nothing of it: this
+    /// carry's own, to take back should its share fail.
+    Own,
+}
+
+/// A name no other carry on this machine goes by, for what one
+/// makes to be told from another's: this process, the moment, and
+/// how many it has named.
+fn carrys_name() -> String {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NAMED: AtomicU64 = AtomicU64::new(0);
+    format!(
+        "{}-{}-{}",
+        std::process::id(),
+        jiff::Timestamp::now().as_nanosecond(),
+        NAMED.fetch_add(1, Ordering::Relaxed)
+    )
 }
 
 impl Through {
@@ -156,6 +193,8 @@ impl Through {
             afresh_by: None,
             held: None,
             first: None,
+            carry: carrys_name(),
+            gave: Gave::Nothing,
             proven: false,
             began: jiff::Timestamp::now(),
             read: BTreeMap::new(),
@@ -1079,6 +1118,7 @@ impl Hands for Through {
 
     fn share(&mut self, quest: &str, to: &str) -> Result<(), String> {
         debug_assert_eq!(quest, self.quest, "a carry shares its own quest");
+        self.gave = Gave::Nothing;
         let scratch = ["handover".to_owned()];
         // Asked again, since the node may have opened again since the
         // carry found `to` in reach, and knows no worker till it is back.
@@ -1134,31 +1174,45 @@ impl Hands for Through {
                 // To write, since the session arriving there writes the
                 // quest it came with. Given so already, its mark is left
                 // as it stands, so a carry made again never reads for a
-                // moment as given only to read.
+                // moment as given only to read. Given nothing of it
+                // before, the gift is this carry's own, to take back
+                // should the share fail ([`Hands::gift_back`]).
+                let mut own = false;
                 let given = self.shares.offer(quest, &scratch).and_then(|said| {
-                    self.shares.give_to_write(to, quest).map_err(|error| {
-                        io::Error::new(
-                            error.kind(),
-                            format!(
-                                "{quest} is shared with this machine's links, but the \
+                    own = self
+                        .shares
+                        .give_to_write_for_a_carry(to, quest, &self.carry)
+                        .map_err(|error| {
+                            io::Error::new(
+                                error.kind(),
+                                format!(
+                                    "{quest} is shared with this machine's links, but the \
                                  mark giving it to {to} to write couldn't be written, \
                                  so what a session there wrote of it wouldn't come \
                                  back; its sessions wait in the handover here, so \
                                  carry again once it can be, or take back what of \
                                  it was given with `mycelium unshare {quest} --from \
                                  {to}`: {error}"
-                            ),
-                        )
-                    })?;
+                                ),
+                            )
+                        })?;
                     Ok(said)
                 });
-                // Said with how it is taken back, since it stands whether
-                // the carry's later steps start a session there or not.
+                // Said with how it is taken back, since once shared it
+                // stands whether the carry's later steps start a session
+                // there or not.
                 if given.is_ok() {
+                    self.gave = if own { Gave::Own } else { Gave::Stood };
+                    let unless = if own {
+                        "this carry takes it back if it can't share the quest there, and \
+                         otherwise it"
+                    } else {
+                        "it"
+                    };
                     said!(
-                        "mycelium: {quest} given to {to}, {what}, to write, for a carry; it \
-                         stays so until the quest ends or `mycelium unshare {quest} --from \
-                         {to}`"
+                        "mycelium: {quest} given to {to}, {what}, to write, for a carry; \
+                         {unless} stays so until the quest ends or `mycelium unshare {quest} \
+                         --from {to}`"
                     );
                     // A person's word took it back and none gave it
                     // by hand since, and this gives it again unasked
@@ -1249,6 +1303,41 @@ impl Hands for Through {
         let now = Instant::now();
         let most = self.held.map_or(now + HELD_AT_MOST, |(_, most)| most);
         self.held = Some(((now + HELD_WITHIN).min(most), most));
+    }
+
+    /// Asked of this machine's gifts only where the last share gave
+    /// `to` the quest to write: a carry that gave nothing has none
+    /// to say stands, and fails on no gifts it never touched.
+    fn gift_stands(&mut self, quest: &str, to: &str) -> Result<(), String> {
+        if self.gave == Gave::Nothing {
+            return Ok(());
+        }
+        let said = self.shares.carrys_gift_stands(to, quest);
+        if said.is_ok() {
+            self.gave = Gave::Stood;
+        }
+        said.map_err(|error| match error.kind() {
+            io::ErrorKind::NotFound => format!(
+                "{to} is no longer given it to write, which a person or another carry \
+                 took back as this one waited"
+            ),
+            _ => format!(
+                "what {to} was given of it to write couldn't be said to stand ({error}), \
+                 and a carry that failed later might then take it from under a session \
+                 started there"
+            ),
+        })
+    }
+
+    /// Asked of this machine's gifts only where the last share made
+    /// `to` a gift of this carry's own.
+    fn gift_back(&mut self, quest: &str, to: &str) -> Result<bool, String> {
+        if self.gave != Gave::Own {
+            return Ok(false);
+        }
+        self.shares
+            .take_back_a_carrys_gift(to, quest, &self.carry)
+            .map_err(|error| error.to_string())
     }
 
     /// As the last [`Hands::share`] with `to` read it
@@ -7490,6 +7579,244 @@ mod tests {
         assert!(
             !hold_wait(&mut hands) && asked.elapsed() < super::LOOK_EVERY,
             "and none, slept for no look, once whoever carries has stopped"
+        );
+    }
+
+    /// What `hands` took back of the gift its share made `to`
+    /// ([`super::Hands::gift_back`]).
+    fn gift_back(hands: &mut super::Through, quest: &str, to: &str) -> Result<bool, String> {
+        use super::Hands as _;
+        hands.gift_back(quest, to)
+    }
+
+    /// Has `hands` say the gift its share made `to` stands
+    /// ([`super::Hands::gift_stands`]).
+    fn gift_stands(hands: &mut super::Through, quest: &str, to: &str) {
+        use super::Hands as _;
+        hands.gift_stands(quest, to).expect("said to stand");
+    }
+
+    // KP0L6A's abb0a17b (8 December 2026): a carry whose share failed
+    // left the worker it went to given the quest to write until a
+    // person took it back by hand.
+    #[test]
+    fn a_carry_takes_back_the_gift_it_made_and_no_other() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("a record");
+        fs::write(places.record(quest).join("README.md"), "# Harbor\n").expect("a README");
+        fs::create_dir_all(places.scratch.join(quest).join("handover")).expect("a handover");
+        let tern = facts::Machine {
+            worker: true,
+            declared: Some(Declared {
+                takes_carries: true,
+                ..Declared::default()
+            }),
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), tern];
+        let mut hands = Through::new(
+            dir.path().join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(machines.clone())),
+            other => Err(format!("asked {other:?}")),
+        }));
+
+        hands.share(quest, "tern").expect("given");
+        assert!(places.given_to_write("tern", quest), "given for the carry");
+        assert_eq!(
+            gift_back(&mut hands, quest, "tern"),
+            Ok(true),
+            "its share failing, the carry takes back what it gave"
+        );
+        assert!(
+            !places.given("tern", quest),
+            "so tern is given nothing of it"
+        );
+        assert_eq!(
+            places.taken_back("tern", quest).expect("it reads"),
+            None,
+            "by no person's word that it was taken back"
+        );
+
+        hands.share(quest, "tern").expect("given again");
+        gift_stands(&mut hands, quest, "tern");
+        assert_eq!(
+            gift_back(&mut hands, quest, "tern"),
+            Ok(false),
+            "one said to stand, as a session may run there, is taken back no more"
+        );
+        assert!(places.given_to_write("tern", quest), "and stands");
+
+        places.take_back("tern", quest).expect("taken back by hand");
+        places.give("tern", quest).expect("given to read by hand");
+        hands.share(quest, "tern").expect("shared");
+        assert_eq!(
+            gift_back(&mut hands, quest, "tern"),
+            Ok(false),
+            "a gift that stood before the carry is none of its own"
+        );
+        assert!(
+            places.given_to_write("tern", quest),
+            "and stays, given to write as a carry gives it"
+        );
+    }
+
+    /// Places under a folder of their own, holding `quest` with a
+    /// README and a handover.
+    fn places_holding(quest: &str) -> (tempfile::TempDir, super::Places) {
+        let dir = tempfile::tempdir().expect("places");
+        let places = super::Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        fs::create_dir_all(places.record(quest)).expect("a record");
+        fs::write(places.record(quest).join("README.md"), "# Harbor\n").expect("a README");
+        fs::create_dir_all(places.scratch.join(quest).join("handover")).expect("a handover");
+        (dir, places)
+    }
+
+    /// Hands of one carry of `quest` out of `places`, on skiff, whose
+    /// node knows tern as a worker that takes carries.
+    fn hands_over(places: &super::Places, quest: &str) -> super::Through {
+        use crate::declared::Declared;
+        use crate::facts;
+        let tern = facts::Machine {
+            worker: true,
+            declared: Some(Declared {
+                takes_carries: true,
+                ..Declared::default()
+            }),
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), tern];
+        super::Through::new(
+            places.state.join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(machines.clone())),
+            other => Err(format!("asked {other:?}")),
+        }))
+    }
+
+    /// What `hands` answers as it says the gift its share made `to`
+    /// stands ([`super::Hands::gift_stands`]).
+    fn gift_said_to_stand(hands: &mut super::Through, quest: &str, to: &str) -> Result<(), String> {
+        use super::Hands as _;
+        hands.gift_stands(quest, to)
+    }
+
+    // The council on #1844 (000003, 8 December 2026): the gift was
+    // owned by its mark and by no carry, so of two carries of one
+    // quest to one worker either one's failure took the gift from
+    // under the other, which then started sessions on a worker given
+    // nothing.
+    #[test]
+    fn of_two_carries_to_one_worker_each_takes_back_only_what_it_gave() {
+        use super::Hands as _;
+        let quest = "QEST-20261208-TWOCAR";
+        let (_dir, places) = places_holding(quest);
+        let mut first = hands_over(&places, quest);
+        let mut second = hands_over(&places, quest);
+        first.share(quest, "tern").expect("given");
+        second.share(quest, "tern").expect("given already");
+        assert_eq!(
+            gift_back(&mut second, quest, "tern"),
+            Ok(false),
+            "the second gave tern nothing, so its failure takes nothing back"
+        );
+        assert!(
+            places.given_to_write("tern", quest),
+            "and the first's gift stands under the first"
+        );
+        assert_eq!(
+            gift_back(&mut first, quest, "tern"),
+            Ok(true),
+            "the first takes back what it gave"
+        );
+        let gone = gift_said_to_stand(&mut second, quest, "tern")
+            .expect_err("no gift stands for the second to start sessions under");
+        assert!(
+            gone.contains("tern is no longer given it to write"),
+            "it says so, and its step fails with nothing started: {gone}"
+        );
+        assert!(!places.given("tern", quest), "tern is given nothing");
+    }
+
+    // The same council: the line's two wordings were asserted
+    // nowhere, so swapping them passed.
+    #[test]
+    fn a_carry_says_it_takes_its_gift_back_only_of_a_gift_it_made() {
+        use super::Hands as _;
+        let quest = "QEST-20261208-GIFTLN";
+        let (_dir, places) = places_holding(quest);
+        let mut hands = hands_over(&places, quest);
+        let lines = |from: usize| -> Vec<String> {
+            crate::lines::said()[from..]
+                .iter()
+                .filter(|line| line.contains(quest) && line.contains("to write, for a carry"))
+                .cloned()
+                .collect()
+        };
+        let takes = "this carry takes it back if it can't share the quest there, and otherwise \
+                     it stays so until the quest ends or";
+        let before = crate::lines::said().len();
+        hands.share(quest, "tern").expect("given");
+        let said = lines(before);
+        assert!(
+            said.len() == 1 && said[0].contains(takes),
+            "of a gift it made, that it takes it back: {said:?}"
+        );
+        places.give_to_write("tern", quest).expect("given by hand");
+        let before = crate::lines::said().len();
+        hands.share(quest, "tern").expect("given already");
+        let said = lines(before);
+        assert!(
+            said.len() == 1
+                && !said[0].contains("takes it back if")
+                && said[0].contains("; it stays so until the quest ends or"),
+            "of one a person made, only that it stays: {said:?}"
+        );
+    }
+
+    // The council on #1844 (000003, 8 December 2026): a carry to one
+    // of the person's own machines, which gives nothing, must not
+    // come to fail on this machine's gifts, which it never touched.
+    #[test]
+    fn a_carry_that_gave_nothing_asks_nothing_of_this_machines_gifts() {
+        let quest = "QEST-20261208-NOGIFT";
+        let (_dir, places) = places_holding(quest);
+        let mut hands = hands_over(&places, quest);
+        // No gifts can be held where a file stands at the state's
+        // name, so anything that asked them would fail.
+        fs::write(&places.state, "").expect("a file where the state goes");
+        assert_eq!(
+            gift_said_to_stand(&mut hands, quest, "osprey"),
+            Ok(()),
+            "none to say stands"
+        );
+        assert_eq!(
+            gift_back(&mut hands, quest, "osprey"),
+            Ok(false),
+            "and none to take back"
         );
     }
 }

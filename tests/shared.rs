@@ -659,6 +659,66 @@ fn a_reader_given_attachments_leaves_a_writing_given_as_it_waited() {
     );
 }
 
+// G2E0EI's f887d616 and the council on #1844 (8 December 2026): a
+// writing given as the share waited may be a carry's own, which that
+// carry takes back should its share fail, so a share that answered
+// that the writing stands was undone by it ten minutes on. A
+// person's word on the gift makes it theirs, as each other does.
+#[test]
+fn a_reader_given_attachments_makes_a_carrys_gift_given_as_it_waited_theirs() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    recorded(home);
+    let to_skiff = ["--to", "skiff", "--wait", "--within", "1"];
+    let (_, line) = share(home, &[&to_skiff[..], &["--write"]].concat());
+    assert_eq!(line["writing"], "given", "given to write: {line}");
+    let state = home.join("s/mycelium");
+    let mark = state.join("given/skiff").join(QUEST);
+    let note = state.join("siblings/skiff").join(QUEST).join("carrys-gift");
+    let held = Ledgers::in_state(&state)
+        .hold(QUEST)
+        .expect("its ledger held");
+    let (tell, told) = mpsc::channel();
+    let at = home.to_owned();
+    let asked = thread::spawn(move || {
+        let attached = [&to_skiff[..], &["--read", "--attachments"]].concat();
+        let _ = tell.send(share(&at, &attached));
+    });
+
+    // Its writing is taken back while the ledger is held, and a carry
+    // gives it again as its own before the ledger is let go.
+    let ends = Instant::now() + Duration::from_secs(8);
+    while fs::read(&mark).is_ok_and(|mark| !mark.is_empty()) {
+        assert!(
+            Instant::now() < ends,
+            "no writing was taken back within eight seconds of the share's start"
+        );
+        thread::sleep(Duration::from_millis(20));
+    }
+    fs::create_dir_all(note.parent().expect("the pair's folder")).expect("made");
+    fs::write(&note, "a carry").expect("noted as that carry's own");
+    fs::write(&mark, "write\n").expect("given to write by the carry");
+    drop(held);
+    let (_, line) = told
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the share answers");
+    asked.join().expect("the share ended");
+
+    assert_eq!(
+        line["writing"], "given",
+        "the answer says it stands: {line}"
+    );
+    assert_eq!(
+        fs::read(&mark).expect("its mark"),
+        b"write\n",
+        "and the writing is left as it was given"
+    );
+    assert!(
+        !note.exists(),
+        "which is no carry's to take back from then, the person having given their word on it"
+    );
+}
+
 // Council 000080: `--read` took the writing back only once the quest was
 // shared, so one refused for a reason that is none of the writing's left
 // the machine writing, and the answer of a share refused said nothing of

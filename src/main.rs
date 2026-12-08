@@ -7113,7 +7113,16 @@ fn given_as(
             // Given to write while the offer waited for the quest's
             // ledger, as a carry of it gives it: that mark is left,
             // as a plain --read leaves it, and the answer says so.
-            return Ok(());
+            // It is the person's from this word, as from a plain
+            // --read, so a carry that made it takes it back no more.
+            return shares.gift_by_hand(to, quest).map_err(|error| {
+                let why = format!(
+                    "{quest} is shared with this machine's links, and {to} is left \
+                     writing it, but what a carry noted of giving it so couldn't be \
+                     ended, so that carry may yet take it back: {error}"
+                );
+                io::Error::new(error.kind(), why)
+            });
         }
         shares.give_attachments(to, quest).map_err(|error| {
             let why = format!(
