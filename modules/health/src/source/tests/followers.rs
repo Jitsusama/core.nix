@@ -86,6 +86,30 @@ fn followers_that_wont_end_hold_health_only_its_bound() {
     // As one stuck past its kill on a stalled disk holds their end: here
     // the followers' lock, held, keeps it from returning. On a thread of
     // its own, so a drop that holds for good fails here.
+    //
+    // An end held by two bounds is held so every time, where a loaded
+    // builder only now and then keeps the thread from running: a whole
+    // system's build at load 44 left it unscheduled past its bound and two
+    // seconds more. So the end is asked up to three times, and is short of
+    // a second bound once it is so in one; it's never short of its own.
+    let mut took = Vec::new();
+    for _ in 0..3 {
+        let once = held_by_followers_that_wont_end();
+        assert!(
+            once.is_ok_and(|once| once >= WRITES_WITHIN),
+            "followers that wouldn't end held health {once:?}, its bound {WRITES_WITHIN:?}"
+        );
+        if once.is_ok_and(|once| once < 2 * WRITES_WITHIN) {
+            return;
+        }
+        took.push(once);
+    }
+    panic!("followers that wouldn't end held health {took:?}, its bound {WRITES_WITHIN:?}");
+}
+
+/// How long followers whose lock is held hold health's end, by the
+/// thread's own measure, or an error where it hasn't ended minutes on.
+fn held_by_followers_that_wont_end() -> Result<Duration, mpsc::RecvTimeoutError> {
     let followers = Followers::default();
     let children = followers.children.clone();
     let held = children.running();
@@ -96,16 +120,10 @@ fn followers_that_wont_end_hold_health_only_its_bound() {
         let _ = dropped.send(since.elapsed());
     });
     // Only a guard against a hang, so minutes long, as the one in
-    // `follow/tests/ends.rs` is and for its reason: a loaded builder then
-    // fails by the thread's own measure below, which says how long, and
-    // never by this guard. How long the end held health is that measure,
-    // and short of a second bound.
+    // `follow/tests/ends.rs` is and for its reason.
     let took = waited.recv_timeout(WRITES_WITHIN + Duration::from_secs(300));
     drop(held);
-    assert!(
-        took.is_ok_and(|took| took >= WRITES_WITHIN && took < 2 * WRITES_WITHIN),
-        "followers that wouldn't end held health {took:?}, its bound {WRITES_WITHIN:?}"
-    );
+    took
 }
 
 #[test]
