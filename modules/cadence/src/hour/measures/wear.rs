@@ -16,8 +16,12 @@
 //! A day's writes say who made them as well: each reading keeps the
 //! kernel's count of the bytes each slice wrote, as `slices` reads it,
 //! and the day's lines name the share charged to no slice and the slices
-//! that wrote most.
+//! that wrote most. Before those, a day judged names who dirtied most of
+//! the pages written, from the count a workstation leaves each hour, as
+//! `dirtiers` reads it, since the kernel charges most bytes to no slice.
+//! The card names all four of those lines, each being of its own kind.
 
+mod dirtiers;
 mod slices;
 
 use crate::whole::write_whole;
@@ -48,6 +52,11 @@ pub const WORN_TARGET: f64 = 80.0;
 /// plugged in, as a Thunderbolt enclosure is, isn't the machine's and is
 /// left out of both measures.
 pub const WRITTEN_TARGET: f64 = 0.9;
+
+/// The most lines a day's writes hold behind its figure, which the card
+/// names in full: its total, who dirtied its pages, the share the kernel
+/// charged to no slice, and the slices that wrote most.
+pub const SAID: usize = 4;
 
 /// Who keeps the machine's drive, and moves its writers.
 const OWNER: &str = "16V6F4";
@@ -103,10 +112,22 @@ pub struct Drive {
 
 /// The hour's two measures, keeping this hour's reading beside the last
 /// day's in `folder` when `keeps`, as only the hour that files does: a
-/// look by hand keeps nothing.
+/// look by hand keeps nothing. A day judged says who dirtied its pages,
+/// from the count this machine last left.
 #[must_use]
 pub fn hour(folder: &Path, now: i64, keeps: bool) -> [Measure; 2] {
-    hour_of(folder, now, keeps, read)
+    with_dirtiers(
+        hour_of(folder, now, keeps, read),
+        Path::new(dirtiers::LEFT),
+        now,
+    )
+}
+
+/// The hour's two `measures`, the day's writes saying who dirtied its
+/// pages from the count left at `left`, and the share used as it was.
+fn with_dirtiers(mut measures: [Measure; 2], left: &Path, now: i64) -> [Measure; 2] {
+    dirtiers::say(&mut measures[1], left, now);
+    measures
 }
 
 /// `hour`, with the drives as `drives` reads them.
