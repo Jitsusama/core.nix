@@ -145,10 +145,11 @@ GIVEN = re.compile(r"[:=]")
 APART = 16
 # A bare `key` is a secret's by the word before it, set off by as much.
 KEYS = re.compile(rf"(?i)(?:{OF_KEYS})(?:\s*[^A-Za-z0-9\s]){{0,{APART}}}\s*$")
-# How many words back from that place a name is sought: the nearest, and the one before it,
-# since one word may stand between a name and its sign (password (prod): ..., secrets["db"] =
-# ..., password: str = ...). Two words between are prose more often than a name (a token on
-# https://...), and go out.
+# How many words back from that place a name is sought: the nearest, and the one before it
+# where a mark sets the two apart, since one word may stand between a name and its sign
+# (password (prod): ..., secrets["db"] = ..., password: str = ...). A word that only spaces
+# set off from the one before is prose more often than a name (token usage: ...), as two
+# words between are (a token on https://...), and both go out.
 WORDS_BACK = 2
 # The name before such a place, read backward from it, in each reading of a line alike. Spaces
 # may fall anywhere among what stands between, and each run is its own, so a long line of
@@ -161,9 +162,10 @@ NAME_BACKWARD = re.compile(rf"(?:\s*[^A-Za-z0-9\s]){{0,{APART}}}\s*([A-Za-z0-9_-
 # never stepped back into, so they cost their length once. A value of several short words is
 # not told from a sentence, and is not weighed.
 VALUE = re.compile(r"(?:[^A-Za-z0-9\s]{0,7}\s+)*+\S{8}")
-# A name's value may be given at the next place instead, where what stands between is short
-# and gives no value itself: a type (password: Option<String> = ...).
-NEXT = re.compile(r"[^:=]{1,32}[:=]")
+# A name's value may be given at the next equals instead, where what stands between is
+# short and gives no value itself: a type of short words (password: str | None = ...). A
+# colon is no such place, since a sentence under a name holds one in a link or a time.
+NEXT = re.compile(r"[^:=]{1,32}=")
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -195,9 +197,11 @@ def assigned(reading: str, words: str) -> bool:
     places = zip(GIVEN.finditer(words), GIVEN.finditer(reading), strict=True)
     for written, given in places:
         at = size - given.start()
-        for _ in range(WORDS_BACK):
+        for back in range(WORDS_BACK):
             name = NAME_BACKWARD.match(backward, at)
-            if not name:
+            # A word further back counts only past a mark: one that spaces alone set off,
+            # or that is the rest of a longer run, is none.
+            if not name or (back and not backward[at : name.start(1)].strip()):
                 break
             start, end, at = size - name.end(1), size - name.start(1), name.end(1)
             before = reading[max(0, start - BEFORE) : start]
@@ -211,7 +215,7 @@ def assigned(reading: str, words: str) -> bool:
 
 
 def valued(words: str, given: int) -> bool:
-    """Say whether words give a value of some length at a place, or at the next one after it."""
+    """Say whether words give a value of some length at a place, or at the next equals after."""
     if VALUE.match(words, given):
         return True
     after = NEXT.match(words, given)
