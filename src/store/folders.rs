@@ -7342,6 +7342,133 @@ mod tests {
         assert_eq!(read(), Some(json!(earlier)), "laid again, as it lies");
     }
 
+    // A far session's presence said again with its `at` alone moved is
+    // vouched for by its file's time and not written: of 992 presences
+    // one machine's node wrote in a minute on 8 December, 464 were the
+    // size they had been, as one whose stamp alone moved is. Anything
+    // else that moved is written whole, a word no longer said among
+    // it, as is an `at` five minutes on from the one written, one that
+    // went back, one that reads as no time, and one whose file can't
+    // be touched.
+    #[test]
+    fn a_far_presence_whose_stamp_alone_moved_is_vouched_for_unwritten() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let (_dir, store) = store();
+        let put = |at: &str, step: Option<&str>| {
+            let mut says = json!({"session": "there", "at": at});
+            if let Some(step) = step {
+                says["step"] = json!(step);
+            }
+            store
+                .put_presence("there", "kestrel", &says)
+                .expect("its machine's word of it is kept");
+        };
+        let file = store.presence().join("there.json");
+        // The file as it stands: which it is, and its `at` and `step`.
+        let written = || {
+            let body = fs::read(&file).expect("its file is there");
+            let body: Value = serde_json::from_slice(&body).expect("a presence");
+            let which = fs::metadata(&file).expect("its file is there").ino();
+            (which, body["at"].clone(), body["step"].clone())
+        };
+        put("2026-12-08T11:00:00Z", Some("a"));
+        let first = written();
+        age(&file);
+        put("2026-12-08T11:01:00Z", Some("a"));
+        assert_eq!(written(), first, "a stamp alone isn't written");
+        assert_ne!(time(&file), Some(aged()), "its file's time says it stands");
+        put("2026-12-08T11:04:59Z", Some("a"));
+        put("2026-12-08T11:04:59Z", Some("a"));
+        assert_eq!(written(), first, "nor one under five minutes on, twice");
+        put("2026-12-08T11:05:00Z", Some("a"));
+        let fifth = written();
+        assert_eq!(fifth.1, json!("2026-12-08T11:05:00Z"), "five minutes on");
+        assert_ne!(fifth.0, first.0, "is written, as another file");
+        put("2026-12-08T11:05:30Z", Some("b"));
+        let more = (json!("2026-12-08T11:05:30Z"), json!("b"));
+        assert_eq!((written().1, written().2), more, "more than its stamp");
+        put("2026-12-08T11:06:00Z", None);
+        let less = (json!("2026-12-08T11:06:00Z"), Value::Null);
+        assert_eq!((written().1, written().2), less, "a word said no more");
+        put("2026-12-08T11:05:00Z", None);
+        assert_eq!(written().1, json!("2026-12-08T11:05:00Z"), "one gone back");
+        put("no time", None);
+        assert_eq!(written().1, json!("no time"), "one that reads as no time");
+        put("2026-12-08T11:05:10Z", None);
+        assert_eq!(written().1, json!("2026-12-08T11:05:10Z"), "one over it");
+        // Root opens any file, so there it is touched as any is.
+        if !rustix::process::geteuid().is_root() {
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).expect("shut");
+            put("2026-12-08T11:06:10Z", None);
+            let shut = json!("2026-12-08T11:06:10Z");
+            assert_eq!(written().1, shut, "one whose file can't be touched");
+        }
+    }
+
+    // What reads this store reads the `at` a machine last said, written
+    // or not: the node dates a session's leaving by it and orders two
+    // machines' words of one session by it. Each such word is told, as a
+    // write is by the watch. The record kept as the session is let
+    // go holds it, a word refused after it leaving it so, and a mark
+    // of out of reach writes it. It is read over that machine's word
+    // alone, and a store opened over the folders again reads what
+    // was written.
+    #[test]
+    fn a_far_stamp_left_unwritten_is_read_as_it_was_said() {
+        let (dir, store) = store();
+        let put = |session: &str, at: &str| {
+            let says = json!({"session": session, "at": at});
+            (store.put_presence(session, "kestrel", &says)).expect("its machine's word is kept");
+        };
+        let file = |session: &str| store.presence().join(format!("{session}.json"));
+        let written = |session: &str| {
+            let body = fs::read(file(session)).expect("its file is there");
+            let body: Value = serde_json::from_slice(&body).expect("a presence");
+            body["at"].clone()
+        };
+        let read = |store: &Folders, session: &str| {
+            let all = store.presences();
+            let one = all.iter().find(|one| one.session == session);
+            one.expect("it is read").body["at"].clone()
+        };
+        let (first, said) = ("2026-12-08T11:00:00Z", "2026-12-08T11:04:00Z");
+        for session in ["gone", "marked", "stays"] {
+            put(session, first);
+            assert_eq!(read(&store, session), json!(first), "{session} as written");
+            put(session, "2026-12-08T11:02:00Z");
+            let next = json!("2026-12-08T11:02:00Z");
+            assert_eq!(read(&store, session), next, "then as said");
+            put(session, said);
+            assert_eq!(written(session), json!(first), "{session} is unwritten");
+            assert_eq!(read(&store, session), json!(said), "and read as said");
+        }
+        // Watched only from here. A touch is no change the watch
+        // tells, so where none from before the watch is told either,
+        // as on Linux, the change is the store's own word.
+        let mut changes = store.changes().expect("the store tells its changes");
+        put("stays", "2026-12-08T11:04:30Z");
+        let told = changes.changes.try_recv();
+        assert_eq!(told, Ok(Change::Presence), "a stamp alone is told");
+        let large = json!({"session": "gone", "at": "2026-12-08T11:04:30Z",
+                           "step": "x".repeat(PRESENCE_MOST)});
+        let refused = store.put_presence("gone", "kestrel", &large);
+        assert!(refused.is_err(), "a word too large is refused");
+        store.remove_presence("gone", "kestrel").expect("let go");
+        let gone = store.gone();
+        assert_eq!(gone.len(), 1, "one is kept as gone");
+        assert_eq!(gone[0].body["at"], json!(said), "dated by the last kept");
+        store
+            .mark_unreachable("marked", "kestrel", 7, None)
+            .expect("marked out of reach");
+        assert_eq!(written("marked"), json!(said), "a mark writes it");
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let again = Folders::open(&mesh, &claims).expect("the folders open again");
+        assert_eq!(read(&again, "stays"), json!(first), "what was written");
+        let anothers = json!({"session": "stays", "machine": "tern", "at": first});
+        fs::write(file("stays"), anothers.to_string()).expect("another's word");
+        assert_eq!(read(&store, "stays"), json!(first), "never over another's");
+    }
+
     #[test]
     fn a_stop_puts_away_what_it_saw_and_a_start_sees_afresh() {
         let (_dir, store) = store();
