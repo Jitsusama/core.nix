@@ -4236,8 +4236,8 @@ mod tests {
             on(&["tern"]),
             format!(
                 "{QUEST}'s sessions run on tern, so skiff has nothing of it to carry; \
-                 `mycelium carry {QUEST} --to skiff` typed in the person's own login on \
-                 skiff asks tern to carry it back"
+                 where the person works on skiff, `mycelium carry {QUEST} --to skiff` \
+                 typed there in their own login asks tern to carry it back"
             ),
             "where they run on one other machine, it says which and what asks it back"
         );
@@ -4248,6 +4248,14 @@ mod tests {
                  from can't be told"
             ),
             "where they run on more than one, it names them"
+        );
+        assert_eq!(
+            on(&[]),
+            format!(
+                "no session of {QUEST} runs on any machine in reach, so there's nothing \
+                 to carry"
+            ),
+            "and where they run nowhere, it says so"
         );
     }
 

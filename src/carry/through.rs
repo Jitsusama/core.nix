@@ -6584,8 +6584,39 @@ mod tests {
         let node = node_saying(&silent, &[r#"{"id":0,"version":1,"kinds":{}}"#]);
         assert_eq!(
             typed_back(&silent, QUEST, "skiff"),
-            Err("the node hung up before it answered the carry".to_owned()),
-            "and a node that hangs up is said to have"
+            Err(format!(
+                "the node was asked to carry {QUEST} to skiff, and hung up before it \
+                 answered; the carry may still be under way in the node: `mycelium \
+                 sessions` says where the quest's sessions run"
+            )),
+            "and a node that hangs up is said to have, with the carry maybe still going"
+        );
+        node.join().expect("the stand-in ended");
+    }
+
+    // Round council-20261208T112535582-000001 (F2, F9, F22): a node
+    // that wasn't there read as one that didn't answer, with no socket
+    // named, so whoever typed it couldn't tell a carry never asked
+    // from one asked and lost.
+    #[test]
+    fn a_carry_typed_where_no_node_answers_or_one_answers_neither_is_said() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let absent = dir.path().join("absent.sock");
+        let said = typed_back(&absent, QUEST, "skiff").expect_err("no node is there");
+        assert!(
+            said.starts_with(&format!("no node answers at {}: ", absent.display())),
+            "a node that isn't there is said to be asked nothing, by its socket: {said}"
+        );
+        let odd = dir.path().join("odd.sock");
+        let node = node_saying(&odd, &[r#"{"id":1,"updated":{}}"#]);
+        assert_eq!(
+            typed_back(&odd, QUEST, "skiff"),
+            Err(
+                r#"the node answered the carry with {"id":1,"updated":{}}, not where its sessions went"#
+                    .to_owned()
+            ),
+            "an answer that is neither is said as it came"
         );
         node.join().expect("the stand-in ended");
     }
