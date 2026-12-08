@@ -4011,8 +4011,10 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
     };
     // A run ending as another sends it again can take the folder between
     // the new one's mkdir and its claim, so a claim that finds no folder
-    // is made once more.
-    let claim = "mkdir -p \"$claims\" && : > \"$claims/$PPID\"";
+    // is made once more. Written by `true`, never `:`: a shell that
+    // keeps to POSIX, as dash does, ends itself where a special
+    // builtin's file can't be opened, so the second was never tried.
+    let claim = "mkdir -p \"$claims\" && true > \"$claims/$PPID\"";
     // What says the builder is full holds the shell's stderr, and reads a
     // shell its caller hasn't reaped yet as still there, so a caller
     // reading to the end before it reaps would wait on it for ever: the
@@ -9587,6 +9589,44 @@ mod tests {
                 .map(|entry| entry.unwrap().file_name())
                 .collect();
             assert!(left.is_empty(), "{shell} left {left:?}");
+        }
+    }
+
+    #[test]
+    fn a_claim_that_finds_no_folder_is_made_again_in_dash_and_zsh() {
+        // On 8 December a gate's run of the case above ended 2 for 1 in
+        // dash, saying nothing: the run before it took the folder between
+        // this one's mkdir and its claim, and dash ends a shell whose
+        // `:` can't be redirected, so the second claim was never tried.
+        // A mkdir that makes nothing the first time leaves the same: a
+        // function of the shell's, so no PATH a shell sets itself as
+        // it starts decides which mkdir runs.
+        let beside = tempfile::tempdir().unwrap();
+        let missed = beside.path().join("missed");
+        let once_nothing = "mkdir() { if [ -e \"$MISSED\" ]; then command mkdir \"$@\"; \
+                            else true > \"$MISSED\"; fi; }; ";
+        for shell in ["dash", "zsh"] {
+            let folder = tempfile::tempdir().unwrap();
+            let _ = fs::remove_file(&missed);
+            let sent = format!("{once_nothing}{}", far("echo ran; exit 3"));
+            let ran = Command::new(shell)
+                .args(["-c", &sent])
+                .env("TMPDIR", folder.path())
+                .env("MISSED", &missed)
+                .process_group(0)
+                .output()
+                .unwrap();
+            assert!(missed.exists(), "{shell}'s first mkdir made its folder");
+            assert_eq!(
+                ran.status.code(),
+                Some(3),
+                "{shell} lost its command's status: {ran:?}"
+            );
+            assert_eq!(
+                String::from_utf8_lossy(&ran.stdout),
+                "ran\n",
+                "{shell} didn't run its command once: {ran:?}"
+            );
         }
     }
 
