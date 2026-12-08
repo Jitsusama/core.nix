@@ -36,12 +36,12 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use crossterm::terminal;
-use portal::cells;
+use portal::cells::{self, Order};
 use portal::chords;
 use portal::finder;
 use portal::keys;
 use portal::node::{self, Named};
-use portal::reach::Reach;
+use portal::reach::{self, Reach};
 use portal::theme::Theme;
 use portal::window::{self, Came, Ended, Opens, Told};
 use terminal_kit::failure::shell_word;
@@ -116,11 +116,16 @@ fn cells_offered(stood: &terminal_kit::Asked) -> Vec<(String, String)> {
     let Some(named) = node_tabbed_at(&line) else {
         return Vec::new();
     };
-    let held = named.node().and_then(|node| node::cells(&node, |_| {}));
+    let Ok(node) = named.node() else {
+        return Vec::new();
+    };
     // Why there are none is the entered line's to say, not Tab's.
-    held.map_or_else(
+    node::cells(&node, |_| {}).map_or_else(
         |_| Vec::new(),
-        |held| finder::offered(&cells::sessions(&held), &cells::turns(&held)),
+        |held| {
+            let order = Order::of(&held, reach::waits(&node, &held));
+            finder::offered(&cells::sessions(&held), &order)
+        },
     )
 }
 
@@ -284,20 +289,25 @@ fn open(
         let _ = watch.send(Told::Node(heard));
     })?;
     let reach = Reach { node, socket };
-    let (cell, words, came, shut) = if let Some(named) = &asked.cell {
+    let (cell, words, came, shut, waits) = if let Some(named) = &asked.cell {
         let cell = cells::found(&held, named)?;
         let words = reach.words(&cell)?;
-        (cell, words, Came::Named, Vec::new())
+        // A cell he named is shown without the waits, which the
+        // window reads once it's open.
+        (cell, words, Came::Named, Vec::new(), None)
     } else {
+        // The cell that has waited on him longest is the one to open,
+        // so the waits are read before any is.
         let all = cells::sessions(&held);
-        let turns = cells::turns(&held);
-        let opening = finder::opening(&all, &turns, |cell| reach.joins(cell))?;
+        let waits = reach::waits(&reach.node, &held);
+        let order = Order::of(&held, waits.clone());
+        let opening = finder::opening(&all, &order, |cell| reach.joins(cell))?;
         let came = if opening.chooses {
             Came::Listed
         } else {
             Came::Needing
         };
-        (opening.cell, opening.joins, came, opening.shut)
+        (opening.cell, opening.joins, came, opening.shut, waits)
     };
     let opens = Opens {
         cell,
@@ -308,6 +318,7 @@ fn open(
         came,
         shut,
         leaves: chords::leaving(keys::tells_shift_escape(context.environment.var("TERM"))),
+        waits,
     };
     // The cell the window showed last is the one its end is said of.
     let (address, ended) = window::run(opens, tell, told);

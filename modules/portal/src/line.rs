@@ -95,9 +95,15 @@ pub struct Says<'a> {
     /// count now.
     pub wanting: Option<(usize, usize)>,
     /// Where the cell shown stands among those that need him, counted
-    /// from one by name, the order next goes through them in; none
-    /// where it isn't one of them.
+    /// from one by how long each has waited, the order next goes
+    /// through them in; none where it isn't one of them, or where the
+    /// waits are unread.
     pub place: Option<usize>,
+    /// Whether since when the cells that need him have isn't read from
+    /// the node yet: the order next goes by is unknown until it is, so
+    /// the line says so in words and gives no place a later answer
+    /// would change.
+    pub unread: bool,
     /// The chord that opens the next cell that needs him from inside a
     /// cell, and the verb it does, as the line names them at rest.
     pub onward: Option<(&'a str, &'a str)>,
@@ -274,6 +280,7 @@ fn at_rest(says: &Says, theme: &Theme, needs: usize, given: Given) -> Vec<Span> 
     let need = if needs == 1 { "needs" } else { "need" };
     let words = match says.place {
         Some(place) => format!("{place} of {needs} {need} you"),
+        None if says.unread => format!("{needs} {need} you, order not read yet"),
         None => format!("{needs} {need} you"),
     };
     spans.push((words, Style::inked(theme.ink("text"))));
@@ -539,6 +546,7 @@ mod tests {
             picked: None,
             wanting: Some((7, 2)),
             place: None,
+            unread: false,
             onward: Some(("Alt+n", "next")),
             note: None,
             whole: false,
@@ -559,6 +567,39 @@ mod tests {
             mode: Mode::Normal,
             ..shown(standing)
         }
+    }
+
+    #[test]
+    fn waits_not_read_yet_are_said_in_words_where_a_place_would_be_counted() {
+        let unread = Says {
+            unread: true,
+            ..resting(Standing::NeedsYou)
+        };
+        assert_eq!(
+            parted(&at(80, &unread)).1,
+            "W 7 need you, order not read yet \u{b7} Alt+n next"
+        );
+        // A place counted says the order is read, whatever else is.
+        let placed = Says {
+            place: Some(2),
+            ..unread
+        };
+        assert_eq!(
+            parted(&at(80, &placed)).1,
+            "W 2 of 7 need you \u{b7} Alt+n next"
+        );
+        // Too narrow for the words, the line keeps the count, as it
+        // does of a place.
+        assert_eq!(at(12, &unread).trim(), "W 7");
+        // Off the cell, where no place is said, nothing is said of it.
+        let normal = Says {
+            unread: true,
+            ..standing_on(Standing::NeedsYou)
+        };
+        assert_eq!(
+            parted(&at(80, &normal)).1,
+            "W 6 more need you \u{b7} ! 2 stuck"
+        );
     }
 
     #[test]
