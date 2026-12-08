@@ -473,6 +473,7 @@ impl<Out: Write> Window<Out> {
                         Does::Choose(step) => self.choose(step),
                         Does::Open => self.open_chosen(),
                         Does::Outline => self.outlines(),
+                        Does::Part { back, times } => self.joined.part(back, times),
                         Does::Out => self.out(),
                         Does::Back => self.back(),
                         Does::Next => self.next(),
@@ -2170,6 +2171,38 @@ mod tests {
         let rows = floated(&opened);
         let titled = rows.iter().find(|row| row.starts_with("Cells  "));
         assert!(titled.is_some(), "the finder lists no cells: {rows:#?}");
+    }
+
+    #[test]
+    fn a_bracket_twice_goes_from_part_to_part_of_the_cell_s_screen() {
+        let mut opened = opened_in(TALKED, (60, 24));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        let stands = |opened: &Opened| {
+            let caret = opened.window.frame().caret.expect("a caret");
+            (caret.column, caret.row)
+        };
+        // He's under the last answer: back is its first line, then
+        // the box's over it, then the first answer's.
+        opened.type_in("[[");
+        assert_eq!(stands(&opened), (0, 4), "the answer he's under");
+        opened.type_in("[[");
+        assert_eq!(stands(&opened), (1, 2), "the box over it");
+        opened.type_in("[[");
+        assert_eq!(stands(&opened), (0, 0), "the first answer");
+        // A count goes that many parts on.
+        opened.type_in("2]]");
+        assert_eq!(stands(&opened), (0, 4), "two parts on");
+        // Past the last part is the screen's last line, where G goes,
+        // and back from there is the last part's start.
+        opened.type_in("]]");
+        let past = stands(&opened);
+        opened.type_in("[[");
+        assert_eq!(stands(&opened), (0, 4), "back from under every part");
+        opened.type_in("G");
+        assert_eq!(stands(&opened), past, "past the last part");
+        let rows = opened.rows();
+        assert!(rows[23].starts_with(" NOR "), "{:?}", rows[23]);
     }
 
     #[test]

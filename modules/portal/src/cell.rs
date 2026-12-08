@@ -666,6 +666,22 @@ impl Joined {
         self.left(&screen, owed);
     }
 
+    /// Takes the window's own cursor from part to part of the screen,
+    /// the view with it, as his editor's `]]` and `[[` go from heading
+    /// to heading of a page: `times` parts on, or back. The parts are
+    /// read as the key is pressed, since none is kept between keys.
+    pub fn part(&self, back: bool, times: u32) {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        self.moved.store(true, Ordering::Relaxed);
+        self.wanted.store(NOWHERE, Ordering::Relaxed);
+        seat(&mut screen);
+        let row = outline::along(&screen, back, times);
+        outline::go(&mut screen, row);
+        select::follow(&mut screen);
+        self.left(&screen, owed);
+    }
+
     /// The screen's search as it stands, whatever became of the last
     /// to hold it: a search holds nothing half done between its steps.
     fn seeking(&self) -> MutexGuard<'_, Seeking> {

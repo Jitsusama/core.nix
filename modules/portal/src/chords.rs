@@ -414,6 +414,7 @@ mod tests {
         }
         let scrolled = |to: Move| (vec![Does::Scroll(to)], Mode::Normal);
         let went = |by: Motion| (vec![Does::Go(by, 1)], Mode::Normal);
+        let parted = |back: bool| Does::Part { back, times: 1 };
         let chose = |by: i32| (vec![Does::Choose(Step::By(by))], from.clone());
         // A line with only the first of its letters left on it.
         let left = |letters: fn(&str) -> usize| match from {
@@ -487,6 +488,8 @@ mod tests {
             "copy-selection" => (vec![Does::Yank], Mode::Normal),
             "open" => (vec![Does::Open], from.clone()),
             "outline" => (vec![Does::Outline], Mode::Listed(String::new())),
+            "heading-on" => (vec![parted(false)], Mode::Normal),
+            "heading-back" => (vec![parted(true)], Mode::Normal),
             "next-row" => chose(1),
             "previous-row" => chose(-1),
             "delete-letter" => left(|typed| typed.len() - 1),

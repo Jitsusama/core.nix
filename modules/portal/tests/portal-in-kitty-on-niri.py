@@ -122,6 +122,17 @@ FOLDED = "+-- 4 lines: Does the gate run on a room yet?"
 WITHIN_IT = "room-7"
 NARROWED = "1 of 3"
 WENT = "$ gate --on room-7"
+# What V and y take once [ twice has gone from that line to the fold's
+# first and ] twice, selecting, to the first line of the part under the
+# fold: each line from the one to the other, without a box's blanks.
+PARTED = [
+    "Does the gate run on a room yet?",
+    "",
+    "$ gate --on room-7",
+    "built the sandbox, ran 12 checks: all passed",
+    "",
+    "The gate runs on a room now. It builds the sandbox it will be judged in,",
+]
 # The key of - as wtype names it, since - alone means what it is piped.
 MINUS = ("-k", "minus")
 # The realm the portal is told it's in, by which it finds the node's socket
@@ -276,6 +287,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     shot(pictures, "5-y")
     out_and_in(desk, pictures)
     through_the_outline(desk, pictures)
+    from_part_to_part(desk, pictures)
     press(" ")
     press("f")
     held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
@@ -283,7 +295,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "18-a-cell-chosen")
+    shot(pictures, "19-a-cell-chosen")
     desk.closed()
 
 
@@ -305,6 +317,23 @@ def through_the_outline(desk: Desk, pictures: Path) -> None:
     held(lambda: clipboard().strip() == WENT, f"the line gone to, {WENT!r}, wasn't yanked")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "17-return-capital-v-y")
+
+
+def from_part_to_part(desk: Desk, pictures: Path) -> None:
+    """Go back to the start of the fold he is in, and select on to the part under it."""
+    held, opens = desk.held, desk.opens
+
+    def parted() -> list[str]:
+        return [yanked.strip() for yanked in clipboard().splitlines()]
+
+    press("[[")
+    press("V")
+    held(lambda: opens(LINES), "V hadn't selected the line [ twice went to")
+    press("]]")
+    shot(pictures, "18-brackets-back-capital-v-brackets-on")
+    press("y")
+    held(lambda: parted() == PARTED, f"the lines from part to part, {PARTED!r}, weren't yanked")
+    held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
 
 
 def out_and_in(desk: Desk, pictures: Path) -> None:
@@ -378,7 +407,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "19-bare-again")
+    shot(pictures, "20-bare-again")
     desk.closed()
 
 
