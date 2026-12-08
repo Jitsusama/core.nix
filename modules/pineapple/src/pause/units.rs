@@ -4,7 +4,7 @@
 
 use super::Plan;
 use super::system::{Runs, unanswered};
-use super::words::{both, says};
+use super::words::{both, says, unsequenced};
 
 /// The slice agents' work runs in, and the slice beside it for their
 /// timed work. Joel's own terminal's work runs in another, the awaited
@@ -382,8 +382,11 @@ pub fn settle(
 /// start or the end of a longer name. The colon systemctl 262 sets
 /// after a name it couldn't freeze, or a full stop that ends what it
 /// said, may follow it, though a name may hold either, where no more
-/// of a name follows that.
+/// of a name follows that. It is read without its terminal sequences,
+/// as [`unsequenced`] takes them out, so a name set in colour isn't
+/// read as the end of a longer one for the letter its colour ends on.
 fn says_of(why: &str, unit: &str) -> bool {
+    let why = &unsequenced(why);
     let names = |character: char| {
         character.is_ascii_alphanumeric() || [':', '-', '_', '.', '\\', '@'].contains(&character)
     };
@@ -610,6 +613,11 @@ mod tests {
             ),
             ("Failed to freeze x-a.scope, a.scope", true),
             (
+                "Failed to freeze unit \u{1b}[1ma.scope\u{1b}[0m: busy",
+                true,
+            ),
+            ("\u{1b}[0;1;31mFailed to freeze b\u{1b}[0ma.scope", false),
+            (
                 "Failed to freeze unit x-a.scope: Device or resource busy",
                 false,
             ),
@@ -635,7 +643,8 @@ mod tests {
                 says_of(said, "a.scope"),
                 named,
                 "a unit is named where its whole name stands with nothing of a name \
-                 around it, a colon or a full stop that ends it apart: {said}"
+                 around it, a colon or a full stop that ends it apart, and no \
+                 terminal sequence counted: {said}"
             );
         }
         assert!(

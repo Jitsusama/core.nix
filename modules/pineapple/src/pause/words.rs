@@ -95,7 +95,14 @@ pub(super) fn cut(whole: String, most: usize) -> String {
 /// one, so with only its escape taken out the rest would stand in the
 /// line as words. One that doesn't end in the line is left for
 /// [`one_line`] to make plain, as is an escape that opens neither.
-fn unsequenced(line: &str) -> String {
+///
+/// A parameter is a digit or one of `:;<=>?`, and nothing else may
+/// stand before the end: a run cut off inside a sequence is told with
+/// how it ended set after it, a blank first, and a blank read as part
+/// of one would let what the run left open take the start of those
+/// words out. So the few sequences that hold a blank or a mark before
+/// their end, as a cursor's shape does, are left as an unended one is.
+pub(super) fn unsequenced(line: &str) -> String {
     let mut kept = String::with_capacity(line.len());
     let mut rest = line;
     while let Some(at) = rest.find('\u{1b}') {
@@ -114,7 +121,7 @@ fn unsequenced(line: &str) -> String {
 /// holds, where it opens with one, as [`unsequenced`] reads them.
 fn sequence(from: &str) -> Option<usize> {
     if let Some(asked) = from.strip_prefix("\u{1b}[") {
-        let ends = asked.find(|character| !matches!(character, ' '..='?'))?;
+        let ends = asked.find(|character| !matches!(character, '0'..='?'))?;
         let last = asked[ends..].chars().next()?;
         return matches!(last, '@'..='~').then_some(2 + ends + 1);
     }
@@ -161,17 +168,31 @@ pub(super) fn couldnt(what: &str, why: &str) -> String {
 
 /// `one` and `other` as a single cause with `joiner` between them, for
 /// [`couldnt`] to tell: each is made plain, without its terminal
-/// sequences, and cut on its own to half of what [`SAID_MOST`] leaves
-/// beside the joiner, so the whole is within what `couldnt` keeps of a
-/// cause and it cuts nothing more. Cut as one part, a long `one` took
-/// its own end and the joiner out, and the line read as one cause.
+/// sequences, and where the two pass what [`SAID_MOST`] leaves beside
+/// the joiner, each is cut on its own, to half of that and whatever
+/// the other leaves of its half, so the whole is within what `couldnt`
+/// keeps of a cause and it cuts nothing more. Cut as one part, a long
+/// `one` took its own end and the joiner out, and the line read as one
+/// cause. The joiner is one of the callers' own, short enough that a
+/// half holds a cut part's start, [`CUT`] and its end.
 pub(super) fn both(one: &str, joiner: &str, other: &str) -> String {
-    let each = (SAID_MOST - joiner.chars().count()) / 2 - CUT.len();
-    let part = |said: &str| {
-        let whole = plain(&unsequenced(said), " ");
-        cut(whole.trim().to_owned(), each)
+    let part = |said: &str| plain(&unsequenced(said), " ").trim().to_owned();
+    let (one, other) = (part(one), part(other));
+    let room = SAID_MOST - joiner.chars().count();
+    debug_assert!(
+        room / 2 >= SAID_LAST + CUT.len(),
+        "a joiner leaves each half room for a cut part: {joiner}"
+    );
+    let fit = |part: String, most: usize| {
+        if part.chars().count() <= most {
+            return part;
+        }
+        cut(part, most - CUT.len())
     };
-    format!("{}{joiner}{}", part(one), part(other))
+    let most = room - other.chars().count().min(room / 2);
+    let one = fit(one, most);
+    let other = fit(other, room - one.chars().count());
+    format!("{one}{joiner}{other}")
 }
 
 /// The most names [`named`] tells before it only counts the rest.
@@ -252,16 +273,37 @@ mod tests {
                  cursor's is taken whole out of the cause",
             ),
             (
-                "\u{1b}[5 qits\u{1b}[2@ node\u{1b}[3~ is gone",
+                "\u{1b}[0:9<=>?mits\u{1b}[2@ node\u{1b}[3~ is gone",
                 "its node is gone",
-                "whichever character of those that end one ends it, and though a blank \
-                 stands in it before that",
+                "whichever character of those that end one ends it, whatever parameters \
+                 it holds",
             ),
             (
                 "\u{1b}]0;a title\u{7}\n\u{1b}]8;;file://a\u{1b}\\its node\u{1b}]8;;\u{7} is gone",
                 "its node is gone",
                 "so is a title's or a link's, ended by a bell or by an escape and a \
                  backslash",
+            ),
+            (
+                "\u{1b}]0;caf\u{e9}s \u{1f600}\u{7}its n\u{153}ud\
+                 \u{1b}]8;;\u{e9}\u{1b}\\\u{e9}t\u{e9}",
+                "its n\u{153}ud\u{e9}t\u{e9}",
+                "whatever wide characters one holds or stands before, none of them cut",
+            ),
+            (
+                "refused\u{1b}[ (exit status: 1)",
+                "refused [ (exit status: 1)",
+                "a sequence a run left open takes nothing of how it ended, set after it",
+            ),
+            (
+                "gone\u{1b}[0;1;31 (signal: 9 (SIGKILL))",
+                "gone [0;1;31 (signal: 9 (SIGKILL))",
+                "whatever parameters it had come to",
+            ),
+            (
+                "its\u{1b}[5 q node\u{1b}[/m",
+                "its [5 q node [/m",
+                "so one that holds a blank or a mark before its end is left as well",
             ),
             (
                 "\u{ad}\u{fe0f} \u{e0100}\nits node is gone",
@@ -328,11 +370,72 @@ mod tests {
             );
         }
         assert_eq!(
-            both("\u{1b}[31m one\nline \u{1b}[0m", ", and ", "\u{202e}other "),
-            "one line, and other",
+            both("\u{1b}[31m one\tpart \u{1b}[0m", ", and ", "\u{202e}other "),
+            "one part, and other",
             "a short part is told whole and plain, without its sequences or the blanks \
              at its ends"
         );
+    }
+
+    #[test]
+    fn a_part_is_lent_what_the_part_beside_it_leaves_of_its_half() {
+        let wide = |ends: [&str; 2], count: usize| {
+            let [first, last] = ends;
+            format!("{first}{}{last}", "\u{e9}".repeat(count - 2))
+        };
+        let cut = |ends: [&str; 2], kept: usize| {
+            let [first, last] = ends;
+            let start = "\u{e9}".repeat(kept - 1);
+            format!("{first}{start} ... {}{last}", "\u{e9}".repeat(99))
+        };
+        let (ab, cd) = (["a", "b"], ["c", "d"]);
+        // Each: how long each part is, then what is told of each, a
+        // part told whole as none, else how much of its start is kept.
+        // Beside ", and " two parts have 394 characters between them.
+        let rows = [
+            ((250, 144), (None, None), "two that just fit are told whole"),
+            ((7, 387), (None, None), "whichever of them is the long one"),
+            (
+                (250, 145),
+                (Some(144), None),
+                "one past what the other leaves is cut to that, the other whole",
+            ),
+            (
+                (10, 500),
+                (None, Some(279)),
+                "a long second part is lent all a short first leaves",
+            ),
+            (
+                (500, 10),
+                (Some(279), None),
+                "as a long first is all a short second leaves",
+            ),
+            (
+                (198, 197),
+                (Some(92), None),
+                "and one a character past its half, beside one that fills its own, is cut",
+            ),
+            ((197, 198), (None, Some(92)), "whichever of them it is"),
+        ];
+        for ((first, second), (kept, other), why) in rows {
+            let told = both(&wide(ab, first), ", and ", &wide(cd, second));
+            let one = kept.map_or_else(|| wide(ab, first), |kept| cut(ab, kept));
+            let two = other.map_or_else(|| wide(cd, second), |kept| cut(cd, kept));
+            assert_eq!(
+                told,
+                format!("{one}, and {two}"),
+                "{why}: {first}, {second}"
+            );
+            assert!(
+                told.chars().count() <= SAID_MOST,
+                "and the whole is never past the most a cause is told in: {first}, {second}"
+            );
+            assert_eq!(
+                couldnt("stop", &told),
+                format!("couldn't stop: {told}"),
+                "so nothing more is cut of it: {first}, {second}"
+            );
+        }
     }
 
     #[test]
