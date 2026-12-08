@@ -56434,6 +56434,57 @@ mod tests {
         );
     }
 
+    // Council 000130 (F10, F14): the one test of the filing had no
+    // mark, so its reach was its opening, and it heard a worker
+    // alone. The bound is cut from the mark this end kept of the
+    // machine, so a link marked three hours back puts a line 75
+    // minutes old and files one sent over 70 minutes before that
+    // reach; and an end that is no worker has none of its lines
+    // judged so, however old.
+    #[tokio::test(start_paused = true)]
+    async fn the_bound_is_cut_from_the_mark_kept_and_a_lasting_ends_line_is_never_filed() {
+        let aged = |minutes: i64, from: &str, n: usize| {
+            let id = recent(minutes * 60_000, from, n);
+            let body = json!({"id": id, "from": from, "to": ["@HERN01"], "text": "a line"});
+            (id, body)
+        };
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let marked = jiff::Timestamp::now().as_millisecond() - 3 * 60 * 60_000;
+        skiff.mark_linked("gull", marked).expect("a link marked");
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        // Its reach is ten minutes before the mark, and the bound 70
+        // more: four hours and twenty minutes back.
+        let lines = [
+            aged(265, "GULL02", 0),
+            aged(75, "GULL02", 1),
+            aged(0, "GULL02", 2),
+        ];
+        for (id, body) in &lines {
+            says_pathed(&mut writing, id, json!({"body": body})).await;
+        }
+        until(&skiff, |store| store.message(&lines[2].0).is_some()).await;
+        assert_eq!(
+            (skiff.filed(), skiff.message(&lines[1].0).is_some()),
+            (vec![lines[0].0.clone()], true),
+            "only the one sent before the bound from the mark kept is filed"
+        );
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_linking(&skiff, (dir.path(), false), HOME).await;
+        let lines = [aged(24 * 60, "TERN01", 0), aged(0, "TERN01", 1)];
+        for (id, body) in &lines {
+            says_pathed(&mut writing, id, json!({"body": body})).await;
+        }
+        until(&skiff, |store| store.message(&lines[1].0).is_some()).await;
+        assert_eq!(
+            (skiff.filed(), skiff.message(&lines[0].0).is_some()),
+            (vec![], true),
+            "a day-old line of an end that is no worker is put"
+        );
+    }
+
     // Our round on this change (council 000043): what was taken on a
     // worker's word was said only at a keep, so a link that ended
     // within its minute, as one that flaps does, took the word and
