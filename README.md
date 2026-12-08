@@ -403,3 +403,12 @@ ends is said whole in the preview beside it once it is chosen,
 under its cell's name. From the kept check as it stands at that
 commit, run once. Its own README has the table, the keys and
 what the run doesn't show.
+
+## search-murmurs-1
+
+Core's branch `jitsusama/portal-search-murmurs` at fad877def45f:
+the finder's Search list holds, last under each cell, what that
+cell murmured in its quest's web, the latest alone until a word
+is typed. From the kept check as it stands at that commit, run
+once. Its own README has the table, the keys and what the run
+doesn't show.
