@@ -1395,33 +1395,46 @@ The lines are:
    a machine that comes to send the one that made it each line
    reads back, once a link, behind its next catch-up, what its
    own sessions said before the link's reach, a day at most, and
-   sends each that the other end's `Have` didn't name, saying in
-   its log `HERE read back N of its own sessions' lines from
-   before this link's reach, a day back at most, and sent MAKER
-   the M of them it isn't known to hold`, and how many messages
-   of that time couldn't be read and are left out, where any. It
+   sends each that the other end's `Have` didn't name, the
+   oldest first and 200 behind each catch-up: a busy room's own
+   sessions said twelve thousand lines in a day, so its day goes
+   over an hour of keeps and never as one burst at the machine
+   every room's link ends at. A reading of more than 200 says as
+   it begins `HERE reads back N of its own sessions' lines from
+   before this link's reach for MAKER, a day back at most, 200 a
+   keep`, and as its last line goes the log says `HERE read back
+   N of its own sessions' lines from before this link's reach, a
+   day back at most, and sent MAKER the M of them it isn't known
+   to hold`, and how many messages of that time couldn't be read
+   and are left out, where any. It
    reads back only for an end it reads as its maker for itself,
    as it weighs a take: by the record laid as this machine was
    made, over a link a pinned key proved, never by that end's
-   word, which any end let in can say; of one that said so and
-   isn't read so the log says `HERE reads back none of its own
+   word, which any end let in can say; of one a pinned key
+   proved that said so and isn't read so, and of no other, the
+   log says `HERE reads back none of its own
    sessions' lines for MAKER, which says it made this machine:`
    with why. A `Have` names what its end holds within its own
    reach and no older, so most of a first reading is held there
    already, and kept there once. A line written is no line
-   arrived, so the reading is marked as sent only once two
-   keeps have passed it, at a keep at which the other end was
-   heard since the keep before, a frame of its taken between
-   the two: the mark, kept beside what is held back, is the last
-   word heard, the log says `HERE marks MAKER as sent each line
-   its own sessions said until the last word it heard: the link
-   after this reads back no further`, and each keep after moves
-   it while this machine sends that one each line. The next
-   link's reading starts at the mark, so a day is read once and
-   never at each redial, but for a link that ends before its
-   mark, whose reading the next sends again. A mark that can't
-   be kept is said once a link, and the next link reads from the
-   one before. A machine never linked is marked as its first
+   arrived, so each slice is marked as sent only once two keeps
+   have passed it, at the keep after them at the soonest, and
+   at one at which the other end was heard since the keep
+   before, a frame of its come between the two, whenever the
+   link's own work reached it: the mark, kept
+   beside what is held back, is where the slice's last line was
+   sent. Once the slice that ends the reading is marked so, the
+   mark is the last word heard, the log says `HERE marks MAKER
+   as sent each line its own sessions said until the last word
+   it heard: the link after this reads back no further`, and
+   each keep after moves it while this machine sends that one
+   each line. The next link's reading starts at the mark, the
+   line sent then among it, so a day is read once and
+   never at each redial, but for the slices a link ended before
+   it marked, which the next sends again. A mark that can't be
+   kept is said, once until one is kept again, and the next link
+   reads from the last one kept. A machine never linked is
+   marked as its first
    link is let in, so no link with it reads back past that one,
    which reaches back to nothing; and one a person works at that
    made nobody here is sent what a link holds and no more. A
