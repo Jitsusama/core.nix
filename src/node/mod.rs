@@ -8440,6 +8440,7 @@ impl<S: Store> Shared<S> {
                         .presence
                         .get("hosted")
                         .is_some_and(serde_json::Value::is_object),
+                    left: self.kept_left(&one.id, now),
                 })
             })
             .collect();
@@ -8456,8 +8457,11 @@ impl<S: Store> Shared<S> {
             .filter(|one| live.iter().any(|hold| hold.id == one.hold))
             .filter(|one| !self.seats.sits(one.session, one.hold))
             .map(|one| one.session.to_owned());
+        let unlisted = |one: &Session| {
+            Self::seat_of(one).is_none_or(|hold| !live.iter().any(|each| each.id == hold))
+        };
         let unheld = (sessions.iter())
-            .filter(|one| one.machine == self.machine && Self::seat_of(one).is_none())
+            .filter(|one| one.machine == self.machine && unlisted(one))
             .filter(|one| matches!(one.state, SessionState::Busy | SessionState::Idle))
             .map(|one| one.id.clone());
         Some(astray.chain(unheld).collect())
@@ -8475,13 +8479,97 @@ impl<S: Store> Shared<S> {
     /// A line that says a session left stays, since it keeps what is
     /// held in that session's name whatever a program here says of
     /// it: such a one is seen gone still, and judged as having left.
-    fn lives_on(&self, living: Option<&HashSet<String>>, now: jiff::Timestamp) -> Vec<String> {
-        let left = |session: &str| {
-            let kept = self.ends.kept_of(session, now, ENDS_SETTLE, &|_, _| false);
-            matches!(kept, Some(ended::every::Stood::Left(_)))
+    ///
+    /// Nor does one stand whose seat's hold is among those `ran`
+    /// says are over and of whom `leaving` says it went on as that
+    /// hold ended: a seat that left, said here before the first look
+    /// after its hold ended, is kept as having left like any other,
+    /// and not let stand until what says it left is cleared away.
+    fn lives_on(
+        &self,
+        living: Option<&HashSet<String>>,
+        ran: &BTreeMap<String, String>,
+        leaving: &dyn Fn(&ended::every::Gone) -> ended::every::Leaving,
+        now: jiff::Timestamp,
+    ) -> Vec<String> {
+        let went = |session: &String| {
+            ran.get(session).is_some_and(|at| {
+                let one = ended::every::Gone {
+                    session: session.clone(),
+                    at: at.clone(),
+                    why: ended::every::ENDED,
+                };
+                leaving(&one).went(&one)
+            })
         };
         let living = living.into_iter().flatten();
-        living.filter(|one| !left(one)).cloned().collect()
+        let stand = living.filter(|one| !self.kept_left(one, now) && !went(one));
+        stand.cloned().collect()
+    }
+
+    /// Whether the record of every end keeps `session` as having
+    /// left for another machine.
+    fn kept_left(&self, session: &str, now: jiff::Timestamp) -> bool {
+        let kept = self.ends.kept_of(session, now, ENDS_SETTLE, &|_, _| false);
+        matches!(kept, Some(ended::every::Stood::Left(_)))
+    }
+
+    /// Whether a turn `session` waits for or runs says it is coming
+    /// back, for the record of every end: where sessions have seats,
+    /// only of one whose seat is a hold that lives here, as a seat
+    /// parked and woken by a word is. A turn is asked for the session
+    /// a hold's command names, and a held program names that command
+    /// ([`ended::seats`]); one started again by a naming start stands
+    /// once the node sees it in the hold that start made its seat.
+    /// Nor does a turn let one stand that the record keeps as having
+    /// left, whose line a standing would forget.
+    fn comes_back(&self, session: &str, seated: bool, now: jiff::Timestamp) -> bool {
+        !seated || (self.seats.seat_lives(session) && !self.kept_left(session, now))
+    }
+
+    /// Marks `hold` as one whose program named the command it starts
+    /// next, so that command seats no session ([`ended::seats`]). A
+    /// mark that can't be written is kept for this node's life, which
+    /// the log says once.
+    pub(crate) fn named_own(&self, hold: &str) {
+        if let Err(error) = self.seats.name(hold, jiff::Timestamp::now()) {
+            let why = format!(
+                "that a hold here named its own next program can't be kept, so this node \
+                 started again would take the session that program names as that hold's: \
+                 {error}"
+            );
+            if self.unreadable.first(&why) {
+                said!("{why}");
+            }
+        }
+    }
+
+    /// Each of `here` that says it ended and is not among `stand`,
+    /// as one seen gone: parked with nothing left to wake it where
+    /// its presence says it is parked.
+    fn gone_here<'a>(
+        here: impl Iterator<Item = &'a Session>,
+        stand: &HashSet<String>,
+    ) -> Vec<ended::every::Gone> {
+        use ended::every;
+        here.filter(|one| one.state == SessionState::Ended && !stand.contains(&one.id))
+            .map(|one| {
+                let parked = one
+                    .presence
+                    .get("state")
+                    .and_then(serde_json::Value::as_str)
+                    == Some("parked");
+                every::Gone {
+                    session: one.id.clone(),
+                    at: one.at.clone(),
+                    why: if parked {
+                        every::PARKED_UNWAKEABLE
+                    } else {
+                        every::ENDED
+                    },
+                }
+            })
+            .collect()
     }
 
     /// Whether `one`, a session here, is in the hold that is its seat.
@@ -8589,32 +8677,21 @@ impl<S: Store> Shared<S> {
             .filter(|one| matches!(stands(one), Some("running" | "parked")))
             .map(|one| one.id.clone())
             .collect();
-        stand.extend(self.lock().turns.waiting().map(str::to_owned));
-        stand.extend(self.lives_on(seated.as_ref(), now));
-        let mut gone: Vec<every::Gone> = here()
-            .filter(|one| one.state == SessionState::Ended && !stand.contains(&one.id))
-            .map(|one| {
-                let parked = one
-                    .presence
-                    .get("state")
-                    .and_then(serde_json::Value::as_str)
-                    == Some("parked");
-                every::Gone {
-                    session: one.id.clone(),
-                    at: one.at.clone(),
-                    why: if parked {
-                        every::PARKED_UNWAKEABLE
-                    } else {
-                        every::ENDED
-                    },
-                }
-            })
-            .collect();
+        let has_seats = seated.is_some();
+        let waits: Vec<String> = (self.lock().turns.waiting().map(str::to_owned)).collect();
+        stand.extend((waits.into_iter()).filter(|one| self.comes_back(one, has_seats, now)));
+        let left = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
+            self.left_for((one, refused), &carries, sessions, &stands)
+        };
+        let ran = self.ran_in(sessions, &over, has_seats);
+        let leaving = |one: &every::Gone| left(one, None);
+        stand.extend(self.lives_on(seated.as_ref(), &ran, &leaving, now));
+        let mut gone = Self::gone_here(here(), &stand);
         // A room's node lets a seat's presence go as its hold ends, so
         // what its holder kept of the end names the session there.
         // Where two holds that are over ran one session, the later
         // says when it last ran.
-        for (session, at) in self.ran_in(sessions, &over, seated.is_some()) {
+        for (session, at) in ran {
             if !stand.contains(&session) && !gone.iter().any(|one| one.session == session) {
                 gone.push(every::Gone {
                     session,
@@ -8627,16 +8704,14 @@ impl<S: Store> Shared<S> {
         // through with its pi yet to say it runs, stands.
         {
             let inner = self.lock();
-            let (coming, ended): (Vec<_>, Vec<_>) =
-                (gone.into_iter()).partition(|one| inner.turns.holds(&one.session));
+            let (coming, ended): (Vec<_>, Vec<_>) = (gone.into_iter()).partition(|one| {
+                inner.turns.holds(&one.session) && self.comes_back(&one.session, has_seats, now)
+            });
             stand.extend(coming.into_iter().map(|one| one.session));
             gone = ended;
         }
         // One another machine says anything of went on.
         let away = every::away(sessions, &self.machine, now);
-        let left = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
-            self.left_for((one, refused), &carries, sessions, &stands)
-        };
         match self.ends.look(&stand, &gone, &away, &left, now) {
             Ok(true) => self.said.ended_moved(),
             Ok(false) => {}

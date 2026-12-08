@@ -297,7 +297,13 @@ pub(super) fn named<S: Store>(
         Asked::AgainOwn(naming) => {
             let said = |held: &str| reads::nodes_word(shared, held);
             let apart = shared.starts_apart;
-            naming.name(&shared.held, client, &shared.processes, apart, &said)
+            let named = naming.name(&shared.held, client, &shared.processes, apart, &said);
+            // What that hold starts next is its program's own word
+            // from here on, so it seats no session.
+            if let Ok(Said::Named { held }) = &named {
+                shared.named_own(held);
+            }
+            named
         }
         Asked::UnnameOwn {} => unnamed(shared, client),
         Asked::ParkOwn {} => park(shared, client),

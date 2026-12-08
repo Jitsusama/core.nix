@@ -48,13 +48,21 @@
 //! it takes each session it finds in a hold as that hold's seat
 //! where its id says it began no earlier than the hold did.
 //!
+//! A hold's command is its program's own word once that program
+//! named it: on such a machine a held program asks the node to name
+//! the command its hold starts next (`AgainOwn`), any session's, and
+//! the holder keeps it as the hold's command from its next start. So
+//! the node marks a hold as it names a command for it
+//! ([`Seats::name`]), and no command of a marked hold seats a session:
+//! what was seated there before stays, and nothing is moved there.
+//!
 //! What this does not close: a session of another machine that a
 //! held program says within [`FRESH_WITHIN`] of its beginning, and a
 //! start asked of this node that names a session and runs another
 //! program than the one that session is. Each wants a start or a
 //! session minutes old, where a presence alone did before.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::{fs, io};
@@ -104,6 +112,16 @@ struct Seat {
     hosted: bool,
 }
 
+/// A hold whose program named the command it starts next, as the
+/// file keeps it.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Named {
+    named: String,
+    /// When the node last knew of that hold, as a seat's `seen`.
+    seen: jiff::Timestamp,
+}
+
 /// A session found here at a look, by its presence.
 #[derive(Debug, Clone, Copy)]
 pub struct Found<'a> {
@@ -113,6 +131,9 @@ pub struct Found<'a> {
     pub hold: &'a str,
     /// Whether it says it is a conversation a host runs.
     pub hosted: bool,
+    /// Whether the record of every end keeps it as having left for
+    /// another machine: the first look of all takes no such one.
+    pub left: bool,
 }
 
 /// A hold living here, as its holder keeps it.
@@ -129,6 +150,13 @@ pub struct Hold<'a> {
 #[derive(Debug)]
 struct Kept {
     seats: BTreeMap<String, Seat>,
+    /// The holds whose program named the command they start next,
+    /// each with when the node last knew of it, living or kept as
+    /// ended, to within [`SEEN_EVERY`]. A marked hold the holder's
+    /// list leaves out for a while is marked still.
+    named: BTreeMap<String, jiff::Timestamp>,
+    /// The holds that lived here at the last look.
+    live: BTreeSet<String>,
     /// Whether no node here kept seats before this one looked.
     first: bool,
     unwritten: bool,
@@ -179,6 +207,8 @@ impl Seats {
     pub fn keeping_in(file: Option<PathBuf>, first: bool) -> Self {
         let kept = Kept {
             seats: BTreeMap::new(),
+            named: BTreeMap::new(),
+            live: BTreeSet::new(),
             first,
             unwritten: false,
         };
@@ -211,13 +241,19 @@ impl Seats {
                 ))),
             };
         };
-        let seats = bytes
-            .split(|byte| *byte == b'\n')
+        let lines = || bytes.split(|byte| *byte == b'\n');
+        let seats = lines()
             .filter_map(|line| serde_json::from_slice::<Seat>(line).ok())
             .map(|seat| (seat.session.clone(), seat))
             .collect();
+        let named = lines()
+            .filter_map(|line| serde_json::from_slice::<Named>(line).ok())
+            .map(|one| (one.named, one.seen))
+            .collect();
         let kept = Kept {
             seats,
+            named,
+            live: BTreeSet::new(),
             first: false,
             unwritten: false,
         };
@@ -231,12 +267,42 @@ impl Seats {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Marks `hold`, at `now`, as one whose program named the
+    /// command it starts next: from here on no command of it seats a
+    /// session. The mark is let go as a seat is, [`KEPT_FOR`] after
+    /// the node last knew of that hold.
+    ///
+    /// # Errors
+    ///
+    /// Where the file can't be written, naming it: the mark is kept
+    /// for this node's life all the same, and written at the next
+    /// look.
+    pub fn name(&self, hold: &str, now: jiff::Timestamp) -> io::Result<()> {
+        {
+            let mut kept = self.lock();
+            if !kept.named.contains_key(hold) {
+                kept.named.insert(hold.to_owned(), now);
+                kept.unwritten = true;
+            }
+        }
+        self.write()
+    }
+
+    /// Whether the seat of `session` is a hold that lived here at
+    /// the last look.
+    #[must_use]
+    pub fn seat_lives(&self, session: &str) -> bool {
+        let kept = self.lock();
+        (kept.seats.get(session)).is_some_and(|seat| kept.live.contains(&seat.hold))
+    }
+
     /// Takes in one look, at `now`: each of `found`, a session with the
     /// hold its presence here is in by the node's own word, is given
     /// that hold as its seat where it has none and is seen as it
     /// begins, or where the hold's command names it, whatever seat it
-    /// had; `live` are the holds living here, and `over` those kept
-    /// as ended. One in its seat is kept as a host's conversation or
+    /// had, unless that hold's program named its command
+    /// ([`Self::name`]); `live` are the holds living here, and `over`
+    /// those kept as ended. One in its seat is kept as a host's conversation or
     /// not as it says now. A seat whose hold is neither living nor
     /// kept is let go [`KEPT_FOR`] after the node last knew of it.
     ///
@@ -261,6 +327,7 @@ impl Seats {
                 let Some(hold) = live.iter().find(|hold| hold.id == one.hold) else {
                     continue;
                 };
+                let trusted = !kept.named.contains_key(hold.id);
                 let seat = kept.seats.get_mut(one.session);
                 let unseated = seat.is_none();
                 if let Some(seat) = seat.filter(|seat| seat.hold == hold.id) {
@@ -268,9 +335,9 @@ impl Seats {
                     seat.hosted = one.hosted;
                     continue;
                 }
-                let begins = unseated
-                    && (fresh(one.session, now) || (first && began_in(one.session, hold.since)));
-                if begins || names(hold.command, one.session) {
+                let found_first = first && !one.left && began_in(one.session, hold.since);
+                let begins = unseated && (fresh(one.session, now) || found_first);
+                if begins || (trusted && names(hold.command, one.session)) {
                     let seat = Seat {
                         session: one.session.to_owned(),
                         hold: hold.id.to_owned(),
@@ -283,18 +350,24 @@ impl Seats {
                 }
             }
             let known = |hold: &str| live.iter().any(|one| one.id == hold) || over.contains(&hold);
-            kept.seats.retain(|_, seat| {
-                if known(&seat.hold) {
-                    if now.duration_since(seat.seen) > SEEN_EVERY {
-                        seat.seen = now;
+            kept.live = live.iter().map(|one| one.id.to_owned()).collect();
+            // Whether what was last known of `hold` at `seen` is kept:
+            // while it is known, and for a while after.
+            let mut keeps = |hold: &str, seen: &mut jiff::Timestamp| {
+                if known(hold) {
+                    if now.duration_since(*seen) > SEEN_EVERY {
+                        *seen = now;
                         moved = true;
                     }
                     return true;
                 }
-                let keep = now.duration_since(seat.seen) <= KEPT_FOR;
+                let keep = now.duration_since(*seen) <= KEPT_FOR;
                 moved |= !keep;
                 keep
-            });
+            };
+            kept.named.retain(|hold, seen| keeps(hold, seen));
+            kept.seats
+                .retain(|_, seat| keeps(&seat.hold, &mut seat.seen));
             kept.unwritten |= moved;
         }
         self.write()
@@ -328,6 +401,14 @@ impl Seats {
             let mut said = String::new();
             for seat in kept.seats.values() {
                 said.push_str(&serde_json::to_string(seat).map_err(io::Error::other)?);
+                said.push('\n');
+            }
+            for (hold, seen) in &kept.named {
+                let named = Named {
+                    named: hold.clone(),
+                    seen: *seen,
+                };
+                said.push_str(&serde_json::to_string(&named).map_err(io::Error::other)?);
                 said.push('\n');
             }
             said
