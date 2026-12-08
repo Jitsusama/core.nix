@@ -590,16 +590,11 @@ fn only_a_nix_that_said_nothing_ends_the_ask_on_asking_again() {
 }
 
 // A reason that is the change's is said as the head is turned from the
-// merge; one that is the machine's or the ask's isn't, and ends no ask;
-// and an ask to make again is said as that, whichever it was made as.
+// merge; one that asks nothing of the writer isn't, and ends no ask.
 #[test]
 fn a_reason_that_asks_nothing_of_the_writer_is_not_said() {
     let owed = Uncarried::owed("a manifest moved".to_owned());
-    let quiet = Uncarried::quietly("a full run goes on".to_owned());
-    let again = Uncarried {
-        again: true,
-        ..Uncarried::quietly("nix was stopped: ask again".to_owned())
-    };
+    let quiet = Uncarried::quietly("this machine builds none of its own".to_owned());
     assert_eq!(
         owed.said().as_deref(),
         Some("what main moved isn't weighed at the merge, as a manifest moved"),
@@ -609,11 +604,6 @@ fn a_reason_that_asks_nothing_of_the_writer_is_not_said() {
         (quiet.said(), quiet.ends_the_ask()),
         (None, false),
         "a reason that is the machine's was said, or ended the ask"
-    );
-    assert_eq!(
-        again.said().as_deref(),
-        Some("nix was stopped: ask again"),
-        "an ask to make again wasn't said as that"
     );
 }
 

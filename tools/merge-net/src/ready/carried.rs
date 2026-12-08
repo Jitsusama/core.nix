@@ -60,7 +60,8 @@ pub struct Uncarried {
 
 impl Uncarried {
     /// A head that takes main in, for `why`, which its writer is told:
-    /// a check or a VM test the merge would otherwise land unrun.
+    /// a check or a VM test the merge would otherwise land unrun, or
+    /// something git, nix or a run didn't say.
     pub fn owed(why: String) -> Self {
         Self {
             why,
@@ -70,14 +71,11 @@ impl Uncarried {
     }
 
     /// A head that takes main in, for a `why` that is this machine's
-    /// or this ask's and none of the change's, which isn't said:
-    /// `ready` goes on to take main in and run the head itself, and
-    /// where it leaves the tree to its writer instead, the lines that
-    /// say why it was left and which step is theirs are said as they
-    /// were (`stale.rs`), and `why` would add no step to them. Until
-    /// 8 December each was said first, a line that asked nothing of
-    /// whoever read it. The cases keep `why`, so each still says
-    /// which cause it met.
+    /// and asks nothing of the writer, which isn't said: it builds
+    /// none of its own checks, or kept no pass with its names. What
+    /// follows is said as it was (`stale.rs`), and `why` would add no
+    /// step to it. Until 8 December each was said first. Nothing
+    /// keeps `why` past the ask: only the cases read it.
     pub fn quietly(why: String) -> Self {
         Self {
             quiet: true,

@@ -50,14 +50,12 @@
 //!   nix isn't handed as part of a flake's address.
 //!
 //! The writer is told which as the head is turned from the merge,
-//! but for three that are the machine's or the ask's and ask nothing
-//! of them: it builds none of its own checks, a full run speaks, the
-//! machine kept no run that passed with its names. Those aren't said
-//! (`Uncarried::quietly`): `ready` takes main in and runs the head,
-//! or says why it left the tree. A VM test, a manifest or lock and a
-//! path taken away are said with what taking main in gives. Of the
-//! 346 answers one room kept to 8 December, one said such a line,
-//! for a VM test, and none any other cause.
+//! but for two that ask nothing of them: the machine builds none of
+//! its own checks, or kept no run that passed with its names. Those
+//! aren't said (`Uncarried::quietly`), and the first is met before
+//! any other, so on such a machine none is said. A full run is said
+//! still: the lines after don't always name it. Of the 346 answers one
+//! room kept to 8 December, one said a cause, for a VM test.
 //!
 //! Where a nix file is among those main moved that left the pass
 //! stale, each check the merge has that the pass lacked is built too
@@ -231,13 +229,12 @@ pub fn weighs(asked: &Asked) -> Result<(Vec<String>, usize), Uncarried> {
 fn cheaply(asked: &Asked) -> Result<Vec<String>, Uncarried> {
     if !asked.builds {
         return Err(Uncarried::quietly(
-            "this machine doesn't build its own checks, so each would be built here from \
-             nothing"
+            "this machine doesn't build its own checks: each would be built from nothing"
                 .to_owned(),
         ));
     }
     if asked.full_run {
-        return Err(Uncarried::quietly(
+        return Err(Uncarried::owed(
             "a gate goes in this tree, or a run of changed-checks that merge-net started \
              at this head goes on, didn't pass or can't be asked after, and a full run \
              speaks for its head"
@@ -568,8 +565,7 @@ mod tests {
             (
                 "a manifest main moved",
                 weighed(&record, &manifest),
-                "main has moved b /Cargo.toml since the pass ... with main taken in, the \
-                 head's run names that check before the merge",
+                "main has moved b /Cargo.toml since the pass ... the head's run names that check",
                 false,
             ),
             (
@@ -584,8 +580,7 @@ mod tests {
                     gone: Some(&taken),
                     ..weighed(&record, &plain)
                 },
-                "the change took tools/a/run .sh away ... with main taken in, the head's \
-                 run names that check before the merge",
+                "the change took tools/a/run .sh away ... the head's run names that check",
                 false,
             ),
             (
@@ -601,9 +596,8 @@ mod tests {
                 false,
             ),
         ];
-        // A reason that is the change's is said as the head is turned
-        // from the merge; one that is the machine's or the ask's isn't.
-        // Each part of `why`, either side of its dots, is in what is said.
+        // A cause that asks nothing of the writer isn't said. Each part
+        // of `why`, either side of its dots, is in the cause.
         for (name, asked, why, quiet) in refused {
             let owes_vm = unless_owed(name, &asked);
             let added = &|_| panic!("what main added was asked after of a head refused anyway");
@@ -661,16 +655,26 @@ mod tests {
     fn a_full_run_at_the_head_takes_main_in() {
         let record = run(&OURS, "changed  one\n");
         let plain = files(&["tools/a/src/main.rs"]);
-        let refused = weighs(&Asked {
+        let full = Asked {
             full_run: true,
             owes_vm: &|| panic!("a VM test was asked after of a head refused anyway"),
             ..weighed(&record, &plain)
-        });
-        let why = "a full run speaks for its head";
+        };
+        let (refused, why) = (weighs(&full), "a full run speaks for its head");
         assert!(
-            matches!(&refused, Err(said) if !said.again && said.quiet && said.why.contains(why)),
+            matches!(&refused, Err(said) if !said.again
+                && said.said().is_some_and(|said| said.contains(why))),
             "a head whose own full run speaks was weighed at the merge, or not said so: \
              {refused:?}"
+        );
+        // The order is held: such a machine says none, whatever else is so.
+        let unbuilt = weighs(&Asked {
+            builds: false,
+            ..full
+        });
+        assert!(
+            matches!(&unbuilt, Err(said) if !said.again && said.said().is_none()),
+            "a machine that builds none of its own was told a cause: {unbuilt:?}"
         );
     }
 
