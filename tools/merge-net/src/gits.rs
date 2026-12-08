@@ -82,9 +82,16 @@ pub fn same_tree(
     (base, candidate): (&str, &str),
     (branched, head): (&str, &str),
 ) -> bool {
-    // Not yet told apart: whatever the id found is taken as the head's.
-    let _ = (repo, base, candidate, branched, head);
-    true
+    let from = format!("--merge-base={base}");
+    let lands = crate::git_at(
+        repo,
+        &["merge-tree", "--write-tree", &from, candidate, branched],
+    );
+    let holds = crate::git_at(
+        repo,
+        &["rev-parse", "--verify", &format!("{head}^{{tree}}")],
+    );
+    matches!((lands, holds), (Ok(lands), Ok(holds)) if !holds.is_empty() && lands == holds)
 }
 
 /// The id `git patch-id` gives, taken `kind`, of the diff from `base` to
