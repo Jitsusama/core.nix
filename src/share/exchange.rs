@@ -32613,6 +32613,86 @@ mod tests {
         }
     }
 
+    // The same README without the mark, taken a second time: the
+    // copy beside already holds its bytes, so no second copy is made
+    // and neither the quest's sessions nor the log are told of it
+    // again. Over a link a worker's file is taken only where it was
+    // asked for, and what a worker says it holds again is answered
+    // before any ask, so this road is walked here by the taking
+    // itself, called twice: it is what another road to it would meet.
+    // That the second reaches the copy beside is the telling's to
+    // show: told of whatever is put beside, this case fails.
+    #[test]
+    fn a_workers_readme_without_the_mark_taken_again_makes_no_second_copy() {
+        let marked = readme_marked("documents: home\n", "");
+        let (skiff, _kestrel, mut near, _far) = lent_marked(&marked);
+        let dropped = readme_marked("", "more\n");
+        let theirs = State {
+            hash: Some(content(dropped.as_bytes()).hash),
+            version: Version::default().changed_on("kestrel"),
+        };
+        near.findings();
+        let before = crate::lines::said().len();
+        let copies = || {
+            let record = skiff.places.quests.join(QUEST);
+            let names = fs::read_dir(record).expect("the record read");
+            let names = names.map(|entry| entry.expect("an entry").file_name());
+            let mut names: Vec<String> = names
+                .map(|name| name.to_string_lossy().into_owned())
+                .filter(|name| name != "README.md")
+                .collect();
+            names.sort();
+            names
+        };
+        near.take_file(QUEST, README, &theirs, Some(dropped.as_bytes()), None)
+            .expect("the worker's README is heard");
+        let first = copies();
+        assert_eq!(first.len(), 1, "one copy is beside: {first:?}");
+        assert_eq!(near.findings().len(), 1, "and the sessions are told of it");
+
+        near.take_file(QUEST, README, &theirs, Some(dropped.as_bytes()), None)
+            .expect("the worker's README is heard again");
+        assert_eq!(
+            (skiff.read("README.md"), copies()),
+            (Some(marked), first),
+            "this end's README stands and no second copy is beside"
+        );
+        assert!(near.findings().is_empty(), "the sessions are told no more");
+        let put = said_since(before, "beside this machine's copy of it");
+        assert_eq!(put.len(), 1, "and the log says the copy once: {put:?}");
+    }
+
+    // What would land is read as every build reads it, as written: a
+    // mark only a wider reading sees, behind a letter that can't be
+    // seen or a line end only some readers keep, is none to a
+    // machine on another build, which the README crosses to
+    // unweighed. A worker's README that says the mark only so isn't
+    // taken over one that says it plainly.
+    #[test]
+    fn a_workers_readme_whose_mark_only_a_wider_reading_sees_is_not_taken_over_a_plain_one() {
+        let marked = readme_marked("documents: home\n", "");
+        let more = readme_marked("documents: home\n", "more\n");
+        for hidden in [
+            format!("\u{200b}{more}"),
+            more.replacen("---\n", "---\u{2028}", 1),
+            more.replacen("documents", "docu\u{200b}ments", 1),
+            more.replacen("---\n", "---\u{2028}# ---\u{1c}---\u{1c}\n", 1),
+        ] {
+            let (skiff, kestrel, mut near, mut far) = lent_marked(&marked);
+            kestrel.write("README.md", &hidden);
+            talked_out(&mut near, &mut far);
+            assert_eq!(
+                skiff.read("README.md").as_deref(),
+                Some(marked.as_str()),
+                "the README that says the mark plainly stands: {hidden:?}"
+            );
+            assert!(
+                skiff.read(&theirs_beside("README.md", "kestrel")).is_some(),
+                "and the worker's is beside it: {hidden:?}"
+            );
+        }
+    }
+
     // The line is a quest's, not the link's: a second quest whose
     // mark the same worker drops is said too.
     #[test]
