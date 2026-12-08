@@ -4052,7 +4052,17 @@ Three seams shape a link:
   a mark kept long before, or from a build that read a day back,
   and on one home a day of each room's lines came so and seats woke
   to answer talk a day old. The log counts what was filed, once a
-  minute and as the link ends. Nothing an end that is no worker
+  minute and as the link ends. And each name those lines were
+  signed with is told of them at its own address, in a finding
+  this end's node writes at the keep or as the link ends: how many
+  were filed, when the oldest and the newest were sent, and the
+  newest by its id where the mesh could have written it. A name is
+  told only where a session the worker holds a presence for answers
+  to it then and none living elsewhere does, and once while the
+  link stands, told or not; a link heeds 64 names so, each one an
+  address could be, and what it files past either is counted in
+  the log alone, as is what a link dropped where it stood had yet
+  to tell. Nothing an end that is no worker
   sends is judged so, since it passes on other machines' lines as
   old as their own links brought them, nor is an id that says no
   time: one not of the mesh's whole shape, or stamped in fewer
