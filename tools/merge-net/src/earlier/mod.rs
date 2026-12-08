@@ -98,8 +98,21 @@ pub fn judged_among(
     };
     let id_of = |base: &str, candidate: &str| patch_id(repo, base, candidate);
     // What main moved in a crate the change's crates are in, read or are
-    // read by, no run of an earlier base speaks for.
-    let crates = Crates::at(repo, commit);
+    // read by, no run of an earlier base speaks for. Where git can't
+    // say which crates the head has, whatever main moved is taken to
+    // reach it: a search that failed, taken for a tree with no crates
+    // as it was until 8 December, let a pass stand that main's moves
+    // in the change's own crate had left stale. No head is refused
+    // for it, since a git that works but warns would be refused at
+    // every ask; and it is asked only once a pass may need it.
+    let crates = LazyCell::new(|| {
+        Crates::read(repo, commit).inspect_err(|why| {
+            eprintln!(
+                "merge-net: {why}; so whatever origin's main has moved since an earlier \
+                 pass is taken to reach the change"
+            );
+        })
+    });
     let branch = ready::Side {
         changed: &files,
         gone: &renamed,
@@ -131,7 +144,10 @@ pub fn judged_among(
         let mut shared = ready::shared(&branch, &main_side);
         let (at_base, checked) = (|f: &str| at(&base, f), |f: &str| at(candidate, f));
         shared.retain(|file| !ready::stands_apart(file, &rebased, &main_side, &at_base, &checked));
-        let beside = crates.beside(&files, &since);
+        let beside = match &*crates {
+            Ok(crates) => crates.beside(&files, &since),
+            Err(_) => since.clone(),
+        };
         shared.retain(|file| !beside.contains(file));
         shared.extend(beside);
         Some(judged_too(shared, &files, &since))
@@ -210,6 +226,54 @@ mod tests {
             .flat_map(|name| ["  ./", name, ".nix\n"])
             .collect();
         format!("[\n{body}]\n")
+    }
+
+    // A search for the head's crates that fails is no tree without
+    // crates: what main moved is then taken to reach the head.
+    #[test]
+    fn a_head_whose_crates_git_cant_read_is_reached_by_whatever_main_moved() {
+        let repo = crate::tests::scratch("judged-unread");
+        fs::create_dir(repo.join("a")).unwrap();
+        fs::write(repo.join("a/Cargo.toml"), "[package]\nname = \"a\"\n").unwrap();
+        fs::write(repo.join("a/x.rs"), "x\n").unwrap();
+        fs::write(repo.join("beside"), "beside\n").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "a"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        fs::write(repo.join("a/x.rs"), "the change's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "gated"]);
+        let gated = git_in(&repo, &["rev-parse", "HEAD"]);
+        // Main moves a file no crate holds.
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("beside"), "main's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "main's"]);
+        let main = git_in(&repo, &["rev-parse", "HEAD"]);
+        fs::write(repo.join("a/x.rs"), "the change's\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "gated"]);
+        let head = git_in(&repo, &["rev-parse", "HEAD"]);
+        let record = |_: &str| "{\"run\":[\"changed-checks\"]}\n".to_owned();
+        let recent = vec![gated.clone()];
+        let before = || {
+            judged_among(&repo, &head, &main, &|_| true, &recent, &record)
+                .map(|judged| judged.before)
+        };
+        let read = before();
+        // The manifest's object goes, as from a clone that lacks it.
+        let manifest = git_in(&repo, &["rev-parse", &format!("{head}:a/Cargo.toml")]);
+        let (folder, file) = manifest.split_at(2);
+        fs::remove_file(repo.join(".git/objects").join(folder).join(file)).unwrap();
+        let unread = before();
+        fs::remove_dir_all(&repo).unwrap();
+        assert_eq!(
+            (read, unread),
+            (
+                Ok(ready::Before::Clean(gated.clone())),
+                Ok(ready::Before::Shares(gated, vec!["beside".to_owned()]))
+            ),
+            "a head main moved nothing of, in no crate of its own, doesn't merge as it \
+             stands; or one whose crates git couldn't read was refused, or judged as \
+             though it had none"
+        );
     }
 
     // The whole judging, in a repository: until 8 December the id
