@@ -1,8 +1,10 @@
 //! What the kinds a watch is sent are made of, read once for all of
-//! them until the node tells of a change: the teams, which their own
-//! records and the model of the cells and the networks are made of,
-//! and the sessions that model is made of, with how each stands,
-//! which the cells and the networks share.
+//! them until the node tells of a change to it: the teams, which
+//! their own records and the model of the cells and the networks are
+//! made of, and the sessions that model is made of, with how each
+//! stands, which the cells and the networks share. A message kept or
+//! a weaving moved changes none of it, so what is shared stands
+//! through both.
 
 use super::*;
 

@@ -6257,8 +6257,8 @@ struct MadeFrom {
     teams: Arc<BTreeMap<String, serde_json::Value>>,
 }
 
-/// What the kinds a watch is sent share while the node tells of
-/// nothing more: what they are made of, read by whichever is built
+/// What the kinds a watch is sent share while the node tells of no
+/// change to it: what they are made of, read by whichever is built
 /// first and handed to the rest. One session's word wakes the
 /// watches of the teams, the cells and the networks together, and
 /// each read it all for itself: on 8 December 2026 a busy node made
@@ -6267,15 +6267,36 @@ struct MadeFrom {
 /// is told of nothing, so it shares none of this and reads what the
 /// node holds as it asks.
 struct Telling {
-    /// What every watch had been told when it was begun, how many
-    /// carries had been noted, and what the builders', the senses'
-    /// and the quests' watches had been told: a node counts a change
-    /// after it holds it, so what is read after these holds at least
-    /// what they counted.
-    told: [u64; 16],
+    /// The counts of what is shared, as they stood when it was
+    /// begun: what the sessions' watches had been told, how many
+    /// carries had been noted and how many readings had changed a
+    /// cell arrived with, and what the quests' watch had been told.
+    /// A node counts a change after it holds it, so what is read
+    /// after these holds at least what they counted. The sessions'
+    /// counts every session that changed, came or went (each given
+    /// an event by [`State::set_sessions`] or [`State::set_moved`]);
+    /// the two of the arrivals count every change to the cell a
+    /// carried session goes by
+    /// ([`arrival::Arrivals::named`]); the quests' counts every
+    /// quest the teams are named by. No other count is of anything
+    /// here: a message kept, a weaving moved, a machine, a receptor
+    /// or a builder heard and a minute passed change none of it, so
+    /// a kind one of those wakes is built of the same.
+    told: [u64; 4],
     /// The sessions parked on this machine as its markers said then,
     /// which no count says: a marker laid or lifted begins another.
     parked: HashSet<String>,
+    /// Whether something read for it said a time that can't be
+    /// read. Such a session is heard as its record is made
+    /// ([`millis_at`]), which no count says either, so what was made
+    /// of it is shared only while `woke` stands.
+    timeless: std::sync::atomic::AtomicBool,
+    /// Every count the node wakes a watch by, as they stood when it
+    /// was begun. One that met a time that can't be read stands only
+    /// while these do: the kinds one word wakes still share it, and
+    /// no build a later word wakes does, so such a session is heard
+    /// anew at each wake, as it always was.
+    woke: [u64; 14],
     /// The teams' records, once a kind asked for them.
     teams: std::sync::OnceLock<Arc<BTreeMap<String, serde_json::Value>>>,
     /// The sessions the model of the cells and the networks is made
@@ -6283,8 +6304,18 @@ struct Telling {
     model: std::sync::OnceLock<Arc<MadeFrom>>,
 }
 
+impl Telling {
+    /// Notes that something read for it said a time that can't be
+    /// read, where `timeless` says so.
+    fn unread(&self, timeless: bool) {
+        if timeless {
+            (self.timeless).store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+    }
+}
+
 /// The last telling's shares, kept until the node tells of a change
-/// or a park marker moves.
+/// to them or a park marker moves.
 #[derive(Default)]
 struct Tellings(Mutex<Option<Arc<Telling>>>);
 
@@ -6375,9 +6406,14 @@ fn json_of(value: &impl serde::Serialize) -> serde_json::Value {
 /// An RFC 3339 time in milliseconds since the epoch, or now where it
 /// doesn't read as one.
 fn millis_at(time: &str) -> i64 {
-    time.parse::<jiff::Timestamp>()
-        .unwrap_or_else(|_| jiff::Timestamp::now())
-        .as_millisecond()
+    millis_read(time).unwrap_or_else(|| jiff::Timestamp::now().as_millisecond())
+}
+
+/// An RFC 3339 time in milliseconds since the epoch, or none where
+/// it doesn't read as one.
+fn millis_read(time: &str) -> Option<i64> {
+    let read = time.parse::<jiff::Timestamp>().ok()?;
+    Some(read.as_millisecond())
 }
 
 #[derive(Default)]
@@ -10362,32 +10398,43 @@ impl<S: Store> Shared<S> {
     /// The swarm's teams as the daemon interface holds them, titled and
     /// named by the quests it serves, where it serves them.
     fn team_records(&self) -> BTreeMap<String, serde_json::Value> {
-        self.teams_of(&worker::stands::parked_here(&self.parked, &self.held))
+        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        self.teams_of(&parked).0
     }
 
     /// The teams' records as `telling` shares them: made of what the
     /// node holds now where no kind asked for them since it began,
     /// and the ones made then for every kind after.
     fn teams_told(&self, telling: &Telling) -> Arc<BTreeMap<String, serde_json::Value>> {
-        let made = || Arc::new(self.teams_of(&telling.parked));
+        let made = || {
+            let (teams, timeless) = self.teams_of(&telling.parked);
+            telling.unread(timeless);
+            Arc::new(teams)
+        };
         Arc::clone(telling.teams.get_or_init(made))
     }
 
     /// What the kinds built now share ([`Telling`]): the last, while
-    /// the node has told of nothing since it began and the sessions
-    /// parked here are the ones they were, and else one begun now,
-    /// with nothing read for it yet. The counts are read before any
-    /// of what they count is.
+    /// the node has told of no change to it since it began and the
+    /// sessions parked here are the ones they were, and else one
+    /// begun now, with nothing read for it yet. One that read a time
+    /// that can't be read stands only while the node has woken no
+    /// watch since. The counts are read before any of what they
+    /// count is.
     fn telling(&self) -> Arc<Telling> {
-        let mut told = [0; 16];
-        let (said, more) = told.split_at_mut(12);
-        said.copy_from_slice(&self.said.so_far());
         let quests = self.served.told("quest");
-        more.copy_from_slice(&[
+        let told = [
+            *self.said.sessions.borrow(),
             self.arrivals.noted_so_far(),
+            self.arrivals.arrived_so_far(),
+            quests.map_or(0, |told| *told.borrow()),
+        ];
+        let mut woke = [0; 14];
+        let (said, more) = woke.split_at_mut(12);
+        said.copy_from_slice(&self.said.so_far());
+        more.copy_from_slice(&[
             *self.builders.told().borrow(),
             *self.sensing.told().borrow(),
-            quests.map_or(0, |told| *told.borrow()),
         ]);
         let parked = worker::stands::parked_here(&self.parked, &self.held);
         let mut last = self
@@ -10395,13 +10442,20 @@ impl<S: Store> Shared<S> {
             .0
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let stands = |kept: &&Arc<Telling>| kept.told == told && kept.parked == parked;
+        let timed = std::sync::atomic::Ordering::Relaxed;
+        let stands = |kept: &&Arc<Telling>| {
+            kept.told == told
+                && kept.parked == parked
+                && (kept.woke == woke || !kept.timeless.load(timed))
+        };
         if let Some(kept) = last.as_ref().filter(stands) {
             return Arc::clone(kept);
         }
         let telling = Arc::new(Telling {
             told,
             parked,
+            woke,
+            timeless: std::sync::atomic::AtomicBool::new(false),
             teams: std::sync::OnceLock::new(),
             model: std::sync::OnceLock::new(),
         });
@@ -10410,8 +10464,9 @@ impl<S: Store> Shared<S> {
     }
 
     /// The teams' records, the sessions in `parked` parked on this
-    /// machine.
-    fn teams_of(&self, parked: &HashSet<String>) -> BTreeMap<String, serde_json::Value> {
+    /// machine, and whether a time read for them couldn't be read,
+    /// and so was said as now.
+    fn teams_of(&self, parked: &HashSet<String>) -> (BTreeMap<String, serde_json::Value>, bool) {
         #[cfg(test)]
         TEAMS_MADE.set(TEAMS_MADE.get() + 1);
         let quests: BTreeMap<String, serde_json::Value> = self
@@ -10425,13 +10480,21 @@ impl<S: Store> Shared<S> {
             })
             .collect();
         let sessions = self.lock().state.sessions();
-        team::teams(&sessions, &quests, parked, millis_at)
+        let timeless = std::cell::Cell::new(false);
+        let heard = |time: &str| {
+            millis_read(time).unwrap_or_else(|| {
+                timeless.set(true);
+                millis_at(time)
+            })
+        };
+        let teams = team::teams(&sessions, &quests, parked, heard)
             .into_iter()
             .map(|(id, heard, fields)| {
                 let record = daemon::record(team::KIND, &id, heard, fields);
                 (daemon::key(team::KIND, &id), record)
             })
-            .collect()
+            .collect();
+        (teams, timeless.get())
     }
 
     /// Every builder this machine sends Nix builds to, as the daemon
@@ -10632,12 +10695,21 @@ impl<S: Store> Shared<S> {
             .last
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let stands = last.as_ref().filter(|last| last.of == of);
         let records = |made: &MadeOnce| {
             let records = if cells { &made.cells } else { &made.networks };
             records.clone()
         };
-        if let Some((last, records)) = stands.and_then(|last| Some((last, records(last)?))) {
+        let stands = last.as_mut().filter(|last| last.of == of);
+        if let Some(last) = stands
+            && let Some(records) = records(last)
+        {
+            // A telling's reading found the same is kept as the very
+            // one, so the next kind built of it compares none of it.
+            // A get's or a list's is its own, which no build brings
+            // again, so the one kept stays.
+            if telling.is_some() {
+                last.of.from = of.from;
+            }
             let now = jiff::Timestamp::now().as_millisecond();
             self.formed.saw(&last.holding, now);
             return records;
@@ -10708,9 +10780,20 @@ impl<S: Store> Shared<S> {
         );
         let mut sessions = self.lock().state.sessions();
         self.arrivals.named(&mut sessions);
+        let mut timeless = false;
+        let heard = |session: &Session| {
+            millis_read(&session.at).unwrap_or_else(|| {
+                timeless = true;
+                millis_at(&session.at)
+            })
+        };
+        let heard = sessions.iter().map(heard).collect();
+        if let Some(telling) = telling {
+            telling.unread(timeless);
+        }
         MadeFrom {
             standing: sessions.iter().map(standing).collect(),
-            heard: (sessions.iter().map(|session| millis_at(&session.at))).collect(),
+            heard,
             sessions,
             teams,
         }

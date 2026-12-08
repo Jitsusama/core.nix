@@ -110,6 +110,11 @@ pub(super) struct Arrivals {
     /// watch told until the cells are next read: what is kept of the
     /// ties is held to this beside what their watches were told.
     noted: AtomicU64,
+    /// How many readings changed the cell some session goes by:
+    /// with the carries noted, every change to what [`Self::named`]
+    /// names, so what is kept of the sessions as they go by here is
+    /// held to the two.
+    arrived: AtomicU64,
 }
 
 impl Arrivals {
@@ -170,6 +175,12 @@ impl Arrivals {
     /// How many carries were noted so far.
     pub(super) fn noted_so_far(&self) -> u64 {
         self.noted.load(Ordering::SeqCst)
+    }
+
+    /// How many readings changed the cell some session goes by, so
+    /// far.
+    pub(super) fn arrived_so_far(&self) -> u64 {
+        self.arrived.load(Ordering::SeqCst)
     }
 
     /// Reads, once, the cell each of `sessions` running on `machine`
@@ -276,7 +287,14 @@ impl Arrivals {
             one.stands = !taken.contains(id);
         }
         says_arrived(&kept, &arrived);
-        cells_of(&kept) != before
+        let moved = cells_of(&kept) != before;
+        if moved {
+            // Counted while the cells are still held, once they
+            // changed, so nothing kept at this count holds the cells
+            // as they were.
+            self.arrived.fetch_add(1, Ordering::SeqCst);
+        }
+        moved
     }
 
     /// How many carries started here are waited on.
