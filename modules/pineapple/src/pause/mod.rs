@@ -438,7 +438,7 @@ pub fn tend(
             // and a systemd that gives one show of the running units no
             // answer, by each part's wait at every look and its own hourly,
             // or at every look where so few run that a part would be that
-            // show, or systemd refuses each part.
+            // show, systemd refuses each part, or the record can't be written.
             let again = standing::hold(plan, state, paused, beside, (at, kept.as_deref()), runs);
             for unit in again.paused {
                 if !tended.froze.contains(&unit) {

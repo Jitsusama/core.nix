@@ -12,7 +12,8 @@ use super::super::{Unheld, couldnt, names, units};
 use super::{TIMERS_LISTED, WORK, WORK_LISTED, WORK_PARTED, WORK_SHOWN};
 
 /// Under this a stop's record keeps that one show of the running units
-/// got no answer: when it was last asked, and what it came to. A show
+/// got no answer: when a stop or a look that hadn't taken the record's
+/// word asked it, from which its hour runs, and what it came to. A show
 /// systemd refused is kept by none, as asking it again costs no wait.
 const PARTED: &str = "parted";
 

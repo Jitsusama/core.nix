@@ -369,11 +369,14 @@ fn where_each_part_is_refused_and_the_one_show_unanswered_a_taken_word_isnt_kept
              each look; the word the look took is left as it was kept, not written anew"
         );
     }
-    let (asked, _, told) = look(HOUR + 1);
     assert_eq!(
-        (asked, told, kept(&state)),
-        (3, vec![NONE_SHOWN.to_owned()], unanswered_at(HOUR + 1)),
-        "its hour up, the one show is asked first, and the record keeps that it was"
+        (look(HOUR + 1), kept(&state)),
+        (
+            (3, false, vec![NONE_SHOWN.to_owned()]),
+            unanswered_at(HOUR + 1)
+        ),
+        "its hour up, the one show is asked before the parts, and the record keeps \
+         that it was"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -490,7 +493,8 @@ fn where_the_record_keeps_it_and_one_part_would_hold_them_all_the_one_show_is_as
     assert_eq!(
         (look(&state, HOUR + 1, &mut here), kept(&state)),
         ((1, vec![NONE_SHOWN.to_owned()]), unanswered_at(HOUR + 1)),
-        "its hour up, the record keeps when the one show was last asked"
+        "its hour up, the look takes no word, and the record keeps this ask of the \
+         one show"
     );
     let _ = fs::remove_dir_all(&state);
 }
