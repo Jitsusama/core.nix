@@ -170,7 +170,7 @@ pub(super) fn a_room(dir: &Path, name: &str) -> (Shared<Memory>, PathBuf, PathBu
 
 /// The fence the stand-in holder was last started in, by the words it
 /// kept in `given`.
-fn fenced_by(given: &Path) -> Option<&'static str> {
+pub(super) fn fenced_by(given: &Path) -> Option<&'static str> {
     let words = fs::read_to_string(given).ok()?;
     ["FENCED=fence", "FENCED=strict"]
         .into_iter()
