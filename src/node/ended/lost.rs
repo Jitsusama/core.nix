@@ -158,9 +158,20 @@ impl Telling {
     /// noted all the same, so one that ran on and was lost within
     /// two days was told to nobody. Neither hold is noted then, which
     /// the log says, so each is told as any lane is if it ends with
-    /// no end asked.
+    /// no end asked. The log says too where the machine answered of
+    /// the hold asked by another name than the one it was asked as.
     pub fn end_answered(&self, (machine, held): (&str, &str), answered: (&str, &str)) {
         if answered.1 == held {
+            if !answered.0.eq_ignore_ascii_case(machine) {
+                said!(
+                    "{} answered the end of {} this node asked of it by the name {}: it is \
+                     kept as ended on {}",
+                    machine.escape_debug(),
+                    held.escape_debug(),
+                    answered.0.escape_debug(),
+                    machine.escape_debug()
+                );
+            }
             return self.relayed_end(machine, held);
         }
         said!(

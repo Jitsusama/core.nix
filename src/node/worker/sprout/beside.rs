@@ -544,7 +544,8 @@ pub(in crate::node::worker) struct EndStarted {
     held: String,
 }
 
-/// The lane a room beside this one ended, as that room answered.
+/// The lane a room beside this one ended: the room and the hold this
+/// node asked, and how that room said it ended.
 #[derive(Debug, Serialize)]
 pub(in crate::node::worker) struct Ended {
     machine: String,
@@ -583,7 +584,12 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// ([`Asker::Starter`]), and that room's node ends it only where its
 /// own book let the start go ahead as relayed from this machine. One
 /// refusal answers every hold that is no such start, so an asker
-/// learns nothing of another cell's.
+/// learns nothing of another cell's. What that room answers is its
+/// own word, so the cell is answered of the room and the hold this
+/// node asked, never in the names that room gave, and an answer of
+/// another hold is refused, since the lane asked may still run:
+/// until 8 December 2026 it went back as that lane ended, naming
+/// the other hold.
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -620,14 +626,21 @@ async fn end_started<S: Store>(
             held: ended,
             ending,
         }) => {
-            said!("{machine} ended {ended} for {address} in {below}, {ending:?}");
             // An end this node relayed is no loss to tell its cell of:
             // the one it asked, where its room answers of that hold.
             // Its word of another hold is noted of neither.
             shared.lost.end_answered((&room, held), (&machine, &ended));
+            if ended != held {
+                said!("{room} answered {address} in {below} of another hold than {held}, refused");
+                return Err(format!(
+                    "{room} answered the end of {held} as an end of another hold, so {held} \
+                     may still run there: this node's log names the hold it answered of"
+                ));
+            }
+            said!("{room} ended {held} for {address} in {below}, {ending:?}");
             Ok(Ended {
-                machine,
-                held: ended,
+                machine: room,
+                held: held.to_owned(),
                 ending,
             })
         }

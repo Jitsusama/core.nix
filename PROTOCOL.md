@@ -15872,9 +15872,14 @@ or the person. It asks that machine, through the link reaching it, to
 end the hold for that cell as the start's starter (`End`, frame
 18), and that machine's node ends it only where its own book let
 the start go ahead as relayed from this one. It answers
-`{"Ok": {"Ended": {"machine", "held", "ending"}}}` as that machine
-answered, `ending` being `gently` or `killed`, or `{"Err": "why"}`,
-one line. Every hold that is no such start is refused in the same
+`{"Ok": {"Ended": {"machine", "held", "ending"}}}`, the machine
+and the hold this node asked, by whatever name that machine
+answered, and `ending` as it said, `gently` or `killed`; or
+`{"Err": "why"}`, one line. Where that machine answers of another
+hold it is refused so, in this node's words, naming the hold asked
+alone, since that one may still run; the node's log names the
+hold answered, and a name the machine gave that isn't the one it
+was asked as. Every hold that is no such start is refused in the same
 words, naming the hold as asked, the asker's address and its hold,
 so an asker learns nothing of another cell's starts. Of an asker
 whose hold and session it could tell, the node's log says who
