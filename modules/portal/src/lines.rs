@@ -72,10 +72,23 @@ pub struct Line {
     /// The row's words: what the line is called and what it says, set
     /// in under its cell's name.
     pub says: String,
+    /// Where in `says` its words start, past what it's called.
+    pub words: usize,
     /// Whether it's a thing its cell did before the latest it says,
     /// or one he said to it before the last, which is a row only for
     /// a word typed.
     pub older: bool,
+}
+
+impl Line {
+    /// What the line is called and what it says, apart: a preview
+    /// says the words whole beside the name, where the row had room
+    /// for their start alone.
+    pub fn parts(&self) -> (&str, &str) {
+        let apart = self.says.split_at_checked(self.words);
+        let (called, words) = apart.unwrap_or(("", self.says.trim_start()));
+        (called.trim(), words)
+    }
 }
 
 /// A cell and what it says, in the order its prompt keeps them.
@@ -92,6 +105,7 @@ fn line(cell: &Cell, (field, called): (&str, &str), words: &str) -> Option<Line>
         key: format!("{} {field}", cell.address),
         cell: cell.clone(),
         says: format!("  {called}{gap}{words}"),
+        words: 2 + called.len() + gap.len(),
         older: false,
     })
 }
@@ -441,6 +455,27 @@ mod tests {
         assert_eq!(both[2..4], over, "what it asks, then did");
         let last = "  did weighing in The gate's hinges  core.nix";
         assert_eq!(both[8..11], [last, gate[4], gate[5]], "then what he said");
+    }
+
+    #[test]
+    fn a_line_s_name_and_its_words_come_apart_for_a_preview_to_say_them_whole() {
+        let all = among(&three(), &did_lately(), &Wants::new(), &told());
+        let parts: Vec<(&str, &str)> = all[0].1.iter().map(Line::parts).collect();
+        let now = ("now", "Reading the room's log");
+        assert_eq!(parts[0], now, "a line its prompt keeps");
+        // A name longer than the rest stands a square from its words,
+        // and comes apart from them where they start all the same.
+        let long = ("did weighing in", "The gate's hinges  core.nix");
+        assert!(parts.contains(&long), "a long name: {parts:?}");
+        let said = ("you said", "Read the room's log first");
+        assert_eq!(parts.last(), Some(&said), "what he said to it");
+        // One that doesn't say where its words start is all words.
+        let lost = Line {
+            words: 99,
+            ..all[0].1[0].clone()
+        };
+        let whole = ("", "now       Reading the room's log");
+        assert_eq!(lost.parts(), whole, "no start said");
     }
 
     #[test]

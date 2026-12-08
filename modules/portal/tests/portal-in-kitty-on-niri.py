@@ -150,6 +150,11 @@ SEARCH = "what every cell says, asks and did"
 LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
 OLDER = "feat(rooms)"
 LISTED = "35 of 36"
+# How the title counts the cell he said the long thing to and that row of
+# it, once its last word is typed; and a word of it past where the row is
+# cut, which only the row's preview has room for.
+PAIR = " 2 of 36"
+WHOLE = "anything,"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
 HEARD = "you said  Cut the keys again"
@@ -638,12 +643,21 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
         "an older thing a cell did wasn't held back, and counted, until a word is typed",
     )
     shot(pictures, "17a-minus-j-j-return")
+    press(f"/{SPOKEN}")
+    held(
+        lambda: shows(PAIR) and not shows(WHOLE),
+        "a word past where a row is cut hadn't kept that row and its cell, the row still cut",
+    )
+    press("-k", "Escape")
+    press("j")
+    held(lambda: shows(WHOLE), "a row cut at the list's width wasn't said whole beside it")
+    shot(pictures, "17b-slash-escape-j")
     press(f"/{AGAIN}")
     held(
         lambda: shows(SAYS_IT) and shows(HEARD) and shows(FIVE) and not shows(LATELY),
         "a word typed hadn't kept the two cells that say it or were told it, each with those rows",
     )
-    shot(pictures, "17b-slash-a-word")
+    shot(pictures, "17c-slash-a-word")
     press("-k", "Escape")
 
 
