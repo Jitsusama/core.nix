@@ -10608,26 +10608,33 @@ impl<S: Store> Shared<S> {
         passed: &[Miss],
     ) -> (placements::Record, jiff::Timestamp) {
         let (record, now) = self.weigh(work, counts, (fence, screen, admits), passed);
-        if let Some(log) = &self.placements {
-            let day = now.to_zoned(jiff::tz::TimeZone::system()).date();
-            // An ask of where is kept once a minute, since every look
-            // at where work would go is one, and so is an ask to start
-            // that was placed nowhere, which its asker makes again each
-            // minute while the machine it needs is gone; work placed to
-            // run or to start is kept each time.
-            let nowhere = !matches!(record.decision.placement, Placement::Placed { .. });
-            let kept = if counts == Counts::Never || nowhere {
-                log.keep(&record, day)
-            } else {
-                log.keep_each(&record, day)
-            };
-            if let Err(error) = kept {
-                // A placement unkept costs the monitor one line, never
-                // the work its place.
-                said!("a placement wasn't kept: {error}");
-            }
-        }
+        self.kept_in_log(&record, counts, now);
         (record, now)
+    }
+
+    /// Keeps `record`, weighed at `now` as `counts` says, in the
+    /// placements' log, where this node keeps one.
+    fn kept_in_log(&self, record: &placements::Record, counts: Counts, now: jiff::Timestamp) {
+        let Some(log) = &self.placements else {
+            return;
+        };
+        let day = now.to_zoned(jiff::tz::TimeZone::system()).date();
+        // An ask of where is kept once a minute, since every look
+        // at where work would go is one, and so is an ask to start
+        // that was placed nowhere, which its asker makes again each
+        // minute while the machine it needs is gone; work placed to
+        // run or to start is kept each time.
+        let nowhere = !matches!(record.decision.placement, Placement::Placed { .. });
+        let kept = if counts == Counts::Never || nowhere {
+            log.keep(record, day)
+        } else {
+            log.keep_each(record, day)
+        };
+        if let Err(error) = kept {
+            // A placement unkept costs the monitor one line, never
+            // the work its place.
+            said!("a placement wasn't kept: {error}");
+        }
     }
 
     /// Where a run of `work` is placed, as [`Shared::decided`] places it,
@@ -18805,26 +18812,34 @@ impl<S: Store> Shared<S> {
     /// that weighs it, so one place takes one of the starts beside
     /// and the rest wait on. Counted only once the wait was over,
     /// every start beside left for the one place, and all but one
-    /// went on to a make with the room's time still running.
+    /// went on to a make with the room's time still running. That
+    /// weighing is kept in the placements' log only where it places:
+    /// one that ends no wait is no start refused, since the start
+    /// waits on. And who asks is kept as last read for the next
+    /// look, so a place its asker may not have is found once, not as
+    /// each move comes.
     async fn taken_elsewhere(
         &self,
         work: &Work,
         (fence, screen, admits): (Option<crate::declared::Kind>, Screen, &Admits),
         mut moved: watch::Receiver<u64>,
     ) -> (String, (placement::Decision, jiff::Timestamp)) {
+        let mut admits = admits.clone();
         loop {
             if moved.changed().await.is_err() {
                 // The node answers no longer: nothing moves.
                 return std::future::pending().await;
             }
-            let (record, _) = self.weigh(work, Counts::Never, (fence, screen, admits), &[]);
+            let (record, _) = self.weigh(work, Counts::Never, (fence, screen, &admits), &[]);
             if !matches!(record.decision.placement, Placement::Placed { .. }) {
                 continue;
             }
-            let admits = self.admits().await;
-            let taken = self.decided(work, Counts::Always, fence, screen, &admits);
-            if let Placement::Placed { machine: on, .. } = &taken.0.placement {
-                break (on.clone(), taken);
+            admits = self.admits().await;
+            let (record, weighed) = self.weigh(work, Counts::Always, (fence, screen, &admits), &[]);
+            if let Placement::Placed { machine, .. } = &record.decision.placement {
+                let on = machine.clone();
+                self.kept_in_log(&record, Counts::Always, weighed);
+                break (on, (record.decision, weighed));
             }
         }
     }
