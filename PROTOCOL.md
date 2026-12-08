@@ -16034,32 +16034,37 @@ a tie between two cells elsewhere is seldom there. A tie of what was
 found, one with a receptor at an end under `receptor:`, is left out,
 listed, got or watched: it is the node's count of the finds that
 moved a cell's record, when and how often, and a need walks ties
-between cells without it. What is kept back is that count, and not
-who senses what or what a cell was fed. A cell's presence says the
-units it wants, each naming its source, and a session's record is
-handed here with all of its presence the node holds, which is the
-whole of it for a session the room works with or runs. And where a
-node speaks a
-receptor's item to a cell ([Feeding](#feeding)), that message is
+between cells without it. What is kept back is that count alone, and
+the cut hides nothing more. A cell's presence says the units it
+wants, each naming its source, in its `wanting` list, where what it
+has asked its person to release stands too; a session's record is
+handed here with what the node holds of its presence, and a room's
+node holds that list for each session it runs and for each a link
+sends it as more than a stub. What a find told a cell is in the
+cell's tray, which its own lane alone reads. And where a node speaks
+a receptor's item to a cell ([Feeding](#feeding)), that message is
 among the latest messages this socket hands such a hold, and its tie
-of talk, the receptor named `<SOURCE>@<MACHINE>`, is handed as any
-talk is. A sender that names itself `receptor:`, in any case, has its
-ties of talk left out too.
+of talk, the receptor's end `<SOURCE>@<MACHINE>` in capitals, is
+handed as any talk is. The cut reads a tie's ends as the node names
+them, so a tie of talk with an end that opens `receptor:`, in any
+case, is left out with those of what was found.
 
 So a need a session routes there walks ties whole for its first hop
 and short past it, and finds a hub for a subject, though not always
 the one home names: a node picks a subject's hubs, and orders each
-one's fits, by the talk it holds, which is what it heard itself and
-what a cell carried there brought. A cell whose talk a room isn't
-carried counts there as never heard, which puts it first. Each
+one's fits, by the talk it holds of a cell, which is what it heard
+itself or, of a cell carried there and not heard there since, what
+that cell brought ([Carrying a Quest](#carrying-a-quest)). A cell
+whose talk a room isn't carried counts there as never heard, which
+puts it first. Each
 room may so name another hub for a subject, and names first the
 cells it hears least of rather than those that talk least. A node
 from before this refuses the three kinds as unknown there. The log
 says which hold read which of the five kinds beyond those `mycelium
 cells` lists, `the worker's session in HOLD reads its node's KIND
 records`, and never what they held: once a minute for a line, while
-the node remembers saying it, which it does for the last 64 lines it
-said of this socket's reads and refusals, every hold's together.
+the node remembers saying it, in a memory of 64 lines that these
+share with other lines this socket says.
 
 Who reads is judged as an end is, by the hold the kernel shows the
 connection's process below here, never by what it says, and only while
