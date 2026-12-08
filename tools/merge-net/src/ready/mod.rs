@@ -30,6 +30,7 @@ pub mod passes;
 pub mod stale;
 pub mod stands;
 pub mod unchanged;
+pub mod weighed;
 
 use std::env;
 use std::fs;
