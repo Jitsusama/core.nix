@@ -412,6 +412,7 @@
         "spanDays": "{count} d",
         "todo": "to-do",
         "look": "to look at",
+        "try": "to try",
         "ended": "session ended",
         "concluded": "quest concluded",
         "takes": "{minutes} min",

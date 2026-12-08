@@ -217,6 +217,15 @@ ShellRoot {
                 [["No Thanks", "", "function", false]],
                 [["No Thanks", "", "function", false]]]),
             JSON.stringify(declines));
+        // The offer is a thing to try, never a to-do: it's offered once and
+        // nothing waits on it, so it doesn't stand among what needs him now.
+        const plate = offer.drawer();
+        const labels = plate.facts.map(fact => fact.label);
+        expect("the offer is Sound's thing to try, and its drawer says so",
+            JSON.stringify(offer.forYou) === JSON.stringify({ kind: "try", source: "sound" })
+            && plate.eyebrow.endsWith("to try")
+            && !labels.includes(Words.name("on:waiting:takes")),
+            JSON.stringify([offer.forYou, plate.eyebrow, labels]));
     }
 
     // With noise-cancelled not answering, Return on a row that offers to

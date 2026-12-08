@@ -26,8 +26,9 @@
 //   whose picks are kept under it. Record records the input it's under.
 //
 // After a call on a microphone at a spot Joel's ear hasn't chosen for it
-// there, For You holds one thing to do, Choose by Ear for it, while it's
-// plugged in (forYou); taking it or saying No Thanks is the last of it.
+// there, For You holds one thing to try, Choose by Ear for it, for a day
+// while it's plugged in (forYou); taking it or saying No Thanks is the
+// last of it.
 //
 // A Bluetooth device's Codec and its link are Bluetooth's (Accessories.qml),
 // so they're said there, and Sound says only what its sound is for now,
@@ -1108,14 +1109,20 @@ Provider {
             .map(row => provider.byEarRow(ByEar.aimed(row, node.name)));
     }
 
-    // For You's one thing to do while the daemon offers Choose by Ear, after
+    // For You's one thing to try while the daemon offers Choose by Ear, after
     // a call on a microphone at a spot Joel's ear hasn't chosen for it there
     // (noise-cancelled's offer.rs), as Now gathers each source's (ForYou.js's
     // given), and only while that microphone is plugged in. Return steps
     // into its Choose by Ear, and a step in holds No Thanks; either is the
-    // last of it, since the daemon offers a microphone at a spot once. Made
-    // again only as the offer or the inputs change, never with a trial's
-    // steps, which change the record many times a second.
+    // last of it, since the daemon offers a microphone at a spot once. A
+    // thing to try and no to-do: it's offered once, nothing waits on it and
+    // nothing breaks untaken, where as a to-do it stood among what needs
+    // him now until he answered it (2026-12-08). So a day after the offer
+    // was made it goes to History as not tried, as each thing to try does
+    // (ForYou.js's given), which tells the daemon nothing: no decline he
+    // never made is sent, and Choose by Ear stays under the microphone in
+    // Sound. Made again only as the offer or the inputs change, never with
+    // a trial's steps, which change the record many times a second.
     readonly property string offerSaid: {
         const offered = ByEar.offer(NoiseCancelling.record);
         const here = offered !== null && inputs.some(node => node.name === offered.node);
@@ -1125,7 +1132,7 @@ Provider {
         const offered = JSON.parse(offerSaid);
         return offered === null ? [] : [{
             row: provider.offerRow(offered),
-            thing: { kind: "todo", ready: true, takes: 1, since: offered.since ?? null }
+            thing: { kind: "try", ready: true, since: offered.since ?? null }
         }];
     }
 
@@ -1155,7 +1162,7 @@ Provider {
             key: words,
             what: "on",
             // What it is and where it's from, which For You filters by.
-            forYou: { kind: "do", source: "sound" },
+            forYou: { kind: "try", source: "sound" },
             name: Words.name(words, "", { microphone: offered.microphone }),
             verb: Words.verb(words),
             glyph: Words.glyph(words),
@@ -1178,28 +1185,27 @@ Provider {
     }
 
     // The offer's drawer, in the facts every For You drawer gives (Now.qml's
-    // drawerOf): where it's from and that it's a thing to do, what it
-    // weighs, how long it takes, since when it has waited and what clears
-    // it; its words say why it's there, then what to do.
+    // drawerOf): where it's from and that it's a thing to try, what it
+    // weighs, since when it has waited and what clears it; its words say
+    // why it's there, then what to do.
     function offerDrawer(offered) {
         const now = Date.now();
         const say = Object.assign({}, Words.of("on:waiting").said ?? {}, {
             clock: at => provider.clocked(at),
             ago: at => Ago.ago(at, now)
         });
-        const weighed = { kind: "todo", ready: true, takes: 1, since: offered.since ?? null };
+        const weighed = { kind: "try", ready: true, since: offered.since ?? null };
         const fact = (id, value) => ({ label: Words.name(id), value: String(value) });
         const offerWords = Words.of("sound:offer");
         const tells = offerWords.tells ?? {};
         const facts = [
             fact("on:waiting:weight", ForYou.weightSaid(weighed, now, say)),
-            fact("on:waiting:takes", ForYou.filled(say.takes, { minutes: weighed.takes })),
             fact("on:waiting:since", weighed.since === null ? ""
                 : provider.clocked(weighed.since)),
             fact("on:waiting:clears", offerWords.said?.clears ?? "")
         ].filter(one => one.value !== "");
         return {
-            eyebrow: ForYou.filled(say.from, { from: Words.name("sound"), kind: say.todo }),
+            eyebrow: ForYou.filled(say.from, { from: Words.name("sound"), kind: say.try }),
             eyebrowNames: true,
             title: Words.name("sound:offer", "", { microphone: offered.microphone }),
             facts: facts,

@@ -21,7 +21,7 @@
 //! with `by`, how many dB louder the room was, quieter under nought, and
 //! `from`, its pick's floor.
 //! The trial tells it to the launcher as it comes and goes, with when it
-//! was made, and For You shows it as a thing to do.
+//! was made, and For You shows it as a thing to try.
 
 use std::fmt::Write as _;
 use std::path::Path;
