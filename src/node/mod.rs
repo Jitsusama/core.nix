@@ -11876,7 +11876,16 @@ impl<S: Store> Shared<S> {
     /// and an arrival here may wait on those files yet. So it
     /// stands until a later carry back is answered as carried or
     /// the quest is taken back from that machine, and opens nothing
-    /// six hours after it was last made.
+    /// six hours after it was last made. What the ask lists is kept
+    /// beside the mark just before the ask is handed to this
+    /// machine's end of the link, and taken away as that end's
+    /// answer comes, a refusal of its own among them. It stays
+    /// where the link dropped the ask unanswered: the carry may run
+    /// on there, and the end of the link made again lets its
+    /// arrivals by what is kept ([`Self::keeps_asked_back`]). A
+    /// listing that can't be kept refuses the carry of a machine
+    /// this node's record holds as a worker before it is asked,
+    /// as an ask no link took.
     async fn carry_back(&self, quest: &str, to: &str) -> Reply {
         let (client, processes) = (self.client, self.processes.clone());
         tokio::task::spawn_blocking(move || {
@@ -11900,7 +11909,19 @@ impl<S: Store> Shared<S> {
             let asking = self.tell_asking((quest, &from, to));
             let carried = if to == self.machine {
                 let back = self.homing(&sessions, quest, &from).await;
-                self.asks.carry_back(&from, quest, to, back).await
+                // Kept as it is asked, and on only where its link
+                // dropped it unanswered.
+                match self.keeps_asked_back(quest, &from, &back.sessions).await {
+                    Err(why) => Err(Unsent { why, sent: false }),
+                    Ok(kept) => {
+                        let carried = self.asks.carry_back(&from, quest, to, back).await;
+                        let dropped = matches!(&carried, Err(Unsent { sent: true, .. }));
+                        if let Some(kept) = kept {
+                            self.asked_back_over((quest, &from), kept, dropped).await;
+                        }
+                        carried
+                    }
+                }
             } else {
                 self.asks.carry(&from, quest, to, true).await
             };
@@ -12019,6 +12040,59 @@ impl<S: Store> Shared<S> {
         })
         .await
         .map_err(|error| format!("its handover couldn't be marked as taken: {error}"))?
+    }
+
+    /// Keeps what the carry back about to be asked of `from` lists
+    /// of `quest`, `listed`, beside the mark of its handover
+    /// ([`through::keeps_asked_back`]), away from the thread the
+    /// node serves on, and answers what ends it
+    /// ([`Self::asked_back_over`]), where it was kept. Refuses the
+    /// carry where it can't be kept for a machine this node's record
+    /// holds as a worker.
+    async fn keeps_asked_back(
+        &self,
+        quest: &str,
+        from: &str,
+        listed: &std::collections::BTreeSet<String>,
+    ) -> Result<Option<u64>, String> {
+        let Some(shares) = self.shares.clone() else {
+            return Ok(None);
+        };
+        let there = self.others().into_iter().find(|one| one.name == from);
+        let carry = (quest.to_owned(), from.to_owned(), listed.clone());
+        let kept = tokio::task::spawn_blocking(move || {
+            through::keeps_asked_back(&shares, (&carry.0, &carry.1), &carry.2, there.as_ref())
+        });
+        match kept.await {
+            Ok(kept) => kept,
+            Err(error) => {
+                said!(
+                    "what the carry back asked of {from} lists of {quest} may not be kept \
+                     beside its mark: {error}"
+                );
+                Ok(None)
+            }
+        }
+    }
+
+    /// Ends what [`Self::keeps_asked_back`] kept as `kept` of the
+    /// carry back of `quest` asked of `from`, now that ask is over:
+    /// answered, or `dropped` unanswered by its link
+    /// ([`through::asked_back_over`]).
+    async fn asked_back_over(&self, (quest, from): (&str, &str), kept: u64, dropped: bool) {
+        let Some(shares) = self.shares.clone() else {
+            return;
+        };
+        let carry = (quest.to_owned(), from.to_owned());
+        let ended = tokio::task::spawn_blocking(move || {
+            through::asked_back_over(&shares, (&carry.0, &carry.1), kept, dropped);
+        });
+        if let Err(error) = ended.await {
+            said!(
+                "what the carry back asked of {from} listed of {quest} may stand as it was \
+                 kept, for the hour from its ask: {error}"
+            );
+        }
     }
 
     /// Takes away the mark of `quest`'s handover as taken from `from`
@@ -35566,22 +35640,26 @@ esac
     /// Whether what `places` keeps of a carry asked back of tern lets
     /// the arrival of `session` of `quest` under a name of tern's.
     fn listed_home(places: &Places, quest: &str, session: &str) -> bool {
-        let _ = (places, quest, session);
-        false
+        places.asked_back_lets("tern", quest, (session, "tern-0123456789abcdef"))
     }
 
     /// Keeps in `places` that the arrival of `session` of `quest`
     /// from tern was let under the name [`listed_home`] asks by, as
     /// the end that lets it does.
     fn named_home(places: &Places, quest: &str, session: &str) {
-        let _ = (places, quest, session);
+        places
+            .let_asked_back_under("tern", quest, (session, "tern-0123456789abcdef"))
+            .expect("its name kept");
     }
 
     /// Whether, asked back of tern again, `session` of `quest` is
     /// let under another name than [`named_home`] kept.
     fn asked_again_anew(places: &Places, quest: &str, session: &str) -> bool {
-        let _ = (places, quest, session);
-        false
+        let listed = std::collections::BTreeSet::from([session.to_owned()]);
+        places
+            .keep_asked_back("tern", quest, &listed)
+            .expect("kept beside the mark");
+        places.asked_back_lets("tern", quest, (session, "tern-fedcba9876543210"))
     }
 
     // KP0L6A's e6b27d05, 8 December 2026: a link made again between a

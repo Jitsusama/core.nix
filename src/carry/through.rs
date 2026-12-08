@@ -596,9 +596,7 @@ pub fn takes_home(
     let Err(error) = named.and_then(|()| shares.take_home_for_a_carry(from, quest)) else {
         return Ok(());
     };
-    let worker = there.is_some_and(|one| {
-        ground::kept_as_lent(one) || one.held_for == crate::facts::HeldFor::Agents
-    });
+    let worker = held_as_worker(there);
     let from = crate::declared::controls_escaped(from);
     if worker {
         return Err(format!(
@@ -627,6 +625,83 @@ pub fn takes_home_no_more(shares: &Places, quest: &str, from: &str) {
         said!(
             "mycelium: the mark of {quest}'s handover as taken from {} for a carry back \
              couldn't be taken away, so it stands: {error}",
+            crate::declared::controls_escaped(from)
+        );
+    }
+}
+
+/// Keeps what the carry back about to be asked of `from` listed of
+/// `quest` beside the mark of its handover ([`takes_home`]), for the
+/// end of a link made again after the ask to let its arrivals by
+/// ([`Places::keep_asked_back`]), and answers what ends it
+/// ([`asked_back_over`]). Kept just before the ask is handed to the
+/// link's end, so none is kept for a carry refused before.
+///
+/// # Errors
+///
+/// When it can't be kept for a machine this node's record holds as
+/// a worker, so nothing is asked of it: each arrival is let only
+/// once its name is kept with the listing
+/// ([`Places::let_asked_back_under`]), and where the listing can't
+/// be read that fails too. What the refusal gives the person: no
+/// session is told to carry where its arrival here would be
+/// refused. For any other machine it is only said in the log, and
+/// the carry is asked: this machine's end lets no arrival of such
+/// a machine's by what is kept.
+pub fn keeps_asked_back(
+    shares: &Places,
+    (quest, from): (&str, &str),
+    listed: &BTreeSet<String>,
+    there: Option<&crate::facts::Machine>,
+) -> Result<Option<u64>, String> {
+    let error = match shares.keep_asked_back(from, quest, listed) {
+        Ok(kept) => return Ok(Some(kept)),
+        Err(error) => error,
+    };
+    let worker = held_as_worker(there);
+    let from = crate::declared::controls_escaped(from);
+    if worker {
+        return Err(format!(
+            "{quest} isn't asked back from {from}, which this machine's record holds as a \
+             worker: what the ask lists couldn't be kept beside the mark of its handover \
+             ({error}), and an arrival whose name can't be kept with it is refused, so \
+             each could end on {from} and start nowhere. None was told to carry, and each \
+             runs on where it is"
+        ));
+    }
+    said!(
+        "mycelium: what the carry back asked of {from} lists of {quest} isn't kept beside \
+         its mark: {error}"
+    );
+    Ok(None)
+}
+
+/// Whether this node's record holds `there` as a worker: one kept
+/// as lent, or held for agents. A machine the record doesn't hold
+/// counts as none.
+fn held_as_worker(there: Option<&crate::facts::Machine>) -> bool {
+    there.is_some_and(|one| {
+        ground::kept_as_lent(one) || one.held_for == crate::facts::HeldFor::Agents
+    })
+}
+
+/// Ends what [`keeps_asked_back`] kept as `kept` of the carry back
+/// asked of `from`, now that ask is over: taken away where its
+/// answer reached this node ([`Places::asked_back_answered`]), and
+/// where its link `dropped` it unanswered, marked so and left for
+/// the rest of its hour ([`Places::asked_back_dropped`]), since the
+/// carry may run on there. What can't be changed stands as it was
+/// kept for the hour from its ask, which the log says.
+pub fn asked_back_over(shares: &Places, (quest, from): (&str, &str), kept: u64, dropped: bool) {
+    let over = if dropped {
+        shares.asked_back_dropped(from, quest, kept)
+    } else {
+        shares.asked_back_answered(from, quest, kept)
+    };
+    if let Err(error) = over {
+        said!(
+            "mycelium: what the carry back asked of {} listed of {quest} stands as it was \
+             kept, for the hour from its ask: {error}",
             crate::declared::controls_escaped(from)
         );
     }
@@ -2811,8 +2886,8 @@ mod tests {
         (quest, from): (&str, &str),
         there: Option<&crate::facts::Machine>,
     ) -> Result<Option<u64>, String> {
-        let _ = (places, quest, from, there);
-        Ok(None)
+        let listed = BTreeSet::from([quest.to_owned()]);
+        super::keeps_asked_back(places, (quest, from), &listed, there)
     }
 
     // Council 000117: a listing that couldn't be kept was only said

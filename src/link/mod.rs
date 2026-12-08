@@ -4079,6 +4079,11 @@ async fn greet(
 /// takes an arrival within of the carry its maker told.
 const CARRIES_BACK_WITHIN: Duration = Duration::from_secs(60 * 60);
 
+// What this machine's node keeps on disk of such a carry lets an
+// arrival for as long ([`End::carried_back`]).
+const _: () =
+    assert!(CARRIES_BACK_WITHIN.as_secs() == crate::share::asked_back::STANDS_FOR.as_secs());
+
 /// The most bytes of the name a node sends a start under to another
 /// machine, and how many hex digits end it after its own machine's
 /// name, cut to what is left, and a dash: as the node's
@@ -7579,9 +7584,10 @@ impl<S: Store> End<S> {
     /// person: no session is told, and each runs on where it is. A
     /// room lifts its own refusal of the carry back on this end's
     /// `homes` ([`Hello::homes`]), so for a carry this end asks of a
-    /// machine its node made, these hold it while this link stands:
-    /// a link made again between the ask and an arrival loses the
-    /// ask in hand, and that arrival is refused. A carry to this
+    /// machine its node made, these hold it while this link stands,
+    /// and what this machine's node kept of the ask on disk holds
+    /// it over a link made again between the ask and an arrival
+    /// ([`Self::carried_back`]). A carry to this
     /// machine that another machine's end asks is held by neither:
     /// its arrivals are no carry's this end asked, and are weighed
     /// as any other start of the machine that asks them.
@@ -10242,6 +10248,21 @@ impl<S: Store> End<S> {
     /// runs, and to the sessions this machine's own node held of
     /// that quest on that room as it asked, each once.
     ///
+    /// A link made again between the ask and an arrival has an end
+    /// that holds no ask. So where all of that holds but this end
+    /// holds no ask in hand that listed the session, what this
+    /// machine's node kept on disk of the carries it asked that
+    /// machine back decides, read last
+    /// ([`Places::asked_back_lets`]): the quest's handover is marked
+    /// as taken from that machine, and an ask kept beside the mark,
+    /// made within the hour and no later than now, listed the
+    /// session and let its arrival under no other name. An ask in
+    /// hand that listed the session and doesn't let it holds it
+    /// under another name, and what is kept isn't asked. So a
+    /// session listed and not yet arrived can be asked by that
+    /// machine for the rest of the hour after its link dropped,
+    /// once, as it could over the link that dropped.
+    ///
     /// What holds the room to its name is this node's own make: such
     /// a carry is asked of a worker only where a make of this node's
     /// booked its name, so its dial held the hello to that name
@@ -10263,7 +10284,17 @@ impl<S: Store> End<S> {
             && self.carrying_back.booked
             && named.zip(asked.ok()).is_some_and(|(once, asked)| {
                 let arrives = (asked.arrives.quest, asked.arrives.session);
-                asked.ordered.is_none() && self.carrying_back.lets(arrives, once, now)
+                let (quest, session) = arrives;
+                let in_hand =
+                    |one: &AskedBack| one.stands(quest, now) && one.lets.contains_key(session);
+                // Read last, and only where no ask in hand listed it.
+                let kept = || {
+                    !self.carrying_back.asked.values().any(in_hand)
+                        && self.places.as_ref().is_some_and(|places| {
+                            places.asked_back_lets(&self.other, quest, (session, once))
+                        })
+                };
+                asked.ordered.is_none() && (self.carrying_back.lets(arrives, once, now) || kept())
             })
     }
 
@@ -10271,7 +10302,14 @@ impl<S: Store> End<S> {
     /// ([`Self::carried_back`]) to this machine's node, said unproven
     /// as any start over a node's dial is, and keeps the name it was
     /// asked under with the carry, so the session's arrival is let
-    /// under no other ([`CarryingBack::let_under`]). Its mark as the
+    /// under no other ([`CarryingBack::let_under`]). The name is
+    /// kept on disk first, with what this machine's node kept of
+    /// the carry ([`Places::let_asked_back_under`]), whichever of
+    /// the two let the arrival: one whose name can't be kept there
+    /// is refused as one this end never handed on, so no link made
+    /// again lets the session under a second name. The quest's own
+    /// trees arrive with no session, so their mark as the person's
+    /// carry is struck. A session's mark as the
     /// person's carry goes on as the room said it, though no key
     /// proved the room: this end's own ask listed the session, from
     /// its node's own record, and by reading the node, run at no
@@ -10302,19 +10340,43 @@ impl<S: Store> End<S> {
         let room = &self.other;
         let arrival = crate::carry::unordered_arrival(&start.command);
         let (session, quest) = arrival.map_or(("", ""), |one| (one.session, one.quest));
-        if let Some(once) = start.once.as_deref() {
-            let now = tokio::time::Instant::now();
-            self.carrying_back.let_under((quest, session), once, now);
-        }
-        let what = if session == quest {
+        let own = session == quest;
+        let what = if own {
             format!("{quest}'s own trees")
         } else {
             format!("{session} in {quest}")
         };
+        let kept = (self.places.as_ref())
+            .zip(start.once.as_deref())
+            .map_or(Ok(()), |(places, once)| {
+                places.let_asked_back_under(room, quest, (session, once))
+            });
+        if let Err(error) = kept {
+            let opens = if self.said.seats {
+                crate::wire::NOTHING_STARTED
+            } else {
+                ""
+            };
+            let here = &self.here;
+            let why = format!(
+                "the name it was asked under can't be kept with the carry back {here} \
+                 asked: {error}"
+            );
+            said!("carry: refused the arrival of {what} that {room} asked for a carry back: {why}");
+            let refused = Err(format!("{opens}{here} starts no arrival for {room}: {why}"));
+            // A link that dropped meanwhile has nobody to answer.
+            let _ = self.answering.send((ask, refused));
+            return;
+        }
+        if let Some(once) = start.once.as_deref() {
+            let now = tokio::time::Instant::now();
+            self.carrying_back.let_under((quest, session), once, now);
+        }
         said!(
             "carry: let {room}, a room this machine asked to carry {quest} back for the \
              person, ask the arrival of {what}"
         );
+        start.carries &= !own;
         start
             .work
             .fence
@@ -52663,14 +52725,16 @@ mod tests {
     /// Keeps `listed` in `places` as what a carry skiff's node asks
     /// back of tern lists of [`CARRIED`], beside the mark.
     fn keeps_back(places: &Places, listed: &[&str]) {
-        let _ = (places, listed);
+        let listed = listed.iter().map(|&one| one.to_owned()).collect();
+        places
+            .keep_asked_back("tern", CARRIED, &listed)
+            .expect("kept beside the mark");
     }
 
     /// Whether what `places` keeps of a carry asked back of tern lets
     /// the arrival of `session` of [`CARRIED`] under the name `once`.
     fn kept_lets(places: &Places, session: &str, once: &str) -> bool {
-        let _ = (places, session, once);
-        false
+        places.asked_back_lets("tern", CARRIED, (session, once))
     }
 
     /// Skiff linked with tern as `back` says, its node answering each

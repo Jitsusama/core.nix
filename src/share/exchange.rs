@@ -37,7 +37,7 @@ use super::settle::{Merge, Settled, State, settle};
 use super::tree::{Place, Quest, Shared, content, crosses, may_name};
 use super::version::{Standing, Version};
 use super::watch::Watch;
-use super::{journey, log, readme};
+use super::{asked_back, journey, log, readme};
 use crate::gate::{self, Gates, Refused};
 use crate::group::Group;
 use crate::node::document::{OnDisk, readme_says_home, text_says_home};
@@ -444,10 +444,13 @@ impl Places {
         // So does what marks it as taken for a carry asked back
         // ([`Self::take_home_for_a_carry`]).
         let home = fs::remove_file(carry.join(CARRY_HOME));
+        // And what that carry listed, kept beside its mark
+        // ([`Self::keep_asked_back`]).
+        let listed = asked_back::ended(&carry.join(asked_back::FILE));
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
-        [again, given, marked, home]
+        [again, given, marked, home, listed]
             .into_iter()
             .find(|taken| {
                 taken
@@ -524,11 +527,12 @@ impl Places {
         }
         let carry = self.carry_from(from, id);
         fs::create_dir_all(&carry)?;
-        // Written aside and put in place, so whoever reads the mark
-        // finds an earlier time or this one, never half of one.
-        let aside = carry.join(format!(".{CARRY_HOME}.{}.tmp", std::process::id()));
-        fs::write(&aside, format!("{}\n", clock()))?;
-        fs::rename(aside, carry.join(CARRY_HOME))
+        // Written aside under a name of its own and put in place,
+        // so whoever reads the mark finds an earlier time or this
+        // one, never half of one, and two asks at once write apart
+        // (council 000116).
+        let made = format!("{}\n", clock());
+        asked_back::put_in_place(&carry.join(CARRY_HOME), made.as_bytes())
     }
 
     /// Whether marking quest `id`'s handover as taken for a carry
@@ -587,8 +591,12 @@ impl Places {
     /// `from` that a carry asked back made
     /// ([`Self::take_home_for_a_carry`]), where one stands: asked
     /// once that carry is answered as carried, so no arrival here
-    /// waits on the handover. What crossed stays, and so does a
-    /// mark an arrival's judging made ([`Self::take_for_a_carry`]).
+    /// waits on the handover. What that carry listed, kept beside
+    /// the mark ([`Self::keep_asked_back`]), goes with it where it
+    /// can be removed: what stays lets nothing while no mark
+    /// stands, and stands its hour at most. What crossed stays, and
+    /// so does a mark an arrival's judging made
+    /// ([`Self::take_for_a_carry`]).
     ///
     /// # Errors
     ///
@@ -599,6 +607,7 @@ impl Places {
         }
         let carry = self.carry_from(from, id);
         let marked = fs::remove_file(carry.join(CARRY_HOME));
+        let _ = asked_back::ended(&carry.join(asked_back::FILE));
         // The folder holds another's mark too, so it goes only once
         // empty, and one that stays is let be.
         let _ = fs::remove_dir(&carry);
@@ -606,6 +615,114 @@ impl Places {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
         }
+    }
+
+    /// Keeps, beside the mark of quest `id`'s handover as taken from
+    /// `from` for a carry asked back
+    /// ([`Self::take_home_for_a_carry`]), what that carry listed
+    /// ([`asked_back`]): each session this machine's node held of
+    /// the quest on `from`, and the quest's own id for its trees.
+    /// The end of a link made again after the ask holds nothing of
+    /// it, and lets an arrival by this ([`Self::asked_back_lets`]).
+    /// Answers what the ask's answer ends it by
+    /// ([`Self::asked_back_answered`]).
+    ///
+    /// # Errors
+    ///
+    /// When `id` isn't a quest's id or `from` can't be a machine's
+    /// name, so nothing is kept outside the folder of such marks,
+    /// or when it can't be kept.
+    pub fn keep_asked_back(
+        &self,
+        from: &str,
+        id: &str,
+        listed: &BTreeSet<String>,
+    ) -> io::Result<u64> {
+        let file = self.asked_back(from, id)?;
+        asked_back::keep(&file, listed, std::time::SystemTime::now())
+    }
+
+    /// Whether a carry this machine's node asked back of `from`
+    /// lets the arrival of `session` of quest `id`, asked under the
+    /// name `once`: the quest's handover is marked as taken from
+    /// `from` ([`Self::takes_home`]), and an ask kept beside the
+    /// mark, made within the hour and no later than now, listed
+    /// the session and let its arrival under no other name
+    /// ([`asked_back::lets`]). Never where the names can't be a
+    /// quest's and a machine's, or what is kept can't be read.
+    #[must_use]
+    pub fn asked_back_lets(&self, from: &str, id: &str, (session, once): (&str, &str)) -> bool {
+        let now = std::time::SystemTime::now();
+        self.takes_home(from, id)
+            && (self.asked_back(from, id))
+                .is_ok_and(|file| asked_back::lets(&file, (session, once), now))
+    }
+
+    /// Keeps `once` as the name the arrival of `session` of quest
+    /// `id` from `from` was let under, with each ask kept that
+    /// stands and listed it ([`asked_back::let_under`]). Nothing is
+    /// kept where no such ask is, nor under names that can't be a
+    /// quest's and a machine's.
+    ///
+    /// # Errors
+    ///
+    /// When the newest ask that stands and listed it let that
+    /// arrival under another name already, or what is kept can't be
+    /// read or written.
+    pub fn let_asked_back_under(
+        &self,
+        from: &str,
+        id: &str,
+        (session, once): (&str, &str),
+    ) -> io::Result<()> {
+        let Ok(file) = self.asked_back(from, id) else {
+            return Ok(());
+        };
+        asked_back::let_under(&file, (session, once), std::time::SystemTime::now())
+    }
+
+    /// Ends what [`Self::keep_asked_back`] kept as `ask`, now that
+    /// carry's answer reached this machine's node: the ask lets no
+    /// arrival after ([`asked_back::answered`]).
+    ///
+    /// # Errors
+    ///
+    /// When what is kept can't be read or written.
+    pub fn asked_back_answered(&self, from: &str, id: &str, ask: u64) -> io::Result<()> {
+        let Ok(file) = self.asked_back(from, id) else {
+            return Ok(());
+        };
+        asked_back::answered(&file, ask)
+    }
+
+    /// Marks what [`Self::keep_asked_back`] kept as `ask` as an ask
+    /// its link dropped unanswered ([`asked_back::dropped`]): it
+    /// stands for the rest of its hour, and holds no later ask to
+    /// the names it let.
+    ///
+    /// # Errors
+    ///
+    /// When what is kept can't be read or written.
+    pub fn asked_back_dropped(&self, from: &str, id: &str, ask: u64) -> io::Result<()> {
+        let Ok(file) = self.asked_back(from, id) else {
+            return Ok(());
+        };
+        asked_back::dropped(&file, ask)
+    }
+
+    /// Where what the carries asked back of `from` listed of quest
+    /// `id` is kept, beside the mark of its handover as taken.
+    fn asked_back(&self, from: &str, id: &str) -> io::Result<PathBuf> {
+        if !is_quest(id) || !may_be_machine(from) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!(
+                    "what a carry of {id:?} asked back of {from:?} listed is kept nowhere: \
+                     name a quest and a machine"
+                ),
+            ));
+        }
+        Ok(self.carry_from(from, id).join(asked_back::FILE))
     }
 
     /// Marks quest `id`'s handover as taken from `from` for a carry
@@ -37089,34 +37206,38 @@ mod tests {
     /// listed of [`QUEST`], as its node keeps it beside the mark,
     /// and answers what the carry's answer ends it by.
     fn listed_back(home: &Machine, listed: &[&str], at: std::time::SystemTime) -> u64 {
-        let _ = (home, listed, at);
-        0
+        let listed = listed.iter().map(|&one| one.to_owned()).collect();
+        let file = home.places.carry_from("tern", QUEST).join(asked_back::FILE);
+        asked_back::keep(&file, &listed, at).expect("kept beside the mark")
     }
 
     /// Whether what `home` keeps of a carry asked back of `room` lets
     /// the arrival of `session` of [`QUEST`] under the name `once`.
     fn lets_back(home: &Machine, room: &str, session: &str, once: &str) -> bool {
-        let _ = (home, room, session, once);
-        false
+        home.places.asked_back_lets(room, QUEST, (session, once))
     }
 
     /// Keeps on `home` that the arrival of `session` from tern was
     /// let under the name `once`, as the end that lets it does.
     fn let_back_under(home: &Machine, session: &str, once: &str) -> io::Result<()> {
-        let _ = (home, session, once);
-        Ok(())
+        home.places
+            .let_asked_back_under("tern", QUEST, (session, once))
     }
 
     /// Ends on `home` what [`listed_back`] kept as `kept`, as its
     /// node does once the carry's answer reaches it.
     fn back_answered(home: &Machine, kept: u64) {
-        let _ = (home, kept);
+        home.places
+            .asked_back_answered("tern", QUEST, kept)
+            .expect("ended");
     }
 
     /// Marks on `home` what [`listed_back`] kept as `kept` as an ask
     /// its link dropped unanswered, as its node does.
     fn back_dropped(home: &Machine, kept: u64) {
-        let _ = (home, kept);
+        home.places
+            .asked_back_dropped("tern", QUEST, kept)
+            .expect("marked as dropped");
     }
 
     /// Skiff, sharing [`QUEST`], with its handover marked as taken
