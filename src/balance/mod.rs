@@ -1814,6 +1814,16 @@ mod tests {
             json!({"session": "C", "to": "kestrel"}),
             "the lightest of those with room"
         );
+        // Our council (8 December 2026): the lighter was the first by
+        // name in every case, so the load could go unread.
+        assert_eq!(
+            to(vec![
+                machine("kestrel", 16, 64, 30, 20.0, 20),
+                machine("tern", 16, 64, 40, 4.6, 20),
+            ]),
+            json!({"session": "C", "to": "tern"}),
+            "and by its load, not its name"
+        );
     }
 
     #[test]
