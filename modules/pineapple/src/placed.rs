@@ -225,7 +225,7 @@ mod tests {
         let synced = if folder {
             let mut names: Vec<String> = fs::read_dir(open)
                 .expect("/proc lists an open folder")
-                .flatten()
+                .map(|entry| entry.expect("and each file in it"))
                 .map(|entry| entry.file_name().to_string_lossy().into_owned())
                 .collect();
             names.sort();
