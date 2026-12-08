@@ -1686,4 +1686,17 @@ mod tests {
             "one that settled was judged arrived then, and stands so"
         );
     }
+    // What another machine tells of its carries is its own word, as a
+    // carry's own line is its asker's.
+    #[test]
+    fn a_carry_another_machine_tells_says_nothing_of_having_failed() {
+        let mut told = harbour().line;
+        told["failed"] = json!("push");
+        let (kept, seen) = heard(&told).expect("a carry told");
+        assert_eq!(
+            stands(&kept, &seen, after(5)),
+            (json!("carrying"), Value::Null),
+            "its saying so says nothing"
+        );
+    }
 }
