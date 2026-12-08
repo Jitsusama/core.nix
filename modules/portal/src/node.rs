@@ -4,7 +4,9 @@
 //! is joined, its sessions listed with since when each wants its
 //! person, when who needs Joel changes, a watch of one session's
 //! record, held open while the finder's choice rests on its cell, and
-//! a watch of its `said` kind, what he said to cells through it.
+//! a watch of its `said` kind, what he said to cells through it, and
+//! its `murmur` kind listed, what its cells murmured, with the
+//! sessions' lines where a search reads both.
 //! Nothing is polled: the node says each cell that moved as it moves,
 //! and the portal mends what it holds (daemon-serve's `watch`).
 
@@ -381,11 +383,30 @@ pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
 /// the cells' own records don't hold. None where
 /// the node isn't answering, or won't list them so: nothing is then
 /// known of what any cell says, which isn't that they say nothing.
+/// After them, what its cells murmured, each a record of its own
+/// kind by its key.
 pub fn lines(node: &Node) -> Option<Vec<Value>> {
     let fields = ["presence.strip", "events"];
     let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
     let answer = asked(node, &list).ok()?.ok()?;
-    answer.get("records")?.as_array().cloned()
+    let mut listed = answer.get("records")?.as_array().cloned()?;
+    listed.extend(murmurs(node));
+    Some(listed)
+}
+
+/// What this machine's cells murmured in their quests' webs over the
+/// last day, as the node lists its `murmur` kind, the newest first,
+/// each cut to the cell that said it (`writer`) and its words
+/// (`text`). None of them where the node isn't answering or holds no
+/// such kind, as one from before it doesn't: what the sessions say
+/// stands without them. They are read by the door the cells are, the
+/// node's socket, which only his account reads.
+fn murmurs(node: &Node) -> Vec<Value> {
+    let fields = ["writer", "text"];
+    let list = json!({"id": 2, "ask": "list", "kind": "murmur", "fields": fields});
+    let answer = asked(node, &list).ok().and_then(Result::ok);
+    let listed = answer.and_then(|answer| answer.get("records")?.as_array().cloned());
+    listed.unwrap_or_default()
 }
 
 /// The failure where the node gave no list of its sessions' waits,

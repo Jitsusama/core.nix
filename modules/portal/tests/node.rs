@@ -525,6 +525,21 @@ fn what_every_cell_keeps_above_its_prompt_is_read_from_the_node_s_sessions() {
         ("GATE01", "  merged    Let the Gate Open Once  core.nix"),
     ];
     assert_eq!(said, wanted, "what the cell says and did");
+    // A node that holds what its cells murmured lists that after its
+    // sessions, cut to who said each and its words.
+    let murmur = json!({"key": "murmur:GATE01:1765224000", "writer": "GATE01",
+        "machine": "skiff", "at": 1_765_224_000, "text": "The gate opens once"});
+    let murmuring = start(
+        json!([gate("moving")]),
+        json!([{"key": "session:id-GATE01", "held": "h1"}, murmur]),
+    );
+    let listed = node::lines(&node_of(&murmuring)).expect("the stand-in lists both");
+    let wanted = [
+        json!({"key": "session:id-GATE01", "kind": "session"}),
+        json!({"key": "murmur:GATE01:1765224000", "kind": "murmur", "writer": "GATE01",
+            "text": "The gate opens once"}),
+    ];
+    assert_eq!(listed, wanted, "its sessions, then what was murmured");
     // A node that isn't there, or lists nothing, says no lines: which
     // isn't every cell saying nothing.
     let folder = Folder::new();

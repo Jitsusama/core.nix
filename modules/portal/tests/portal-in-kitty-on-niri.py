@@ -27,10 +27,10 @@ by its deadline:
   and Return on the one whose session ended the portal's line says it has
   nothing to join, and the list gone in to again holds the other alone;
   after -, j, j and Return from what he said it lists what every cell says
-  of itself, did and was told by him under each cell, and after / and a
-  word the two cells that say it or were told it with the rows of each that
-  hold it, which takes the portal asking the
-  node for every session's lines; after / and a word past where a row is
+  of itself, did, was told by him and murmured under each cell, and after /
+  and a word the two cells that say it, were told it or murmured it with the
+  rows of each that hold it, which takes the portal asking the node for
+  every session's lines and for what its cells murmured; after / and a word past where a row is
   cut, Escape and j, the preview beside the list says that row whole; and
   `:q` and Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
@@ -143,24 +143,26 @@ SPOKEN = "occupied"
 # once the choice is on it; the row of the newest thing one of the stand-in
 # node's cells says it did; a word two of its cells say they
 # do now and no cell is named by; the end of what one of them does; what he
-# said to the other, which holds the word too; and how the title counts
-# those two cells and their three rows, with the space before it since
-# the count before the word ends as it does. Before the word, a word of the
+# said to the other and what that one murmured, which hold the word too;
+# and how the title counts those two cells and their four rows, with the
+# space before it since the count before the word ends as it does, and the
+# row of what a cell murmured last. Before the word, a word of the
 # fourth thing that cell did, which is older than the latest it lists, and
 # how the title counts the rows shown of those held.
-SEARCH = "what every cell says, asks and did"
+SEARCH = "what each cell says, asks, did, murmured"
 LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
 OLDER = "feat(rooms)"
-LISTED = "35 of 36"
+LISTED = "37 of 39"
 # How the title counts the cell he said the long thing to and that row of
 # it, once its last word is typed; and a word of it past where the row is
 # cut, which only the row's preview has room for.
-PAIR = " 2 of 36"
+PAIR = " 2 of 39"
 WHOLE = "anything,"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
 HEARD = "you said  Cut the keys again"
-FIVE = " 5 of 36"
+SIX = " 6 of 39"
+MURMURED = "murmured  Cut again, and handed to the rooms"
 # What the outline's row says of the stand-in cell's two boxes, which is
 # how his editor says a closed fold: how many rows, and the first's words.
 # Then a word of the second box's first line, how the finder's title counts
@@ -640,6 +642,7 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
         lambda: shows(ASKS) and shows(SAYS_IT) and shows(LATELY) and shows(HEARD),
         "Return hadn't gone in to what every cell says, did and was told, under each cell",
     )
+    held(lambda: shows(MURMURED), "what a cell murmured last wasn't a row under that cell")
     held(
         lambda: shows(LISTED) and not shows(OLDER),
         "an older thing a cell did wasn't held back, and counted, until a word is typed",
@@ -656,9 +659,10 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     shot(pictures, "17b-slash-escape-j")
     press(f"/{AGAIN}")
     held(
-        lambda: shows(SAYS_IT) and shows(HEARD) and shows(FIVE) and not shows(LATELY),
+        lambda: shows(SAYS_IT) and shows(HEARD) and shows(SIX) and not shows(LATELY),
         "a word typed hadn't kept the two cells that say it or were told it, each with those rows",
     )
+    held(lambda: shows(MURMURED), "a word a cell murmured hadn't kept that row under its cell")
     shot(pictures, "17c-slash-a-word")
     press("-k", "Escape")
 

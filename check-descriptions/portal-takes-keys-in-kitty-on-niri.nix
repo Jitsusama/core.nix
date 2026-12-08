@@ -9,9 +9,9 @@
   nothing to join and takes it off that list, to the
   quests its cells work on and to the cells of the first, and to the receptors, where Return
   on one says it has nothing to open, and to what he said, the newest said whole beside
-  the list, and to what every cell says of itself, did lately and was last told by him under
-  each cell, where a word typed keeps
-  the two cells that say it or were told it with the rows of each that hold it, and a row
+  the list, and to what every cell says of itself, did lately, was last told by him and
+  last murmured under each cell, where a word typed keeps the two cells that say it, were
+  told it or murmured it with the rows of each that hold it, and a row
   cut at the list's width is said whole beside it once it is chosen, lists at g and O the parts of
   the cell's screen with its boxes one row said as a
   closed fold, finds the one part that holds a word typed and goes at Return to the line that
