@@ -210,6 +210,7 @@ fn only_a_nix_that_said_nothing_is_given_on_as_that() {
     let unsaid = Uncarried {
         why: "nix was stopped: ask again".to_owned(),
         again: true,
+        quiet: false,
     };
     let moved = Uncarried::owed("main reached vm-a".to_owned());
     assert_eq!(
@@ -428,7 +429,7 @@ fn a_pass_stands_ninety_minutes_behind_main_and_is_owed_past_that() {
     let weighed = |behind: Option<u64>, weighing: u64| match stands("c1", moved, behind, weighing) {
         Ok(Some(said)) => (true, said),
         Ok(None) => (true, String::new()),
-        Err(Uncarried { why, again }) => (again, format!("owed: {why}")),
+        Err(Uncarried { why, again, .. }) => (again, format!("owed: {why}")),
     };
     let came = |behind: Option<u64>| weighed(behind, 59);
     let (within, past, unsaid) = (
@@ -576,6 +577,7 @@ fn only_a_nix_that_said_nothing_ends_the_ask_on_asking_again() {
     let unsaid = Uncarried {
         why: "nix was stopped: ask again".to_owned(),
         again: true,
+        quiet: false,
     };
     assert_eq!(
         (
@@ -584,6 +586,34 @@ fn only_a_nix_that_said_nothing_ends_the_ask_on_asking_again() {
         ),
         (true, false),
         "a head sent to take main in ended its ask there, or one to ask again went on"
+    );
+}
+
+// A reason that is the change's is said as the head is turned from the
+// merge; one that is the machine's or the ask's isn't, and ends no ask;
+// and an ask to make again is said as that, whichever it was made as.
+#[test]
+fn a_reason_that_asks_nothing_of_the_writer_is_not_said() {
+    let owed = Uncarried::owed("a manifest moved".to_owned());
+    let quiet = Uncarried::quietly("a full run goes on".to_owned());
+    let again = Uncarried {
+        again: true,
+        ..Uncarried::quietly("nix was stopped: ask again".to_owned())
+    };
+    assert_eq!(
+        owed.said().as_deref(),
+        Some("what main moved isn't weighed at the merge, as a manifest moved"),
+        "a reason that is the change's wasn't said as the head was turned from the merge"
+    );
+    assert_eq!(
+        (quiet.said(), quiet.ends_the_ask()),
+        (None, false),
+        "a reason that is the machine's was said, or ended the ask"
+    );
+    assert_eq!(
+        again.said().as_deref(),
+        Some("nix was stopped: ask again"),
+        "an ask to make again wasn't said as that"
     );
 }
 
@@ -675,6 +705,7 @@ fn a_vm_test_stands_before_the_merge_unless_needs_was_heard_to_name_none() {
     let unsaid = Uncarried {
         why: "nix was stopped".to_owned(),
         again: true,
+        quiet: false,
     };
     let one = heard(Some(named(&["vm-a"], &[])));
     assert_eq!(

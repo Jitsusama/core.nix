@@ -73,16 +73,22 @@ only the ones that
 judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`). A head whose pass went stale takes
 main in and is gated again
-instead, and is told why, where the machine
-doesn't build its own checks (`nix-offload/builds-itself`) or kept no
-pass of its own, where a gate goes in the tree asked from or a run
-`ready` started at the head goes on or didn't pass, where `needs`
+instead. It is told why as it is turned from the merge where the cause
+is the change's, with what taking main in gives: where `needs`
 wasn't heard or named a VM test that nix didn't answer for, or one
 the merge builds otherwise than the head does whose pass at the head
-doesn't stand, where
-main has moved a `Cargo.toml` or `Cargo.lock` since the pass, where the
-change took a path away, which a file main moved may name, or where the
-run named a check nix can't be handed. Where a nix file is among those
+doesn't stand, so no machine switches onto a main whose VM test never
+ran as merged; where
+main has moved a `Cargo.toml` or `Cargo.lock` since the pass, or the
+change took a path away, which a file main moved may name, so the
+head's run names a check no pass named; or where the
+run named a check nix can't be handed. Where the cause is the
+machine's or the ask's it asks nothing of the writer and isn't said:
+the machine doesn't build its own checks (`nix-offload/builds-itself`)
+or kept no pass of its own, or a gate goes in the tree asked from or a
+run `ready` started at the head goes on or didn't pass. There `ready`
+takes main in and starts the head's run itself, or says why it left
+the tree and which step is its writer's. Where a nix file is among those
 main moved that left the pass stale, `ready` asks nix for the names of
 the checks at the commit that passed and at what the head lands as, and
 builds each the merge has that the pass lacked too, wherever main made

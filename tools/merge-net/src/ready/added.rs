@@ -209,6 +209,7 @@ mod tests {
         let unsaid = Uncarried {
             why: "nix was stopped: ask again".to_owned(),
             again: true,
+            quiet: false,
         };
         assert_eq!(
             with_added(named, &wired, &|_| Err(unsaid.clone())),
