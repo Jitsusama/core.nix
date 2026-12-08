@@ -11,7 +11,7 @@ use pineapple::pause::Plan;
 use pineapple::pause::carry::{AGAIN_MS, Carried, Carrier, Gift, script, taken_away};
 use serde_json::{Value, json};
 
-use super::{FORKS, Machine, asked_with, json, machine, plan, scratch};
+use super::{DROPPED, FORKS, Machine, asked_with, json, machine, plan, scratch};
 
 /// A live stop from Slack, standing, as a reader keeps it.
 pub(super) fn heard(id: &str) -> Value {
@@ -226,9 +226,11 @@ fn a_machine_whose_give_may_have_landed_is_given_its_resume() {
     };
     let mut carrier = Carrier::default();
     let dropped = carry(&mut carrier, &state, 0, &mut here);
-    assert!(
-        dropped[0].failed.is_some(),
-        "the link dropped once the script began: {dropped:?}"
+    assert_eq!(
+        dropped[0].failed.as_deref(),
+        Some(DROPPED),
+        "the link dropped once the script began, and why is kept without the word that \
+         it began or a line that says nothing: {dropped:?}"
     );
     pineapple::resume::resume(&state.join("stops"), "all", 5, "joel").expect("resumed");
     here.dropped = None;

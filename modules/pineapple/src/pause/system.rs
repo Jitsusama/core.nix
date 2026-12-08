@@ -205,7 +205,7 @@ impl Running {
         }
         let err = String::from_utf8_lossy(&self.err.join().unwrap_or_default()).into_owned();
         // Errors that say nothing give way to what it printed, and
-        // are kept after it for what they may name.
+        // are kept beside it for what they may name.
         let said = if err.lines().any(says) {
             err
         } else {
@@ -216,9 +216,10 @@ impl Running {
 }
 
 /// What a failed run said, ending on its last line that says something:
-/// each line after that one is set ahead of the rest. How it ended is
-/// set after this: set after a line that draws nothing, a colour's end
-/// or a title on a line of its own, it would make of that one a line
+/// each line after that one is set ahead of the rest, without the
+/// blanks about it, and one of blanks alone goes. How it ended is set
+/// after this: set after a line that draws nothing, a colour's end or
+/// a title on a line of its own, it would make of that one a line
 /// that says something, of no work or of whatever its title names, and
 /// so change which work is told as left (src/pause/units.rs). Such a
 /// line is moved and not dropped, since a title still names its work,
@@ -432,6 +433,19 @@ mod tests {
                 r"printf 'listed\n'; printf '\033]0;x\007\n' >&2; exit 1",
                 "\u{1b}]0;x\u{7}\nlisted (exit status: 1)",
                 "errors that say nothing give way to what it printed, and are kept",
+            ),
+            (
+                "words printed alone",
+                r"printf 'listed\n'; exit 1",
+                "listed (exit status: 1)",
+                "with no errors, what was printed is what it said",
+            ),
+            (
+                "a cause between colours' ends over words printed",
+                r"printf 'listed\n'; printf '\033[0m\na cause\n\033[0m\n' >&2; exit 1",
+                "\u{1b}[0m\n\u{1b}[0m\na cause (exit status: 1)",
+                "one line of the errors saying something, wherever it stands among \
+                 them, is enough for them to be what it said",
             ),
             (
                 "a title over words that end no line",

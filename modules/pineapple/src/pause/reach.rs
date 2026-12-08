@@ -123,10 +123,12 @@ pub(super) fn didnt_run(why: &str) -> bool {
 }
 
 /// `why` a run failed, without the script's word that it began, or any
-/// line that says nothing, a blank one or one of sequences alone: Joel
-/// is told the first line, or each in turn, and such a line before the
-/// cause, where the runner sets those that came after it
-/// (src/pause/system.rs), left him none or what remains of a sequence.
+/// line that says nothing, a blank one or one of sequences alone. What
+/// a machine couldn't be given is told each line in turn
+/// (src/pause/carry/look.rs), where such a line stood as what remains
+/// of its sequence, ahead of the cause where the runner set it there
+/// (src/pause/system.rs); what tells the first line alone passes such
+/// lines over itself (`couldnt`).
 pub(super) fn without_begun(why: &str) -> String {
     why.lines()
         .map(|line| {
@@ -665,6 +667,15 @@ mod tests {
             ("mycelium: the node hung up (exit status: 255)", false),
             "a colour's end and a title after the cause, which the runner sets ahead \
              of it, are passed over too, so the cause leads what Joel is told: {drawn:?}"
+        );
+        let between = failed(&format!(
+            "echo '{BEGUN}' >&2; printf 'first\\n\\033[0m\\nlast\\n' >&2; exit 3"
+        ));
+        assert_eq!(
+            without_begun(&between),
+            "first\nlast (exit status: 3)",
+            "one between two lines that say something, which the runner leaves where it \
+             is, is passed over as well, and each line kept stays a line: {between:?}"
         );
         let refused = failed("echo 'refused' >&2; exit 1");
         assert!(
