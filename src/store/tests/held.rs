@@ -631,3 +631,35 @@ fn a_record_naming_none_unheld_holds_its_hour_and_one_with_no_such_list_none_of_
     let said = said_since(before);
     assert!(said.is_empty(), "and nothing is said of either: {said:?}");
 }
+
+// Council 000140, test-skeptic: #1751's tests make one keep
+// while the hour stays unlisted, so a keep that took the record
+// as read by then, and let the keep after write over it, passed
+// them. Pinned as main keeps: each keep made meanwhile names what
+// its link holds then beside the record, which stands, and what
+// a keep before it named stays named, the second here holding
+// none of the first's (council 000142).
+#[test]
+fn each_keep_made_while_the_hour_stays_unlisted_names_what_its_link_holds_then() {
+    let (_dir, store, claims, messages) = kept();
+    let (held, _record, _written) = kept_by_what_isnt(&store, &claims);
+    let (first, second) = (held_since(9), held_since(10));
+    let aside = put_aside(&messages);
+    let short = store.held_back("kestrel", 0);
+    let kept = [
+        store.keep_held_back("kestrel", &BTreeSet::from([first.clone()]), 0),
+        store.keep_held_back("kestrel", &BTreeSet::from([second.clone()]), 0),
+    ];
+    fs::rename(aside, &messages).expect("the folder is put back");
+
+    assert!(
+        short.is_empty() && kept.iter().all(Result::is_ok),
+        "the link is answered none and each keep is kept: {short:?}, {kept:?}"
+    );
+    let all: BTreeSet<String> = held.into_iter().chain([first, second]).collect();
+    assert_eq!(
+        store.held_back("kestrel", 0),
+        all,
+        "the next link reads what the record held and what each keep named"
+    );
+}
