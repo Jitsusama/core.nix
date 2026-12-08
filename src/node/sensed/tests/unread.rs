@@ -316,3 +316,26 @@ fn a_record_whose_rested_read_is_no_yes_or_no_stands_as_one_unread() {
         "it takes the node's next count, as one unread does"
     );
 }
+
+// An answer lost on its way is asked for again from nought, and an
+// ask from nought says nothing of whether the answer before it
+// reached its reader.
+#[test]
+fn a_record_shown_twice_from_nought_rests_as_one_unread() {
+    let (dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+    assert_eq!(shown(&tray, 0).len(), 2, "its reader starts over");
+
+    let again = started_again(&dir, &tray, |_| {});
+    again.stand(&second, 61_000);
+    let top = read(&again, 0)[0]["seq"].as_u64().expect("a count");
+    again.stand(&both, 62_000);
+    let told = read(&again, top);
+    assert_eq!(
+        told.len(),
+        1,
+        "an ask from nought is no word that its reader had the record: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}
