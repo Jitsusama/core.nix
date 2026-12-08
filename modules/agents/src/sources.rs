@@ -28,7 +28,7 @@ use crate::floor::{Floor, Lift, Whose};
 use crate::inboxes::{self, Inboxes};
 use crate::inputs::Inputs;
 use crate::kept_places::KeptPlaces;
-use crate::seen;
+use crate::seen::Seen;
 use crate::session::Session;
 use crate::starts_stopped::Stood;
 use crate::talks::Talk;
@@ -464,7 +464,7 @@ impl Inputs {
             moved |= self.seen.take(Session(record), now);
         }
         if moved {
-            let path = paths.landed.with_file_name(seen::FILE);
+            let path = Seen::beside(&paths.landed);
             if let Err(why) = self.seen.write(&path) {
                 eprintln!("agents: can't keep {}: {why}", path.display());
             }
@@ -1111,7 +1111,7 @@ mod tests {
     // by a session elsewhere left Landed and To Try five landings on.
     #[test]
     fn a_landing_said_in_a_presence_outlives_the_five_it_keeps() {
-        let folder = std::env::temp_dir().join(format!("agents-seen-{}", std::process::id()));
+        let folder = std::env::temp_dir().join(format!("agents-seen-heard-{}", std::process::id()));
         let _ = fs::remove_dir_all(&folder);
         let paths = paths_in(&folder);
         let now = i64::try_from(clock::now_ms()).expect("a time");
@@ -1133,7 +1133,15 @@ mod tests {
             &paths,
         );
         inputs.hear(said(vec![landing(3), landing(2)]), &paths);
-        inputs.hear(said((4..=8).rev().map(landing).collect()), &paths);
+        let moved = [
+            inputs.hear(said((4..=8).rev().map(landing).collect()), &paths),
+            inputs.hear(said((4..=8).rev().map(landing).collect()), &paths),
+        ];
+        assert_eq!(
+            moved,
+            [true, false],
+            "new landings move the rows, and the same presence said again moves none"
+        );
         // The node serves one of them too, as it does a landing of this
         // machine's sessions, which is still the one landing.
         let mut served = landing(8);
@@ -1158,7 +1166,7 @@ mod tests {
             (8, 1, 1),
             "the first landing, in Landed once and waiting in To Try, seven landings on"
         );
-        let kept = seen::Seen::read(&paths.landed.with_file_name(seen::FILE));
+        let kept = Seen::read(&Seen::beside(&paths.landed));
         assert_eq!(
             kept.records().count(),
             8,

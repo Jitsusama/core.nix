@@ -281,6 +281,7 @@ struct LandedMade {
 #[derive(PartialEq)]
 struct LandedFrom {
     landings: u64,
+    seen: u64,
     quests: u64,
     /// Read only while Joel's words were sent on a landing, else none.
     talks: u64,
@@ -640,6 +641,7 @@ impl Inputs {
             .collect();
         let from = LandedFrom {
             landings: self.landings.taken(),
+            seen: self.seen.moved(),
             quests: self.quests.taken(),
             talks: if self.fed_back.is_empty() {
                 0
@@ -1208,6 +1210,24 @@ mod tests {
             inputs.landed_due(NOON),
             Some(Duration::from_mins(1)),
             "at the minute after it leaves"
+        );
+    }
+
+    // A session that's closed is none of those Landed reads the presence
+    // of, so only what's kept of its landings says one came.
+    #[test]
+    fn landed_is_made_again_once_a_landing_seen_in_a_presence_is_kept() {
+        let mut inputs = inputs();
+        let (before, _) = inputs.landed_at(NOON);
+        let closed = json!({"key": "session:x", "standing": "closed",
+            "presence": {"addresses": ["X"], "session": "s-x", "landings": [
+                {"ref": "o#9", "what": "Nine", "at": NOON - 30_000}]}});
+        inputs.seen.take(Session(&closed), NOON);
+        let (after, _) = inputs.landed_at(NOON);
+        assert_eq!(
+            (landings_in(&before), landings_in(&after)),
+            (0, 1),
+            "a landing kept in the minute Landed was made in waited for the next"
         );
     }
 

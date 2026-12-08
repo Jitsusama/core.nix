@@ -17,11 +17,16 @@
 //! only what it lands after, so what it said before is kept. Those a week
 //! old go as a new one is kept, which is often enough to bound the file
 //! and spares weighing every one's age each time a presence is written.
+//!
+//! What it can't tell: a session taking back the oldest landing it says,
+//! or its only one, reads as the five letting it go, so that one stays
+//! its week; and one landed while the daemon heard no presence of its
+//! session, more than five landings ago, was never seen.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::io;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
@@ -43,6 +48,16 @@ const MOST: usize = 2000;
 #[derive(Debug, Default, Clone, PartialEq)]
 pub struct Seen {
     by: BTreeMap<String, Value>,
+    /// How many times what's kept moved, as each source Landed is made
+    /// from counts its own (inputs.rs).
+    moved: u64,
+}
+
+/// Whether a landing dated `at` is one to keep at `now`, both in ms:
+/// within a week of it either way, so one a clock dated far ahead never
+/// outstays the true ones.
+fn within_its_week(at: i64, now: i64) -> bool {
+    now.saturating_sub(at).unsigned_abs() < KEPT_FOR_MS.unsigned_abs()
 }
 
 fn text(one: &Value, field: &str) -> String {
@@ -60,17 +75,36 @@ fn key_of(by: &str, one: &Value) -> String {
 }
 
 impl Seen {
+    /// Where they're kept: beside `landed`, the file of what Joel read.
+    #[must_use]
+    pub fn beside(landed: &Path) -> PathBuf {
+        landed.with_file_name(FILE)
+    }
+
     /// What `path` keeps, or none seen when it isn't there or can't be
-    /// read whole.
+    /// read whole, which is said, since the first landing kept after
+    /// writes over it.
     #[must_use]
     pub fn read(path: &Path) -> Self {
-        let by = fs::read(path)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
-            .and_then(|said| said["seen"].as_object().cloned())
-            .map(|seen| seen.into_iter().collect())
-            .unwrap_or_default();
-        Self { by }
+        let by = match fs::read(path) {
+            Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
+                .ok()
+                .and_then(|said| said["seen"].as_object().cloned()),
+            Err(why) if why.kind() == io::ErrorKind::NotFound => return Self::default(),
+            Err(_) => None,
+        };
+        if by.is_none() {
+            eprintln!(
+                "agents: {} can't be read, so no landing is kept from before",
+                path.display()
+            );
+        }
+        Self {
+            by: by
+                .map(|seen| seen.into_iter().collect())
+                .unwrap_or_default(),
+            moved: 0,
+        }
     }
 
     /// Writes what's seen to `path` whole, renamed into place, so a daemon
@@ -93,9 +127,17 @@ impl Seen {
         self.by.values()
     }
 
+    /// How many times what's kept has moved.
+    #[must_use]
+    pub const fn moved(&self) -> u64 {
+        self.moved
+    }
+
     /// Takes what `session`'s presence says at `now`, in ms: keeps each
     /// landing of its not yet kept, lets go of one it took back, and says
-    /// whether anything moved.
+    /// whether anything kept moved. A landing that says no time, as one
+    /// that isn't a record can't, or isn't within its week is never kept,
+    /// so a presence saying one moves nothing however often it's heard.
     pub fn take(&mut self, session: Session, now: i64) -> bool {
         let by = if session.id().is_empty() {
             session.address()
@@ -109,30 +151,32 @@ impl Seen {
         else {
             return false;
         };
-        let said: Vec<String> = landings.iter().map(|one| key_of(by, one)).collect();
-        let oldest = landings
+        let said: Vec<(String, &Value, Option<i64>)> = landings
             .iter()
-            .filter_map(|one| clock::ms_of(&one["at"]))
-            .min();
+            .map(|one| (key_of(by, one), one, clock::ms_of(&one["at"])))
+            .collect();
+        let oldest = said.iter().filter_map(|(_, _, at)| *at).min();
         let theirs = format!("{by} ");
         let taken_back: Vec<String> = self
             .by
             .range(theirs.clone()..)
             .take_while(|(key, _)| key.starts_with(&theirs))
             .filter(|(key, kept)| {
-                !said.contains(key)
+                !said.iter().any(|(said, _, _)| said == *key)
                     && oldest
                         .zip(clock::ms_of(&kept["at"]))
                         .is_some_and(|(oldest, at)| at > oldest)
             })
             .map(|(key, _)| key.clone())
             .collect();
-        let mut changed = !taken_back.is_empty();
         for key in &taken_back {
             self.by.remove(key);
         }
         let mut kept_anew = false;
-        for (key, one) in said.into_iter().zip(landings) {
+        for (key, one, at) in said {
+            if !at.is_some_and(|at| within_its_week(at, now)) {
+                continue;
+            }
             self.by.entry(key).or_insert_with(|| {
                 kept_anew = true;
                 let mut kept = one.clone();
@@ -149,17 +193,19 @@ impl Seen {
         }
         if kept_anew {
             self.bound(now);
-            changed = true;
+        }
+        let changed = kept_anew || !taken_back.is_empty();
+        if changed {
+            self.moved += 1;
         }
         changed
     }
 
-    /// Lets go of those a week old at `now`, and of the oldest past the
-    /// most kept.
+    /// Lets go of those not within their week at `now`, and of the oldest
+    /// past the most kept.
     fn bound(&mut self, now: i64) {
-        self.by.retain(|_, kept| {
-            clock::ms_of(&kept["at"]).is_some_and(|at| now.saturating_sub(at) < KEPT_FOR_MS)
-        });
+        self.by
+            .retain(|_, kept| clock::ms_of(&kept["at"]).is_some_and(|at| within_its_week(at, now)));
         if self.by.len() > MOST {
             let mut ages: Vec<i64> = self
                 .by
@@ -274,7 +320,7 @@ mod tests {
         let two = session(&[landing(2), landing(1)]);
         seen.take(Session(&two), NOON + 600_000);
         let path = std::env::temp_dir()
-            .join(format!("agents-seen-{}", std::process::id()))
+            .join(format!("agents-seen-read-back-{}", std::process::id()))
             .join(FILE);
         seen.write(&path).expect("kept");
         let mut read = Seen::read(&path);
@@ -289,6 +335,30 @@ mod tests {
         newer["at"] = json!(week_on);
         read.take(Session(&session(&[newer])), week_on);
         assert_eq!(refs(&read), ["o#2", "o#9"], "one a week old was kept");
+    }
+
+    // A presence is written every few seconds, most of it as it was, so
+    // what it says that is never kept may move nothing.
+    #[test]
+    fn a_landing_never_kept_moves_nothing_however_often_its_said() {
+        let mut seen = Seen::default();
+        let now = NOON + 600_000;
+        let mut old = landing(1);
+        old["at"] = json!(now - KEPT_FOR_MS);
+        let mut ahead = landing(2);
+        ahead["at"] = json!(now + KEPT_FOR_MS);
+        let mut undated = landing(3);
+        undated["at"] = json!("soon");
+        let says = session(&[old, ahead, undated, json!("o#4"), json!(5)]);
+        let moved = [
+            seen.take(Session(&says), now),
+            seen.take(Session(&says), now),
+        ];
+        assert_eq!(
+            (moved, seen.records().count()),
+            ([false, false], 0),
+            "one a week old, one a week ahead, one undated or one that's no record was kept"
+        );
     }
 
     #[test]

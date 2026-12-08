@@ -64,7 +64,7 @@ use agents::places;
 use agents::reopen::Kept;
 use agents::row::Words;
 use agents::said::Said;
-use agents::seen::{self, Seen};
+use agents::seen::Seen;
 use agents::served::Served;
 use agents::session::Session;
 use agents::sources::{self, Heard, Paths};
@@ -556,7 +556,7 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
         kept_places: KeptPlaces::read(&paths.kept_places)
             .unwrap_or_else(|| KeptPlaces::from_shell(&paths.shells)),
         fed_back: feedback::kept(&paths.landed.with_file_name(FEEDBACK)),
-        seen: Seen::read(&paths.landed.with_file_name(seen::FILE)),
+        seen: Seen::read(&Seen::beside(&paths.landed)),
         put_off: PutOff::read(
             &paths.kept.with_file_name(wants::PUT_OFF_FILE),
             clock::now_ms(),
