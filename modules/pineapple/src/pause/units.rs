@@ -33,13 +33,62 @@ pub struct Shown {
     pub load: String,
 }
 
+/// The most units a show is asked of once one show of them all has
+/// failed. They are then shown in parts of this many, one part after
+/// another, each an ask given the runner's whole limit, so a systemd
+/// that needs longer than one limit to show them all still shows what
+/// it can part by part, and a unit it refuses to show costs only its
+/// part. The first part that gets no answer ends the asking, so a
+/// systemd that answers nothing costs one limit more than the one show
+/// did; one that answers every part costs what it takes to, at most a
+/// limit a part, and all of it is spent under the stop's lock.
+///
+/// Nothing is kept from one listing to the next, so that is paid at
+/// the stop and again at every look, for each stop that stands, in
+/// the daemon's one loop, for as long as the one show fails; and a
+/// look freezes nothing until its last part is asked. A look that had
+/// to show them in parts says so, though every part was shown.
+const PART: usize = 32;
+
+/// Agents' work among the running units systemd showed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Work {
+    /// Each unit of agents' work among those shown.
+    pub shown: Vec<Shown>,
+    /// How they came to be shown in parts, where one show of them all
+    /// failed.
+    pub parted: Option<Parted>,
+}
+
+/// Running units shown in parts.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Parted {
+    /// Why the one show of them all failed.
+    pub why: String,
+    /// Those systemd wouldn't show in parts either, where it showed
+    /// some parts and not all.
+    pub unshown: Option<Unshown>,
+}
+
+/// The running units systemd named and wouldn't show.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unshown {
+    /// Why: what one part it wouldn't show came to.
+    pub why: String,
+    /// Each of them, agents' work or not: those of each part it
+    /// wouldn't show, and of each never asked once one got no answer.
+    pub units: Vec<String>,
+    /// How many units ran, shown or not.
+    pub running: usize,
+}
+
 /// Why agents' work couldn't be listed, in the words systemd or the run
 /// of it gave.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Unlisted {
     /// systemd wouldn't name what runs.
     Names(String),
-    /// systemd named what runs and wouldn't show it all.
+    /// systemd named what runs and would show none of it.
     Shown(String),
 }
 
@@ -103,7 +152,13 @@ pub fn active_timers(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<String>, St
 /// answer nothing, and a caller holding a few names again is asking
 /// far less of it. Its words don't count the units named, which change
 /// from look to look and would each spend a line of the hour's.
-pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Unlisted> {
+///
+/// Where that one show fails and more than [`PART`] run, they are
+/// shown again in parts. Where some part is shown, that is no failure
+/// to list: the work among the parts shown is answered, with the units
+/// that weren't and why; and where every part is shown, all of it is,
+/// with why the one show failed.
+pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Work, Unlisted> {
     let listed = user(
         &[
             "list-units",
@@ -120,22 +175,71 @@ pub fn agents_work(plan: &Plan, runs: &mut dyn Runs) -> Result<Vec<Shown>, Unlis
         .map(|text| first_words(&text))
         .map_err(Unlisted::Names)?;
     if units.is_empty() {
-        return Ok(Vec::new());
+        return Ok(Work::default());
     }
-    let shown = show(plan, runs, &units).map_err(|why| {
-        Unlisted::Shown(if unanswered(&why) {
-            format!("systemd named the running units, and showing them all got {why}")
-        } else {
-            why
-        })
-    })?;
-    Ok(shown
+    let (all, parted) = match show(plan, runs, &units) {
+        Ok(all) => (all, None),
+        Err(why) => match in_parts(plan, runs, &units) {
+            Some((all, unshown)) => (all, Some(Parted { why, unshown })),
+            None if unanswered(&why) => {
+                let why =
+                    format!("systemd named the running units, and showing them all got {why}");
+                return Err(Unlisted::Shown(why));
+            }
+            None => return Err(Unlisted::Shown(why)),
+        },
+    };
+    let shown = all
         .into_iter()
         .filter(|unit| {
             [JOBS, TIMED, SHARED].contains(&unit.slice.as_str()) || unit.slice.starts_with(WORK)
         })
         .filter(|unit| !plan.keep.iter().any(|kept| matches(kept, &unit.id)))
-        .collect())
+        .collect();
+    Ok(Work { shown, parted })
+}
+
+/// Each of `units` systemd shows when asked them in parts of [`PART`],
+/// one part after another, and those it wouldn't with why. A part it
+/// gives no answer ends the asking, as it would answer the next no
+/// sooner, and the units of every part after it go unshown with its
+/// own. None where a part would be the show of them all over again, or
+/// where no part is shown.
+fn in_parts(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    units: &[String],
+) -> Option<(Vec<Shown>, Option<Unshown>)> {
+    if units.len() <= PART {
+        return None;
+    }
+    let mut all = Vec::new();
+    let (mut answered, mut unshown) = (false, None::<Unshown>);
+    let mut parts = units.chunks(PART);
+    for part in parts.by_ref() {
+        match show(plan, runs, part) {
+            Ok(shown) => {
+                answered = true;
+                all.extend(shown);
+            }
+            Err(why) => {
+                let ends = unanswered(&why);
+                let left = unshown.get_or_insert(Unshown {
+                    why,
+                    units: Vec::new(),
+                    running: units.len(),
+                });
+                left.units.extend_from_slice(part);
+                if ends {
+                    break;
+                }
+            }
+        }
+    }
+    if let Some(left) = unshown.as_mut() {
+        left.units.extend(parts.flatten().cloned());
+    }
+    answered.then_some((all, unshown))
 }
 
 /// Each of `units` as systemd shows it.

@@ -222,13 +222,17 @@ pub fn stop(
         failed.push(standing::unlisted_at_stop("timers", &why));
         Vec::new()
     });
-    let work: Vec<String> = units::agents_work(plan, runs).map_or_else(
-        |why| {
+    let work: Vec<String> = match units::agents_work(plan, runs) {
+        Ok(work) => {
+            let unshown = work.parted.and_then(|parted| parted.unshown);
+            failed.extend(unshown.map(|left| standing::part_shown(&left, false)));
+            work.shown.into_iter().map(|unit| unit.id).collect()
+        }
+        Err(why) => {
             failed.push(standing::unlisted_at_stop("work", why.why()));
             Vec::new()
-        },
-        |work| work.into_iter().map(|unit| unit.id).collect(),
-    );
+        }
+    };
     let machines = reach::others(plan, host, runs, &mut failed);
     paused["timers"] = json!(timers);
     paused["froze"] = json!(work);
@@ -421,7 +425,9 @@ pub fn tend(
             // Frozen first, so nothing asked of mycelium holds that up
             // in this look. A node that never answers still holds up the
             // look after it, and a resume waiting on the pause folder,
-            // by up to three asks' wait once a minute, as it does a stop.
+            // by up to three asks' wait once a minute, as it does a stop;
+            // and a systemd that won't show the running units in one
+            // ask, by the wait of that ask and each part's at every look.
             let again = standing::hold(plan, state, &mut paused, runs);
             for unit in again.paused {
                 if !tended.froze.contains(&unit) {

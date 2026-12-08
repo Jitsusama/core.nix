@@ -68,6 +68,10 @@ const AT_MOST: &[(&str, f64)] = &[
     ("broken", 0.0),
     (measures::locked::KEY, measures::locked::AT_MOST_MIN),
     (measures::apps::UNREAD, measures::apps::LOST),
+    (
+        measures::apps::timer::KEY,
+        measures::apps::timer::AT_MOST_MIN,
+    ),
     (measures::load::SLOWED, measures::load::SLOWED_TARGET),
     (measures::load::HELD, measures::load::HELD_TARGET),
     (measures::load::DRIVE, measures::load::DRIVE_TARGET),
@@ -90,6 +94,12 @@ const AT_MOST: &[(&str, f64)] = &[
     ("apps:launcher-open", 50.0),
     ("clean:core:long-files", 0.0),
 ];
+
+/// The test call's timer as it reads while it runs, so the target it
+/// really carries is held to good.md.
+fn timer_running() -> Option<Measure> {
+    measures::apps::timer::timer("LoadState=loaded\nActiveState=active\n", NOW)
+}
 
 /// Both of the drives' measures judged, so the targets they really carry
 /// are held to good.md, not only their keys.
@@ -143,6 +153,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         ),
     ];
     shown.extend(measures::apps::apps(None, NOW));
+    shown.extend(timer_running());
     shown.extend(measures::load::load("", NOW));
     shown.extend(judged_drives());
     // Each of the relay's four judged, the share between two tallies.
