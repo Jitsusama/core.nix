@@ -478,10 +478,8 @@ fn a_round_of_a_commit_that_crossed_main_doesnt_stand_in_for_the_head_that_took_
 /// A file of two parts far enough apart to merge each alone: a pin of
 /// `url` and a last line of `tail`.
 fn parts(url: &str, tail: &str) -> String {
-    format!(
-        "{{ url = \"https://{url}\"; }}\n{}# {tail}\n",
-        "#\n".repeat(8)
-    )
+    let between = "# between\n".repeat(8);
+    format!("{{ url = \"https://{url}\"; }}\n{between}# {tail}\n")
 }
 
 // Main moved the file's last line where the head left it, and has put
@@ -533,6 +531,8 @@ fn a_pin_carried_in_under_a_new_name_is_shown_only_where_its_old_file_stood() {
     let repo = scratch("crossed-renamed");
     fs::write(repo.join("module.nix"), parts("old", "a tail")).unwrap();
     fs::write(repo.join("other.txt"), "other\n").unwrap();
+    // A second file each head renames, which git names before the pin.
+    fs::write(repo.join("first.txt"), "a file that pins nothing\n").unwrap();
     git_in(&repo, &["add", "."]);
     let earlier = committed(&repo, "base");
     git_in(&repo, &["checkout", "-q", "-b", "pin"]);
@@ -541,23 +541,37 @@ fn a_pin_carried_in_under_a_new_name_is_shown_only_where_its_old_file_stood() {
     main_moves(&repo, "module.nix", &parts("new", "a tail"));
     git_in(&repo, &["merge", "-q", "--ff-only", "main"]);
     git_in(&repo, &["mv", "module.nix", "moved.nix"]);
+    git_in(&repo, &["mv", "first.txt", "again.txt"]);
     fs::write(repo.join("moved.nix"), parts("old", "a tail")).unwrap();
     let head = committed(&repo, "the pin put back under a new name");
     let read_as = git_in(&repo, &["diff", "-M", "--name-status", &earlier, &head]);
     let ranged = |at: &str, from: &str| taken_past(&repo, at, &[round(at, Some(from))], &[], false);
-    let hidden = [ranged(&head, &earlier), ranged(&head, &unmoved)];
+    let mut hidden = vec![ranged(&head, &earlier), ranged(&head, &unmoved)];
+    // Main puts its pin back: as main has it now vouches for no rename.
+    main_moves(&repo, "module.nix", &parts("old", "a tail"));
+    hidden.push(ranged(&head, &earlier));
     // The same rename from where the old file stood as the head left it.
     git_in(&repo, &["checkout", "-q", "-b", "plain", &unmoved]);
     git_in(&repo, &["branch", "-qf", "main", &unmoved]);
     git_in(&repo, &["mv", "module.nix", "moved.nix"]);
+    git_in(&repo, &["mv", "first.txt", "again.txt"]);
     fs::write(repo.join("moved.nix"), parts("mine", "a tail")).unwrap();
     let plain = committed(&repo, "a pin under a new name");
+    let plain_as = git_in(&repo, &["diff", "-M", "--name-status", &earlier, &plain]);
     let shown = ranged(&plain, &earlier);
     fs::remove_dir_all(&repo).unwrap();
     assert!(
-        read_as.contains("R100\tmodule.nix\tmoved.nix"),
-        "git doesn't read the head's file as the old one renamed and unchanged, so the \
-         case shows nothing: {read_as}"
+        read_as.starts_with("R100\tfirst.txt\tagain.txt\n")
+            && read_as.contains("R100\tmodule.nix\tmoved.nix"),
+        "git doesn't read the head's file as the old one renamed and unchanged, after \
+         another it names first, so the case shows nothing: {read_as}"
+    );
+    assert!(
+        plain_as.lines().any(|line| line.starts_with('R')
+            && !line.starts_with("R100")
+            && line.ends_with("\tmodule.nix\tmoved.nix")),
+        "git doesn't read the plain head's file as the old one renamed with a line \
+         changed, so the case shows nothing: {plain_as}"
     );
     for taken in hidden {
         assert!(
@@ -574,4 +588,73 @@ fn a_pin_carried_in_under_a_new_name_is_shown_only_where_its_old_file_stood() {
         "a round from an earlier commit that held the renamed file as main did where \
          the head left it didn't count"
     );
+}
+
+// Main held a file of the pin's new name where the head left it, and
+// has renamed it away since: the name is gone from the commit read
+// from and from main as it is now, and the round was shown the old
+// file renamed and no line of the head's change to the new one.
+#[test]
+fn a_pin_renamed_over_a_name_main_held_and_has_renamed_away_waits() {
+    let repo = scratch("crossed-renamed-over");
+    fs::write(repo.join("module.nix"), parts("old", "a tail")).unwrap();
+    git_in(&repo, &["add", "."]);
+    let earlier = committed(&repo, "base");
+    git_in(&repo, &["checkout", "-q", "-b", "pin"]);
+    main_moves(&repo, "next.nix", &parts("new", "a tail"));
+    git_in(&repo, &["merge", "-q", "--ff-only", "main"]);
+    git_in(&repo, &["rm", "-q", "module.nix"]);
+    fs::write(repo.join("next.nix"), parts("old", "a tail")).unwrap();
+    let head = committed(&repo, "the pin put back in main's new file");
+    git_in(&repo, &["checkout", "-q", "main"]);
+    git_in(&repo, &["mv", "next.nix", "final.nix"]);
+    committed(&repo, "main renames its file");
+    git_in(&repo, &["checkout", "-q", "pin"]);
+    let read_as = git_in(&repo, &["diff", "-M", "--name-status", &earlier, &head]);
+    let taken = taken_past(&repo, &head, &[round(&head, Some(&earlier))], &[], false);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        read_as, "R100\tmodule.nix\tnext.nix",
+        "git doesn't read the head's file as the old one renamed and unchanged, so the \
+         case shows nothing"
+    );
+    assert!(
+        taken
+            .as_ref()
+            .is_err_and(|why| why.contains("ask ready again")),
+        "a round shown a rename counted for a pin whose own name main held where the \
+         head left it: {taken:?}"
+    );
+}
+
+#[test]
+fn renames_git_names_in_another_shape_are_no_answer() {
+    let pairs = crate::earlier::under::pairs;
+    let two = "R100\0a\0b\0R075\0c d\0e\0";
+    assert_eq!(
+        pairs(two),
+        Ok(vec![
+            ("a".to_owned(), "b".to_owned()),
+            ("c d".to_owned(), "e".to_owned())
+        ]),
+        "two renames weren't read each as the name it had and the name it has"
+    );
+    assert_eq!(
+        pairs(""),
+        Ok(Vec::new()),
+        "no rename read as one, or as none said"
+    );
+    for odd in [
+        "R100\0a\0b",
+        "R100\0a\0",
+        "R100\0a\0b\0c",
+        "M\0a\0b\0",
+        "R100\0a\0b\0\0",
+    ] {
+        let read = pairs(odd);
+        assert!(
+            read.is_err(),
+            "an answer that isn't renames alone, each whole, was gone by: {odd:?} {read:?}"
+        );
+    }
 }
