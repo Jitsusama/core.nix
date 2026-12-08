@@ -154,6 +154,7 @@ a module of `tests.rs` that shares its helpers:
   past it meanwhile, and so does one resting under a node that
   said nothing of who read it. One that rested unread, or was set
   aside unread, stands past every count its cell read to meanwhile:
-  at the node's next, told what moved as it was. And a read from
+  at the node's next, told what moved as it was. So does one that
+  moved since its cell read it, and a refusal unread. And a read from
   nought, shown a count over a record set aside that its cell had
   read, leaves that record to stand again at its count.

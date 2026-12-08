@@ -148,3 +148,48 @@ fn a_record_set_aside_unread_stands_again_told_as_it_was_at_the_nodes_next_count
         "and is told what moved, as it was: {told:?}"
     );
 }
+
+#[test]
+fn a_record_that_moved_since_its_cell_read_it_stands_again_as_one_unread() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(read(&tray, 0).len(), 2, "its cell read both");
+    found(&tray, &[line(12, json!({"state": "closed"}))], 4);
+    let count = tray.seq();
+
+    tray.stand_asked(&second, &first_asked(), 5_000);
+    tray.stand(&both, 6_000);
+    assert_eq!(
+        first_at(&tray),
+        json!(count + 1),
+        "what its cell read of it was before the move, so it takes the next count"
+    );
+}
+
+#[test]
+fn a_refusal_that_rested_unread_is_told_at_the_nodes_next_count() {
+    let (dir, tray) = resting_tray();
+    let refused = Refused {
+        id: "sense@1".to_owned(),
+        why: "no row of the table opens it".to_owned(),
+        named: None,
+    };
+    let cell = Cell {
+        address: "AAAAAA".to_owned(),
+        taken: Vec::new(),
+        refused: vec![refused],
+        unshown: Vec::new(),
+    };
+    let refusing = cells(&[("aaaaaa", cell)]);
+    tray.stand(&refusing, 1_000);
+
+    let again = started_again(&dir, &tray, |_| {});
+    again.stand(&refusing, 61_000);
+    let told = read(&again, 1);
+    assert_eq!(told.len(), 1, "past the count it was refused at: {told:?}");
+    assert_eq!(
+        (&told[0]["state"], &told[0]["seq"], again.seq()),
+        (&json!("refused"), &json!(2), 2),
+        "a refusal its cell had not read is told as any record unread is"
+    );
+}
