@@ -4,25 +4,40 @@
 //! made its own said was given its quest, one such carry at a time,
 //! and its cell hears from its node how a carry that failed ended.
 
-use super::super::worker::tests::reads::client_of;
-use super::super::worker::tests::{presence, worker_within};
+use super::super::worker::Holdings;
+use super::super::worker::tests::reads::{client_of, client_with};
+use super::super::worker::tests::{Client, presence, worker_within};
 use super::seated::{QUEST, declares_a_room, shares_of_a_room};
 use super::*;
 
 /// Why skiff's seat carries itself.
 const WHY: &str = "skiff is short of memory";
 
+/// [`skiff_room`], with one session in the hold this process runs
+/// below, whose pi shows the agent fence and which says it works on
+/// [`QUEST`].
+fn skiff_seated(dir: &Path, store: &Memory) -> Shared<Memory> {
+    let socket = dir.join("work.sock");
+    let pi = P4242.cast_signed();
+    let mut seat = presence("01b2", "7WRKR1");
+    seat["owner"] = json!({"pid": P4242, "startTicks": started_at(pi)});
+    seat["fence"] = json!("fence");
+    store.start_here("01b2", seat, true);
+    pi_runs(&socket, pi, "PI_SANDBOX=fence\0");
+    holds_log(&socket, pi, "01b2");
+    skiff_room(dir, store)
+}
+
 /// Skiff as a room's node judges and answers, all it keeps in `dir`:
 /// its sessions run as an account of their own, it keeps kestrel as
 /// the machine that made it, which said tern was given [`QUEST`], and
-/// the one session in the hold this process runs below, which it
-/// started in the agent fence and whose pi shows that fence, says it
-/// works on that quest. It serves no quests' record, as a room's
-/// node is started serving none, so none gainsays it. Tern and heron
+/// it started in the agent fence the hold this process runs below. It
+/// serves no quests' record, as a room's node is started serving
+/// none, so none gainsays it. Tern and heron
 /// each stand in its realm as a room like it, a worker by its link
 /// here, that says it takes carries and that a carried session
 /// starts there, as a room made to take them says.
-fn skiff_seated(dir: &Path, store: &Memory) -> Shared<Memory> {
+fn skiff_room(dir: &Path, store: &Memory) -> Shared<Memory> {
     let socket = dir.join("work.sock");
     declares_a_room(&socket);
     let within = worker_within(dir, Some(P4242));
@@ -36,13 +51,6 @@ fn skiff_seated(dir: &Path, store: &Memory) -> Shared<Memory> {
     // As a node makes it, whatever this run's mask leaves a new folder.
     fs::set_permissions(&given.held, fs::Permissions::from_mode(0o700))
         .expect("the folder of holds is the node's alone");
-    let pi = P4242.cast_signed();
-    let mut seat = presence("01b2", "7WRKR1");
-    seat["owner"] = json!({"pid": P4242, "startTicks": started_at(pi)});
-    seat["fence"] = json!("fence");
-    store.start_here("01b2", seat, true);
-    pi_runs(&socket, pi, "PI_SANDBOX=fence\0");
-    holds_log(&socket, pi, "01b2");
     let said = crate::declared::read(&socket.with_file_name("declared.json"));
     let mut said = serde_json::to_value(said.expect("it declares")).expect("written");
     said["starts_carried"] = json!(true);
@@ -74,6 +82,46 @@ async fn asks(room: &Shared<Memory>, asked: Value) -> Value {
     tokio::task::spawn_blocking(move || client_of(&room).ask(&asked))
         .await
         .expect("the seat asks")
+}
+
+/// A connection to `room`'s worker socket, kept among `holdings`, on
+/// which the session `id` that answers to `address` is presented as
+/// a seat's pi presents it, and what it is answered. The kernel names
+/// this process at its other end.
+async fn presents(
+    room: &Shared<Memory>,
+    holdings: &Holdings,
+    (id, address): (&'static str, &'static str),
+) -> (Client, Value) {
+    let (room, holdings) = (room.clone(), holdings.clone());
+    tokio::task::spawn_blocking(move || {
+        let mut seat = client_with(&room, &holdings);
+        let mut says = presence(id, address);
+        // As a room's seat said of itself on 8 December 2026: none.
+        says["fence"] = json!("none");
+        let said = seat.ask(&json!({"Presence": {"presence": says}}));
+        (seat, said)
+    })
+    .await
+    .expect("it presents")
+}
+
+/// What `asked` is answered as the first ask of a connection of its
+/// own to `room`'s worker socket, kept among `holdings`.
+async fn asks_among(room: &Shared<Memory>, holdings: &Holdings, asked: Value) -> Value {
+    let (room, holdings) = (room.clone(), holdings.clone());
+    tokio::task::spawn_blocking(move || client_with(&room, &holdings).ask(&asked))
+        .await
+        .expect("it asks")
+}
+
+/// Says, in `dir`'s stand-in for `/proc`, that this process runs
+/// below `program` from now on.
+fn runs_below(dir: &Path, program: u32) {
+    let own = dir.join("proc").join(std::process::id().to_string());
+    let parent = crate::stand_in::stands_in(program);
+    fs::write(own.join("status"), format!("Name:\tpi\nPPid:\t{parent}\n"))
+        .expect("its status is written");
 }
 
 /// The carry of itself skiff's seat asks, to the room `to`.
@@ -214,6 +262,86 @@ async fn a_seat_isnt_told_to_end_for_a_room_whose_taint_refuses_its_arrival() {
     assert!(
         !dir.path().join("carries.jsonl").exists(),
         "and nothing refused is kept as carried"
+    );
+}
+
+// KP0L6A (afd11765), 8 December 2026: a seat is the session its
+// node took from a process in its hold, and no other process is
+// carried as it. One the kernel puts in another hold can't present
+// that seat's session, and the carry it asks finds no seat in the
+// hold it runs in.
+#[tokio::test]
+async fn a_process_in_another_hold_isnt_carried_as_a_seat_it_claims() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_room(dir.path(), &store);
+    let holdings = Holdings::default();
+    let (_seat, said) = presents(&room, &holdings, ("01b2", "7WRKR1")).await;
+    assert_eq!(said, json!({"Ok": "Present"}), "the seat is present");
+    room.read_sessions();
+    // This process runs below the other hold's program from here on,
+    // a hold its node started in the agent fence too.
+    runs_below(dir.path(), P4343);
+    hold::say_fenced(&room.held, "b0b0d1ce", crate::declared::Kind::Fence).expect("said fenced");
+    let (_claims, said) = presents(&room, &holdings, ("01b2", "7WRKR1")).await;
+    assert!(
+        (said["Err"].as_str()).is_some_and(|why| why.contains("so a worker can't be it")),
+        "it can't present the seat's session: {said}"
+    );
+    room.read_sessions();
+    let said = asks_among(&room, &holdings, carry_to("tern")).await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(
+        said,
+        json!({"Err": "no session is listed in b0b0d1ce, so no seat is there to carry"}),
+        "the carry it asks finds no seat in its own hold"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "the seat it claimed is told nothing"
+    );
+    assert!(
+        !dir.path().join("carries.jsonl").exists(),
+        "and no carry is kept"
+    );
+}
+
+// A presence proves nothing by the owner or the hold it names. One
+// that stands in the node's store naming this node's own process as
+// its owner, as a room's node writes of a seat it keeps, and the
+// hold the asking process runs in, is no seat of that hold: the node
+// never took it through its worker socket.
+#[tokio::test]
+async fn a_session_its_node_never_took_from_a_hold_isnt_carried_as_its_seat() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let room = skiff_room(dir.path(), &store);
+    let mut forged = presence("01b2", "7WRKR1");
+    // When this process started, as its stand-in for `/proc` says.
+    forged["owner"] = json!({"pid": std::process::id(), "startTicks": 500});
+    forged["wake"] = json!(hold::wake(&room.held, "5e551011"));
+    forged["fence"] = json!("none");
+    store.start_here("01b2", forged, true);
+    room.read_sessions();
+    let said = asks_among(&room, &Holdings::default(), carry_to("tern")).await;
+    room.stopped
+        .store(true, std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(
+        said,
+        json!({"Err": "who owns 01b2 can't be proved here, so the fence it runs in can't be \
+                       told"}),
+        "refused in one line, as no owner is proved"
+    );
+    assert_eq!(
+        told_its_seat(dir.path()),
+        Vec::<Value>::new(),
+        "it is told nothing"
+    );
+    assert!(
+        !dir.path().join("carries.jsonl").exists(),
+        "and no carry is kept"
     );
 }
 

@@ -98,7 +98,10 @@ pub(in crate::node) fn client_of(room: &Shared<Memory>) -> Client {
 
 /// [`client_of`], its connection kept among `holdings`, so two of them
 /// are one process's as the node's own are.
-pub(super) fn client_with(room: &Shared<Memory>, holdings: &super::super::Holdings) -> Client {
+pub(in crate::node) fn client_with(
+    room: &Shared<Memory>,
+    holdings: &super::super::Holdings,
+) -> Client {
     let (ours, theirs) = tokio::net::UnixStream::pair().expect("a pair of sockets");
     tokio::spawn(super::super::serve(
         theirs,
