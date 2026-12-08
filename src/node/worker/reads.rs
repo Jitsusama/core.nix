@@ -72,10 +72,12 @@ const WORDS: [&str; 2] = [unanswered::KIND, forage::KIND];
 /// realm's cells, the ties between them and the hubs of the subjects
 /// they declare. A need asked from a room went nowhere without them (8
 /// December 2026), and none holds what its hold doesn't read here
-/// already: a cell is made of the sessions, machines and receptors
-/// listed above, a hub of the subjects those sessions declare, and a
-/// tie says who talked with whom, when, how and in which groups,
-/// never the words, which the latest messages give it whole. Each is
+/// already: a cell is made of the teams, sessions, machines,
+/// receptors, builders and networks listed above and of which
+/// sessions are parked here, a hub of the subjects those sessions
+/// declare, and a tie says who talked with whom, when, how and in
+/// which groups, and which receptor here fed which cell, never the
+/// words, which the latest messages give it whole. Each is
 /// what this node holds: the cells are the realm's and the hubs those
 /// of the subjects a room is told, which is each session's but one on
 /// a quest kept home, and the ties are those the messages in this
