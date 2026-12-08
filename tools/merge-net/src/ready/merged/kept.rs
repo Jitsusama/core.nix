@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::process::ExitCode;
 
-use super::tests::{add, apart};
+use super::tests::{add, apart, lacking, stand_in};
 use super::*;
 use crate::ready::weighed::asked_at;
 use crate::tests::git_in;
@@ -87,5 +87,36 @@ fn a_build_that_fails_keeps_no_weighing_nor_does_a_head_let_by_on_mains_own_red(
         "a head whose build was stopped was let by, or one that failed as main's does \
          wasn't; or the check a pass named wasn't built at the next main after either: \
          a weighing that didn't pass was kept"
+    );
+}
+
+// The check comes back at a later main by a nix file moving, which
+// ends no weighing's say, and nothing has built it over main's moves.
+#[test]
+fn a_weighing_whose_merge_lacked_a_check_it_named_is_not_kept() {
+    let (repo, main, head) = apart("kept-lacked", ("m", "main's\n"), ("h", "the head's\n"));
+    git_in(&repo, &["checkout", "-q", "main"]);
+    let apart_from = add(&repo, "notes.md", "nothing a check reads\n");
+    let root = repo.join(".git").join("state");
+    let script = format!(
+        "case \"$*\" in *linux.one*) echo \"{}\" >&2; exit 1;; esac",
+        lacking("one")
+    );
+    let build = |_| {
+        built(
+            &|_| stand_in(&script),
+            "/a/checkout",
+            "abc",
+            &["one", "two"],
+        )
+    };
+    let (answers, counts) = built_at((&root, &repo), &head, &[&main, &apart_from], &build);
+    fs::remove_dir_all(&repo).unwrap();
+    let whole = checks().len() + 1;
+    assert_eq!(
+        (answers[0] == ExitCode::SUCCESS, counts),
+        (true, vec![whole, whole]),
+        "a head whose merge lacked a named check wasn't let by, or its weighing was kept \
+         and the check not asked for again at a main that moved apart"
     );
 }
