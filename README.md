@@ -221,3 +221,12 @@ chooses another in the finder and closes the window. The second,
 with no cell needing him, opens that other cell, the keys its own
 and no finder over it. From the kept check, run once; nothing was
 changed by hand. Its own README has the table and the keys.
+
+## finder-kinds-1
+
+Core's branch `jitsusama/finder-kinds` at 06e35ac4f326 (pull request
+8818): the portal's finder in the account's kitty on niri, gone out a
+level by `-` to the list that names what it lists, and in again by
+Return to Needs you, whose one row says what the mirror asks him.
+From the kept check as it stands at that commit, run once; nothing
+was changed by hand. Its own README has the table and the keys.
