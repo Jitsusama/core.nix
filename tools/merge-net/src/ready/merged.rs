@@ -257,7 +257,7 @@ fn weighed_by(
     let Err(mut unbuilt) = build(&lands, &checks) else {
         // Kept, so a main that moves apart from this weighing finds
         // its checks built (`weighed.rs`).
-        super::weighed::passed(commit, main);
+        super::weighed::passed(commit, main, also);
         return Ok(None);
     };
     // Main is asked only once the head is refused, so a head that
@@ -696,6 +696,8 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
     }
 }
 
+#[cfg(test)]
+mod kept;
 mod parts;
 mod red;
 #[cfg(test)]

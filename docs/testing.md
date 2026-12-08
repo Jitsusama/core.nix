@@ -280,9 +280,11 @@ main has moved none of its files since. Where main has moved one, or one
 in a crate the change's crates read or are read by, `ready` builds again,
 at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is
-taken in. A weighing that passes is kept, and at a later main that has moved
-none of the files that left the pass stale those checks aren't built again,
-only the ones that judge the whole tree
+taken in. A weighing that passes is kept with the checks it built, and for a
+day it is a pass made at its main: at a later main that has since moved
+nothing that reaches the change, as any pass is judged, nor a nix file or a
+lock no crate holds, those checks aren't built again, only the ones that
+judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`). A head whose pass went stale takes
 main in and is gated again
 instead, and is told why, where the machine
