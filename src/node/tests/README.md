@@ -72,6 +72,8 @@ areas sharing one would hide one from a reader:
   node answered as started. This node builds them, in its own realm
   and by the hold's id, the same whatever that machine said joins it,
   and a start held as something other than an id comes back with none.
+  A session a list names is joined the same way: by its hold's id,
+  and by nothing where it is held as no id, here or elsewhere.
 - `fold_unlocked.rs`: the node's lock while the day's messages are
   folded into ties. Another reader takes it within the node's fold
   about as often as while the same messages are folded with no lock
