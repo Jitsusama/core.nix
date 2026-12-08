@@ -3,8 +3,8 @@
 //!
 //! Where a head's pass is stale `ready` starts changed-checks at it,
 //! in the tree asked from, and that run speaks for the head: nothing
-//! narrower is weighed over it (`overlap.rs`). Until 8 December an ask
-//! made while it went said so and ended, and its writer asked again
+//! narrower is weighed over it (`overlap.rs`). Until 8 December 2026 an
+//! ask made while it went said so and ended, and its writer asked again
 //! once the run had: a line that asked nothing of them but to wait,
 //! and one of three causes ruled quiet that day.
 //!
