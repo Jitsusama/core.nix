@@ -178,8 +178,8 @@ pub const HOUR: u64 = 60 * 60;
 /// accurate, and a wake-up under the heaviest load comes seconds late.
 const ON_ITS_MINUTE: u64 = 2 * 60;
 
-/// Why a run its timer started isn't the hour's, if it isn't. The timer
-/// ticked `ticked` microseconds since 1970 and ticks at `minute` past
+/// Why a run its timer's tick started isn't the hour's, if it isn't. The
+/// timer ticked `ticked` microseconds since 1970 and ticks at `minute` past
 /// each hour, UTC. A tick stamped off that minute is one systemd made
 /// at once as the timer started: it counts a started timer's next tick
 /// from its last, and finds it already past when the timer was stopped
@@ -201,14 +201,43 @@ pub fn off_its_minute(ticked: u64, minute: u64) -> Option<String> {
     })
 }
 
-/// Why a run isn't the hour's, from what its unit's environment says:
-/// `ticked`, when systemd says the timer that started it ticked, and
-/// `minute`, the minute the unit names ([`off_its_minute`]). A run
-/// told neither is one started by hand, and runs; so does one told
-/// either in words that are no number, which says nothing of its tick.
-pub fn off_the_tick(ticked: Option<&str>, minute: Option<&str>) -> Option<String> {
-    let number = |said: Option<&str>| -> Option<u64> { said?.trim().parse().ok() };
-    off_its_minute(number(ticked)?, number(minute)?)
+/// The timer whose tick starts the hour's run.
+pub const TIMER: &str = "call-under-load.timer";
+
+/// How long after a tick a run that starts is that tick's own, in
+/// seconds: systemd starts it within the second, and two minutes is
+/// room for a machine under its heaviest load.
+pub const OWN_TICK: u64 = 2 * 60;
+
+/// When the timer last ticked, in seconds since 1970, from what systemd
+/// shows of its `LastTriggerUSec` asked with `--timestamp=unix`, as
+/// `LastTriggerUSec=@1796762100`; nothing from a timer that never
+/// ticked, or from a time said any other way.
+pub fn ticked_last(shown: &str) -> Option<u64> {
+    let said = shown.trim().rsplit('=').next()?;
+    said.strip_prefix('@')?.parse().ok()
+}
+
+/// When systemd told a run its timer ticked, in seconds since 1970, from
+/// the microseconds in its environment; nothing from words that are no
+/// number.
+pub fn told_tick(told: Option<&str>) -> Option<u64> {
+    Some(told?.trim().parse::<u64>().ok()? / 1_000_000)
+}
+
+/// Why a run that starts at `now` isn't the hour's, if it isn't: its
+/// timer last ticked at `last`, both in seconds since 1970, and ticks at
+/// `minute`, the minute the unit names ([`off_its_minute`]). A run told
+/// no tick or no minute is one started by hand, and runs; so does one
+/// whose minute is no number, and one whose timer last ticked longer
+/// ago than a tick's own run starts ([`OWN_TICK`]): a hand started it,
+/// and that tick says nothing of it.
+pub fn off_the_tick(last: Option<u64>, minute: Option<&str>, now: u64) -> Option<String> {
+    let last = last?;
+    if now.saturating_sub(last) >= OWN_TICK {
+        return None;
+    }
+    off_its_minute(last * 1_000_000, minute?.trim().parse().ok()?)
 }
 
 /// How old the last hour measured may be while Joel is at the keys and
@@ -370,33 +399,89 @@ mod tests {
         );
     }
 
-    // 17:48:18 UTC on 7 December 2026, in microseconds, as systemd
-    // tells a run its timer started.
+    // 17:48:18 UTC on 7 December 2026, a tick thirteen minutes off :35.
+    const LATE: u64 = 1_796_665_698;
+
     #[test]
     fn a_run_told_no_tick_or_no_minute_runs_and_one_told_both_is_judged() {
-        let late = "1796665698000000";
         assert!(
-            off_the_tick(Some(late), Some("35")).is_some(),
-            "a run told its tick was thirteen minutes off its minute ran"
+            off_the_tick(Some(LATE), Some("35"), LATE + 1).is_some(),
+            "a run whose tick was thirteen minutes off its minute ran"
         );
         assert_eq!(
-            off_the_tick(Some(" 1796665698000000\n"), Some("48")),
+            off_the_tick(Some(LATE), Some(" 48\n"), LATE + 1),
             None,
-            "a run told a tick on its minute, with space about it, was skipped"
+            "a run whose tick was on its minute, said with space about it, was skipped"
         );
         for (ticked, minute) in [
             (None, Some("35")),
-            (Some(late), None),
+            (Some(LATE), None),
             (None, None),
-            (Some("soon"), Some("35")),
-            (Some(late), Some("")),
-            (Some("-1"), Some("35")),
+            (Some(LATE), Some("")),
+            (Some(LATE), Some("soon")),
         ] {
             assert_eq!(
-                off_the_tick(ticked, minute),
+                off_the_tick(ticked, minute, LATE + 1),
                 None,
                 "a run told {ticked:?} and {minute:?}, as one started by hand is, was skipped"
             );
+        }
+    }
+
+    // On 8 December a timer started at 17:44:24 UTC ticked at once, off
+    // its minute, and the run the 18:35:00 tick started was told that
+    // tick again, since systemd tells a unit the first tick that started
+    // it until its manager reads its units anew; it was skipped for it.
+    #[test]
+    fn a_tick_from_before_this_start_says_nothing_of_it() {
+        let off = 1_796_751_864;
+        let on = 1_796_754_900;
+        assert_eq!(
+            off_the_tick(Some(off), Some("35"), on),
+            None,
+            "a run was skipped for a tick fifty minutes before it started"
+        );
+        assert_eq!(
+            off_the_tick(Some(off), Some("35"), off + OWN_TICK),
+            None,
+            "a run started as long after a tick as no tick's own is was judged by it"
+        );
+        assert!(
+            off_the_tick(Some(off), Some("35"), off + OWN_TICK - 1).is_some(),
+            "a run its timer started off its minute, begun late under load, ran"
+        );
+        assert!(
+            off_the_tick(Some(off + 1), Some("35"), off).is_some(),
+            "a tick stamped a second after the run read its clock wasn't taken as its own"
+        );
+    }
+
+    #[test]
+    fn the_timer_s_last_tick_is_read_as_systemd_shows_it() {
+        for (shown, ticked) in [
+            ("LastTriggerUSec=@1796762100", Some(1_796_762_100)),
+            ("LastTriggerUSec=@1796762100\n", Some(1_796_762_100)),
+            ("@1796762100", Some(1_796_762_100)),
+            ("LastTriggerUSec=", None),
+            ("LastTriggerUSec=n/a", None),
+            ("LastTriggerUSec=Tue 2026-12-08 15:35:00 EST", None),
+            ("LastTriggerUSec=@soon", None),
+            ("", None),
+        ] {
+            assert_eq!(ticked_last(shown), ticked, "from {shown:?}");
+        }
+    }
+
+    #[test]
+    fn the_tick_systemd_told_a_run_is_read_in_seconds() {
+        for (told, ticked) in [
+            (Some(" 1796665698000000\n"), Some(LATE)),
+            (Some("soon"), None),
+            (Some("-1"), None),
+            (Some(""), None),
+            (None, None),
+        ] {
+            assert_eq!(told_tick(told), ticked, "from {told:?}");
         }
     }
 
