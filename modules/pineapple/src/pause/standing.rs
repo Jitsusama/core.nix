@@ -244,13 +244,15 @@ pub(super) struct Asked {
 /// as a resume is tried again, rather than at each look; a stop kept
 /// before it noted when, or noted ahead of a clock since stepped back,
 /// is asked at once. When is noted before anything is asked. Where the
-/// record can't be written, nothing is asked of starts it couldn't
-/// keep, but the realms it names already are listed and asked refused
-/// all the same, as nothing more need be kept for a resume to let them
-/// go: each minute too, by `minded`, which holds when in place of the
-/// record, until a look whose note takes, which asks at once, as it
-/// can keep the realms those asks left open. Answers none while the
-/// ask waits its minute, or
+/// record can't be written, each realm is listed as ever and nothing
+/// is asked of starts it couldn't keep, but the realms it names
+/// already are asked refused all the same, as nothing more need be
+/// kept for a resume to let them go: each minute too, by `minded`,
+/// which holds when in place of the record, until a look whose note
+/// takes, which asks at once, as it can keep the realms those asks
+/// left open. Answers none while the record's minute waits; while
+/// `minded`'s does, only that the record couldn't be written, so a
+/// look that lists for another stop doesn't say it can be again; or
 /// else the realms mycelium says are refused now and each thing that
 /// couldn't be done, a record that couldn't be written among them and
 /// one whose folder the ask left unsynced, with what it leaves open and
