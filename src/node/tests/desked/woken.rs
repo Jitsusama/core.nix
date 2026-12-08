@@ -913,3 +913,74 @@ async fn a_host_that_runs_is_found_beside_the_record_a_gone_host_of_its_key_left
         "the cell is woken by the host of its key that runs"
     );
 }
+
+#[tokio::test]
+async fn a_hosts_fault_is_said_again_once_its_cell_left_its_park_between() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    // Its mark names a host's file for it, and the machine has no
+    // folder of hosts' records at all.
+    stood.hosted("background", "s-desk", "DESK01");
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later = |seconds: i64| now + jiff::SignedDuration::from_secs(seconds);
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+    stood.feeds(&table, now).await;
+    assert_eq!(logged().len(), 1, "said as the cell is first passed over");
+
+    // Its mark goes, as when it runs a turn, and no host's mark is
+    // left for a pass to ask of the hosts for.
+    let mark = stood.folder("parked").join("s-desk.json");
+    fs::remove_file(&mark).expect("unmarked");
+    stood.feeds(&table, later(30)).await;
+    stood.hosted("background", "s-desk", "DESK01");
+    stood.feeds(&table, later(60)).await;
+    stood.feeds(&table, later(90)).await;
+
+    let told = logged();
+    assert_eq!(
+        told.len(),
+        2,
+        "parked again and passed over again, it is said again, once: {told:?}"
+    );
+    assert_eq!(told[0], told[1], "for the same fault");
+}
+
+#[tokio::test]
+async fn a_fault_of_the_hosts_folder_is_said_once_as_its_hosts_come_and_go() {
+    let stood = machine(
+        &[(DESK, "work", &[], &["s-desk"])],
+        vec![parked("s-desk", "DESK01", DESK)],
+    );
+    let wake = stood.hosted("background", "s-desk", "DESK01");
+    // Two hosts keep their records in a folder this account's group
+    // may write, so neither's is taken; the first of them runs.
+    stood.keeps_host(HOST, "background", HOST);
+    stood.keeps_host((4300, 9), "background", (4300, 9));
+    let hosts = stood.folder("hosts");
+    fs::set_permissions(&hosts, fs::Permissions::from_mode(0o770)).expect("loosened");
+    stood.runs(HOST.0, HOST.1);
+    let table = stood.table(&desk_for("osprey-dev"));
+    let now = jiff::Timestamp::now();
+    let later = |seconds: i64| now + jiff::SignedDuration::from_secs(seconds);
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+    stood.feeds(&table, now).await;
+
+    let told = logged();
+    assert_eq!(told.len(), 1, "the folder's fault is said: {told:?}");
+    assert!(
+        told[0].contains("4242-77.json: ") && told[0].ends_with("alone to write"),
+        "under the record it was met at: {told:?}"
+    );
+
+    // That host ends and the other starts: the fault is the same one.
+    fs::remove_file(stood.folder("proc/4242").join("stat")).expect("ended");
+    stood.runs(4300, 9);
+    stood.feeds(&table, later(30)).await;
+
+    let told = logged();
+    assert_eq!(told.len(), 1, "and isn't said again at another's: {told:?}");
+    assert_eq!(woken_for(&wake), None, "the cell stays unwoken");
+}
