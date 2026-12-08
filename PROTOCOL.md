@@ -7953,7 +7953,13 @@ said to take it though it is being emptied, unless it is unheard,
 saturated or over, which is said in its place. A worker takes no strict
 session, its strict fence being its own word, and one that leaves
 takes none, since a carried session lasts. A session in a turn,
-on the person's screen, written in by the person (its presence says
+on the person's screen (its presence says `"screen": {"focused":
+true}` of a window in their focus, or `false` with the `since` it
+left, which still counts as on it for ten minutes; saying nothing, only
+a host named as in the background says not, or its being parked in no
+host, where a park leaves no window in their sight), written in by the
+person
+(its presence says
 `"driven": true`, and only `false` says not), orchestrating other
 sessions, holding a lease
 or a heavy run, or whose quest runs elsewhere too stays. So does one

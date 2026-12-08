@@ -132,7 +132,7 @@ pub fn cells(here: &str, looked: &Looked) -> Vec<Cell> {
                 session: session.clone(),
                 fence: looked.fences.get(id(session)).copied(),
                 alone: alone(here, looked.sessions, session),
-                on_screen: on_screen(session),
+                on_screen: on_screen(session, looked),
                 driven: session.presence.get("driven").and_then(Value::as_bool),
                 asleep: super::parked(session, looked.boot),
                 orchestrates,
@@ -506,14 +506,38 @@ fn written(session: &Session) -> Option<Timestamp> {
     session.at.parse().ok()
 }
 
-/// Whether the session is on the person's screen: not, where a host runs
-/// it in the background, and can't be told otherwise.
-fn on_screen(session: &Session) -> Option<bool> {
-    session
-        .host
-        .as_deref()
-        .is_some_and(|host| host.ends_with("-background"))
-        .then_some(false)
+/// How long a window out of the person's focus still counts as on their
+/// screen, since they may only have looked away.
+const UNWATCHED_FOR: SignedDuration = SignedDuration::from_mins(10);
+
+/// Whether the session is on the person's screen at `now`. Where its
+/// presence says `screen`, of the window showing it, that alone tells
+/// it: a window in the person's focus is, and one out of it is until
+/// [`UNWATCHED_FOR`] has passed since it left; said in no shape read
+/// here (no boolean, no time it left, a time that is none or lies ahead
+/// of `now`), it can't be told. Where its presence says nothing of it:
+/// not, where a host runs it in the background, or where no host runs
+/// it and it is parked, since a session in a window of its own parks
+/// only out of the person's sight unless they park it themselves; and
+/// can't be told otherwise, as of a conversation parked in a host, whose
+/// window stays and may be in front of them.
+fn on_screen(session: &Session, looked: &Looked) -> Option<bool> {
+    let now = looked.now;
+    let screen = match session.presence.get("screen") {
+        None | Some(Value::Null) => {
+            return match session.host.as_deref() {
+                Some(host) => host.ends_with("-background"),
+                None => super::parked(session, looked.boot),
+            }
+            .then_some(false);
+        }
+        Some(screen) => screen,
+    };
+    if screen.get("focused")?.as_bool()? {
+        return Some(true);
+    }
+    let left: Timestamp = screen.get("since")?.as_str()?.parse().ok()?;
+    (left <= now).then(|| now.duration_since(left) < UNWATCHED_FOR)
 }
 
 /// What the session is part way through, which can be told only once its
@@ -1239,7 +1263,8 @@ mod tests {
                     None
                 ),
                 ("s2", None, Some(false), None, None, false, None, Some(512)),
-                ("s5", None, None, None, None, true, None, None),
+                // Parked in no host, so off the person's screen unsaid.
+                ("s5", None, None, Some(false), None, true, None, None),
                 (
                     "s6",
                     None,
@@ -1823,6 +1848,185 @@ mod tests {
             driven,
             [Some(true), Some(false), None, None, None],
             "only a bool says, either way"
+        );
+    }
+
+    /// The session `id` of skiff's, in the host named if one is, whose
+    /// presence says `screen` of the window showing it.
+    fn shown(id: &str, host: Option<&str>, screen: &Value) -> Session {
+        let mut more = json!({"presence": {"session": id, "screen": screen}});
+        if let Some(host) = host {
+            more["host"] = host.into();
+        }
+        session(id, "skiff", &more)
+    }
+
+    /// Whether each of `sessions` is on the person's screen, as a look
+    /// at [`NOW`] tells it.
+    fn on_screens(sessions: &[Session]) -> Vec<Option<bool>> {
+        let looked = Looked {
+            sessions,
+            fences: &BTreeMap::new(),
+            holdings: &[],
+            queued: &BTreeSet::new(),
+            sizes: &BTreeMap::new(),
+            orchestrators: Some(&BTreeSet::new()),
+            boot: None,
+            began: None,
+            now: now(),
+        };
+        cells("skiff", &looked)
+            .iter()
+            .map(|cell| cell.on_screen)
+            .collect()
+    }
+
+    /// A window that lost the person's focus `mins` minutes before
+    /// [`NOW`], as a presence says it.
+    fn lost(mins: i64) -> Value {
+        json!({"focused": false, "since": ago(mins).to_string()})
+    }
+
+    #[test]
+    fn a_screen_said_in_no_shape_a_node_reads_cant_be_told() {
+        let old = ago(600).to_string();
+        let sessions = [
+            shown("s1", None, &Value::Null),
+            shown("s2", None, &json!(false)),
+            shown("s3", None, &json!([])),
+            shown("s4", None, &json!({})),
+            shown("s5", None, &json!({"focused": "no", "since": old})),
+            shown("s6", None, &json!({"focused": 0, "since": old})),
+            shown("s7", None, &json!({"focused": false})),
+            shown("s8", None, &json!({"focused": false, "since": "long ago"})),
+            shown("s9", None, &json!({"focused": false, "since": 1})),
+            shown("s10", None, &lost(-1)),
+            shown("s11", None, &json!({"since": old})),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [None; 11],
+            "nothing said, a word that is no boolean, no time, a time that reads as \
+             none and one ahead of the look each leave it untold, which keeps it here"
+        );
+    }
+
+    #[test]
+    fn a_window_out_of_focus_ten_minutes_is_off_the_persons_screen() {
+        let sessions = [
+            shown(
+                "s1",
+                None,
+                &json!({"focused": true, "since": ago(600).to_string()}),
+            ),
+            shown("s2", None, &json!({"focused": true})),
+            shown("s3", None, &lost(0)),
+            shown("s4", None, &lost(9)),
+            shown("s5", None, &lost(10)),
+            shown("s6", None, &lost(600)),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [
+                Some(true),
+                Some(true),
+                Some(true),
+                Some(true),
+                Some(false),
+                Some(false)
+            ],
+            "a window in focus is on the person's screen however long it has been, and \
+             one out of it is too until ten minutes have passed"
+        );
+    }
+
+    #[test]
+    fn what_a_session_says_of_its_screen_goes_before_its_hosts_name() {
+        let host = Some("work-background");
+        let sessions = [
+            session("s1", "skiff", &json!({"host": "work-background"})),
+            shown("s2", host, &Value::Null),
+            shown("s3", host, &json!({"focused": true})),
+            shown("s4", host, &lost(9)),
+            shown("s5", host, &lost(10)),
+            shown("s6", host, &json!({"focused": false, "since": "long ago"})),
+            shown("s7", host, &json!("hidden")),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [
+                Some(false),
+                Some(false),
+                Some(true),
+                Some(true),
+                Some(false),
+                None,
+                None
+            ],
+            "a host in the background says not only of a session saying nothing of its \
+             screen: one in focus there stays, and one saying it in no shape a node \
+             reads can't be told"
+        );
+    }
+
+    /// The session `id` of skiff's put to sleep, its process ended and
+    /// its presence saying it is parked, in the host named if one is,
+    /// saying `screen` of its window if it says anything.
+    fn asleep_in(id: &str, host: Option<&str>, screen: Option<&Value>) -> Session {
+        let mut presence = json!({"session": id, "state": "parked"});
+        if let Some(screen) = screen {
+            presence["screen"] = screen.clone();
+        }
+        let mut more = json!({"state": "ended", "presence": presence});
+        if let Some(host) = host {
+            more["host"] = host.into();
+        }
+        session(id, "skiff", &more)
+    }
+
+    #[test]
+    fn a_parked_session_in_a_host_or_saying_its_screen_is_told_as_one_running() {
+        let sessions = [
+            asleep_in("s1", Some("work"), None),
+            asleep_in("s2", Some("work"), Some(&Value::Null)),
+            asleep_in("s3", Some("work-background"), None),
+            asleep_in("s4", None, Some(&json!({"focused": true}))),
+            asleep_in("s5", None, Some(&lost(9))),
+            asleep_in("s6", None, Some(&lost(10))),
+            asleep_in("s7", None, Some(&json!("hidden"))),
+            asleep_in("s8", None, Some(&json!({"focused": false}))),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [
+                None,
+                None,
+                Some(false),
+                Some(true),
+                Some(true),
+                Some(false),
+                None,
+                None
+            ],
+            "a host keeps a parked conversation's window, which may be in front of the \
+             person, so one saying nothing there can't be told; and what a parked \
+             session says of its screen is read as any session's is"
+        );
+    }
+
+    #[test]
+    fn a_session_parked_in_no_host_that_says_nothing_of_its_screen_is_off_it() {
+        let sessions = [
+            asleep_in("s1", None, None),
+            asleep_in("s2", None, Some(&Value::Null)),
+            session("s3", "skiff", &json!({})),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [Some(false), Some(false), None],
+            "a session in a window of its own parks only out of the person's sight, so \
+             one parked before its harness said anything of its screen is off it; one \
+             still running that says nothing can't be told"
         );
     }
 
