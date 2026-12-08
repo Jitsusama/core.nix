@@ -452,20 +452,24 @@ mod tests {
 
     // A judgement that gives only the sessions that moved is told as
     // one that gives every session is: an event for each that went,
-    // changed or came, in that order, and none for one that stands
-    // and is not given.
+    // then one for each given that changed or came, in the order they
+    // are given, and none for one that stands, whether it is not
+    // given or is given saying what it said, as a presence read as
+    // another body that says the same is.
     #[test]
     fn the_sessions_that_moved_alone_are_told_as_every_session_given_is() {
         let idle = |id: &str| session(id, Standing::Idle);
         let mut whole = State::default();
         let mut moved = State::default();
-        whole.set_sessions(vec![idle("a"), idle("b"), idle("c")]);
-        moved.set_sessions(vec![idle("a"), idle("b"), idle("c")]);
+        whole.set_sessions(vec![idle("a"), idle("b"), idle("c"), idle("e")]);
+        moved.set_sessions(vec![idle("a"), idle("b"), idle("c"), idle("e")]);
 
-        // One changes, one goes and one comes; one stands.
+        // One changes, one goes and one comes; two stand, one of them
+        // given as moved though it says what it said.
         let busy = session("b", Standing::Busy);
-        let by_whole = whole.set_sessions(vec![idle("a"), busy.clone(), idle("d")]);
-        let by_moved = moved.set_moved(|id| id != "c", vec![busy, idle("d")]);
+        let given = vec![idle("a"), busy.clone(), idle("d"), idle("e")];
+        let by_whole = whole.set_sessions(given);
+        let by_moved = moved.set_moved(|id| id != "c", vec![idle("a"), busy, idle("d")]);
         assert_eq!(
             by_moved.len(),
             3,
