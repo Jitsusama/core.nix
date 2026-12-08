@@ -13833,7 +13833,7 @@ impl<S: Store> Shared<S> {
         // says, never from a record a session can write.
         let felt = match self.processes.kernel() {
             Processes::Folder(procs) => room::felt(procs, &now.to_string()),
-            Processes::Listed | Processes::Unattended(_) => None,
+            Processes::Listed(_) | Processes::Unattended(_) => None,
         };
         let mut machines = easing::felt_here(self.as_carried(self.machines()), &self.machine, felt);
         let (sessions, loads) = {
@@ -13864,7 +13864,7 @@ impl<S: Store> Shared<S> {
             .collect();
         let procs = match self.processes.kernel() {
             Processes::Folder(procs) => Some(procs.clone()),
-            Processes::Listed | Processes::Unattended(_) => None,
+            Processes::Listed(_) | Processes::Unattended(_) => None,
         };
         let (store, logs) = (self.store.clone(), self.logs.clone());
         let (orchestrations, carries) = (self.orchestrations.clone(), self.carries.clone());
@@ -50201,7 +50201,10 @@ exec sleep 30 >/dev/null 2>&1
     // it chose.
     #[test]
     fn a_test_node_on_its_builders_own_kernel_leaves_how_busy_it_is_unsaid() {
-        for kernel in [Processes::Folder("/proc".into()), Processes::Listed] {
+        for kernel in [
+            Processes::Folder("/proc".into()),
+            Processes::Listed("/".into()),
+        ] {
             for processes in [kernel.clone(), kernel.unattended()] {
                 let given = Given {
                     processes,
@@ -56279,7 +56282,7 @@ exec sleep 30 >/dev/null 2>&1
         // keep one, so a node carrying a session there isn't told a
         // fence its arrival never gets.
         let room = link.processes.clone();
-        link.processes = Arc::new(Processes::Listed.unattended());
+        link.processes = Arc::new(Processes::Listed("/".into()).unattended());
         assert_eq!(
             says(&link),
             None,
@@ -56333,7 +56336,7 @@ exec sleep 30 >/dev/null 2>&1
             Some(json!(false)),
             "a room, started unattended, says no person works there"
         );
-        link.processes = Arc::new(Processes::Listed.unattended());
+        link.processes = Arc::new(Processes::Listed("/".into()).unattended());
         assert_eq!(
             says(&link),
             Some(json!(false)),
@@ -56347,7 +56350,7 @@ exec sleep 30 >/dev/null 2>&1
         );
         // Council 000047 (F11): by how it was started alone, so a Mac,
         // whose kernel proves no link's end, says it too.
-        link.processes = Arc::new(Processes::Listed);
+        link.processes = Arc::new(Processes::Listed("/".into()));
         assert_eq!(
             says(&link),
             Some(json!(true)),
@@ -66539,7 +66542,7 @@ esac
             &sprout_here(Some(&rows)),
             By::Agent(crate::declared::Kind::Fence),
             None,
-            &Processes::Listed,
+            &Processes::Listed("/".into()),
             place.path(),
             "osprey",
             None,
@@ -66566,7 +66569,7 @@ esac
             &sprout_here(Some(&rows)),
             By::Person,
             None,
-            &Processes::Listed,
+            &Processes::Listed("/".into()),
             &home,
             "osprey",
             None,
@@ -66599,7 +66602,7 @@ esac
             &sprout_here(Some(&tree)),
             By::Person,
             None,
-            &Processes::Listed,
+            &Processes::Listed("/".into()),
             &home,
             "osprey",
             Some(&declared),
@@ -66644,7 +66647,7 @@ esac
             &sprout_here(Some(&tree)),
             By::Person,
             None,
-            &Processes::Listed,
+            &Processes::Listed("/".into()),
             &home,
             "osprey",
             Some(&declared),
@@ -66763,11 +66766,11 @@ esac
         let home = place.path().canonicalize().expect("real");
         fs::create_dir_all(home.join("src/rows/.git")).expect("a checkout");
 
-        let persons = placed(By::Person, None, &Processes::Listed, &home);
+        let persons = placed(By::Person, None, &Processes::Listed("/".into()), &home);
         let agents = placed(
             By::Agent(crate::declared::Kind::Fence),
             None,
-            &Processes::Listed,
+            &Processes::Listed("/".into()),
             &home,
         );
 

@@ -116,7 +116,7 @@ async fn a_process_that_took_an_askers_number_ends_no_hold_as_its_own() {
     // hold. A listing reads no stand-in for a process's forebears, so
     // this process is that hold's own program here.
     let mut listed = room.clone();
-    listed.processes = Arc::new(Processes::Listed);
+    listed.processes = Arc::new(Processes::Listed("/".into()));
     let keeps = fs::read(&record).expect("the hold's record");
     let mut keeps: Value = serde_json::from_slice(&keeps).expect("a record");
     keeps["pid"] = json!(std::process::id());

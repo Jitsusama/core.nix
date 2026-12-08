@@ -62,6 +62,9 @@ const PI_HOST: &str = "pi-host";
 /// tells wrong can't hold a steer up for long.
 const FOREBEARS: usize = 64;
 
+/// Where `ps` is found under the folder a machine's tools are in.
+const PS: &str = "bin/ps";
+
 /// What an unattended machine tells of whoever asks: an agent, since no
 /// person works there.
 const UNATTENDED: &str = "a process on a machine no person works on";
@@ -73,8 +76,10 @@ pub enum Processes {
     /// group, name and parent.
     Folder(PathBuf),
     /// What `ps` lists, as on a Mac, which has no `/proc`: each process's
-    /// name and parent.
-    Listed,
+    /// name and parent. It holds the folder the machine's tools are
+    /// found under, `/` on a machine itself, so a stand-in can lay its
+    /// own there.
+    Listed(PathBuf),
     /// Those of a machine no person works on, as in a cell lent from a
     /// basin, which tells every process that asks as an agent's: the node
     /// there runs as fenced as the agents beside it, below no agent's
@@ -91,7 +96,7 @@ impl Processes {
         if cfg!(target_os = "linux") {
             Self::Folder("/proc".into())
         } else {
-            Self::Listed
+            Self::Listed("/".into())
         }
     }
 
@@ -149,8 +154,8 @@ impl Processes {
                     fs::read_to_string(procs.join(process.to_string()).join("status")).ok()?;
                 named(&status).map(|(_, parent)| parent)
             }),
-            Self::Listed => {
-                let listed = Command::new("/bin/ps")
+            Self::Listed(root) => {
+                let listed = Command::new(root.join(PS))
                     .args(["-axo", "pid=,ppid=,comm="])
                     .output()
                     .ok()
@@ -271,8 +276,8 @@ impl Processes {
                     named(&status).map(|(name, parent)| (name.to_owned(), parent))
                 })
             }
-            Self::Listed => {
-                let Some(listed) = Command::new("/bin/ps")
+            Self::Listed(root) => {
+                let Some(listed) = Command::new(root.join(PS))
                     .args(["-axo", "pid=,ppid=,comm="])
                     .output()
                     .ok()
@@ -1843,7 +1848,7 @@ impl Spawners {
                         .into(),
                 );
             }
-            Processes::Listed => {
+            Processes::Listed(_) => {
                 return Err(
                     "this machine can't say when a process started, so no spawner is told".into(),
                 );
@@ -3719,7 +3724,10 @@ mod tests {
         );
         for (machine, why) in [
             (processes.clone().unattended(), "runs unattended"),
-            (Processes::Listed, "can't say when a process started"),
+            (
+                Processes::Listed("/".into()),
+                "can't say when a process started",
+            ),
         ] {
             assert!(
                 spawners
@@ -4186,7 +4194,7 @@ mod tests {
         assert_eq!(
             proved(
                 &[claim("s-own", 58, Some(500), None)],
-                &Processes::Listed,
+                &Processes::Listed("/".into()),
                 hosts.path(),
                 hosts.path()
             ),
@@ -4301,7 +4309,7 @@ mod tests {
         assert!(
             !shows_unfenced(
                 Some(70),
-                &Processes::Listed,
+                &Processes::Listed("/".into()),
                 &[claim("s-own", 58, Some(500), None)],
                 loose.2.path(),
                 loose.1.path()

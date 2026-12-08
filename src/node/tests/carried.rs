@@ -685,7 +685,7 @@ async fn a_carry_is_taken_only_from_the_end_of_the_nodes_link_with_its_machine()
 async fn where_no_folder_tells_a_process_a_carry_is_the_persons_or_the_nodes_own() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut shared = node(dir.path());
-    shared.processes = Arc::new(Processes::Listed);
+    shared.processes = Arc::new(Processes::Listed("/".into()));
     // The kernel names no process at the other end, so nothing judges
     // it the person's.
     shared.client = None;
@@ -712,7 +712,7 @@ async fn where_no_folder_tells_a_process_a_carry_is_the_persons_or_the_nodes_own
         json!({"Ok": "Carrying"}),
         "the node's own process, as this one is, with no claim held"
     );
-    shared.processes = Arc::new(Processes::Listed.unattended());
+    shared.processes = Arc::new(Processes::Listed("/".into()).unattended());
     assert_eq!(
         shared.carries_for("gull").await,
         Ok(()),
