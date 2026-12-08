@@ -177,9 +177,16 @@ fn marked(journal: bool, level: u8, line: &str) -> String {
 pub fn held(path: &Path) -> String {
     let read = text(path);
     if let Some((level, line)) = unread(path, &read) {
-        eprintln!("{}", marked(*JOURNAL, level, &line));
+        say(&mut std::io::stderr(), &marked(*JOURNAL, level, &line));
     }
     read.unwrap_or_default()
+}
+
+/// Writes `line` to the error output `to`. One that can't be written
+/// there is let go, since the command that watches sessions park goes
+/// on past a terminal since closed, and reads a log as it does.
+fn say(to: &mut dyn Write, line: &str) {
+    let _ = writeln!(to, "{line}");
 }
 
 /// The lines of the log at `path` that read as JSON, of what it
@@ -533,6 +540,19 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    /// An output that refuses each write, as a terminal since closed.
+    struct Shut;
+
+    impl Write for Shut {
+        fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+            Err(std::io::ErrorKind::BrokenPipe.into())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
     #[test]
     fn a_log_that_cant_be_read_holds_nothing_and_is_said_once_until_it_reads() {
         let folder =
@@ -588,27 +608,36 @@ mod tests {
         );
         assert_eq!(
             (
-                unread(&log, &Ok(String::new())),
-                unread(&log, &Ok(String::new())),
                 held(&log),
+                unread(&log, &Ok(String::new())),
                 unread(&other, &failed),
-                unread(&log, &failed)
+                unread(&log, &failed),
+                unread(&log, &Ok(String::new())),
+                unread(&log, &Ok(String::new()))
             ),
             (
-                Some((5, again)),
-                None,
                 String::new(),
                 None,
-                said(&log, &why)
+                None,
+                said(&log, &why),
+                Some((5, again)),
+                None
             ),
-            "a log that reads again is said so once, and one that isn't there holds \
-             nothing and reads; the other still can't be read and stays said, and \
-             one that fails after it read is said again"
+            "a log that isn't there holds nothing and reads, which its reader has \
+             said by then; the other still can't be read and stays said; one that \
+             fails after it read is said again, and said to read again once"
         );
         assert_eq!(
             (marked(true, 3, "couldn't"), marked(false, 3, "couldn't")),
             ("<3>couldn't".to_owned(), "couldn't".to_owned()),
             "the journal's mark opens a line only where the error output is the journal's"
+        );
+        let mut written = Vec::new();
+        say(&mut written, "couldn't");
+        say(&mut Shut, "couldn't");
+        assert_eq!(
+            written, b"couldn't\n",
+            "a line is written whole, and one a shut output refuses is let go"
         );
         let _ = fs::remove_dir_all(&folder);
     }

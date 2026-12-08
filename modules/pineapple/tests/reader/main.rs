@@ -29,6 +29,7 @@ mod shell_written;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::ops::{Deref, DerefMut};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -532,8 +533,13 @@ fn reading_in(
     more: &[&str],
     waiting: Option<&Path>,
 ) -> Running {
+    // Its journal is named as systemd names a unit's stream, so what it
+    // says there carries the journal's marks, as its unit's does.
+    let journal = journal_of(home);
+    let named = journal.metadata().expect("its journal's inode");
     let mut reader = Command::new(env!("CARGO_BIN_EXE_pineapple-slack"));
     reader
+        .env("JOURNAL_STREAM", format!("{}:{}", named.dev(), named.ino()))
         .current_dir(home)
         .env_remove("SAFE_WORD_WAITING")
         .env_remove("SIGN_IN_KEYRING");
@@ -547,7 +553,7 @@ fn reading_in(
         .env("XDG_CONFIG_HOME", home.join("config"))
         .env("XDG_STATE_HOME", state)
         .stdout(Stdio::null())
-        .stderr(journal_of(home))
+        .stderr(journal)
         .spawn()
         .map(Running::over(home))
         .expect("the reader starts")
@@ -629,7 +635,7 @@ fn until_a_line(path: &Path, stuck: impl Fn() -> String) {
             "{}: it {}; the log held {:?}",
             stuck(),
             began.said(PATIENCE),
-            std::fs::read_to_string(path)
+            std::fs::read(path).map(|held| String::from_utf8_lossy(&held).into_owned())
         );
         // The reader goes round every tenth of a second.
         thread::sleep(Duration::from_millis(50));

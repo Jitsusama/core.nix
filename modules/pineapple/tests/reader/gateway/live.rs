@@ -224,11 +224,14 @@ fn sent_to_self(called: &super::Called) -> Vec<String> {
 
 /// What Joel's phone was told, line by line.
 fn phoned(home: &Path) -> Vec<Value> {
-    // A case may have set a torn line in the log, which is no line told.
+    // A case may have set a torn line in the log, which is no line told;
+    // any other line is held to being one.
     let kept = std::fs::read(home.join("state/pineapple/phoned.jsonl")).unwrap_or_default();
+    let torn = String::from_utf8_lossy(crate::TORN);
     String::from_utf8_lossy(&kept)
         .lines()
-        .filter_map(|line| serde_json::from_str(line).ok())
+        .filter(|line| *line != torn)
+        .map(|line| serde_json::from_str(line).expect("a line told is JSON"))
         .collect()
 }
 

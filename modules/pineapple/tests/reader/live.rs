@@ -27,7 +27,7 @@ fn live(line: &str, now: u64) -> Value {
 /// Sets a line torn inside a character ahead of what the log at `path`
 /// holds, so a reader finds the rest only if it reads on past it.
 pub(super) fn torn_first(path: &Path) {
-    let held = std::fs::read(path).unwrap_or_default();
+    let held = std::fs::read(path).expect("the log the case wrote");
     std::fs::write(path, [TORN, b"\n", &held].concat()).expect("a torn line set first");
 }
 

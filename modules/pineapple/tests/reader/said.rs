@@ -172,20 +172,29 @@ fn heard_lists_what_a_torn_log_still_holds_and_fails_on_one_it_cant_read() {
 fn a_log_of_replies_that_cant_be_read_is_said_once_however_often_the_gate_reads_it() {
     let (origin, _) = stand_in();
     let home = home();
-    std::fs::create_dir(home.join("state/pineapple/replies.jsonl"))
-        .expect("a folder where the log goes");
+    for log in ["replies.jsonl", "phoned.jsonl"] {
+        std::fs::create_dir(home.join("state/pineapple").join(log))
+            .expect("a folder where the log goes");
+    }
     let mut reading = reader(&home, &origin);
     until_decided(&home, 4);
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
     let journal = journal(&home);
-    assert_eq!(
+    let said = |log: &str| {
+        let taken = format!("{log}, so it is taken as holding nothing until it reads: ");
         journal
-            .matches("replies.jsonl, so it is taken as holding nothing until it reads: ")
-            .count(),
-        1,
-        "the gate read the log for each of four sayings and let a reply through on \
-         none kept, which the journal says, and says once: {journal}"
+            .lines()
+            .filter(|line| line.contains(&taken))
+            .map(|line| line.starts_with("<3>couldn't read "))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        (said("replies.jsonl"), said("phoned.jsonl")),
+        (vec![true], vec![true]),
+        "the gate read its log for each of four sayings and let a reply through on \
+         none kept, and the alerts read theirs each round and took none as told, \
+         which the journal says of each log once, as an error: {journal}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
