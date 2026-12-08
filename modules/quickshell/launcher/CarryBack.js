@@ -15,6 +15,13 @@
 // name.
 const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 
+// How long a row reads as carrying before the launcher says no answer came: the node limits
+// no carry, which waits minutes for its sessions to end and start again, and the five seconds
+// an act is given by default (Launcher.qml's becomingWithin) said "not carried" of one still
+// under way. A carry asked is held as asked for as long, so one the node never answers can be
+// asked again after it.
+const PATIENCE_MS = 900000;
+
 // The key a carried row reads as carrying back under, and has its refusal
 // said on: the one ReadyRows.qml made it with from its record's key
 // (KeysServed.js's keyMade), by the agents daemon's socket, `daemon`, as
@@ -44,14 +51,15 @@ function carry(served, said, shell) {
     // Asked once: a carry takes the node minutes, and a Return held down or pressed again
     // meanwhile would ask it the same carry again, so one still unanswered, kept in the
     // caller's `asking`, is not asked twice.
-    if (served.asking?.[once] === true) {
+    const now = shell.now ? shell.now() : Date.now();
+    if (now - (served.asking?.[once] ?? -PATIENCE_MS) < PATIENCE_MS) {
         return;
     }
     let answered = false;
     shell.becomes(shown, {
         side: said.carrying ?? "",
         sideItems: [{ said: said.carrying ?? "", keep: 4 }]
-    }, row.name ?? "", "carry back", { done: () => answered });
+    }, row.name ?? "", "carry back", { done: () => answered, within: PATIENCE_MS });
     if (ask === null) {
         shell.refused(shown, said.unasked ?? "");
         return;
@@ -64,7 +72,7 @@ function carry(served, said, shell) {
         return;
     }
     if (served.asking) {
-        served.asking[once] = true;
+        served.asking[once] = now;
     }
     shell.find(ask, answer => {
         if (served.asking) {

@@ -170,10 +170,24 @@ QtObject {
         const asking = {};
         const first = recording();
         const again = recording();
+        const minutes = 60000;
+        first.now = () => minutes;
+        again.now = () => 15 * minutes;
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words, first);
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words, again);
         Expect.same("a carry still unanswered is not asked again, nor its row drawn again",
             [first.told.length, again.told], [2, []]);
+        // The node limits no carry, so its row reads as carrying for
+        // fifteen minutes, not the five seconds an act is given, and one
+        // never answered can be asked again only after them.
+        Expect.same("its row is given the carry's minutes before no answer is said",
+            first.until.within, 15 * minutes);
+        const unanswered = recording();
+        unanswered.now = () => 16 * minutes;
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words,
+            unanswered);
+        Expect.same("and one the node never answered is asked again after them",
+            unanswered.told.slice(1), [["find", ask]]);
         first.answer({ id: 3, refused: true, error: { message: "skiff is out of reach" } });
         const later = recording();
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words, later);
