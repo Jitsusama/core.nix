@@ -186,34 +186,57 @@ fn parks(session: &Session, parked: &HashSet<String>, boot: &Boot) -> bool {
             .is_some_and(|id| parked.contains(id))
 }
 
-/// A presence's fields that only an open launcher shows, and that change
-/// as the session works: its step, what it has used, when it was last
-/// heard, and since when it works or listens. Of Joel's 113 sessions'
-/// changes in 30 s on 2026-11-09, 21 of 26 moved nothing else. Whether
-/// it works is told, since a shut launcher's foot counts those working;
-/// it moved in 4 of 80 sessions' changes held back over 90 s on
-/// 2026-11-15. Its `state` says the same as `busy`, so stays out.
-const SHOWN_ONLY: [&str; 7] = [
-    "at",
-    "heard",
-    "since",
-    "state",
-    "step",
-    "stepDetail",
-    "usage",
+/// A presence's fields a shut launcher reads, which are all of it the
+/// digest holds: who it is and answers to, what it works on and where,
+/// whether it works, and what it wants. Its `state` is held too where
+/// it says `parked`; else it says the same as `busy`. A presence says
+/// much else that moves as its session works, and a harness adds to it
+/// faster than a list of what to leave out is kept: a list of seven
+/// such fields let six newer ones through, so that on 2026-12-08 a
+/// shut launcher on a home of five hundred presences heard 46 lines a
+/// minute, 270 changed records in them, and read nothing of what had
+/// moved. A field named here is one a reader of `told` acts on shut.
+const READ_SHUT: [&str; 20] = [
+    "addresses",
+    "busy",
+    "cwd",
+    "fence",
+    "groups",
+    "hosted",
+    "orchestratedBy",
+    "orchestrates",
+    "owner",
+    "owns",
+    "parked",
+    "quest",
+    "questInfo",
+    "repo",
+    "session",
+    "standsAtTop",
+    "terminal",
+    "title",
+    "wants",
+    "worksOn",
 ];
 
-/// A digest of a session record's `fields` without what only an open
-/// launcher shows, so a change whose records carry no new digest tells a
-/// shut launcher nothing it reads. The record's own `at`, `step` and
-/// `since` move as its presence's do; its `state` tells only whether it
+/// A session record's own fields that only an open launcher shows:
+/// when it was written, its step and since when it stands so, which
+/// move as its presence's do, and what it did, does next and landed,
+/// which a shut launcher reads nowhere.
+const SHOWN_OF_RECORD: [&str; 6] = ["at", "doing", "events", "landings", "since", "step"];
+
+/// A digest of a session record's `fields` holding only what a shut
+/// launcher reads, so a change whose records carry no new digest tells
+/// it nothing it reads. Of its presence that is [`READ_SHUT`] alone;
+/// of its own fields, all but [`SHOWN_OF_RECORD`]. Its `state` tells
+/// only whether it
 /// runs, since its presence's `busy` tells whether it works or listens,
 /// and `standing` tells the rest. Said as hex, since a reader in JavaScript loses a
 /// number's last digits past 2^53.
 pub fn told(fields: &Value) -> String {
     let mut kept = fields.clone();
     if let Some(kept) = kept.as_object_mut() {
-        for name in ["at", "step", "since"] {
+        for name in SHOWN_OF_RECORD {
             kept.remove(name);
         }
         if let Some(state) = kept.get_mut("state")
@@ -222,9 +245,10 @@ pub fn told(fields: &Value) -> String {
             *state = Value::from("running");
         }
         if let Some(presence) = kept.get_mut("presence").and_then(Value::as_object_mut) {
-            for name in SHOWN_ONLY {
-                presence.remove(name);
-            }
+            let parked = presence.get("state").and_then(Value::as_str) == Some("parked");
+            presence.retain(|name, _| {
+                READ_SHUT.contains(&name.as_str()) || (parked && name == "state")
+            });
         }
     }
     // Its fields serialize in order of name, so the same record always
