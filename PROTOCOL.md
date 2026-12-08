@@ -19538,7 +19538,8 @@ asks `mycelium holds self end`, which asks the worker socket
 shows it below. Told no worker socket, as in a hold on the person's
 own machine, that command asks this node `End` of the hold its holder
 named it in `MYCELIUM_HELD`, which is judged as any `End` is; in no
-hold at all it asks nothing and says so. The cell this node's book of starts names as having
+hold at all it asks nothing and says so. The cell this node's book
+of starts names as having
 asked a start held here ends it as its starter, orchestrating
 nothing, and the log says whose start it was: a hold whose program
 parked before any session ran has no session and no quest, so no
