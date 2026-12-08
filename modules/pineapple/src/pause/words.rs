@@ -94,7 +94,9 @@ pub(super) fn cut(whole: String, most: usize) -> String {
 /// escape and `\`, as a title or a link is. A terminal draws none of
 /// one, so with only its escape taken out the rest would stand in the
 /// line as words. One that doesn't end in the line is left for
-/// [`one_line`] to make plain, as is an escape that opens neither.
+/// [`one_line`] to make plain, as is an escape that opens neither; so
+/// given more than a line, as [`super::units`] gives it all a run said,
+/// no title or link runs on from one line to take the next out.
 ///
 /// A parameter is a digit or one of `:;<=>?`, and nothing else may
 /// stand before the end: a run cut off inside a sequence is told with
@@ -127,10 +129,10 @@ fn sequence(from: &str) -> Option<usize> {
         return matches!(last, '@'..='~').then_some(2 + ends + 1);
     }
     let named = opened.strip_prefix(']')?;
-    let ends = named.find(['\u{7}', '\u{1b}'])?;
+    let ends = named.find(['\u{7}', '\u{1b}', '\n'])?;
     match &named.as_bytes()[ends..] {
         [7, ..] => Some(2 + ends + 1),
-        [_, b'\\', ..] => Some(2 + ends + 2),
+        [0x1b, b'\\', ..] => Some(2 + ends + 2),
         _ => None,
     }
 }
@@ -227,7 +229,7 @@ pub(super) fn named(names: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{NAMED_MOST, SAID_MOST, both, couldnt, named};
+    use super::{NAMED_MOST, SAID_MOST, both, couldnt, named, unsequenced};
 
     #[test]
     fn a_cause_is_the_first_line_that_says_something_made_plain() {
@@ -339,6 +341,18 @@ mod tests {
                 "{why}"
             );
         }
+        for lines in [
+            "a\u{1b}]0;b\nc\u{7}d",
+            "a\u{1b}]8;;b\r\nc\u{1b}\\d",
+            "a\u{1b}]0;b\n\\c",
+        ] {
+            assert_eq!(
+                unsequenced(lines),
+                lines,
+                "and given more than a line, a title or a link left open on one takes \
+                 nothing of the next out, whatever ends one there"
+            );
+        }
     }
 
     #[test]
@@ -376,10 +390,17 @@ mod tests {
             "a short part is told whole and plain, without its sequences or the blanks \
              at its ends"
         );
+        assert_eq!(
+            both("refused\u{1b}]0;", ", and ", "a\u{7}.timer is masked"),
+            "refused ]0;, and a .timer is masked",
+            "and each part loses its sequences apart, so a title one leaves open takes \
+             nothing of what joins them, whatever the other holds"
+        );
     }
 
     #[test]
     fn a_part_is_lent_what_the_part_beside_it_leaves_of_its_half() {
+        const LONGER: &str = ", and systemd wouldn't show which are left: ";
         let wide = |ends: [&str; 2], count: usize| {
             let [first, last] = ends;
             format!("{first}{}{last}", "\u{e9}".repeat(count - 2))
@@ -418,13 +439,28 @@ mod tests {
             ),
             ((197, 198), (None, Some(92)), "whichever of them it is"),
         ];
-        for ((first, second), (kept, other), why) in rows {
-            let told = both(&wide(ab, first), ", and ", &wide(cd, second));
+        // Beside the longer joiner they have 356, so half is 178.
+        let longer = [
+            (
+                (10, 500),
+                (None, Some(241)),
+                "beside a longer joiner a part is lent what is left of less",
+            ),
+            (
+                (179, 178),
+                (Some(73), None),
+                "and is cut a character past a half that is less",
+            ),
+        ];
+        let rows = rows.map(|row| (", and ", row));
+        let longer = longer.map(|row| (LONGER, row));
+        for (joiner, ((first, second), (kept, other), why)) in rows.into_iter().chain(longer) {
+            let told = both(&wide(ab, first), joiner, &wide(cd, second));
             let one = kept.map_or_else(|| wide(ab, first), |kept| cut(ab, kept));
             let two = other.map_or_else(|| wide(cd, second), |kept| cut(cd, kept));
             assert_eq!(
                 told,
-                format!("{one}, and {two}"),
+                format!("{one}{joiner}{two}"),
                 "{why}: {first}, {second}"
             );
             assert!(

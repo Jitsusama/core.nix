@@ -382,11 +382,22 @@ pub fn settle(
 /// start or the end of a longer name. The colon systemctl 262 sets
 /// after a name it couldn't freeze, or a full stop that ends what it
 /// said, may follow it, though a name may hold either, where no more
-/// of a name follows that. It is read without its terminal sequences,
-/// as [`unsequenced`] takes them out, so a name set in colour isn't
-/// read as the end of a longer one for the letter its colour ends on.
+/// of a name follows that.
+///
+/// It is read as it stands and again without its terminal sequences,
+/// as [`unsequenced`] takes them out, and names the unit where either
+/// reading does. Without them, a name set in colour isn't read as the
+/// end of a longer one for the letter its colour ends on. As it stands,
+/// taking a sequence out never un-names a unit: one read as unnamed
+/// beside one that is named is passed over, which costs more than one
+/// told that needn't have been.
 fn says_of(why: &str, unit: &str) -> bool {
-    let why = &unsequenced(why);
+    names_in(why, unit) || names_in(&unsequenced(why), unit)
+}
+
+/// Whether `why`, read as it is given, names `unit` as [`says_of`]
+/// says a unit is named.
+fn names_in(why: &str, unit: &str) -> bool {
     let names = |character: char| {
         character.is_ascii_alphanumeric() || [':', '-', '_', '.', '\\', '@'].contains(&character)
     };
@@ -616,7 +627,18 @@ mod tests {
                 "Failed to freeze unit \u{1b}[1ma.scope\u{1b}[0m: busy",
                 true,
             ),
+            ("Failed to freeze unit a.scope:\u{1b}[0mbusy", true),
+            (
+                "Failed to freeze unit b.scope: busy \u{1b}]8;;x\n\
+                 Failed to freeze unit a.scope: busy\u{1b}\\",
+                true,
+            ),
+            ("Failed to freeze unit b\u{1b}[2~a.scope: busy", true),
             ("\u{1b}[0;1;31mFailed to freeze b\u{1b}[0ma.scope", false),
+            (
+                "\u{1b}]8;;file:///run/a.scope\u{7}b.scope\u{1b}]8;;\u{7}",
+                true,
+            ),
             (
                 "Failed to freeze unit x-a.scope: Device or resource busy",
                 false,
@@ -643,8 +665,8 @@ mod tests {
                 says_of(said, "a.scope"),
                 named,
                 "a unit is named where its whole name stands with nothing of a name \
-                 around it, a colon or a full stop that ends it apart, and no \
-                 terminal sequence counted: {said}"
+                 around it, a colon or a full stop that ends it apart, read as it \
+                 stands or without its terminal sequences: {said}"
             );
         }
         assert!(

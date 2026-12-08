@@ -201,7 +201,7 @@ fn only_the_timers_still_left_to_start_keep_a_resume_unfinished() {
 }
 
 #[test]
-fn a_refusal_of_several_lines_is_told_by_its_first_with_what_is_said_beside_it() {
+fn a_refusal_is_told_by_its_first_line_cut_on_its_own_with_what_is_said_beside_it() {
     // As systemctl says more than a line: nothing drawn, why, and more.
     const LINES: &str = "\u{200b}\nrefused first\nlater";
     // As it says one line in colour, longer than is told of a cause,
