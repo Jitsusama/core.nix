@@ -559,9 +559,9 @@ pub const STARTED_BY_AS: &str = "startedByAs";
 /// keeps the session's window, which the launcher keeps the place of
 /// before it moves the session. A presence that says parked still names
 /// the process of the pi that parked, a number another holder's program
-/// may have been given since, so its wake file's holder is asked first,
-/// and its process's only where that one isn't held here, as while its
-/// pi is yet to go.
+/// may have been given since, so one that names a wake file is its
+/// wake file's holder's alone, and nobody's where that one isn't held
+/// here. Only one that names none is its process's holder's.
 pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
     if presence.elsewhere.is_some() || presence.body.get("hosted").is_some_and(Value::is_object) {
         return None;
@@ -582,10 +582,10 @@ pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
             .find(|one| one.pid != 0 && pid == Some(u64::from(one.pid)))
     };
     let by_wake = || held.iter().find(|one| woken_by == Some(one.id.as_str()));
-    if presence.body.get("state").and_then(Value::as_str) == Some("parked") {
-        by_wake().or_else(by_process)
-    } else {
-        by_process().or_else(by_wake)
+    let parked = presence.body.get("state").and_then(Value::as_str) == Some("parked");
+    match (parked, woken_by) {
+        (true, Some(_)) => by_wake(),
+        _ => by_process().or_else(by_wake),
     }
 }
 

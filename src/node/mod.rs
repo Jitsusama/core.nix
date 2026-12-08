@@ -1520,19 +1520,15 @@ fn parked_presence(session: &Session) -> bool {
 
 /// Why `session`, whose presence says it is parked in no host, isn't
 /// parked as the holders `held` here tell it, or none where its holder
-/// keeps it parked. Its holder is the one whose wake file its presence
-/// names (`wake`), and only where it names none the one the node saw
-/// hold it: its presence still names the process of the pi that
-/// parked, a number another holder's program may have been given since,
-/// so that says nothing of a park but that the pi is yet to go.
+/// keeps it parked. Its holder is the one the node saw hold it
+/// ([`mesh::held_by`]: for a park, the one whose wake file its presence
+/// names), which is the one a carry wakes and records, so the holder
+/// asked is never another. Its presence still names the process of the
+/// pi that parked, a number another holder's program may have been
+/// given since, so that says nothing of a park but that the pi is yet
+/// to go.
 fn unparked(session: &Session, held: &[hold::Held]) -> Option<&'static str> {
-    let named = session
-        .presence
-        .get("wake")
-        .and_then(serde_json::Value::as_str)
-        .and_then(|wake| Path::new(wake).file_stem())
-        .and_then(std::ffi::OsStr::to_str)
-        .or(session.held.as_deref());
+    let named = session.held.as_deref();
     let Some(holder) = named.and_then(|id| held.iter().find(|one| one.id == id)) else {
         return Some("is parked where no holder or host would wake it");
     };
