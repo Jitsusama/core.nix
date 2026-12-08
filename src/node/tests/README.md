@@ -108,7 +108,10 @@ module of its `tests` that shares its helpers:
   marked, or ended here; and it isn't known wherever the record of
   every end tells none: a reading that came up short or left a
   presence out, a mark that can't be read, another machine's word,
-  a session older than the record. An ask names 256 ids at most.
+  a session older than the record, a node yet to look. A seat whose
+  hold is over is answered with no presence of it, and one parked
+  before this boot is ended whatever marker names it. An ask names
+  256 ids at most.
 - `seated.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the

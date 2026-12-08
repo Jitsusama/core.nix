@@ -14957,41 +14957,40 @@ ask is taken and not again before the answer, since what it is
 answered then it could have asked a moment sooner.
 
 One ask names no document: `{"Hyphae": {"quest": id, "document":
-"open"}}`, a quest's open view ([A Quest's Open
-View](#a-quests-open-view)), asked with the word `open` whole, a
-quest and no `after`. It is asked by a session in a hold, as every
-read here is, so a strict hold is refused it; and so is a process in
-no hold, as a unit or a timer is, since nothing here yet tells one
-from a process that left a strict hold behind. A node that hangs from
-a machine asks that machine for a view, even of a quest its own
-index holds, since that machine holds the quest whole and knows who
-works on it; its refusal, or why it couldn't be asked, is said as
-what came of asking it, and what it answers is remembered as no
-quest read elsewhere. It asks that machine alone, never one beside
-it, and takes its answer only where that is a view. A room that
-hangs from no machine answers a view from its own store alone, as
-any room does for an id not shaped as a quest's.
+"open"}}`, a quest's open view ([A Quest's Open View](#a-quests-open-
+view)), asked with the word `open` whole, a quest and no `after`. It
+is asked by a session in a hold, as every read here but how sessions
+stand is, so a strict hold is refused it; and so is a process in no
+hold, as a unit or a timer is, since nothing here yet tells one from a
+process that left a strict hold behind. A node that hangs from a
+machine asks that machine for a view, even of a quest its own index
+holds, since that machine holds the quest whole and knows who works on
+it; its refusal, or why it couldn't be asked, is said as what came of
+asking it, and what it answers is remembered as no quest read
+elsewhere. It asks that machine alone, never one beside it, and takes
+its answer only where that is a view. A room that hangs from no
+machine answers a view from its own store alone, as any room does for
+an id not shaped as a quest's.
 
 Two more name no document, and no quest: `{"Hyphae": {"quest":
 machine, "document": "cells"}}` and `{"Hyphae": {"quest": cell,
 "document": "cell"}}`, how each cell of a machine stands, or the one
-known by that id or address ([A Cell's Open
-View](#a-cells-open-view)). Each is asked by a session in a hold, as
-every read here is, so a strict hold and a process in no hold are
+known by that id or address ([A Cell's Open View](#a-cells-open-
+view)). Each is asked by a session in a hold, as every read here but
+how sessions stand is, so a strict hold and a process in no hold are
 refused it. A room's node answers itself where it is asked of its own
 machine's cells, or of a cell it holds that runs on it still, since
-only it can say whether such a cell still holds a process. Any
-other it asks of the machine it hangs from, alone: one that ended
-here too, which may run elsewhere since, as a carried session does.
-It takes that machine's answer only where it is a cell's view beside
-no record; what that machine refuses is said as `the view of a
-machine's cells is asked of <machine>, the machine this node hangs
-from, which holds each session's own word: <why>`. A room that
-hangs from no machine answers from what its own node holds. A name
-many cells go by, as a quest's address is, is so answered by the
-room alone where one of its own that runs goes by it. The log says
-which hold read which view, and from which machine, never what it
-was asked of or what it held.
+only it can say whether such a cell still holds a process. Any other
+it asks of the machine it hangs from, alone: one that ended here too,
+which may run elsewhere since, as a carried session does. It takes
+that machine's answer only where it is a cell's view beside no record;
+what that machine refuses is said as `the view of a machine's cells is
+asked of <machine>, the machine this node hangs from, which holds each
+session's own word: <why>`. A room that hangs from no machine answers
+from what its own node holds. A name many cells go by, as a quest's
+address is, is so answered by the room alone where one of its own that
+runs goes by it. The log says which hold read which view, and from
+which machine, never what it was asked of or what it held.
 
 A record the index doesn't hold is refused as
 `this node's index holds no such quest`, the index's word and not the
@@ -15413,7 +15412,7 @@ held; where the fence's file isn't the node's word alone the log says
 which path and how, and the hold is told only that it isn't.
 
 `mycelium sessions`, `machines`, `machines NAME`, `balance`, `place`,
-`stood`, `health` and `cells` ask the worker socket
+`stood`, `stands`, `health` and `cells` ask the worker socket
 `MYCELIUM_WORKER_SOCKET` names where
 no socket is named with `--socket` and no node's socket is there.
 `cells` reads this machine's first, which names the node's realm and
@@ -17050,8 +17049,9 @@ kind tells it as this is asked, `since` as its record says. `{"is":
 "unknown"}` is everything else: an id of no session here, another
 machine's session, one that left with no start marked, one that ended
 before the record began or less than ten minutes ago, and any session
-ended here while the node can't read all the `end` kind needs, or which
-sessions are parked, or that a mark of a park names.
+ended here where the node's last look couldn't read all the `end` kind
+needs, or while it can't read which sessions are parked as this is
+asked.
 
 What stands here is answered before what the record keeps, so a session
 that came back runs or is parked. Whoever purges what was held in a
