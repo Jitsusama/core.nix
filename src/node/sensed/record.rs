@@ -70,6 +70,44 @@ enum Read {
     Had,
 }
 
+/// What an answer to an ask for what moved after the count `after`
+/// shows of `records`, each under its session and the id its want
+/// goes by, and whether what rests of them moved. Each its asker
+/// `may` be shown takes the ask in ([`Record::asked`]). The answer
+/// passes over one it may not, and the count the answer gives, the
+/// highest it shows, is then no word of that record: where the ask
+/// is from beneath it and the count is at or past it, one shown
+/// before is unread again, as one set aside is
+/// ([`Record::asked_aside`]). An answer that shows none at or past a
+/// record gives no count that could be spent on it, and leaves it.
+pub(super) fn answered<'a>(
+    records: impl Iterator<Item = (&'a (String, String), &'a mut Record)>,
+    after: u64,
+    proof: Proof,
+    may: impl Fn(&Record) -> bool,
+) -> (Vec<Value>, bool) {
+    let (mut answer, mut passed) = (Vec::new(), Vec::new());
+    let (mut given, mut moved) = (after, false);
+    for ((_, want), record) in records {
+        if !may(record) {
+            passed.push(record);
+            continue;
+        }
+        let shows = record.seq > after;
+        moved |= record.asked(after, shows);
+        if shows {
+            given = given.max(record.seq);
+            answer.push(record.shown(want, proof));
+        }
+    }
+    for record in passed {
+        if record.seq > after && record.seq <= given {
+            record.asked_aside(after);
+        }
+    }
+    (answer, moved)
+}
+
 impl Record {
     /// A sense newly taken at `seq`, told how each of `units` beneath
     /// it stands `at` that time.
@@ -141,25 +179,6 @@ impl Record {
             self.read = Read::Shown;
         }
         had
-    }
-
-    /// Takes in an ask for what moved after the count `after` by
-    /// one that `may` be shown this record or may not: whether its
-    /// answer shows it, and whether what rests of it moved. An
-    /// answer passes over a record its asker may not be shown, and
-    /// the count that answer gives is then no word of it: where the
-    /// ask is from beneath it, one shown before is unread again, as
-    /// one set aside is ([`Self::asked_aside`]), and an ask by a
-    /// count at or past it says nothing of it.
-    pub(super) fn asked_by(&mut self, after: u64, may: bool) -> (bool, bool) {
-        let shows = may && self.seq > after;
-        if may {
-            return (shows, self.asked(after, shows));
-        }
-        if self.seq > after {
-            self.asked_aside(after);
-        }
-        (false, false)
     }
 
     /// Takes in such an ask while this record is set aside, where no
