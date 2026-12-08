@@ -3,7 +3,7 @@
 //! next count where it didn't, so a cell that read on meanwhile
 //! reads it.
 
-use super::again::{resting_tray, started_again};
+use super::again::{resting, resting_tray, started_again};
 use super::*;
 
 /// The senses these cases say: of change 12's state, and of change
@@ -392,5 +392,103 @@ fn an_ask_that_may_be_shown_nothing_of_a_record_leaves_it_unread() {
         first_at(&tray),
         json!(5),
         "an ask shown nothing of it read nothing of it"
+    );
+}
+
+/// What a session told only by the name its process gives is
+/// shown of AAAAAA's records after the count `after`: none of a
+/// sense taken of a unit its node's table opens to no cell but
+/// some, and none taken at all where the node has read no table.
+fn asked_by_name(tray: &Tray, after: u64) -> Vec<Value> {
+    tray.of("aaaaaa", "AAAAAA", after, Proof::Named)
+}
+
+/// Another source's changes, which the table of these cases opens
+/// to fenced cells alone.
+const OSPREY: &str = "changes/git.example/jsama/osprey";
+
+/// A table that opens tern's changes to every cell and osprey's to
+/// fenced cells alone, as a node reads it, with its folder.
+fn tern_open_to_every_cell() -> (tempfile::TempDir, Open) {
+    let dir = tempfile::tempdir().expect("a folder");
+    let file = dir.path().join("senses.json");
+    let table = json!({"open": [TERN], "fenced": [OSPREY]}).to_string();
+    fs::write(&file, table).expect("written");
+    fs::set_permissions(dir.path(), fs::Permissions::from_mode(0o700)).expect("its folder shut");
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600)).expect("it shut");
+    let declarers = [0, 65534, rustix::process::getuid().as_raw()];
+    let (open, why) = Open::read(Some(&file), &declarers);
+    assert_eq!(why, None, "the table is taken");
+    (dir, open)
+}
+
+// An ask by a count at or past a record's was its reader's word
+// that it has it, whatever the asker could be shown: one proved
+// only by name, asking on past a record its cell's own reader was
+// shown and never got, marked it read.
+#[test]
+fn an_ask_only_named_is_no_word_that_a_cells_own_reader_has_what_rests() {
+    let (dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+    assert_eq!(asked_by_name(&tray, 4).len(), 0, "one named asks on");
+
+    let again = started_again(&dir, &tray, |_| {});
+    again.stand(&second, 61_000);
+    let top = read(&again, 0)[0]["seq"].as_u64().expect("a count");
+    again.stand(&both, 62_000);
+    let told = read(&again, top);
+    assert_eq!(
+        told.len(),
+        1,
+        "an ask that could be shown neither says nothing of who has them: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}
+
+#[test]
+fn an_ask_only_named_is_no_word_that_a_cells_own_reader_has_what_is_set_aside() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    assert_eq!(asked_by_name(&tray, 3).len(), 0, "one named, by its count");
+    tray.stand(&both, 5_000);
+    let told = shown(&tray, 4);
+    assert_eq!(
+        told.len(),
+        1,
+        "its own reader never asked on past it, so it is told once more: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}
+
+#[test]
+fn an_ask_only_named_is_a_word_of_the_records_every_cell_may_read_and_no_other() {
+    let (dir, tray) = resting_tray();
+    let (_table, open) = tern_open_to_every_cell();
+    tray.opened(&open);
+    let osprey = format!("{OSPREY}/13");
+    let said = [format!("{TERN}/12 on=state"), format!("{osprey} on=state")];
+    let sensing = cell("AAAAAA", &[&said[0], &said[1]]);
+    tray.stand(&cells(&[("aaaaaa", sensing)]), 1_000);
+    found(&tray, &[line(12, json!({"state": "open"}))], 2);
+    let moved = json!({"unit": osprey, "fields": {"state": "open"}});
+    found(&tray, &[moved], 3);
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+    assert_eq!(
+        asked_by_name(&tray, 0).len(),
+        1,
+        "one named is shown tern's"
+    );
+    assert_eq!(asked_by_name(&tray, 4).len(), 0, "and asks on");
+
+    let read = resting(&dir, &tray);
+    let read: Vec<&Value> = read.iter().map(|record| &record["read"]).collect();
+    assert_eq!(
+        read,
+        [&json!(true), &json!(false)],
+        "it has the one it was shown, and says nothing of the one it wasn't"
     );
 }
