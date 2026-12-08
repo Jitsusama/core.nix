@@ -228,13 +228,27 @@ const NOT_REOPENED: &str = ", so it isn't reopened";
 /// here, where it was tried instead ([`Shared::started_where_placed`]).
 const AND_HERE: &str = ", and here: ";
 
-/// How a refusal goes on, and how it ends, where its start first waited
-/// beside the one a machine linked for and that room's time ran out
-/// ([`Shared::waits_beside`]): the machine, the time its room was given
-/// and what it lacked between them, said after whatever refused the
-/// start ([`Shared::placed`]), which [`before_its_wait`] reads alone.
+/// How a refusal goes on where its start first waited beside the one
+/// a machine linked for ([`Shared::waits_beside`]), and how it ends
+/// where that room's time ran out: the machine, the time its room was
+/// given and what it lacked between them, said after whatever refused
+/// the start ([`Shared::placed`]), which [`before_its_wait`] reads
+/// alone.
 const WAITED_BESIDE: &str = "; it waited beside the start ";
 const UNFED_BESIDE: &str = " and wasn't seen to be";
+
+/// How the same words end where anything else ended the wait
+/// ([`waited_until`]): the seconds it waited stand before them.
+const WAITED_IN_ALL: &str = "s in all";
+
+/// What a refusal goes on to say of a wait beside the start `machine`
+/// linked for that `ended` it `after` seconds on, where the room's
+/// time didn't run out: a start refused late is told what it waited
+/// for and how long, which only the node's log said (our council,
+/// 8 Dec: such a refusal read as one judged at once).
+fn waited_until(machine: &str, ended: &str, after: f64) -> String {
+    format!("{WAITED_BESIDE}{machine} linked for until {ended}, {after:.0}{WAITED_IN_ALL}")
+}
 
 /// How a machine, named before it, ends its refusal of a reopening of a
 /// session that never ended there, which began nothing and leaves no log
@@ -1917,10 +1931,10 @@ fn began_nothing_here(why: &str, machine: &str, folder: Option<&Path>) -> bool {
 /// of the start's own `named` words (a log's path may hold a space), so
 /// a peer's or a starter's refusal only ending in those words never
 /// escapes the limits. They are read in what stands before the words
-/// of a wait beside that ran out ([`before_its_wait`]), which a start
-/// so refused after such a wait carries last (our council, 8 Dec: read
-/// by how the whole ended, such a hold was no hold, and a start that
-/// began nothing spent the limits). It isn't one
+/// of a wait beside, however it ended ([`before_its_wait`]), which a
+/// start so refused after such a wait carries last (our council,
+/// 8 Dec: read by how the whole ended, such a hold was no hold, and a
+/// start that began nothing spent the limits). It isn't one
 /// [`began_nothing_here`] takes, since a start past room so refused
 /// stands rather than going elsewhere with a second log of the session.
 fn held_here_already(why: &str, machine: &str, named: &[String]) -> bool {
@@ -1937,14 +1951,14 @@ fn held_here_already(why: &str, machine: &str, named: &[String]) -> bool {
 }
 
 /// What refused a start, `why` without the words that follow it where
-/// the start first waited beside another and that room's time ran out
-/// ([`WAITED_BESIDE`]): they say nothing of whether anything began, and
-/// are taken off only where they end `why` whole, and before anything
-/// else of it is read, since the room names what it lacks in its own
-/// words.
+/// the start first waited beside another ([`WAITED_BESIDE`]), whether
+/// that room's time ran out or anything else ended the wait: they say
+/// nothing of whether anything began, and are taken off only where
+/// they end `why` whole, and before anything else of it is read, since
+/// the room names what it lacks in its own words.
 fn before_its_wait(why: &str) -> &str {
     why.rsplit_once(WAITED_BESIDE)
-        .filter(|(_, waited)| waited.ends_with(UNFED_BESIDE))
+        .filter(|(_, waited)| waited.ends_with(UNFED_BESIDE) || waited.ends_with(WAITED_IN_ALL))
         .map_or(why, |(refused, _)| refused)
 }
 
@@ -2577,14 +2591,17 @@ enum Waited {
 /// What a start goes on with once its wait beside the start a room
 /// linked for is over ([`Shared::waits_beside`]).
 enum WaitedBeside {
-    /// Nothing: it didn't wait, or it is placed as the realm stands.
+    /// Nothing: it didn't wait.
     AsItStands,
     /// The place another machine gave it, counted as its wait ended,
-    /// and when it was weighed.
-    Taken((placement::Decision, jiff::Timestamp)),
-    /// What a refusal goes on to say of a wait that ran out, from
-    /// [`WAITED_BESIDE`] to [`UNFED_BESIDE`].
-    RanOut(String),
+    /// and when it was weighed; and what a refusal there goes on to
+    /// say of the wait ([`waited_until`]).
+    Taken((placement::Decision, jiff::Timestamp), String),
+    /// What a refusal goes on to say of a wait that is over with no
+    /// place taken: from [`WAITED_BESIDE`] to [`UNFED_BESIDE`] where
+    /// the room's time ran out, and to [`WAITED_IN_ALL`] where the
+    /// room was fed or its machine went where no feed reaches it.
+    Over(String),
 }
 
 /// Where a machine went as a start waited for its room to be fed, that
@@ -18281,8 +18298,8 @@ impl<S: Store> Shared<S> {
         };
         let (taken, waited) = match beside {
             WaitedBeside::AsItStands => (None, None),
-            WaitedBeside::Taken(taken) => (Some(taken), None),
-            WaitedBeside::RanOut(waited) => (None, Some(waited)),
+            WaitedBeside::Taken(taken, waited) => (Some(taken), Some(waited)),
+            WaitedBeside::Over(waited) => (None, Some(waited)),
         };
         let answered = self
             .placed_as_it_stands((asked, at), fence, screen, (reopens, taken), who.as_ref())
@@ -19464,8 +19481,9 @@ impl<S: Store> Shared<S> {
     /// cost. A start that may not cost waits the same, since the room
     /// is the one place it has. Answers what the start goes on with:
     /// the place another machine gave it, counted as the wait ended;
-    /// what a refusal after says of a wait that ran out; else
-    /// nothing. With it, who asks, where that was read: before any
+    /// what a refusal after says of the wait, whatever ended it; and
+    /// nothing where it didn't wait. With it, who asks, where that was
+    /// read: before any
     /// wait, and held for all the start does after it
     /// ([`Self::placed_as_it_stands`]), as a make's asker is told as
     /// it was though it ends meanwhile. A grant read then holds the
@@ -19542,7 +19560,9 @@ impl<S: Store> Shared<S> {
                      {lacked}, {after:.0}s on, so the start of {program} that waited \
                      beside the one it linked for is placed"
                 );
-                WaitedBeside::AsItStands
+                let fed =
+                    format!("{machine}'s room no longer said a session there would lack {lacked}");
+                WaitedBeside::Over(waited_until(&machine, &fed, after))
             }
             Ok(Some(Waited::Away(away))) => {
                 said!(
@@ -19551,7 +19571,8 @@ impl<S: Store> Shared<S> {
                      waited beside the one it linked for is placed as it stands",
                     away.said()
                 );
-                WaitedBeside::AsItStands
+                let went = format!("{machine} {}", away.said());
+                WaitedBeside::Over(waited_until(&machine, &went, after))
             }
             Err((on, taken)) => {
                 said!(
@@ -19559,7 +19580,8 @@ impl<S: Store> Shared<S> {
                      beside the start {machine} linked for, so it waits no longer for \
                      that room to be handed {lacked}"
                 );
-                WaitedBeside::Taken(taken)
+                let took = format!("{on} would take it");
+                WaitedBeside::Taken(taken, waited_until(&machine, &took, after))
             }
             Ok(None) => {
                 said!(
@@ -19567,7 +19589,7 @@ impl<S: Store> Shared<S> {
                      of its {given}s, so the start of {program} that waited beside the \
                      one it linked for goes on as it stands"
                 );
-                WaitedBeside::RanOut(format!(
+                WaitedBeside::Over(format!(
                     "{WAITED_BESIDE}{machine} linked for, whose room was given {given}s \
                      to be handed {lacked}{UNFED_BESIDE}"
                 ))
@@ -62002,6 +62024,68 @@ esac
         }
     }
 
+    // Our council on the wait beside (2026-12-08): a refusal said only
+    // of a wait that ran out, so a start refused late after a wait a
+    // stop, a feed or another machine ended read as one judged at
+    // once. Each such wait is said last too, to another end, and this
+    // node's own hold is read before those words as before the others.
+    #[test]
+    fn this_nodes_own_hold_keeps_a_start_unbegun_after_a_wait_beside_something_ended() {
+        let after = |refused: &str, waited: &str| format!("{refused}; it waited beside {waited}");
+        let cases = [
+            (
+                after(
+                    "s-1 is being reopened on skiff already",
+                    "the start osprey linked for until osprey was stopped, 840s in all",
+                ),
+                true,
+                "after a wait its machine's stop ended",
+            ),
+            (
+                after(
+                    "wren hasn't the folder /src, and here: s-1 is being reopened on skiff already",
+                    "the start osprey linked for until heron would take it, 12s in all",
+                ),
+                true,
+                "after the refusal where placement chose, and a wait another machine ended",
+            ),
+            (
+                after(
+                    "s-1 is being reopened on skiff already",
+                    "the start osprey linked for until osprey's room no longer said a \
+                     session there would lack a tool, and here: one, 70s in all",
+                ),
+                true,
+                "a wait whose room named what it lacked in the words a refusal here follows",
+            ),
+            (
+                after(
+                    "s-1 is being reopened on wren already",
+                    "the start osprey linked for until osprey was stopped, 840s in all",
+                ),
+                false,
+                "another's hold, after such a wait",
+            ),
+            (
+                after(
+                    "s-1 is being reopened on skiff already",
+                    "the start osprey linked for until osprey was stopped, 840s in all, and \
+                     it failed",
+                ),
+                false,
+                "such a wait's words with more after them",
+            ),
+        ];
+        let named = hold::turn::sessions_named(&[
+            "pi".to_owned(),
+            "--session".to_owned(),
+            "/k/My Logs/2026Z_s-1.jsonl".to_owned(),
+        ]);
+        for (why, unbegun, case) in cases {
+            assert_eq!(held_here_already(&why, "skiff", &named), unbegun, "{case}");
+        }
+    }
+
     // As a cloud machine no person works at says them, taking the
     // person's relay as an agent's.
     #[test]
@@ -64616,6 +64700,18 @@ esac
         );
     }
 
+    /// Whether `refused` ends by saying its start waited beside the
+    /// start osprey linked for until `ended`, and how many seconds
+    /// that was in all, whatever the count.
+    fn waited_beside_until(refused: &str, ended: &str) -> bool {
+        refused
+            .rsplit_once("; it waited beside the start osprey linked for until ")
+            .and_then(|(_, waited)| waited.strip_prefix(ended))
+            .and_then(|after| after.strip_prefix(", "))
+            .and_then(|after| after.strip_suffix("s in all"))
+            .is_some_and(|count| !count.is_empty() && count.bytes().all(|b| b.is_ascii_digit()))
+    }
+
     // Our council on the wait beside (2026-12-08): nothing held that
     // the start beside goes on once the room's machine is stopped,
     // where no feed reaches it.
@@ -64659,9 +64755,11 @@ esac
             .expect("osprey linked again, it waits no longer")
             .expect_err("no link reaches osprey in this test");
         assert!(
-            asked.contains(ASKED_OF_OSPREY) && !asked.contains("waited beside"),
-            "it went on to osprey as it was started again, and is told of no wait \
-             that ran out: {asked}"
+            asked.contains(ASKED_OF_OSPREY)
+                && waited_beside_until(&asked, "osprey was stopped")
+                && !asked.contains(" and wasn't seen to be"),
+            "it went on to osprey as it was started again, and is told last how long \
+             it waited beside and what ended that wait, none that ran out: {asked}"
         );
     }
 
@@ -64719,8 +64817,10 @@ esac
             .expect("a machine that takes it ends its wait beside osprey's start")
             .expect_err("no link reaches heron in this test");
         assert!(
-            asked.contains("no link reaches heron now") && told("heron would take the start"),
-            "it was asked of heron, and the log is told why its wait ended: {asked}"
+            asked.contains("no link reaches heron now")
+                && told("heron would take the start")
+                && waited_beside_until(&asked, "heron would take it"),
+            "it was asked of heron, and it and the log are told why its wait ended: {asked}"
         );
     }
 
@@ -65101,6 +65201,14 @@ esac
         assert!(
             asked.contains(ASKED_OF_OSPREY),
             "fed, it is placed on the person's room as the person's, who asked it: {asked}"
+        );
+        assert!(
+            waited_beside_until(
+                &asked,
+                "osprey's room no longer said a session there would lack delta"
+            ),
+            "and its refusal says last how long it waited beside, and that the room \
+             was fed: {asked}"
         );
     }
 

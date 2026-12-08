@@ -10717,7 +10717,13 @@ machine would take the start, counted there as the wait ends so one
 place takes one such start, or the room's time is out, and a
 refusal after a wait that ran out says so, `it waited beside the
 start MACHINE linked for, whose room was given 900s to be handed
-delta and wasn't seen to be`. A start that may not cost waits the
+delta and wasn't seen to be`. A refusal after a wait that anything
+else ended says that last too, so a start refused late is told what
+it waited for and how long: `it waited beside the start MACHINE
+linked for until MACHINE was stopped, 840s in all`, `until MACHINE
+left the realm`, `until MACHINE's room no longer said a session
+there would lack delta` or `until OTHER would take it`. A start that
+may not cost waits the
 same, the room being the one place it has. Who asks such a start is
 read once, before it waits, and held for all it does after, as a
 make's asker is told as it was though it ends meanwhile: its asker
