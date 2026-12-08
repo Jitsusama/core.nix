@@ -6254,8 +6254,9 @@ onLinux {
           # `last_words` and `ahead`, each a holder the link's
           # end starts empty; and the two searches, made again at
           # 2e5b12ae, find the lines they found at 18b1dd1a and
-          # no other. What calls `dialled` was not read again
-          # there either. What
+          # no other. The three lines of src/node/mod.rs that call
+          # `dialled` are the same three, each the same; the runs
+          # they stand in were not read again there either. What
           # else is held is which calls hand the
           # word as true unasked: the test's answer below and the
           # two read after it, each from the last line of the
@@ -9011,24 +9012,42 @@ onLinux {
         "frame Have"
         # Another machine saying a message. What this machine's
         # end takes of one is not read here but for one thing the
-        # lock at 2e5b12ae brought, read in `message_refused` of
-        # src/link/mod.rs and in src/link/last_words.rs. From a
-        # worker, a line whose sender holds no presence through
-        # the link waited for one and was taken only once it
-        # stood. Now one signed by a name that a session gone
-        # from that worker answered to, among those this
-        # machine's store still keeps as gone, is taken as it
-        # comes, as that session's last words, and the log says
-        # the first such line of each name. It is weighed last:
-        # a line this machine already holds, one that steers its
-        # sessions, one that goes beyond a worker, one that
-        # withdraws another's and one signed by a name a session
-        # living elsewhere answers to are each refused before
-        # it, in the order they were. The names are read from
-        # the store no more than once a minute for each link,
-        # and anew once the link lets a session go. How long the
-        # store keeps a session as gone, a week by the comment
-        # there, was not read.
+        # lock at 2e5b12ae brought, read once for this record in
+        # `message_refused` and `speaks_as` of src/link/mod.rs
+        # and in src/link/last_words.rs, and held by no check: a
+        # lock that changes it fails nothing here. From a worker,
+        # a line whose sender holds no presence through the link
+        # waited for one and was taken only once it stood. From
+        # that lock one signed by a name that a session gone from
+        # that worker answered to, among those this machine's
+        # store still keeps as gone, is taken as it comes, as
+        # that session's last words, and the log says the first
+        # such line of each name. It is weighed last: a line this
+        # machine already holds, one that steers its sessions,
+        # one that goes beyond a worker and one that withdraws
+        # another's are each refused before it, in the order
+        # they were. So is one signed by a name a session
+        # elsewhere answers to, but only while this machine
+        # holds a presence of that session that holds the name:
+        # `speaks_as`, which says so, is the same line for line,
+        # and what it leans on to say a presence holds a name
+        # was not read. So a name both a session gone from the
+        # worker and a session elsewhere answered to is taken as
+        # the worker's once no such presence stands. The names
+        # are read from the store at a link's first need of them
+        # and stand a minute, or until the link lets a session
+        # of the worker's go, which the worker's own word that a
+        # session ended does: a worker can have them read at
+        # every line. Not read: how long the store keeps a
+        # session as gone, a week by the comment there, and how
+        # many; and src/link/ahead.rs, which the same lock
+        # brings, by whose comment a link says once more, behind
+        # a presence, a line of its own sessions that went ahead
+        # of its sayer, the far end judging it afresh. As the
+        # start's record below says of a node on Linux, no
+        # switch starts a node again: an end takes this from its
+        # node's next start, and a lock taken back leaves it
+        # until then.
         "frame Message"
         "frame Presence"
         "frame Patch"
@@ -9072,21 +9091,30 @@ onLinux {
         # weighs it of the machine that made it, which a key a
         # hand pinned proved, to lift its own refusal to carry
         # back to a maker that would start none. So a room on
-        # this lock whose maker's end is older carries none
-        # back, and says each session runs on where it is. A
-        # maker's end is older until its node starts again on
-        # this lock, which no switch does for a node that runs
+        # 18b1dd1a or a later lock whose maker's end is older
+        # carries none back, and says each session runs on where
+        # it is. A maker's end is older until its node starts
+        # again on such a lock, which no switch does for a node
+        # that runs
         # on Linux (`units.nix`), and nothing here tells the
         # person so. Read
         # at 18b1dd1a in `carried_back`, `asks_no_carry_back`
         # and `starts_nowhere_back` of src/link/mod.rs and in the
         # comment over `answer_back`. At 2e5b12ae, the lock core
         # took after 18b1dd1a, those three runs and `answer_back`
-        # are the same line for line, the comments over the four
-        # are the same, and src/link/membership.rs, which holds
-        # `homes`, is unchanged. That lock brings mends of the
-        # carry back, in the node and the carry: what they
-        # change outside these runs was not read here.
+        # are the same line for line, and so are the comment
+        # lines over the four, which the words said above by the
+        # comments came from. `carried_back` asks
+        # `sibling_arrival` of src/carry/mod.rs whether a start
+        # is such an arrival, and `answer_back` asks
+        # `unordered_arrival` there: each is the same line for
+        # line, and no more of src/carry was read.
+        # src/link/membership.rs, which holds `homes`, is
+        # unchanged. That lock was taken for mends of the carry
+        # back, in the node and the carry: what they change
+        # outside these runs was not read here, so what the
+        # comments say the node does stands at this lock on the
+        # comments alone, as it did.
         "frame Start"
         "frame Steer"
         "frame Update"
@@ -9214,15 +9242,19 @@ onLinux {
         # it finds the lines it found at 18b1dd1a, `stood` and
         # `word` of src/link/starts.rs the same line for line,
         # and the line of the run that weighs this ask the same.
-        # The asker of src/link/moved.rs changed in three things.
-        # A kernel that can't be asked which address the machine
+        # The asker of src/link/moved.rs changed in two things,
+        # read in that file and in src/link/moved/minding.rs. A
+        # kernel that can't be asked which address the machine
         # would send from, as on a machine out of files, tells
-        # of no move: what it said last stands. A link left
-        # unjudged says no more than eight reasons in the log
-        # until it is judged again. And a refusal of an ask
-        # whose signal alone was let go leaves the link unjudged
-        # whichever end gave it. It still asks at most twice a
-        # move and still waits ten seconds.
+        # of no move, what it said last standing: no link is
+        # asked for a word then, and none is ended for its
+        # silence. And a link left unjudged says no more than
+        # eight reasons in the log until it is judged again.
+        # `answers` of minding.rs, which puts the ask at most
+        # twice a move and waits ten seconds from its being
+        # written, changes in two comment lines alone: so an ask
+        # refused before its link said it was written still ends
+        # no link, and one refused after still counts as said.
         "frame Stood"
         # Another machine asking that this machine stay on the build it
         # runs, taking none a room beside it passes on, or stop staying:
