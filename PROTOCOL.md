@@ -1409,7 +1409,8 @@ The lines are:
    what was older than the hour reached it by no link after. So
    a machine that comes to send the one that made it each line
    reads back, once a link, behind its next catch-up, what its
-   own sessions said before the link's reach, a day at most, and
+   own sessions said before the link's reach, from the mark an
+   earlier link kept and a day at most, and
    sends each that the other end's `Have` didn't name, the
    oldest first and 200 at a time: the first as the reading
    begins and 200 more behind each keep's catch-up, none behind
@@ -1417,13 +1418,20 @@ The lines are:
    started between two keeps. A busy room's own
    sessions said twelve thousand lines in a day, so its day goes
    over an hour of keeps and never as one burst at the machine
-   every room's link ends at. A reading of more than 200 says as
+   every room's link ends at. A machine that kept no mark is on
+   its first link under a build that reads back, and reads back
+   an hour before the link's reach and no further, as long as a
+   link holds a line back: on 8 December 2026 a room said 9,147
+   lines of its day so, and the machine that made it passed on
+   as fresh, a day late, each it held no longer. A reading of
+   more than 200 says as
    it begins `HERE reads back N of its own sessions' lines from
    before this link's reach for MAKER, a day back at most, 200 a
    keep`, and as its last line goes the log says `HERE read back
    N of its own sessions' lines from before this link's reach, a
    day back at most, and sent MAKER the M of them it isn't known
-   to hold`, and how many messages of that time couldn't be read
+   to hold`, each saying `an hour` for `a day` where no mark was
+   kept, and how many messages of that time couldn't be read
    and are left out, where any. A line whose sender answers to a
    session held as another machine's, living or ended while its
    presence is held, or to one a `Have` let go as this link

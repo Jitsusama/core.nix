@@ -199,12 +199,15 @@ const HELD_FOR: Duration = Duration::from_secs(60 * 60);
 
 /// How far back a machine reads the lines its own sessions said for
 /// the machine that made it, once a link that tells that one each
-/// ([`End::read_its_own_back`]): a day. A line held back longer than
+/// ([`End::read_its_own_back`]), from the mark an earlier link
+/// kept: a day. A line held back longer than
 /// [`HELD_FOR`] before its link ended is in no record kept for the
 /// next, and before any later link's reach. A day and no longer,
 /// since an older line reaching a session through that machine alone
 /// is a question whose use is gone, and a week of a busy machine's
-/// lines is a burst at the one node every room's link ends at.
+/// lines is a burst at the one node every room's link ends at. One
+/// that kept no mark reads back [`HELD_FOR`] before its link's
+/// reach and no further ([`Back::Hour`]).
 const READ_BACK: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// How many of those lines a reading sends at once, the oldest
@@ -4784,6 +4787,8 @@ struct DayRead {
     sent: usize,
     /// How many messages of that time couldn't be read.
     unread: usize,
+    /// How far back it might reach.
+    back: Back,
     /// What of that time was left to other machines.
     elsewhere: Elsewhere,
     /// The names, each in lower case, that sessions held through the
@@ -4806,6 +4811,27 @@ struct DayRead {
     came: Arc<AtomicU64>,
     /// How many had come as a keep last asked.
     asked: u64,
+}
+
+/// How far back a reading may reach, as its log says.
+#[derive(Debug, Clone, Copy, Default)]
+enum Back {
+    /// A day, from the mark an earlier link kept ([`READ_BACK`]).
+    #[default]
+    Day,
+    /// An hour before the link's reach, where no mark is kept
+    /// ([`HELD_FOR`]).
+    Hour,
+}
+
+impl Back {
+    /// How the log says it.
+    const fn said(self) -> &'static str {
+        match self {
+            Self::Day => "a day",
+            Self::Hour => "an hour",
+        }
+    }
 }
 
 /// What a reading left to other machines of the lines of its time
@@ -11582,7 +11608,9 @@ impl<S: Store> End<S> {
     /// Reads back, once a link, the lines this machine's own sessions
     /// said before this link's reach, [`READ_BACK`] at most and no
     /// further than a link last marked the other end as sent each
-    /// ([`Self::mark_told_whole`]), and sends those it isn't known to
+    /// ([`Self::mark_told_whole`]), or, where none marked it,
+    /// [`HELD_FOR`] before that reach and no further, and sends
+    /// those it isn't known to
     /// hold, [`READ_BACK_A_KEEP`] behind the first catch-up after
     /// this end comes to tell the machine that made it each line,
     /// and as many behind each keep's catch-up after
@@ -11593,6 +11621,18 @@ impl<S: Store> End<S> {
     /// from their home for hours, as one that no person worked at,
     /// and what was older than the hour as those links ended reached
     /// home by no link after.
+    ///
+    /// A machine that kept no mark is on its first link under a
+    /// build that reads back, and a day read then is a day of what
+    /// its home mostly holds or has let go: on 8 December 2026 a
+    /// room of nine seats said 9,147 lines so over three quarters
+    /// of an hour, and its home handed on as fresh, a day late,
+    /// each it held no longer. What a link may hold back is an
+    /// hour, and what came after the link's reach goes by its
+    /// catch-up, so that reading reaches an hour before the reach:
+    /// no line goes by it that a link's own record couldn't have
+    /// brought. A mark kept says what the other end was sent, so
+    /// what was said since is read however old, the day at most.
     ///
     /// Only the machine that made this one is read back for, which
     /// holds every machine's sessions, and only one this end reads
@@ -11616,7 +11656,8 @@ impl<S: Store> End<S> {
     /// of more than one slice says as it begins
     /// how many it is of. The other end keeps each as any line of
     /// this machine's and sends it on where it can be used: a
-    /// session the line never reached takes it up to a day late. A
+    /// session the line never reached takes it late, by as long as
+    /// the reading reached back. A
     /// send that fails ends the link, and the next reads on from
     /// the last slice marked.
     async fn read_its_own_back(
@@ -11649,7 +11690,9 @@ impl<S: Store> End<S> {
         }
         let day = now() - millis(READ_BACK);
         let told = self.store.told_whole_until(&self.other);
-        let from = told.map_or(day, |until| until.max(day));
+        let hour = self.reach.saturating_sub(millis(HELD_FOR)).max(day);
+        self.day.back = told.map_or(Back::Hour, |_| Back::Day);
+        let from = told.map_or(hour, |until| until.max(day));
         self.whole.read_back = ReadBack::Reading;
         if from >= self.reach {
             // Nothing is before this link's reach to read: the mark
@@ -11681,10 +11724,11 @@ impl<S: Store> End<S> {
         if self.day.read > READ_BACK_A_KEEP {
             said!(
                 "{} reads back {} of its own sessions' lines from before this link's reach \
-                 for {}, a day back at most, {READ_BACK_A_KEEP} a keep",
+                 for {}, {} back at most, {READ_BACK_A_KEEP} a keep",
                 self.here,
                 self.day.read,
-                self.other
+                self.other,
+                self.day.back.said()
             );
         }
         self.read_on(writing).await
@@ -11726,10 +11770,11 @@ impl<S: Store> End<S> {
         if self.day.whole {
             let left_out = self.day.left_out();
             said!(
-                "{} read back {} of its own sessions' lines from before this link's reach, a \
-                 day back at most, and sent {} the {} of them it isn't known to hold{left_out}",
+                "{} read back {} of its own sessions' lines from before this link's reach, {} \
+                 back at most, and sent {} the {} of them it isn't known to hold{left_out}",
                 self.here,
                 self.day.read,
+                self.day.back.said(),
                 self.other,
                 self.day.sent
             );
