@@ -7476,8 +7476,26 @@ session says of itself:
   under another session's id owns nothing, and two presences claiming
   one session refuse the carry outright. Where one pi hosts several sessions,
   the asker's own `PI_SESSION_ID`, read from its process, says which,
-  and it must be one of them. Where the kernel can't say when a process
-  started, as on a Mac, the ask is refused.
+  and it must be one of them. Where the kernel counts no ticks, as on
+  a Mac, the node asks the machine's own tools instead. An `owner` no
+  host holds is believed there where `ps`, run from `/bin` in UTC and
+  the C locale, lists `owner.pid` as started in the second
+  `owner.startedAt` says, in milliseconds since 1970, and named `pi`
+  whole; where no other such session claims that process; and where
+  `lsof`, run from `/usr/sbin`, names the session's log among the
+  files it holds open. Each tool is waited on five seconds at most: a
+  `ps` that can't be run, ends badly or goes on past that refuses the
+  ask, and an `lsof` that does backs no claim. An `owner` that names a
+  host proves nothing there, since no host's record is read. This
+  fences habit alone, as it does for a session no fence holds
+  anywhere: on a Mac any process of the person's account that names
+  itself `pi`, writes a presence for a session not standing and holds
+  a log of that name open is taken as that session, in every ask this
+  proof backs: a reopening that leaves its fence behind, a fork, a
+  hold's end, an orchestration, a run's session and a make's asker,
+  the person's grant to that address included. What reads a session's
+  fence is refused on a Mac still, so a carry ordered there is
+  refused where its session's fence is asked for.
 - Who orchestrates is the node's own record, `orchestrations.json` in
   mycelium's folder, of what each orchestrator told it with
   `{"Orchestrates": {"heads", "quests"}}`: the session asking, proved as
@@ -10735,9 +10753,11 @@ end. The program is told who asked in `MYCELIUM_ASKER`: the address
 of the session the kernel and pi's records prove asks, as a steer's
 orchestrator is proved, as that session's own presence says it; else
 `person` for the person's own login; else `unknown`, as for an agent
-no session is proved for, a session whose presence says no address of
-letters and digits (told in capitals), or any agent on a Mac, which
-proves no session. A session the person granted is told `person`
+no session is proved for or a session whose presence says no address
+of letters and digits (told in capitals). On a Mac a session is
+proved by what the machine's tools list, which fences habit alone (A
+Carry an Orchestrator Orders). A session the person granted is told
+`person`
 instead, while its grant stands: `grants.json`, beside the node's book
 of makes, is a JSON list of `{"address", "said", "at", "until"}`, the
 session's address, the person's words granting it, when they said them
@@ -13552,9 +13572,10 @@ record lists. A pi host's sessions share its process, so one of them
 is proved instead by the pi-spawner its command runs below, where
 the host said that spawner serves it (A Hosted Session's Spawner).
 Otherwise the sessions of a host holding more than one, the
-person's, one on a Mac, where the node can't read when a process
-started, and
-one asked from another machine are told none. An agent's run is told
+person's, one a host holds on a Mac, where no host's record is
+read, and one asked from another machine are told none. A session no
+host holds on a Mac is proved by what the machine's tools list (A
+Carry an Orchestrator Orders). An agent's run is told
 the `tmp` folder of its quest's scratch as its `TMPDIR`, made where
 it isn't yet, since pi-fence grants the scratch of the one quest
 that names, as it does a session's of that quest. A run naming no

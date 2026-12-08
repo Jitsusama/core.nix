@@ -24,7 +24,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -67,6 +67,16 @@ const PS: &str = "bin/ps";
 
 /// Where `lsof` is found under the folder a machine's tools are in.
 const LSOF: &str = "usr/sbin/lsof";
+
+/// How long a machine's tool is waited on. `ps` and `lsof` answer in
+/// well under a second, and one that answers nothing, as `lsof` may
+/// of a file on a mount that answers nothing, would hold the thread
+/// that asked for as long as it ran.
+const PATIENCE: Duration = Duration::from_secs(5);
+
+/// How often a tool that has said all it will is looked at for
+/// having ended.
+const LOOKED_AT_EVERY: Duration = Duration::from_millis(5);
 
 /// The months, as `ps` names them where it is asked in the C locale.
 const MONTHS: [&str; 12] = [
@@ -164,9 +174,11 @@ impl Processes {
             }),
             Self::Listed(root) => {
                 let listed = tool(root, PS)
-                    .and_then(|mut ps| ps.args(["-axo", "pid=,ppid=,comm="]).output().ok())
-                    .filter(|ran| ran.status.success())
-                    .map(|ran| listing(&String::from_utf8_lossy(&ran.stdout)))
+                    .and_then(|mut ps| {
+                        ps.args(["-axo", "pid=,ppid=,comm="]);
+                        ran(ps)
+                    })
+                    .map(|listed| listing(&String::from_utf8_lossy(&listed)))
                     .unwrap_or_default();
                 walk(&|process| listed.get(&process).map(|(_, parent)| *parent))
             }
@@ -238,7 +250,8 @@ impl Processes {
     /// [`LOADS_CODE`] set to load code into it. Where such a
     /// machine's node wouldn't, no spawner is ever said for the host, so
     /// what runs below one is told the host's one session, as before
-    /// spawners were said; a Mac's sessions are told none.
+    /// spawners were said; a session a host holds on a Mac is told
+    /// none.
     fn takes_word_of(&self, host: i32) -> bool {
         let Self::Folder(procs) = self else {
             return false;
@@ -268,7 +281,18 @@ impl Processes {
         named(&status).map(|(name, _)| name == SPAWNER)
     }
 
-    /// What is told of process `pid`.
+    /// What is told of process `pid`. Where the machine's tools list
+    /// its processes, as on a Mac, no unit is read, so it is told by
+    /// its forebears alone ([`forebears`]), and a `ps` that can't be
+    /// run, or goes on past its time ([`ran`]), tells nothing. That
+    /// is the Mac's known limit: a process an agent leaves behind,
+    /// its parent gone and process 1 its parent now, has no pi among
+    /// its forebears and is told as the person. Nothing there tells
+    /// the person's own shell from such an orphan in a way a process
+    /// of the account can't forge, and a mark that would (a terminal
+    /// it leads, say) would refuse what the person starts from no
+    /// terminal. On Linux the agents' unit is read first, so one
+    /// left behind is still an agent's while it stays in its unit.
     fn tell(&self, pid: i32) -> Told {
         match self {
             Self::Folder(procs) => {
@@ -283,13 +307,13 @@ impl Processes {
                 })
             }
             Self::Listed(root) => {
-                let Some(listed) = tool(root, PS)
-                    .and_then(|mut ps| ps.args(["-axo", "pid=,ppid=,comm="]).output().ok())
-                    .filter(|ran| ran.status.success())
-                else {
+                let Some(listed) = tool(root, PS).and_then(|mut ps| {
+                    ps.args(["-axo", "pid=,ppid=,comm="]);
+                    ran(ps)
+                }) else {
                     return Told::Untold;
                 };
-                let listed = listing(&String::from_utf8_lossy(&listed.stdout));
+                let listed = listing(&String::from_utf8_lossy(&listed));
                 forebears(pid, |process| listed.get(&process).cloned())
             }
             Self::Unattended(_) => Told::Agent(UNATTENDED.to_owned()),
@@ -473,8 +497,9 @@ const CHILDREN_READ: usize = 64 * 1024;
 ///
 /// # Errors
 ///
-/// Where who owns `session` can't be proved, or its process read, as on a
-/// Mac, or its host's record names no fence for it, or a forebear or a
+/// Where who owns `session` can't be proved, or its process can't be
+/// read, as on a Mac, whatever is proved of its owner there, or its
+/// host's record names no fence for it, or a forebear or a
 /// mark of its line can't be read, since then the fence it runs in
 /// can't be told. So too where the look below its process couldn't
 /// read all it had to ([`Tree::fences_below`]) and neither it nor its
@@ -1649,6 +1674,46 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
     root.is_absolute().then(|| Command::new(root.join(name)))
 }
 
+/// What `tool` wrote to its output, where it ended well inside
+/// [`PATIENCE`]; none where it couldn't be started, ended badly, or
+/// was still running or still writing when that time was up, in
+/// which case it is killed and waited for, so none is left running.
+/// It is given no input, and what it says of its errors goes nowhere.
+fn ran(mut tool: Command) -> Option<Vec<u8>> {
+    use std::io::Read as _;
+    let asked = Instant::now();
+    let mut child = tool
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let (said, heard) = std::sync::mpsc::channel();
+    // Read apart, so a tool that writes nothing and never ends is
+    // waited on no longer than one that ends.
+    if let Some(mut output) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut wrote = Vec::new();
+            let _ = said.send(output.read_to_end(&mut wrote).map(|_| wrote));
+        });
+    }
+    let wrote = heard.recv_timeout(PATIENCE).ok().and_then(Result::ok);
+    let ended = loop {
+        match child.try_wait() {
+            Ok(Some(ended)) => break Some(ended),
+            Ok(None) if wrote.is_some() && asked.elapsed() < PATIENCE => {
+                std::thread::sleep(LOOKED_AT_EVERY);
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+        }
+    };
+    ended.filter(std::process::ExitStatus::success).and(wrote)
+}
+
 /// The owners `claims` prove on a machine that tells of its processes
 /// by the tools under `root`, as a Mac does, whose kernel counts no
 /// ticks: there a presence says when its owner started in
@@ -1660,7 +1725,8 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 /// in `logs` among the files it holds open. No host's record is read
 /// here, so a claim that names a host proves nothing.
 /// `ps` is asked once for every claim, and `lsof` only of a process
-/// whose claim the listing backs.
+/// whose claim the listing backs; each is waited on no longer than
+/// [`PATIENCE`], and one still running then tells nothing ([`ran`]).
 ///
 /// This fences habit and no more, as [`proved`] does for a session no
 /// fence holds: any process of the account may name itself `pi`, write
@@ -1668,19 +1734,28 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 /// proved is which process keeps pi's habit for a session, never that
 /// no other process of the account stands in for one that isn't
 /// running. A start is told to the second, so a later process given
-/// the same id within it reads as the first. What rests on a session's
-/// fence stays refused here ([`shown_fence`]).
+/// the same id within it reads as the first. What reads a session's
+/// fence stays refused here ([`shown_fence`], [`shown_fences`],
+/// [`Spawners::register`]), so a carry ordered on a Mac is refused
+/// where its fence is asked for. Every other ask this proof backs is
+/// open there to whatever passes as a session not standing: a
+/// reopening that leaves its fence behind for a looser machine and
+/// a fork, a run told its session and its quest's scratch, a hold's
+/// end, an orchestration, and a make's asker, as the person where
+/// that session's address holds the person's grant. No fence stands
+/// between a Mac's processes and the person's login today, so
+/// refusing these would stop the person's own sessions and no
+/// forger; the day a session there runs fenced, they are shut as
+/// the fence's readers are.
 fn proved_listed(claims: &[Claim], root: &Path, logs: &Path) -> Result<Vec<(String, i32)>, String> {
     let listed = tool(root, PS)
         .and_then(|mut ps| {
             ps.args(["-axo", "pid=,lstart=,comm="])
                 .env("TZ", "UTC")
-                .env("LC_ALL", "C")
-                .output()
-                .ok()
+                .env("LC_ALL", "C");
+            ran(ps)
         })
-        .filter(|ran| ran.status.success())
-        .map(|ran| starts(&String::from_utf8_lossy(&ran.stdout)))
+        .map(|listed| starts(&String::from_utf8_lossy(&listed)))
         .ok_or_else(|| {
             "this machine's processes can't be listed, so who owns a session can't be \
              proved and no carry is ordered"
@@ -1758,16 +1833,17 @@ fn second_of(month: &str, day: &str, time: &str, year: &str) -> Option<i64> {
 
 /// Whether process `pid` holds open the log pi keeps of `session` in
 /// `logs`, as `lsof -p PID -Fn` under `root` names each file it holds
-/// open, on a line that begins `n`, and ends well ([`holds_log`]).
+/// open, on a line that begins `n`, and ends well in its time
+/// ([`holds_log`], [`ran`]).
 fn lists_log(root: &Path, pid: i32, logs: &Path, session: &str) -> bool {
-    let Some(held) = tool(root, LSOF)
-        .and_then(|mut lsof| lsof.args(["-p", &pid.to_string(), "-Fn"]).output().ok())
-        .filter(|ran| ran.status.success())
-    else {
+    let Some(held) = tool(root, LSOF).and_then(|mut lsof| {
+        lsof.args(["-p", &pid.to_string(), "-Fn"]);
+        ran(lsof)
+    }) else {
         return false;
     };
     let named = format!("_{session}.jsonl");
-    String::from_utf8_lossy(&held.stdout)
+    String::from_utf8_lossy(&held)
         .lines()
         .filter_map(|line| line.strip_prefix('n'))
         .any(|log| is_log(Path::new(log), logs, &named))
@@ -4622,6 +4698,62 @@ mod tests {
                     .to_owned()
             ),
             "where no `ps` can be run"
+        );
+    }
+
+    /// Puts at `path` a stand-in tool that says `said` only once
+    /// seven seconds have passed, longer than any tool is waited on.
+    fn slow(path: &Path, said: &str) {
+        crate::stand_in::program(path, &format!("#!/bin/sh\nsleep 7\n{said}"));
+    }
+
+    #[test]
+    fn a_mac_whose_ps_goes_on_past_its_time_proves_nothing_and_says_so() {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let log = log_of(logs.path(), "s-own");
+        let root = tools(&[LISTED_58], &[(58, &log)], 0);
+        slow(
+            &root.path().join("bin/ps"),
+            &format!("echo '{LISTED_58}'\n"),
+        );
+        assert!(
+            proved(
+                &[macs_claim("s-own", 58, STARTED_58)],
+                &Processes::Listed(root.path().into()),
+                hosts.path(),
+                logs.path()
+            )
+            .is_err_and(|why| why.contains("this machine's processes can't be listed")),
+            "a `ps` still running when its time is up is waited on no longer, whatever it \
+             would have listed"
+        );
+    }
+
+    #[test]
+    fn a_macs_lsof_that_goes_on_past_its_time_tells_of_no_log_held() {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let log = log_of(logs.path(), "s-own");
+        let root = tools(&[LISTED_58], &[(58, &log)], 0);
+        slow(
+            &root.path().join("usr/sbin/lsof"),
+            &format!("echo 'n{}'\n", log.display()),
+        );
+        assert_eq!(
+            proved(
+                &[macs_claim("s-own", 58, STARTED_58)],
+                &Processes::Listed(root.path().into()),
+                hosts.path(),
+                logs.path()
+            ),
+            Ok(Vec::new()),
+            "an `lsof` still running when its time is up is waited on no longer, whatever \
+             it would have named"
         );
     }
 

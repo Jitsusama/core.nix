@@ -818,8 +818,8 @@ async fn where_a_machines_processes_cant_be_read_a_hosts_file_is_taken_by_its_sh
         &[(DESK, "work", &[], &["s-desk"])],
         vec![parked("s-desk", "DESK01", DESK)],
     );
-    // As a Mac tells them: what `ps` lists says no process's start,
-    // so whether a host runs can't be asked there.
+    // As a Mac tells them: no host's record is read against what
+    // `ps` lists, so whether a host runs can't be asked there.
     stood.shared.processes = Processes::Listed("/".into()).into();
     // Its mark names a host's file for it, and no host keeps a record.
     let wake = stood.hosted("background", "s-desk", "DESK01");

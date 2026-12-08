@@ -20780,8 +20780,11 @@ impl<S: Store> Shared<S> {
     /// presence says none that reads as an address ([`address_told`]) is
     /// `unknown` too, so no presence is told as the person. Like the
     /// judging of a run, this fences habit, not an agent set on passing as
-    /// another. A Mac proves no session, so every agent's make there is
-    /// `unknown`. A start relayed by another machine's node never makes
+    /// another. On a Mac a session is proved by what its tools list
+    /// ([`asker::proved`]), habit alone too, so a process there taken
+    /// for a session not standing is told as its address, and as the
+    /// person where that address holds a grant. A start relayed by
+    /// another machine's node never makes
     /// one, since the link pins it to this machine by name, which no offer
     /// meets. It is read before any provider is asked what it offers,
     /// and before a start waits beside another ([`Self::waits_beside`]),
