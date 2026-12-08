@@ -52627,6 +52627,42 @@ mod tests {
         );
     }
 
+    // Council 000109 (F58, F64), and a hand mutant that lived at
+    // the change that brought the reading: a mark laid at any keep
+    // two past it, its home heard or not, passed each test, since
+    // the one keep that showed otherwise was counted by machines
+    // said, which are no count of keeps. Here the home says nothing
+    // once its link has opened, so no keep of the eight, however
+    // many ran, comes after a frame of its: none marks, and the
+    // link after reads the line again.
+    #[tokio::test(start_paused = true)]
+    async fn a_reading_its_home_was_unheard_past_is_marked_by_no_keep() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let old = own_said_ago(&skiff, 3 * HOUR, 0);
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let heard = through_keeps(&mut lines, 8).await;
+        assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
+        assert_eq!(
+            skiff.told_whole_until("tern"),
+            None,
+            "a keep marked a reading its home was never heard past"
+        );
+
+        end.abort();
+        let _ = end.await;
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let went = |heard: &[Frame]| times(heard, &old) > 0;
+        let heard = keeps_until(&mut lines, went).await;
+        assert_eq!(
+            times(&heard, &old),
+            1,
+            "a reading its home was never heard past wasn't read again: {heard:?}"
+        );
+    }
+
     // The same ruling bounds the reading: it is for the machine that
     // made this one, on a link after one with it. A machine this one
     // never linked is reached back to nothing, so no link with it
