@@ -1286,6 +1286,12 @@ Scope {
     // when - climbs back onto it. Listing Landed's 2,600 landings on the
     // way to one took about 40 of To Try's 84 ms Return (2026-11-14).
     function walkTo(spot) {
+        // A walk a source begins by itself, as Sound's to a stream it has
+        // moved, comes with no key, click or place entered before it, and
+        // its first step reads its row's source before anything's held, so
+        // each source still waiting to wake follows the open first (a
+        // round's finding, 2026-12-08).
+        followRest("a walk");
         // Put somewhere from outside, it's no landing a leave guessed.
         guessed = Held.unguessed();
         const came = placeLeft();
@@ -14043,8 +14049,9 @@ Scope {
     // once the word went, after every source's `wanted` (a round's
     // finding, 2026-12-08). A step reads its row's source before it's
     // held (enter), and a place entered asks each where its name leads, so
-    // a key, a click and a place entered each have them follow first by
-    // their own call (keyPressing, the card's click, intoWhole).
+    // a key, a click, a place entered and a walk each have them follow
+    // first by their own call (keyPressing, the card's click, intoWhole,
+    // walkTo).
     readonly property bool wantedEarly: [typing, held.length > 0, entering !== null,
         cataloguing, Object.keys(becoming).length > 0].some(wants => wants)
     onWantedEarlyChanged: {

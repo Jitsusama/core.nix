@@ -771,11 +771,11 @@ ShellRoot {
         // Waiting its turn, its following and then its own handler's work are
         // felt by its name as it's woken, neither in the open's turn.
         displays.followsOpen = false;
+        const yetShut = theLauncher.spans.length;
         theLauncher.open = true;
-        const inTurn = theLauncher.spans.length;
         const unfollowed = displays.launcherOpen;
         displays.followsOpen = true;
-        const asWoken = theLauncher.spans.slice(inTurn).map(span => span.name);
+        const asWoken = theLauncher.spans.slice(yetShut).map(span => span.name);
         theLauncher.open = false;
         Expect.expect("one waiting its turn is felt following as it's woken, not as it opens",
             !unfollowed && JSON.stringify(asWoken) === '["Screens opening","Screens opening"]',
