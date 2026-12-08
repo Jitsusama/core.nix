@@ -129,6 +129,31 @@ impl Put {
     }
 }
 
+/// What's asked of the folds of a cell's screen, each by Vim's own
+/// key for it: of the one the cursor is in, or of every one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Fold {
+    Close,
+    Open,
+    Toggle,
+    CloseAll,
+    OpenAll,
+}
+
+impl Fold {
+    /// What the second key of a pair begun by `z` asks, if anything.
+    fn by(letter: char) -> Option<Self> {
+        match letter {
+            'c' => Some(Self::Close),
+            'o' => Some(Self::Open),
+            'a' => Some(Self::Toggle),
+            'M' => Some(Self::CloseAll),
+            'R' => Some(Self::OpenAll),
+            _ => None,
+        }
+    }
+}
+
 /// How Normal's cursor moves, each as Vim's key of the same work
 /// moves one: by a square or a line, to a word's start or end, by
 /// Vim's small word or its big one, or to an end of its line.
@@ -203,6 +228,8 @@ pub enum Does {
     /// key said, once where none was typed.
     Go(Motion, u32),
     Scroll(Move),
+    /// A fold of the cell's screen is closed or opened, or every one.
+    Fold(Fold),
     /// The cell's screen is searched.
     Seek(Seek),
     /// A selection begins at Normal's cursor, or the one standing
@@ -924,6 +951,11 @@ impl Modes {
                 .map(Does::Scroll)
                 .into_iter()
                 .collect(),
+            // Vim's own keys for the folds of a page, which here are
+            // the boxes of the cell's screen.
+            (Some('z'), KeyCode::Char(fold)) if plain && Fold::by(fold).is_some() => {
+                Fold::by(fold).map(Does::Fold).into_iter().collect()
+            }
             // A key that makes no pair with the one waiting ends the
             // pair and is spent with it, the count too, as Vim's is:
             // `3g5j` there goes down one line, not thirty-five.

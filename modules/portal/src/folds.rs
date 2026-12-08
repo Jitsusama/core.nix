@@ -1,0 +1,285 @@
+//! The folds of a cell's screen he has closed, and the rows a window
+//! shows of it with those closed.
+//!
+//! A fold is a part of the screen on grounds of its own: a run of the
+//! boxes a session draws what it was told and what its tools did in
+//! (`outline`). Closed, it's the one row Vim shows a closed fold as,
+//! and the rows under it are drawn up to it, so what a session
+//! answered is read without what it ran between.
+//!
+//! Vim's `zc`, `zo` and `za` close, open and turn about the fold the
+//! cursor is in, and `zM` and `zR` close and open every fold. Those
+//! two hold for the folds a session has yet to draw, as Vim's fold
+//! level does for folds made after it's set, until one is opened or
+//! closed by itself.
+
+use std::collections::HashSet;
+
+use crate::modes::Fold;
+use crate::outline::Part;
+
+/// Which folds of a screen are closed.
+#[derive(Debug, Default)]
+pub struct Folds {
+    /// Whether every fold is closed but those named, or none is but
+    /// those.
+    all: bool,
+    /// The folds that aren't as the rest are, each by its part's key.
+    but: HashSet<String>,
+}
+
+impl Folds {
+    /// Whether any fold could be closed: where none is, a window
+    /// shows the screen's rows as they are and asks for no parts.
+    pub fn any(&self) -> bool {
+        self.all || !self.but.is_empty()
+    }
+
+    /// Whether a part is a fold that's closed.
+    pub fn closed(&self, part: &Part) -> bool {
+        part.folded && self.all != self.but.contains(&part.key)
+    }
+
+    /// Does what a key asks of the folds, with the part the cursor is
+    /// in, and says whether there was a fold to do it to: the keys
+    /// for one fold find none on what a session answered.
+    pub fn take(&mut self, fold: Fold, stands: Option<&Part>) -> bool {
+        let closes = match fold {
+            Fold::CloseAll | Fold::OpenAll => {
+                self.all = fold == Fold::CloseAll;
+                self.but.clear();
+                return true;
+            }
+            Fold::Close => true,
+            Fold::Open => false,
+            Fold::Toggle => !stands.is_some_and(|part| self.closed(part)),
+        };
+        let Some(part) = stands.filter(|part| part.folded) else {
+            return false;
+        };
+        if closes == self.all {
+            self.but.remove(&part.key);
+        } else {
+            self.but.insert(part.key.clone());
+        }
+        true
+    }
+}
+
+/// What a row of the window shows: a line of the screen, by the
+/// screen's own count of its lines, or a closed fold.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Row {
+    Line(i32),
+    Closed {
+        /// The first line the fold holds, and the last.
+        from: i32,
+        to: i32,
+        /// What Vim says of a closed fold, before its first line.
+        says: String,
+    },
+}
+
+impl Row {
+    /// Whether a line of the screen is shown on this row, as itself
+    /// or within the fold closed over it.
+    pub fn holds(&self, line: i32) -> bool {
+        match self {
+            Self::Line(shown) => *shown == line,
+            Self::Closed { from, to, .. } => (*from..=*to).contains(&line),
+        }
+    }
+}
+
+/// The lines of a screen a window shows from, and how many rows it
+/// has for them.
+#[derive(Clone, Copy, Debug)]
+pub struct Window {
+    /// The first line the screen keeps, the first the window shows
+    /// and the last the screen holds.
+    pub kept: i32,
+    pub first: i32,
+    pub last: i32,
+    pub rows: usize,
+}
+
+/// The rows a window shows of a screen with its closed folds each a
+/// row: from the window's first line down, as his editor's window
+/// shows from its top line, until the rows are filled or the screen
+/// has no more lines. A window on the screen's newest so shows rows
+/// of nothing under it, as his editor does at a page's end.
+pub fn shown(parts: &[Part], folds: &Folds, window: Window) -> Vec<Row> {
+    let line = |down: usize| {
+        window
+            .kept
+            .saturating_add(i32::try_from(down).unwrap_or(i32::MAX))
+    };
+    let closed: Vec<Row> = parts
+        .iter()
+        .filter(|part| folds.closed(part))
+        .map(|part| Row::Closed {
+            from: line(part.down),
+            to: line(part.down + part.rows - 1),
+            says: part.says.clone(),
+        })
+        .collect();
+    let mut rows = Vec::new();
+    let mut next = window.first;
+    while rows.len() < window.rows && next <= window.last {
+        let Some(fold) = closed.iter().find(|fold| fold.holds(next)) else {
+            rows.push(Row::Line(next));
+            next += 1;
+            continue;
+        };
+        if let Row::Closed { to, .. } = fold {
+            next = to + 1;
+        }
+        rows.push(fold.clone());
+    }
+    rows
+}
+
+/// The closed fold a row of the screen is in, the row counted down
+/// from the first the screen keeps as a part counts its own.
+pub fn over<'a>(parts: &'a [Part], folds: &Folds, row: usize) -> Option<&'a Part> {
+    within(parts, row).filter(|part| folds.closed(part))
+}
+
+/// The part a row of the screen is in, and none for a row between
+/// two parts.
+pub fn within(parts: &[Part], row: usize) -> Option<&Part> {
+    parts
+        .iter()
+        .find(|part| (part.down..part.down + part.rows).contains(&row))
+}
+
+#[cfg(test)]
+mod tests {
+    use alacritty_terminal::grid::Dimensions;
+
+    use super::*;
+    use crate::outline;
+    use crate::written::screen;
+
+    /// A screen of an answer, two boxes a blank row apart, an answer
+    /// and a box, with the parts it falls into and a window over all
+    /// of it.
+    fn written() -> (Vec<Part>, Window) {
+        let boxed = |words: &str| format!("\x1b[48;5;236m{words:<20}\x1b[m");
+        let said = [
+            "one".to_owned(),
+            boxed("$ ran this"),
+            String::new(),
+            boxed("and this"),
+            "two".to_owned(),
+            boxed("$ last"),
+        ];
+        let screen = screen(&said.join("\r\n"));
+        let window = Window {
+            kept: screen.topmost_line().0,
+            first: 0,
+            last: screen.bottommost_line().0,
+            rows: 6,
+        };
+        (outline::spans(&screen), window)
+    }
+
+    /// What each row shown says in short: a line's number, or a
+    /// fold's lines and its words.
+    fn read(rows: &[Row]) -> Vec<String> {
+        rows.iter()
+            .map(|row| match row {
+                Row::Line(line) => line.to_string(),
+                Row::Closed { from, to, says } => format!("{from}-{to} {says}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_closed_fold_is_one_row_and_the_rows_under_it_come_up_to_it() {
+        let (parts, window) = written();
+        let mut folds = Folds::default();
+        assert!(!folds.any(), "a fold was closed before any key");
+        assert_eq!(
+            read(&shown(&parts, &folds, window)),
+            ["0", "1", "2", "3", "4", "5"]
+        );
+        assert!(
+            folds.take(Fold::Close, within(&parts, 2)),
+            "no fold between two boxes"
+        );
+        assert!(folds.any(), "the fold closed isn't one");
+        let rows = shown(&parts, &folds, window);
+        assert_eq!(read(&rows), ["0", "1-3 +-- 3 lines: $ ran this", "4", "5"]);
+        assert!(
+            rows[1].holds(2) && !rows[1].holds(4),
+            "the fold's lines: {rows:?}"
+        );
+        // A window that shows from within the fold has it first.
+        let rows = shown(&parts, &folds, Window { first: 3, ..window });
+        assert_eq!(read(&rows), ["1-3 +-- 3 lines: $ ran this", "4", "5"]);
+        // One with fewer rows shows as many, whatever is closed.
+        let rows = shown(&parts, &folds, Window { rows: 2, ..window });
+        assert_eq!(read(&rows), ["0", "1-3 +-- 3 lines: $ ran this"]);
+    }
+
+    #[test]
+    fn every_fold_closes_and_opens_at_once_and_one_by_itself_after() {
+        let (parts, window) = written();
+        let mut folds = Folds::default();
+        assert!(folds.take(Fold::CloseAll, None), "every fold wasn't closed");
+        let all = [
+            "0",
+            "1-3 +-- 3 lines: $ ran this",
+            "4",
+            "5-5 +-- 1 line: $ last",
+        ];
+        assert_eq!(read(&shown(&parts, &folds, window)), all);
+        assert!(
+            folds.take(Fold::Open, within(&parts, 5)),
+            "no fold on the last box"
+        );
+        let one = ["0", "1-3 +-- 3 lines: $ ran this", "4", "5"];
+        assert_eq!(read(&shown(&parts, &folds, window)), one);
+        assert!(
+            over(&parts, &folds, 3).is_some(),
+            "the first fold isn't closed"
+        );
+        assert!(
+            over(&parts, &folds, 5).is_none(),
+            "the last fold is closed still"
+        );
+        assert!(
+            folds.take(Fold::Toggle, within(&parts, 5)),
+            "no fold to turn about"
+        );
+        assert_eq!(read(&shown(&parts, &folds, window)), all);
+        assert!(folds.take(Fold::OpenAll, None), "every fold wasn't opened");
+        assert!(!folds.any(), "a fold is closed after all were opened");
+        assert!(
+            folds.take(Fold::Toggle, within(&parts, 1)),
+            "no fold to turn about"
+        );
+        assert_eq!(read(&shown(&parts, &folds, window)), one);
+    }
+
+    #[test]
+    fn what_a_session_answered_is_no_fold_to_close() {
+        let (parts, window) = written();
+        let mut folds = Folds::default();
+        for fold in [Fold::Close, Fold::Open, Fold::Toggle] {
+            assert!(
+                !folds.take(fold, within(&parts, 0)),
+                "{fold:?} found a fold in an answer"
+            );
+            assert!(!folds.take(fold, None), "{fold:?} found a fold in no part");
+        }
+        assert!(!folds.any(), "an answer was closed");
+        folds.take(Fold::CloseAll, None);
+        assert!(
+            over(&parts, &folds, 4).is_none(),
+            "an answer closed with every fold"
+        );
+        assert_eq!(shown(&parts, &folds, window).len(), 4);
+    }
+}

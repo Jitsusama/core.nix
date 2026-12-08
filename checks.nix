@@ -699,6 +699,7 @@ gather {
     ./modules/notices/checks.nix
     ./modules/omni/checks.nix
     ./modules/onepassword/checks.nix
+    ./modules/open-quests/checks.nix
     ./modules/open-with/checks.nix
     ./modules/openssh/checks.nix
     ./modules/pain-points/checks.nix

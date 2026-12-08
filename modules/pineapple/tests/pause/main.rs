@@ -40,6 +40,7 @@ mod started;
 mod stood;
 mod synced;
 mod systemd;
+mod told;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

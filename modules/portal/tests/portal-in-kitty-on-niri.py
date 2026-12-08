@@ -31,6 +31,9 @@ by its deadline:
   boxes one row said as a closed fold is; after / and a word of the second
   box one part answers, and after Return, V and y the clipboard holds that
   box's line, which takes the portal going to the line that holds the word;
+- after G, z and M the cell's screen shows those boxes as that one row
+  where they are; a search for the word in the second box opens them, z and
+  a closes them again and z and R opens them;
 - after Space and f again, the name of a cell that doesn't need him and
   Return, the window is titled by that cell and the keys are its own;
 - Shift+Escape, `:q` and Return close the window, and the portal and kitty
@@ -314,6 +317,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     through_the_outline(desk, pictures)
     from_part_to_part(desk, pictures)
     to_rows_of_the_view(desk, pictures)
+    through_folds(desk, pictures)
     press(" ")
     press("f")
     held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
@@ -321,7 +325,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "26-a-cell-chosen")
+    shot(pictures, "29-a-cell-chosen")
     desk.closed()
 
 
@@ -408,6 +412,33 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
     )
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "25-ctrl-f-capital-v-y")
+
+
+def through_folds(desk: Desk, pictures: Path) -> None:
+    """Close every fold of the cell's screen where it is, search into one, and turn it about."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+
+    def folded() -> bool:
+        return shows(FOLDED) and not shows(WENT)
+
+    def unfolded() -> bool:
+        return shows(WENT) and not shows(FOLDED)
+
+    press("G")
+    held(unfolded, "G hadn't brought the view to the cell's boxes, drawn as it drew them")
+    press("zM")
+    held(folded, "z and M hadn't closed the cell's boxes into one row where they are")
+    shot(pictures, "26-capital-g-z-capital-m")
+    press(f"/{WITHIN_IT}")
+    press("-k", "Return")
+    held(unfolded, "a search that found a word in a closed fold hadn't opened it")
+    held(lambda: opens(NORMAL), "Return hadn't ended the search into the fold")
+    shot(pictures, "27-slash-a-word-return")
+    press("za")
+    held(folded, "z and a hadn't closed the fold the cursor is in")
+    shot(pictures, "28-z-a")
+    press("zR")
+    held(unfolded, "z and R hadn't opened every fold again")
 
 
 def through_what_changed(desk: Desk, pictures: Path) -> None:
@@ -514,7 +545,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "27-bare-again")
+    shot(pictures, "30-bare-again")
     desk.closed()
 
 

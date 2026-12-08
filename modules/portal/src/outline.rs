@@ -20,10 +20,10 @@
 use std::collections::HashMap;
 
 use alacritty_terminal::event::EventListener;
-use alacritty_terminal::grid::Dimensions;
+use alacritty_terminal::grid::{Dimensions, Row};
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::Term;
-use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::vte::ansi::{Color, NamedColor};
 
 use crate::view;
@@ -84,43 +84,75 @@ fn fold(rows: usize) -> String {
 /// The parts a screen falls into, from the first row it keeps to its
 /// last, each named for the list.
 pub fn of<T>(screen: &Term<T>) -> Vec<Part> {
+    scan(screen, true)
+}
+
+/// The same parts with only the first line of each, which is all
+/// that names one and says where it runs: a window that draws its
+/// closed folds asks at every drawing, and the words of ten thousand
+/// rows are more than that should read.
+pub fn spans<T>(screen: &Term<T>) -> Vec<Part> {
+    scan(screen, false)
+}
+
+/// What a row of squares says, without the blanks at its ends.
+fn said(squares: &Row<Cell>, columns: usize) -> String {
+    let spacer = Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
+    let mut text = String::new();
+    for column in 0..columns {
+        let square = &squares[Column(column)];
+        if !square.flags.intersects(spacer) {
+            text.push(square.c);
+            text.extend(square.zerowidth().into_iter().flatten());
+        }
+    }
+    text.trim().to_owned()
+}
+
+/// Whether a row of squares says anything, read no further than its
+/// first letter.
+fn worded(squares: &Row<Cell>, columns: usize) -> bool {
+    let holds = |square: &Cell| !square.c.is_whitespace() || square.zerowidth().is_some();
+    (0..columns).any(|column| holds(&squares[Column(column)]))
+}
+
+/// The parts a screen falls into, each with every line it holds
+/// where `whole`, and with its first alone where not.
+fn scan<T>(screen: &Term<T>, whole: bool) -> Vec<Part> {
     let grid = screen.grid();
     let plain = Color::Named(NamedColor::Background);
-    let spacer = Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
     let mut parts: Vec<Part> = Vec::new();
     let kept = screen.topmost_line().0..=screen.bottommost_line().0;
     for (down, line) in kept.enumerate() {
         let squares = &grid[Line(line)];
         let folded = squares[Column(0)].bg != plain;
-        let mut text = String::new();
-        for column in 0..grid.columns() {
-            let square = &squares[Column(column)];
-            if !square.flags.intersects(spacer) {
-                text.push(square.c);
-                text.extend(square.zerowidth().into_iter().flatten());
-            }
-        }
-        let text = text.trim();
-        if text.is_empty() && !folded {
-            continue;
-        }
         // A row of the kind the last part is goes on with it, over
         // any rows between that held nothing.
-        let Some(part) = parts.last_mut().filter(|part| part.folded == folded) else {
-            let lines = (!text.is_empty()).then(|| (0, text.to_owned()));
+        let last = parts.last_mut().filter(|part| part.folded == folded);
+        let read = whole || last.as_ref().is_none_or(|part| part.lines.is_empty());
+        let text = read.then(|| said(squares, grid.columns()));
+        let holds = match &text {
+            Some(text) => !text.is_empty(),
+            None => folded || worded(squares, grid.columns()),
+        };
+        if !holds && !folded {
+            continue;
+        }
+        let text = text.filter(|text| !text.is_empty());
+        let Some(part) = last else {
             parts.push(Part {
                 key: String::new(),
                 down,
                 rows: 1,
                 folded,
                 says: String::new(),
-                lines: lines.into_iter().collect(),
+                lines: text.map(|text| (0, text)).into_iter().collect(),
             });
             continue;
         };
         part.rows = down - part.down + 1;
-        if !text.is_empty() {
-            part.lines.push((down - part.down, text.to_owned()));
+        if let Some(text) = text {
+            part.lines.push((down - part.down, text));
         }
     }
     let mut begun: HashMap<String, usize> = HashMap::new();
@@ -254,6 +286,36 @@ mod tests {
             ],
             "an answer keeps its paragraphs, and boxes a blank row apart are one fold"
         );
+    }
+
+    #[test]
+    fn the_parts_read_by_their_first_lines_alone_are_the_same_parts() {
+        let screen = screen(&talked());
+        let (whole, firsts) = (of(&screen), spans(&screen));
+        assert_eq!(parted(&firsts), parted(&whole), "they run over other rows");
+        let named = |parts: &[Part]| -> Vec<(String, bool)> {
+            let name = |part: &Part| (part.key.clone(), part.folded);
+            parts.iter().map(name).collect()
+        };
+        assert_eq!(named(&firsts), named(&whole), "they're named otherwise");
+        let read: Vec<usize> = firsts.iter().map(|part| part.lines.len()).collect();
+        assert_eq!(read, [1, 1, 1], "more than each part's first line was read");
+        // A box that begins with a row of its ground alone is named
+        // by the first row of it that holds words, read either way.
+        let padded = [boxed(""), boxed(" $ ls"), "Bye.".to_owned(), String::new()];
+        let screen = crate::written::screen(&padded.join("\r\n"));
+        let (whole, firsts) = (of(&screen), spans(&screen));
+        assert_eq!(
+            named(&firsts),
+            named(&whole),
+            "a padded box is named otherwise"
+        );
+        assert_eq!(
+            parted(&firsts),
+            parted(&whole),
+            "a padded box runs otherwise"
+        );
+        assert_eq!(firsts[0].says, "+-- 2 lines: $ ls");
     }
 
     #[test]

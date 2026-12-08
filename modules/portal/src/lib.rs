@@ -35,6 +35,7 @@ pub mod cell;
 pub mod cells;
 pub mod chords;
 pub mod finder;
+pub mod folds;
 pub mod frame;
 mod handed;
 pub mod keys;
