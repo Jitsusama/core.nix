@@ -261,19 +261,24 @@ let
     # and under no name of their own: `merge-gate.sh --after` asks a
     # main's record for every name in main's lists, and a name that
     # joins them is in the record of no main before it, which would
-    # then be given no yes. So a red here is what clippy found or a
-    # test that failed, and its last lines say which.
-    # Clippy runs beside the tests, what it found kept and said once
-    # they end, so a test that hangs is seen in the log as it hangs.
-    # The tests are built in a folder of their own, a debug build with
-    # no debug lines, and are the command's alone: no test of the
-    # library and none under tests/, which are left for main as before
+    # then be given no yes. So a red here is clippy not ending clean,
+    # a test that failed, tests that did not build or a run of none.
+    # Its last lines say which and name again the tests that failed
+    # and clippy's first error lines, since Nix shows of a failed
+    # build its last lines alone; the rest is in the build's log.
+    # The tests are built beside clippy, in a folder of their own, a
+    # debug build with no debug lines, and run once clippy has ended:
+    # one of them holds a wait to 900 ms of the clock, `a_dialled_
+    # links_end_waits_for_the_mark_within_what_its_node_left`, as it
+    # does wherever main's checks run it, and is not run while a
+    # build beside it holds the cores. Clippy's lines and the run's
+    # are said as they come, so one that hangs is seen as it hangs.
+    # The tests are the command's alone: no test of the library and
+    # none under tests/, which are left for main as before
     # (scripts/merge-gate.sh). A run in which cargo ran none of them
     # fails, since a run of no test ends as a pass does. They find on
     # their path what the package gives its tests wherever they run.
-    # One of them holds a wait to 900 ms of the clock, `a_dialled_
-    # links_end_waits_for_the_mark_within_what_its_node_left`, as it
-    # does wherever main's checks run it. On a Mac it asks to be built
+    # On a Mac it asks to be built
     # outside Nix's sandbox, as every check that runs tests does there
     # (nix/package.nix says what the sandbox refuses); no gate asks a
     # Mac for it.
@@ -284,26 +289,38 @@ let
           nativeBuildInputs = old.nativeBuildInputs ++ old.nativeCheckInputs ++ [ pkgs.clippy ];
           buildPhase = ''
             set -o pipefail
-            found=$TMPDIR/clippy-found
-            cargo clippy --all-targets --offline -- -D warnings > "$found" 2>&1 &
-            clippy=$!
-            ran=$TMPDIR/command-tests-ran
-            tests=0
+            built=$TMPDIR/command-tests-built
             CARGO_TARGET_DIR=$TMPDIR/command-tests CARGO_PROFILE_DEV_DEBUG=0 \
-              cargo test --bin mycelium --offline 2>&1 | tee "$ran" || tests=1
+              cargo test --bin mycelium --offline --no-run > "$built" 2>&1 &
+            building=$!
+            found=$TMPDIR/clippy-found
             lints=0
-            wait "$clippy" || lints=1
-            cat "$found"
-            if [ "$lints" = 1 ]; then
-              echo "mycelium-passes-clippy: clippy found what its lines above say"
+            cargo clippy --all-targets --offline -- -D warnings 2>&1 | tee "$found" || lints=1
+            ran=$TMPDIR/command-tests-ran
+            : > "$ran"
+            tests=0
+            if wait "$building"; then
+              cat "$built"
+              CARGO_TARGET_DIR=$TMPDIR/command-tests CARGO_PROFILE_DEV_DEBUG=0 \
+                cargo test --bin mycelium --offline 2>&1 | tee "$ran" || tests=1
+            else
+              cat "$built"
+              tests=2
             fi
-            if [ "$tests" = 1 ]; then
-              echo "mycelium-passes-clippy: a test of the command's failed, named above clippy's lines"
+            if [ "$lints" = 1 ]; then
+              grep -E '^(error|warning)' "$found" | sed -n '1,8p' || true
+              echo "mycelium-passes-clippy: clippy did not end clean; its first error lines are said again above, the rest in this build's log"
+            fi
+            if [ "$tests" = 2 ]; then
+              echo "mycelium-passes-clippy: the command's tests did not build, as cargo's lines above say"
+            elif [ "$tests" = 1 ]; then
+              grep -E '^test .* \.\.\. FAILED$|^test result: ' "$ran" | sed -n '1,8p' || true
+              echo "mycelium-passes-clippy: the run of the command's tests did not end clean; those that failed are named again above"
             elif ! grep -Eq '^test result: ok\. [1-9][0-9]* passed; 0 failed' "$ran"; then
               echo "mycelium-passes-clippy: cargo's result line counts no test of the command's as passed, which proves nothing of them"
               tests=1
             fi
-            if [ "$lints" = 1 ] || [ "$tests" = 1 ]; then
+            if [ "$lints" != 0 ] || [ "$tests" != 0 ]; then
               exit 1
             fi
           '';

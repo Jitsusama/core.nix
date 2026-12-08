@@ -73,7 +73,8 @@ How this repository keeps Joel's repository standard:
   and the tests in a debug build, `mycelium-tests-pass-in-dev`. Among
   the checks a merge does wait for, `mycelium-passes-clippy` also
   runs the command's own tests, those in `src/main.rs`, and no other
-  test, so a red there is a lint or a failed test. The other tests a
+  test, so a red there is clippy's or those tests', and its last
+  lines say which. The other tests a
   change can break are its writer's to run before it merges, and its
   pull's Validation says which it ran.
   A change under `src/share` is held to that by the gate: those tests
@@ -222,8 +223,9 @@ How this repository keeps Joel's repository standard:
   forward at once, ahead of its next change, and names the test to
   whoever builds the checks left for main, so a red there is known
   when it comes.
-  No merge waits for the tests, in `src/` or of the command as its own
-  process, but one that changes `src/share`, held to them by the
+  Of the tests, in `src/` or of the command as its own process, a
+  merge waits for those in `src/main.rs` alone, which clippy's check
+  runs, but one that changes `src/share` is held to them all by the
   gate, and on 7 December 2026 eight mains stood red on two that
   held a refusal's old words. Main is grepped since a test it gained
   after the head was cut is the join no head's own run shows; short

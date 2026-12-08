@@ -10,9 +10,10 @@ Programs run beside the repository rather than built into the command:
   before it merges. A tip that changes `src/share` is held to that:
   it merges only once the tests in a debug build are kept as passed
   at the head that brings the change, or at the tip. The command's
-  own tests, those in `src/main.rs`, are left to no writer: the
-  check `mycelium-passes-clippy`, which every merge waits for, runs
-  them beside clippy. And
+  own tests, those in `src/main.rs`, are not left for main: the
+  check `mycelium-passes-clippy`, which a merge waits for, runs
+  them once clippy has ended, at the tip that was built as every
+  check a merge waits for is. And
   `merge-gate.sh --after SHA` says
   whether main there may be taken, by a lock in core.nix or by a node:
   every Linux check passed at it. `merge-gate.sh --asks` names each check
