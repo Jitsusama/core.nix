@@ -9016,7 +9016,11 @@ held session of this machine's has as its `window` the latest window
 joined to its holder that is still joined, or none. A held session says
 `attach` too, the words that join it from a terminal on this machine, to
 be run as given: `mycelium` here, or the dial's words for a machine a
-link of this node's reaches, and none while no link does. Over SSH,
+link of this node's reaches, and none while no link does. None
+either where the session is held as what is no id a holder gives, 1
+to 64 ASCII letters and digits and never `self`: the hold another
+machine names is one word of the command run here, so one that
+could read as an option of `attach` is given no command. Over SSH,
 those are `mycelium --realm REALM attach --on MACHINE ID -- WORDS`,
 `WORDS` being SSH's to that machine's own: run here, it runs `WORDS`
 and runs them again each time SSH ends 255, as it does when its link

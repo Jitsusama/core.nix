@@ -10285,8 +10285,18 @@ impl<S: Store> Shared<S> {
     /// says, when it says any, so a window opened on it carries on as plain
     /// pi once its host releases it; one elsewhere by its host's attach,
     /// since those words name this machine's paths.
+    ///
+    /// None join a session held as what is no id a holder gives
+    /// ([`hold::is_an_id`]). The hold of a session elsewhere is its
+    /// machine's word, carried in its presence, and it is one word
+    /// of the command run here ahead of the dial's own: until 8
+    /// December 2026 it was that word whatever it was, so it could
+    /// read as an option of `attach`, or as `self`, the hold of
+    /// whoever runs the words. A hold here is a holder's own id
+    /// ([`hold::new_id`]), so the rule costs it nothing.
     fn attach(&self, session: &Session) -> Option<Vec<String>> {
         let words = match (&session.held, &session.host, &session.conversation) {
+            (Some(held), _, _) if !hold::is_an_id(held) => return None,
             (Some(held), _, _) => start::attach_here(&self.realm, held),
             (None, Some(host), Some(conversation)) => {
                 let view =
