@@ -23,7 +23,7 @@ use std::path::Path;
 use crate_reach::Crates;
 
 use crate::gits::{patch_id, same_tree};
-use crate::{git_at, lines, ready, stands, touched_in};
+use crate::{git_at, ready, stands, touched_in};
 
 /// The record of the run that passed at an earlier commit of `commit`'s
 /// change and speaks for it on `main` as `ready` takes one, since main
@@ -83,15 +83,17 @@ pub fn judged_among(
     let files = touched_in(repo, &branched, commit)?;
     let renamed = ready::gone_in(repo, &branched, commit)?;
     // A file git couldn't show is no empty file: it is taken as one
-    // main's moves reach, since what it names can't be read.
-    let unshown = RefCell::new(Vec::new());
+    // main's moves reach, since what it names can't be read. Each is
+    // said once, and counts against the earlier commit it was read for.
+    let (unshown, told) = (RefCell::new(Vec::new()), RefCell::new(Vec::new()));
     let at = |rev: &str, file: &str| {
         ready::text_at(repo, rev, file).unwrap_or_else(|why| {
-            let mut unshown = unshown.borrow_mut();
-            if !unshown.iter().any(|known| known == file) {
-                eprintln!("merge-net: {why}; so {file} is taken as one main's moves reach");
-                unshown.push(file.to_owned());
+            if !told.borrow().iter().any(|known| known == file) {
+                let (why, path) = (ready::plainly(&why), ready::plainly(file));
+                eprintln!("merge-net: {why}; so {path} is taken as one main's moves reach");
+                told.borrow_mut().push(file.to_owned());
             }
+            unshown.borrow_mut().push(file.to_owned());
             String::new()
         })
     };
@@ -100,9 +102,11 @@ pub fn judged_among(
     let change = patch_id(repo, &branched, commit);
     let base_of = |candidate: &str| git_at(repo, &["merge-base", candidate, main]).ok();
     // What main did since `base`: the files it changed and the paths it
-    // took away.
+    // took away. The files are named as the tree has them: in git's
+    // quoting, one with a quote or an accent in its name was a path no
+    // commit has, and so read as holding nothing.
     let since = |base: &str| {
-        let since = lines(&git_at(repo, &["diff", "--name-only", base, main]).ok()?);
+        let since = touched_in(repo, base, main).ok()?;
         let taken_away = ready::gone_in(repo, base, main).ok()?;
         Some((since, taken_away))
     };
@@ -153,6 +157,7 @@ pub fn judged_among(
         text: &at_merged,
     };
     let shared_since = |candidate: &str, base: String| {
+        unshown.borrow_mut().clear();
         let (since, taken_away) = since(&base)?;
         let main_side = ready::Side {
             changed: &since,
@@ -367,7 +372,8 @@ mod tests {
     #[test]
     fn a_file_git_cant_show_is_taken_as_one_mains_moves_reach() {
         let repo = crate::tests::scratch("judged-unshown");
-        for name in ["list", "gone", "left"] {
+        // One has a name git says in quotes.
+        for name in ["list", "gone", "left", "qu\"oted"] {
             fs::write(repo.join(name), format!("{name}'s\n")).unwrap();
         }
         git_in(&repo, &["add", "."]);
@@ -378,7 +384,9 @@ mod tests {
         let gated = git_in(&repo, &["rev-parse", "HEAD"]);
         // Main names the path the head took away, and takes another.
         git_in(&repo, &["checkout", "-q", &base]);
-        fs::write(repo.join("list"), "main's, reading gone\n").unwrap();
+        for name in ["list", "qu\"oted"] {
+            fs::write(repo.join(name), format!("main's {name}, reading gone\n")).unwrap();
+        }
         git_in(&repo, &["rm", "-q", "left"]);
         git_in(&repo, &["commit", "-qam", "main's"]);
         let main = git_in(&repo, &["rev-parse", "HEAD"]);
@@ -393,14 +401,22 @@ mod tests {
         fs::remove_file(repo.join(".git/objects").join(&id[..2]).join(&id[2..])).unwrap();
         let unread = before();
         fs::remove_dir_all(&repo).unwrap();
-        let shares = Ok(ready::Before::Shares(gated, vec!["list".to_owned()]));
+        let shares = |files: [&str; 2]| {
+            Ok(ready::Before::Shares(
+                gated.clone(),
+                files.map(str::to_owned).to_vec(),
+            ))
+        };
         assert_eq!(
-            read, shares,
-            "main's file naming a path the head took away didn't reach the head, or the \
-             path main took away, which holds nothing at main, was taken as unshown"
+            read,
+            shares(["list", "qu\"oted"]),
+            "main's files naming a path the head took away didn't each reach the head, \
+             one by a name git says in quotes; or the path main took away, which holds \
+             nothing at main, was taken as unshown"
         );
         assert_eq!(
-            unread, shares,
+            unread,
+            shares(["qu\"oted", "list"]),
             "main's file that git couldn't show was read as an empty one, naming nothing"
         );
     }

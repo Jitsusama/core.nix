@@ -635,7 +635,7 @@ fn what_either_tree_reaches_is_named_once_and_in_the_order_main_moved_it() {
     assert_eq!(
         own.beside_in_either(&mains, &files(&["a/src/lib.rs"]), &moved),
         files(&["z/x.rs", "c/x.rs", "a/y.rs"]),
-        "a file two of the askings reach was named twice, one a single asking reaches \
-         was left out, or the files came back in another order than main moved them"
+        "a file more than one of the askings reach was named twice, one was left out, \
+         or the files came back in another order than main moved them"
     );
 }
