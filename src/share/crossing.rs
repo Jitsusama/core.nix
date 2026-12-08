@@ -666,4 +666,52 @@ mod tests {
             "nothing once it says it holds each as it stands here"
         );
     }
+
+    /// The sessions among `read`, each with the hash of its done file
+    /// as a carry read it, or none where it read none, that skiff
+    /// owes `to`.
+    fn done_owed_as_read(
+        places: &Places,
+        quest: &str,
+        to: &str,
+        read: &[(&str, Option<&str>)],
+    ) -> Option<Vec<String>> {
+        let _ = (places, quest, to, read);
+        None
+    }
+
+    // The council on the wait for done files (000112), 8 December
+    // 2026: what a machine holds was judged against each done file
+    // as a bare read of it here found it, at every look, and a pipe
+    // left at a done file's name holds such a read for good. The
+    // carry reads each as it reads one to start from, and says here
+    // what it read.
+    #[test]
+    fn a_done_file_is_held_only_as_the_carry_read_it() {
+        use crate::share::tree::content;
+        let quest = "QEST-20261115-OWED03";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let places = skiff(dir.path(), quest);
+        let all = places.ledgers().look(quest).expect("looked").states();
+        let mut held = places.ledgers().hold(quest).expect("held");
+        held.ledger.theirs.insert("tern".to_owned(), all);
+        held.keep().expect("kept");
+        let stands = content(b"{}\n").hash;
+        assert_eq!(
+            done_owed_as_read(&places, quest, "tern", &[("one", Some(&stands))]),
+            Some(Vec::new()),
+            "held as the carry read it"
+        );
+        assert_eq!(
+            done_owed_as_read(&places, quest, "tern", &[("one", None)]),
+            Some(vec!["one".to_owned()]),
+            "one the carry read nothing of is owed, whatever stands at its name"
+        );
+        let other = content(b"{\"other\": true}\n").hash;
+        assert_eq!(
+            done_owed_as_read(&places, quest, "tern", &[("one", Some(&other))]),
+            Some(vec!["one".to_owned()]),
+            "and so is one it read otherwise than this machine's ledger last saw it"
+        );
+    }
 }

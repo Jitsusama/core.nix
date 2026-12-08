@@ -2566,6 +2566,16 @@ mod tests {
         done_owed: Vec<Vec<String>>,
         /// What the carry said as a log line too.
         noted: Vec<String>,
+        /// Why what the machine it goes to holds can't be told, where
+        /// it can't: as a ledger that can't be read.
+        done_untold: Option<String>,
+        /// How many times the wait for done files to be held began
+        /// afresh.
+        holds_afresh: usize,
+        /// How many more looks the wait for done files lasts.
+        held: usize,
+        /// How many times the carry's own wait began afresh.
+        afreshes: usize,
         /// How many looks at the sessions pass after a start before the
         /// sessions here end, where they do.
         ends_after: usize,
@@ -3074,6 +3084,7 @@ mod tests {
             more
         }
         fn wait_afresh(&mut self) {
+            self.afreshes += 1;
             self.patience = self.afresh;
             self.waiting = Waiting::ForAnswer;
         }
@@ -5232,10 +5243,11 @@ mod tests {
         );
         assert!(
             said.ends_with(
-                "take a session up here again with `PI_CARRIED_OPEN_HERE=ID pi --session \
-                 ID`, by its id: s-busy01, s-naps02"
+                ", or take up here again a session that has ended here, with \
+                 `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its id: s-busy01, s-naps02"
             ),
-            "and the person's way back, with each session's id: {said}"
+            "and the person's way back, for one that has ended here, with each \
+             session's id: {said}"
         );
     }
 
@@ -5282,9 +5294,9 @@ mod tests {
         assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
         assert_eq!(realm.started.len(), 4, "each start was asked first");
         let unheld = "tern hasn't said it holds the done file of NAPS02 as it stands here, so \
-                      its arrival there has nothing whole to begin from; should it never \
-                      run, take the session up here again with `PI_CARRIED_OPEN_HERE=ID pi \
-                      --session ID`, by its id: s-naps02";
+                      its arrival there may have nothing whole to begin from; should it \
+                      never run, take up here again a session that has ended here, with \
+                      `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its id: s-naps02";
         let said = last_said(&lines);
         assert!(said.contains(unheld), "the carry's line says so: {said}");
         assert_eq!(realm.noted, [unheld], "and the log does");
@@ -6484,5 +6496,90 @@ mod tests {
             Ok(3),
             "and one an earlier carry left fails none whose `pi-carry` writes it afresh"
         );
+    }
+
+    // The council on the wait for done files (000112), 8 December
+    // 2026: the share step waited by the carry's own wait begun
+    // afresh, which put five minutes in place of what the carry had
+    // left for its sessions to end, and began the four hours its
+    // starts have to run before any was asked.
+    #[test]
+    fn the_wait_for_done_files_is_its_own_and_begins_none_of_the_carrys_afresh() {
+        let mut realm = realm();
+        realm.done_owed = vec![
+            vec!["s-busy01".to_owned(), "s-naps02".to_owned()],
+            vec!["s-naps02".to_owned()],
+            Vec::new(),
+        ];
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("carried once tern holds each: {lines:?}"));
+        assert_eq!(
+            realm.holds_afresh, 2,
+            "its own wait begins as it first waits, and again as fewer are owed"
+        );
+        assert_eq!(
+            realm.afreshes, 1,
+            "and the carry's begins afresh once, for its starts to run, as with no wait"
+        );
+    }
+
+    // The same round: a ledger that can't be read was waited on as a
+    // machine that holds nothing, and said as one.
+    #[test]
+    fn a_carry_that_cant_tell_what_the_machine_holds_says_why_and_starts_nothing() {
+        let mut realm = realm();
+        realm.done_untold = Some("its ledger can't be read: denied".to_owned());
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        assert!(realm.started.is_empty(), "nothing was started there");
+        let said = last_said(&lines);
+        assert!(
+            said.starts_with("whether tern holds the done file of BUSY01, NAPS02")
+                && said.contains(
+                    " can't be told (its ledger can't be read: denied), so no session was \
+                     started there; each waits in the handover here."
+                ),
+            "it says it couldn't tell, and why, and not that tern holds none: {said}"
+        );
+    }
+
+    // The same round: the done files a worker beside never said it
+    // holds were named for every start, one seen to run there among
+    // them, with the way to open it here again; and not at all where
+    // this machine's node stopped.
+    #[test]
+    fn a_done_file_never_held_is_said_of_the_starts_still_silent_alone() {
+        let beside = || {
+            let mut realm = realm();
+            realm.far = Far::Beside;
+            realm.done_owed = vec![vec!["s-busy01".to_owned(), "s-naps02".to_owned()]];
+            realm.silent = ["s-naps02"].map(str::to_owned).into();
+            realm
+        };
+        let unheld = "tern hasn't said it holds the done file of NAPS02 as it stands here, so \
+                      its arrival there may have nothing whole to begin from; should it \
+                      never run, take up here again a session that has ended here, with \
+                      `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its id: s-naps02";
+        let mut realm = beside();
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+        let said = last_said(&lines);
+        assert!(
+            said.contains(unheld) && !said.contains("s-busy01"),
+            "one seen to run there is offered no way back: {said}"
+        );
+        assert_eq!(realm.noted, [unheld], "nor is it in the log");
+
+        let mut stops = beside();
+        stops.node = Node::Stops;
+        let (done, lines) = carried(&mut stops, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+        let said = last_said(&lines);
+        assert!(
+            said.contains("this machine's node stopped before it could see them run")
+                && said.contains("tern hasn't said it holds the done file of "),
+            "a node that stops says what was never held too: {said}"
+        );
+        assert_eq!(stops.noted.len(), 1, "and the log does: {:?}", stops.noted);
     }
 }

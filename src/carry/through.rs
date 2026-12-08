@@ -6732,4 +6732,215 @@ mod tests {
         );
         node.join().expect("the stand-in ended");
     }
+
+    /// Whether `hands`, which shared a quest with `to`, ask each
+    /// start there before `to` says it holds a done file.
+    fn started_first(hands: &mut super::Through, to: &str) -> Option<bool> {
+        let _ = (hands, to);
+        None
+    }
+
+    // The council on the wait for done files (000112), 8 December
+    // 2026: whether a machine is started first was asked of the node
+    // again once the share had read its machines, and a node too
+    // busy to answer the second ask read as a machine to wait for.
+    // Such a machine takes a handover only once it let an arrival,
+    // so the wait couldn't end, and a carry that went through before
+    // failed with nothing started. It read the gift's rule too,
+    // which leaves out the worker that made this one: that worker's
+    // end takes a handover no sooner than a room beside does.
+    #[test]
+    fn a_carry_tells_which_machine_is_started_first_by_what_its_share_read() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        let notes = places.scratch.join(quest).join("handover").join("skiff");
+        fs::create_dir_all(&notes).expect("a handover");
+        fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
+        let paid = |name: &str, made_by: Option<&str>| facts::Machine {
+            declared: Some(Declared {
+                costs_money: true,
+                ..Declared::default()
+            }),
+            made_by: made_by.map(str::to_owned),
+            ..facts::measure(name, &facts::Sources::nowhere())
+        };
+        // Lent by a provider's link for agents, as a room is.
+        let lent = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..paid("wren", None)
+        };
+        let lasting = |name: &str| facts::measure(name, &facts::Sources::nowhere());
+        // This machine, the one it carries to, and whether that one
+        // is started first.
+        let cases = [
+            (
+                paid("skiff", None),
+                paid("tern", None),
+                true,
+                "a room beside",
+            ),
+            (
+                paid("skiff", Some("kestrel")),
+                paid("kestrel", None),
+                true,
+                "the worker that made this one, whose end takes as a room beside does",
+            ),
+            (
+                paid("kestrel", None),
+                paid("tern", Some("kestrel")),
+                true,
+                "a worker this one made that no provider's link reaches, as before",
+            ),
+            (
+                paid("skiff", None),
+                lent,
+                false,
+                "a room by a provider's link",
+            ),
+            (
+                paid("skiff", None),
+                lasting("osprey"),
+                false,
+                "one of the person's own",
+            ),
+            (
+                lasting("osprey"),
+                paid("tern", None),
+                false,
+                "a worker, to a machine of the person's own",
+            ),
+        ];
+        for (here, far, first, what) in cases {
+            let to = far.name.clone();
+            let asked = Arc::new(AtomicUsize::new(0));
+            let machines = vec![here, far];
+            let mut hands = Through::new(
+                dir.path().join("work.sock"),
+                places.clone(),
+                quest,
+                Duration::from_secs(1),
+            )
+            .asking(Box::new(move |request| match request {
+                Request::Machines if asked.fetch_add(1, Ordering::Relaxed) == 0 => {
+                    Ok(Response::Machines(machines.clone()))
+                }
+                other => Err(format!("asked {other:?} once the share had read them")),
+            }));
+            hands.share(quest, &to).expect(what);
+            assert_eq!(
+                started_first(&mut hands, &to),
+                Some(first),
+                "{what}, though the node answers no second ask"
+            );
+        }
+    }
+
+    /// The sessions among `sessions` whose done file `hands` find
+    /// `to` yet to say it holds, or why they can't tell.
+    fn owed_through(
+        hands: &mut super::Through,
+        quest: &str,
+        to: &str,
+        sessions: &[&str],
+    ) -> Result<Vec<String>, String> {
+        let _ = (hands, quest, to, sessions);
+        Err("these hands tell nothing of it yet".to_owned())
+    }
+
+    // The same round: nothing ran what the hands read of a done
+    // file's holding over a real share; each done file was read by a
+    // bare read at every look, which a pipe left at its name holds
+    // for good; and a ledger that couldn't be read told as little as
+    // a machine that had said nothing.
+    #[test]
+    fn the_hands_read_what_a_machine_holds_of_each_done_file_as_a_carry_reads_one() {
+        let quest = "QEST-20261208-HELD01";
+        let (dir, at, mut hands) = hands_at(quest);
+        let host = at
+            .file_name()
+            .and_then(|name| name.to_str())
+            .expect("the handover's folder")
+            .to_owned();
+        let places = super::Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        fs::write(places.record(quest).join("README.md"), "# Held\n").expect("a README");
+        write_done(&at, "s-first");
+        places.offer(quest, &[]).expect("shared");
+        let looked = || {
+            let mut held = places.ledgers().hold(quest).expect("held");
+            let shared = places.quest(quest, &held.ledger);
+            held.ledger.scan(&shared, &host).expect("scanned");
+            held.keep().expect("kept");
+            held.ledger.states()
+        };
+        let says_tern_holds = |files| {
+            let mut held = places.ledgers().hold(quest).expect("held");
+            held.ledger.theirs.insert("tern".to_owned(), files);
+            held.keep().expect("kept");
+        };
+        let first = looked();
+        let owed = |hands: &mut super::Through| owed_through(hands, quest, "tern", &["s-first"]);
+        assert_eq!(
+            owed(&mut hands),
+            Ok(vec!["s-first".to_owned()]),
+            "a machine that has said nothing of the quest holds none of it"
+        );
+        says_tern_holds(first.clone());
+        assert_eq!(owed(&mut hands), Ok(Vec::new()), "held as it stands here");
+        fs::write(at.join("s-first.done.json"), "{\"session\": \"s-first\"}")
+            .expect("written again");
+        let second = looked();
+        assert_eq!(
+            owed(&mut hands),
+            Ok(vec!["s-first".to_owned()]),
+            "the one it holds is older than the one this machine's ledger saw last"
+        );
+        says_tern_holds(second);
+        assert_eq!(
+            owed(&mut hands),
+            Ok(Vec::new()),
+            "and held once it has that one"
+        );
+        let unread = owed_through(&mut hands, "no quest's id", "tern", &["s-first"])
+            .expect_err("a ledger that can't be read");
+        assert!(
+            !unread.is_empty() && unread != "these hands tell nothing of it yet",
+            "why it can't be told is said: {unread}"
+        );
+        let made = std::process::Command::new("mkfifo")
+            .arg(at.join("s-pipe.done.json"))
+            .status()
+            .expect("mkfifo runs");
+        assert!(made.success(), "a pipe");
+        let (tell, told) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let both = ["s-first", "s-pipe"];
+            let _ = tell.send(owed_through(&mut hands, quest, "tern", &both));
+        });
+        let owed = told
+            .recv_timeout(Duration::from_secs(10))
+            .expect("a pipe at a done file's name holds no look");
+        assert_eq!(
+            owed,
+            Ok(vec!["s-pipe".to_owned()]),
+            "and what can't be read as a done file is owed"
+        );
+    }
 }
