@@ -17,8 +17,10 @@
 //!   emphasis or put in quotes reads as one written plainly. A
 //!   description that only quotes the words is held too, which is the
 //!   safe way to be wrong, and the refusal names the words to take
-//!   out. The marks of unfinished work (`UNFINISHED`) are read in the
-//!   title alone: a body says "wip" of other things than itself.
+//!   out. Three marks (`IN_A_TITLE`) are read in the title alone: a
+//!   body says "wip" or "not to land" of other things than itself. A
+//!   body that says so of itself is marked ready all the same, which
+//!   is the trade: the ask is its writer's word.
 //! - Someone turned it back into a draft after it was ready for
 //!   review. That is how a person stops a change, and an ask to merge
 //!   doesn't undo it, whoever asks: a lock-follows installed before it
@@ -58,9 +60,10 @@ pub const LEAVES: &str = "MERGE_NET_LEAVES_DRAFTS";
 /// What `ready` makes of whether a head's pull request is a draft.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Draft {
-    /// No pull request is found at the commit.
+    /// No pull request is found at the commit: none, or one whose head
+    /// is another commit.
     No,
-    /// A pull request, by its number, that is no draft.
+    /// A pull request at the commit, by its number, that is no draft.
     Ready(u64),
     /// One, by its number, that this ask marks ready for review as it
     /// says its yes.
@@ -81,11 +84,10 @@ const NOT_TO_MERGE: [&str; 7] = [
     "don't land",
 ];
 
-/// The words that, in a draft's title, say it is unfinished, as
-/// [`plain`] leaves them. In a body they are ordinary prose, and a
-/// round on 8 December found them holding drafts that only spoke of
-/// other work.
-const UNFINISHED: [&str; 2] = ["wip", "work in progress"];
+/// The words that say so in a draft's title alone, as [`plain`] leaves
+/// them. In a body they are ordinary prose, and a round on 8 December
+/// found them holding drafts that only spoke of other work.
+const IN_A_TITLE: [&str; 3] = ["wip", "work in progress", "not to land"];
 
 /// `described` in lower case, each run of anything but letters, digits
 /// and an apostrophe within a word one space: what a mark reads as
@@ -129,7 +131,7 @@ fn held_by(described: &str) -> Option<&'static str> {
     NOT_TO_MERGE
         .into_iter()
         .find(|words| says(&whole, words))
-        .or_else(|| UNFINISHED.into_iter().find(|words| says(&title, words)))
+        .or_else(|| IN_A_TITLE.into_iter().find(|words| says(&title, words)))
 }
 
 /// What GitHub says of a pull request as its draft is judged, from
@@ -190,7 +192,13 @@ fn of(pull: &Pull, asks: &Asks) -> Draft {
         }
     };
     if !seen.draft {
-        return Draft::Ready(number);
+        // Marked ready and pushed to since it was listed, it is no
+        // longer the commit's.
+        return if seen.head == asks.commit {
+            Draft::Ready(number)
+        } else {
+            Draft::No
+        };
     }
     if seen.head != asks.commit {
         return elsewhere(&seen.head);
@@ -318,7 +326,9 @@ fn as_draft(asked: Asked, asks: &Asks) -> Result<Draft, String> {
     match asked {
         Ok(Some(pull)) => match pull.draft {
             Some(true) => Ok(of(&pull, asks)),
-            Some(false) => Ok(Draft::Ready(pull.number)),
+            Some(false) if pull.head == asks.commit => Ok(Draft::Ready(pull.number)),
+            // The tree's branch has one, ready at another commit.
+            Some(false) => Ok(Draft::No),
             // Taken as no draft, it passed one with no word.
             None => Err(format!(
                 "GitHub's answer gave #{} no draft state that reads",
@@ -375,14 +385,13 @@ impl Lift {
     /// yes, where it is now left one or GitHub didn't mark it.
     pub fn then(self, own: &dyn super::own::Own, say: &dyn Fn(Marked) -> ExitCode) -> ExitCode {
         let tell = |said: &str| eprintln!("merge-net: {said}");
-        self.then_with(&|| own.drafted(), &lift, &tell, say)
+        self.then_with(own, &lift, &tell, say)
     }
 
-    /// [`Lift::then`], judging `again`, marking with `lift` and
-    /// telling with `tell`.
+    /// [`Lift::then`], marking with `lift` and telling with `tell`.
     fn then_with(
         self,
-        again: &dyn Fn() -> Result<Draft, String>,
+        own: &dyn super::own::Own,
         lift: &dyn Fn(u64) -> Result<String, String>,
         tell: &dyn Fn(&str),
         say: &dyn Fn(Marked) -> ExitCode,
@@ -390,7 +399,7 @@ impl Lift {
         let Some(number) = self.0 else {
             return say(Marked(()));
         };
-        let still = match again() {
+        let still = match own.drafted() {
             // Marked ready by another hand while this weighed.
             Ok(Draft::Ready(now)) if now == number => return say(Marked(())),
             Ok(Draft::Lifts(now)) if now == number => Ok(()),
@@ -402,9 +411,9 @@ impl Lift {
             // tree while this weighed was told yes, unmarked.
             Ok(Draft::No) => Err(format!(
                 "#{number} was a draft at the commit asked of, and no pull request is found \
-                 at it now: it was pushed to or closed while this ask weighed, or this tree \
-                 left its branch, so it isn't marked ready and no yes is said; ask merge-net \
-                 ready of the head it has now"
+                 at it now: it was pushed to or closed while this ask weighed, so it isn't \
+                 marked ready and no yes is said; if it was pushed to, ask merge-net ready \
+                 of the head it has now"
             )),
             Ok(Draft::Held(said)) => Err(said),
             Err(why) => Err(format!(

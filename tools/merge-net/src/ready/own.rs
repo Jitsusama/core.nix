@@ -222,7 +222,7 @@ mod tests {
     impl Own for Head {
         fn drafted(&self) -> Result<Draft, String> {
             Ok(match (self.drafted.clone()?, self.lifts) {
-                (false, _) => Draft::No,
+                (false, _) => Draft::Ready(7),
                 (true, Some(number)) => Draft::Lifts(number),
                 (true, None) => Draft::Held("a draft".to_owned()),
             })

@@ -55,6 +55,7 @@ fn a_draft_asked_to_merge_is_marked_ready_unless_its_description_says_not_to_mer
         "A Title\nnot to merges",
         "The Rogers' Wips, a Swipe, and Work in Progressive Steps\nwhat it does",
         "A Title\nstill a wip, a work in progress there, and not to land yet",
+        "Notes to Landlords\nwhat it does",
     ];
     let lifts: Vec<_> = unmarked
         .iter()
@@ -62,7 +63,7 @@ fn a_draft_asked_to_merge_is_marked_ready_unless_its_description_says_not_to_mer
         .collect();
     assert_eq!(
         lifts,
-        vec![(Ok(Draft::Lifts(7)), 1); 5],
+        vec![(Ok(Draft::Lifts(7)), 1); 6],
         "a draft asked to merge isn't to be marked ready once its description was \
          read, or words that only hold the mark's letters, or a body that speaks of \
          unfinished work, held it"
@@ -86,6 +87,7 @@ fn a_draft_asked_to_merge_is_marked_ready_unless_its_description_says_not_to_mer
         ("WIP: a spike\n", "wip"),
         ("[wip] A Title\nwhat it does", "wip"),
         ("A Work-in-Progress\nwhat it does", "work in progress"),
+        ("Not to land: a spike\nwhat it does", "not to land"),
     ];
     for (described, words) in marked {
         let held = asked_of(Some(true), "abc1234", false, &Ok(says(described)));
@@ -164,6 +166,12 @@ fn a_draft_turned_back_or_moved_since_it_was_listed_is_left_one_and_one_made_rea
             turned: Some("by octocat at 2026-12-08T08:00:00Z".to_owned()),
             ..says("A Title\n")
         },
+        // Marked ready and pushed to since it was listed.
+        Seen {
+            draft: false,
+            head: "def5678".to_owned(),
+            ..says("A Title\n")
+        },
     ];
     let came = seen.map(|seen| asked_of(Some(true), "abc1234", false, &Ok(seen)));
     let held = |said: &str| (Ok(Draft::Held(said.to_owned())), 1);
@@ -183,10 +191,12 @@ fn a_draft_turned_back_or_moved_since_it_was_listed_is_left_one_and_one_made_rea
             ),
             (Ok(Draft::Ready(7)), 1),
             (Ok(Draft::Ready(7)), 1),
+            (Ok(Draft::No), 1),
         ],
         "a draft someone turned back, or one pushed to since it was listed, is to be \
-         marked ready, or one marked ready since, turned back before or never, is \
-         still taken for a draft"
+         marked ready; one marked ready since, turned back before or never, is still \
+         taken for a draft; or one marked ready at another commit is taken for the \
+         commit's"
     );
 }
 
@@ -200,11 +210,12 @@ fn a_pull_request_that_is_no_draft_is_asked_nothing_more_and_a_failure_is_kept_w
     assert_eq!(
         (
             asked_of(Some(false), "abc1234", true, &Ok(says("do not merge"))),
+            asked_of(Some(false), "def5678", false, &Ok(says("A Title\n"))),
             as_draft(Ok(None), &asks),
         ),
-        ((Ok(Draft::Ready(7)), 0), Ok(Draft::No)),
+        ((Ok(Draft::Ready(7)), 0), (Ok(Draft::No), 0), Ok(Draft::No)),
         "a pull request ready for review, or none, was taken for a draft or asked of, \
-         or the two read alike"
+         the two read alike, or one ready at another commit was taken for the commit's"
     );
     let (unread, count) = asked_of(None, "abc1234", false, &Ok(says("A Title\n")));
     assert_eq!(
@@ -229,20 +240,47 @@ fn a_pull_request_that_is_no_draft_is_asked_nothing_more_and_a_failure_is_kept_w
     );
 }
 
-/// What `then_with` answers for the draft `lift`, judged `again`
-/// as the yes is to be said, GitHub marking it as `marked` says,
-/// with each thing done in turn.
+/// A head whose pull request reads as `says` when judged as a draft,
+/// keeping that it was asked, and none of whose other steps is asked.
+struct Again<'a> {
+    says: &'a Result<Draft, &'a str>,
+    did: &'a RefCell<Vec<String>>,
+}
+
+impl crate::ready::own::Own for Again<'_> {
+    fn drafted(&self) -> Result<Draft, String> {
+        self.did.borrow_mut().push("again".to_owned());
+        self.says.clone().map_err(str::to_owned)
+    }
+    fn heard(&self) -> Result<crate::gated::Heard, String> {
+        unreachable!("the lift asked what needs heard")
+    }
+    fn each_passed(&self, _: &crate::gated::Heard) -> crate::ready::passes::Tests {
+        unreachable!("the lift asked whether the VM tests passed")
+    }
+    fn mark_macs(&self) {
+        unreachable!("the lift marked the head for a Mac's checks")
+    }
+    fn tell(&self, _: &str) {
+        unreachable!("the lift told through the head's own steps")
+    }
+}
+
+/// What `then_with` answers for the draft `lift`, judged `again` by
+/// the head's own reading as the yes is to be said, GitHub marking it
+/// as `marked` says, with each thing done in turn.
 fn then(
     lift: Lift,
     again: &Result<Draft, &str>,
     marked: Result<(), &str>,
 ) -> (ExitCode, Vec<String>) {
     let did = RefCell::new(Vec::new());
+    let own = Again {
+        says: again,
+        did: &did,
+    };
     let answer = lift.then_with(
-        &|| {
-            did.borrow_mut().push("again".to_owned());
-            again.clone().map_err(str::to_owned)
-        },
+        &own,
         &|number| {
             did.borrow_mut().push(format!("mark #{number}"));
             lifted(number, marked.map_err(str::to_owned))
@@ -335,54 +373,14 @@ fn a_draft_is_judged_again_as_the_yes_is_said_and_one_no_longer_to_go_is_left_on
                     "again",
                     "tell: #7 was a draft at the commit asked of, and no pull request is \
                      found at it now: it was pushed to or closed while this ask weighed, \
-                     or this tree left its branch, so it isn't marked ready and no yes is \
-                     said; ask merge-net ready of the head it has now"
+                     so it isn't marked ready and no yes is said; if it was pushed to, \
+                     ask merge-net ready of the head it has now"
                 ])
             ),
         ],
         "a draft marked ready by another hand while this weighed isn't told yes \
          unmarked, or one held, moved to another pull request, unread since, or no \
          longer found at the commit was marked ready or told yes"
-    );
-}
-
-/// A head whose pull request reads as this when judged as a draft,
-/// and none of whose other steps is asked.
-struct Judged(Draft);
-
-impl crate::ready::own::Own for Judged {
-    fn drafted(&self) -> Result<Draft, String> {
-        Ok(self.0.clone())
-    }
-    fn heard(&self) -> Result<crate::gated::Heard, String> {
-        unreachable!("the lift asked what needs heard")
-    }
-    fn each_passed(&self, _: &crate::gated::Heard) -> crate::ready::passes::Tests {
-        unreachable!("the lift asked whether the VM tests passed")
-    }
-    fn mark_macs(&self) {
-        unreachable!("the lift marked the head for a Mac's checks")
-    }
-    fn tell(&self, _: &str) {
-        unreachable!("the lift told through the head's own steps")
-    }
-}
-
-#[test]
-fn the_yes_judges_the_draft_again_by_the_heads_own_reading() {
-    // GitHub is asked nothing here: a draft held, and one already
-    // marked ready, end before the mark.
-    let yes = |_: Marked| ExitCode::SUCCESS;
-    let came = [
-        Lift(Some(7)).then(&Judged(Draft::Held("stopped since".to_owned())), &yes),
-        Lift(Some(7)).then(&Judged(Draft::Ready(7)), &yes),
-        Lift(None).then(&Judged(Draft::Held("never asked".to_owned())), &yes),
-    ];
-    assert_eq!(
-        came,
-        [ExitCode::FAILURE, ExitCode::SUCCESS, ExitCode::SUCCESS],
-        "a draft stopped while the ask weighed was told yes, one marked ready by \
-         another hand wasn't, or a head with no draft to mark was judged again"
     );
 }
 
