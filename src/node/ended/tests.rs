@@ -526,3 +526,33 @@ fn only_a_carry_within_the_hour_is_judged() {
         "judging reads its handover, so an old one isn't"
     );
 }
+
+// 8 December 2026: a session whose own carry failed at its push read
+// as on its way for the hour, so nothing could reopen it here.
+#[test]
+fn a_carry_that_failed_before_any_start_was_asked_is_away_no_longer() {
+    let failed_at = |session: &str, step: &str| {
+        let mut carry = carry_of(session, 0);
+        carry.line["failed"] = json!(step);
+        carry
+    };
+    let carries = [
+        failed_at("push01", "push"),
+        failed_at("share1", "share"),
+        failed_at("start1", "start"),
+        failed_at("close1", "close"),
+        failed_at("answr1", "answer"),
+        failed_at("unsaid", "unsaid"),
+        carry_of("going1", 0),
+    ];
+    let judge =
+        |carry: &Kept| crate::carry::kept::standing(carry, &crate::carry::kept::Seen::default());
+    let mut away: Vec<String> = carried(&carries, judge, NOW).into_iter().collect();
+    away.sort();
+    assert_eq!(
+        away,
+        ["answr1", "close1", "going1", "start1", "unsaid"],
+        "one that failed at its push or share started nothing where it went, so it is \
+         here to reopen; one that failed later, or at no step said, may run there"
+    );
+}

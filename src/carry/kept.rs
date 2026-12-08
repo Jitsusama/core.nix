@@ -14,6 +14,13 @@
 //! [`STUCK_AFTER`] after it was ordered stands stuck, saying why. The
 //! node keeps no state of its own for it, so a node started afresh
 //! judges each as it did before.
+//!
+//! One this machine's node carried on and saw fail stands failed,
+//! naming the step, unless its session is seen where it went or back
+//! here: the node keeps that as a line of its own beside the carry's
+//! ([`failure`]), since nothing else it sees says it. Until 8 December
+//! 2026 such a carry stood carrying, its session read as on its way for
+//! an hour, and then stuck.
 
 use std::collections::{BTreeSet, HashMap};
 use std::fs::{self, File};
@@ -54,6 +61,9 @@ pub enum State {
     Arrived,
     /// Running here again, after it left.
     Back,
+    /// Failed as this machine's node carried it on, at the step named,
+    /// its session seen neither where it went nor back here.
+    Failed(String),
     /// Neither arrived nor back [`STUCK_AFTER`] after it was ordered,
     /// saying how it stands instead.
     Stuck(String),
@@ -201,22 +211,65 @@ pub fn read(file: &Path, since: jiff::Timestamp) -> io::Result<Vec<Kept>> {
     };
     // A line torn by a write cut short is passed over, though it end part
     // way into a letter, as is one ordered before `since`.
-    let mut kept: Vec<Kept> = lines_of(&bytes)
-        .filter_map(|line| {
-            let line: Value = serde_json::from_str(line).ok()?;
+    let lines: Vec<Value> = lines_of(&bytes)
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect();
+    let failed = failures(&lines);
+    let mut kept: Vec<Kept> = lines
+        .into_iter()
+        .filter_map(|mut line| {
             let said = line.get("at").and_then(Value::as_str)?;
             let at: jiff::Timestamp = said.parse().ok()?;
             let session = line.get("session").and_then(Value::as_str)?;
-            Some(Kept {
-                id: format!("{session}:{said}"),
-                at,
-                line,
-            })
+            let id = format!("{session}:{said}");
+            // Only the node's own line says a carry failed, never a
+            // word of the carry's line, which its asker's words fill.
+            let object = line.as_object_mut()?;
+            object.remove(FAILED);
+            if let Some(step) = failed.get(&id) {
+                object.insert(FAILED.to_owned(), Value::from(step.as_str()));
+            }
+            Some(Kept { id, at, line })
         })
         .filter(|kept| kept.at >= since)
         .collect();
     kept.sort_by_key(|one| std::cmp::Reverse(one.at));
     Ok(kept)
+}
+
+/// The field of a line that says a carry failed: on the node's own
+/// line ([`failure`]), the id of the carry; on a carry as read
+/// ([`read`]), the step it failed at.
+const FAILED: &str = "failed";
+
+/// The line this machine's node keeps, beside the carries' own, once
+/// the carry `id` it carried on failed at `step`, said at `at`. It
+/// holds no `session`, so a reader of the carries, of any age, takes
+/// it for no carry.
+#[must_use]
+pub fn failure(id: &str, step: &str, at: jiff::Timestamp) -> Value {
+    serde_json::json!({ FAILED: id, "step": step, "said": at.to_string() })
+}
+
+/// The step each carry failed at, by its id, as the node's own lines
+/// among `lines` say ([`failure`]): the last said of each.
+fn failures(lines: &[Value]) -> HashMap<String, String> {
+    lines
+        .iter()
+        .filter(|line| line.get("session").is_none())
+        .filter_map(|line| {
+            let id = line.get(FAILED).and_then(Value::as_str)?;
+            let step = line.get("step").and_then(Value::as_str)?;
+            Some((id.to_owned(), step.to_owned()))
+        })
+        .collect()
+}
+
+/// The step `kept` failed at as this machine's node carried it on,
+/// where it kept that ([`failure`]).
+#[must_use]
+pub fn failed_at(kept: &Kept) -> Option<&str> {
+    kept.line.get(FAILED).and_then(Value::as_str)
 }
 
 /// Whether `kept` is shown at `since`: ordered since, or settled since,
@@ -240,7 +293,11 @@ pub fn shown(kept: &Kept, since: jiff::Timestamp) -> bool {
 /// its quest going on here alone in a new session says it came back.
 /// It arrives only by running on `to` as itself, as the carry's answer
 /// judges it: ended there, or its quest there under another id, the
-/// answer fails, so neither stands arrived here either.
+/// answer fails, so neither stands arrived here either. One the node
+/// kept as failed ([`failed_at`]) stands so wherever else it would
+/// stand ordered, carrying or back by its quest alone: where its
+/// session runs still says it first, since a step may fail after its
+/// session started where it went, and one started again here is back.
 #[must_use]
 pub fn standing(kept: &Kept, seen: &Seen) -> State {
     if let Some(why) = &seen.refused {
@@ -250,6 +307,9 @@ pub fn standing(kept: &Kept, seen: &Seen) -> State {
     match seen.runs_on.as_deref() {
         Some(machine) if machine == to => State::Arrived,
         Some(machine) if machine == from && seen.left => State::Back,
+        _ if failed_at(kept).is_some() => {
+            State::Failed(failed_at(kept).unwrap_or_default().to_owned())
+        }
         Some(machine) if machine == from => State::Ordered,
         None if seen.quest_on.contains(from) && !seen.quest_on.contains(to) => State::Back,
         // Gone from here, and not yet seen where it went.
@@ -265,7 +325,7 @@ pub fn standing(kept: &Kept, seen: &Seen) -> State {
 #[must_use]
 pub fn judged(kept: &Kept, seen: &Seen, now: jiff::Timestamp) -> State {
     let state = match standing(kept, seen) {
-        State::Carrying if kept.line.get("settle").is_some() => State::Arrived,
+        State::Carrying | State::Failed(_) if kept.line.get("settle").is_some() => State::Arrived,
         state => state,
     };
     let waiting = matches!(state, State::Ordered | State::Carrying);
@@ -317,6 +377,10 @@ pub fn fields(kept: &Kept, state: &State) -> Value {
         State::Carrying => "carrying",
         State::Arrived => "arrived",
         State::Back => "back",
+        State::Failed(step) => {
+            fields.insert(FAILED.to_owned(), Value::from(step.as_str()));
+            "failed"
+        }
         State::Stuck(why) => {
             fields.insert("stuck".to_owned(), Value::from(why.as_str()));
             "stuck"
@@ -402,12 +466,14 @@ pub fn heard(told: &Value) -> Option<(Kept, Seen)> {
         left: told.get("left").and_then(Value::as_bool).unwrap_or(false),
         ..Seen::default()
     };
-    let kept = Kept {
-        id: format!("{session}:{said}"),
-        at,
-        line: told.clone(),
-    };
-    Some((kept, seen))
+    // What another machine tells is its own word, as a carry's own
+    // line is its asker's: neither says a carry failed ([`read`]).
+    let mut line = told.clone();
+    if let Some(told) = line.as_object_mut() {
+        told.remove(FAILED);
+    }
+    let id = format!("{session}:{said}");
+    Some((Kept { id, at, line }, seen))
 }
 
 /// The most lines one answer keeps ([`asked`]), of the sessions it
@@ -1491,6 +1557,148 @@ mod tests {
             kept.iter().map(|one| one["at"].clone()).collect::<Vec<_>>(),
             [json!(0), json!(1), json!(2)],
             "the newest that fit, the oldest let go"
+        );
+    }
+
+    /// The carries a file keeps that holds HARBOR's line, with `more`
+    /// on it, and then each of `lines`, as [`read`] reads them.
+    fn kept_with(more: &Value, lines: &[Value]) -> Vec<Kept> {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let file = dir.path().join("carries.jsonl");
+        let mut line = harbour().line;
+        for (field, said) in more.as_object().into_iter().flatten() {
+            line[field] = said.clone();
+        }
+        let said: Vec<String> = std::iter::once(&line)
+            .chain(lines)
+            .map(Value::to_string)
+            .collect();
+        fs::write(&file, said.join("\n") + "\n").expect("the carries are kept");
+        read(&file, jiff::Timestamp::MIN).expect("they read")
+    }
+
+    /// How `kept` stands as `seen`, as its record says it: its state,
+    /// and the step it says it failed at.
+    fn stands(kept: &Kept, seen: &Seen, now: jiff::Timestamp) -> (Value, Value) {
+        let record = fields(kept, &judged(kept, seen, now));
+        (record["state"].clone(), record["failed"].clone())
+    }
+
+    // The first real carry off a person's machine, 8 December 2026: the
+    // node carried it on, its push failed, and it stood carrying, then
+    // stuck, its session read as on its way for an hour.
+    #[test]
+    fn a_carry_its_node_kept_as_failed_stands_failed_unless_its_session_is_seen() {
+        let failure = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "push",
+                             "said": "2026-11-15T20:01:00Z"});
+        let kept = kept_with(&json!({}), std::slice::from_ref(&failure));
+        let [kept] = kept.as_slice() else {
+            panic!("the node's own line is no carry: {kept:?}");
+        };
+        let failed = (json!("failed"), json!("push"));
+        for (seen, minutes, stood, said) in [
+            (
+                Seen::default(),
+                5,
+                failed.clone(),
+                "gone from here and seen nowhere",
+            ),
+            (
+                Seen::default(),
+                31,
+                failed.clone(),
+                "and never stuck for it",
+            ),
+            (
+                on("skiff", false),
+                5,
+                failed.clone(),
+                "or here still, never gone",
+            ),
+            (
+                quest_on(&["skiff"]),
+                5,
+                failed.clone(),
+                "though its quest goes on here",
+            ),
+            (
+                on("tern", true),
+                5,
+                (json!("arrived"), Value::Null),
+                "running where it went",
+            ),
+            (
+                on("skiff", true),
+                5,
+                (json!("back"), Value::Null),
+                "here again after leaving",
+            ),
+            (
+                Seen {
+                    refused: Some("it holds a lease".to_owned()),
+                    ..Seen::default()
+                },
+                5,
+                (json!("refused"), Value::Null),
+                "refused, which its session stayed to write",
+            ),
+        ] {
+            assert_eq!(
+                stands(kept, &seen, after(minutes)),
+                stood,
+                "{said}: {seen:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn only_the_nodes_own_line_of_that_very_carry_says_it_failed() {
+        let now = after(5);
+        let carrying = (json!("carrying"), Value::Null);
+        // A carry's own line is filled with its asker's words.
+        let own = kept_with(&json!({"failed": "push"}), &[]);
+        assert_eq!(
+            stands(&own[0], &Seen::default(), now),
+            carrying,
+            "its own line saying so says nothing"
+        );
+        let another = json!({"failed": "s-harbour:2026-11-15T19:00:00Z", "step": "push"});
+        let stepless = json!({"failed": "s-harbour:2026-11-15T20:00:00Z"});
+        let kept = kept_with(&json!({}), &[another, stepless]);
+        assert_eq!(kept.len(), 1, "neither is a carry: {kept:?}");
+        assert_eq!(
+            stands(&kept[0], &Seen::default(), now),
+            carrying,
+            "nor another carry's failure, nor one that names no step"
+        );
+        let first = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "push"});
+        let last = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "share"});
+        let kept = kept_with(&json!({}), &[first, last]);
+        assert_eq!(
+            stands(&kept[0], &Seen::default(), now),
+            (json!("failed"), json!("share")),
+            "the last said of it is the one that stands"
+        );
+        let settled = json!({"settle": {"did": "settled", "let": 2}});
+        let last = json!({"failed": "s-harbour:2026-11-15T20:00:00Z", "step": "answer"});
+        let kept = kept_with(&settled, &[last]);
+        assert_eq!(
+            stands(&kept[0], &Seen::default(), now),
+            (json!("arrived"), Value::Null),
+            "one that settled was judged arrived then, and stands so"
+        );
+    }
+    // What another machine tells of its carries is its own word, as a
+    // carry's own line is its asker's.
+    #[test]
+    fn a_carry_another_machine_tells_says_nothing_of_having_failed() {
+        let mut told = harbour().line;
+        told["failed"] = json!("push");
+        let (kept, seen) = heard(&told).expect("a carry told");
+        assert_eq!(
+            stands(&kept, &seen, after(5)),
+            (json!("carrying"), Value::Null),
+            "its saying so says nothing"
         );
     }
 }

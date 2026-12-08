@@ -7672,6 +7672,76 @@ and its backslashes doubled, cut from the middle to 1000 characters.
 One that went through is told only where the orderer was not among the
 sessions carried, which know they arrived. A finding starts no turn.
 
+Where such a carry fails, the node keeps beside its line in
+`carries.jsonl` a line of its own, `{"failed": "<session>:<at>",
+"step", "said"}`, naming the carry by its session and when it was
+ordered, the step and when the node said so. It holds no `session`,
+so a reader of any age takes it for no carry.
+
+At its `push` or `share` step no start was asked on the machine the
+carry went to, so nothing of it runs there, and the node brings its
+sessions back. It writes `<session>.carry-failed.json` beside the
+done file of each session in the handover that nothing has started
+from, where its own record says so: that session's newest carry from
+here is kept as failed at its `push` or `share` step, the done file
+says the session left since that carry was ordered, and the node
+sees the session on no other machine. Those are the sessions the
+failed carry was told, and any at rest whose own earlier carry
+failed so. A done file alone earns no word: its session's carry may
+be on its way yet, about to start it where it goes, or may have
+failed at its `start` step, by which it may run there. The word is
+`{"session", "carry", "to", "step", "done", "at"}`, whole, written
+aside and renamed, where `carry`, `to` and `step` are that session's
+own carry's and `done` is the done file's `at` as the file writes
+it. The harness, which refuses the log of a session it holds as
+carried away, opens it on that word only where `done` is the `at` of
+the done file beside it. A done file that says no `at` gets no word.
+A carry that starts all that rests in the handover, as one the
+person types does, takes every such word away before it pushes,
+since it starts a done file at rest as it stands, and the word would
+answer that file still once its session ran where it went. A carry
+that starts only the sessions it was told, as one a node carries on
+does, takes away theirs alone. Then, for each session it was told
+that left and has ended here, and for which it left the word, it
+waits up to a minute, judging the sessions here anew as the wait
+starts and once more before it believes what it sees. Where the
+session runs here again by then, the node starts nothing. Where no
+hold here names it, the node starts it held, as `pi --session <id>`
+in the realm's agent, asked as who asked the carry is judged, so it
+is counted and placed as that start is; unless by then the session
+is seen on another machine or a start was made from its done file,
+as a carry the person made meanwhile does, or the sessions here
+couldn't be judged anew, so whether it runs is unknown: then nothing
+is started. That start declares at least the fence the session ran
+in here, which the carry's line keeps as `ran` beside the `fence`
+the start of its arrival would declare, a room's floor and the agent
+fence where no person works among what raises that one. It is raised
+by what the session was seen in or claimed since, is the line's
+`fence` where the line keeps no `ran`, and strict where none can be
+read. Where the session ran in a fence, the start is judged an
+agent's in that fence, shown unfenced by nothing, whoever asked the
+carry, since the node fences no start of the person's own and
+starts an agent shown unfenced in no fence: it comes back no looser
+than it ran, and not at all where this machine can't run that fence.
+Where a hold here still names it, nothing is started and nothing
+tried again. A session
+back here is asked once, as a question from `mycelium@<machine>`,
+which starts its turn: that its carry failed at that step and why, to
+go on here, and
+to carry again only once what the step said is mended. An answer to
+it goes to the node's name, which reads none, and a node started
+again asks nothing. Whoever ordered the carry, where that is not the
+session asked, is told as a finding what came of each: that it runs
+here again, or why it doesn't, with the hold that still names it.
+
+At its `start`, `close` or `answer` step a start may have been asked
+there, so the node starts nothing here, and says so to whoever
+ordered it and in its log, with the step.
+
+A session told to carry whose done file in the handover says a time
+before the carry began, as one a failed carry left, is waited on as
+one that hasn't carried yet, since it writes that file afresh.
+
 A line that finishes a step says how long it took as `ms`, from the
 first line that said it was begun, and the last line says how long the
 whole carry took here as `ms` and each step's as `steps`, each
@@ -8225,7 +8295,9 @@ quest running there under another id, the answer fails, so the carry
 stands `carrying`, and `stuck` in time, saying which;
 `back` once it runs here again after its done file was written since,
 or, running nowhere, once a session of its quest runs here and none
-runs on `to`; `carrying`
+runs on `to`; `failed`, with `failed` naming the step, where this
+node carried it on, kept that it failed and sees its session neither
+on `to` nor back here after leaving; `carrying`
 once it is gone from here, by its presence ending or running somewhere
 else; and `ordered` until then. A session of its quest counts only
 when it was begun since the carry was kept, as its pi session's id, a
@@ -8243,8 +8315,10 @@ carry kept half an hour ago or more stands `stuck` instead, with
 than `to`, ended on `to`, its quest running on `to` under another
 session, or neither it nor its quest seen on `to`. Stuck is for the person
 alone: settling, and a session's end, judge a carry as it stands
-however long it has taken. Its `state`, `refused` and `stuck` are
-live. The chain and asker
+however long it has taken. A session whose carry stands `failed` at
+its `push` or `share` step is held as on its way no longer, so it may
+be reopened here at once. Its `state`, `refused`, `stuck` and `failed`
+are live. The chain and asker
 stay in the file, which proves them. Each node serves the carries it
 kept, and those each linked machine's node told of in a `Carries`
 frame while a link carried it within the last day. Of those, `refused`

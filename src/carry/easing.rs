@@ -356,8 +356,9 @@ fn carries_said(folder: &Path, here: &str, now: Timestamp) -> Result<Vec<Value>,
 /// The carries of `kept` this machine's node, `here`'s, made to ease it
 /// that haven't landed yet, as `judge` says each stands: still told to
 /// its session, or gone from here and not yet running where it went.
-/// One refused, arrived, back or stuck holds nothing back, so a carry
-/// that never lands holds easing no longer than it stands ordered.
+/// One refused, arrived, back, stuck or kept as failed holds nothing
+/// back, so a carry that never lands holds easing no longer than it
+/// stands ordered.
 pub fn on_way(kept: &[Kept], here: &str, judge: impl Fn(&Kept) -> kept::State) -> Vec<Moved> {
     let by = ease::by(here);
     kept.iter()

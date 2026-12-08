@@ -235,13 +235,24 @@ fn address_told(said: &str) -> Option<String> {
 
 /// The sessions whose end here is a carry rather than their work
 /// stopping: each of `carries` ordered within [`CARRIED_WITHIN`] of `now`
-/// that `judge` says neither refused nor came back. Only those carries
-/// are judged, as judging reads their handovers.
+/// that `judge` says neither refused nor came back, nor failed at a
+/// step before any start was asked where it went
+/// ([`crate::carry::asked_no_start`]): that one's session runs nowhere
+/// and nothing brings it back, so it is no longer away, and until 8
+/// December 2026 it read as on its way for the hour, which refused its
+/// reopening here. One that failed at a later step may run where it
+/// went, so it stays away as before. Only those carries are judged, as
+/// judging reads their handovers.
 pub fn carried(carries: &[Kept], judge: impl Fn(&Kept) -> CarryState, now: i64) -> HashSet<String> {
+    let here_still = |state: &CarryState| match state {
+        CarryState::Refused(_) | CarryState::Back => true,
+        CarryState::Failed(step) => crate::carry::asked_no_start(step),
+        _ => false,
+    };
     carries
         .iter()
         .filter(|carry| now - carry.at.as_millisecond() <= CARRIED_WITHIN)
-        .filter(|carry| !matches!(judge(carry), CarryState::Refused(_) | CarryState::Back))
+        .filter(|carry| !here_still(&judge(carry)))
         .map(|carry| carry.said("session").to_owned())
         .collect()
 }

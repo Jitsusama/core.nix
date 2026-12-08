@@ -314,6 +314,28 @@ pub trait Hands {
     fn unread(&mut self) -> Vec<(String, String)> {
         Vec::new()
     }
+    /// Whether `session`'s done file, as [`Hands::done`] finds it in
+    /// the handover, was written since this carry began, so it is this
+    /// carry's. One an earlier carry left, that carry failed before
+    /// anything started and its session back here and told again, is
+    /// written afresh by the session, so it is waited on as one not
+    /// yet written ([`gathered`]). Until 8 December 2026 any done file
+    /// not yet started counted, whenever it was written: a session
+    /// started again here after its carry failed, and carried again,
+    /// would have been taken as carried at once by the file that
+    /// failed carry left, and started where it went from that.
+    fn left_since_told(&mut self, session: &str) -> bool {
+        let _ = session;
+        true
+    }
+    /// Takes away what an earlier carry that failed left in the
+    /// handover for the harness, the word that nothing of a session
+    /// started where it went, before this carry pushes what is there
+    /// again ([`gathered`]): every such word, or where `of` names
+    /// sessions, theirs alone.
+    fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
+        let _ = of;
+    }
     /// The sessions whose refusals [`Hands::refused`] last found in
     /// the handover and couldn't open or read, each with why: nothing
     /// is known of what such a session meant, so it refuses nothing
@@ -648,6 +670,76 @@ pub fn failed_at(line: &Value) -> Option<(String, String)> {
     })
 }
 
+/// Whether a carry this machine's node carried on that failed at
+/// `step`, as a line names it ([`failed_at`]), had asked no start on
+/// the machine it went to by then: the push and the share come before
+/// any start is asked ([`carry_told`]), so nothing of it runs there.
+/// At its start step a start was asked whose answer may be lost, and
+/// past it something started, so neither says that.
+#[must_use]
+pub fn asked_no_start(step: &str) -> bool {
+    [Step::Push, Step::Share]
+        .iter()
+        .any(|before| before.name() == step)
+}
+
+/// What a session is told, as a question so that its turn starts, once
+/// it runs again on `here`: the carry of it to `to` failed at `step`,
+/// which said `said`, with nothing started there. It is told to go on
+/// here, and to carry again only once what the step says is mended,
+/// since a carry asked again at once fails the same way; and that no
+/// answer is needed, as the node reads none. The step's words are
+/// escaped and cut as [`ended_said`] cuts them.
+#[must_use]
+pub fn back_here_said((quest, here, to): (&str, &str, &str), step: &str, said: &str) -> String {
+    format!(
+        "Your carry to {to} ({quest}) failed at its {step} step, with nothing started on \
+         {to}: {}. You run again here, on {here}, from your log, so go on with your work \
+         here. Carry again only once what that step says is mended, since a carry asked \
+         again as things stand fails the same way. No answer is needed, and none is read.",
+        through::escaped_and_cut_between(said, FAILED_SAID)
+    )
+}
+
+/// What follows [`ended_said`]'s words of a carry that failed, for
+/// whoever ordered it: of `again`, the sessions that run again on
+/// `here`, that they do; of `not`, each that doesn't, with why; and
+/// where this machine's node started none because the carry failed at
+/// a step by which a start may have been asked on `to` (`asked`),
+/// that, and where to look. Nothing where it has nothing to add.
+#[must_use]
+pub fn failed_here_said(
+    (here, to): (&str, &str),
+    (again, not): (&[String], &[(String, String)]),
+    asked: bool,
+) -> String {
+    let mut said = String::new();
+    if !again.is_empty() {
+        let _ = write!(
+            said,
+            " Nothing was started on {to}, so {} runs again here, on {here}, and was asked \
+             to go on.",
+            again.join(", ")
+        );
+    }
+    for (address, why) in not {
+        let _ = write!(
+            said,
+            " Nothing was started on {to}, and {address} doesn't run again here, on \
+             {here}: {}.",
+            through::escaped_and_cut_between(why, FAILED_SAID)
+        );
+    }
+    if asked {
+        let _ = write!(
+            said,
+            " A start may have been asked on {to} by that step, so this machine's node \
+             starts nothing again here: `mycelium sessions` shows where each runs."
+        );
+    }
+    said
+}
+
 /// The most of a failed step's words whoever ordered its carry is told,
 /// in characters, cut from the middle, since a step most often says
 /// what it was doing first and the cause last.
@@ -755,7 +847,7 @@ fn rest<F: FnMut(&Value)>(
     let gathering = gathered(
         hands,
         (quest, here, to),
-        (sessions, whole),
+        (sessions, whole, own),
         &mut |waiting| said.line(Step::Push, Stood::Doing, waiting),
     );
     let mut done = said.or_failed(Step::Push, gathering)?;
@@ -1782,11 +1874,13 @@ fn tell(
 
 /// Waits until each of `sessions`, told, has carried its work, then,
 /// where `whole`, carries what none of them held, and answers everything
-/// carried. A session that refuses stops it at once.
+/// carried. A session that refuses stops it at once. Where `own`, the
+/// carry starts only what it told, so it takes away the words of a
+/// failed carry for those alone ([`Hands::forget_failed`]).
 fn gathered(
     hands: &mut impl Hands,
     (quest, here, to): (&str, &str, &str),
-    (sessions, whole): (&[Session], bool),
+    (sessions, whole, own): (&[Session], bool, bool),
     say_waiting: &mut impl FnMut(String),
 ) -> Result<Vec<Done>, String> {
     let waiting: BTreeSet<&str> = sessions.iter().filter_map(session_id).collect();
@@ -1818,7 +1912,7 @@ fn gathered(
         let left: Vec<&str> = waiting
             .iter()
             .copied()
-            .filter(|id| !carried.contains(id))
+            .filter(|id| !carried.contains(id) || !hands.left_since_told(id))
             .collect();
         if left.is_empty() {
             break;
@@ -1833,6 +1927,14 @@ fn gathered(
             return Err(not_in_time(hands, sessions, &left));
         }
     }
+    // A done file at rest here from a carry that failed is started
+    // from, as it stands, by a carry that starts all that is here, so
+    // the word that failure left for it goes first: nothing may say
+    // nothing started once this one starts it. A carry that starts
+    // only what it told takes away theirs alone: another's word still
+    // says what is so, and the failure that left it may be bringing
+    // its session back by it this minute.
+    hands.forget_failed(own.then_some(&waiting));
     // What none of them held stays with the sessions that stay.
     if whole {
         hands.carry_rest(quest, to)?;
@@ -2757,6 +2859,15 @@ mod tests {
         /// The sessions, by id, that write their done files as the
         /// carry next waits.
         writes_as_waited: Vec<String>,
+        /// The sessions, by id, whose done file in the handover an
+        /// earlier carry left, written before this one began.
+        earlier: Vec<String>,
+        /// Whether the words an earlier failure left were taken away
+        /// before `pi-carry` ran, once they were.
+        forgot_before_rest: Option<bool>,
+        /// Each time words were taken away, the sessions whose
+        /// alone were, or none where every word was.
+        forgot_of: Vec<Option<Vec<String>>>,
         /// The done files in the handover, each with whether it was
         /// marked started.
         handover: Vec<(Done, bool)>,
@@ -3099,6 +3210,14 @@ mod tests {
         }
         fn unread(&mut self) -> Vec<(String, String)> {
             self.named.clone()
+        }
+        fn left_since_told(&mut self, session: &str) -> bool {
+            !self.earlier.iter().any(|one| one == session)
+        }
+        fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
+            self.forgot_before_rest = Some(self.rest.is_none());
+            self.forgot_of
+                .push(of.map(|of| of.iter().map(|one| (*one).to_owned()).collect()));
         }
         fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
             if self.unmarkable.as_deref() == Some(one.session.as_str()) {
@@ -6546,7 +6665,7 @@ mod tests {
             .cloned()
             .collect();
         let named = (QUEST, "skiff", "tern");
-        super::gathered(realm, named, (&told, whole), &mut |_| {}).map(|done| done.len())
+        super::gathered(realm, named, (&told, whole, false), &mut |_| {}).map(|done| done.len())
     }
 
     /// A session's id and why nothing starts from its done file.
@@ -7061,6 +7180,96 @@ mod tests {
             still,
             [waited(60), waited(120), waited(180)],
             "each minute, counted from when the wait began: {lines:?}"
+        );
+    }
+
+    // Read on 8 December 2026, before a session whose carry failed was
+    // first started again here: a carry took any done file not yet
+    // started as carried, whenever it was written, so such a session,
+    // carried again, would have been taken as carried at once by the
+    // file its failed carry left, and started where it went from that
+    // while it still wrote the next.
+    #[test]
+    fn a_told_sessions_done_file_an_earlier_carry_left_is_waited_past() {
+        let mut realm = Realm {
+            earlier: vec!["s-busy01".to_owned()],
+            ..realm()
+        };
+        realm.write("s-busy01");
+        let failed = gathered_of(&mut realm, &["BUSY01"], false);
+        assert_eq!(
+            realm.patience, 0,
+            "it is waited on for the carry's patience"
+        );
+        assert_eq!(
+            failed,
+            Err("BUSY01 didn't carry its work in time".to_owned()),
+            "as one not yet written, since the session told writes it afresh"
+        );
+
+        // What rests in the handover from an earlier carry, its session
+        // told nothing now, is carried on from, as before.
+        let mut resting = Realm {
+            earlier: vec!["s-naps02".to_owned()],
+            ..self::realm()
+        };
+        resting.write("s-busy01");
+        resting.write("s-naps02");
+        assert_eq!(
+            gathered_of(&mut resting, &["BUSY01"], false),
+            Ok(2),
+            "only a session told is held to a done file of this carry's"
+        );
+    }
+
+    // 8 December 2026: the word a failed carry leaves for the
+    // harness answers a done file by the time that file says, and a
+    // later carry pushes a done file at rest again as it stands.
+    #[test]
+    fn the_words_an_earlier_failure_left_go_before_a_carry_pushes() {
+        let mut realm = realm();
+        realm.write("s-busy01");
+        gathered_of(&mut realm, &["BUSY01"], true).expect("it gathers");
+        assert_eq!(
+            realm.forgot_before_rest,
+            Some(true),
+            "taken away, and before `pi-carry` pushed"
+        );
+    }
+    /// As [`gathered_of`], of a carry that starts only what it told
+    /// and carries nothing more.
+    fn gathered_own_of(realm: &mut Realm, addresses: &[&str]) -> Result<usize, String> {
+        let told: Vec<Session> = realm
+            .sessions
+            .iter()
+            .filter(|one| addresses.contains(&one.address.as_str()))
+            .cloned()
+            .collect();
+        let named = (QUEST, "skiff", "tern");
+        super::gathered(realm, named, (&told, false, true), &mut |_| {}).map(|done| done.len())
+    }
+
+    // A carry of one session took away the word a sibling's failed
+    // carry had just left, as that failure was bringing the sibling
+    // back by it, so its join saw none and nothing started (council
+    // 000004 of 8 December 2026).
+    #[test]
+    fn a_carry_that_starts_only_what_it_told_takes_away_only_their_words() {
+        let mut own = realm();
+        own.write("s-busy01");
+        gathered_own_of(&mut own, &["BUSY01"]).expect("it gathers");
+        assert_eq!(
+            own.forgot_of,
+            [Some(vec!["s-busy01".to_owned()])],
+            "the word of the one it told, and no other session's"
+        );
+        let mut all = realm();
+        all.write("s-busy01");
+        gathered_of(&mut all, &["BUSY01"], true).expect("it gathers");
+        assert_eq!(
+            all.forgot_of,
+            [None],
+            "one that starts all that rests takes every word away"
         );
     }
 }
