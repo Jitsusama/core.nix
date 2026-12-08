@@ -105,7 +105,7 @@ const ID_MOST: usize = 128;
 /// Whether `id` is a session's id a notice may repeat beside words to
 /// run: letters, digits, `-`, `_` and `.` alone, opening with a letter
 /// or a digit, at most [`ID_MOST`] of them.
-fn plain_id(id: &str) -> bool {
+pub(in crate::node) fn plain_id(id: &str) -> bool {
     let plain = |byte: u8| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.');
     (1..=ID_MOST).contains(&id.len())
         && id.bytes().all(plain)

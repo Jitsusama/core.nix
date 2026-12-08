@@ -15075,7 +15075,24 @@ they did until it says its own; another session presenting there ends
 them, whether or not its own presence is then taken; and the hold's
 end or its park, which the node looks for as what it holds changes
 and each minute, lets them go, though a look that can't read what is
-held ends nothing. No timer does. A park lets go only what says
+held ends nothing. No timer does. What became of a presence that
+stood so is told once to whoever leads its session, as a finding the
+node speaks to `peer.<address>`: at the look that finds it has stood
+five minutes with its hold living and nothing presenting there, and
+it stands on; at once where another session presents there; and at
+once where its hold parks though its last word was no park. It is
+told to the orchestrator its last presence names as
+`orchestratedBy`, where that reads as an address, else to the cells
+the book of starts names as its hold's starter and owner, else to
+nobody, which the log says, and never to the session itself. The
+finding names the session's address and title as its own words, its
+hold and when its connection closed. A hold's end tells nothing
+here. The node wakes, starts and ends nothing by it, and keeps once
+with the standing connection alone, so a node started again tells of
+no close it never saw. A presence kept for a parked hold, below,
+waits on nothing while that hold is parked, and its five minutes
+count anew from the look that first finds the hold woken. A park
+lets go only what says
 nothing of it: where the session's last presence said `state:
 "parked"` and no `ended`, the node keeps that presence while the hold
 stays parked, so the session reads as parked here, there to be woken,
