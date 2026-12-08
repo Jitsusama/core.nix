@@ -84,8 +84,8 @@ impl<Out: Write> Window<Out> {
             // A quest's cells, and once a word is typed every row
             // it could find: what each of them says too.
             Lists::Quest => {
-                let said = every().into_iter().flatten();
-                let said = said.filter(|(cell, _)| works(cell) && !typed.trim().is_empty());
+                let said = (!typed.trim().is_empty()).then(every).flatten();
+                let said = said.into_iter().flatten().filter(|(cell, _)| works(cell));
                 let said: usize = said.map(|(_, lines)| lines.len()).sum();
                 all.iter().filter(|cell| works(cell)).count() + said
             }
@@ -114,6 +114,8 @@ impl<Out: Write> Window<Out> {
             // as in what they go by, each line under its cell: the
             // search across every cell, kept to this quest's, whose
             // name stands for none of them here, being every one's.
+            // A cell found by what it goes by unfolds nothing it
+            // says: the list is where he picks a cell of the quest.
             Lists::Quest => {
                 let lane: Vec<Cell> = ordered("").into_iter().filter(works).collect();
                 let named: Vec<Cell> = cells().filter(works).collect();
