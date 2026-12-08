@@ -41,8 +41,8 @@
 //! - `pin-caches/`: a fetcher cache for each ask `ready` makes of Nix
 //!   about a pin, gone when the ask ends; one an ask ended early left
 //!   goes at the next ask or round, an hour on (`earlier/pins/afresh.rs`).
-//! - `first-weighed/`: when `ready` first weighed the pace test's pass
-//!   at a head behind main, a file for each head; one goes three hours
+//! - `first-weighed/`: when `ready` first weighed a VM test's pass
+//!   that may stand at a head behind main, a file for each head; one goes three hours
 //!   on, as the next head's is kept (`ready/carried.rs`).
 //! - `weighed/`: the main at which `ready` last built the checks a
 //!   head's stale pass named, with their names and the program that
