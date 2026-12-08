@@ -11,8 +11,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use super::{
-    PATIENCE, a_stop, answer, answering, decisions, each, holds_a_line, home, joel_resumes,
-    reader_with, resumed, the_one_reply, until_decided,
+    PATIENCE, a_stop, answer, answering, decisions, each, home, joel_resumes, reader_with, resumed,
+    the_one_reply, until_a_line, until_decided,
 };
 
 /// What Slack would answer with the reader let go live: a post taken, and
@@ -78,18 +78,10 @@ fn decoded(text: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// Waits until the log at `path` holds a line, or says what never came.
-fn until_there(path: &Path, what: &str) {
-    let began = test_pace::Timed::start();
-    while !holds_a_line(path) {
-        assert!(
-            began.within(PATIENCE),
-            "{what}: it {}",
-            began.said(PATIENCE)
-        );
-        // The reader goes round every tenth of a second.
-        thread::sleep(Duration::from_millis(50));
-    }
+/// Waits until the log at `path` holds a line and a round more has gone,
+/// or says what never came.
+fn until_a_line_and_a_round(path: &Path, what: &str) {
+    until_a_line(path, || what.to_owned());
     // Another round, to be sure what it waited for happens only once.
     thread::sleep(Duration::from_millis(300));
 }
@@ -100,7 +92,7 @@ fn let_go_live_its_stops_stand_and_one_reply_is_posted_in_the_thread_that_asked(
     let home = home();
     let mut reading = reader_with(&home, &origin, &["--live"]);
     until_decided(&home, 4);
-    until_there(
+    until_a_line_and_a_round(
         &home.join("state/pineapple/replies.jsonl"),
         "no reply was said",
     );
@@ -161,7 +153,7 @@ fn let_go_live_an_alert_goes_to_joels_own_im_once() {
     .expect("what the launcher's daemon would tell");
     let phoned = home.join("state/pineapple/phoned.jsonl");
     let mut reading = reader_with(&home, &origin, &["--live"]);
-    until_there(&phoned, "Joel's phone was never told");
+    until_a_line_and_a_round(&phoned, "Joel's phone was never told");
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
 

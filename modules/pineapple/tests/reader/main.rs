@@ -604,6 +604,23 @@ fn holds_a_line(path: &Path) -> bool {
     std::fs::read_to_string(path).is_ok_and(|kept| kept.ends_with('\n'))
 }
 
+/// Waits until the log at `path` ends on a whole line, or fails saying
+/// what never came, as `stuck` says it, and what the log held by then.
+fn until_a_line(path: &Path, stuck: impl Fn() -> String) {
+    let began = test_pace::Timed::start();
+    while !holds_a_line(path) {
+        assert!(
+            began.within(PATIENCE),
+            "{}: it {}; the log held {:?}",
+            stuck(),
+            began.said(PATIENCE),
+            std::fs::read_to_string(path)
+        );
+        // The reader goes round every tenth of a second.
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
 /// Waits until the reader has written `count` decisions, or says it's stuck.
 fn until_decided(home: &Path, count: usize) {
     until_decided_in(&home.join("state/pineapple"), count);

@@ -5,8 +5,8 @@
 //! records takes one marked shadow for a stop; it only says what it would
 //! have refused.
 
-use std::fs::{self, OpenOptions};
-use std::io::Write;
+use std::fs::{self, File, OpenOptions};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::Path;
 
 use serde_json::{Value, json};
@@ -119,7 +119,12 @@ pub fn stop(source: &Source<'_>, decision: &Decision, heard_at: u64, shadow: boo
 /// Adds a line to the log at `path`, making its folder if it has none.
 /// The line goes in one write, not a piece at a time as its JSON is
 /// formed, so two writers' lines don't mix piece by piece and a writer
-/// stopped between pieces leaves none half written.
+/// stopped between pieces leaves none half written. A log whose end is
+/// no line's end, as a write cut short or the piecewise write left one,
+/// gets the line on a fresh line of its own, so the torn end costs only
+/// itself. Where two add at once, one may see the other's line part
+/// written and start afresh too, which leaves an empty line between
+/// them; whoever reads a log passes a line that isn't JSON.
 ///
 /// # Errors
 ///
@@ -128,8 +133,28 @@ pub fn append(path: &Path, line: &Value) -> std::io::Result<()> {
     if let Some(folder) = path.parent() {
         fs::create_dir_all(folder)?;
     }
-    let mut log = OpenOptions::new().create(true).append(true).open(path)?;
-    log.write_all(format!("{line}\n").as_bytes())
+    let mut log = OpenOptions::new()
+        .create(true)
+        .read(true)
+        .append(true)
+        .open(path)?;
+    let torn = torn(&mut log);
+    put(&mut log, line, torn)
+}
+
+/// Whether `log` holds something and its last byte ends no line. One
+/// that is empty, or whose end can't be read, answers no: the line is
+/// then added as it would be to a whole log.
+fn torn(log: &mut File) -> bool {
+    let mut last = [0_u8];
+    log.seek(SeekFrom::End(-1)).is_ok() && log.read_exact(&mut last).is_ok() && last != *b"\n"
+}
+
+/// Writes `line` and its end to `log` in one write, after a line's end
+/// of its own where the log's end is `torn`.
+fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
+    let fresh = if torn { "\n" } else { "" };
+    log.write_all(format!("{fresh}{line}\n").as_bytes())
 }
 
 /// Writes a record whole, through a file beside it renamed into place, so
@@ -218,8 +243,15 @@ mod tests {
             .join(format!("pineapple-record-whole-{}", std::process::id()))
             .join("decisions.jsonl");
         let _ = fs::remove_dir_all(log.parent().expect("its folder"));
+        // Every fiftieth line is long, as a saying's whole text makes one:
+        // past a page and past any buffer a writer might be given.
         let line = |writer: u64, at: u64| {
-            json!({"writer": writer, "at": at, "reaches": ["a", "b", "c"], "words": "a b c",
+            let words = if at.is_multiple_of(50) {
+                "a b c ".repeat(12_000)
+            } else {
+                "a b c".to_owned()
+            };
+            json!({"writer": writer, "at": at, "reaches": ["a", "b", "c"], "words": words,
                 "shadow": false, "resumed": null, "where": {"link": "x", "thread": "y"}})
         };
         let writers: Vec<_> = (0..8)
@@ -236,7 +268,13 @@ mod tests {
             writer.join().expect("a writer ends");
         }
         let kept = fs::read_to_string(&log).expect("the log is read");
-        let mut read: Vec<String> = kept.lines().map(str::to_owned).collect();
+        // An empty line stands where one writer saw another's line part
+        // written, and every reader passes it.
+        let mut read: Vec<String> = kept
+            .lines()
+            .filter(|kept| !kept.is_empty())
+            .map(str::to_owned)
+            .collect();
         let mut added: Vec<String> = (0..8)
             .flat_map(|writer| (0..200).map(move |at| line(writer, at).to_string()))
             .collect();
@@ -246,9 +284,80 @@ mod tests {
             read == added,
             "each line added stands whole on a line of its own, none mixed into another: {}",
             kept.lines()
-                .find(|kept| serde_json::from_str::<Value>(kept).is_err())
-                .unwrap_or("each is JSON, yet they aren't those added")
+                .find(|kept| !kept.is_empty() && serde_json::from_str::<Value>(kept).is_err())
+                .map_or(
+                    "each is JSON, yet they aren't those added".to_owned(),
+                    |torn| { torn.chars().take(300).collect() }
+                )
         );
         let _ = fs::remove_dir_all(log.parent().expect("its folder"));
+    }
+
+    #[test]
+    fn a_line_added_past_a_torn_end_stands_on_a_line_of_its_own() {
+        let folder =
+            std::env::temp_dir().join(format!("pineapple-record-torn-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let line = json!({"at": 7, "sent": true});
+        for (name, was, now) in [
+            (
+                "torn",
+                "{\"at\":1796712863862",
+                "{\"at\":1796712863862\n{LINE}\n",
+            ),
+            ("whole", "{\"at\":3}\n", "{\"at\":3}\n{LINE}\n"),
+            ("empty", "", "{LINE}\n"),
+        ] {
+            let log = folder.join(name);
+            fs::create_dir_all(&folder).expect("the folder is made");
+            fs::write(&log, was).expect("the log as it was");
+            append(&log, &line).expect("a line is added");
+            assert_eq!(
+                fs::read_to_string(&log).expect("the log is read"),
+                now.replace("{LINE}", &line.to_string()),
+                "{name}: the line added reads whole, and only a torn end gets a line's end"
+            );
+        }
+        append(&folder.join("none"), &line).expect("a line is added to no log");
+        assert_eq!(
+            fs::read_to_string(folder.join("none")).expect("the log is read"),
+            format!("{line}\n"),
+            "a log that wasn't there holds the line alone"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// A writer that counts the writes it is asked for and takes each whole.
+    struct Counted(usize, Vec<u8>);
+
+    impl Write for Counted {
+        fn write(&mut self, piece: &[u8]) -> std::io::Result<usize> {
+            self.0 += 1;
+            self.1.extend_from_slice(piece);
+            Ok(piece.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_line_goes_to_its_log_in_one_write_whatever_its_end() {
+        let line = json!({"at": 7, "words": "a b c ".repeat(12_000), "reaches": ["a", "b"]});
+        for torn in [false, true] {
+            let mut log = Counted(0, Vec::new());
+            put(&mut log, &line, torn).expect("the line is written");
+            assert_eq!(
+                log.0, 1,
+                "torn {torn}: the line and its ends go in one write"
+            );
+            let fresh = if torn { "\n" } else { "" };
+            assert_eq!(
+                String::from_utf8(log.1).expect("what was written is text"),
+                format!("{fresh}{line}\n"),
+                "torn {torn}: what is written is the line, its end, and a fresh start where torn"
+            );
+        }
     }
 }
