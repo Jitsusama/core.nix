@@ -243,3 +243,45 @@ fn a_mark_laid_across_a_return_is_a_mark_where_a_wider_line_end_opens() {
         );
     }
 }
+
+// A reader that ends a line where one is fed alone reads a mark laid
+// across a return as one line, and a closing line ended by a return
+// alone as a line that runs on: what lies below such a line is in
+// its front matter still, at the megabyte too.
+#[test]
+fn a_return_alone_on_or_below_the_closing_line_leaves_a_mark_kept() {
+    let most = usize::try_from(README_READ).expect("what is read fits");
+    let front = "---\nid: a\n";
+    let filler = "x".repeat(most - front.len() - "\n---\r".len());
+    for readme in [
+        "---\nid: a\ndocuments:\rhome\n---\n".to_owned(),
+        "---\nid: a\n---\rdocuments: home\n---\n".to_owned(),
+        format!("{front}{filler}\n---\rdocuments: home\n---\n"),
+    ] {
+        assert_eq!(
+            read(&readme),
+            ("Ok(Marked)".to_owned(), true, false),
+            "a README that begins {:?}",
+            readme.chars().take(40).collect::<String>()
+        );
+    }
+}
+
+// A closing line cut short by the read closes nothing under any
+// reading: where only the reading that ends a line at each wider
+// line end opens the front matter, or only the one that ends a line
+// where one is fed alone runs it on to the megabyte, the three
+// dashes read last close none there either.
+#[test]
+fn a_closing_line_cut_short_closes_nothing_under_the_other_readings() {
+    let most = usize::try_from(README_READ).expect("what is read fits");
+    for front in ["---\u{2028}id: a\n", "---\nid: a\n---\rnotes "] {
+        let filler = "x".repeat(most - front.len() - "\n---".len());
+        let readme = format!("{front}{filler}\n----\ndocuments: home\n---\n");
+        assert_eq!(
+            read(&readme),
+            ("Ok(Marked)".to_owned(), true, false),
+            "a README that begins {front:?}"
+        );
+    }
+}
