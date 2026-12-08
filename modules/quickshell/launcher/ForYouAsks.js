@@ -8,9 +8,108 @@
 // minutes from one session, 2026-12-07). A session he cleared stays out
 // through those, until he has been to it: from then its name is marked,
 // and only the ask that stood as he was last there is the one he
-// cleared, so what it asks after is one that wasn't. Apart from the
+// cleared, so what it asks after is one that wasn't. Anything else he
+// took out is the same thing while it says what it did: its name ends
+// with a stamp of that (named, below), since a row he takes out stays
+// gone until the thing itself changes in a way that matters (Joel,
+// 2026-12-06), and one rewritten under its id while never absent kept
+// its name, so it stayed out whatever it then said. Apart from the
 // view, so tests/for-you.qml holds it in Qt's own engine.
 .pragma library
+
+// How much of a digest a stamp keeps: twelve hex digits tell any two
+// sayings of one thing apart.
+const STAMP_LENGTH = 12;
+const STAMPED = / ~[0-9a-f]{12}$/u;
+
+// A session's ask shown as a look is named by that ask (LookWants.js),
+// never stamped: a session's words change at every turn it takes.
+const WANT_LOOK = "want:";
+
+// Each thing's stamp, kept under its name beside the record it was made
+// of: For You's items are named again as often as a session moves, far
+// oftener than a thing is said anew, and whoever holds a thing gives a
+// new record once it changes. Making one takes 55 microseconds in Qt's
+// engine on a build machine, and fifty are named at a time. A plain
+// table, emptied once it keeps this many, and never a WeakMap keyed by
+// the record: Qt 6.12's engine falls over once such a key is collected
+// (modules/slack/SlackReadThere.js says how that was found).
+const STAMPS_KEPT = 2000;
+const stamps = new Map();
+
+function stampOf(name, thing, said) {
+    const had = stamps.get(name);
+    if (had !== undefined && had.of === thing) {
+        return had.stamp;
+    }
+    if (stamps.size >= STAMPS_KEPT) {
+        stamps.clear();
+    }
+    const stamp = Qt.md5(said(thing)).slice(0, STAMP_LENGTH);
+    stamps.set(name, { of: thing, stamp });
+    return stamp;
+}
+
+// `name` with the stamp of `thing`, which `said` gives the words of: a
+// to-do's what it says to him (Waiting.js's said, as one he put off comes
+// back by). A row another source gives keeps its key alone, that source
+// saying what matters of it (forYou.says).
+function named(name, thing, said) {
+    return `${name} ~${stampOf(name, thing, said)}`;
+}
+
+// What a look says that matters: its words, what it asks back and what
+// it points at, since pointing at the same thing again keeps its id and
+// its time. Whether it was opened or answered, and when, are no part of
+// it, or opening one would be a change.
+function lookSaid(look) {
+    return JSON.stringify([look.kind ?? null, look.target ?? null, look.title ?? null,
+        look.why ?? null, look.ask ?? null, look.choices ?? null, look.happened ?? null,
+        look.matters ?? null, look.act ?? null]);
+}
+
+// The name a look is kept by.
+function lookNamed(look) {
+    const name = `look:${look.id}`;
+    return String(look.id).startsWith(WANT_LOOK) ? name : named(name, look, lookSaid);
+}
+
+// When a notice came and was last raised, as one of Lately's is the same
+// notice by (ForYouGone.js's noticeNamed).
+function noticeSaid(notice) {
+    return `${notice.at ?? ""} ${notice.raisedAt ?? ""}`;
+}
+
+// The name a session's notice is kept by.
+function noticeNamed(notice) {
+    return named(`notice:${notice.id}`, notice, noticeSaid);
+}
+
+// A name without its stamp: what names the thing whatever it says, as a
+// name kept before names were stamped does, and a link to a look.
+function unstamped(name) {
+    return String(name).replace(STAMPED, "");
+}
+
+function isStamped(name) {
+    return STAMPED.test(String(name));
+}
+
+// The kept names `then` with each one kept before names were stamped
+// given the stamp its thing has now, `listed` the names a whole read of
+// its source lists: from then a change to it is one. Until then such a
+// name stands for its thing whatever it says (thereIn), as it did. The
+// same list where none is to stamp.
+function restamped(then, listed) {
+    const now = Object.create(null);
+    for (const name of listed) {
+        if (isStamped(name)) {
+            now[unstamped(name)] = name;
+        }
+    }
+    const next = then.map(kept => (!isStamped(kept) && kept in now ? now[kept] : kept));
+    return next.some((kept, at) => kept !== then[at]) ? next : then;
+}
 
 const WANT = "want:";
 const VISITED = "visited ";
@@ -81,9 +180,10 @@ function wantOf(name) {
 }
 
 // What a name is the same thing by: a session's ask its session and
-// kind, anything else its whole name.
+// kind, anything else its name without the stamp of what it says, so
+// one thing said anew takes the place of what was kept of it.
 function cellOf(name) {
-    return wantOf(name)?.cell ?? name;
+    return wantOf(name)?.cell ?? unstamped(name);
 }
 
 // What says whether a name is among `names` by what it's the same thing
@@ -110,7 +210,9 @@ function endOf(was) {
 // that session, and after that only the one that stood as he went. An
 // ask that says no time is the same whenever. The very ask he cleared
 // is there whatever time it says, or a since far ahead, a session's to
-// write, would be one he could never clear.
+// write, would be one he could never clear. Anything else is the same
+// by its whole name, the stamp of what it says with it, and a name kept
+// before names were stamped stands for its thing whatever it says.
 function thereIn(then) {
     const plain = Object.create(null);
     const until = Object.create(null);
@@ -123,8 +225,10 @@ function thereIn(then) {
     }
     return name => {
         const now = plain[name] === true ? null : wantOf(name);
-        return now === null ? plain[name] === true
-            : now.cell in until && !(Date.parse(now.since) > until[now.cell]);
+        if (now === null) {
+            return plain[name] === true || plain[unstamped(name)] === true;
+        }
+        return now.cell in until && !(Date.parse(now.since) > until[now.cell]);
     };
 }
 
