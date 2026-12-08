@@ -98,6 +98,8 @@ FOLLOWED_NAMED = re.compile(
     rb"sources followed its open before their turn to wake, for [^:\n]*: ([^\n]*)"
 )
 LEADS = "on"
+# The stand-in source that holds a row of its own becoming when asked (stand-ins/holds-a-row.qml).
+HOLDS = "holdsARow"
 # The place stepped into for it, home's tenth row here, whose source is the twenty-sixth woken.
 STEPPED = "Keyboard"
 WANTED_UNFOLLOWED = b"rows were wanted before it followed the launcher's open"
@@ -2420,6 +2422,41 @@ def test_a_kept_opening_into_a_place_has_only_its_own_source_follow_first(
     early = {name for names in FOLLOWED_NAMED.findall(said) for name in names.decode().split()}
     assert early == {LEADS, place}, (
         f"opening into {place}, these followed its open before their turn to wake: {early}"
+    )
+
+
+def test_an_opening_begun_while_an_acts_row_is_held_has_only_its_source_follow_first(
+    shell: Shell,
+) -> None:
+    """A kept opening begun while a row is held becoming has only that row's source follow first.
+
+    A quest being carried home holds its session's row as carrying until the node answers,
+    minutes on (CarryBack.js), and each opening in those minutes had every source follow the
+    launcher's open in the turn it opened in, for one row. Only the source whose row is held is
+    wanted before it wakes, so only it follows before its turn, never wanted first, and the
+    rest follow as each wakes. A stand-in source holds a row of its own when asked over its
+    ipc, and lets it go after.
+    """
+    shell.as_account(f"qs -p {shell.folder} ipc call holds-a-row hold")
+    shell.as_account(shell.ipc("wakeEachAlone", "true"))
+    try:
+        shell.launcher_until(lambda shown: not shown["open"] and shown.get("kept"))
+        timed = latest(openings(shell))
+        since = shell.mark()
+        shell.as_account(shell.ipc("toggle"))
+        filled_after(shell, timed)
+        said = shell.log.read_bytes()[since:]
+        shell.close_launcher()
+    finally:
+        shell.as_account(shell.ipc("wakeEachAlone", "false"))
+        shell.as_account(f"qs -p {shell.folder} ipc call holds-a-row letGo")
+    assert WANTED_UNFOLLOWED not in said, (
+        "a source's rows were wanted before it followed the launcher's open:"
+        f" {said.decode(errors='replace').splitlines()[-40:]}"
+    )
+    early = {name for names in FOLLOWED_NAMED.findall(said) for name in names.decode().split()}
+    assert early == {HOLDS}, (
+        f"with a row of {HOLDS}'s held, these followed the open before their turn to wake: {early}"
     )
 
 

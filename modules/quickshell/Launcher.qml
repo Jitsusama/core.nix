@@ -6880,6 +6880,9 @@ Scope {
                 name: said.name, act: said.act, at: at }, how);
             Report.say(`becoming ${one.key}`);
         }
+        // Its source's rows are wanted from here until it agrees, so one
+        // still waiting to wake follows the open first, alone (wantedOf).
+        followThose([from ?? null], "a row becoming");
         becoming = now;
         timeBecoming();
         refreshed(from, "a row becoming");
@@ -12186,7 +12189,7 @@ Scope {
         openInto = "";
         // Of the sources still waiting to wake, only those asked where the
         // name leads follow the open before they're asked, and the place's
-        // own as it's entered (steppedFrom): the rest follow as each wakes,
+        // own as it's entered (wantedOf): the rest follow as each wakes,
         // so a place a chord opens, two of every three of Joel's openings,
         // carries one source's following in its turn rather than sixty's
         // (his journal, 2026-12-07; Provider.qml's followsOpen).
@@ -13785,14 +13788,16 @@ Scope {
         // opens in (Provider.qml's followsOpen), unless its rows are wanted
         // before then: a place a chord opens has its own follow as it's
         // entered, as the source of each step it's drawn holding does here
-        // (steppedFrom). A share begun fills it with every source following,
-        // so each one's hiding is read as an open launcher's.
+        // (wantedOf), and the source of a row held becoming, as a quest
+        // being carried home holds its session's for minutes. A share begun
+        // fills it with every source following, so each one's hiding is
+        // read as an open launcher's.
         const late = !wantedEarly && by !== "key" && by !== "click" && by !== "share";
         for (const source of wakeQueue) {
             source.followsOpen = !late;
             source.asleep = true;
         }
-        followThose(steppedFrom, "a place or step held");
+        followThose(wantedOf, "a place, step or act held");
         feltSpan("ordering waking", ordering);
         wakeSlices = [];
         waking = true;
@@ -14064,11 +14069,11 @@ Scope {
     property bool fillFoundThrew: false
 
     // Whether something wants every source's rows before its turn to
-    // wake: a word typed, an act waiting to be agreed or a walk from
-    // outside (launcher/Wanted.js). Each source still waiting follows the
-    // open then, at once, so none makes rows for a find while it still
-    // reads as shut. A step held and a place entered want only their own
-    // sources' rows (steppedFrom). This is told of
+    // wake: a word typed or a walk from outside (launcher/Wanted.js).
+    // Each source still waiting follows the open then, at once, so none
+    // makes rows for a find while it still reads as shut. A step held, a
+    // place entered and an act waiting to be agreed want only their own
+    // sources' rows (wantedOf). This is told of
     // each before any source's `wanted` is, as the launcher's own bindings
     // are, which a source says if it ever isn't (Provider.qml's wanted).
     // Every one is read each time, never stopping at the first that holds:
@@ -14078,21 +14083,24 @@ Scope {
     // finding, 2026-12-08). A key, a click and a walk may read any
     // source, so each has them all follow first by its own call
     // (keyPressing, the card's click, walkTo).
-    readonly property bool wantedEarly: [typing, cataloguing,
-        Object.keys(becoming).length > 0].some(wants => wants)
+    readonly property bool wantedEarly: [typing, cataloguing].some(wants => wants)
     onWantedEarlyChanged: {
         if (wantedEarly)
             followRest("rows wanted at once");
     }
-    // The sources whose rows a step held or a place being entered wants,
-    // which are those alone (Wanted.wanted): each still waiting to wake
-    // follows the open as its step is held or its place entered, told
-    // before its `wanted` as wantedEarly is, and the rest follow as they
-    // wake. Read whole each time, as wantedEarly is; a step put there by
-    // no step of the launcher's own, as a place drawn from what was kept
-    // is, is so covered too.
-    readonly property var steppedFrom: held.map(step => step.row?.from ?? null).concat([entering])
-    onSteppedFromChanged: followThose(steppedFrom, "a place or step held")
+    // The sources whose rows a step held, a place being entered or an act
+    // waiting to be agreed wants, which are those alone (Wanted.wanted):
+    // each still waiting to wake follows the open as its step is held, its
+    // place entered or its row held becoming, told before its `wanted` as
+    // wantedEarly is, and the rest follow as they wake. Read whole each
+    // time, as wantedEarly is; a step put there by no step of the
+    // launcher's own, as a place drawn from what was kept is, is so
+    // covered too. An act's hold had every source follow each opening
+    // until it was agreed, which a carry home's is only minutes on
+    // (CarryBack.js's PATIENCE_MS).
+    readonly property var wantedOf: held.map(step => step.row?.from ?? null)
+        .concat([entering], Object.values(becoming).map(one => one.from ?? null))
+    onWantedOfChanged: followThose(wantedOf, "a place, step or act held")
     // Has every source still waiting to wake follow the open now, saying
     // how many did, for what, and which, as the waking's own line names
     // each; said for nothing where nothing's said why, as an opening shut

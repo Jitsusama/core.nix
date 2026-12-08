@@ -137,6 +137,12 @@ in
         order = 99;
         source = ../tests/stand-ins/walks-itself.qml;
       };
+      # A source that holds a row of its own becoming when a case asks it
+      # to, as a quest being carried home holds its session's for minutes.
+      shell.launcher.providers.holdsARow = {
+        order = 98;
+        source = ../tests/stand-ins/holds-a-row.qml;
+      };
       parts = [
         "test_a_first_letter_after_a_restart_is_drawn_on_the_rows_it_lets_go"
         "test_home_kept_with_a_word_typed_fills_in_where_it_stood"
