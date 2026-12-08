@@ -622,6 +622,7 @@ gather {
     ./modules/disk-guard/checks.nix
     ./modules/disk-loss-panic/checks.nix
     ./modules/disko/checks.nix
+    ./modules/drive-dirtiers/checks.nix
     ./modules/du/checks.nix
     ./modules/eero/checks.nix
     ./modules/elsewhere/checks.nix

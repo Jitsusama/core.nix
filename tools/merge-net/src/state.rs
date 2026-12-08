@@ -11,7 +11,10 @@
 //!   commit runs there again, and a round starts its longest checks first.
 //!   A failure a quarantine excused is `passed` for blame and `excused`
 //!   too; lines before 19 November lack `excused`, and there a `passed`
-//!   with a `code` other than 0 says the same.
+//!   with a `code` other than 0 says the same. A pass that ended 0 says
+//!   whether its run `built` anything (`watch/built.rs`): one that
+//!   built nothing says nothing of how long its check runs, and lines
+//!   before 8 December lack the mark.
 //! - `hold.json`: while a merge broke a test that hasn't passed at a head
 //!   of main since, the test and the bad commit, which a switch reads to
 //!   stay put; a hold on another test that it took the place of is kept
@@ -502,29 +505,39 @@ impl State {
         log: &Path,
         seconds: u64,
     ) -> Result<(), String> {
-        let line = json!({
-            "at": now(),
-            "commit": commit,
-            "check": check,
-            "passed": ran == Ran::Passed,
-            // A pass that failed, which a quarantine excused, so whoever
-            // counts real passes needn't read its code.
-            "excused": ran == Ran::Passed && code != Some(0),
-            "stalled": ran == Ran::Stalled,
-            "code": code,
-            "log": log.display().to_string(),
-            "seconds": seconds,
-        });
+        let mut line = ran_line(commit, check, ran, code, log, seconds);
+        if ran == Ran::Passed && code == Some(0) {
+            line["built"] = true.into();
+        }
+        append(&self.root.join("results.jsonl"), &line)
+    }
+
+    /// Keep that `check` passed at `commit` in `seconds` by a run that
+    /// built nothing (`watch/built.rs`): a pass as any other to whoever
+    /// asks what the check came to, and one `lasted` leaves out.
+    pub fn record_unbuilt(
+        &self,
+        commit: &str,
+        check: &str,
+        log: &Path,
+        seconds: u64,
+    ) -> Result<(), String> {
+        let mut line = ran_line(commit, check, Ran::Passed, Some(0), log, seconds);
+        line["built"] = false.into();
         append(&self.root.join("results.jsonl"), &line)
     }
 
     /// How many seconds each check takes, by check: the middle of its
-    /// newest [`NEWEST`] passes, by how long they took, and the longer
-    /// middle of an even count, leaving out each pass that took under
-    /// a third of the longest of its newest [`AMONG`]. A pass says how
-    /// long the net waited for it, which is little where a builder
-    /// already held the check or the run joined a build part way, and
-    /// more than the check takes where builders were busy.
+    /// newest [`NEWEST`] passes known to have built something, by how
+    /// long they took, and the longer middle of an even count. A pass
+    /// says how long the net waited for it, which is seconds where its
+    /// run built nothing, and more than the check takes where builders
+    /// were busy.
+    ///
+    /// A check with fewer than [`KNOWN`] such passes is read as every
+    /// check was before a pass said what it built: by its passes not
+    /// known to have built nothing, leaving out each that took under a
+    /// third of the longest of its newest [`AMONG`] (`middle`).
     ///
     /// On 8 December vm-desktop-keeps-pace, 24 minutes long, was run
     /// again at a head it had passed at and took 5 s; read by its
@@ -537,28 +550,28 @@ impl State {
         // A failure may end early, an excused one too, and a stall at its
         // limit, so only a run that passed says how long a check takes.
         let mut lines = self.results();
-        let mut newest: HashMap<String, VecDeque<u64>> = HashMap::new();
+        let mut newest: HashMap<String, Passes> = HashMap::new();
         let passes = lines
             .by_ref()
             .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
-            .filter(|line| line["passed"] == true && line["code"] == 0);
+            .filter(|line| line["passed"] == true && line["code"] == 0 && line["built"] != false);
         for line in passes {
             let (Some(check), Some(seconds)) = (line["check"].as_str(), line["seconds"].as_u64())
             else {
                 continue;
             };
             let of = newest.entry(check.to_owned()).or_default();
-            if of.len() == AMONG {
-                of.pop_front();
+            if line["built"] == true {
+                keep(&mut of.built, NEWEST, seconds);
             }
-            of.push_back(seconds);
+            keep(&mut of.any, AMONG, seconds);
         }
         if lines.failed() {
             return HashMap::new();
         }
         newest
             .into_iter()
-            .map(|(check, of)| (check, middle(&of)))
+            .map(|(check, of)| (check, of.lasted()))
             .collect()
     }
 
@@ -830,33 +843,63 @@ const LOGS_READ: Duration = Duration::from_hours(24);
 /// keep them all. On 30 November the net held 16 such logs, 8.7 MB.
 const EXCUSED_KEPT: usize = 3;
 
-/// How many of a check's newest passes say how long it takes, by the
-/// middle of them (`State::lasted`): five, so that two passes slowed
-/// by busy builders change nothing, and a check that came to take
-/// more or less reads so at its third such pass.
+/// How many of a check's newest passes that built something say how
+/// long it takes, by the middle of them (`State::lasted`): five, so
+/// that two passes slowed by busy builders change nothing, and a check
+/// that came to take more or less reads so at its third such pass.
 pub const NEWEST: usize = 5;
 
+/// How many passes known to have built a check needs before they
+/// alone say how long it takes: three, the fewest whose middle one
+/// slow pass doesn't move. Until then the passes kept before a pass
+/// said what it built are read with them, by their length (`AMONG`).
+const KNOWN: usize = 3;
+
 /// How many of a check's newest passes its longest is taken from, to
-/// tell the passes a builder already held by (`SHARE`). A search
-/// writes two passes for each merge it tries that left its test as it
-/// was, twenty-four where it tries twelve, so fewer would hold nothing
-/// else after one search. A pass far over what its check takes is
-/// forgotten once as many are newer; until then every pass under its
-/// share is left out, and the check reads as long as that one.
+/// tell by length (`SHARE`) the passes that built nothing among those
+/// kept before 8 December, which don't say. A search wrote two such
+/// for each merge it tried that left its test as it was, twenty-four
+/// where it tried twelve, so fewer would hold nothing else after one
+/// search. This and `SHARE` go once no check is read by them.
 const AMONG: usize = 50;
 
-/// A pass that took under one part in so many of its check's longest
-/// says nothing of how long the check takes: a third. On 8 December
-/// the passes a builder already held took 5 s of a test's 1450, and
-/// one that waits two minutes for a builder is as far under. The
-/// load of 168 that day made fifteen minutes of ten and 2135 s of
-/// 1525, not twice, so a slow pass leaves the true ones in. No count of
-/// seconds tells these apart: most checks take seconds, and the quick
-/// look begins its longest first by this figure too. A check that
-/// came to take under a third of what it did reads as it did for
-/// `AMONG` passes more: it begins early and may run behind a round,
-/// where the other way a round stands for it.
+/// A pass not known to have built that took under one part in so many
+/// of its check's longest says nothing of how long the check takes: a
+/// third. On 8 December the passes that built nothing took 5 s of a
+/// test's 1450. Length tells them poorly, which is why a pass now
+/// says what it built: a test of nine minutes passed once in 1750 s
+/// and read as that long for fifty passes, and a clippy check took a
+/// place behind a round on one pass of 1325 s.
 const SHARE: u64 = 3;
+
+/// One check's newest passes, oldest first, by the seconds each took.
+#[derive(Default)]
+struct Passes {
+    /// Those known to have built something, [`NEWEST`] at the most.
+    built: VecDeque<u64>,
+    /// Those not known to have built nothing, [`AMONG`] at the most.
+    any: VecDeque<u64>,
+}
+
+impl Passes {
+    /// How long the check takes by them (`State::lasted`).
+    fn lasted(&self) -> u64 {
+        if self.built.len() < KNOWN {
+            return middle(&self.any);
+        }
+        let mut built: Vec<u64> = self.built.iter().copied().collect();
+        built.sort_unstable();
+        built[built.len() / 2]
+    }
+}
+
+/// Keep `seconds` as the newest of `passes`, of which `most` are kept.
+fn keep(passes: &mut VecDeque<u64>, most: usize, seconds: u64) {
+    if passes.len() == most {
+        passes.pop_front();
+    }
+    passes.push_back(seconds);
+}
 
 /// The middle of the newest [`NEWEST`] of one check's `passes`, oldest
 /// first, that took its share of the longest of them or more: the
@@ -872,6 +915,30 @@ fn middle(passes: &VecDeque<u64>) -> u64 {
         .collect();
     real.sort_unstable();
     real.get(real.len() / 2).copied().unwrap_or(longest)
+}
+
+/// The line kept of a run of `check` at `commit` that came to `ran`.
+fn ran_line(
+    commit: &str,
+    check: &str,
+    ran: Ran,
+    code: Option<i32>,
+    log: &Path,
+    seconds: u64,
+) -> Value {
+    json!({
+        "at": now(),
+        "commit": commit,
+        "check": check,
+        "passed": ran == Ran::Passed,
+        // A pass that failed, which a quarantine excused, so whoever
+        // counts real passes needn't read its code.
+        "excused": ran == Ran::Passed && code != Some(0),
+        "stalled": ran == Ran::Stalled,
+        "code": code,
+        "log": log.display().to_string(),
+        "seconds": seconds,
+    })
 }
 
 /// How many bytes of runs' logs are kept, the newest first. Three days
@@ -1037,5 +1104,7 @@ impl Drop for Scratch {
     }
 }
 
+#[cfg(test)]
+mod lasting;
 #[cfg(test)]
 mod tests;
