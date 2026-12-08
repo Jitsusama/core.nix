@@ -36396,6 +36396,219 @@ mod tests {
         );
     }
 
+    /// Marks on `home` that the person's own login there asked `room`
+    /// to carry [`QUEST`] back to it, as its node does before it asks.
+    fn asked_back(home: &Machine, room: &str) {
+        home.places
+            .take_for_a_carry(room, QUEST)
+            .expect("marked, as a carry asked back of the room");
+    }
+
+    /// Skiff and tern, a room skiff made and gave [`QUEST`] to write,
+    /// with each end of their link once the two have talked: skiff's
+    /// as with a worker, tern's as with the machine that made it.
+    /// Where skiff `carried` a session there first, its own folder of
+    /// the quest's handover stands and is shared; where it did not,
+    /// as with a quest a lane on the room took up, skiff holds none.
+    fn given_to_a_room(carried: bool) -> (Machine, Machine, Exchange, Exchange) {
+        let skiff = Machine::new("skiff");
+        let tern = Machine::new("tern");
+        shared(&skiff, QUEST, "# Carried\n");
+        if carried {
+            left_in_scratch(
+                &skiff,
+                QUEST,
+                "handover/skiff/s-harbour.jsonl",
+                b"its talk\n",
+            );
+            skiff.places.name_scratch(QUEST, HANDOVER).expect("named");
+        }
+        skiff
+            .places
+            .give_to_write("tern", QUEST)
+            .expect("the quest given to write");
+        let mut near = skiff.exchange(&tern).for_worker();
+        let mut far = tern.exchange(&skiff);
+        talk(&mut near, &mut far);
+        assert_eq!(
+            readme(&tern, QUEST).as_deref(),
+            Some("# Carried\n"),
+            "the quest reached the room"
+        );
+        (skiff, tern, near, far)
+    }
+
+    /// The key of the done file a session tern carries back leaves in
+    /// tern's own folder of a quest's handover.
+    const DONE_BACK: &str = "scratch/handover/tern/s-harbour.done.json";
+
+    /// The key of that session's talk, beside its done file.
+    const TALK_BACK: &str = "scratch/handover/tern/s-harbour.jsonl";
+
+    /// Leaves on `room` what a session it carries back does, its talk
+    /// as `talk` and a done file, and shares the quest's handover as
+    /// the room's carry does.
+    fn handed_back(room: &Machine, talk: &[u8]) {
+        left_in_scratch(room, QUEST, "handover/tern/s-harbour.jsonl", talk);
+        left_in_scratch(room, QUEST, "handover/tern/s-harbour.done.json", b"{}\n");
+        room.places
+            .offer(QUEST, &[HANDOVER.to_owned()])
+            .expect("shared, as the room's carry shares it");
+    }
+
+    // 8 December 2026, by reading and then by this test: the end that
+    // made a room asked that room only for a quest's record, so the
+    // handover of a carry the person asked back never reached the
+    // machine it was carried to. The session's arrival there waited
+    // for a done file that never came, its pi ended on the room.
+    #[test]
+    fn a_rooms_handover_of_a_carry_asked_back_is_taken_by_the_end_that_made_it() {
+        for carried in [true, false] {
+            let (skiff, tern, mut near, mut far) = given_to_a_room(carried);
+            // Longer than one piece, as a session's talk is.
+            let long = vec![b'a'; 3 * usize::try_from(PIECE).expect("a piece fits")];
+            handed_back(&tern, &long);
+            asked_back(&skiff, "tern");
+            talk(&mut near, &mut far);
+            assert_eq!(
+                in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
+                Some(&b"{}\n"[..]),
+                "the done file in the room's own folder of the handover stands here, \
+                 for the arrival to begin from, a handover here before or not: {carried}"
+            );
+            assert_eq!(
+                in_scratch(&skiff, QUEST, "handover/tern/s-harbour.jsonl").as_deref(),
+                Some(&long[..]),
+                "and so does the session's talk, sent in pieces: {carried}"
+            );
+            let owed = crate::share::crossing::owed(&tern.places, QUEST, "skiff");
+            assert_eq!(
+                owed.expect("the room's ledger read").map(|owed| owed.files),
+                Some(0),
+                "the room hears that skiff holds each, which a carry there may wait on"
+            );
+            // Written again on the room, as a talk still growing is.
+            let longer = [&long[..], b"and more\n"].concat();
+            left_in_scratch(&tern, QUEST, "handover/tern/s-harbour.jsonl", &longer);
+            talk(&mut near, &mut far);
+            assert_eq!(
+                in_scratch(&skiff, QUEST, "handover/tern/s-harbour.jsonl"),
+                Some(longer),
+                "one the room wrote again is taken over the copy here: {carried}"
+            );
+            let gone = State {
+                hash: None,
+                version: Version::default(),
+            };
+            near.hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: DONE_BACK.to_owned(),
+                state: gone,
+                body: None,
+                mode: None,
+            })
+            .expect("the room's word is heard");
+            assert!(
+                in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").is_some(),
+                "a deletion the room sends takes nothing away here"
+            );
+        }
+    }
+
+    // A session's talk is longer than the 16 MiB a worker may write of
+    // a record's file, so one handed back is held to what a file of a
+    // handover is between two rooms.
+    #[test]
+    fn a_file_handed_back_is_held_to_what_a_handover_takes_not_what_a_record_does() {
+        const BULK: &str = "scratch/handover/tern/bulk.bin";
+        let (skiff, _tern, mut near, _far) = given_to_a_room(true);
+        asked_back(&skiff, "tern");
+        let state = holding(b"a long talk\n");
+        let files = BTreeMap::from([
+            (BULK.to_owned(), state.clone()),
+            (TALK_BACK.to_owned(), state.clone()),
+        ]);
+        let wants = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("skiff hears what tern holds");
+        assert_eq!(
+            asked(&wants),
+            [(QUEST, BULK), (QUEST, TALK_BACK)],
+            "each file in the room's own folder of the handover is asked of it"
+        );
+        let first = |file: &str, len: u64| Say::Piece {
+            quest: QUEST.to_owned(),
+            file: file.to_owned(),
+            state: state.clone(),
+            at: 0,
+            len,
+            body: STANDARD.encode(b"a long talk\n"),
+            mode: None,
+        };
+        let next = near
+            .hear(first(BULK, LARGEST_FILE + 1))
+            .expect("skiff hears its first piece");
+        assert!(
+            next.is_empty(),
+            "one to hold more than a file of a handover may is staged no piece of: {next:?}"
+        );
+        let next = near
+            .hear(first(TALK_BACK, WORKER_LARGEST + 1))
+            .expect("skiff hears its first piece");
+        let staged = next.iter().any(|say| {
+            matches!(say, Say::Want { file, at: Some(at), .. } if file == TALK_BACK && *at > 0)
+        });
+        assert!(
+            staged,
+            "one longer than a worker may write of a record is staged, and asked on: {next:?}"
+        );
+    }
+
+    // A handover is never swept, so what a room hands back is counted
+    // with all that stands in the quest's handover here.
+    #[test]
+    fn a_file_handed_back_is_taken_only_while_the_handover_here_has_room() {
+        let (skiff, _tern, mut near, _far) = given_to_a_room(true);
+        asked_back(&skiff, "tern");
+        let handover = skiff.places.scratch.join(QUEST).join(HANDOVER);
+        let bulk = handover.join("kestrel").join("bulk.bin");
+        fs::create_dir_all(bulk.parent().expect("a folder")).expect("made");
+        let made = fs::File::create(&bulk).expect("made");
+        made.set_len(MOST_BYTES).expect("sized");
+        drop(made);
+        let sent = |near: &mut Exchange| {
+            let files = BTreeMap::from([(DONE_BACK.to_owned(), holding(b"{}\n"))]);
+            near.hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("skiff hears what tern holds");
+            near.hear(Say::File {
+                quest: QUEST.to_owned(),
+                file: DONE_BACK.to_owned(),
+                state: holding(b"{}\n"),
+                body: Some(STANDARD.encode("{}\n")),
+                mode: None,
+            })
+            .expect("the room's answer is heard");
+            in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json")
+        };
+        assert_eq!(
+            sent(&mut near),
+            None,
+            "one that would leave the handover here past what one may hold isn't taken"
+        );
+        fs::remove_file(&bulk).expect("removed");
+        assert_eq!(
+            sent(&mut near).as_deref(),
+            Some(&b"{}\n"[..]),
+            "and said again once there is room, it is"
+        );
+    }
+
     // The mark is the taking end's alone to hold, made on the word of
     // the end that made it: a worker that says it gave a quest is
     // believed by no worker beside it. The log says so once a link.

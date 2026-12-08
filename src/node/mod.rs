@@ -34994,6 +34994,68 @@ esac
         );
     }
 
+    // 8 December 2026: nothing marked a quest's handover as taken
+    // from the room asked to carry it back, so the end that made the
+    // room took none of it, and each session ended there and started
+    // nowhere.
+    #[tokio::test]
+    async fn a_carry_asked_back_marks_the_handover_as_taken_until_it_is_answered() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        let marked = || shares.takes_carry("tern", QUEST).expect("looked for");
+        let failed = |step: &str| -> Reply {
+            Err(format!(
+                "{QUEST} wasn't carried to skiff: its {step} failed: tern said no"
+            ))
+        };
+        assert!(!marked(), "nothing is marked before a carry is asked back");
+
+        let ask = tern.asks_carry(2, "skiff").await;
+        assert!(
+            marked(),
+            "the handover is marked as taken from tern before tern is asked"
+        );
+        tern.answers(ask, failed("close")).await;
+        assert!(
+            marked(),
+            "a carry that failed once a start may have been asked leaves the mark: an \
+             arrival here may wait on those files yet"
+        );
+
+        let ask = tern.asks_carry(3, "skiff").await;
+        let carried = json!({
+            "step": "carried", "state": "done", "machine": "skiff", "ms": 1, "steps": [],
+            "sessions": [],
+        });
+        tern.answers(ask, Ok(Response::Carried(carried))).await;
+        assert!(
+            !marked(),
+            "a carry answered as carried takes the mark away, whichever ask made it"
+        );
+
+        let ask = tern.asks_carry(4, "skiff").await;
+        assert!(marked(), "a later carry back marks it again");
+        tern.answers(ask, failed("find")).await;
+        assert!(
+            !marked(),
+            "one refused before any start was asked takes the mark it made away"
+        );
+
+        shares
+            .take_for_a_carry("tern", QUEST)
+            .expect("marked, as another ask of the carry would have");
+        let ask = tern.asks_carry(5, "skiff").await;
+        tern.answers(ask, failed("find")).await;
+        assert!(
+            marked(),
+            "a mark that stood before the ask is another's, and one refused leaves it"
+        );
+        tern.stopped().await;
+    }
+
     // The row #1195 left: what the asks of a carry found is kept in
     // the node alone, so one stopped as it waited settled nothing,
     // and nothing on disk said the seat had an ask out.
