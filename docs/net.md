@@ -173,8 +173,8 @@ every few, so the net runs them after the merge and holds a merge they
 fail at. How far behind the head is
 gets read once, when `ready` first weighs it, and that answer holds for
 ninety minutes of the weighings and asks that follow, so the time `ready`
-itself takes, weighing again as main moves, never runs a writer's ninety
-out. Past either ninety, or
+itself takes, weighing again as main moves, runs a writer's ninety out
+only where its builds alone take that long. Past either ninety, or
 where git doesn't say when that merge was made, each runs again at a
 head that holds main.
 

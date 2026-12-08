@@ -96,10 +96,13 @@ thread_local! {
 
 /// What a weighing kept by this program means: each check it names
 /// was built at what its head landed on its main as, and passed, none
-/// passed over. One kept before weighings said what they mean is read
-/// as meaning 1, which named checks the merge lacked too. A change to
-/// what one vouches for takes the next number, and is heard by none
-/// before it.
+/// passed over. One that says no number is read as meaning 1: until
+/// late on 8 December a keeper named checks the merge lacked too, and
+/// such a record doesn't say which keeper it had. A change to what
+/// one vouches for takes the next number, and so does a mend of a
+/// keeper that kept what it shouldn't have, a revert of one included:
+/// no program tells a faulty keeper's records from the rest any
+/// more, so only the number silences them.
 const MEANS: u64 = 2;
 
 /// A weighing that passed: the checks `built` passed at what its head
@@ -336,7 +339,8 @@ fn merges_by(
             "the checks built at what {head} landed on {at} as are built again: {why}"
         ));
     }
-    // A program git doesn't name keeps nothing: none could hear it.
+    // A program git doesn't name keeps nothing: a weighing names its
+    // keeper, so one that kept wrongly can be told from the rest.
     IN_HAND.set(
         asks.program
             .map(|program| (root.to_owned(), program.to_owned())),

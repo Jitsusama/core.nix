@@ -91,8 +91,8 @@ const AT_LEAST: u64 = 900;
 /// 235 s, each with its crate compiled first. On 8 December a head's
 /// 74 checks, a dozen sets of the launcher's cases on a compositor
 /// among them, were stopped at their 900 s in two asks running, four
-/// nix at once on a machine with load to spare, each stop throwing
-/// its fifteen minutes away and saying nothing of the checks. A
+/// nix at once on a machine with load to spare, each stop saying
+/// nothing of the checks still building. A
 /// limit is there to end a nix that waits on what isn't coming, and
 /// one that ends a build under way costs more than it saves.
 const EACH: u64 = 30;

@@ -455,6 +455,28 @@ fn a_program_git_doesnt_name_keeps_no_weighing() {
     let whole = (files(both), "yes".to_owned());
     assert!(
         !root.exists() && given == [whole.clone(), whole],
-        "a program git doesn't name kept a weighing none could hear, or heard one"
+        "a program git doesn't name kept a weighing with no keeper to name"
+    );
+}
+
+// 8 December: main's merge-net moved eight times in two hours, and
+// each new program built again what the last had.
+#[test]
+fn a_weighing_one_program_kept_is_left_to_by_the_next() {
+    let root = scratch("next");
+    let both = &["one", "two"][..];
+    let (first, _) = weighed(&root, Some("a-program"), &[(true, &[], both)]);
+    let (second, _) = weighed(&root, Some("another"), &[(true, &[], both)]);
+    let (unnamed, _) = weighed(&root, None, &[(true, &[], both)]);
+    fs::remove_dir_all(&root).unwrap();
+    let built: Vec<usize> = [first, second, unnamed]
+        .iter()
+        .map(|given| given.first().map_or(usize::MAX, |(named, _)| named.len()))
+        .collect();
+    assert_eq!(
+        built,
+        [2, 0, 0],
+        "the checks one program built and kept were built again by the next, or by one \
+         git doesn't name"
     );
 }
