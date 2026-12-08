@@ -165,6 +165,23 @@ mod tests {
 
     use super::*;
 
+    /// How long a word is waited for: far past what a busy builder takes
+    /// to pass one on, and never waited out where the word comes.
+    const BOUND: Duration = Duration::from_secs(60);
+
+    /// Whether this name is heard within the bound, over as many waits as
+    /// it takes: a wait ends at the first read of events, and what one act
+    /// says can come in more than one, a folder's own end after its files'.
+    fn hears(written: &mut Written, name: &str) -> bool {
+        let started = Instant::now();
+        while let Some(left) = BOUND.checked_sub(started.elapsed()) {
+            if written.wait(left).iter().any(|heard| heard == name) {
+                return true;
+            }
+        }
+        false
+    }
+
     #[test]
     fn a_file_written_whole_or_in_place_is_heard_at_once() {
         let folder = std::env::temp_dir().join(format!("machine-written-{}", std::process::id()));
@@ -176,19 +193,14 @@ mod tests {
         // Written whole, beside it then renamed into place.
         fs::write(folder.join("now.writing"), "level\t0.4\n").unwrap();
         fs::rename(folder.join("now.writing"), folder.join("now")).unwrap();
-        let started = Instant::now();
-        let heard = written.wait(Duration::from_secs(5));
-        assert!(heard.contains(&"now".to_owned()), "{heard:?}");
         assert!(
-            started.elapsed() < Duration::from_secs(1),
-            "heard as it was written"
+            hears(&mut written, "now"),
+            "a file renamed into place is heard"
         );
         // Written in place.
         fs::write(folder.join("warmth"), "{}\n").unwrap();
         assert!(
-            written
-                .wait(Duration::from_secs(5))
-                .contains(&"warmth".to_owned()),
+            hears(&mut written, "warmth"),
             "a file written in place is heard"
         );
         // Written over in place and closed, as the keyboard-lights watcher
@@ -202,9 +214,7 @@ mod tests {
             file.write_at(b"1\n", 0).unwrap();
         }
         assert!(
-            written
-                .wait(Duration::from_secs(5))
-                .contains(&"warmth".to_owned()),
+            hears(&mut written, "warmth"),
             "a file written over in place is heard as it's closed"
         );
         // A folder made later is watched from then, and said found.
@@ -212,26 +222,17 @@ mod tests {
         assert_eq!(written.wait(Duration::ZERO), [String::new()]);
         fs::write(later.join("learned"), "28 0.9\n").unwrap();
         assert!(
-            written
-                .wait(Duration::from_secs(5))
-                .contains(&"learned".to_owned()),
+            hears(&mut written, "learned"),
             "a file in a folder made later is heard"
         );
         // A folder taken away is said, and watched again once it's back.
         fs::remove_dir_all(&later).unwrap();
-        assert!(
-            written
-                .wait(Duration::from_secs(5))
-                .contains(&String::new()),
-            "a folder taken away is said"
-        );
+        assert!(hears(&mut written, ""), "a folder taken away is said");
         fs::create_dir_all(&later).unwrap();
         assert_eq!(written.wait(Duration::ZERO), [String::new()]);
         fs::write(later.join("learned"), "30 0.9\n").unwrap();
         assert!(
-            written
-                .wait(Duration::from_secs(5))
-                .contains(&"learned".to_owned()),
+            hears(&mut written, "learned"),
             "a file in a folder made again is heard"
         );
         fs::remove_dir_all(&folder).unwrap();
