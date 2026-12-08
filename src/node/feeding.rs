@@ -85,22 +85,45 @@ fn fed_before(one: Source, other: Source) -> bool {
 const FEED_EVERY: Duration = Duration::from_secs(30);
 
 /// What a node says of the desks its table names as it starts: how
-/// many of them, and whether any can be fed, which wants a
-/// receptors' folder (`folder`) and a table saying a source a desk
-/// is fed from (`asks`), one that [`asks_itself`]. None where the
-/// table names no desk. Fed is said of what the table and the folder
-/// given allow, not of anything a receptor has said: a folder that
-/// isn't there, or holds no record, reads the same. A feeding that
-/// goes well to a cell that runs says no line, so without this a
-/// journal can't tell a desk taken and idle from one never taken.
-fn desks_said(desks: usize, folder: bool, asks: bool) -> Option<String> {
-    let fed = match (desks, folder, asks) {
-        (0, _, _) => return None,
-        (_, false, _) => "and none is fed, since this node has no receptors' folder",
-        (_, true, false) => "and none is fed, since the table says no source a desk is fed from",
-        (_, true, true) => "fed from what this node's receptors say",
+/// many of them, and how many can be fed, which wants a receptors'
+/// folder (`folder`), a table saying a source a desk is fed from
+/// (`asks`), one that [`asks_itself`], and, of each desk, that such
+/// a source can say an author it names (`fed`, how many do, by
+/// [`can_feed`]). None where the table names no desk. Fed is said
+/// of what the table and the folder given allow, not of anything a
+/// receptor has said: a folder that isn't there, or holds no record,
+/// reads the same. A feeding that goes well to a cell that runs says
+/// no line, so without this a journal can't tell a desk taken and
+/// idle from one never taken.
+fn desks_said(desks: usize, folder: bool, asks: bool, fed: usize) -> Option<String> {
+    let fed = match (desks, folder, asks, fed) {
+        (0, ..) => return None,
+        (_, false, ..) => "and none is fed, since this node has no receptors' folder".to_owned(),
+        (_, true, false, _) => {
+            "and none is fed, since the table says no source a desk is fed from".to_owned()
+        }
+        (_, true, true, 0) => {
+            "and none is fed, since no source the table says can say an author a desk names"
+                .to_owned()
+        }
+        (_, true, true, fed) if fed < desks => format!(
+            "{fed} of them fed from what this node's receptors say, the rest naming no author \
+             a source the table says can say"
+        ),
+        (_, true, true, _) => "fed from what this node's receptors say".to_owned(),
     };
     Some(format!("desks the person's table names: {desks}, {fed}"))
+}
+
+/// Whether one of `sources` can say an author `desk` names, so the
+/// desk can be fed from it: GitHub's receptor a login and the reviews
+/// receptor an address, as an item of each may hold
+/// ([`feed::may_say_by`]), and no other source any author.
+fn can_feed(sources: &[Source], desk: &stimuli::Desk) -> bool {
+    sources.iter().any(|source| {
+        desk.authors()
+            .any(|author| feed::may_say_by(*source, Some(author)))
+    })
 }
 
 /// Where a node is fed from as it starts, by the person's `table` and
@@ -109,11 +132,14 @@ fn desks_said(desks: usize, folder: bool, asks: bool) -> Option<String> {
 /// A desk is fed only from a source that [`asks_itself`], since it
 /// holds only a change with an author: Slack's items carry no author
 /// and a call names no change. So a table that says those alone feeds
-/// its cells and no desk.
+/// its cells and no desk, and a desk is counted fed only where a
+/// source the table says [`can_feed`] it.
 pub(super) fn fed_from(table: &Table, folder: Option<PathBuf>) -> Option<PathBuf> {
     let sources = feeding_sources(|source| table.says(source));
     let asks = sources.iter().any(|source| asks_itself(*source));
-    if let Some(desks) = desks_said(table.desks().len(), folder.is_some(), asks) {
+    let desks = table.desks();
+    let fed = desks.iter().filter(|desk| can_feed(&sources, desk)).count();
+    if let Some(desks) = desks_said(desks.len(), folder.is_some(), asks, fed) {
         said!("mycelium: {desks}");
     }
     folder.filter(|_| !sources.is_empty())
@@ -759,29 +785,45 @@ mod tests {
 
     #[test]
     fn a_node_says_the_desks_its_table_names_and_whether_any_is_fed() {
-        for (folder, feeds) in [(true, true), (true, false), (false, true), (false, false)] {
+        for (folder, asks) in [(true, true), (true, false), (false, true), (false, false)] {
             assert_eq!(
-                desks_said(0, folder, feeds),
+                desks_said(0, folder, asks, 0),
                 None,
                 "a table naming no desk had a line said of its desks"
             );
         }
         assert_eq!(
-            desks_said(1, true, true).as_deref(),
+            desks_said(1, true, true, 1).as_deref(),
             Some("desks the person's table names: 1, fed from what this node's receptors say"),
             "a desk that can be fed isn't said so as the node starts"
         );
         assert_eq!(
-            desks_said(2, true, false).as_deref(),
+            desks_said(2, true, false, 0).as_deref(),
             Some(
                 "desks the person's table names: 2, and none is fed, since the table says no \
                  source a desk is fed from"
             ),
             "desks a table can't feed aren't said unfed, with why"
         );
-        for feeds in [true, false] {
+        assert_eq!(
+            desks_said(2, true, true, 0).as_deref(),
+            Some(
+                "desks the person's table names: 2, and none is fed, since no source the table \
+                 says can say an author a desk names"
+            ),
+            "desks whose authors no source the table says can say aren't said unfed, with why"
+        );
+        assert_eq!(
+            desks_said(3, true, true, 2).as_deref(),
+            Some(
+                "desks the person's table names: 3, 2 of them fed from what this node's \
+                 receptors say, the rest naming no author a source the table says can say"
+            ),
+            "desks only some of which can be fed aren't said so, with how many"
+        );
+        for asks in [true, false] {
             assert_eq!(
-                desks_said(3, false, feeds).as_deref(),
+                desks_said(3, false, asks, 3).as_deref(),
                 Some(
                     "desks the person's table names: 3, and none is fed, since this node has no \
                      receptors' folder"

@@ -17818,15 +17818,24 @@ names a desk.
 A node whose table names a desk says so once in its log as it starts:
 `mycelium: desks the person's table names: N, fed from what this
 node's receptors say`, or in that place `and none is fed, since` with
-the cause: a table that says no source a desk is fed from, which are
-GitHub's and the reviews receptor's alone, or a node given no
-receptors' folder, which the `mycelium node` command always gives.
+the cause: a node given no receptors' folder, which the `mycelium
+node` command always gives, a table that says no source a desk is fed
+from, which are GitHub's and the reviews receptor's alone, or a table
+none of whose sources can say an author a desk names. A desk is
+counted fed where one can: GitHub's receptor a login the desk names,
+the reviews receptor an address. Where only some of the desks are,
+the line says `M of them fed from what this node's receptors say, the
+rest naming no author a source the table says can say`.
 Fed is said of what the table allows, not of anything a receptor has
 said: a folder that isn't there, or holds no record, feeds nothing
 and reads the same. It says how many and nothing a desk wrote. A
 feeding that goes well to a cell that runs says no line, so on a node
 that says this line it is what tells a desk taken and idle from one
-never taken; a node from before it says nothing either way.
+never taken. A node from before the line says nothing either way, and
+two kinds of older node say it more widely than this: the first said
+every desk fed where its table said any source that feeds, Slack's or
+calls' alone among them, and the next where its table said GitHub or
+the reviews receptor, whatever authors a desk named.
 How a desk is fed is said under Feeding.
 
 Only the node speaks as a receptor, and a name reads as a receptor's

@@ -83,6 +83,12 @@ impl Desk {
         self.by.contains(&author.to_ascii_lowercase())
     }
 
+    /// The authors it names, each in lower case: a GitHub login or
+    /// another host's address.
+    pub fn authors(&self) -> impl Iterator<Item = &str> {
+        self.by.iter().map(String::as_str)
+    }
+
     /// Whether a change of `repo` is in what it keeps to, ASCII case
     /// aside: any is, where it names no repository.
     #[must_use]
