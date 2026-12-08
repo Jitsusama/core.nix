@@ -2068,14 +2068,18 @@ The lines are:
    machine would send from, one of each kind and nothing sent, and
    says in its log each time the answer moves, as `this machine's own
    addresses moved: it sends from A now, where it sent from B`, with
-   `no address` for a machine that has no way far. At each move it
-   asks the machine at the far end of each link it keeps for a word,
-   by the `Stood` below and only where that may be asked, and a link
-   over which neither an answer nor anything else comes within ten
-   seconds is ended as one whose path timed out, and dialled again.
-   A link it may not ask so, or whose end knows no `Stood`, or that
-   is not yet up, stands as it did, as does one the other machine
-   dialled.
+   `no address` for a machine that has no way far. At each move that
+   leaves it an address to send from, it asks the machine at the far
+   end of each link it keeps for a word, by the `Stood` below and
+   only where that may be asked. Where no answer has come ten seconds
+   after the link next writes anything, and nothing else has come
+   over the link since the move, the link's next read that finds
+   nothing waiting, or write that cannot go on, fails as a path that
+   timed out, and the link is dialled again. The ask goes by
+   whichever link reaches that machine, and an answer over any is
+   one. A link it may not ask so, or whose end knows no `Stood`, or
+   that is not yet up, stands as it did, as does one the other
+   machine dialled.
 8. `{"Start": {"ask", "start"}}`: start a session held on the other
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",
