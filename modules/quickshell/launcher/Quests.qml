@@ -82,6 +82,7 @@ Provider {
             else if (ready.asking === "")
                 provider.answerDropped(true);
         }
+        onLeftUnanswered: provider.leftUnanswered()
         // What moved, told to Now's What Moved as it changes, and as a
         // quest's own row does, which each of its rows is made from.
         onHeard: (changed, gone) => {

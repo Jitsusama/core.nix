@@ -475,6 +475,12 @@ function answeredLateSaid(place, typed, { late, waited, whole }) {
         + ` ${waited} ms its list waited`;
 }
 
+// A place's ask left unanswered, its daemon gone or refusing, after its key was listed without it,
+// as the journal says it: the words as typedShown says them and how long after the key it ended.
+function leftUnansweredSaid(place, typed, { after, whole }) {
+    return `${place} left ${typedShown(typed, whole)} unanswered, ${after} ms after its key`;
+}
+
 // Words typed inside a row's step (ready-rows.md's within) as a line may say them, as typedShown
 // does, and the row quoted, by its key as a drawer's is.
 function typedInSaid(typed, within, whole) {

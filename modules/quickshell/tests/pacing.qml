@@ -2144,6 +2144,12 @@ QtObject {
         check(failures, "and its words quoted while they're on",
             Presented.answeredLateSaid("wifi", 'door "x', { late: 23, waited: 8, whole: true }),
             'wifi answered "door \\"x" 23 ms after its key, past the 8 ms its list waited');
+        check(failures, "a place whose ask was left says the key's letters with reports off",
+            Presented.leftUnansweredSaid("wifi", 'door "x', { after: 23, whole: false }),
+            "wifi left 7 letters unanswered, 23 ms after its key");
+        check(failures, "and its words quoted while they're on",
+            Presented.leftUnansweredSaid("wifi", 'door "x', { after: 23, whole: true }),
+            'wifi left "door \\"x" unanswered, 23 ms after its key');
         // An act's key is said bare while reports are on, as the desktop's
         // tests read it, but a calendar's words in it still can't end the line,
         // nor can a key the launcher says whole with them off.
