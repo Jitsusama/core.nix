@@ -290,3 +290,14 @@ Core's branch `jitsusama/view-keys` at 744c0b13ad14 (pull request
 or last in view, on a stand-in session two hundred lines long. From
 the kept check as it stands at that commit, run once; nothing was
 changed by hand. Its own README has the table and the keys.
+
+## view-margin-1
+
+Core's branch `jitsusama/view-margin` at 479540565939 (pull request
+8881): the portal in the account's kitty on niri, keeping his
+Neovim's four lines over and under the cursor. A line far off is
+brought to the middle, `z` then `t` or `b` leaves the margin over
+or under the line, `j` near the last row takes the view with it,
+and Ctrl+F turns a page two rows short. From the kept check as it
+stands at that commit, run once; nothing was changed by hand. Its
+own README has the table and the keys.
