@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 
 mod started;
 mod watching;
-use started::{alone, begun, command, written};
+use started::{begun, command, written};
 use watching::{take, told};
 
 /// The daemon over `dir`, serving its socket, told the receptors keep
@@ -40,7 +40,7 @@ fn served_told(dir: PathBuf, more: &[&str]) -> Daemon {
         .arg("--caught")
         .arg(dir.join("receptors"))
         .args(more);
-    alone(|| Daemon::start(&mut command, socket, dir))
+    Daemon::served(begun(&mut command), socket, dir)
 }
 
 /// A watch on `daemon`, and what it was told as it began.

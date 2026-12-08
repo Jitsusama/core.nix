@@ -23,7 +23,7 @@ mod common;
 mod started;
 mod watching;
 use common::{Running, state, to_dos, until};
-use started::{alone, begun, command, open, written};
+use started::{begun, command, open, written};
 use watching::{take, told};
 
 /// Starts the daemon over `dir`, whose `root/proc/stat` says the boot,
@@ -56,7 +56,7 @@ fn served(dir: PathBuf) -> Daemon {
         .arg(dir.join("settled.json"))
         .arg("--words")
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/words.json"));
-    alone(|| Daemon::start(&mut command, socket, dir))
+    Daemon::served(begun(&mut command), socket, dir)
 }
 
 /// The answer to `asked`, asked on a watching client, taking in each line

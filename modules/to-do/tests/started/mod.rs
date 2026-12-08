@@ -29,8 +29,10 @@ pub fn open<T>(write: impl FnOnce() -> T) -> T {
 
 /// Does `start`, which starts a daemon and answers once it is one,
 /// while no file `open` writes is open, so the daemon's start holds
-/// none of them open.
-pub fn alone<T>(start: impl FnOnce() -> T) -> T {
+/// none of them open. It is held for the start alone, never for a wait
+/// on what the daemon then does, which would queue every other start
+/// and write behind it.
+fn alone<T>(start: impl FnOnce() -> T) -> T {
     let _alone = OPEN.write().unwrap_or_else(PoisonError::into_inner);
     start()
 }
