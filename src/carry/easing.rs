@@ -3026,6 +3026,26 @@ mod tests {
         kept_eases: &Result<usize, String>,
         on_way: impl Fn(Timestamp) -> Option<Result<Vec<Moved>, String>>,
     ) -> Vec<Value> {
+        (0..=20)
+            .filter_map(|minute| {
+                let at = ago(20 - minute);
+                if let Some(on_way) = on_way(at) {
+                    easing.on_way(on_way, at);
+                }
+                look_at(machines, easing, cells, kept_eases, at)
+            })
+            .collect()
+    }
+
+    /// The line `easing` keeps of one look `at` a time, as [`looks_in`]
+    /// looks each minute.
+    fn look_at(
+        machines: &[Machine],
+        easing: &mut Easing,
+        cells: &[Cell],
+        kept_eases: &Result<usize, String>,
+        at: Timestamp,
+    ) -> Option<Value> {
         let declared = declaring(&[Kind::Fence]);
         let here = Here {
             name: "skiff",
@@ -3042,23 +3062,15 @@ mod tests {
             },
         )]
         .into();
-        (0..=20)
-            .filter_map(|minute| {
-                let at = ago(20 - minute);
-                if let Some(on_way) = on_way(at) {
-                    easing.on_way(on_way, at);
-                }
-                let reading = balance::read(machines, &[], at);
-                easing.look(
-                    &here,
-                    reading,
-                    cells.to_vec(),
-                    &holds,
-                    kept_eases.clone(),
-                    at,
-                )
-            })
-            .collect()
+        let reading = balance::read(machines, &[], at);
+        easing.look(
+            &here,
+            reading,
+            cells.to_vec(),
+            &holds,
+            kept_eases.clone(),
+            at,
+        )
     }
 
     fn chosen(lines: &[Value]) -> Vec<&str> {
@@ -3118,19 +3130,39 @@ mod tests {
     }
 
     // A session told of a carry may answer that it can't go, as one
-    // holding a tree no room takes does. Its carry then stands refused
-    // in the record, so the node tells each look that none is on its
-    // way. The look that chose it still remembers that it did: the
-    // session isn't asked again within the day, another is only once
-    // the cooldown is out, and each counts against the day's carries
-    // whatever became of it.
+    // holding a tree no room takes does. The node then notes the
+    // refusal, and tells each look after of the record that still
+    // stands it ordered, which the refusal drops. The look that chose
+    // it still remembers that it did: the session isn't asked again
+    // within the day, another is only once the cooldown is out, and
+    // each counts against the day's carries whatever became of it.
+    // #1678's council (8 December): this refused none, so it held as
+    // well with the refusal forgotten.
     #[test]
     fn a_session_whose_carry_stands_refused_is_not_asked_again() {
-        let none_on_its_way = |_| Some(Ok(Vec::new()));
-        let asked = |daily: usize| {
+        let asked = |daily: usize| -> Vec<Value> {
             let mut easing = Easing::after(&[], Vec::new(), daily);
             let cells = [cell("s1"), cell("s2"), cell("s3")];
-            looks_told(&short_realm(), &mut easing, &cells, &Ok(0), none_on_its_way)
+            let mut ordered: Vec<Moved> = Vec::new();
+            (0..=20)
+                .filter_map(|minute| {
+                    let at = ago(20 - minute);
+                    easing.on_way(Ok(ordered.clone()), at);
+                    let line = look_at(&short_realm(), &mut easing, &cells, &Ok(0), at)?;
+                    if line["choice"] == "carry" {
+                        let session = line["session"].as_str().expect("a session");
+                        ordered.push(Moved {
+                            session: session.to_owned(),
+                            from: "skiff".to_owned(),
+                            to: line["to"].as_str().expect("a machine").to_owned(),
+                            at,
+                            eases: true,
+                        });
+                        easing.refused(session, at);
+                    }
+                    Some(line)
+                })
+                .collect()
         };
         let carried = |lines: &[Value]| -> Vec<(String, Timestamp)> {
             lines

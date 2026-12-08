@@ -3136,6 +3136,18 @@ pub(super) mod tests {
         );
     }
 
+    // A room easing itself is no machine it would carry to, so what it
+    // says of starting a carried session holds nothing of its own look.
+    #[test]
+    fn a_machine_easing_itself_holds_nothing_by_its_own_silence() {
+        let realm = vec![wordless(a_room("skiff", 86.0)), machine("wren", 20.0)];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "only the machines it could carry to are asked"
+        );
+    }
+
     // #1664's council (8 December): each machine that test sets aside
     // is one its link marks a worker. One that is a worker by its own
     // word alone, reaching what only a lent machine does, is held to
