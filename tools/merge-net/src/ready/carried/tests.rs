@@ -7,6 +7,7 @@ use std::process::Command;
 use super::*;
 
 mod parted;
+mod stood;
 
 fn named(whole: &[&str], subtests: &[&str]) -> Named {
     let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();

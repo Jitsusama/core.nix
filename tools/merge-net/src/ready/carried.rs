@@ -11,17 +11,25 @@
 //! it is the same build: nothing main moved reaches it, and its pass at
 //! the head stands, which `ready` asks for as of any head (`own.rs`).
 //! Where they differ the test is named, and passes only at a head that
-//! holds main, as before, but for the desktop's pace test, the one
-//! `tools/merge-net/must-run.txt` says a revert mends: its pass at the
-//! head stands while the head is no more than ninety minutes behind
-//! main (`STANDS_FOR`), read when `ready` first weighs that pass
-//! (`first_weighed`). It takes 26 minutes, so it can't pass at the
-//! main of the minute while main moves every seven, and on 7 December
-//! a change nearly every crate reads was refused for it through two
-//! hours of runs. The net runs it after the merge and holds a merge it
-//! fails at. Every other test `needs` names is there because a revert
-//! comes too late for a machine that switched, so none stands this
-//! way.
+//! holds main where a revert comes too late for it: a test `needs`
+//! named to run whole (`tools/merge-net/must-run.txt`), the desktop's
+//! pace test aside, which that list says a revert mends. Any other
+//! test's pass at the head stands while the head is no more than
+//! ninety minutes behind main (`STANDS_FOR`), read when `ready` first
+//! weighs that pass (`first_weighed`): the pace test's, and that of a
+//! test named by its subtests, which is named because it owns a file
+//! the change touched. The net runs each after the merge and holds a
+//! merge it fails at.
+//!
+//! The pace test takes 26 minutes, so it can't pass at the main of
+//! the minute while main moves every seven, and on 7 December a
+//! change nearly every crate reads was refused for it through two
+//! hours of runs. A test named by its subtests was held to main all
+//! the same, as one a revert comes too late for. On 8 December a
+//! change to the shell's own pages had 31 of the desktop's tests
+//! named so, fifty minutes of runs, and main moved the shell's
+//! folder seven times in six hours: each move sent every one of them
+//! to run again, so it found no fifty quiet minutes to merge in.
 //!
 //! The derivations are asked of nix at the head and at the merge at
 //! once, each commit's tests in up to four parts where they are many,
@@ -333,10 +341,11 @@ pub(super) fn forget(folder: &Path, old: &dyn Fn(&str) -> bool) {
 /// use up the time a writer had when it asked.
 const STANDS_FOR: u64 = 90 * 60;
 
-/// The VM tests whose pass at a head stands so: those
-/// `tools/merge-net/must-run.txt` runs before a merge though a revert
-/// mends what they find. Every other is there because a revert comes
-/// too late for a machine that switched to a main it fails at.
+/// The VM tests named to run whole whose pass at a head stands so:
+/// those `tools/merge-net/must-run.txt` runs before a merge though a
+/// revert mends what they find. Every other named whole is there
+/// because a revert comes too late for a machine that switched to a
+/// main it fails at.
 const A_REVERT_MENDS: [&str; 1] = ["vm-desktop-keeps-pace"];
 
 /// How far ahead of this machine's clock main's merge may be dated and
@@ -588,13 +597,20 @@ fn at_the_merge_by(
         "what main moved reaches what these VM tests are built from: {}",
         moved.join(", ")
     );
-    if let Some(early) = moved.iter().find(|test| !A_REVERT_MENDS.contains(*test)) {
+    // Only a test named whole is one a revert comes too late for: one
+    // named by its subtests owns a file the change touched, and the
+    // net runs it after the merge, where a revert mends what it finds.
+    let late = |test: &&str| {
+        let whole = named.whole.iter().any(|whole| whole == test);
+        whole && !A_REVERT_MENDS.contains(test)
+    };
+    if let Some(early) = moved.iter().copied().find(late) {
         return Err(Uncarried::owed(format!(
             "{said}; a revert comes too late for {early}, so each passes only at a head \
              that holds main"
         )));
     }
-    // Read here, where the pace test's pass is weighed and not before:
+    // Read here, where a pass that may stand is weighed and not before:
     // an ask that nix didn't answer, or that main's moves don't reach,
     // begins no count.
     let Some(parted) = parted_at(repo, commit, main) else {
