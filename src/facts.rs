@@ -1643,8 +1643,8 @@ mod here {
         let known = ASKED.lock().map_or(macos::Known::Unasked, |asked| {
             asked.known(program, Instant::now())
         });
-        if matches!(known, macos::Known::Failed) {
-            return None;
+        if let macos::Known::Said(answer) = known {
+            return answer;
         }
         let answer = said(program, args);
         if let Ok(mut asked) = ASKED.lock() {
@@ -2037,16 +2037,19 @@ mod macos {
         all(test, not(target_os = "macos")),
         expect(dead_code, reason = "read on macOS only, and no test holds it yet")
     )]
+    #[derive(Debug, PartialEq, Eq)]
     pub(super) enum Known {
         /// Nothing: it is to be asked.
         Unasked,
-        /// That it failed when last asked, within [`ASKED_AGAIN_AFTER`]:
-        /// it isn't to be asked.
-        Failed,
+        /// What it said when last asked, lately enough that it isn't
+        /// to be asked. Only a failure is kept so, for
+        /// [`ASKED_AGAIN_AFTER`]: nothing.
+        Said(Option<String>),
     }
 
-    /// What the programs asked what this Mac is said lately, each by
-    /// its path.
+    /// Which of the programs asked what this Mac is failed to answer
+    /// lately, each by its path. One path is one program, whatever it
+    /// was asked with.
     #[cfg_attr(
         all(test, not(target_os = "macos")),
         expect(dead_code, reason = "read on macOS only, and no test holds it yet")
@@ -2074,14 +2077,15 @@ mod macos {
             let lately =
                 |failed: &Instant| now.saturating_duration_since(*failed) < ASKED_AGAIN_AFTER;
             if self.failed.get(program).is_some_and(lately) {
-                Known::Failed
+                Known::Said(None)
             } else {
                 Known::Unasked
             }
         }
 
         /// Takes in what `program` said when asked at `now`: `answer`,
-        /// or nothing where it failed.
+        /// or nothing where it failed. Only a failure is kept; an
+        /// answer leaves an earlier failure as it stood.
         pub(super) fn heard(&mut self, program: &'static str, now: Instant, answer: Option<&str>) {
             if answer.is_none() {
                 self.failed.insert(program, now);
