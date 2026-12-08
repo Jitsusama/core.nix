@@ -180,9 +180,17 @@ pub fn copied(
 /// The one question of every copy let go whose question has yet to go
 /// ([`let_go`]), or none: due at each read until it has gone, whether
 /// or not the copies are read then, and of a copy no more once it
-/// reads again.
+/// reads again. Only the three copies are asked of, each by the name
+/// a read lets it go under: the state's file is whatever the disk
+/// holds, and a name read back from it that is none of theirs would
+/// put its words into a question to the keeper as the signal's own.
 pub(super) fn asked_a_last_time(state: &State) -> Option<Line> {
-    let_go(&state.let_go, GONE_FOR)
+    let known = ALL
+        .iter()
+        .map(|copy| format!("the {}", copy.what))
+        .filter(|what| state.let_go.contains(what))
+        .collect();
+    let_go(&known, GONE_FOR)
 }
 
 /// The read of each of the three copies in `folder`, gathered with the
