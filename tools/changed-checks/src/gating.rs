@@ -306,6 +306,28 @@ impl Drop for Begun<'_> {
     }
 }
 
+/// How long a case waits for what another thread or program does: no
+/// second, which a loaded builder outlasts, as the keeps' case showed
+/// on 8 December. A wait ends as soon as what it waits for is so.
+#[cfg(test)]
+const A_MINUTE: Duration = Duration::from_secs(60);
+
+/// Whether `came` within a minute, asked every five milliseconds.
+#[cfg(test)]
+pub fn in_a_minute(came: impl Fn() -> bool) -> bool {
+    let began = Instant::now();
+    loop {
+        if came() {
+            return true;
+        }
+        if began.elapsed() >= A_MINUTE {
+            return false;
+        }
+        // Polls: what a case waits for has no event to wait on.
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -325,14 +347,8 @@ mod tests {
         // A program another test starts meanwhile holds a copy of the lock's
         // file until it runs, and with it the lock, so it's let go once that
         // copy is: seen held just after both let go here (13 November).
-        let let_go = (0..200).any(|_| {
-            let runs = a_gate_runs(&lock);
-            if runs {
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            !runs
-        });
-        assert!(let_go, "a gate was seen a second after both let go");
+        let let_go = in_a_minute(|| !a_gate_runs(&lock));
+        assert!(let_go, "a gate was seen a minute after both let go");
     }
 
     #[test]
@@ -382,17 +398,11 @@ mod tests {
         drop(gate);
         // A program another test starts meanwhile holds a copy of the
         // lock's file until it runs, and the lock with it, so the gate
-        // is seen gone once that copy is, within a second.
-        let again = (0..200).any(|_| {
-            let may = may_evaluate_at(true, &lock, &unawaited, calm);
-            if !may {
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            may
-        });
+        // is seen gone once that copy is.
+        let again = in_a_minute(|| may_evaluate_at(true, &lock, &unawaited, calm));
         assert!(
             again,
-            "a keep took nothing up a second after the gate let go"
+            "a keep took nothing up a minute after the gate let go"
         );
     }
 
@@ -423,17 +433,11 @@ mod tests {
         drop(waits);
         // A program another test starts meanwhile holds a copy of the
         // file until it runs, and the lock with it, so it's let go once
-        // that copy is, within a second.
-        let let_go = (0..200).any(|_| {
-            let awaited = is_awaited(&theirs);
-            if awaited {
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            !awaited
-        });
+        // that copy is.
+        let let_go = in_a_minute(|| !is_awaited(&theirs));
         assert!(
             let_go,
-            "a record was seen awaited a second after its run let go"
+            "a record was seen awaited a minute after its run let go"
         );
     }
 
@@ -446,6 +450,8 @@ mod tests {
         let asked = Asked::default();
         let (under_way, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
         let items: Vec<usize> = (0..8).collect();
+        // Read once, so the traces together wait a minute at most.
+        let began = Instant::now();
         crate::checks::each_at_once(
             &items,
             16,
@@ -454,15 +460,14 @@ mod tests {
                 let _begun = asked.begun();
                 let now = under_way.fetch_add(1, Ordering::Relaxed) + 1;
                 most.fetch_max(now, Ordering::Relaxed);
-                // Each waits, for up to a second, until four are under way,
-                // so the run can't end before the threads that asked begin.
-                let began = Instant::now();
-                while under_way.load(Ordering::Relaxed) < 4
-                    && began.elapsed() < Duration::from_secs(1)
-                {
+                // Each waits until four have been under way at once, so
+                // the run can't end before the threads that asked begin:
+                // a minute at most, as a loaded machine is slow to start
+                // a thread, and no time at all once four were seen.
+                while most.load(Ordering::Relaxed) < 4 && began.elapsed() < A_MINUTE {
                     std::thread::sleep(Duration::from_millis(5));
+                    most.fetch_max(under_way.load(Ordering::Relaxed), Ordering::Relaxed);
                 }
-                most.fetch_max(under_way.load(Ordering::Relaxed), Ordering::Relaxed);
                 under_way.fetch_sub(1, Ordering::Relaxed);
                 Ok::<_, ()>(())
             },
