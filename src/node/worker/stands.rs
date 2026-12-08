@@ -314,10 +314,9 @@ impl Holdings {
                 started: None,
             };
             if wake.as_ref().is_some_and(|wake| living.contains(wake)) {
-                // One nothing said again is told, and stands as it did.
-                if stood.unsaid_due() {
-                    stood.tell(&Became::Unsaid, &mut read);
-                }
+                // One nothing said again is told once its wait is
+                // over, and stands as it did.
+                stood.tell(&Became::Unsaid, &mut read);
                 continue;
             }
             if stood.keeps(wake.as_deref(), &parked, &mut read) {
@@ -598,7 +597,18 @@ impl<S: Store> Present<'_, S> {
                 Some(session)
             });
         let Some(session) = stood else {
+            // A hold found parked already, its holder's word of the
+            // park here before the hang-up, is a close seen all the
+            // same: one kept for it is waited on once woken, and one
+            // that said no park is told of as it goes.
+            let parks = (held_in.as_ref()).is_some_and(|wake| parked.contains(wake));
+            if parks {
+                self.closes();
+            }
             if !self.keeps(held_in.as_deref(), &parked, &mut None) {
+                if parks {
+                    self.tell(&Became::Parked, &mut None);
+                }
                 self.let_go();
             }
             return;
