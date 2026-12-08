@@ -301,3 +301,22 @@ async fn a_way_that_fails_waits_its_time_out_while_the_addresses_stand_or_go() {
         "a machine with no address to send from has no network to dial over: {again:?}"
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_way_that_fails_is_dialled_again_as_the_machines_addresses_move() {
+    let mut way = undialled().await;
+    *way.sends.lock().expect("what it sends from") = at(5);
+    let moved_at = tokio::time::Instant::now();
+    let again = tokio::time::timeout(Duration::from_secs(60), way.dials.recv()).await;
+    let after = again.ok().flatten().map(|dialled| dialled - moved_at);
+    assert!(
+        after.is_some_and(|after| after <= Duration::from_secs(2)),
+        "another network may reach wren, so it is dialled as the move is seen, where it was \
+         after {after:?}"
+    );
+    let next = tokio::time::timeout(Duration::from_secs(3), way.dials.recv()).await;
+    assert!(
+        next.is_ok(),
+        "and its waits start over, what failed on the old network saying nothing of the new"
+    );
+}
