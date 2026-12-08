@@ -142,13 +142,27 @@ fn held_one(turn: &Here) -> bool {
     matches!(turn, Here::Had(files) if files.len() == 1)
 }
 
-/// Every turn here, held, their files under `turns`.
+/// Every turn here, held, their files under `turns`. One given back
+/// just before may stay taken for an instant, as `given_back` says, so
+/// a run that holds none asks again, for 5 s at most: a case that took
+/// a turn and let it go before this failed once in a loaded gate, its
+/// fourth run turned away from a machine running three (2026-12-08).
 fn four_here(turns: &Path) -> Vec<Here> {
-    let held: Vec<_> = (0..EACH).map(|_| here(turns, None)).collect();
-    assert!(
-        held.iter().all(held_one),
-        "a run here among four held no turn: {held:?}"
-    );
+    let until = std::time::Instant::now() + Duration::from_secs(5);
+    let mut held = Vec::new();
+    while held.len() < EACH {
+        let turn = here(turns, None);
+        if held_one(&turn) {
+            held.push(turn);
+            continue;
+        }
+        assert!(
+            std::time::Instant::now() < until,
+            "a run here among four held no turn: {held:?}, then {turn:?}"
+        );
+        // Long enough for a forked child to reach its exec.
+        thread::sleep(Duration::from_millis(50));
+    }
     held
 }
 
