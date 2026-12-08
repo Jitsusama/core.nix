@@ -125,10 +125,13 @@ function stream(at, first) {
 // after those there, then by `then` where a kind has one more measure,
 // then A to Z. Only Nearby has one, its devices' signal, since they're
 // heard afresh at each opening and Return trusts the first (Nearby.js);
-// no other list ordered here takes a measure that moves by itself.
+// no other list ordered here takes a measure that moves by itself. A to
+// Z is by `name`, or by `pieces`, its name as `pieces` breaks it, worked
+// out once.
 function live(how) {
     return then(smaller(how.stands), smaller(how.since ?? (() => null)),
-        how.then ?? (() => 0), byName(how.name));
+        how.then ?? (() => 0),
+        how.pieces ? byPieces(how.pieces) : byName(how.name ?? (() => "")));
 }
 
 // Amounts, as Processor, Memory, Traffic and disks: the worst first, the

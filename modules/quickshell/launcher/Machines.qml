@@ -140,46 +140,75 @@ Provider {
     }
 
     // Each machine's row, made only while the launcher wants them, and
-    // then again only for a machine whose records a change named, or as
-    // this machine's core, the realms, the day or the words move, which
-    // every row reads. Shut on Joel's shell, every node change made all
+    // then again only for a machine whose row would say another thing, or
+    // as the words move. Shut on Joel's shell, every node change made all
     // four rows again: 100 rows in four minutes, for nobody (2026-11-15).
-    // A node too old to list this machine leaves its row made each time.
+    // A node tells a change at each measuring, which moves nothing a row
+    // says, so made again whenever its record changed, every row was made
+    // again at each waking, 3 ms for 50 machines on a cloud machine
+    // (2026-12-08): what a row says is worked out, a tenth of that, and
+    // its row stands while that's the same. Its drawer and what a step in
+    // holds read the machine as it's listed then (`stands`).
     readonly property var rowsKept: keeper()
+    readonly property var stands: ({ by: {}, place: null })
     readonly property var all: whileWanted("all", () => {
         const listed = Listed.ordered(provider.records);
         const place = provider.placeNow(listed);
-        const byName = {};
-        for (const record of provider.records) {
-            if (byName[record.name] === undefined)
-                byName[record.name] = [];
-            byName[record.name].push(record);
-        }
-        const shared = [place.core, place.realms, new Date(place.now).toDateString(),
-            place.said];
+        const by = {};
+        for (const record of listed)
+            by[record.name] = record;
+        provider.stands.by = by;
+        provider.stands.place = place;
         provider.keepingBegun(provider.rowsKept);
-        const rows = listed.map(record => provider.keptAlike(provider.rowsKept, record.name,
-            shared.concat([record.here === true], byName[record.name]),
-            () => (record.here === true ? provider.hereRow(record, place)
-                : provider.made(record, place))));
+        const rows = listed.map(record => {
+            const here = record.here === true;
+            const said = here ? provider.hereSays(record, place) : provider.rowSays(record, place);
+            return provider.keptAlike(provider.rowsKept, record.name,
+                [place.said, here].concat(said.parts),
+                () => (here ? provider.hereRow(record, place, said)
+                    : provider.made(record, place, said)));
+        });
         provider.keptOnly(provider.rowsKept);
         return rows;
     })
     onAllChanged: changedTo(all)
 
+    // The record and place a row of the machine `name` reads as it's asked:
+    // those it's listed with now, or, listed no more, those it was made of.
+    function standsOf(name, record, place) {
+        const now = stands.by[name];
+        return now === undefined ? { record, place }
+            : { record: now, place: stands.place };
+    }
+
+    // What this machine's row says, and another's: all its row is made of,
+    // so the row stands while each of its `parts` reads the same. Whether
+    // another is reached is no part of its own, since its side says it.
+    function hereSays(record, place) {
+        const items = Listed.hereItems(record, place);
+        return { items, parts: [JSON.stringify(items)] };
+    }
+    function rowSays(record, place) {
+        const note = Listed.note(record, place);
+        const side = Listed.side(record, place);
+        const gone = !Listed.reached(record);
+        return { note, side, gone, parts: [note, side] };
+    }
+
     // This machine: Return opens the Machine place, one place per thing,
     // and its drawer is every machine's, one component per thing, worked
     // out as it's asked for (RealmMachines.js's drawerLater). Its side
     // leads with what tells it apart, what it is giving way first.
-    function hereRow(record, place) {
-        const items = Listed.hereItems(record, place);
+    function hereRow(record, place, said) {
+        const items = said.items;
+        const name = record.name;
         const row = member({
             thing: true,
             key: Listed.rowKey(record.name),
             name: record.name,
             side: items.map(item => item.said).join(" \u00b7 "),
             sideItems: items,
-            drawer: Listed.drawerLater(record, place),
+            drawer: Listed.drawerLater(() => provider.standsOf(name, record, place)),
             glyph: Words.glyph("machines"),
             hue: "machine",
             verb: "go to",
@@ -194,19 +223,20 @@ Provider {
 
     // Another machine: its drawer, and Return stepping into its figures,
     // then Copy the Name. Out of reach, it dims and offers no act. Its
-    // drawer is worked out as it's asked for, or as he steps in.
-    function made(record, place) {
-        const drawn = Listed.drawerLater(record, place);
-        const reached = Listed.reached(record);
+    // drawer is worked out as it's asked for, or as he steps in, of the
+    // machine as it's listed then.
+    function made(record, place, said) {
+        const name = record.name;
+        const later = Listed.drawerLater(() => provider.standsOf(name, record, place));
         const row = thingRow({
-            key: Listed.rowKey(record.name),
-            name: record.name,
-            note: Listed.note(record, place),
-            side: Listed.side(record, place),
+            key: Listed.rowKey(name),
+            name: name,
+            note: said.note,
+            side: said.side,
             glyph: Words.glyph("machines"),
-            gone: !reached,
-            drawer: drawn
-        }, () => provider.inside(record, drawn()));
+            gone: said.gone,
+            drawer: later
+        }, () => provider.inside(provider.standsOf(name, record, place).record, later()));
         let also = null;
         Object.defineProperty(row, "also", {
             enumerable: true,

@@ -375,9 +375,9 @@ fn may_merge_with(
         passes,
         files,
     };
-    if !ready::own::done(&own) {
+    let Some(draft) = ready::own::done(&own) else {
         return ExitCode::FAILURE;
-    }
+    };
     if let Err(said) = round_beside(commit, main, files).and_then(|()| {
         // Last, as the one step that builds: a head refused above is
         // refused without it.
@@ -386,7 +386,8 @@ fn may_merge_with(
         eprintln!("merge-net: {said}");
         return ExitCode::FAILURE;
     }
-    ready::stands::yes(&|| ready::passes::merges(commit, files, said))
+    let yes = |marked| ready::stands::merges(commit, files, said, marked);
+    ready::stands::yes(&|| draft.then(&yes))
 }
 
 /// Whether `needs` was asked of `commit`'s change, at it, at one of
