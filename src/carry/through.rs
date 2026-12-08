@@ -3586,6 +3586,62 @@ mod tests {
         assert!(!places.given("tern", quest), "and nothing is given");
     }
 
+    // The council on the change below (000109), 8 December 2026: it
+    // told a machine and its maker by either machine's word of who
+    // made it. By reading the link, the end of a machine that
+    // declares itself a worker, toward one it made that declares so
+    // too and that no provider's link reaches, is a worker's beside
+    // it, which serves only what was given: so a maker carrying to
+    // such a machine only offered its quest, and its handover would
+    // never cross, where the change before gave it. Only this
+    // machine's own record of which machine made it tells its link
+    // with that maker apart, so only that leaves the gift out.
+    #[test]
+    fn a_maker_gives_its_quest_to_a_worker_it_made_that_no_providers_link_reaches() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        let notes = places.scratch.join(quest).join("handover").join("kestrel");
+        fs::create_dir_all(&notes).expect("a handover");
+        fs::write(notes.join("s-busy01.done.json"), "{}").expect("a done file");
+        let paid = |name: &str, made_by: Option<&str>| facts::Machine {
+            declared: Some(Declared {
+                costs_money: true,
+                ..Declared::default()
+            }),
+            made_by: made_by.map(str::to_owned),
+            ..facts::measure(name, &facts::Sources::nowhere())
+        };
+        let mut maker = Through::new(
+            dir.path().join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(vec![
+                paid("kestrel", None),
+                paid("tern", Some("kestrel")),
+            ])),
+            other => Err(format!("asked {other:?}")),
+        }));
+        maker.share(quest, "tern").expect("shared with tern");
+        assert!(
+            places.given_to_write("tern", quest),
+            "a machine this one made, a worker as this one is that no provider's link \
+             reaches, is given the quest to write, whatever it says of who made it"
+        );
+    }
+
     // The council on the gift to a room beside (000106): the gift
     // fell wherever both machines declare themselves a worker, so a
     // room carrying to the paid-for machine that made it was refused
