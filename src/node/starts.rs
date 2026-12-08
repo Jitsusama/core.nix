@@ -222,6 +222,13 @@ pub struct Kept {
     /// own book names as starting it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relayed_from: Option<String>,
+    /// Whether a link's key proved that relay and the link's own end
+    /// asked it, as the node that wrote this line read both. Only
+    /// then is the start counted beside its machine's relays alone
+    /// ([`Kept::relay`]): any other asker chose the machine its relay
+    /// names, and a name must buy no hour.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub relay_proven: bool,
     /// What its cell is called on the map in place of its window's name,
     /// as the start named it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -287,12 +294,25 @@ impl Kept {
             again: false,
             declared: asked.work.fence,
             relayed_from: None,
+            relay_proven: false,
             title: asked.title.clone(),
             owner: asked.owner.clone(),
             quest: None,
             sprouted_from: None,
             made_by: asked.made_by.clone(),
         }
+    }
+
+    /// The machine whose relays it is counted beside, apart from each
+    /// other start no cell is charged for: the one that relayed it,
+    /// where no cell started it and a link's key proved the relay
+    /// ([`Kept::relay_proven`]). Until 8 December 2026 every room's
+    /// relays shared one cell's number, so one busy room spent the
+    /// hour of all the rest.
+    fn relay(&self) -> Option<&str> {
+        self.relayed_from
+            .as_deref()
+            .filter(|_| self.relay_proven && self.started_by.is_none())
     }
 
     /// Whether it counts toward its cell's number and agents' number
@@ -1000,14 +1020,15 @@ impl Starts {
             .collect();
         let begun: Vec<i64> = counted
             .iter()
-            .filter(|one| one.started_by == asked.started_by)
+            .filter(|one| one.started_by == asked.started_by && one.relay() == asked.relay())
             .map(|one| one.at)
             .collect();
         let all: Vec<i64> = counted.iter().map(|one| one.at).collect();
-        let cell = asked
-            .started_by
-            .as_deref()
-            .map_or_else(|| "agents of no known cell".to_owned(), str::to_owned);
+        let cell = match (asked.started_by.as_deref(), asked.relay()) {
+            (Some(cell), _) => cell.to_owned(),
+            (None, Some(machine)) => format!("agents of no known cell relayed from {machine}"),
+            (None, None) => "agents of no known cell".to_owned(),
+        };
         // Room comes once enough of the oldest have passed the hour: the
         // node's for every start, and the cell's for its own.
         let cell_limit = room_after(begun.clone(), CELL_AN_HOUR).map(|room| {
@@ -1714,6 +1735,7 @@ mod tests {
             again: false,
             declared: None,
             relayed_from: None,
+            relay_proven: false,
             title: None,
             owner: None,
             quest: None,
@@ -2992,6 +3014,129 @@ mod tests {
                 "started_by": "OSPREY",
                 "program": "pi",
             })
+        );
+    }
+
+    /// A start an agent of no cell asked, as the book's line keeps
+    /// one: relayed from `from` where it names one, and saying, where
+    /// `proven`, that a link's key proved that relay to the node that
+    /// wrote the line.
+    fn relayed(from: Option<&str>, proven: bool, at: i64) -> Kept {
+        let mut line =
+            serde_json::to_value(asked(By::Agent(Kind::Fence), None, at)).expect("a line");
+        if let Some(from) = from {
+            line["relayed_from"] = serde_json::json!(from);
+        }
+        if proven {
+            line["relay_proven"] = serde_json::json!(true);
+        }
+        serde_json::from_value(line).expect("a start")
+    }
+
+    /// `count` starts kept in `starts`, each as `one` makes it from
+    /// its number and when it was asked.
+    fn kept_each(starts: &Starts, count: usize, one: impl Fn(usize, i64) -> Kept) {
+        for number in 0..count {
+            let at = NOW + i64::try_from(number).expect("few");
+            started(starts, one(number, at), "h");
+        }
+    }
+
+    // Our read of 7 December 2026 for the third word: every start a
+    // room's node relayed for an agent no cell is charged for shared
+    // one cell's number with every other room's and with each agent
+    // here no session claims, so one busy room spent the hour of all
+    // the rest. A relay a link's key proved counts beside those of
+    // its own machine alone.
+    #[test]
+    fn a_relay_a_key_proved_counts_beside_its_own_machines_alone() {
+        let (_dir, starts) = book();
+        kept_each(&starts, CELL_AN_HOUR, |_, at| {
+            relayed(Some("wren"), true, at)
+        });
+        let why = starts
+            .admit(relayed(Some("wren"), true, NOW + 500))
+            .expect_err("wren's hour is spent");
+        assert!(
+            why.contains(&format!(
+                "agents of no known cell relayed from wren started {CELL_AN_HOUR} sessions"
+            )),
+            "naming the machine whose relays they were: {why}"
+        );
+        started(&starts, relayed(Some("tern"), true, NOW + 500), "h");
+        started(&starts, relayed(None, false, NOW + 500), "h");
+        started(&starts, relayed(Some("wren"), false, NOW + 500), "h");
+    }
+
+    // The node's own number is the bound on what agents spend through
+    // it, and a count for each machine moves none of it.
+    #[test]
+    fn relays_counted_by_machine_stay_within_the_nodes_number() {
+        let (_dir, starts) = book();
+        let machines = ["wren", "tern", "heron", "gull"];
+        assert_eq!(machines.len() * CELL_AN_HOUR, NODE_AN_HOUR);
+        kept_each(&starts, NODE_AN_HOUR, |number, at| {
+            relayed(Some(machines[number % machines.len()]), true, at)
+        });
+        let why = starts
+            .admit(relayed(Some("kite"), true, NOW + 900))
+            .expect_err("the node's hour is spent");
+        assert!(
+            why.contains(&format!(
+                "agents started {NODE_AN_HOUR} sessions through this node"
+            )),
+            "a fifth machine's relay is held by the node's number: {why}"
+        );
+    }
+
+    // HBZALA, 8 December 2026: where the asker is no link's end an
+    // agent chose the machine its relay names, so a name alone buys no
+    // hour, nor does a line that says a key proved a relay from no
+    // machine, as one laid by hand might.
+    #[test]
+    fn a_machine_named_buys_no_hour_where_no_key_proved_the_relay() {
+        let (_dir, starts) = book();
+        kept_each(&starts, CELL_AN_HOUR, |number, at| {
+            relayed(Some(&format!("kite{number}")), false, at)
+        });
+        for (from, proven) in [(Some("gull"), false), (None, true), (None, false)] {
+            let why = starts
+                .admit(relayed(from, proven, NOW + 500))
+                .expect_err("the shared hour is spent");
+            assert!(
+                why.contains(&format!(
+                    "agents of no known cell started {CELL_AN_HOUR} sessions"
+                )),
+                "{from:?}, proven {proven}, counts with the rest: {why}"
+            );
+        }
+        let (_dir, starts) = book();
+        kept_each(&starts, CELL_AN_HOUR, |_, at| relayed(None, true, at));
+        starts
+            .admit(relayed(Some("gull"), false, NOW + 500))
+            .expect_err("lines that name no machine spent the shared hour");
+    }
+
+    // A cell's number is the cell's, whatever machines relayed its
+    // starts: were each machine's counted apart, a cell would have
+    // its number over again for every room it asked through.
+    #[test]
+    fn a_cells_number_is_one_whatever_machines_relayed_its_starts() {
+        let (_dir, starts) = book();
+        let of_cell = |from: &str, at: i64| Kept {
+            started_by: Some("OAR001".to_owned()),
+            ..relayed(Some(from), true, at)
+        };
+        let machines = ["wren", "tern"];
+        kept_each(&starts, CELL_AN_HOUR, |number, at| {
+            of_cell(machines[number % machines.len()], at)
+        });
+        let why = starts
+            .admit(of_cell("gull", NOW + 500))
+            .expect_err("the cell's hour is spent");
+        assert!(
+            why.contains(&format!("OAR001 started {CELL_AN_HOUR} sessions")),
+            "a third machine's relay is the same cell's: {why}"
         );
     }
 }

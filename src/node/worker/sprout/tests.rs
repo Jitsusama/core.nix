@@ -436,6 +436,7 @@ async fn a_hold_sprouted_below_one_gone_ends_with_its_own_sprouts() {
 }
 
 pub(in crate::node::worker) mod beside;
+mod counted;
 mod ended;
 mod kept;
 pub(in crate::node::worker) mod named;

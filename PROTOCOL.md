@@ -6732,8 +6732,10 @@ in order and says each step:
    only on a room's conditions (the link's key proved, the asker a
    link's end, the session told, an agent fence that opens no forge
    and no secret), booked as relayed from that room, and counted
-   toward the agents of no known cell, 160 an hour on the arriving
-   machine, which a packer emptying a room meets. So a seat that ran
+   toward the agents of no known cell relayed from that room, 160
+   an hour for each such room on the arriving machine where the
+   link's key proved the relay and its end asked, which a packer
+   emptying a room meets. So a seat that ran
    with a forge or a secret on the first room lands without it, and
    one held strict isn't begun, as an arrival begins at home, where
    no strict start may. One that started has its arrival noted all
@@ -10484,6 +10486,15 @@ instead. A claim on the node's own process counts for none of this,
 and marks no asker as running below a session: a room's node writes
 each seat's presence and names itself its owner, though no seat
 started what the node starts, a link it dials among them.
+A start another machine's node relayed for an agent no cell is
+charged for counts beside that machine's relays alone, a cell's
+number of their own, where the link's key proved the relay and the
+link's own end asked it; the node that read both keeps it on the
+start's line as `relay_proven`, and a refusal then names the agents
+of no known cell `relayed from <machine>`. Any other relay names a
+machine its asker chose, so it counts with the agents of no known
+cell, as does a line that says `relay_proven` of no machine. So one
+busy room spends no other room's hour, and the 640 bound them all.
 In any hour a cell starts at most 160
 and every agent together at most 640, and one past either is refused,
 saying which. A claim proves nothing, so the 160 are a cell's fair
@@ -10555,13 +10566,15 @@ write there could lift it, as it could stop the node. Every start,
 refused ones too, is kept in `starts.jsonl` beside `runs.jsonl` as a
 JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "machine", "held",
-"relayed_from", "failed", "refused", "title", "owner", "quest",
+"relayed_from", "relay_proven", "failed", "refused", "title",
+"owner", "quest",
 "sprouted_from", "made_by"}`: `at` in milliseconds, `sprouted_from` the hold
 here whose session sprouted it through the worker socket (The Worker
 Socket),
 `started_by` null for the person's, `relayed_from` the machine whose
 link relayed an agent's start counted here, which alone may end it
-for its starter, `resumes` the id of the session it brings back
+for its starter, `relay_proven` true where that link's key proved
+the relay and its own end asked, `resumes` the id of the session it brings back
 uncounted,
 `reopens` the id of the session it brings back, counted or not,
 `carried` the id of the session a carry takes uncounted, as below,
