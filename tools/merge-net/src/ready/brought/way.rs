@@ -256,5 +256,18 @@ pub(super) fn stands_too(files: &[String]) -> String {
     )
 }
 
+/// What a writer is told, after why `ready` left a tree that isn't at
+/// the commit asked of, where merging main into that tree as it
+/// stands would write over `files`. How the head takes main in is
+/// said after it.
+pub(super) fn stands_here(files: &[String]) -> String {
+    format!(
+        "and a merge of origin's main into this tree as it stands would write over {}, \
+         which isn't committed, without a word where git ignores the file: move what is \
+         named away or commit it before main is taken in here",
+        among(files)
+    )
+}
+
 #[cfg(test)]
 mod tests;

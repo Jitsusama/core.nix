@@ -364,7 +364,9 @@ fn a_file_git_tracks_under_another_case_of_the_name_is_clear_where_it_is_the_sam
     let _ = fs::remove_dir_all(&folder);
     write(&folder, "Readme", "ours\n");
     write(&folder, "Other", "nobody's\n");
-    fs::hard_link(folder.join("Readme"), folder.join("README")).unwrap();
+    // Where the filesystem itself folds case the name stands already,
+    // as the same file, and no link is made.
+    let _ = fs::hard_link(folder.join("Readme"), folder.join("README"));
     let asks = RefCell::new(Vec::new());
     let folds = |arguments: &[&str]| {
         let any_case = arguments.iter().any(|said| said.starts_with(":("));

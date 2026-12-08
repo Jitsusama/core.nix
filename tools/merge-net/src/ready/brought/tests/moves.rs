@@ -99,37 +99,93 @@ fn a_branch_whose_merge_options_ask_for_another_merge_is_left_to_its_writer() {
 
 #[test]
 fn a_tree_set_to_make_another_merge_or_none_is_left_to_its_writer() {
-    for (name, key, set, said) in [
+    // Another strategy first; one git doesn't know, and a name left
+    // empty between two spaces, by each of which git makes no merge;
+    // and a tree that takes only fast-forwards, alone and beside
+    // branch options that say nothing of how it goes forward.
+    let only = "merge-net takes origin's main in itself only by a merge, and merge.ff is \
+                set to only in this tree, where git refuses a merge of main, so it is \
+                taken in there by a rebase";
+    let strategies = |named: &str| {
+        format!(
+            "merge-net takes origin's main in itself only by the plain merge, and this \
+             tree's strategies for a merge of two heads (pull.twohead is {named}) name \
+             another first, or one git doesn't know, which the merge made here wouldn't \
+             heed"
+        )
+    };
+    let sets: [(&str, &[[&str; 2]], String); 5] = [
         (
             "brought-ours",
-            "pull.twohead",
-            "ours ort",
-            "merge-net takes origin's main in itself only by the plain merge, and this \
-             tree names another strategy first for a merge of two heads (pull.twohead \
-             is ours ort), which the merge made here wouldn't heed",
+            &[["pull.twohead", "ours ort"]],
+            strategies("ours ort"),
         ),
         (
-            "brought-only",
-            "merge.ff",
-            "only",
-            "merge-net takes origin's main in itself only by a merge, and merge.ff is \
-             set to only in this tree, where git refuses a merge of main, so it is \
-             taken in there by a rebase",
+            "brought-unknown",
+            &[["pull.twohead", "ort bogus"]],
+            strategies("ort bogus"),
         ),
-    ] {
+        (
+            "brought-empty",
+            &[["pull.twohead", "ort  ours"]],
+            strategies("ort  ours"),
+        ),
+        ("brought-only", &[["merge.ff", "only"]], only.to_owned()),
+        (
+            "brought-only-told",
+            &[
+                ["merge.ff", "only"],
+                ["branch.head.mergeOptions", "--no-edit"],
+            ],
+            only.to_owned(),
+        ),
+    ];
+    for (name, settings, said) in sets {
         let (repo, head, main) = tree(name, "ours", "theirs");
-        git_in(&repo, &["config", key, set]);
+        for [key, set] in settings {
+            git_in(&repo, &["config", key, set]);
+        }
         let (did, after) = tried(&repo, &head, &main, "ours");
         assert_eq!(
             (did, after),
             (
-                Brought::Left(Some(said.to_owned())),
+                Brought::Left(Some(said)),
                 [head, "false".to_owned(), "ours\n".to_owned()]
             ),
-            "a tree that sets {key} to {set} had main taken in, or wasn't told the \
-             setting"
+            "a tree set as {settings:?} had main taken in, or wasn't told the setting"
         );
     }
+}
+
+#[test]
+fn a_tree_that_sets_neither_how_it_goes_forward_nor_a_strategy_has_main_taken_in() {
+    // As nearly every tree stands: the fixture pins both, so they are
+    // taken out here.
+    let (repo, head, main) = tree("brought-unset", "ours", "theirs");
+    git_in(&repo, &["config", "--unset", "merge.ff"]);
+    git_in(&repo, &["config", "--unset", "pull.twohead"]);
+    let (did, ran) = brought(&repo, &head, &main, [false, false]);
+    let new = git_in(&repo, &["rev-parse", "HEAD"]);
+    let made = merge_of(&repo);
+    let _ = fs::remove_dir_all(&repo);
+    assert!(
+        matches!(did, Brought::Taken { .. }),
+        "a tree that sets neither merge.ff nor pull.twohead didn't have main taken \
+         in: {did:?}"
+    );
+    assert_eq!(
+        (made, ran),
+        (
+            [
+                format!("{head} {main}"),
+                "first\nours\ntheirs".to_owned(),
+                String::new(),
+            ],
+            vec![new]
+        ),
+        "the merge made with neither set wasn't the one weighed, or its run wasn't \
+         started at it"
+    );
 }
 
 #[test]
