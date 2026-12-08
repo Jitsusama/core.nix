@@ -192,6 +192,11 @@ fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() 
         blocked_at: Some("list-units"),
         cleared_at: None,
     };
+    assert_eq!(
+        pause::unwritten(&state, "stop-all-1"),
+        "couldn't write the stop",
+        "a stop with no record of its own is told as one that couldn't be written"
+    );
     let stop = pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here);
     let done = |words: &str| asked_with(&here.machine, words);
     assert_eq!(
@@ -211,14 +216,23 @@ fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() 
         why.contains(
             "the stop itself is written and stands with nothing stopped or frozen, so \
              sessions park, and each look freezes agents' work once it can write that \
-             down, and pineapple resume all ends it"
+             down, but no other machine was asked to stop, and none is until pineapple \
+             resume all ends it and a stop is said again"
         ),
         "the failure says what it leaves standing: {why}"
     );
     assert_eq!(
-        pause::stands(&state).as_deref(),
-        Some("stop-all-1"),
-        "the stop it failed to write what it pauses for stands, as it said"
+        (
+            pause::stands(&state).as_deref(),
+            pause::unwritten(&state, "stop-all-1")
+        ),
+        (
+            Some("stop-all-1"),
+            "the stop stands, but not all of it was written"
+        ),
+        "the stop it failed to write what it pauses for stands, as it said, so a stop \
+         said again is answered as standing already, and its failure is told as one \
+         that stands"
     );
     fs::remove_dir(state.join("paused/stop-all-1.new")).expect("the record's way is cleared");
     let look = tended(&plan(), &state, 2, &mut here.machine);
@@ -228,7 +242,21 @@ fn a_stop_that_cant_write_down_what_it_pauses_here_fails_with_none_of_it_done() 
         "a look that can write freezes agents' work, as it said: {look:?}"
     );
     resumed(&state, 3);
-    assert_eq!(pause::stands(&state), None, "and a resume ends it");
+    tended(&plan(), &state, 4, &mut here.machine);
+    assert_eq!(
+        (
+            pause::stands(&state),
+            asked_with(&here.machine, " thaw "),
+            asked_with(&here.machine, "machine=mac")
+        ),
+        (
+            None,
+            vec![format!("systemctl --user thaw -- {FROZEN}")],
+            Vec::new()
+        ),
+        "and a resume ends it: the work the look froze is let go, and no other \
+         machine was asked a thing from first to last"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -243,8 +271,9 @@ fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_that_no_look_freeze
     assert!(
         why.contains(
             "the stop itself is written and stands with nothing stopped or frozen, so \
-             sessions park, and no look freezes agents' work for it: a stop said again \
-             does once that can be written, and pineapple resume all ends each"
+             sessions park, and no look freezes agents' work for it and no other machine \
+             was asked to stop: a stop said again does both once that can be written, and \
+             pineapple resume all ends each"
         ),
         "the failure says what it leaves standing: {why}"
     );
@@ -253,28 +282,52 @@ fn a_stop_that_never_wrote_what_it_pauses_says_it_stands_and_that_no_look_freeze
         stops.into_iter().map(|stop| stop.id).collect::<Vec<_>>()
     };
     assert_eq!(
-        (standing(), pause::stands(&state), here.asked.len()),
-        (vec!["stop-all-1".to_owned()], None, 0),
-        "its own record stands, nothing says a stop on everything does, and \
-         nothing was asked: {:?}",
+        (
+            standing(),
+            pause::stands(&state),
+            pause::unwritten(&state, "stop-all-1"),
+            here.asked.len()
+        ),
+        (
+            vec!["stop-all-1".to_owned()],
+            None,
+            "the stop stands, but not all of it was written",
+            0
+        ),
+        "its own record stands and its failure is told so, nothing says a stop on \
+         everything does, and nothing was asked: {:?}",
         here.asked
     );
+    fs::remove_dir(&way).expect("the record's way is cleared");
     let look = tended(&plan(), &state, 2, &mut here);
     assert_eq!(
         asked_with(&here, " freeze "),
         Vec::<String>::new(),
-        "no look freezes for a stop that never wrote what it pauses: {look:?}"
+        "no look freezes for a stop that never wrote what it pauses, though it could \
+         write now: {look:?}"
     );
-    fs::remove_dir(&way).expect("the record's way is cleared");
     pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("it stops");
     assert_eq!(
-        (asked_with(&here, " freeze ").len(), standing().len()),
-        (1, 2),
-        "a stop said again freezes, and both stand: {:?}",
+        (
+            asked_with(&here, " freeze ").len(),
+            !asked_with(&here, "machine=mac").is_empty(),
+            standing().len()
+        ),
+        (1, true, 2),
+        "a stop said again freezes and asks the other machine, and both stand: {:?}",
         here.asked
     );
     resumed(&state, 4);
-    assert_eq!(standing(), Vec::<String>::new(), "a resume ends each");
+    tended(&plan(), &state, 5, &mut here);
+    assert_eq!(
+        (standing(), asked_with(&here, " thaw ")),
+        (
+            Vec::<String>::new(),
+            vec![format!("systemctl --user thaw -- {FROZEN}")]
+        ),
+        "a resume ends each: the work the second froze is let go, and the first, with \
+         no record of what it paused, holds none of that back"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
@@ -289,6 +342,10 @@ fn a_stops_last_line_ends_as_the_stop_was_taken_with_a_session_mid_turn_or_none(
     };
     let whole = [took("here", true, &[]), took("mac", true, &[])];
     let part = [took("here", true, &["couldn't freeze jobs.service"])];
+    let unkept = [
+        took("here", true, &[]),
+        took("mac", false, &["couldn't stop there"]),
+    ];
     let there = ", the other machines' sessions park there and start no more";
     let mid = "still mid-turn after a minute, its writes refused";
     let held = "nothing starts until pineapple resume all";
@@ -320,6 +377,13 @@ fn a_stops_last_line_ends_as_the_stop_was_taken_with_a_session_mid_turn_or_none(
             1,
             &part[..],
             format!("0 parked here, 1 {mid}; {LEFT}\n"),
+        ),
+        (
+            "unkept-there",
+            2,
+            0,
+            &unkept[..],
+            format!("2 parked here; {LEFT}\n"),
         ),
     ] {
         assert_eq!(

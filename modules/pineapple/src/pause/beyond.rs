@@ -153,7 +153,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use super::asked;
-    use crate::pause::{Plan, Runs};
+    use crate::pause::{Plan, Runs, reach};
 
     /// A machine whose node lists agents' starts as open where `1` says
     /// so, and refuses every other ask, keeping what was asked.
@@ -215,22 +215,24 @@ mod tests {
         let unnoted = "couldn't note whose starts it refuses, so agents' starts weren't refused, \
                        and a look asks to refuse those mycelium lists open in about a minute at \
                        most, once it can note them";
-        for (name, lists, unlisted) in [
-            ("listed open", true, None),
-            ("unlisted", false, Some("couldn't list agents' starts")),
-        ] {
+        for (name, lists) in [("listed open", true), ("unlisted", false)] {
             let (failed, notes, took, here) = twice_unkept(lists);
             let opens: Vec<&str> = failed
                 .iter()
+                .take(2)
                 .map(|why| why.split(": ").next().unwrap_or_default())
                 .collect();
-            let mut left = vec!["couldn't list the sessions", unnoted];
-            left.extend(unlisted);
+            let unlisted = (!lists).then(|| reach::unlisted("", "refused here"));
             assert_eq!(
-                opens, left,
+                (opens, failed.get(2), failed.len()),
+                (
+                    vec!["couldn't list the sessions", unnoted],
+                    unlisted.as_ref(),
+                    2 + usize::from(!lists)
+                ),
                 "{name}: the sessions' list and the starts are said left, and no machine, \
                  its note having landed; starts mycelium couldn't list are said so too, \
-                 since a look leaves those: {failed:?}"
+                 whole as a look says them, since a look leaves those: {failed:?}"
             );
             assert_eq!(
                 (notes.len(), notes.get(2), took),

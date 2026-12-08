@@ -40,7 +40,7 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 pub use cgroup::agents_cgroup;
-pub use last::{ends, last};
+pub use last::{ends, last, unwritten};
 pub use reach::{script, session_ids, sessions};
 pub use system::{Runs, System, unstarted};
 pub use tending::Tending;
@@ -707,23 +707,26 @@ fn lock_file(state: &Path) -> io::Result<File> {
 
 /// Why a stop failed once its own record was kept, and what that leaves:
 /// the stop stands, so sessions park on it though nothing was stopped
-/// or frozen, and "couldn't write the stop" alone would read as none.
-/// Where what it pauses was `noted` once, a look goes on to freeze
-/// agents' work when it can write; where it never was, no look knows of
+/// or frozen and no other machine asked. Where what it pauses was
+/// `noted` once, a look goes on to freeze agents' work when it can
+/// write, but none asks another machine, and a stop said again is
+/// answered as standing already; where it never was, no look knows of
 /// the stop, and nothing here says one stands, so it can be said again.
 fn stood(error: &io::Error, noted: bool) -> io::Error {
     let after = if noted {
-        "each look freezes agents' work once it can write that down, and pineapple resume \
-         all ends it"
+        "each look freezes agents' work once it can write that down, but no other machine \
+         was asked to stop, and none is until pineapple resume all ends it and a stop is \
+         said again"
     } else {
-        "no look freezes agents' work for it: a stop said again does once that can be \
-         written, and pineapple resume all ends each"
+        "no look freezes agents' work for it and no other machine was asked to stop: a \
+         stop said again does both once that can be written, and pineapple resume all \
+         ends each"
     };
     io::Error::new(
         error.kind(),
         format!(
-            "what it pauses here ({error}); the stop itself is written and stands with \
-             nothing stopped or frozen, so sessions park, and {after}"
+            "couldn't write what it pauses here ({error}); the stop itself is written and \
+             stands with nothing stopped or frozen, so sessions park, and {after}"
         ),
     )
 }

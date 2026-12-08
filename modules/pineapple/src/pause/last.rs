@@ -1,7 +1,23 @@
 //! The last line Joel is told of a stop at the terminal, once its
-//! sessions here have had their minute to park.
+//! sessions here have had their minute to park, and the first of one
+//! that failed.
+
+use std::path::Path;
 
 use super::Took;
+
+/// What Joel is told first of the stop `id` that failed: that it stands
+/// where its own record is kept under `state`, as a stop that couldn't
+/// write what it pauses here leaves it, and otherwise that it couldn't
+/// be written, since then there is none.
+#[must_use]
+pub fn unwritten(state: &Path, id: &str) -> &'static str {
+    if super::standing_ids(state).iter().any(|one| one == id) {
+        "the stop stands, but not all of it was written"
+    } else {
+        "couldn't write the stop"
+    }
+}
 
 /// How the last line Joel is told of a stop ends: that nothing starts
 /// until its resume only where each machine in `took` took it whole,

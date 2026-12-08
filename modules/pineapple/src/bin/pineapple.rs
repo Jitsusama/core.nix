@@ -242,7 +242,7 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     let id = pause::id(at);
     let mut runs = pause::System { limit: STEP };
     let took = pause::stop(&plan, &state(), &id, &host(), at, &mut runs).map_err(|error| {
-        Failure::new(Exit::Failed, "couldn't write the stop").because(error.to_string())
+        Failure::new(Exit::Failed, pause::unwritten(&state(), &id)).because(error.to_string())
     })?;
     let sessions = pause::sessions(&plan, &pause::recorded(&took), &mut runs);
     context
