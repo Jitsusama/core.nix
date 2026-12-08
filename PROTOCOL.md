@@ -1423,7 +1423,13 @@ The lines are:
    an hour before the link's reach and no further, as long as a
    link holds a line back: on 8 December 2026 a room said 9,147
    lines of its day so, and the machine that made it passed on
-   as fresh, a day late, each it held no longer. A reading of
+   as fresh, a day late, each it held no longer. It lays its
+   mark where that reading starts before a line of it goes, so
+   one cut short is read again from where it began and the link
+   after is no first one; a mark that can't be kept is said
+   once, `couldn't keep where HERE's first reading for MAKER
+   starts, so one cut short starts later on the link after:
+   WHY`. A reading of
    more than 200 says as
    it begins `HERE reads back N of its own sessions' lines from
    before this link's reach for MAKER, a day back at most, 200 a

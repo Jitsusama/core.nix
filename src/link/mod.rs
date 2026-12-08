@@ -10660,7 +10660,8 @@ impl<S: Store> End<S> {
         let dropped = stubs::links_heard(&mut said.links);
         if dropped > 0 && !std::mem::replace(&mut self.linked.dropped, true) {
             said!(
-                "{} says it links {dropped} machines that aren't kept: {} are, each by a                  machine's name",
+                "{} says it links {dropped} machines that aren't kept: {} are, each by a \
+                 machine's name",
                 self.other,
                 stubs::MOST
             );
@@ -11650,6 +11651,12 @@ impl<S: Store> End<S> {
     /// no line goes by it that a link's own record couldn't have
     /// brought. A mark kept says what the other end was sent, so
     /// what was said since is read however old, the day at most.
+    /// That first reading lays its mark where it starts, before a
+    /// line of it goes, and the log says once a mark that couldn't
+    /// be kept: a link that falls before any slice of it is stood
+    /// past leaves the next to read it again from there, where an
+    /// hour before the next link's reach starts later and left the
+    /// oldest of the first to no link (council 000124).
     ///
     /// Only the machine that made this one is read back for, which
     /// holds every machine's sessions, and only one this end reads
@@ -11673,8 +11680,10 @@ impl<S: Store> End<S> {
     /// of more than one slice says as it begins
     /// how many it is of. The other end keeps each as any line of
     /// this machine's and sends it on where it can be used: a
-    /// session the line never reached takes it late, by as long as
-    /// the reading reached back. A
+    /// session the line never reached takes it late, by as long
+    /// ago as it was said: the hour is counted from the link's
+    /// reach, which is itself before now, and a mark may be a day
+    /// old. A
     /// send that fails ends the link, and the next reads on from
     /// the last slice marked.
     async fn read_its_own_back(
@@ -11710,6 +11719,21 @@ impl<S: Store> End<S> {
         let hour = self.reach.saturating_sub(millis(HELD_FOR)).max(day);
         self.day.back = told.map_or(Back::Hour, |_| Back::Day);
         let from = told.map_or(hour, |until| until.max(day));
+        if told.is_none() {
+            // Kept before a line of it goes: a first reading cut
+            // short is read again from here, where an hour before
+            // the next link's reach starts later (council 000124).
+            let laid = self.store.mark_told_whole(&self.other, hour);
+            if let Err(error) = &laid {
+                said!(
+                    "couldn't keep where {}'s first reading for {} starts, so one cut short \
+                     starts later on the link after: {error}",
+                    self.here,
+                    self.other
+                );
+            }
+            self.day.unkept = laid.is_err();
+        }
         self.whole.read_back = ReadBack::Reading;
         if from >= self.reach {
             // Nothing is before this link's reach to read: the mark
@@ -22175,6 +22199,52 @@ mod tests {
             (kept.len(), kept.first(), kept.last()),
             (stubs::MOST, Some(&json!("m000")), Some(&json!("m255"))),
             "the first 256 that are names are kept, and no other"
+        );
+    }
+
+    // FCF1K1's finding (8fc0f252), 8 December 2026: the line the log
+    // says of the machines a room says it links past what is kept
+    // held a run of seventeen spaces, a line's continuation lost as
+    // a script rewrote it (d4c9e144), and no test read the line.
+    #[tokio::test]
+    async fn a_home_end_says_in_plain_words_how_many_machines_a_room_links_past_those_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        let mut links = vec!["no/name".to_owned()];
+        links.extend((0..stubs::MOST + 44).map(|nth| format!("m{nth:03}")));
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let mut machine = serde_json::to_value(kestrel).expect("a machine says itself");
+        machine["links"] = json!(links);
+        let machine = serde_json::from_value::<Frame>(json!({"Machine": machine}));
+        let before = crate::lines::said().len();
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                machine.expect("a frame"),
+            ],
+        )
+        .await;
+
+        until(&skiff, |store| !store.machines().is_empty()).await;
+        let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.starts_with("kestrel says it links "))
+            .collect();
+        let wanted = format!(
+            "kestrel says it links 45 machines that aren't kept: {} are, each by a machine's \
+             name",
+            stubs::MOST
+        );
+        assert_eq!(
+            said,
+            [wanted],
+            "the log says it once, a space between words"
         );
     }
 
@@ -53244,6 +53314,9 @@ mod tests {
     /// kept no mark reads back.
     const HALF: i64 = HOUR / 2;
 
+    /// A minute.
+    const MINUTE: i64 = 60 * 1_000;
+
     /// Lays the record that tern made the machine kept in `kept`, as
     /// a machine's making does.
     fn made_by_tern(kept: &std::path::Path) {
@@ -53263,7 +53336,12 @@ mod tests {
     // that comes to tell the machine that made it each line reads
     // its own back a day, and once its link has stood, its home
     // heard a keep past the reading, the link after reads back
-    // nothing the first one sent.
+    // nothing the first one sent. Since 8 December (10688868) a
+    // room that kept no mark reads an hour before its link's reach
+    // and no day, so what this holds is the once and the mark; the
+    // day is held where a mark is kept, below. Its name stays as
+    // written: the check that asks each new test to fail first
+    // reads a renamed one as new.
     #[tokio::test(start_paused = true)]
     async fn a_room_reads_its_own_lines_a_day_back_once_for_the_machine_that_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -53363,11 +53441,10 @@ mod tests {
         let older = own_said_ago(&skiff, 2 * HOUR, 1);
         let before = crate::lines::said().len();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
-        let read = |_: &[Frame]| !said_read_back(before).is_empty();
-        let mut heard = keeps_until(&mut lines, read).await;
-        // The log says the reading as it is written: a keep more
-        // and what it sent has been heard.
-        heard.extend(through_keeps(&mut lines, 1).await);
+        // The oldest goes first, so one older that went came before
+        // the line waited on, and the log said the reading by then.
+        let went = |heard: &[Frame]| times(heard, &within) > 0;
+        let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
             (times(&heard, &within), times(&heard, &older)),
             (1, 0),
@@ -53400,11 +53477,10 @@ mod tests {
         let older = own_said_ago(&skiff, 25 * HOUR, 1);
         let before = crate::lines::said().len();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
-        let read = |_: &[Frame]| !said_read_back(before).is_empty();
-        let mut heard = keeps_until(&mut lines, read).await;
-        // The log says the reading as it is written: a keep more
-        // and what it sent has been heard.
-        heard.extend(through_keeps(&mut lines, 1).await);
+        // The oldest goes first, so one older that went came before
+        // the line waited on, and the log said the reading by then.
+        let went = |heard: &[Frame]| times(heard, &old) > 0;
+        let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
             (times(&heard, &old), times(&heard, &older)),
             (1, 0),
@@ -53417,6 +53493,91 @@ mod tests {
             said_read_back(before),
             [wanted],
             "the log says how far back it read"
+        );
+    }
+
+    // Council 000124 (F2, F7, F15 and F20), 8 December 2026: no test
+    // told an hour before the link's reach from an hour before now,
+    // and none met the day. A link to a machine linked a minute
+    // ago reaches eleven minutes back, so its hour starts 71
+    // minutes ago; one linked 23 hours and a half ago reaches 23
+    // hours and 40 minutes back, and the hour before that is past
+    // the day, which stands. The oldest goes first, so one left out
+    // would have come before the one waited on.
+    #[tokio::test(start_paused = true)]
+    async fn a_first_reading_starts_an_hour_before_its_links_reach_and_within_the_day() {
+        let cases = [
+            ("the hour", MINUTE, 65 * MINUTE, 75 * MINUTE),
+            (
+                "the day",
+                47 * HALF,
+                24 * HOUR - 10 * MINUTE,
+                24 * HOUR + 20 * MINUTE,
+            ),
+        ];
+        for (name, linked, inside, outside) in cases {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let room = dir.path().join("room");
+            made_by_tern(&room);
+            let skiff = skiff_among_rooms();
+            skiff
+                .mark_linked("tern", now() - linked)
+                .expect("a memory store marks");
+            let within = own_said_ago(&skiff, inside, 0);
+            let before = own_said_ago(&skiff, outside, 1);
+            let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+            let went = |heard: &[Frame]| times(heard, &within) > 0;
+            let heard = keeps_until(&mut lines, went).await;
+            assert_eq!(
+                (times(&heard, &within), times(&heard, &before)),
+                (1, 0),
+                "{name}: one inside it never went, or one before it did: {heard:?}"
+            );
+        }
+    }
+
+    // The same council (F11 and F21): the line a long reading opens
+    // with was held only as an hour's, and the pin's mark lay where
+    // it decided nothing. A mark three hours old is read on from: a
+    // line said before it stays, and each said since goes, the log
+    // saying a day as the reading opens and as it ends.
+    #[tokio::test(start_paused = true)]
+    async fn a_kept_mark_is_where_a_long_reading_starts_and_the_log_says_a_day() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        skiff
+            .mark_told_whole("tern", now() - 3 * HOUR)
+            .expect("a memory store marks");
+        let sent_before = own_said_ago(&skiff, 4 * HOUR, 300);
+        let own = own_said_since(&skiff, 2 * HOUR, 250);
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let read = |_: &[Frame]| !said_read_back(before).is_empty();
+        let mut heard = keeps_until(&mut lines, read).await;
+        let last = own.last().expect("lines were said");
+        if times(&heard, last) == 0 {
+            heard.extend(keeps_until(&mut lines, |heard| times(heard, last) > 0).await);
+        }
+        assert_eq!(
+            (own_among(&heard, &own).len(), times(&heard, &sent_before)),
+            (250, 0),
+            "one said since the mark never went, or one said before it did"
+        );
+        let begun = "skiff reads back 250 of its own sessions' lines from before this link's \
+                     reach for tern, a day back at most, 200 a keep";
+        let begun_said: Vec<_> = (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.starts_with("skiff reads back "))
+            .collect();
+        assert_eq!(begun_said, [begun], "the log says the reading as it opens");
+        let wanted = "skiff read back 250 of its own sessions' lines from before this link's \
+                      reach, a day back at most, and sent tern the 250 of them it isn't known \
+                      to hold";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "the log says the reading once, as its last line went"
         );
     }
 
@@ -53446,6 +53607,44 @@ mod tests {
             times(&heard, &old),
             1,
             "a reading its home was never heard after wasn't read again: {heard:?}"
+        );
+    }
+
+    // Council 000124 (F1, F8, F13 and F18), 8 December 2026: with
+    // no mark kept the reading's start moved with the link's reach,
+    // so a first reading whose link fell before any of it was
+    // marked wasn't read again whole: the next link's hour began
+    // later, and the oldest of the first went by no link. A link to
+    // a machine linked ten minutes ago reaches twenty back, and its
+    // hour eighty; the one after it, to a machine heard just now,
+    // reaches ten back and its hour seventy.
+    #[tokio::test(start_paused = true)]
+    async fn a_first_reading_cut_short_is_read_again_from_where_it_began() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        skiff
+            .mark_linked("tern", now() - 10 * MINUTE)
+            .expect("a memory store marks");
+        let old = own_said_ago(&skiff, 75 * MINUTE, 0);
+        let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let went = |heard: &[Frame]| times(heard, &old) > 0;
+        let heard = keeps_until(&mut lines, went).await;
+        assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
+
+        end.abort();
+        let _ = end.await;
+        skiff
+            .mark_linked("tern", now())
+            .expect("a memory store marks");
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
+        let heard = keeps_until(&mut lines, went).await;
+        assert_eq!(
+            times(&heard, &old),
+            1,
+            "the oldest of a first reading its home was never heard after went by no link: \
+             {heard:?}"
         );
     }
 
@@ -53514,7 +53713,7 @@ mod tests {
         );
     }
 
-    /// A line `from` said to wren's session three hours ago, the `n`th
+    /// A line `from` said to wren's session half an hour ago, the `n`th
     /// and `n` seconds after the first, kept as a session's own
     /// machine keeps one: with no word of a link it was heard over.
     fn raw_said(skiff: &Memory, from: &str, n: usize) -> String {
@@ -53903,6 +54102,14 @@ mod tests {
         let own = own_said_since(&skiff, HALF, 850);
         let (end, mut lines, mut writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         heard_until(&mut lines, |frame| message_of(frame, &own[199])).await;
+        // A first reading lays its mark where it starts, before its
+        // oldest line, and no keep moves it until a slice is stood
+        // past.
+        let began = skiff.told_whole_until("tern");
+        assert!(
+            began.is_some_and(|began| Some(began) < store::folders::sent_at(&own[0])),
+            "a first reading's mark as it began was none before its oldest line: {began:?}"
+        );
 
         // A word of its home's, taken, and then one keep, read to
         // `last`; what is marked as sent by then.
@@ -53916,12 +54123,12 @@ mod tests {
         };
         assert_eq!(
             keep_to(&mut lines, &own[399]).await,
-            None,
+            began,
             "the first keep past a slice marked it"
         );
         assert_eq!(
             keep_to(&mut lines, &own[599]).await,
-            None,
+            began,
             "the second keep past a slice marked it"
         );
         assert_eq!(
@@ -53953,8 +54160,9 @@ mod tests {
     // the one keep that showed otherwise was counted by machines
     // said, which are no count of keeps. Here the home says nothing
     // once its link has opened, so no keep of the eight, however
-    // many ran, comes after a frame of its: none marks, and the
-    // link after reads the line again.
+    // many ran, comes after a frame of its: none marks, the mark
+    // stays where the first reading laid it as it began, before
+    // the line, and the link after reads the line again.
     #[tokio::test(start_paused = true)]
     async fn a_reading_its_home_was_unheard_past_is_marked_by_no_keep() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -53965,10 +54173,10 @@ mod tests {
         let (end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
         let heard = through_keeps(&mut lines, 8).await;
         assert_eq!(times(&heard, &old), 1, "it was read back: {heard:?}");
-        assert_eq!(
-            skiff.told_whole_until("tern"),
-            None,
-            "a keep marked a reading its home was never heard past"
+        let marked = skiff.told_whole_until("tern");
+        assert!(
+            marked.is_some_and(|marked| Some(marked) < store::folders::sent_at(&old)),
+            "a keep marked a reading its home was never heard past: {marked:?}"
         );
 
         end.abort();
