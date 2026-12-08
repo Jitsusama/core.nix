@@ -21,10 +21,15 @@
 //! A clone cut without trees lacks the commit's top folder alone
 //! until that is fetched, and then the files under it, so git is
 //! asked again after each fetch, a few times at the most.
+//!
+//! Each fetch is said as it begins and given five minutes: `needs`
+//! comes here too, through the judge of an earlier pass, and a remote
+//! that stopped answering held it for as long as it stalled, with no
+//! word of what it waited on.
 
-use std::io::Write;
+use std::io::{self, Write};
 use std::path::Path;
-use std::process::Stdio;
+use std::process::{Child, Command, Stdio};
 
 use crate::state::short;
 use crate::{git_at, gits};
@@ -33,6 +38,11 @@ use crate::{git_at, gits};
 /// it. A clone cut without trees takes two: the folders, then the
 /// files.
 const PASSES: usize = 4;
+
+/// How long one fetch may take, in seconds, and the program that ends
+/// it then, the fetch's own children with it.
+const WITHIN: u64 = 300;
+const ENDS_IT: &str = "timeout";
 
 /// Has git fetch whatever objects of `commit` the repo at `repo`
 /// lacks, and says so. Where it can't, that is said and the ask goes
@@ -108,10 +118,22 @@ fn missing(listed: &str) -> Result<Vec<String>, String> {
 /// with the folders under any folder it names but no file's contents
 /// beside the ones named.
 fn fetch(repo: &Path, objects: &[String]) -> Result<(), String> {
+    fetch_given(repo, objects, (ENDS_IT, WITHIN))
+}
+
+/// [`fetch`], ended by the program `ends_it` where it isn't done
+/// `within` seconds. Where that program isn't on this machine, as
+/// on a Mac that has no `timeout`, git is run with no limit, as it
+/// was before there was one.
+fn fetch_given(
+    repo: &Path,
+    objects: &[String],
+    (ends_it, within): (&str, u64),
+) -> Result<(), String> {
     let from = cut_from(repo)
         .ok_or_else(|| "it names no remote it was cut from as a partial clone".to_owned())?;
-    let mut git = gits::git()
-        .arg("-C")
+    let mut git = gits::git();
+    git.arg("-C")
         .arg(repo)
         .args(["-c", "fetch.negotiationAlgorithm=noop", "fetch"])
         .args([
@@ -120,12 +142,28 @@ fn fetch(repo: &Path, objects: &[String]) -> Result<(), String> {
             "--recurse-submodules=no",
         ])
         .args(["--filter=blob:none", "--stdin", "--end-of-options", &from])
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .stdin(Stdio::piped())
-        .stdout(Stdio::null())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|error| format!("git didn't run: {error}"))?;
+        .env("GIT_TERMINAL_PROMPT", "0");
+    eprintln!(
+        "merge-net: git fetches {} objects this clone lacks from {from}, stopped where it \
+         isn't done within {within} seconds",
+        objects.len()
+    );
+    let mut bound = Command::new(ends_it);
+    bound
+        .args(["-k", "5", &within.to_string()])
+        .arg(git.get_program())
+        .args(git.get_args());
+    for (name, value) in git.get_envs() {
+        match value {
+            Some(value) => bound.env(name, value),
+            None => bound.env_remove(name),
+        };
+    }
+    let mut git = match begun(&mut bound) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => begun(&mut git),
+        other => other,
+    }
+    .map_err(|error| format!("git didn't run: {error}"))?;
     // Dropped once written, so git reads the list's end.
     let named = git.stdin.take().map(|mut names| {
         let list = objects.join("\n") + "\n";
@@ -134,6 +172,12 @@ fn fetch(repo: &Path, objects: &[String]) -> Result<(), String> {
     let ran = git
         .wait_with_output()
         .map_err(|error| format!("git didn't end: {error}"))?;
+    // As `timeout` ends where it stopped what it ran, or killed it.
+    if matches!(ran.status.code(), Some(124 | 137)) {
+        return Err(format!(
+            "git fetch from {from} wasn't done within {within} seconds"
+        ));
+    }
     // Git's own reason first: one that ended before it read the list
     // leaves a broken pipe, which says nothing of why.
     if !ran.status.success() {
@@ -145,6 +189,16 @@ fn fetch(repo: &Path, objects: &[String]) -> Result<(), String> {
         Some(Err(error)) => Err(format!("git wasn't told which: {error}")),
         _ => Ok(()),
     }
+}
+
+/// `command` begun, to be told on its input what to fetch, and
+/// heard for why it failed.
+fn begun(command: &mut Command) -> io::Result<Child> {
+    command
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped())
+        .spawn()
 }
 
 /// The remote the partial clone at `repo` was cut from, which
@@ -287,6 +341,37 @@ pub(crate) mod tests {
             !reached,
             "the clone's remote was asked for a commit the clone lacks, which only \
              another clone's round or run names"
+        );
+    }
+
+    // A remote that never answers is waited for no longer than the
+    // fetch is given; and where no program is there to end it, git
+    // fetches with no limit, as it did.
+    #[test]
+    fn a_fetch_a_remote_never_answers_ends_when_its_time_is_out() {
+        let (from, clone) = cut("whole-stalled", "--filter=blob:none");
+        let main = main_moves(&from, &clone);
+        let lacked = lacking(&clone, &main).unwrap();
+        // The remote is asked through a program that sleeps far past
+        // the second the fetch is given.
+        let through = ["config", "remote.origin.uploadpack", "sleep 60 #"];
+        git_in(&clone, &through);
+        let stalled = fetch_given(&clone, &lacked, (ENDS_IT, 1));
+        git_in(&clone, &["config", "--unset", "remote.origin.uploadpack"]);
+        let unended = fetch_given(&clone, &lacked, ("no-such-program-ends-it", 1));
+        let lacks = lacking(&clone, &main);
+        for repo in [&from, &clone] {
+            fs::remove_dir_all(repo).unwrap();
+        }
+        assert_eq!(
+            (unended, lacks),
+            (Ok(()), Ok(Vec::new())),
+            "with no program to end it, the fetch wasn't made as it was before it had a limit"
+        );
+        assert_eq!(
+            stalled,
+            Err("git fetch from origin wasn't done within 1 seconds".to_owned()),
+            "a fetch its remote never answered wasn't ended and said as that"
         );
     }
 
