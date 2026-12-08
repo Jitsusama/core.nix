@@ -63,8 +63,9 @@ impl Lender {
     /// What may be lent as [`Self::read`] says it, beside where the
     /// file's text first says a key twice in one object, for whoever
     /// mends it. One read, held to the file's seal, serves both, so
-    /// the place is of the text the lend was read from; it is looked
-    /// for here alone and never at an ask.
+    /// the place is of the text the lend was read from. Of a lend that
+    /// reads it is looked for here alone: an ask or a look seeks it
+    /// only in a file that is no lend, to place the fault.
     fn read_placed(&self) -> Result<(Written, Option<(usize, usize)>), String> {
         let Source::File(file, declarers) = &self.source else {
             return self.read().map(|written| (written, None));
