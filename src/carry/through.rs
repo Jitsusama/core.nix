@@ -7726,4 +7726,27 @@ mod tests {
             "of one a person made, only that it stays: {said:?}"
         );
     }
+
+    // The council on #1844 (000003, 8 December 2026): a carry to one
+    // of the person's own machines, which gives nothing, must not
+    // come to fail on this machine's gifts, which it never touched.
+    #[test]
+    fn a_carry_that_gave_nothing_asks_nothing_of_this_machines_gifts() {
+        let quest = "QEST-20261208-NOGIFT";
+        let (_dir, places) = places_holding(quest);
+        let mut hands = hands_over(&places, quest);
+        // No gifts can be held where a file stands at the state's
+        // name, so anything that asked them would fail.
+        fs::write(&places.state, "").expect("a file where the state goes");
+        assert_eq!(
+            gift_said_to_stand(&mut hands, quest, "osprey"),
+            Ok(()),
+            "none to say stands"
+        );
+        assert_eq!(
+            gift_back(&mut hands, quest, "osprey"),
+            Ok(false),
+            "and none to take back"
+        );
+    }
 }
