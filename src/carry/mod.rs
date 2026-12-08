@@ -2220,8 +2220,9 @@ pub(crate) fn parked(session: &Session, boot: Option<&str>) -> bool {
 /// Why a carry of `quest` to `here`, the machine it is asked on,
 /// carries nothing, by where the quest's sessions run as the node
 /// lists them ([`runs_on`]): here already; on one other machine, with
-/// what asks that machine to carry it back ([`through::asked_back`]);
-/// on several, named; or nowhere. On 8 December 2026 it answered that
+/// what asks that machine to carry it back ([`through::asked_back`])
+/// where the person works here, since a machine run unattended takes
+/// that ask from nobody; on several, named; or nowhere. On 8 December 2026 it answered that
 /// the quest was here already wherever they ran, which was false of
 /// one whose sessions run on a room, and stopped the person who
 /// typed it (KP0L6A's a4e80d38).
@@ -2235,8 +2236,8 @@ fn stays(hands: &mut impl Hands, quest: &str, here: &str) -> String {
         }
         Ok(from) => format!(
             "{quest}'s sessions run on {from}, so {here} has nothing of it to carry; \
-             `mycelium carry {quest} --to {here}` typed in the person's own login on {here} \
-             asks {from} to carry it back"
+             where the person works on {here}, `mycelium carry {quest} --to {here}` typed \
+             there in their own login asks {from} to carry it back"
         ),
         Err(why) => why,
     }

@@ -6958,12 +6958,18 @@ in order and says each step:
    work, those running and those parked this boot. A machine not in reach
    is refused. So is this one, saying where the quest's sessions run:
    here already, with nothing to carry; on one other machine, which
-   the person's own carry to this machine asks back; on several,
-   named; or nowhere. That carry, `mycelium carry QEST-... --to` the
-   machine it is typed on with no `--why`, runs no step there: it
-   asks that machine's node the one-act `carry` a launcher asks (The
-   Daemon Interface), prints one `find` line saying so and then the
-   node's answer, and is refused an agent's process as that ask is.
+   the person's own carry to this machine asks back where the person
+   works on it; on several, named; or nowhere. That carry, `mycelium
+   carry QEST-... --to` the machine it is typed on with no `--why`,
+   runs no step there: it asks that machine's node the one-act
+   `carry` a launcher asks (The Daemon Interface) and is refused an
+   agent's process as that ask is. It prints one `find` line saying
+   so, and then the node's answer or, where the node refuses or its
+   answer is lost, a `find` line whose `state` is `failed` with why.
+   The carry is the node's once asked: ending the command doesn't
+   stop it, and an answer lost after the ask says the carry may
+   still be under way. Where no node answers at its socket it says
+   so, naming the socket.
    So is one to a worker (The Link) whose
    `declared` doesn't say `takes_carries`, as `tern is a worker that
    doesn't declare it takes carries, so nothing is carried there (a

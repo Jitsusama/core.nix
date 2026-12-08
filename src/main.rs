@@ -7404,19 +7404,26 @@ fn timings_folder(here: &Here) -> PathBuf {
 /// they type it on the machine it goes to: asked of this machine's
 /// node ([`mycelium::carry::through::asked_back`]), which has it
 /// carried from the one machine its sessions run on. A JSON line on
-/// standard output says so first, and the last is the node's answer,
-/// where each session went.
+/// standard output says so first, and that the carry is the node's,
+/// which ending this command doesn't stop. The last is the node's
+/// answer, where each session went, or a `find` line that failed with
+/// why, as a carry's steps close the step they opened.
 fn carry_home(socket: &Path, quest: &str, here: &str) -> io::Result<()> {
     print_line(&serde_json::json!({
         "step": "find",
         "state": "doing",
         "said": format!(
             "asking {here}'s node to have {quest} carried here from the machine its \
-             sessions run on"
+             sessions run on; the node carries it, so ending this command doesn't stop it"
         ),
     }))?;
-    let carried = carry::through::asked_back(socket, quest, here).map_err(io::Error::other)?;
-    print_line(&carried)
+    match carry::through::asked_back(socket, quest, here) {
+        Ok(carried) => print_line(&carried),
+        Err(why) => {
+            print_line(&serde_json::json!({"step": "find", "state": "failed", "said": why}))?;
+            Err(io::Error::other(why))
+        }
+    }
 }
 
 /// Carries `quest` from `machine`, as its node names it, to the machine

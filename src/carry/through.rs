@@ -1013,22 +1013,30 @@ struct Refusal {
 /// The node takes the ask only from the person's own login, so an
 /// agent's process that types it is refused there as at the
 /// launcher's door. Answers where its sessions went, as the node
-/// says it, and waits for as long as the node takes to answer.
+/// says it, and waits for as long as the node takes to answer. The
+/// carry is the node's once it is asked: ending this wait doesn't
+/// stop it.
 ///
 /// # Errors
 ///
-/// When the node can't be reached or hangs up before it answers, or
+/// When no node answers at the socket or it couldn't be asked, naming
+/// the socket; when it was asked and its answer was lost, saying the
+/// carry may still be under way ([`asked_and_lost`]); or when it
 /// refuses, in the node's own words.
 pub fn asked_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
     use std::io::{BufRead, BufReader, Write};
-    let unanswered = |error: io::Error| format!("the node didn't answer: {error}");
-    let mut node = std::os::unix::net::UnixStream::connect(socket).map_err(unanswered)?;
+    let at = socket.display();
+    let mut node = std::os::unix::net::UnixStream::connect(socket)
+        .map_err(|error| format!("no node answers at {at}: {error}"))?;
     let carry = serde_json::json!({"id": 1, "ask": "carry", "quest": quest, "to": to});
     for ask in [serde_json::json!({"id": 0, "ask": "hello"}), carry] {
-        writeln!(node, "{ask}").map_err(unanswered)?;
+        writeln!(node, "{ask}")
+            .map_err(|error| format!("the node at {at} wasn't asked the carry: {error}"))?;
     }
     for line in BufReader::new(node).lines() {
-        let line = line.map_err(unanswered)?;
+        let line = line.map_err(|error| {
+            asked_and_lost(quest, to, &format!("its answer wasn't read ({error})"))
+        })?;
         // The hello's answer, and whatever else isn't the carry's.
         let Ok(answer) = serde_json::from_str::<Value>(&line) else {
             continue;
@@ -1045,7 +1053,19 @@ pub fn asked_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String>
             str::to_owned,
         ));
     }
-    Err("the node hung up before it answered the carry".to_owned())
+    Err(asked_and_lost(quest, to, "hung up before it answered"))
+}
+
+/// What [`asked_back`] says where the node was asked to carry `quest`
+/// to `to` and its answer never came, `how` saying which way: the
+/// node carries on without whoever asked, so this tells a carry asked
+/// and lost from one never asked, and says what shows where the
+/// quest's sessions are.
+fn asked_and_lost(quest: &str, to: &str, how: &str) -> String {
+    format!(
+        "the node was asked to carry {quest} to {to}, and {how}; the carry may still be \
+         under way in the node: `mycelium sessions` says where the quest's sessions run"
+    )
 }
 
 /// Carries `quest` from `here` to `to` as the person asks, through the

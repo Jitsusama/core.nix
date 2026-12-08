@@ -27,6 +27,12 @@ reader.
   wrong with it whatever follows its number, a say past what the
   writer keeps ending 1, and Slack's receptor saying a login ending
   64 with nothing written
+- `carried_back.rs`: `mycelium carry QUEST --to` the machine it is
+  typed on, against a stand-in node: with no `--why` asking that node
+  a launcher's hello and its one-act carry and running no step,
+  printing a `find` line and then the node's answer, or a `find` line
+  that failed with the node's refusal; and an ordered carry to that
+  machine, or the person's to another, asking no such carry
 - `cordoned.rs`: a node given `--cordon` reading the file it names as
   it weighs its machines, its journal saying why one naming two
   machines cordons none
