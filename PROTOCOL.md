@@ -10750,7 +10750,15 @@ asked after that waits beside none. One that waits beside already
 waits on for what was left of the room's time as its wait began,
 though the start the room linked for is dropped meanwhile: the room
 is handed what it lacks over its link, whatever becomes of that
-start. Any other start asked after the
+start. Where the room is never handed it, every start beside it
+goes on in the moment its time runs out, each to a make of its own
+where it may cost, and each machine made so is given its own time
+anew, being made under a name of its own: a refusal then comes as
+late as the wait, the link and that second time together. The log
+says each start as it goes on, with the room it waited beside,
+`osprey's room wasn't seen to be handed delta in what was left of
+its 900s`, so makes that come together are read back to the room
+that wasn't fed. Any other start asked after the
 room linked is judged on the
 room's word as it stands (one asked again under the same name joins
 the first). One that costs is started only for a

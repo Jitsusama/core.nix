@@ -11110,8 +11110,43 @@ impl<S: Store> Shared<S> {
         &self,
         work: &Work,
         counts: Counts,
+        ground: (Option<crate::declared::Kind>, Screen, &Admits),
+        passed: &[Miss],
+    ) -> (placements::Record, jiff::Timestamp) {
+        self.weigh_saying(work, counts, ground, passed, true)
+    }
+
+    /// Whether this machine's launcher runs work in the `kind` fence,
+    /// and why not. A launcher that doesn't is told in the log where
+    /// `says`, since a broken one sends an agent's runs and held starts
+    /// elsewhere that would have gone here.
+    fn launcher_runs(&self, kind: crate::declared::Kind, says: bool) -> Result<(), String> {
+        crate::declared::launcher(&self.declared, kind, &self.runs.declarers)
+            .map(drop)
+            .inspect_err(|why| {
+                if says {
+                    said!(
+                        "an agent's run or held start isn't placed here: {}",
+                        why.escape_debug()
+                    );
+                }
+            })
+    }
+
+    /// [`Self::weigh`], telling the log that this machine's launcher
+    /// runs no agent's work only where `says`. A look made again at
+    /// every move of the realm's machines while a start waits
+    /// ([`Self::taken_elsewhere`]) said it at each, a line a move for
+    /// each start that waited, for as long as a quarter hour (our
+    /// council, 8 Dec): the weighing before the wait has said it, and
+    /// the one that places the start says it again.
+    fn weigh_saying(
+        &self,
+        work: &Work,
+        counts: Counts,
         (fence, screen, admits): (Option<crate::declared::Kind>, Screen, &Admits),
         passed: &[Miss],
+        says: bool,
     ) -> (placements::Record, jiff::Timestamp) {
         // Measured before the lock is taken, since measuring reads this
         // machine and the store. This machine, first, is never booked.
@@ -11139,22 +11174,10 @@ impl<S: Store> Shared<S> {
                 let here = crate::declared::read(&self.declared);
                 let mut refused = ground::looser(kind, here.as_ref(), &self.machine, &machines);
                 if screen != Screen::Ground {
-                    // Told in the log, since a broken launcher sends an
-                    // agent's runs and held starts elsewhere that would
-                    // have gone here.
-                    let launches =
-                        crate::declared::launcher(&self.declared, kind, &self.runs.declarers)
-                            .map(drop)
-                            .inspect_err(|why| {
-                                said!(
-                                    "an agent's run or held start isn't placed here: {}",
-                                    why.escape_debug()
-                                );
-                            });
                     refused.extend(ground::runs_nothing(
                         kind,
                         &self.machine,
-                        launches,
+                        self.launcher_runs(kind, says),
                         &machines,
                     ));
                 }
@@ -19445,7 +19468,10 @@ impl<S: Store> Shared<S> {
     /// its asker as read before the wait and as the start's own
     /// weighing after holds it, among those booked as each look is
     /// made: read anew, an asker that had ended was nobody known, and
-    /// a place the start's asker may have ended no wait.
+    /// a place the start's asker may have ended no wait. The look that
+    /// counts nothing tells the log nothing of this machine's launcher
+    /// ([`Self::weigh_saying`]), which the start's weighing before the
+    /// wait said.
     async fn taken_elsewhere(
         &self,
         work: &Work,
@@ -19458,7 +19484,8 @@ impl<S: Store> Shared<S> {
                 return std::future::pending().await;
             }
             let admits = self.admits_as(who);
-            let (record, _) = self.weigh(work, Counts::Never, (fence, screen, &admits), &[]);
+            let ground = (fence, screen, &admits);
+            let (record, _) = self.weigh_saying(work, Counts::Never, ground, &[], false);
             if !matches!(record.decision.placement, Placement::Placed { .. }) {
                 continue;
             }
@@ -64082,6 +64109,13 @@ esac
         crate::lines::said().iter().any(|line| line.contains(words))
     }
 
+    /// How many lines holding `words` this test's log was told.
+    fn told_times(words: &str) -> usize {
+        (crate::lines::said().iter())
+            .filter(|line| line.contains(words))
+            .count()
+    }
+
     /// The starts the placements' log in `folder` keeps, none where it
     /// has kept no day.
     fn starts_kept(folder: &Path) -> Vec<placements::Record> {
@@ -64767,6 +64801,46 @@ esac
             1,
             "it went on once, as any start that may cost does: its provider was asked \
              what it offers, and the start osprey linked for asked none"
+        );
+    }
+
+    // Our council on the wait beside (2026-12-08): a start beside is
+    // weighed again at every move of the realm's machines, and each
+    // weighing said anew that this machine's launcher runs no agent's
+    // work: a line a move for each start beside, for as long as a
+    // quarter hour. The look that ends no wait says it no more.
+    #[tokio::test]
+    async fn a_start_beside_weighed_again_as_machines_move_says_a_launcher_no_more() {
+        const UNPLACED_HERE: &str = "an agent's run or held start isn't placed here";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let who = skiff.asker_of_a_make().await;
+        let asked = start_of_osprey(true);
+        let work = placed_as(&asked);
+        let ground = (Some(crate::declared::Kind::Strict), Screen::Held);
+        let admits = skiff.admits_as(&who);
+        let _ = skiff.weigh(&work, Counts::Never, (ground.0, ground.1, &admits), &[]);
+        let before = told_times(UNPLACED_HERE);
+        assert!(
+            before > 0,
+            "a held start weighed here is told this machine's launcher runs none"
+        );
+        let (realm, moved) = watch::channel(0_u64);
+        let mut look =
+            std::pin::pin!(skiff.taken_elsewhere(&work, (ground.0, ground.1, &who), moved));
+        for moving in 1..=3 {
+            realm
+                .send(moving)
+                .expect("the look hears the machines move");
+            assert!(
+                turn(&mut look).await.is_none(),
+                "no machine takes the start, so its wait goes on"
+            );
+        }
+        assert_eq!(
+            told_times(UNPLACED_HERE),
+            before,
+            "weighed again at each of three moves, the log is told nothing anew of the launcher"
         );
     }
 
