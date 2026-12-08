@@ -61051,11 +61051,20 @@ esac
         dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
         lacks: &[&str],
     ) -> (Option<String>, bool) {
+        start_woken_lacking(skiff, dials, lacks, start_of_osprey(true)).await
+    }
+
+    /// As [`woken_lacking`], for `start`, a start of osprey.
+    async fn start_woken_lacking(
+        skiff: &Shared<Memory>,
+        dials: &mut mpsc::UnboundedReceiver<(Made, Arc<Notify>)>,
+        lacks: &[&str],
+        start: Start,
+    ) -> (Option<String>, bool) {
         skiff.lock().fed_within = None;
         let before = crate::lines::said().len();
         let at = jiff::Timestamp::now().as_millisecond();
-        let mut placed =
-            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        let mut placed = std::pin::pin!(skiff.placed((start, at), None, Screen::Ground, false));
         until_dialled(&mut placed, dials).await;
         osprey_links_lacking(skiff, lacks);
         let refused = (turn(&mut placed).await)
@@ -62210,6 +62219,153 @@ esac
                 && dials.try_recv().is_err()
                 && skiff.lock().starting_again.is_empty(),
             "its provider isn't asked, nothing is dialled, and no asking is kept"
+        );
+    }
+
+    // Our council on the asking a start rides (2026-12-08): the test
+    // of a start stopped as it waited puts the other start's asking in
+    // after the start let go of its own, so nothing asked that a start
+    // lets go of that one alone as its machine links. It does; this
+    // pins it, of an asking begun between the one it rode and its
+    // link.
+    #[tokio::test]
+    async fn a_start_that_links_lets_go_of_no_asking_but_the_one_it_rode() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut placed, &mut dials).await;
+        // Another start's asking, begun since the one this start rode
+        // was let go by a start that shared it, and not yet answered.
+        let (_answers, going) = watch::channel(None);
+        (skiff.lock().starting_again).insert("osprey".to_owned(), going.clone());
+        let stands = || {
+            (skiff.lock().starting_again.get("osprey"))
+                .is_some_and(|stands| stands.same_channel(&going))
+        };
+        osprey_links_lacking(&skiff, &["delta"]);
+        let waited = turn(&mut placed).await;
+        assert!(
+            waited.is_none(),
+            "it waits while the room lacks: {waited:?}"
+        );
+        assert!(
+            stands(),
+            "linked, it lets go of the asking it rode and of no other"
+        );
+        osprey_is_stopped(&skiff);
+        let refused = turn(&mut placed)
+            .await
+            .expect("stopped again, it is waited for no longer")
+            .expect_err("a stopped room takes no start");
+        assert!(
+            refused.contains("was stopped as its room waited to be handed what it lacks")
+                && stands(),
+            "nor as the wait ends by a stop: {refused}"
+        );
+    }
+
+    // And nothing asked what a start is told that minds only some of
+    // the names a room was kept with: each start of these tests minds
+    // every name or none. One that minds any of them was given its
+    // time for that already. Held; this pins it.
+    #[tokio::test]
+    async fn a_room_left_unfed_is_judged_at_once_for_a_start_minding_one_name_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        left_unfed(&skiff, &mut dials, &["delta", "github"]).await;
+        osprey_is_stopped_again(&skiff);
+        let both = ["delta", "github"];
+        let start = start_minding_no_delta();
+        let (refused, waits) = start_woken_lacking(&skiff, &mut dials, &both, start).await;
+        assert!(
+            !waits
+                && refused.as_deref().is_some_and(|refused| refused.contains(
+                    "its room was given 1s before to be handed what it lacks, and lacks \
+                     the same still"
+                )),
+            "it minds GitHub's sign-in, which the room was given its time for and \
+             lacks still: {refused:?} {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // Our council on what watches a room left unfed (2026-12-08): the
+    // watch never yields between reading a mark and taking it, so on
+    // one thread no test could keep the mark anew in between, and two
+    // wrong watches passed every test: one that ends where the mark
+    // it read was kept anew meanwhile, leaving the new one unwatched,
+    // and one that takes whatever mark stands, judged by the names of
+    // the one it read. The store's reads can be held, and with them
+    // the watch between its read and its take, where the node runs on
+    // a thread of its own and the test keeps the mark anew from this
+    // one. Held; this pins it.
+    #[test]
+    fn a_room_kept_as_unfed_anew_as_its_watch_judges_it_is_judged_anew() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let node = tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .expect("a runtime for the node");
+        let (skiff, mut dials) = {
+            let _within = node.enter();
+            skiff_with_osprey_stopped(dir.path(), "exit 0")
+        };
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        node.block_on(left_unfed(&skiff, &mut dials, &["delta"]));
+        // Osprey as it reads once handed everything, read before the
+        // reads are held and kept after.
+        let mut osprey = (skiff.store.machines().into_iter())
+            .find(|one| one.name == "osprey")
+            .expect("skiff knows osprey");
+        links_lacking(&mut osprey, &[]);
+        let (reads, read) = std::sync::mpsc::channel();
+        let held = skiff.store.hold_machines(reads);
+        skiff.store.put_machine(&osprey).expect("osprey is kept");
+        skiff.said.machines.send_modify(|moved| *moved += 1);
+        // The node's thread, where what watches the room has its
+        // turns: it runs until nothing is kept of the room, and
+        // answers each line said there, the watch's among them, since
+        // a line is kept by the thread that said it.
+        let watched = skiff.clone();
+        let watching = std::thread::spawn(move || {
+            node.block_on(async {
+                until_nothing_is_kept(&watched).await;
+                crate::lines::said()
+            })
+        });
+        // What watches the room read its mark, and reads the machines.
+        read.recv_timeout(PATIENCE)
+            .expect("what watches the room reads the machines");
+        // Kept anew meanwhile, as a second start's time running out
+        // keeps it, with a name more.
+        let anew = Unfed {
+            lacks: vec!["delta".to_owned(), "github".to_owned()],
+            given: Duration::from_secs(1),
+            at: tokio::time::Instant::now(),
+        };
+        let first = skiff.lock().unfed.insert("osprey".to_owned(), anew);
+        assert!(
+            first.is_some_and(|first| first.lacks == ["delta"]),
+            "the first mark stands as what watches it reads the machines"
+        );
+        drop(held);
+        let said = watching
+            .join()
+            .expect("the mark kept anew is watched, and taken out on a turn of its own");
+        let taken = |lacked: &str| {
+            let words = format!(
+                "osprey's room says a session there would lack nothing, where it lacked \
+                 {lacked} as the time it was given to be handed that ran out"
+            );
+            said.iter().any(|line| line.contains(&words))
+        };
+        assert!(
+            taken("delta and github") && !taken("delta"),
+            "the mark kept anew is judged by its own names, and the one it replaced by \
+             none: {said:?}"
         );
     }
 
