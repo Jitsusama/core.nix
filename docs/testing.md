@@ -494,7 +494,8 @@ name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
 no such line; one whose change git can't read; and
-one changing merge-net's `pins.rs` or `same.rs`, which judge this. It
+one changing merge-net's `pins.rs`, `same.rs` or `gits.rs`, which judge
+this. It
 passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is

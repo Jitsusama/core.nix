@@ -408,15 +408,21 @@ fn needs_heard(
     asked.push(commit);
     gated::heard(&asked, &speaks).or_else(|| {
         let records = ready::recent_records();
-        // The id finds them; a `needs` answer is carried, as a pass
-        // is, only to the head's own tree.
-        let mut earlier = earlier::same::same_change(commit, main, files, &records, gits::patch_id);
-        earlier.retain(|passed| gits::carried(Path::new("."), main, passed, commit));
+        let found = earlier::same::same_change(commit, main, files, &records, gits::patch_id);
+        let earlier = carried_of(Path::new("."), main, commit, found);
         gated::heard(
             &earlier.iter().map(String::as_str).collect::<Vec<_>>(),
             &speaks,
         )
     })
+}
+
+/// Those of `found`, the earlier commits the id of `commit`'s change
+/// found, whose `needs` answer is carried to it: as a pass is, only to
+/// the head's own tree (`gits::carried`).
+fn carried_of(repo: &Path, main: &str, commit: &str, mut found: Vec<String>) -> Vec<String> {
+    found.retain(|passed| gits::carried(repo, main, passed, commit));
+    found
 }
 
 /// What to do about `commit`, which must run again: wait for the run
@@ -717,6 +723,30 @@ mod tests {
         fs::create_dir_all(&repo).unwrap();
         git_in(&repo, &["init", "-q", "-b", "main"]);
         repo
+    }
+
+    #[test]
+    fn a_needs_answer_is_carried_to_the_same_change_made_again_and_not_to_another() {
+        let repo = scratch("needs-carried");
+        fs::write(repo.join("w"), "a\n").unwrap();
+        git_in(&repo, &["add", "w"]);
+        let base = commit(&repo, "a\n");
+        let passed = commit(&repo, "a\nb\n");
+        git_in(&repo, &["checkout", "-q", &base]);
+        let other = commit(&repo, "a\nc\n");
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("w"), "a\nb\n").unwrap();
+        git_in(&repo, &["commit", "-qam", "again"]);
+        let head = git_in(&repo, &["rev-parse", "HEAD"]);
+        let kept = carried_of(&repo, &base, &head, vec![other, passed.clone()]);
+        fs::remove_dir_all(&repo).unwrap();
+        assert_ne!(head, passed, "the case made the commit that passed again");
+        assert_eq!(
+            kept,
+            [passed],
+            "a needs answer wasn't carried to the same change committed again, or was \
+             carried to a commit that makes another tree"
+        );
     }
 
     /// Commits `words` as the file `w` and gives the commit.
