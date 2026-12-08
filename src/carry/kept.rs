@@ -307,6 +307,10 @@ pub fn standing(kept: &Kept, seen: &Seen) -> State {
     match seen.runs_on.as_deref() {
         Some(machine) if machine == to => State::Arrived,
         Some(machine) if machine == from && seen.left => State::Back,
+        // Running on a machine that is neither, it is away, whatever
+        // its node kept of the carry that took it: failed, it would be
+        // held as away no longer and could be opened here beside it.
+        Some(machine) if machine != from => State::Carrying,
         _ if failed_at(kept).is_some() => {
             State::Failed(failed_at(kept).unwrap_or_default().to_owned())
         }

@@ -1086,6 +1086,10 @@ impl Hands for Through {
         }
     }
 
+    fn failed_stands(&mut self, session: &str) -> bool {
+        failed_stands(&self.handover, session)
+    }
+
     fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
         let from = self.read.get(&one.session).map(String::as_str);
         mark_started(&self.handover, &one.session, to, from)
@@ -2454,6 +2458,17 @@ pub fn forget_failed(handover: &Path, of: Option<&BTreeSet<&str>>) -> Result<Vec
     }
     gone.sort();
     Ok(gone)
+}
+
+/// Whether a failed carry's word stands in `handover` for `session`
+/// ([`mark_failed`]), whatever it says. A folder at its name is
+/// none, since nothing reads one, nor is there one for a name no
+/// file beside a done file could have.
+#[must_use]
+pub fn failed_stands(handover: &Path, session: &str) -> bool {
+    names_a_mark(session)
+        && fs::symlink_metadata(handover.join(format!("{session}{CARRY_FAILED}")))
+            .is_ok_and(|found| !found.is_dir())
 }
 
 /// Says in `handover`, beside `session`'s done file, that the carry
@@ -8112,9 +8127,7 @@ mod tests {
     /// Whether `hands` find a failed carry's word standing for
     /// `session`, as a carry looks before it starts each.
     fn word_stands(hands: &mut super::Through, session: &str) -> bool {
-        // Tells nothing yet.
-        let _ = (hands, session);
-        false
+        super::Hands::failed_stands(hands, session)
     }
 
     #[test]

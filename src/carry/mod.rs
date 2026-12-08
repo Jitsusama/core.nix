@@ -336,6 +336,16 @@ pub trait Hands {
     fn forget_failed(&mut self, of: Option<&BTreeSet<&str>>) {
         let _ = of;
     }
+    /// Whether the word that a carry of `session` failed with nothing
+    /// started stands in the handover. A carry takes away the words
+    /// of what it starts as it gathers ([`Hands::forget_failed`]), so
+    /// one standing as it comes to start was left since: by another
+    /// carry over the same done file that failed meanwhile, whose
+    /// node may be bringing the session back here by that word.
+    fn failed_stands(&mut self, session: &str) -> bool {
+        let _ = session;
+        false
+    }
     /// The sessions whose refusals [`Hands::refused`] last found in
     /// the handover and couldn't open or read, each with why: nothing
     /// is known of what such a session meant, so it refuses nothing
@@ -1650,6 +1660,17 @@ fn start_each(
             .iter()
             .find(|session| session_id(session) == Some(one.session.as_str()))
             .map_or_else(|| one.session.clone(), |session| session.address.clone());
+        // Nothing keeps two carries from one done file. Where the
+        // other failed since this one gathered, its node said nothing
+        // started and may run the session here again by that word,
+        // so this one starts none (council 000005 of 8 December 2026).
+        if hands.failed_stands(&one.session) {
+            failed.push(format!(
+                "{address} isn't started on {to}: a carry of it that failed since this one \
+                 gathered left word that nothing of it started, so it may run here again"
+            ));
+            continue;
+        }
         let started = match hands.start(arriving(quest, here, to, one, ordered)) {
             Ok(started) => started,
             Err(why) => {
@@ -3221,6 +3242,9 @@ mod tests {
             self.forgot_before_rest = Some(self.rest.is_none());
             self.forgot_of
                 .push(of.map(|of| of.iter().map(|one| (*one).to_owned()).collect()));
+        }
+        fn failed_stands(&mut self, session: &str) -> bool {
+            self.worded.iter().any(|one| one == session)
         }
         fn started(&mut self, one: &Done, to: &str) -> Result<(), String> {
             if self.unmarkable.as_deref() == Some(one.session.as_str()) {

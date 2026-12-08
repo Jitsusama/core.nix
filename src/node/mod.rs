@@ -4977,6 +4977,14 @@ impl FailedHere {
 const STARTED_FROM: &str = "its done file has been started from, or is gone, so it may run \
                             where that start went, and nothing is started here";
 
+/// Why a session isn't started here again where the word left for it
+/// is gone by the end of its wait: a carry that starts all that rests
+/// in a handover takes every word there as it gathers, and holds each
+/// done file it found from then until it starts it where it goes.
+const WORD_GONE: &str = "the word that its carry failed is gone from its handover, which a carry \
+                         that starts all that rests there takes as it gathers, so it may be \
+                         started where that carry goes, and nothing is started here";
+
 /// Who asked a carry of itself, as the node judged them while they ran,
 /// which the node's own asks carrying it on are judged as, since by then
 /// the session and the command below it have ended; or who asked a
@@ -16710,13 +16718,21 @@ impl<S: Store> Shared<S> {
     /// every done file not yet started from was given the word
     /// (council 000004 of 8 December 2026).
     fn say_failed(&self, handover: &Path) -> Vec<(String, Result<(), String>)> {
-        let carries = kept::read(&self.carries, jiff::Timestamp::MIN).unwrap_or_default();
+        // Unread, the record says nothing, never that it keeps none.
+        let carries = kept::read(&self.carries, jiff::Timestamp::MIN).map_err(|error| {
+            format!(
+                "this node's record of its carries couldn't be read, so whether one of it \
+                 is on its way can't be told: {error}"
+            )
+        });
         let elsewhere = self.runs_on();
         let mut said = Vec::new();
         for id in through::unstarted_in(handover) {
             let shown = id.escape_debug();
-            let came = self
-                .failed_unstarted(handover, &id, (&carries, &elsewhere))
+            let came = carries
+                .as_ref()
+                .map_err(Clone::clone)
+                .and_then(|carries| self.failed_unstarted(handover, &id, (carries, &elsewhere)))
                 .and_then(|(carry, step)| {
                     let to = carry.said("to");
                     through::mark_failed(handover, &id, (&carry.id, to, step)).map(|()| {
@@ -16788,7 +16804,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Keeps beside the line of each carry of `sessions` to `to` ordered
-    /// from here since `began`, the newest of each, that it failed at
+    /// from here since `began`, the oldest of each, which is the one
+    /// carried on from then, that it failed at
     /// `step` ([`kept::failure`]); where one can't be kept, the log says
     /// so, and that carry stands as it did before.
     fn keep_failed(&self, sessions: &[Session], to: &str, began: jiff::Timestamp, step: &str) {
@@ -16798,6 +16815,9 @@ impl<S: Store> Shared<S> {
             let id = easing::id(session);
             let kept = carries
                 .iter()
+                // Newest first, so its own is the last: one ordered
+                // since is another carry's, which may not have failed.
+                .rev()
                 .find(|carry| {
                     carry.said("session") == id
                         && carry.said("to") == to
@@ -16897,8 +16917,11 @@ impl<S: Store> Shared<S> {
     /// looks once more for what a carry made meanwhile may have done,
     /// a person's own among them, which starts all that rests in
     /// `handover`: seen on another machine, or its done file started
-    /// from or gone, it may run where that start went, and nothing is
-    /// started here.
+    /// from or gone, it may run where that start went, nothing is
+    /// started here, and the word is taken back
+    /// ([`Self::unsay_failed`]). And where the word itself is gone,
+    /// such a carry took it as it gathered and holds the done file
+    /// yet, so nothing is started here either ([`WORD_GONE`]).
     async fn back_here(&self, id: &str, handover: &Path) -> Result<Option<Started>, String> {
         match self.waits_here(id, |runs, held| runs || !held).await? {
             (true, _) => return Ok(None),
@@ -16912,12 +16935,17 @@ impl<S: Store> Shared<S> {
             (false, None) => {}
         }
         if let Some(machine) = self.runs_on().get(id).filter(|on| **on != self.machine) {
+            Self::unsay_failed(handover, id);
             return Err(format!(
                 "it is seen on {machine} by now, so nothing is started here"
             ));
         }
         if !through::unstarted_in(handover).iter().any(|one| one == id) {
+            Self::unsay_failed(handover, id);
             return Err(STARTED_FROM.to_owned());
+        }
+        if !through::failed_stands(handover, id) {
+            return Err(WORD_GONE.to_owned());
         }
         let start = self.back_start(id);
         let asking = self.asking_in(start.work.fence);
@@ -16926,6 +16954,29 @@ impl<S: Store> Shared<S> {
             Answer::Ok(other) => Err(format!("its start was answered {other:?}")),
             Answer::Err(why) => Err(why),
             Answer::Refused(refused) => Err(refused.why),
+        }
+    }
+
+    /// Takes back the word [`Self::say_failed`] left in `handover` for
+    /// the session `id`, once this node finds it may run where another
+    /// start went: left standing, it would still answer the session's
+    /// done file and open its log here beside that start (council
+    /// 000005 of 8 December 2026). The log says which it did.
+    fn unsay_failed(handover: &Path, id: &str) {
+        let shown = id.escape_debug();
+        let of = std::collections::BTreeSet::from([id]);
+        match through::forget_failed(handover, Some(&of)) {
+            Ok(gone) if gone.is_empty() => {}
+            Ok(_) => said!(
+                "took back the word that the carry of {shown} failed with nothing started, \
+                 left in {}, since it may run where another start went",
+                handover.display()
+            ),
+            Err(error) => said!(
+                "the word that the carry of {shown} failed with nothing started couldn't be \
+                 taken back, so its log may open here though it may run where another start \
+                 went: {error}"
+            ),
         }
     }
 
