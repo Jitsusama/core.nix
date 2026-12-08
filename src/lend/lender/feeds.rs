@@ -604,9 +604,9 @@ type Record = BTreeMap<String, i64>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Ended {
     /// A take-back carried no token, as where the lender cut this
-    /// machine off, names it in no lend, knows its name as only said,
-    /// feeds nothing or holds no token standing, or where the link it
-    /// came by feeds this end nothing. One that
+    /// machine off, names it in no lend, names it whole while its name
+    /// is only said, feeds nothing or holds no token standing, or
+    /// where the link it came by feeds this end nothing. One that
     /// carries a token ends none.
     TakenBack,
     /// It goes into another folder now.
