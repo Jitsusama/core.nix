@@ -564,12 +564,14 @@ pub const STARTED_BY_AS: &str = "startedByAs";
 /// here. Only one that names none is its process's holder's, and only
 /// while the store counts that process living, as while its pi is yet
 /// to go: once it has gone, whatever has its number is another's. The
-/// store counts it gone from when its pi hangs up from the node, a
-/// moment before it ends, so such a park is nobody's that moment
-/// early, which strands none: its holder, once it records its program
-/// gone, never held it by number. Where a presence names no start for
-/// its process, or the machine tells none of a process, as a Mac, one
-/// that took the number reads as the writer still, and so does this.
+/// store counts it gone from when its pi hangs up from the node, which
+/// is before it ends, by as long as its end takes, so such a park is
+/// nobody's that much early. That strands none: its holder, once it
+/// records its program gone, never held it by number. Where the store
+/// was told of no such end, as a node started again since, and the
+/// presence names no start for its process or the machine tells none
+/// of one, as a Mac, a process of this account that took the number
+/// reads as the writer still, and so does this.
 pub fn held_by<'a>(presence: &Presence, held: &'a [Held]) -> Option<&'a Held> {
     if presence.elsewhere.is_some() || presence.body.get("hosted").is_some_and(Value::is_object) {
         return None;
