@@ -18378,27 +18378,27 @@ impl<S: Store> Shared<S> {
     /// here as the start is asked, and the log says so: the cell it
     /// would be read as is written in the handover by the sessions of
     /// `from`, and one whose arrival has yet to begin doesn't run
-    /// here. One parked here is noted still, since this can't tell a park left
-    /// from an earlier stay from one that stands; a room beside's
-    /// word is held to both ([`Self::stands_as_its_cell`]).
+    /// here. Nor is one of a session parked here to wake
+    /// ([`stands`]), as a room beside's word is held
+    /// ([`Self::stands_as_its_cell`]): the end lets an arrival of a
+    /// carry asked back only for a session this node listed
+    /// ([`Self::homing`]), which its record held on `from` then.
     fn persons_carry_noted(
         &self,
         (from, proven): (&str, bool),
         asked: &Start,
     ) -> Option<(String, arrival::Carried)> {
         let (session, carried) = carry_noted(from, &asked.command).filter(|_| asked.carries)?;
-        let runs_here = !proven && {
+        let stands_here = !proven && {
             let inner = self.lock();
-            inner.state.each_session().any(|one| {
-                one.id == session
-                    && one.machine == self.machine
-                    && matches!(one.state, SessionState::Busy | SessionState::Idle)
-            })
+            let mut each = inner.state.each_session();
+            each.any(|one| one.id == session && one.machine == self.machine && stands(one))
         };
-        if runs_here {
+        if stands_here {
             said!(
-                "{session:?} carried from {from:?} wouldn't be noted: it runs here already \
-                 as its start is asked, so it keeps what it stands as"
+                "{session:?} carried from {from:?} wouldn't be noted: it stands here \
+                 already, running or parked, as its start is asked, so it keeps what it \
+                 stands as"
             );
             return None;
         }
@@ -65298,7 +65298,7 @@ esac
     // machine it came from wrote there.
     #[tokio::test]
     async fn an_unproven_carry_takes_no_cell_from_a_session_that_runs_here() {
-        const UNNOTED: &str = "\"s-harbour\" carried from \"tern\" wouldn't be noted: it runs";
+        const UNNOTED: &str = "\"s-harbour\" carried from \"tern\" wouldn't be noted: it stands";
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (shared, store, handover) = skiff_with_terns_handover(dir.path());
         let told = |since: usize| {
@@ -65359,6 +65359,45 @@ esac
             told(before),
             0,
             "and nothing says either arrival isn't noted"
+        );
+    }
+
+    // The security register's row on the change above, 8 December
+    // 2026: a session parked here to wake was noted still, where a
+    // room beside's word is held to one running or parked. By what
+    // the node lists for a carry asked back, a session it lets
+    // arrive is one its record holds on the other machine, so one
+    // parked here is none an honest carry brings.
+    #[tokio::test]
+    async fn an_unproven_carry_takes_no_cell_from_a_session_parked_here() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, store, handover) = skiff_with_terns_handover(dir.path());
+        leaves_harbours_cell(&handover, "HARBOR", None);
+        harbour_presents(&store, "parked", false);
+        shared.read_sessions();
+        let mut asker = shared.clone();
+        asker.client = i32::try_from(std::process::id()).ok();
+        let before = crate::lines::said().len();
+        asker
+            .relayed("tern", carried_from_tern(HARBOURS))
+            .await
+            .expect("its start is the carry's to judge");
+        harbour_presents(&store, "working", true);
+        shared.read_sessions();
+        assert_eq!(
+            stands(&shared),
+            "STAND1",
+            "one parked here as its carry is asked keeps what it stands as once it wakes"
+        );
+        let said = crate::lines::said();
+        let unnoted = "\"s-harbour\" carried from \"tern\" wouldn't be noted: it stands here";
+        assert_eq!(
+            said[before..]
+                .iter()
+                .filter(|line| line.contains(unnoted))
+                .count(),
+            1,
+            "and the log says once that it isn't noted: {said:?}"
         );
     }
 
