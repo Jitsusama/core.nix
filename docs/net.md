@@ -352,8 +352,8 @@ name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
 no such line; one whose change git can't read; and
-one changing merge-net's `pins.rs`, `same.rs` or `gits.rs`, which judge
-this.
+one changing merge-net's `pins.rs`, `same.rs`, `under.rs` or `gits.rs`,
+which judge this.
 
 It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
@@ -369,12 +369,14 @@ for a round again.
 
 A head that added commits past one a round read in full isn't that commit's
 patch. Where it would wait for a round, the newest such commit under it
-counts all the same when the head, compared whole with it, adds no line
-that sets a pin and moves no file that pins by its name or judges this:
-what the head pins was read, and what it adds since merges as any change
-of ours does, on its green gate with its round beside it. A head that took
-in a main that moved a lock differs from that commit by the lock, and
-waits.
+counts all the same when each file the head's change pins or judges by
+merges as that round read it: the file is at the head as it is at that
+commit, and was on main under the head as it was under that commit. What
+the head pins was then read, and what else it adds merges as any change of
+ours does, on its green gate with its round beside it. A head that took
+main in and put a lock back as the commit read had it waits, since
+merging it undoes main's move unread; so does one whose round under it
+left a critical finding nobody decided.
 
 ## The Same Change at Another Commit
 

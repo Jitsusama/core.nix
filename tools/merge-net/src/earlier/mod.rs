@@ -2,7 +2,8 @@
 //! has no run of its own: `ready` merges a rebased head on one, and
 //! `needs` reads what one named moved rather than evaluating again. Beside
 //! it, whether a review round read a head or an earlier commit of it
-//! (`same`), what the harness's rounds say they read (`seen`), and which
+//! (`same`) or a commit under it (`under`), what the harness's rounds
+//! say they read (`seen`), and which
 //! heads only pin repos those rounds already review (`pins`), and
 //! whether one left a critical finding nobody decided (`critical`).
 
@@ -10,6 +11,7 @@ pub mod critical;
 mod pins;
 pub mod same;
 mod seen;
+mod under;
 
 pub use pins::caches_swept as pin_caches_swept;
 

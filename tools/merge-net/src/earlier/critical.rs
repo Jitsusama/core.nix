@@ -70,7 +70,7 @@ pub struct Found {
 
 impl Found {
     /// Whether this holds the head it was read for.
-    fn holds(&self) -> bool {
+    pub(super) fn holds(&self) -> bool {
         !self.standing.is_empty() || !self.blind.is_empty()
     }
 }
