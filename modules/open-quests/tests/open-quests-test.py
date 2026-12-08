@@ -42,6 +42,11 @@ PLACES = 200
 # The places before a secret that each hold a secret's name and a value under eight: few
 # enough that the line stays short of where one is cut.
 VALUED_PLACES = 30
+# The lines of the costly case that hold little but flags under a secret's name, each with a
+# value under eight, and the plans of them, each under what a document may be: the line's
+# spaces counted afresh at each flag took thirty times as long.
+FLAG_LINES = 2000
+FLAG_PLANS = 2
 # The seconds a pass may take here; the timer gives it five minutes.
 LONGEST = 120
 # Each word a token is told by, where it opens one.
@@ -335,6 +340,20 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "login -password " + "hunter7f" * 2,
         "gh secret set DB_PASSWORD --body " + "hunter7g" * 2,
         "deploy --pass\\_word " + "hunter7" + "*",
+        # The second flag of a line, and a value two spaces off.
+        "deploy --region us-east-1 --token " + "hunter7h" * 2,
+        "deploy --token  " + "hunter7i",
+        # The word before a flag is read as before a sign: in quotes, past the escape a
+        # line was carried over at, and where it is the flag before.
+        'gh secret set "DB_PASSWORD" --body ' + "hunter7j" * 2,
+        "gh secret set DB_PASSWORD \\ --body " + "hunter7k" * 2,
+        "run --token --value " + "hunter7l" * 2,
+        # A value past a mark that a space sets off, as a line carried over after its flag.
+        "run deploy --token \\ " + "hunter7m" * 2,
+        # Meant, as the cost of asking for no sign: a flag spoken of with a long word after
+        # it, and one that names a kind of token and no token.
+        "make --token mandatory",
+        "cryptsetup open --token-type systemd-tpm2",
         # A sentence under a name that gives a value at an equals no further on than a type.
         "the password: set mode=" + "hunter8w" * 2,
         # A name dotted as a file of settings dots one, and one in underscores for emphasis
@@ -477,6 +496,10 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     plain += ["deploy --password --verbose-logging", "deploy --password opensez"]
     plain += ["rotate the token --force", "reset password " + "opensez" * 2]
     plain += ["set the password for --user " + "opensez" * 2]
+    # The next flag in code marks, which a page shows opening with its dash; a dash alone,
+    # which no value is sought past; and a dash inside a word, which opens no flag.
+    plain += ["deploy `--password` `--verbose-logging`", "deploy --token - something-long"]
+    plain += ["a single-token run finishes cleanly", "two-pass rendering everywhere"]
     # A name in one run with sixty-four characters after it, which is no word of its own
     # before a colon or an equals.
     plain += ["password" + "a" * 64 + ": " + "opensez" * 2]
@@ -576,6 +599,7 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # Lines of little but places a value may be given, each of which a name is sought before.
     worst = "- [ ] " + ("a" * 64 + "=" * 32) * 17
     given = [worst] * GIVEN_LINES
+    flags = ["- [ ] deploy" + " -pass a" * 200] * FLAG_LINES
     stray = ["~~~x"] * 50_000
     # Each fence shorter than the last, over a long tail: a search to the end for each, so a
     # document of more of them than a person writes is turned away.
@@ -593,6 +617,7 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
         plans__PLAN_5=plan("build", *few, "- [ ] 1. Under a few"),
         plans__PLAN_6=plan("build", "~~~", *long_fence, "- [ ] in it", "~~~", "- [ ] 1. After it"),
         **{f"plans__PLAN_7{more}": plan("build", *given) for more in range(GIVEN_PLANS)},
+        **{f"plans__PLAN_8{more}": plan("build", *flags) for more in range(FLAG_PLANS)},
     )
     ran = kept.run()
     assert ran.returncode == 0
@@ -604,7 +629,8 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # secret: the index counts each line withheld, listed or not.
     listed = sum(len(document["items"]) for document in dense)
     assert listed > 0, "no dense line is listed"
-    assert listed + quest["unlisted"] == len(given) * GIVEN_PLANS
+    lines = len(given) * GIVEN_PLANS + len(flags) * FLAG_PLANS
+    assert listed + quest["unlisted"] == lines
     assert kept.index()["withheld"] == 0
     assert [item["text"] for item in some["items"]] == ["1. Under a few"]
     assert [item["text"] for item in fence["items"]] == ["1. After it"]

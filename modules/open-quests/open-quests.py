@@ -35,10 +35,10 @@ each for what it keeps:
   can't be read.
 - A title or line holding something shaped like a secret (a private key, a token by how it
   opens, a signed web token, an address carrying a password, a password or key assigned or
-  given by a flag) is
-  counted and its words withheld, so a key pasted into a plan isn't copied to another machine.
-  A heading so shaped is left blank, a field so shaped left out, and a document so named
-  counted as unread. The shapes are a list, so a secret of no known shape still goes out.
+  given by a flag) is counted and its words withheld, so a key pasted into a plan isn't
+  copied to another machine. A heading so shaped is left blank, a field so shaped left out,
+  and a document so named counted as unread. The shapes are a list, so a secret of no known
+  shape still goes out.
 - A document that can't be read, is no plain file, goes by no document's name, or leaves
   more lines open than a plan does is counted in its quest's `unread_documents`, as is a
   folder of documents that is a link: what they leave open isn't listed, and that is said.
@@ -172,13 +172,18 @@ VALUE = re.compile(r"(?:[^A-Za-z0-9\s]{0,7}\s+)*+\S{8}")
 # colon is no such place, since a sentence under a name holds one in a link or a time.
 NEXT = re.compile(r"[^:=]{1,32}=")
 # A flag gives a value with no sign at all, after the space that ends it (--password ...,
-# secret set DB_PASSWORD --body ...). The flag's own name counts, and the word before it
-# that only spaces set off, as before an equals. What follows is a value of the same length
-# unless it opens as a flag does, which is the next flag and not this one's value.
-FLAG = re.compile(
-    r"(?<![A-Za-z0-9_-])(?:([A-Za-z0-9_-]{1,64})[ \t]+)?--?([A-Za-z][A-Za-z0-9_-]{0,63})(\s)"
-)
-FLAG_VALUE = re.compile(r"\s*(?!-)\S{8}")
+# secret set DB_PASSWORD --body ...). The flag's own name counts, and the word before it as
+# a name is read backward from a sign: past spaces and as many marks, so a name in quotes
+# counts, one a line's end was escaped after, and a flag that stands before this one. A
+# dash inside a word opens no flag (single-token ...).
+FLAG = re.compile(r"(?<![A-Za-z0-9_-])--?([A-Za-z][A-Za-z0-9_-]{0,63})(\s)")
+# What follows a flag is a value of the same length, as written, past runs of marks as
+# before a value under a sign. A run that opens with a dash is not stepped over, and what
+# opens with one is the next flag and not this one's value: as a page shows it, where a
+# flag in code marks opens with its dash.
+STEPPED = r"\s*(?:(?!-)[^A-Za-z0-9\s]{1,7}\s+)*+"
+FLAG_VALUE = re.compile(rf"{STEPPED}\S{{8}}")
+NEXT_FLAG = re.compile(rf"{STEPPED}-")
 # Neither escapes nor marks hold a space, so a line holds as many as written as its page
 # shows, in the same order, and a place found in one reading is found in the other by them.
 SPACE = re.compile(r"\s")
@@ -245,14 +250,20 @@ def valued(words: str, given: int) -> bool:
 
 def flagged(reading: str, words: str) -> bool:
     """Say whether a reading of words names a secret where a flag gives words a value."""
+    backward, size = reading[::-1], len(reading)
     written: dict[int, int] = {}
     for flag in FLAG.finditer(reading):
-        if NAMES.search(flag.group(2)) or NAMES.search(flag.group(1) or ""):
-            spaces = (space.start() for space in SPACE.finditer(words))
-            read = (space.start() for space in SPACE.finditer(reading))
-            written = written or dict(zip(read, spaces, strict=True))
-            if FLAG_VALUE.match(words, written[flag.start(3)]):
-                return True
+        before = NAME_BACKWARD.match(backward, size - flag.start())
+        word = reading[size - before.end(1) : size - before.start(1)] if before else ""
+        if not NAMES.search(flag.group(1)) and not NAMES.search(word):
+            continue
+        if NEXT_FLAG.match(reading, flag.start(2)):
+            continue
+        spaces = (space.start() for space in SPACE.finditer(words))
+        read = (space.start() for space in SPACE.finditer(reading))
+        written = written or dict(zip(read, spaces, strict=True))
+        if FLAG_VALUE.match(words, written[flag.start(2)]):
+            return True
     return False
 
 
