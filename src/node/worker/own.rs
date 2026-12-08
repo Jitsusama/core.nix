@@ -295,15 +295,19 @@ pub(super) fn named<S: Store>(
 ) -> Reply {
     match asked {
         Asked::AgainOwn(naming) => {
-            let said = |held: &str| reads::nodes_word(shared, held);
+            // What a hold starts next may be its program's own word
+            // from here on, so it seats no session: marked as the
+            // hold and its fence are found, before anything of the
+            // naming is written.
+            let said = |held: &str| {
+                let fence = reads::nodes_word(shared, held);
+                if matches!(fence, Ok(Some(Kind::Fence))) {
+                    shared.named_own(held);
+                }
+                fence
+            };
             let apart = shared.starts_apart;
-            let named = naming.name(&shared.held, client, &shared.processes, apart, &said);
-            // What that hold starts next is its program's own word
-            // from here on, so it seats no session.
-            if let Ok(Said::Named { held }) = &named {
-                shared.named_own(held);
-            }
-            named
+            naming.name(&shared.held, client, &shared.processes, apart, &said)
         }
         Asked::UnnameOwn {} => unnamed(shared, client),
         Asked::ParkOwn {} => park(shared, client),

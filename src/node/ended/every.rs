@@ -541,6 +541,13 @@ impl Ends {
         kept.looked && !self.short()
     }
 
+    /// When the carry `session` is kept as having refused was
+    /// ordered, as [`Self::look`] hands it to what asks of a leaving.
+    #[must_use]
+    pub fn refused_of(&self, session: &str) -> Option<jiff::Timestamp> {
+        (self.lock().lines.get(session)).and_then(|line| line.refused)
+    }
+
     /// How `session` is kept, as [`Self::ended`] would tell it at
     /// `now`: as having left, whatever the last look read, since
     /// that keeps what is held in its name; as ended only where

@@ -17223,33 +17223,37 @@ within a quarter of an hour of when its id, a UUID version 7, says it
 began, or the hold whose command, as its holder kept it, names it:
 after `--session` or `--session-id`, or as the session a carry's
 arrival brings. A command a hold's own program named for it, as a seat
-does to be started again in place, seats none: the node marks such a
-hold as it names the command. A turn asked for a session lets it stand
-there only where its seat is a hold that lives and nothing is kept of
-its having left, and the first look of a node that kept no seats takes
-none kept as having left. A session has one seat, the latest, and only
-a start that names it moves it. A hold's end is then the end of each
-session whose seat it was, unless the node itself sees that session in
-a hold that lives here or running here in no hold, as one started
-again by a command that doesn't name it is, or it is a conversation a
-host ran there; and what a presence says of a session out of its seat
-ends nothing, and forgets only that a session ended, where the node
-sees it so, never that it left. One the node sees so whose seat's hold
-is over is still asked of its leaving, and kept as having left where
-anything says it went on as that hold ended. The seats are kept beside
-the ends (`seats-<realm>.jsonl`), each for thirty days past its hold.
-One that stands here again, running, parked to be woken or waiting its
-turn, is forgotten, and ends afresh should it end again. A park the
-node marked beside its hold stands whatever reads of the hold. One
-that left for another machine is never one: a carry kept for it that
-it didn't refuse, the done file it wrote in its quest's handover as it
-left, the mark there that the other machine started it, or that
-machine's own word of it standing there, each unless the session said
-something here later than one leaving by it could, an hour after the
-carry was ordered or a quarter of an hour after any of the others, as
-only one that came back does. What the node saw of a leaving is kept
-with the ends, so a handover cleared away later makes no end of it. A
-node holds one presence a session, so one kept as ended that another
+does to be started again in place, seats none: the node marks a hold
+as its program asks to name one, and where the seats it kept can't be
+read it takes no hold's command so. A session a living hold's command
+names, whose seat is another hold, is not ended by its seat's end
+while that hold lives, unless something says it went on. A turn asked
+for a session lets it stand there only where its seat is a hold that
+lives and nothing is kept of its having left, and the first look of a
+node that kept no seats takes none kept as having left. A session has
+one seat, the latest, and only a start that names it moves it. A
+hold's end is then the end of each session whose seat it was, unless
+the node itself sees that session in a hold that lives here or running
+here in no hold, as one started again by a command that doesn't name
+it is, or it is a conversation a host ran there; and what a presence
+says of a session out of its seat ends nothing, and forgets only that
+a session ended, where the node sees it so, never that it left. One
+the node sees so whose seat's hold is over is still asked of its
+leaving, and kept as having left where anything says it went on as
+that hold ended. The seats are kept beside the ends
+(`seats-<realm>.jsonl`), each for thirty days past its hold. One that
+stands here again, running, parked to be woken or waiting its turn, is
+forgotten, and ends afresh should it end again. A park the node marked
+beside its hold stands whatever reads of the hold. One that left for
+another machine is never one: a carry kept for it that it didn't
+refuse, the done file it wrote in its quest's handover as it left, the
+mark there that the other machine started it, or that machine's own
+word of it standing there, each unless the session said something here
+later than one leaving by it could, an hour after the carry was
+ordered or a quarter of an hour after any of the others, as only one
+that came back does. What the node saw of a leaving is kept with the
+ends, so a handover cleared away later makes no end of it. A node
+holds one presence a session, so one kept as ended that another
 machine then says anything of, by its own word or one relayed, is kept
 as having left too: how it stands is that machine's to say, though it
 forgets it later.

@@ -52,9 +52,19 @@
 //! named it: on such a machine a held program asks the node to name
 //! the command its hold starts next (`AgainOwn`), any session's, and
 //! the holder keeps it as the hold's command from its next start. So
-//! the node marks a hold as it names a command for it
-//! ([`Seats::name`]), and no command of a marked hold seats a session:
-//! what was seated there before stays, and nothing is moved there.
+//! the node marks a hold as it finds it for such an ask, before
+//! anything of the naming is written ([`Seats::name`]), and no
+//! command of a marked hold seats a session: what was seated there
+//! before stays, and nothing is moved there. A node whose seats
+//! can't be read knows of no mark, so it takes no hold's command as
+//! its starter's word and marks each hold it sees.
+//!
+//! A session a marked hold was rightly started for thus keeps an
+//! older seat. So a session a living hold's command names, whose
+//! seat is another hold, is claimed by that hold: the end of the
+//! hold that is its seat is no end of it while the claim stands,
+//! unless something says it went on as that hold ended. A command
+//! naming a session thus keeps an end back, and makes none.
 //!
 //! What this does not close: a session of another machine that a
 //! held program says within [`FRESH_WITHIN`] of its beginning, and a
@@ -157,8 +167,16 @@ struct Kept {
     named: BTreeMap<String, jiff::Timestamp>,
     /// The holds that lived here at the last look.
     live: BTreeSet<String>,
+    /// Each session a living hold's command names whose seat is
+    /// another hold, with that living hold: kept while it lives and
+    /// names the session, and while it is neither living nor kept
+    /// as ended, as one the holder's list leaves out for a while.
+    claims: BTreeMap<String, String>,
     /// Whether no node here kept seats before this one looked.
     first: bool,
+    /// Whether what was kept here couldn't be read, so which holds
+    /// were marked isn't known: no hold's command is trusted then.
+    blind: bool,
     unwritten: bool,
 }
 
@@ -167,6 +185,9 @@ struct Kept {
 pub struct Seats {
     kept: Mutex<Kept>,
     file: Option<PathBuf>,
+    /// Held while the file is written, so two writes never cross: a
+    /// look and a marking come on different threads.
+    writing: Mutex<()>,
 }
 
 /// When the session of `id` began, where its id is one pi makes: a
@@ -209,13 +230,26 @@ impl Seats {
             seats: BTreeMap::new(),
             named: BTreeMap::new(),
             live: BTreeSet::new(),
+            claims: BTreeMap::new(),
             first,
+            blind: false,
             unwritten: false,
         };
         Self {
             kept: Mutex::new(kept),
             file,
+            writing: Mutex::new(()),
         }
+    }
+
+    /// These, as kept by a node that couldn't read what was kept
+    /// before it: no hold's command seats a session, since a hold
+    /// whose program named its command can't be told from another,
+    /// and each hold it sees is marked so for those after it.
+    #[must_use]
+    pub fn trusting_none(self) -> Self {
+        self.lock().blind = true;
+        self
     }
 
     /// What `file` keeps, and kept there from here on; none, as the
@@ -254,12 +288,15 @@ impl Seats {
             seats,
             named,
             live: BTreeSet::new(),
+            claims: BTreeMap::new(),
             first: false,
+            blind: false,
             unwritten: false,
         };
         Ok(Self {
             kept: Mutex::new(kept),
             file: Some(file),
+            writing: Mutex::new(()),
         })
     }
 
@@ -286,6 +323,14 @@ impl Seats {
             }
         }
         self.write()
+    }
+
+    /// Whether a living hold's command names `session`, whose seat
+    /// is another hold, as the last look found: the end of the hold
+    /// that is its seat is no end of it meanwhile.
+    #[must_use]
+    pub fn claimed(&self, session: &str) -> bool {
+        self.lock().claims.contains_key(session)
     }
 
     /// Whether the seat of `session` is a hold that lived here at
@@ -323,6 +368,14 @@ impl Seats {
             let first = std::mem::replace(&mut kept.first, false);
             kept.unwritten |= first;
             let mut moved = false;
+            if kept.blind {
+                for hold in live {
+                    if !kept.named.contains_key(hold.id) {
+                        kept.named.insert(hold.id.to_owned(), now);
+                        moved = true;
+                    }
+                }
+            }
             for one in found {
                 let Some(hold) = live.iter().find(|hold| hold.id == one.hold) else {
                     continue;
@@ -369,6 +422,7 @@ impl Seats {
             kept.seats
                 .retain(|_, seat| keeps(&seat.hold, &mut seat.seen));
             kept.unwritten |= moved;
+            kept.claim(live, over);
         }
         self.write()
     }
@@ -392,6 +446,7 @@ impl Seats {
         let Some(file) = &self.file else {
             return Ok(());
         };
+        let _writing = self.writing.lock().unwrap_or_else(PoisonError::into_inner);
         let said = {
             let mut kept = self.lock();
             if !kept.unwritten {
@@ -420,6 +475,31 @@ impl Seats {
     }
 }
 
+impl Kept {
+    /// Takes in which sessions the holds `live` claim, those `over`
+    /// being kept as ended: each seated session a living hold's
+    /// command names whose seat is another hold. A claim stands
+    /// while its hold lives and names the session still, and while
+    /// that hold is neither living nor kept as ended.
+    fn claim(&mut self, live: &[Hold<'_>], over: &[&str]) {
+        let seats = &self.seats;
+        self.claims.retain(|session, hold| {
+            let stands = match live.iter().find(|one| one.id == hold.as_str()) {
+                Some(one) => names(one.command, session),
+                None => !over.contains(&hold.as_str()),
+            };
+            stands && seats.get(session).is_some_and(|seat| seat.hold != *hold)
+        });
+        for seat in self.seats.values() {
+            let claims = (live.iter())
+                .find(|hold| hold.id != seat.hold && names(hold.command, &seat.session));
+            if let Some(hold) = claims {
+                (self.claims).insert(seat.session.clone(), hold.id.to_owned());
+            }
+        }
+    }
+}
+
 /// Whether the node, seeing the session of `id` for the first time at
 /// `now`, sees it as it begins: its id says it began no longer ago
 /// than [`FRESH_WITHIN`], and not after now.
@@ -441,16 +521,16 @@ fn began_in(id: &str, since: &str) -> bool {
 }
 
 /// What `file` keeps of the seats ([`Seats::kept_in`]), or, where it
-/// can't be read, none and not as the first here to keep them, which
-/// the log says.
+/// can't be read, none, not as the first here to keep them and
+/// trusting no hold's command ([`Seats::trusting_none`]), which the
+/// log says.
 #[must_use]
 pub fn kept_in(file: &Path) -> Seats {
     Seats::kept_in(file.to_path_buf()).unwrap_or_else(|error| {
         said!(
             "the seats of the holds here can't be read, so this node takes a session as a \
-             hold's only as it sees it begin there or finds it named by that hold's command, \
-             and notes no end of any other: {error}"
+             hold's only as it sees it begin there, and notes no end of any other: {error}"
         );
-        Seats::keeping_in(Some(file.to_path_buf()), false)
+        Seats::keeping_in(Some(file.to_path_buf()), false).trusting_none()
     })
 }
