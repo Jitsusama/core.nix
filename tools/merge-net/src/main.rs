@@ -653,10 +653,13 @@ fn lines(text: &str) -> Vec<String> {
 /// What `git log` says of each of `commits`, in `format`, from one git for
 /// them all, in the repo at `repo`: its subject, or what it changed in its
 /// own commit, for `candidates::could_be`. A commit this clone lacks is
-/// left out.
+/// left out, and asked of no remote: a partial clone fetches each one
+/// it is named and lacks, a fetch a commit, which no remote has where
+/// another clone made it (`ready/partial.rs` has the day's figures).
 fn logged(repo: &Path, commits: &[String], format: &[&str]) -> Option<String> {
     let mut log = crate::gits::git()
         .current_dir(repo)
+        .env("GIT_NO_LAZY_FETCH", "1")
         .args(["log", "--no-walk=unsorted", "--ignore-missing", "--stdin"])
         .args(format)
         .stdin(Stdio::piped())
