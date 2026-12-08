@@ -11,7 +11,9 @@
 //!
 //! The line says a message came late, never why. One held back at
 //! the other end until a session here could use it comes late by
-//! design, as does each a new link catches this end up with. The
+//! design, as does each a new link catches this end up with, and
+//! each a worker's link says again behind its sayer's presence
+//! ([`super::ahead`]), which this end let go the first time. The
 //! time in an id is its writer's, by its machine's clock: a clock
 //! behind this one's reads as lateness, one ahead hides it, and a
 //! writer may say any time, so the line is evidence of ends that
