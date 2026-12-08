@@ -210,3 +210,14 @@ account's kitty on niri, its preview saying what the chosen cell does
 now, and then, no key pressed, what the node says it does next. From
 the kept check as it stands at that commit, run once; nothing was
 changed by hand. Its own README has the table and the keys.
+
+## bare-opens-where-he-was-1
+
+Core's branch `jitsusama/portal-opens-where-he-was` as it stood for
+b7457be4594d (pull request 8807): two windows of the portal, one
+after the other, in the account's kitty on niri, neither given a
+cell's name. The first opens on the cell that needs him, and he
+chooses another in the finder and closes the window. The second,
+with no cell needing him, opens that other cell, the keys its own
+and no finder over it. From the kept check, run once; nothing was
+changed by hand. Its own README has the table and the keys.
