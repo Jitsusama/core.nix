@@ -331,8 +331,13 @@ fn where_the_record_keeps_it_and_each_part_is_refused_the_one_show_is_asked_once
     assert_eq!(
         (look(&state, HOUR + 1, &mut here).0, kept(&state)),
         (3, unanswered_at(1)),
-        "its hour up, the one show is asked first and refused as each part is; a look \
-         that listed nothing leaves the record's word, which no look takes by then"
+        "its hour up, the one show is refused as each part is; a look that listed \
+         nothing leaves the record's word, which no look takes by then"
+    );
+    let asked = asked_with(&here, "systemctl --user show");
+    assert!(
+        asked[0].contains(ALL) && !asked[2].contains(ALL),
+        "so the one show is asked first, ahead of the parts: {asked:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }

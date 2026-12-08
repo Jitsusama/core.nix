@@ -255,6 +255,133 @@ fn a_freeze_refused_whose_show_fails_is_told_with_what_each_said() {
     let _ = fs::remove_dir_all(&state);
 }
 
+/// The fake machine `inner`, whose every freeze is done and then
+/// answered as refused with `said`.
+struct Saying<Inner: Runs> {
+    inner: Inner,
+    said: String,
+}
+
+impl<Inner: Runs> Runs for Saying<Inner> {
+    fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
+        let answer = self.inner.run(program, args);
+        if args.iter().any(|arg| arg == "freeze") {
+            return Err(self.said.clone());
+        }
+        answer
+    }
+}
+
+#[test]
+fn work_named_by_a_line_that_says_nothing_isnt_told_with_what_was_said_of_other_work() {
+    let state = scratch("left-untold");
+    // What the system's runner hands on of a title set before a cause or
+    // after it: the row "a title after a cause" of its own case holds the
+    // same text (src/pause/system.rs).
+    let mut here = Saying {
+        inner: machine(),
+        said: format!(
+            "\u{1b}]0;freeze work-1-2.scope\u{7}\n{} (exit status: 1)",
+            "Failed to freeze unit timed.service: Device or resource busy"
+        ),
+    };
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here.inner).expect("stops");
+    // Systemd shows the one whose cause is said as ended, so it isn't
+    // left, and the other as frozen, though a title names it.
+    here.inner.shown_as.push(("timed.service", "inactive"));
+    let look = {
+        let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
+        pause::tend(&plan(), &state, "here", 2, &mut here).expect("tends")
+    };
+    assert_eq!(
+        whys(&look),
+        ["couldn't freeze work-1-2.scope: it failed; it is frozen again at each look"],
+        "work a title alone names is left, though systemd shows it frozen, and where no \
+         line that says something names none of the work asked it is told as failed \
+         with no cause, never with the cause of other work that ended"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn what_a_refused_freezes_lines_name_says_which_work_is_left_and_which_line_is_told() {
+    let cause = "Failed to freeze: Connection timed out (exit status: 1)";
+    let ended = "Failed to freeze unit timed.service: Device or resource busy";
+    let own = "Failed to freeze unit work-1-2.scope: Device or resource busy (exit status: 1)";
+    let running = FROZEN.replace("timed.service ", "").replace(' ', ", ");
+    let rows = [
+        (
+            "left-of-none",
+            format!("\u{1b}]0;freeze timed.service\u{7}\n{cause}"),
+            running.as_str(),
+            cause,
+            "a title naming other work gives no why of it, so no work is named: each \
+             still running is told, with the cause that names none",
+        ),
+        (
+            "left-beside",
+            format!("{ended}\n{cause}"),
+            running.as_str(),
+            cause,
+            "a cause that names no work may be of any, so beside a line saying why of \
+             other work none shown frozen is passed over: each still running is told, \
+             with the cause that names none",
+        ),
+        (
+            "left-named-past-none",
+            format!("Warning: the bus is slow\n{own}"),
+            running.as_str(),
+            own,
+            "a line naming none has each still running told, and the line told is the \
+             one that names work left and says why, though the other comes first",
+        ),
+        (
+            "left-of-a-title",
+            "\u{1b}]0;freeze timed.service\u{7}".to_owned(),
+            running.as_str(),
+            "it failed",
+            "a title alone, as a runner that sets no status after it hands one on, \
+             names no other work, so nothing says which froze: each still running is \
+             told, as failed with no cause and not as said of other work",
+        ),
+        (
+            "left-of-others",
+            ended.replace("timed.service", "\u{1b}[1mtimed.service\u{1b}[0m"),
+            "work-1-2.scope",
+            "systemd said why of other work only, and doesn't show this frozen",
+            "where each line that says something names other work, set in colour too, \
+             that is what is told, and not that work's cause",
+        ),
+    ];
+    for (name, said, units, why, holds) in rows {
+        let state = scratch(name);
+        let mut here = Saying {
+            inner: Unmoved {
+                machine: machine(),
+                unit: "work-1-2.scope",
+            },
+            said,
+        };
+        let own = &mut here.inner.machine;
+        pause::stop(&plan(), &state, "stop-all-1", "here", 1, own).expect("stops");
+        // The other work named has ended, and systemd doesn't show one
+        // frozen of which systemctl named nothing.
+        own.shown_as.push(("timed.service", "inactive"));
+        let look = {
+            let _held = FORKS.lock().unwrap_or_else(PoisonError::into_inner);
+            pause::tend(&plan(), &state, "here", 2, &mut here).expect("tends")
+        };
+        assert_eq!(
+            whys(&look),
+            [format!(
+                "couldn't freeze {units}: {why}; it is frozen again at each look"
+            )],
+            "{name}: {holds}"
+        );
+        let _ = fs::remove_dir_all(&state);
+    }
+}
+
 /// The fake machine, with `unit` shown after each freeze or thaw as
 /// what wasn't asked of it, though systemctl said nothing of it: work
 /// systemd doesn't show as asked and gave no word of.
