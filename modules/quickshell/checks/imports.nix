@@ -91,6 +91,7 @@
   "ScreenPicture.qml" = [ "Wallpaper.js" ];
   "Sessions.qml" = [
     "GivingBack.js"
+    "Hearing.js"
     "Kept.js"
     "PiSource.js"
     "Places.js"

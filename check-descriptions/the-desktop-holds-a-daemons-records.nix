@@ -9,7 +9,8 @@
   that went, a handler of a told change reads when its line was heard while one of a watch's
   whole answer, or one it put off, reads none, a line heard while the launcher listens is noted
   by its daemon, its parsing and comparing inside its hearing, and one heard otherwise isn't, a
-  connection watching a place notes its lines by the place too, said plain, and what a reader
+  connection watching a place notes its lines by the place too, said plain, one that watches
+  none by who its owner says reads it, the place first, and what a reader
   says it did with one, never a part begun before the launcher listened, a reader run as a
   handler sets what its line kept noting its own part under the line, named once its end is
   read, a telling inside another leaving that one telling, none reading a clock or naming a

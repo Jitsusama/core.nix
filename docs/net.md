@@ -161,8 +161,11 @@ head that holds main only where a revert comes too late for it: a test
 named to run whole, but for `vm-desktop-keeps-pace`, the one test
 `tools/merge-net/must-run.txt` says a revert mends, and a test of an area
 on that list that main itself moved since the head parted from it, which
-nothing has run with both changes. That test's pass at
-the head, and the pass of any other test named by its subtests, stands while the
+nothing has run with both changes. A lock main moved by inputs
+`lock-after.txt` lets through counts as those inputs' areas and not the
+lock's, and an area sent through one test end to end holds none. The pace
+test's pass at the head, and the pass of any other test that needn't run
+again, stands while the
 head is no more than ninety minutes behind main, counted from the first
 merge main made that the head lacks: a test of 26 minutes, or fifty
 minutes of subtests, can't pass at the main of the minute while main moves
@@ -225,9 +228,11 @@ source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
 rules main has left. An older merge-net builds main's with nix itself,
 asks it `needs` where the commit asked of is the one checked out, and
-hands it the ask, ending on its yes or no; where nix can't build it, or the
-merge-net handed the ask is older too, it refuses and gives the `nix
-build` that builds main's, and the one handed the ask says last to ask again.
+hands it the ask, ending on its yes or no; where nix can't build it, it
+refuses and gives the `nix build` that builds main's. A merge-net handed
+the ask that is older too, as where main moved merge-net while the head
+was weighed, hands it on the same way, four times in one ask at the most,
+and the last one handed it refuses and says last to ask again.
 
 ## The Checks That Judge the Whole Tree
 

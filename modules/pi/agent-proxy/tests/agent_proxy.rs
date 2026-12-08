@@ -12,13 +12,13 @@
 //! the logins they stop.
 
 use std::fs;
-use std::io::{Read, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::sync::Arc;
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::Duration;
 
@@ -62,6 +62,118 @@ fn receive(stream: &mut UnixStream) -> Option<Vec<u8>> {
     let mut body = vec![0; usize::try_from(u32::from_be_bytes(length)).expect("fits")];
     stream.read_exact(&mut body).ok()?;
     Some(body)
+}
+
+/// A client's connection to the proxy's socket. The socket's file is
+/// there once the proxy has bound it, a moment before it listens on it,
+/// the two being calls of their own, and a client between them is
+/// refused: on 8 December 2026 one was, on a builder whose load was 174
+/// on 96 cores, which failed a merge's checks. So a client that is
+/// refused asks again, for `patience` at most, while the proxy runs. A
+/// proxy that has ended refuses the same way, its socket's file being
+/// left behind, so `ended` is asked how it ended at each refusal, and
+/// one that has is said at once.
+fn reach(
+    socket: &Path,
+    patience: Duration,
+    mut ended: impl FnMut() -> Option<ExitStatus>,
+) -> UnixStream {
+    let started = test_pace::Timed::start();
+    loop {
+        match UnixStream::connect(socket) {
+            Ok(client) => return client,
+            Err(refused) if refused.kind() == ErrorKind::ConnectionRefused => {
+                if let Some(how) = ended() {
+                    panic!("a client reaches the proxy: the proxy had ended, {how}");
+                }
+                assert!(
+                    started.within(patience),
+                    "the proxy bound its socket and hasn't listened on it: it {}",
+                    started.said(patience)
+                );
+                // A short poll for the proxy to listen on what it bound.
+                thread::sleep(Duration::from_millis(5));
+            }
+            Err(error) => panic!("a client reaches the proxy: {error}"),
+        }
+    }
+}
+
+/// A socket's file that refuses every client, as one bound and not yet
+/// listened on does: a socket whose listener has gone, in a folder of
+/// its own. A proxy another test starts meanwhile holds a copy of the
+/// listener from its fork until it runs its program, and the socket
+/// takes clients for that moment, so this waits until one is refused.
+fn refusing(name: &str) -> (PathBuf, PathBuf) {
+    let dir = std::env::temp_dir().join(format!("pi-agent-proxy-{name}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).expect("a folder for the test");
+    let socket = dir.join("proxy.sock");
+    drop(UnixListener::bind(&socket).expect("a socket is bound"));
+    let started = test_pace::Timed::start();
+    loop {
+        match UnixStream::connect(&socket) {
+            Err(refused) if refused.kind() == ErrorKind::ConnectionRefused => break,
+            Ok(_) => {
+                assert!(
+                    started.within(CLIENT_WAITS),
+                    "a socket whose listener has gone still took clients: it {}",
+                    started.said(CLIENT_WAITS)
+                );
+                // A short poll for the last copy of the listener to close.
+                thread::sleep(Duration::from_millis(1));
+            }
+            Err(error) => panic!("a socket whose listener has gone refuses a client: {error}"),
+        }
+    }
+    (dir, socket)
+}
+
+#[test]
+fn a_client_refused_by_a_socket_not_yet_listened_on_asks_again() {
+    let (dir, socket) = refusing("client-asks-again");
+    let listening = dir.join("listening.sock");
+    let listener = UnixListener::bind(&listening).expect("a socket listens");
+    let mut refusals = 0;
+
+    // The socket comes to listen only once the client has been refused,
+    // so a client that asked once never reaches it.
+    let client = reach(&socket, CLIENT_WAITS, || {
+        if refusals == 0 {
+            fs::rename(&listening, &socket).expect("the listening socket takes the name");
+        }
+        refusals += 1;
+        None
+    });
+
+    let accepted = listener.accept().map(drop);
+    drop(client);
+    let _ = fs::remove_dir_all(&dir);
+    assert_eq!(refusals, 1, "the client was refused once and asked again");
+    assert!(
+        accepted.is_ok(),
+        "the client never reached the listener: {accepted:?}"
+    );
+}
+
+#[test]
+#[should_panic(expected = "the proxy had ended, exit status: 3")]
+fn a_client_refused_by_a_proxy_that_ended_says_so_at_once() {
+    let (_, socket) = refusing("client-of-ended");
+    let ended = Command::new("sh")
+        .args(["-c", "exit 3"])
+        .status()
+        .expect("a program ends");
+
+    reach(&socket, CLIENT_WAITS, || Some(ended));
+}
+
+#[test]
+#[should_panic(expected = "the proxy bound its socket and hasn't listened on it")]
+fn a_client_refused_for_longer_than_its_patience_gives_up() {
+    let (_, socket) = refusing("client-gives-up");
+
+    reach(&socket, Duration::from_millis(5), || None);
 }
 
 /// A host key made from `seed`, with its wire blob.
@@ -121,7 +233,7 @@ fn sign(key: &[u8], data: &[u8]) -> Vec<u8> {
 /// The proxy, the fake agent behind it and how often that agent signed,
 /// with what the proxy says kept in a file.
 struct Proxy {
-    child: Child,
+    child: Mutex<Child>,
     socket: PathBuf,
     signed: Arc<AtomicUsize>,
     dir: PathBuf,
@@ -258,7 +370,7 @@ impl Proxy {
             thread::sleep(Duration::from_millis(5));
         }
         Proxy {
-            child,
+            child: Mutex::new(child),
             socket,
             signed,
             dir,
@@ -268,7 +380,10 @@ impl Proxy {
     /// A client whose answer, never coming, fails the test rather than
     /// holding it.
     fn client(&self) -> UnixStream {
-        let client = UnixStream::connect(&self.socket).expect("a client reaches the proxy");
+        let client = reach(&self.socket, CLIENT_WAITS, || {
+            let mut child = self.child.lock().unwrap_or_else(PoisonError::into_inner);
+            child.try_wait().ok().flatten()
+        });
         client
             .set_read_timeout(Some(CLIENT_WAITS))
             .expect("a read timeout is set");
@@ -374,8 +489,9 @@ fn shaped(line: &str) -> bool {
 
 impl Drop for Proxy {
     fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+        let child = self.child.get_mut().unwrap_or_else(PoisonError::into_inner);
+        let _ = child.kill();
+        let _ = child.wait();
         let _ = fs::remove_dir_all(&self.dir);
     }
 }
@@ -1581,7 +1697,11 @@ fn makes_no_os_login_key_when_it_cant_listen() {
 #[test]
 fn cant_be_read_by_another_process_of_the_account() {
     let mut proxy = Proxy::os_login("undumpable", "", "");
-    let mem = format!("/proc/{}/mem", proxy.child.id());
+    let child = proxy
+        .child
+        .get_mut()
+        .unwrap_or_else(PoisonError::into_inner);
+    let mem = format!("/proc/{}/mem", child.id());
 
     // The kernel gives a process that can't be dumped to root in /proc,
     // whatever Yama allows, so this holds where a refused open alone
@@ -1602,7 +1722,7 @@ fn cant_be_read_by_another_process_of_the_account() {
         .map(|_| ())
         .map_err(|error| error.kind());
     assert!(
-        matches!(proxy.child.try_wait(), Ok(None)),
+        matches!(child.try_wait(), Ok(None)),
         "the proxy still runs as its memory is read"
     );
     assert_eq!(
@@ -1704,7 +1824,7 @@ fn goes_on_without_an_os_login_key_it_cant_write() {
         // A short poll for the socket the proxy binds as it starts.
         thread::sleep(Duration::from_millis(5));
     }
-    let mut client = UnixStream::connect(&socket).expect("a client reaches the proxy");
+    let mut client = reach(&socket, CLIENT_WAITS, || child.try_wait().ok().flatten());
     let session = b"a told host's session";
     send(
         &mut client,

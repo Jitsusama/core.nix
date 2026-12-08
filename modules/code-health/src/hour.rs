@@ -1,12 +1,14 @@
 //! The hour's figures, held against their targets, for cadence's hourly
 //! read: each repository's measures beside the target its machine set,
-//! the figure the hour before, the owner and the first files it counted,
+//! the figure the read before, the owner and the first files it counted,
 //! those holding more than the day before first, what each of those holds
 //! by who owns it, and the one furthest past its target. It's
-//! `hour.json`, rewritten whole each hour, so it always says this hour and
-//! the last. A measure a read left out is in it too, with why and no
-//! figure (see `unread`), so its reader can tell it from one that had
-//! nothing to count, which isn't. What a measure of the merges names
+//! `hour.json`, rewritten whole at each read, once a day as its machine
+//! runs it (home.nix), so it always says this read and the last, and
+//! cadence's hour reads the same figures until the next. A measure a
+//! read left out is in it too, with why and no figure (see `unread`), so
+//! its reader can tell it from one that had nothing to count, which
+//! isn't. What a measure of the merges names
 //! goes by owner as `placed` says, not by what gained.
 
 use std::collections::{BTreeMap, BTreeSet};

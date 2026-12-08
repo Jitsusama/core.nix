@@ -5,7 +5,7 @@
 use terminal_kit::{Exit, Failure, Help};
 
 /// Every flag the sorter takes, each with a value, as its units give it.
-const FLAGS: [(&str, &str); 32] = [
+const FLAGS: [(&str, &str); 33] = [
     (
         "--under SLICE[=CGROUP]",
         "a slice of terminals it watches, and where their busy work goes; app.slice",
@@ -104,6 +104,10 @@ const FLAGS: [(&str, &str); 32] = [
     (
         "--calls-elsewhere SOCKETS=MYCELIUM",
         "the mycelium nodes' sockets, and mycelium, that hear a call on another machine",
+    ),
+    (
+        "--brake SLICE=PERCENT",
+        "the share of the processors a call holds jobs, build or agents.slice to, not 25",
     ),
     (
         "--niri NIRI",
