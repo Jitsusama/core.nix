@@ -186,6 +186,21 @@ fn merges_by(
     weigh: &dyn Fn(&[String], &str) -> ExitCode,
 ) -> ExitCode {
     let (named, said) = built;
+    if let Some(at) = stood_at(root, of, unmoved) {
+        eprintln!(
+            "merge-net: the checks that pass named were built at what {} landed on {} as, \
+             and origin's main has since moved none of the files that left the pass stale, \
+             so they aren't built again",
+            short(of.commit),
+            short(&at)
+        );
+        let said = format!(
+            "{said}; they were built where it landed on {}, and main has moved none of \
+             those files since",
+            short(&at)
+        );
+        return weigh(&[], &said);
+    }
     let in_hand = (root.to_owned(), of.checked.to_owned(), of.shared.to_vec());
     IN_HAND.set(Some(in_hand));
     let answer = weigh(named, said);
