@@ -190,6 +190,38 @@ fn a_look_whose_lock_opens_only_for_reading_still_freezes_the_work_its_record_na
 }
 
 #[test]
+fn a_look_past_a_lock_held_for_reading_still_refuses_the_starts_its_record_names() {
+    let state = scratch("locked-read-only-starts");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let named = json(&state.join("paused/stop-all-1.json"))["starts"].clone();
+    // Something lets the starts go, as a switch does.
+    here.held.clear();
+    here.asked.clear();
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    let tended = looked(&state, 60_001, &mut here);
+    assert!(
+        named == serde_json::json!([""])
+            && asked_with(&here, "mycelium starts stop") == ["mycelium starts stop"]
+            && here.held.contains("")
+            && tended.as_ref().is_ok_and(|tended| !tended.skipped
+                && tended.refused == [""]
+                && tended
+                    .unheld
+                    .iter()
+                    .any(|one| one.why.starts_with("couldn't note that agents' starts"))),
+        "a minute on, a look that can open the lock only for reading asks refused again \
+         the starts its record names, found open, and tells the note it couldn't \
+         write: {tended:?} {:?}",
+        here.asked
+    );
+    drop(shut);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
 fn a_lock_opened_for_reading_is_the_lock_a_stop_or_a_resume_holds() {
     let state = scratch("locked-read-only-held");
     let mut here = machine();
@@ -333,6 +365,9 @@ fn a_stop_under_a_shut_folder_whose_lock_still_writes_stands_with_nothing_held()
         .map_or_else(ToString::to_string, |_| String::new());
     assert!(
         told.contains("stands with nothing stopped or frozen")
+            && stopped
+                .as_ref()
+                .is_err_and(|why| why.kind() == shut.refused)
             && state.join("stops/stop-all-1.json").exists()
             && !state.join("paused/stop-all-1.json").exists()
             && here.asked.is_empty(),
@@ -391,8 +426,10 @@ fn of_two_resumed_stops_whose_marks_cant_be_written_one_is_undone_and_the_other_
     let Some(shut) = Shut::at(&state) else {
         return;
     };
-    // The first has only its timers left to start and the second only
-    // work to thaw, so what is asked says which was undone.
+    // Of systemd's units the first has only its timers left to start
+    // and the second only work to thaw, so what is asked of systemd
+    // says which was undone. The second's undo lets agents' starts go
+    // and asks the other machine too, which nothing here counts.
     let mut undone = |look: Option<u64>| {
         here.asked.clear();
         let failed = match look {
