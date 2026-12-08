@@ -1,5 +1,6 @@
 #compdef NAME
-# zsh's completion for NAME, which `NAME completion zsh` writes. It holds
+# zsh's completion for NAME, which `NAME completion zsh` writes, or
+# NAME's build where it is its own leaf and has no such word. It holds
 # no word of NAME's own: on Tab it gives NAME the line's words up to the
 # one being typed, and offers each line NAME answers, a word, a tab and
 # what it means, in help's order. No word is run as code: each goes to
