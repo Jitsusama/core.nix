@@ -305,6 +305,47 @@ async fn a_start_answered_while_what_is_held_here_cant_be_looked_at_is_refused()
     assert_eq!(said, lines, "once each, naming who asked, where and why");
 }
 
+// The same council: a start this machine runs itself is held here by
+// right, its holder's record in the held folder before it is
+// answered, and only the name of the machine that answered keeps it
+// started. No test stood there: each node of these tests held in a
+// folder that isn't, and its stand-in holder left no record.
+#[tokio::test]
+async fn a_start_begun_here_is_started_though_its_hold_lies_here() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let mut skiff = skiff_asking_tern(dir.path(), &store, &[]).await;
+    skiff.held = dir.path().join("held");
+    fs::create_dir_all(&skiff.held).expect("its held sessions' folder");
+    // A holder that leaves a record under each word it is given that
+    // is shaped as a holder's id, and says it holds.
+    let digit = "[0-9a-f]";
+    let leaves = format!(
+        "#!/bin/sh\nfor word in \"$@\"; do\n  case \"$word\" in\n    {}) : > {}/\"$word\".json ;;\n  \
+         esac\ndone\necho held\n",
+        digit.repeat(8),
+        skiff.held.display()
+    );
+    crate::stand_in::program(&dir.path().join("holder"), &leaves);
+    let asked = Start {
+        work: work(vec![Need::Machine("skiff".to_owned())]),
+        command: vec!["pi".to_owned()],
+        ..start_of_skiff()
+    };
+    let by = (By::Person, None);
+    let started = skiff.counted(by, asked, 0, Whither::Placed, None).await;
+    let Ok(Response::Started(started)) = started else {
+        panic!("skiff's own holder starts it: {started:?}");
+    };
+    assert_eq!(started.machine, "skiff", "it began here");
+    let record = skiff.held.join(format!("{}.json", started.held));
+    assert!(
+        record.exists(),
+        "and its record lies here as {}",
+        started.held
+    );
+}
+
 /// The lines skiff's log holds of the start held as `held`.
 fn said_of(held: &str) -> Vec<String> {
     let held = format!("held as {held}");
