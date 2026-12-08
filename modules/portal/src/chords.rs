@@ -121,7 +121,7 @@ mod tests {
     use crossterm::event::{Event, KeyCode};
 
     use super::*;
-    use crate::modes::{Does, Mode, Modes, Motion, Move, Seek, Span, Step};
+    use crate::modes::{Does, Mode, Modes, Motion, Move, Put, Seek, Span, Step};
     use crate::pressed::{ALT, CONTROL, NONE, SHIFT, key, pressed};
 
     /// Where a key works, as the file says it.
@@ -482,6 +482,9 @@ mod tests {
             "screen-up" => scrolled(Move::Screen { back: true }),
             "first" => scrolled(Move::Top),
             "last" => scrolled(Move::Bottom),
+            "place-top" => scrolled(Move::Put(Put::Top)),
+            "place-middle" => scrolled(Move::Put(Put::Middle)),
+            "place-bottom" => scrolled(Move::Put(Put::Bottom)),
             "command-line" => (vec![], Mode::Command(String::new())),
             "select" => (vec![Does::Select(Span::Letters)], Mode::Normal),
             "select-lines" => (vec![Does::Select(Span::Lines)], Mode::Normal),

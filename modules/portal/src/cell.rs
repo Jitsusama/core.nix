@@ -38,6 +38,7 @@ use crate::outline::{self, Part};
 use crate::pty::Patient;
 use crate::seek::{Found, Place, Seeking};
 use crate::select::{self, Picked};
+use crate::view;
 use crate::watched::Watched;
 use crate::words::{self, Word};
 
@@ -611,7 +612,12 @@ impl Joined {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
         self.moved.store(true, Ordering::Relaxed);
-        self.wanted.store(NOWHERE, Ordering::Relaxed);
+        // A line put elsewhere in the view is the line the cursor was
+        // on, so the column a run of j and k wants is kept, as his
+        // editor keeps it.
+        if !matches!(by, Move::Put(_)) {
+            self.wanted.store(NOWHERE, Ordering::Relaxed);
+        }
         let rows = i32::try_from(screen.screen_lines()).unwrap_or(i32::MAX);
         let paged = |screen: &mut Term<Listener>, lines: i32| {
             screen.vi_mode_cursor = screen.vi_mode_cursor.scroll(screen, lines);
@@ -641,6 +647,7 @@ impl Joined {
                 screen.vi_motion(ViMotion::FirstOccupied);
                 rest(&mut screen);
             }
+            Move::Put(at) => view::put(&mut screen, at),
         }
         select::follow(&mut screen);
         self.left(&screen, owed);
@@ -1166,6 +1173,7 @@ mod tests {
     use test_pace::Timed;
 
     use super::*;
+    use crate::modes::Put;
     use crate::seek::End;
 
     const SIZE: Size = Size {
@@ -1488,7 +1496,7 @@ mod tests {
     }
 
     #[test]
-    fn an_outline_s_rows_are_counted_from_the_first_kept_and_one_gone_to_is_first_shown() {
+    fn an_outline_s_rows_are_counted_from_the_first_kept_and_z_t_puts_one_gone_to_first() {
         // Thirteen rows on a screen of six: seven scrolled off it.
         let script = "for n in 1 2 3 4 5 6 7 8 9 10 11 12; do echo line $n; done; \
                       printf end; sleep 30";
@@ -1499,16 +1507,20 @@ mod tests {
         assert_eq!((parts.len(), whole.says.as_str()), (1, "line 1"));
         assert_eq!((whole.down, whole.rows), (0, 13));
         assert_eq!(stands, 12, "the cell's cursor is on its last row");
+        // A row far over the view is gone to as his editor goes to
+        // one: in the middle, or as near it as the first row kept
+        // lets it be.
         joined.goes_to(2);
         let mut frame = Frame::new(SIZE.columns, SIZE.rows);
         let caret = joined.draw(&mut frame).expect("the window's own cursor");
-        assert_eq!(
-            frame.row_text(0),
-            "line 3",
-            "the row gone to is first shown"
-        );
-        assert_eq!((caret.column, caret.row), (0, 0));
+        assert_eq!(frame.row_text(0), "line 1", "the view went past the row");
+        assert_eq!((caret.column, caret.row), (0, 2));
         assert_eq!(joined.outline().1, 2, "and the cursor is on it");
+        joined.scroll(Move::Put(Put::Top));
+        let caret = joined.draw(&mut frame).expect("the window's own cursor");
+        assert_eq!(frame.row_text(0), "line 3", "z t left the row elsewhere");
+        assert_eq!((caret.column, caret.row), (0, 0));
+        assert_eq!(joined.outline().1, 2, "z t moved the cursor off its line");
     }
 
     #[test]
@@ -2796,6 +2808,11 @@ mod tests {
         assert_eq!(stood(&joined).0, (6, 0), "l went past the line's end");
         joined.go(Motion::Down, 3);
         assert_eq!(stood(&joined).0, (3, 3), "j kept a column the line hasn't");
+        // A line put elsewhere in the view leaves that column wanted.
+        joined.scroll(Move::Put(Put::Middle));
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined).0, (6, 2), "z z forgot the column k wants");
+        joined.go(Motion::Down, 1);
         // A copy by lines leaves it on the first of them.
         joined.select(Span::Lines);
         joined.go(Motion::Up, 2);
