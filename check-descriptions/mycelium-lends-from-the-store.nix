@@ -26,15 +26,28 @@
   says that prefix, by its function read whole from its first line; the lender's
   main file and the file that looks at what a machine is handed each name that function in
   one line, asking it of the name the function that line stands in is given, and read the
-  lends it holds in none and no lend's prefix or name in any, the first refusing the request,
+  lends it holds in none and a lend's prefix or name in one line each, which asks only whether
+  the lend names the machine whole, the first refusing the request,
   and the second handing the machine nothing or saying the file unread, where no one lend is
-  the machine's, by lines read whole from that function's first, each before that refusing, or
+  the machine's, the first refusing it and the second handing nothing too where the one lend
+  names the machine whole and the function is told its name was only said, the look and the
+  answer that are told neither taking the name as one a make booked, each built under test
+  alone by the line read over it, and that refusal falling on no lend by prefix,
+  the one kind core writes, for which neither asks whether a make booked the name, each asking
+  that in one line, every line of theirs that says the word, or says a name proved as the
+  word went before, in letters small or capital, being read, a line of code as one of the lines held here whole, each as many
+  times as counted, and a comment as saying it once in one way of a comment's, each way in
+  as many lines as counted, neither file opening a block comment, the two lines of the main
+  file that hold one's opening read whole, each function that takes it named in as many
+  lines as counted, so that none is called once more with a word of its own, and the
+  lender's files beside them, tests aside, saying neither,
+  by lines read whole from that function's first, each before that refusing, or
   handing nothing to, a machine the lender's cuts cut off, by the function both ask read whole,
   and the first taking the lends it asks from the file the lender was made with, or from what
   it was handed where it has none, by two functions read whole from first line to last and
   from the end of the function above them, the one that asks the cuts standing under them, each
   beginning once in the main file and in no line of the look's file or the function's own,
-  none of those three files gaining a line of conditional compiling, the one place a lender is
+  none of those three files gaining a line of conditional compiling past the nine counted, the one place a lender is
   made of a file holding that file as given, and each line of those three files that says a
   lender's source held by what it says, sixteen in all, so that none sets it but that place and
   the one where a lender is made of what it is handed, in a function that takes no lender, read
@@ -44,26 +57,35 @@
   make a lender that names no source, the function that
   reads a lend's file named, in any spelling, only where it stands, in those lines, and in the
   look's lines and the line that takes it from the main file, and the one
-  that reads its text only where it stands, in a comment read as it stands over the function it tells of, and in that function; the function's own file names it once and says the
+  that reads its text only where it stands, in a comment read as it stands over the function it tells of, and in that function,
+  and the one that reads a file's text under its seal only where it stands and in that
+  function too; the function's own file names it once and says the
   lends' word, in any spelling, in nine lines, five of them reading the lends it holds, each
   in a run or a struct read, and the first says that word in one line, the field that holds
   them, and the second in one, writing what it hands, and takes a part of the file's JSON
   from the name it holds it under in one line, for a budget; the function's own file holds
   one type more that serde reads, a struct that holds nothing, read whole with both its
-  impls, as which the file's text is read only where its JSON was no lend, for where a key
-  said twice stands; the
+  impls, as which a file's text is read in one function, read whole, for where a key
+  said twice stands, which the function that reads a lend's text asks only where its JSON
+  was no lend; the
   lender's folder holds nothing, file, folder or link, but those three, seven counted, and
   its tests' file and folder, which its main file takes only under test, and none of the ten says
   path before an equals sign, as an attribute that takes a file by one does alone or within
   another, or says include; the seven name the
-  function in no line, nor either function that reads a lend's file or its text, nor the one
-  that makes a lender of what it is handed, say a lender's source in three lines read as they
-  stand, two of them comments and one reading it, and say the
+  function in no line, nor the function that reads a lend's file, nor the one
+  that makes a lender of what it is handed, say a lender's source in five lines read as they
+  stand, two of them comments and three reading it, and say the
   lends' word and a lend's prefix or name in none, but one,
-  above its own tests, which run to its last line and are not counted, in the one line that
+  above its own tests, which run to its last line, a test's raw text among them, and are not
+  counted, in the one line that
   reads the lends and the lines that read each one's prefix or name, in a function read
-  whole, to say a file unhealthy; what those seven do otherwise, what the main file and the
-  look do otherwise with the one lend chosen, where their callers have the name they ask by, which
+  whole, to say a file unhealthy; that one alone of the seven names the functions that read
+  a file's text and a lend's, and the one that finds a key said twice, in one function read
+  whole, which reads the lend's file once under its seal for health and for the node's start
+  and chooses no machine's lend; what those seven do otherwise, what the main file and the
+  look do otherwise with the one lend chosen, where their callers have the name they ask by and
+  how they know a make booked it, what a line does with whether one did once it holds that under
+  another name, which
   file its callers make the lender of, who calls the two functions that have a handed lender
   made, a lender made or its source set in words that say neither that field nor that maker,
   how
@@ -72,7 +94,9 @@
   in the tests' folder, and a reading of the file's JSON that neither says that word nor goes
   by that name, not being read; a reading shown to say which
   line is out of place, and what stands there, where one is added, moved or missing, how
-  many it found where a count is off, and the first line that takes a file by a path or
+  many it found where a count is off, the first line that says a word and is neither a
+  comment saying it once in one of its ways nor a line of code held whole, with how that
+  line was read, and the first line that takes a file by a path or
   includes one, in four spellings; and the lender joins a relative upstream
   onto its runtime folder; the budget kinds
   the lend takes, and the one it writes where none is said, are the lowercased variants of
