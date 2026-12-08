@@ -54,8 +54,8 @@ impl<Out: Write> Window<Out> {
 
     /// Takes the node's answer for `wants`: since when each has
     /// waited, where it said, which the list is laid by at once, the
-    /// choice staying on its cell. An answer for cells other than those last asked for
-    /// is old, and waits for the one asked since.
+    /// choice staying on its cell. An answer for cells other than
+    /// those last asked for is old, and waits for the one asked since.
     pub(super) fn waited(&mut self, wants: Wants, since: Option<Waits>) {
         if self.waiting.asked.as_ref() != Some(&wants) {
             return;
