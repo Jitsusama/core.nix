@@ -5796,6 +5796,15 @@ impl<S: Store> End<S> {
         if let Some(line) = self.left_out.left(&self.other) {
             said!("{line}");
         }
+        if let Some((lines, owed)) = self.ahead.forgotten() {
+            said!(
+                "{} forgets {lines} of its own sessions' lines it sent {} ahead of their sayer \
+                 as this link ends, {owed} of them owed again behind a presence said since: \
+                 the link after this says again only those within its reach",
+                self.here,
+                self.other
+            );
+        }
     }
 
     /// Marks the link left as it ends, however it ended, and its machine
@@ -11598,7 +11607,8 @@ impl<S: Store> End<S> {
         // keep's catch-up may send the next.
         self.mark_told_whole();
         self.day.went = false;
-        // And what is owed again behind a presence, as many a keep.
+        // And what is owed again behind a presence, as many a keep,
+        // each for an hour from when it went.
         self.ahead.keep(now() - millis(READ_BACK));
         self.catch_up(writing).await?;
         self.keep_carried()?;
@@ -12112,6 +12122,12 @@ impl<S: Store> End<S> {
     /// A line a node said under its name is no session's, and none
     /// will answer to it. Where no more is remembered the log says
     /// so, once a link.
+    ///
+    /// A reading that came up short names fewer than live, so a
+    /// line of a living sayer it left out is remembered and goes
+    /// twice, which the far end answers unsaid: a reading is short
+    /// as a node comes back from a start, when a line taken for
+    /// sent ahead and not remembered would be the one lost.
     fn went_ahead(&mut self, id: &str, body: &Value, answered: &mut Option<HashSet<String>>) {
         if !self.homed.marks_heard() || said_by_a_node(body) {
             return;
@@ -12119,11 +12135,7 @@ impl<S: Store> End<S> {
         let Some(from) = body.get("from").and_then(Value::as_str) else {
             return;
         };
-        let said = (self.sent.iter()).any(|(session, said)| {
-            said.body.get(stubs::RELAYED_FROM).is_none()
-                && (names(session, &said.body).iter()).any(|its| its.eq_ignore_ascii_case(from))
-        });
-        if said {
+        if self.said_answering(from) {
             return;
         }
         if answered.is_none() {
@@ -12147,6 +12159,16 @@ impl<S: Store> End<S> {
             return;
         }
         self.ahead.went(from, id);
+    }
+
+    /// Whether this link has said, and not said ended since, the
+    /// presence of a session of this machine's own that answers to
+    /// `from`.
+    fn said_answering(&self, from: &str) -> bool {
+        (self.sent.iter()).any(|(session, said)| {
+            said.body.get(stubs::RELAYED_FROM).is_none()
+                && (names(session, &said.body).iter()).any(|its| its.eq_ignore_ascii_case(from))
+        })
     }
 
     /// What the sessions of this machine's own that live answer to,
@@ -12174,8 +12196,17 @@ impl<S: Store> End<S> {
     ///
     /// Only a machine that has said it is a worker says any: one
     /// whose node has yet to answer waits for a keep after it has,
-    /// and one known to be lasting forgets them all, since what it
-    /// kept unmarked meanwhile was not all its own.
+    /// the log saying once that lines wait so, and one known to be
+    /// lasting forgets them all, since what it kept unmarked
+    /// meanwhile was not all its own.
+    ///
+    /// A line owed past a keep's worth goes at a later keep, and
+    /// its sayer may have ended by then: the far end would hold no
+    /// presence for it and let it go again, this time for good. So
+    /// one whose sender no presence this link stands by answers to
+    /// goes not, and is remembered anew for the next that does,
+    /// its hour running on and its place in the keep's worth given
+    /// to another (councils 000143 and 000144).
     async fn say_again(
         &mut self,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
@@ -12185,6 +12216,15 @@ impl<S: Store> End<S> {
             return Ok(());
         }
         if !matches!(self.homed.here, Here::Worker) {
+            if let Some(held) = self.ahead.held_first() {
+                said!(
+                    "{} holds {held} of its own sessions' lines it owes {} again until this \
+                     machine's node says what it declares: one known to be a worker says \
+                     them, and one known to be lasting forgets them",
+                    self.here,
+                    self.other
+                );
+            }
             return Ok(());
         }
         let (mut went, mut linked) = (0_usize, None);
@@ -12193,6 +12233,11 @@ impl<S: Store> End<S> {
                 continue;
             };
             if is_filed(&body) || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+                continue;
+            }
+            let from = body.get("from").and_then(Value::as_str);
+            if let Some(from) = from.filter(|from| !self.said_answering(from)) {
+                self.ahead.put_back(from, &id);
                 continue;
             }
             let body = unmarked(body);

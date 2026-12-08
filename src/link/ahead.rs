@@ -24,13 +24,26 @@
 //!
 //! Nothing is held back by this, so a line whose sayer never comes
 //! goes once, as before. What is remembered is the link's own, in
-//! memory: a link that ends forgets it, and the next sends again only
-//! what is within its reach. It is bounded ([`MOST`], [`LONGEST`]),
-//! the link saying once when it is full, and a line is let go a day
-//! after it was sent, as far back as a room reads its own for the
-//! machine that made it.
+//! memory: a link that ends forgets it, saying how many, and the
+//! next sends again only what is within its reach. It is bounded
+//! ([`MOST`], [`LONGEST`]), the link saying once when it is full.
+//!
+//! A line is let go an hour after it went ahead, as long as one
+//! is held back for a session that might yet use it, awaited or
+//! owed. A far end takes a line said again as it comes: what it
+//! files as old talk it measures from its link's reach, so on a
+//! link that stood for hours a line remembered a day reached a
+//! reader as live, behind a seat that started hours on (council
+//! 000143). The hour runs from when the link sent the line and
+//! not from the time its id says: a room back from a stop of
+//! hours sends what its seats said before it, and each is owed
+//! again as its seat comes back, as on that 8 December (council
+//! 000144). One sent over a day back by its id is let go as
+//! before.
 
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
+
+use tokio::time::Instant;
 
 use crate::store::folders::sent_since;
 
@@ -50,20 +63,27 @@ pub(super) const A_KEEP: usize = 200;
 
 /// The lines a link sent while no session answering to their sender
 /// lived on its machine, by that sender in upper case, as names are
-/// matched, each by its id; and those of them owed again, their
-/// sender's presence said since.
+/// matched, each by its id and with when it went; and those of
+/// them owed again, their sender's presence said since.
 #[derive(Debug)]
 pub(super) struct Ahead {
-    /// Each sender's lines.
-    of: HashMap<String, BTreeSet<String>>,
+    /// Each sender's lines, and when each went.
+    of: HashMap<String, BTreeMap<String, Instant>>,
     /// How many lines those are.
     lines: usize,
-    /// The lines owed again, the oldest of each sender first.
-    owed: VecDeque<String>,
+    /// The lines owed again, the oldest of each sender first, and
+    /// when each went.
+    owed: VecDeque<(String, Instant)>,
+    /// The lines [`Self::next`] last gave, by when each went: one
+    /// of them put back keeps its hour.
+    gave: HashMap<String, Instant>,
     /// How many more may go again before the next keep.
     may: usize,
     /// Whether a line has gone unremembered for want of room.
     full: bool,
+    /// Whether lines owed again have waited on this machine's node
+    /// to say what it is.
+    held: bool,
 }
 
 impl Default for Ahead {
@@ -72,8 +92,10 @@ impl Default for Ahead {
             of: HashMap::new(),
             lines: 0,
             owed: VecDeque::new(),
+            gave: HashMap::new(),
             may: A_KEEP,
             full: false,
+            held: false,
         }
     }
 }
@@ -95,21 +117,57 @@ impl Ahead {
         !std::mem::replace(&mut self.full, true)
     }
 
+    /// Notes that lines owed again wait on this machine's node to
+    /// say what it is, and answers how many where they are the
+    /// first on this link to.
+    pub(super) fn held_first(&mut self) -> Option<usize> {
+        (!self.owed.is_empty() && !std::mem::replace(&mut self.held, true))
+            .then_some(self.owed.len())
+    }
+
+    /// How many lines a link that ends now forgets, and how many of
+    /// them are owed again, where it remembers any.
+    pub(super) fn forgotten(&self) -> Option<(usize, usize)> {
+        let owed = self.owed.len();
+        (self.lines + owed > 0).then_some((self.lines + owed, owed))
+    }
+
     /// Remembers that the line `id`, signed `from`, went ahead of its
-    /// sayer, where there is room and its sender is one to keep.
+    /// sayer just now, where there is room and its sender is one to
+    /// keep. One remembered already keeps when it first went.
     pub(super) fn went(&mut self, from: &str, id: &str) {
+        self.went_at(from, id, Instant::now());
+    }
+
+    /// Remembers anew the line `id`, signed `from`, which
+    /// [`Self::next`] just gave and which went not, its sayer
+    /// having ended before it could: it waits for the next
+    /// presence that answers to its sender, its hour running from
+    /// when it first went, and another may go in its place before
+    /// the next keep.
+    pub(super) fn put_back(&mut self, from: &str, id: &str) {
+        if let Some(at) = self.gave.remove(id) {
+            self.may += 1;
+            self.went_at(from, id, at);
+        }
+    }
+
+    fn went_at(&mut self, from: &str, id: &str, at: Instant) {
         if self.is_full() || from.len() > LONGEST {
             return;
         }
         let ids = self.of.entry(from.to_ascii_uppercase()).or_default();
-        self.lines += usize::from(ids.insert(id.to_owned()));
+        if !ids.contains_key(id) {
+            ids.insert(id.to_owned(), at);
+            self.lines += 1;
+        }
     }
 
     /// Owes again the lines that went ahead of a sender among
     /// `names`, what a session whose presence was just said answers
     /// to: oldest first, as an id sorts, and awaited no more.
     pub(super) fn behind(&mut self, names: &[String]) {
-        let mut again = BTreeSet::new();
+        let mut again = BTreeMap::new();
         for name in names {
             if self.of.is_empty() {
                 break;
@@ -127,7 +185,9 @@ impl Ahead {
     pub(super) fn next(&mut self) -> Vec<String> {
         let many = self.may.min(self.owed.len());
         self.may -= many;
-        self.owed.drain(..many).collect()
+        let given: Vec<(String, Instant)> = self.owed.drain(..many).collect();
+        self.gave = given.iter().cloned().collect();
+        given.into_iter().map(|(id, _)| id).collect()
     }
 
     /// How many lines are still owed again.
@@ -140,23 +200,30 @@ impl Ahead {
     pub(super) fn forget(&mut self) {
         self.of.clear();
         self.owed.clear();
+        self.gave.clear();
         self.lines = 0;
     }
 
-    /// A keep: lets go of each line sent before `since`, in
-    /// milliseconds since the epoch, and lets [`A_KEEP`] more go
-    /// again.
+    /// A keep: lets go of each line that went over an hour ago, as
+    /// long as a line is held back ([`super::HELD_FOR`]), or that
+    /// its id says was sent before `since`, in milliseconds since
+    /// the epoch, and lets [`A_KEEP`] more go again.
     pub(super) fn keep(&mut self, since: i64) {
         self.may = A_KEEP;
-        self.owed.retain(|id| sent_since(id, since));
+        self.gave.clear();
+        let now = Instant::now();
+        let stands = |id: &String, at: &Instant| {
+            now.duration_since(*at) < super::HELD_FOR && sent_since(id, since)
+        };
+        self.owed.retain(|(id, at)| stands(id, at));
         if self.of.is_empty() {
             return;
         }
         self.of.retain(|_, ids| {
-            ids.retain(|id| sent_since(id, since));
+            ids.retain(|id, at| stands(id, at));
             !ids.is_empty()
         });
-        self.lines = self.of.values().map(BTreeSet::len).sum();
+        self.lines = self.of.values().map(BTreeMap::len).sum();
     }
 }
 

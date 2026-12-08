@@ -3893,9 +3893,15 @@ Three seams shape a link:
   most 200 between two keeps, and the worker's log says how many
   went so. It goes as it did the first time, and the worker judges
   it no more. This end judges it afresh, so one let go here at its
-  two minutes is taken then. The worker's link remembers at most
-  4096 such lines, each for a day from when it was sent and until
-  the link ends, and its log says once when it remembers no more.
+  two minutes is taken then. One still owed as its sayer is said
+  ended goes not, and waits for a presence of such a session said
+  anew. The worker's link remembers at most 4096 such lines, each
+  for an hour from when the link sent it, as long as a line is
+  held back, so none reaches this end as live hours on, and none
+  its id says was sent over a day back. Its log says once when it
+  remembers no more, once when lines owed wait for its node to
+  say what its machine declares, and, as the link ends, how many
+  it forgets.
   At most
   64 wait for one link, the oldest let go for the next, and one
   whose body is more than 65536 bytes as this node would write it,
