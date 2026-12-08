@@ -2160,7 +2160,9 @@ The lines are:
    stands as it starts to watch, as `this machine's own addresses
    are watched: it sends from A`. A kernel that can't be asked, as
    on a machine out of files, has said nothing: its last answer
-   stands, and that is no move. At each move that
+   stands, and that is no move. Only the first asking has no
+   answer to keep: one that fails then reads as no address, and
+   the first answer after it as a move. At each move that
    leaves it an address to send from, it asks the machine at the far
    end of each link it keeps for a word, by the `Stood` below and
    only where that may be asked. Where no answer has come ten seconds
@@ -10288,10 +10290,11 @@ way is dialled two seconds after its last dial failed, or the moment
 the move is seen where that is later, and a move seen while that dial
 still hung counts. A move to no address ends no wait. A move
 hurries one way three times in ten minutes and no more, so under an
-address that flaps on, its moves seconds apart, a way that came up
-before is dialled eighteen times in ten minutes where its waits
-alone make ten, and about twenty-four where the moves come some
-three minutes apart and each hurry has its waits in full: the node's
+address that flaps on, its moves three seconds apart, a way that
+came up before is dialled eighteen times in ten minutes where its
+waits alone make ten, twenty-two where the moves come seventeen
+seconds apart, and twenty-four where they come some three minutes
+apart and each hurry has its waits in full: the node's
 error output says when a way has spent its three, once in ten
 minutes, as `the link over W was dialled early 3 times in 600s as
 this machine's own addresses moved, and is dialled early at no move
@@ -10305,8 +10308,9 @@ starts its waits over: so a node started off the network, its waits
 grown past a minute, dials its machines again a minute, three and
 seven after the last move that hurries it as its network comes, and
 a machine that is gone, its waits grown to ten minutes, is dialled
-six times in ten minutes by moves seconds apart and nine by moves
-some three minutes apart, where its waits alone dial it once. The
+six times in ten minutes by moves seconds apart, nine by moves
+some three minutes apart and ten where a move is seen just after a
+dial, where its waits alone dial it once. The
 node's error output says which program's start waited and whether the
 link came back, and when `"PlaceToStart"` answered a machine its
 placement kept as missed. A machine out of reach longer is judged at
