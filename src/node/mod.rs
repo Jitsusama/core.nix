@@ -24540,7 +24540,11 @@ async fn be_present<S: Store>(
 fn read_apart(request: &Request) -> bool {
     matches!(
         request,
-        Request::Machines | Request::Machine | Request::Sessions | Request::Messages { .. }
+        Request::Machines
+            | Request::Machine
+            | Request::Sessions
+            | Request::Shown
+            | Request::Messages { .. }
     )
 }
 

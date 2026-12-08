@@ -483,6 +483,10 @@ pub struct Linked {
     pub kept: Option<Written>,
     /// The machines this end holds as ones the other links itself.
     pub spared: Spared,
+    /// Whether the other end takes a word of who lives on the
+    /// machines this end links itself
+    /// ([`super::membership::Hello::lists`]).
+    pub lists: bool,
 }
 
 /// How long a machine the other end of a link linked itself is held
@@ -756,6 +760,49 @@ pub fn linked(presences: &[Presence], there: &str) -> Vec<String> {
         .filter(|machine| *machine != there)
         .collect();
     names.into_iter().take(MOST).map(str::to_owned).collect()
+}
+
+/// What a room tells the machine that made it, `maker`, of who lives
+/// on the machines it links itself ([`super::shown`]): a stub, as a
+/// worker is told one, with no fence, of each session among
+/// `presences` living in reach by its own machine's word, on a machine
+/// that is neither `maker` nor among `theirs`, those the maker said
+/// its own links reach too. No more than [`MOST_FROM`] of one machine,
+/// the first by their ids, with how many were left over that.
+pub fn beside(
+    presences: &[Presence],
+    maker: &str,
+    theirs: &BTreeSet<String>,
+) -> (BTreeMap<String, Value>, usize) {
+    let told = |presence: &&Presence| {
+        presence.lives
+            && presence.unreachable_since.is_none()
+            && presence.body.get(RELAYED_FROM).is_none()
+            && (presence.elsewhere.as_deref())
+                .is_some_and(|machine| machine != maker && !theirs.contains(machine))
+    };
+    let mut of: BTreeMap<&str, BTreeMap<&str, &Presence>> = BTreeMap::new();
+    for presence in presences.iter().filter(told) {
+        let machine = presence.elsewhere.as_deref().unwrap_or_default();
+        (of.entry(machine).or_default()).insert(&presence.session, presence);
+    }
+    if of.is_empty() {
+        return (BTreeMap::new(), 0);
+    }
+    let held = held_by(presences, super::now(), &mut Before::default());
+    let (mut stubs, mut left) = (BTreeMap::new(), 0);
+    for (machine, sessions) in of {
+        left += sessions.len().saturating_sub(MOST_FROM);
+        for (session, presence) in sessions.into_iter().take(MOST_FROM) {
+            let own = own_of(&addresses(&presence.body), &held);
+            let mut stub = stub_of(presence, machine, &own);
+            if let Some(said) = stub.as_object_mut() {
+                said.remove(FENCE);
+            }
+            stubs.insert(session.to_owned(), stub);
+        }
+    }
+    (stubs, left)
 }
 
 /// The machines a session of which is among `presences` marked out of

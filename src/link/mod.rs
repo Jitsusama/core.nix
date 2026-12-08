@@ -1770,8 +1770,13 @@ async fn run_paced(
             .filter(|_| worker)
             .map(|shown| shown.teller(&other.machine)),
         shown_gone: shown::Gone::default(),
+        shown_refused: HashSet::new(),
+        beside_left: 0,
         left_out: left_out::Gathered::default(),
-        linked: stubs::Linked::default(),
+        linked: stubs::Linked {
+            lists: other.lists,
+            ..stubs::Linked::default()
+        },
         stubs_lapse: None,
         chosen: stubs::Chosen::default(),
         untold: HashSet::new(),
@@ -4843,6 +4848,16 @@ struct End<S: Store> {
     tells_shown: Option<shown::Teller>,
     /// The sessions held as gone, as last read to weigh such a word.
     shown_gone: shown::Gone,
+    /// Each session a word of which, as living on another machine,
+    /// this end let go and said so here: one is said once for as long
+    /// as the link stands or until a word of it is kept, since a room
+    /// says such a word again each time its session's state moves.
+    shown_refused: HashSet<String>,
+    /// How many sessions living on machines this one links itself the
+    /// end that made it was last told none of, as more than a link
+    /// is told of one machine ([`Self::beside_into`]), so the log is
+    /// told as that moves.
+    beside_left: usize,
     /// How many of those the log has yet to say, and why each was
     /// left out ([`left_out`]).
     left_out: left_out::Gathered,
@@ -6693,41 +6708,66 @@ impl<S: Store> End<S> {
     async fn shown_or_dropped(&mut self, session: &str, body: &Value, bare: bool) -> Refused {
         let other = self.other.clone();
         let dropped = |why: &str| Refused::Dropped(format!("{other} told of {session} {why}"));
-        if self.tells_shown.is_none() {
-            return dropped("as relayed from another machine, which a worker can't");
-        }
-        let (reading, gone) = match self.held_and_gone().await {
-            Ok(held) => held,
-            Err(error) => {
-                let why = format!(
-                    "as living on another machine, which can't be weighed while the \
-                     sessions held here go unread: {error}"
-                );
-                return dropped(&why);
-            }
+        let kept = if self.tells_shown.is_some() {
+            self.shown_kept(session, body, bare).await
+        } else {
+            Err("as relayed from another machine, which a worker can't".to_owned())
         };
+        let why = match kept {
+            Ok(()) => {
+                self.shown_refused.remove(session);
+                return Refused::Unsaid;
+            }
+            Err(why) => why,
+        };
+        // What it told of that session before stands no longer: its
+        // newest word is the one let go.
+        if let Some(teller) = &self.tells_shown {
+            teller.forget(session);
+        }
+        // Said once: its room says the word again as its session's
+        // state moves, and each would be a line here. Past as many as
+        // one room's rows are kept, a session new to this end is let
+        // go unsaid.
+        let room = self.shown_refused.len() < shown::OF_ONE_MOST;
+        if room && self.shown_refused.insert(session.to_owned()) {
+            dropped(&why)
+        } else {
+            Refused::Unsaid
+        }
+    }
+
+    /// Keeps `body`, a worker's word of `session` as living on
+    /// another machine, for the node's list alone, or answers why
+    /// not, in words that end a log line ([`shown::told`]). What the
+    /// node holds is read only once the word is one in the right
+    /// shape, of a machine in its book the worker said it links.
+    async fn shown_kept(&mut self, session: &str, body: &Value, bare: bool) -> Result<(), String> {
+        let store = self.store.clone();
         let door = shown::Door {
             here: &self.here,
-            teller: &other,
+            teller: &self.other,
             links: &self.linked.there,
         };
-        let (store, lost) = (&self.store, stubs::out_of_reach(&reading.presences));
-        let told = shown::told(
-            (session, body, bare),
-            door,
-            |machine| store.is_worker(machine) || store.admitted_at(machine).is_some(),
-            |machine| {
-                store.claimed_here().contains(machine)
-                    || (!lost.contains(machine) && link_stands(store, machine))
-            },
-        );
-        let kept = told.and_then(|told| match told.held_as(&reading.presences, &gone) {
-            Some(why) => Err(why),
-            None => (self.tells_shown.as_ref()).map_or(Ok(()), |teller| teller.keep(told)),
-        });
-        match kept {
-            Ok(()) => Refused::Unsaid,
-            Err(why) => dropped(&why),
+        let told = shown::told((session, body, bare), door, |machine| {
+            store.is_worker(machine) || store.admitted_at(machine).is_some()
+        })?;
+        let (reading, gone) = self.held_and_gone().await.map_err(|error| {
+            format!(
+                "as living on another machine, which can't be weighed while the sessions \
+                 held here go unread: {error}"
+            )
+        })?;
+        let lost = stubs::out_of_reach(&reading.presences);
+        let linked = |machine: &str| {
+            store.claimed_here().contains(machine)
+                || (!lost.contains(machine) && link_stands(&store, machine))
+        };
+        let held = (told.linked_as(linked)).or_else(|| told.held_as(&reading.presences, &gone));
+        match (held, &self.tells_shown) {
+            (Some(why), _) => Err(why),
+            (None, Some(teller)) => teller.keep(told),
+            (None, None) => Ok(()),
         }
     }
 
@@ -6849,7 +6889,7 @@ impl<S: Store> End<S> {
                 held,
                 started_by,
             } if body.get(stubs::RELAYED_FROM).is_some() => {
-                let bare = leases.is_none() && held.is_none() && started_by.is_none();
+                let bare = unleased(leases.as_deref()) && held.is_none() && started_by.is_none();
                 Some(self.shown_or_dropped(session, body, bare).await)
             }
             Frame::Presence { session, body, .. } if !speaks_for(body, other) => {
@@ -10192,7 +10232,8 @@ impl<S: Store> End<S> {
         // its time, or that its link dropped with no session left, or
         // that one held here as linked by the other end is held so no
         // longer.
-        let stands = |machine: &str| link_stands(&self.store, machine);
+        let back = self.says_links_back();
+        let stands = |machine: &str| back || link_stands(&self.store, machine);
         if self.linked.leaves_due(stands, ENDS_AFTER)
             || self.stubs_lapse.is_some_and(|lapses| now() >= lapses)
             || self.linked.spared.due(tokio::time::Instant::now())
@@ -11512,7 +11553,10 @@ impl<S: Store> End<S> {
         // ends there, and a machine it links no longer starts its
         // hold, its sessions told once that is spent
         // ([`stubs::Spared`]).
-        if relinked && self.unstubbed.is_some() {
+        // So are the sessions of the machines this one links itself,
+        // told to the end that made this machine: those it says it
+        // links too it hears of itself.
+        if relinked && (self.unstubbed.is_some() || self.tells_maker()) {
             return self.send_presence(writing).await;
         }
         Ok(())
@@ -11769,10 +11813,35 @@ impl<S: Store> End<S> {
         send(writing, &said).await?;
         // Kept only by an end that says which machines it links, to
         // say again as they move ([`Self::relink`]).
-        if let (Frame::Machine(machine), None) = (said, &self.unstubbed) {
+        let says = self.unstubbed.is_none() || self.worker;
+        if let (Frame::Machine(machine), true) = (said, says) {
             self.linked.said = Some(machine);
         }
         Ok(())
+    }
+
+    /// Whether this end says back, with its machine, which of the
+    /// machines the other end said it links this node's own links
+    /// reach too: an end of a node that tells stubs, with a worker
+    /// that said it links some, or was said some back before. A room
+    /// tells the machine that made it who lives on each machine it
+    /// links that this names none of ([`Self::beside_into`]), which
+    /// the node keeps for its list alone ([`shown`]), so it is told
+    /// of no session the node hears of itself. Only those the worker
+    /// named are said, so it learns no machine's name by this.
+    fn says_links_back(&self) -> bool {
+        self.unstubbed.is_some()
+            && self.worker
+            && !(self.linked.there.is_empty() && self.linked.here.is_empty())
+    }
+
+    /// Whether this end tells the other who lives on the machines
+    /// this one links itself ([`Self::beside_into`]): the other made
+    /// this machine ([`Homed`]) and said it takes such a word
+    /// ([`Hello::lists`]), and this end's node is another's worker,
+    /// so it tells no link stubs as a home node does.
+    fn tells_maker(&self) -> bool {
+        self.unstubbed.is_none() && self.homed.made && self.linked.lists
     }
 
     /// Says this end's machine again, as last said, where the machines
@@ -11785,22 +11854,39 @@ impl<S: Store> End<S> {
     /// is said still for as long as an end is held ([`ENDS_AFTER`]),
     /// since a session that ends and returns within it moved them
     /// twice ([`stubs::Linked::saying`]). An end whose node tells
-    /// stubs itself says none, and one that has yet to say its
-    /// machine says them with it.
+    /// stubs itself says none but to a worker, which it says back
+    /// those of the machines the worker said it links that its own
+    /// links reach too ([`Self::says_links_back`]), and one that has
+    /// yet to say its machine says them with it.
     async fn relink(
         &mut self,
         reading: &Reading,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
-        if self.unstubbed.is_some() {
+        let back = self.says_links_back();
+        if self.unstubbed.is_some() && !back {
             return Ok(());
         }
-        let found = stubs::linked(&reading.presences, &self.other);
+        let mut found = stubs::linked(&reading.presences, &self.other);
         // A node that stops ends its links with no drop marked, and
         // marks each session held through them out of reach.
         let lost = stubs::out_of_reach(&reading.presences);
-        let store = &self.store;
-        let stands = |machine: &str| !lost.contains(machine) && link_stands(store, machine);
+        let (store, there) = (&self.store, self.linked.there.clone());
+        if back {
+            found.retain(|machine| there.contains(machine));
+        }
+        // Said back, one stays said as long as the worker says it
+        // links it, through a drop of this node's own link with it
+        // shorter than an end is held: the node holds its sessions
+        // out of reach meanwhile, so a room's word of them would be
+        // let go, each said here, and taken back as the link returns.
+        let stands = |machine: &str| {
+            if back {
+                there.contains(machine)
+            } else {
+                !lost.contains(machine) && link_stands(store, machine)
+            }
+        };
         let links = self.linked.saying(found, stands, ENDS_AFTER);
         if links == self.linked.here {
             return Ok(());
@@ -13279,7 +13365,8 @@ impl<S: Store> End<S> {
         self.told_first
             .retain(|session| living.contains_key(session));
         let unsaid = self.fewer(&mut living);
-        let stubbed = self.stubs_into(&reading, &mut living);
+        let mut stubbed = self.stubs_into(&reading, &mut living);
+        stubbed.extend(self.beside_into(&reading, &mut living));
         let ended: Vec<String> = self
             .sent
             .keys()
@@ -13640,6 +13727,39 @@ impl<S: Store> End<S> {
     /// what either end has yet to say it declares ([`Passing`]).
     fn waits_on_a_word(&self) -> bool {
         self.passing() == Passing::Unsettled
+    }
+
+    /// Puts into `living` a stub of each session living on a machine
+    /// this one links itself, by that machine's own word and in reach,
+    /// where the other end made this machine and hasn't said its own
+    /// links reach that machine too ([`Self::tells_maker`],
+    /// [`stubs::beside`]), and answers which went in. The node that
+    /// made a room keeps them for its list alone ([`shown`]), so it
+    /// need link no room itself to list who lives there. One told
+    /// before and not put in now is ended there as any session told
+    /// is ([`Self::send_presence`]).
+    fn beside_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
+        if !self.tells_maker() {
+            return HashSet::new();
+        }
+        let (stubs, left) = stubs::beside(&reading.presences, &self.other, &self.linked.there);
+        if left != std::mem::replace(&mut self.beside_left, left) && left > 0 {
+            said!(
+                "{} is told of {} sessions living on machines {} links itself, and of \
+                 {left} more it isn't: no more than {} of one machine are told",
+                self.other,
+                stubs.len(),
+                self.here,
+                stubs::MOST_FROM
+            );
+        }
+        let stubbed = stubs.keys().cloned().collect();
+        living.extend(
+            stubs
+                .into_iter()
+                .map(|(session, stub)| (session, (Arc::new(stub), None))),
+        );
+        stubbed
     }
 
     /// Puts into `living` a stub of each session living through another
@@ -14813,6 +14933,12 @@ fn answers_to(presence: &store::Presence, name: &str) -> bool {
     names(&presence.session, &presence.body)
         .iter()
         .any(|its| its.eq_ignore_ascii_case(name))
+}
+
+/// Whether a presence says no lease: an end says a stub with a list of
+/// no leases, and a word that says no list says none either.
+fn unleased(leases: Option<&[Value]>) -> bool {
+    leases.is_none_or(<[Value]>::is_empty)
 }
 
 /// Whether a presence a worker said speaks only for a session of its own
@@ -28376,6 +28502,7 @@ mod tests {
             seats: true,
             brakes: true,
             homes: true,
+            lists: true,
         };
         send(
             &mut Counted::new(&mut far_writing, 0),
