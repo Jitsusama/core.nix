@@ -228,10 +228,6 @@ struct Shared {
     /// Whether the last keep that listed the hour found a folder of
     /// it unlisted, which is said once until one lists.
     faulted: bool,
-    /// How many keeps have found each machine's file of what is
-    /// older shut, since a link last read its record whole or a
-    /// keep read it late.
-    shut: HashMap<String, usize>,
 }
 
 impl Keeps {
@@ -286,15 +282,6 @@ impl Keeps {
         self.shared().older.remove(machine);
     }
 
-    /// Notes that one more keep found `machine`'s file of what is
-    /// older shut, and answers how many have.
-    pub(super) fn shut_again(&self, machine: &str) -> usize {
-        let mut shared = self.shared();
-        let keeps = shared.shut.entry(machine.to_owned()).or_default();
-        *keeps += 1;
-        *keeps
-    }
-
     /// Notes whether a keep's listing of the hour `failed`, and
     /// answers whether that is new: it failed, and the listing
     /// before it didn't.
@@ -306,19 +293,13 @@ impl Keeps {
     /// Notes that `machine`'s record was read whole by a link, which
     /// holds all of it itself from here.
     pub(super) fn read_whole(&self, machine: &str) {
-        let mut shared = self.shared();
-        shared.late.remove(machine);
-        shared.shut.remove(machine);
+        self.shared().late.remove(machine);
     }
 
     /// Notes what became of `machine`'s record that no link read
     /// whole.
     pub(super) fn read_late(&self, machine: &str, late: Late) {
-        let mut shared = self.shared();
-        if matches!(late, Late::Held(_)) {
-            shared.shut.remove(machine);
-        }
-        shared.late.insert(machine.to_owned(), late);
+        self.shared().late.insert(machine.to_owned(), late);
     }
 
     /// What became of `machine`'s record, where a read of it found

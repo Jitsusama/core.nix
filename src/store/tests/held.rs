@@ -463,68 +463,6 @@ fn a_file_of_what_is_older_that_cant_be_opened_stands_with_its_record() {
     );
 }
 
-// Councils 000140 and 000142: a file of what is older that never
-// opens, as one of another owner or mode doesn't, must not stand
-// for good, each keep reading the hour to write none of it. Sixty
-// keeps, an hour of one link's, and it is taken as none, said, and
-// written over, as every such file was before it stood at all.
-#[test]
-fn a_file_of_what_is_older_that_stays_shut_is_given_up_at_its_sixtieth_keep() {
-    if rustix::process::geteuid().is_root() {
-        return;
-    }
-    let (_dir, store, claims, _messages) = kept();
-    let (hours, old) = (held_since(0), sent_at(now() - 180 * MINUTE, 1));
-    let record = json!({"at": now(), "and": [hours]}).to_string();
-    fs::write(claims.join("kestrel.held"), record).expect("the record is written");
-    let older = claims.join("kestrel.heldlong");
-    fs::write(&older, json!([old]).to_string()).expect("what is older is written");
-    let since = BTreeSet::from([held_since(9)]);
-
-    moded(&older, 0o000);
-    let _ = store.held_back("kestrel", 0);
-    let before = crate::lines::said().len();
-    for keep in 1..60 {
-        store
-            .keep_held_back("kestrel", &since, 0)
-            .unwrap_or_else(|error| panic!("keep {keep} is kept: {error}"));
-    }
-    let stood = (
-        said_since(before),
-        fs::metadata(&older).expect("it is there"),
-    );
-    assert!(
-        stood.0.is_empty() && stood.1.permissions().mode().trailing_zeros() >= 9,
-        "it stands, unsaid and untouched, through fifty-nine keeps: {stood:?}"
-    );
-    store
-        .keep_held_back("kestrel", &since, 0)
-        .expect("the sixtieth is kept");
-
-    let said = said_since(before);
-    let wanted = "what was held back from kestrel from before its hour, kept in \
-                  kestrel.heldlong, couldn't be opened by any of 60 keeps, so it is taken as \
-                  none, none of that is judged again, and it is written over: ";
-    assert!(
-        said.len() == 1 && said[0].starts_with(wanted),
-        "the sixtieth says it is given up, once: {said:?}"
-    );
-    let all: BTreeSet<String> = [hours].into_iter().chain(since.clone()).collect();
-    assert_eq!(
-        store.held_back("kestrel", 0),
-        all,
-        "the next link reads the hour's and what the link held, and none of what was older"
-    );
-    store
-        .keep_held_back("kestrel", &since, 0)
-        .expect("a keep after is kept");
-    assert_eq!(
-        said_since(before).len(),
-        1,
-        "and nothing more is said of it"
-    );
-}
-
 // Council 000140, four readers: a keep whose own listing fails
 // names each message it holds, which is the megabytes a minute
 // the hour's record was shaped to end, and no line said a listing

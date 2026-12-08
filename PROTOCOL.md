@@ -1556,9 +1556,17 @@ The lines are:
    can't be opened for a cause that may pass, the record
    answers its hour, says so, and stands as one unlisted does
    below, and while it stands no keep writes over the file
-   until one has read it, or sixty keeps have found it shut: it
-   is then
-   taken as none, which is said, and written over. A record
+   until one has read it, or one finds it shut an hour after
+   the first that did, by the times kept beside it in
+   `MACHINE.heldshut`: it is
+   then
+   taken as none, which is said, and written over. A keep more
+   than an hour after the last is the first again, since none
+   looked between, and a week of keeps that found it shut,
+   however far apart, gives it up too. Times there that read
+   as none, or whose first is later than the keep's own, are
+   taken as none, which is said, and that keep is the first.
+   A record
    whose
    hour's messages can't all be listed answers those it names
    and those that were listed, says so with the folder that

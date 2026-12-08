@@ -18,12 +18,30 @@
 //! it is the file of what is older that can't be opened so, the
 //! record stands as one unlisted does, and while it stands that
 //! file is written over by none until a keep has read it, or
-//! until [`SHUT_FOR`]
-//! keeps have found it shut: a file that never opens, as one of
-//! another owner or mode doesn't, is then taken as none, said, and
-//! written over, so no record stands for good.
+//! until keeps have found it shut for [`SHUT_FOR`]: a file that
+//! never opens, as one of another owner or mode doesn't, is then
+//! taken as none, said, and written over, so no record stands
+//! for good.
+//!
+//! When a keep first found it shut, and when one last did, are
+//! kept in a file beside it ([`HELD_SHUT`]), so the hour is one
+//! by the clock whichever process keeps: a count of keeps was
+//! none, since a link keeps only as what it holds moves and as it
+//! ends, sixty links that redialled spent it in minutes, and a
+//! node started again, or a link that is a process of its own,
+//! began it anew (council 000145). A link whose holds don't move
+//! makes no keep, and a node that isn't running makes none, so a
+//! keep that finds the file shut more than that hour after the
+//! last that did is the first again: none looked between, and
+//! two wants of descriptors a start apart are not one that
+//! lasted (council 000147). Keeps so far apart would stand it
+//! for good, so it is given up too once keeps have found it
+//! shut for [`SHUT_AT_MOST`], with none that read it between:
+//! by then it names nothing a link would judge again (council
+//! 000148).
 
 use std::collections::BTreeSet;
+use std::fs;
 use std::io;
 
 use serde_json::Value;
@@ -31,11 +49,28 @@ use serde_json::Value;
 use super::{Folders, HELD_LONG, fails_for_the_file, read_plain, safe, sent_since, write_whole};
 use crate::store::held_back::{Hour, Late, Record};
 
-/// How many keeps a file of what is older may be found shut by
-/// while its record stands for it: an hour of one link's keeps. A
-/// want of descriptors or a disk too busy passes within that, and
-/// what doesn't is mended only by writing the file again.
-const SHUT_FOR: usize = 60;
+/// How long a file of what is older may be found shut while its
+/// record stands for it, in milliseconds, from the keep that first
+/// found it so: an hour. A want of descriptors or a disk too busy
+/// passes within that, and what doesn't is mended only by writing
+/// the file again. It is also the longest that may pass between
+/// two keeps that find it shut for the hour to run on.
+const SHUT_FOR: i64 = 60 * 60 * 1000;
+
+/// How long a file of what is older may be found shut at most,
+/// in milliseconds, however far apart the keeps that find it so:
+/// the mesh's own week. A link reaches no further back, so by then
+/// every message the file names is one a keep lets go, and giving
+/// it up loses nothing.
+const SHUT_AT_MOST: i64 = 7 * 24 * SHUT_FOR;
+
+/// What ends the name of the file that says when a machine's file
+/// of what is older was found shut: three times in milliseconds
+/// since the epoch, the first keep to find it so since it was last
+/// read, the first of the keeps that came within [`SHUT_FOR`] of
+/// one another since, and the last. It is there only while that
+/// file's record stands for it.
+const HELD_SHUT: &str = ".heldshut";
 
 /// Why a record wasn't read whole.
 enum Unread {
@@ -89,7 +124,7 @@ impl Folders {
     ) -> io::Result<()> {
         let name = safe(machine)?;
         let with_late;
-        let ids = match self.held_late(name, since)? {
+        let ids = match self.held_late(name, since, now)? {
             Standing::Read => ids,
             Standing::Held(late) => {
                 with_late = ids.union(&late).cloned().collect();
@@ -139,37 +174,42 @@ impl Folders {
     /// What a keep finds of `name`'s record: read whole by a link,
     /// read by a keep since no link did, or standing unlisted still.
     /// One that stands for a file of what is older that can't be
-    /// opened stands for [`SHUT_FOR`] keeps and no more.
+    /// opened stands while a keep at `now` finds it standing shut
+    /// ([`Self::stands_shut`]), and no longer.
     /// It is an error where the record's file can't be opened, which
     /// may pass, so the record stands as it is. One that has come to
     /// read as no record holds nothing to keep, which is said.
-    fn held_late(&self, name: &str, since: i64) -> io::Result<Standing> {
+    fn held_late(&self, name: &str, since: i64, now: i64) -> io::Result<Standing> {
         match self.held_keeps.late(name) {
             None => Ok(Standing::Read),
             Some(Late::Held(held)) => Ok(Standing::Held(held)),
             Some(Late::Unread) => match self.held_record(name, since) {
                 Ok(held) => {
+                    self.shut_no_more(name);
                     self.held_keeps.read_late(name, Late::Held(held.clone()));
                     Ok(Standing::Held(held))
                 }
                 Err(Unread::Hour(_, stands, _)) => Ok(Standing::Unlisted(stands)),
                 Err(Unread::Older(hours, stands, why)) => {
-                    if self.held_keeps.shut_again(name) < SHUT_FOR {
+                    if self.stands_shut(name, now)? {
                         return Ok(Standing::Unlisted(stands));
                     }
                     // Shut too long to be passing: the hour's is
                     // read without it, and it is written anew.
                     said!(
                         "what was held back from {name} from before its hour, kept in \
-                         {name}{HELD_LONG}, couldn't be opened by any of {SHUT_FOR} keeps, so \
-                         it is taken as none, none of that is judged again, and it is \
-                         written over: {why}"
+                         {name}{HELD_LONG}, was found shut by each keep for an hour, none \
+                         over an hour after the one before, or by each for a week, so it is \
+                         taken as none, none of that is judged again, and it is written over: \
+                         {why}"
                     );
                     self.held_keeps.unwrote(name);
+                    self.shut_no_more(name);
                     self.held_keeps.read_late(name, Late::Held(hours.clone()));
                     Ok(Standing::Held(hours))
                 }
                 Err(Unread::Record(why)) => {
+                    self.shut_no_more(name);
                     self.held_keeps.read_whole(name);
                     said!(
                         "the record of what was held back from {name}, which stood unread, \
@@ -183,6 +223,74 @@ impl Folders {
                 ))),
             },
         }
+    }
+
+    /// Whether `name`'s file of what is older, found shut by a keep
+    /// at `now`, stands shut still. The file beside it
+    /// ([`HELD_SHUT`]) says when a keep first found it shut, when
+    /// the first of the keeps no further than [`SHUT_FOR`] apart
+    /// did, and when one last did, and each keep that finds it shut
+    /// writes its own time there as the last: so the hour is
+    /// counted through a node's starts and by every process that
+    /// keeps for this machine. It stands no more once the first of
+    /// those close keeps is [`SHUT_FOR`] past, or the first of all
+    /// is [`SHUT_AT_MOST`] past. Where the last is more than
+    /// [`SHUT_FOR`] past, so that none looked between and it may
+    /// have opened since, this keep is the first of those close
+    /// again, and where no file says it is the first of all. Times
+    /// that read as none (no three times in their order, or a
+    /// first later than `now`), and a file of them refused for
+    /// what it is or for want of leave, are taken as none, which
+    /// is said once this keep is written as the first: they are
+    /// never a reason to stand longer than an hour of keeps from
+    /// this one. Where the file can't be read for a cause that may
+    /// pass, it stands and nothing is written or said. It is an
+    /// error where the times can't be written, and the record
+    /// stands as it is.
+    fn stands_shut(&self, name: &str, now: i64) -> io::Result<bool> {
+        let file = format!("{name}{HELD_SHUT}");
+        let kept = match read_plain(&self.claims.join(&file)) {
+            Ok(text) => (serde_json::from_slice::<(i64, i64, i64)>(&text).ok())
+                .filter(|(ever, first, last)| ever <= first && first <= last && *first <= now)
+                .ok_or_else(|| "it says no three times up to now".to_owned()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok((now, now, now)),
+            Err(error)
+                if fails_for_the_file(&error)
+                    || error.kind() == io::ErrorKind::PermissionDenied =>
+            {
+                Err(error.to_string())
+            }
+            Err(_) => return Ok(true),
+        };
+        let (ever, first) = match &kept {
+            Ok((ever, first, last)) => {
+                let close = now.saturating_sub(*last) <= SHUT_FOR;
+                if now.saturating_sub(*ever) >= SHUT_AT_MOST
+                    || close && now.saturating_sub(*first) >= SHUT_FOR
+                {
+                    return Ok(false);
+                }
+                (*ever, if close { *first } else { now })
+            }
+            Err(_) => (now, now),
+        };
+        write_whole(&self.claims, &file, &Value::from(vec![ever, first, now]))?;
+        if let Err(why) = kept {
+            said!(
+                "when {name}{HELD_LONG} was first found shut, kept in {file}, is taken as \
+                 none, so the hour it stands shut begins now: {why}"
+            );
+        }
+        Ok(true)
+    }
+
+    /// Notes that `name`'s file of what is older is found shut no
+    /// more: read, taken as none, or its record written anew. The
+    /// next time it is found shut its hour begins again.
+    fn shut_no_more(&self, name: &str) {
+        // One that was never there is the usual case, and one that
+        // can't be taken away only ends the next standing sooner.
+        let _ = fs::remove_file(self.claims.join(format!("{name}{HELD_SHUT}")));
     }
 
     /// What `name`'s record holds from before its hour, or why it
@@ -274,10 +382,12 @@ impl Folders {
         // opens on it judges again nothing the last one held back.
         match self.held_record(name, since) {
             Ok(ids) => {
+                self.shut_no_more(name);
                 self.held_keeps.read_whole(name);
                 ids
             }
             Err(Unread::Record(why)) => {
+                self.shut_no_more(name);
                 said!(
                     "the record of what was held back from {name} can't be read, so it is \
                      taken as empty and none of it is judged again: {why}"
