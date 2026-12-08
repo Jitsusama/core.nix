@@ -15968,9 +15968,11 @@ Nothing asked so starts, ends or steers anything. Asked after a
 presence, each is refused.
 
 What a need reads is what the room's node holds, and no other machine
-is asked for it. Its cells and hubs are the realm's: a room is told
-each session's title and the subjects it declares, whatever else of
-it is cut. Its ties are those the messages in the room's own store
+is asked for it. Its cells are the realm's, and its hubs those of
+the subjects a room is told: each session's, whatever else of it is
+cut, but those of a session on a quest kept home, which no need
+asked on a room finds by what it works on. Its ties are those the
+messages in the room's own store
 make, and a room is carried only what goes to a peer on it, to a
 group one of its sessions lists or to a group no presence names: so
 the ties of its own cells are whole, a tie between two cells

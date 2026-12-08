@@ -76,10 +76,11 @@ const WORDS: [&str; 2] = [unanswered::KIND, forage::KIND];
 /// listed above, a hub of the subjects those sessions declare, and a
 /// tie says who talked with whom, when, how and in which groups,
 /// never the words, which the latest messages give it whole. Each is
-/// what this node holds: the cells and hubs are the realm's, since a
-/// room is told each session's subjects, and the ties are those the
-/// messages in this machine's store make, so its own cells' ties are
-/// whole and a tie between two cells elsewhere is seldom here.
+/// what this node holds: the cells are the realm's and the hubs those
+/// of the subjects a room is told, which is each session's but one on
+/// a quest kept home, and the ties are those the messages in this
+/// machine's store make, so its own cells' ties are whole and a tie
+/// between two cells elsewhere is seldom here.
 const NEEDS: [&str; 3] = [cell::KIND, tie::KIND, hub::KIND];
 
 /// Whether a read through this socket lists `kind`.
