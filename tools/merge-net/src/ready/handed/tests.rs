@@ -41,9 +41,16 @@ fn asked(folder: &Path) -> Vec<String> {
 /// commit `checked_out` or not, and give how it ended with what was
 /// said.
 fn hand_on(folder: &Path, handed_here: u8, checked_out: bool) -> (u8, Vec<String>) {
+    hand_on_built(folder, (handed_here, None), checked_out)
+}
+
+/// [`hand_on`], as a merge-net `told` how many times the ask was handed
+/// on and the main it was built at.
+fn hand_on_built(folder: &Path, told: (u8, Option<&str>), checked_out: bool) -> (u8, Vec<String>) {
     let said = RefCell::new(Vec::new());
     let hand = Hand {
-        handed: handed_here,
+        handed: told.0,
+        built_at: told.1.map(str::to_owned),
         elsewhere: None,
         unasked: unasked("abc", checked_out, true, "a run"),
         build: &|| Ok(folder.join("bin/merge-net")),
@@ -189,6 +196,7 @@ fn a_checkout_of_another_repository_is_refused_as_before_and_builds_nothing() {
     let said = RefCell::new(Vec::new());
     let hand = Hand {
         handed: 0,
+        built_at: None,
         elsewhere: Some("origin here is another's".to_owned()),
         unasked: None,
         build: &|| panic!("another repository's merge-net was built"),
@@ -293,19 +301,60 @@ fn a_merge_net_handed_the_ask_hands_it_on_again_and_refuses_past_the_most() {
         let _ = fs::remove_dir_all(&folder);
     }
     let folder = mains("again", 0, 0);
-    let (ended, said) = hand_on(&folder, MOST, true);
+    for most in [MOST, MOST + 1, 200] {
+        let (ended, said) = hand_on(&folder, most, true);
+        assert_eq!(
+            (ended, said),
+            (1, vec![REFUSAL.to_owned(), again("0123456789abcdef")]),
+            "one handed an ask that was handed on {most} times didn't refuse as an older \
+             one did, and say to ask again"
+        );
+        assert_eq!(
+            asked(&folder),
+            Vec::<String>::new(),
+            "an ask handed on {most} times was handed on again"
+        );
+    }
+    let _ = fs::remove_dir_all(&folder);
+}
+
+// Council 000069: a merge-net built at the main it finds itself older
+// than built that same program three times more, and then blamed a
+// main that never moved.
+#[test]
+fn a_merge_net_built_at_the_main_it_is_older_than_refuses_at_once() {
+    let folder = mains("same-main", 0, 0);
+    let (ended, said) = hand_on_built(&folder, (1, Some("0123456789abcdef")), true);
     assert_eq!(
         (ended, said),
-        (1, vec![REFUSAL.to_owned(), again("0123456789abcdef")]),
-        "one handed the ask for the last time didn't refuse as an older one did, and say \
-         to ask again"
+        (1, vec![REFUSAL.to_owned(), unmended("0123456789abcdef")]),
+        "one built at the main it is older than didn't refuse and say building again \
+         mends nothing"
     );
     assert_eq!(
         asked(&folder),
         Vec::<String>::new(),
-        "an ask handed on the most times was handed on again"
+        "one built at the main it is older than built it again"
     );
+    // Built at a main that has moved since, it hands the ask on, and
+    // says which main the next one is built at.
+    let script = format!(
+        "echo \"$1 ${{{BUILT_AT}-untold}}\" >> '{}/built-at'\n",
+        folder.display()
+    );
+    fs::write(folder.join("bin/merge-net"), script).expect("the stand-in");
+    let (ended, said) = hand_on_built(&folder, (1, Some("fedcba9876543210")), true);
+    // One never run kept nothing, which reads as told nothing.
+    let told = fs::read_to_string(folder.join("built-at")).unwrap_or_default();
     let _ = fs::remove_dir_all(&folder);
+    assert_eq!(
+        ended, 0,
+        "one built at a main that moved since didn't hand on: {said:?}"
+    );
+    assert_eq!(
+        told, "needs untold\nready 0123456789abcdef\n",
+        "the merge-net handed the ask wasn't told the main it is built at, or needs was"
+    );
 }
 
 #[test]
@@ -332,6 +381,7 @@ fn a_merge_net_that_cant_be_built_or_run_refuses_with_why() {
     let said = RefCell::new(Vec::new());
     let unbuilt = Hand {
         handed: 0,
+        built_at: None,
         elsewhere: None,
         unasked: None,
         build: &|| Err("nix ended with exit status: 1".to_owned()),
