@@ -295,6 +295,17 @@ enum Taken {
     AnAgents { kept: bool },
 }
 
+/// Who asks, the sessions claiming it and the session a start it
+/// asks counts toward ([`Shared::judged_charging`]); and, where no
+/// listing told the node whether a session claims it, why that made
+/// it a strict agent ([`asker::Unlisted`]).
+type Noted = ((By, Vec<String>, Option<String>), Option<asker::Unlisted>);
+
+/// The sessions claiming an asker, nearest first, and why it was
+/// judged a strict agent where no listing told the node whether
+/// one does ([`Noted`]).
+type Above<'judged> = (&'judged [String], Option<&'judged asker::Unlisted>);
+
 /// How a machine that keeps which one made it says a relay its link's
 /// end didn't mark as that one's was judged ([`relay_refused`]), before
 /// its own name.
@@ -7894,6 +7905,17 @@ fn judged_as(by: By, claims: &[String], unclaimed: &str) -> String {
     }
 }
 
+/// What a refusal that names how its asker was judged says after it
+/// where no listing told the node whether a session claims the
+/// asker, `unlisted`, which made it a strict agent: why, and that
+/// asking again mends it ([`asker::Unlisted`]). Nothing where the
+/// asker was judged by what was read of it.
+fn since_unlisted(unlisted: Option<&asker::Unlisted>) -> String {
+    unlisted
+        .filter(|_| false)
+        .map_or_else(String::new, |unlisted| format!(": {unlisted}"))
+}
+
 /// The machine and hold of each of `sessions` that names one, which the
 /// book's starters are held to ([`starts::Starters::but_shared`]).
 fn claims(sessions: &[Session]) -> impl Iterator<Item = (&str, &str)> {
@@ -12268,14 +12290,15 @@ impl<S: Store> Shared<S> {
         if self.processes.is_unattended() {
             return Ok(());
         }
-        let (by, _) = self.judged().await?;
+        let ((by, ..), unlisted) = self.judged_noting().await?;
         if asker::relays(self.client, by) {
             return Ok(());
         }
         Err(format!(
             "{} takes a lend carried to it only from a link's end, and a person works here, \
-             so this asker, judged {by}, hands it nothing",
-            self.machine
+             so this asker, judged {by}, hands it nothing{}",
+            self.machine,
+            since_unlisted(unlisted.as_ref())
         ))
     }
 
@@ -13604,7 +13627,7 @@ impl<S: Store> Shared<S> {
         cell: &str,
         orphaned: Option<&hold::end::Orphaned>,
     ) -> Reply {
-        let (by, _) = self.judged().await?;
+        let ((by, ..), unlisted) = self.judged_noting().await?;
         // Taken from the asker a start is booked relayed from
         // ([`Self::relayed_start`]): on a machine no person works on that
         // is any asker, since its sessions ask on the worker socket and
@@ -13619,8 +13642,9 @@ impl<S: Store> Shared<S> {
             said!("{from:?} asked to end {held:?} for {cell:?}, refused: asked by {by}");
             return Err(format!(
                 "{} takes a starter's end only where no person works, as from a link's end, \
-                 and a person works here, so this asker, judged {by}, isn't taken",
-                self.machine
+                 and a person works here, so this asker, judged {by}, isn't taken{}",
+                self.machine,
+                since_unlisted(unlisted.as_ref())
             ));
         }
         let relayed = self.starts.relayed_from(held, &self.machine);
@@ -17936,13 +17960,12 @@ impl<S: Store> Shared<S> {
     /// was taken so ([`Self::relayed_as_an_agents`]): its asker judged
     /// `by` under `claims`, ruled out by this machine's record of
     /// which one made it where `kept`.
-    fn taken_as_an_agents(&self, by: By, claims: &[String], kept: bool) -> (String, String) {
+    fn taken_as_an_agents(&self, by: By, above: Above<'_>, kept: bool) -> (String, String) {
         let unattended = self.processes.is_unattended();
         let judged = if kept && !unattended {
             format!("{NOT_ITS_MAKERS}{}", self.machine)
         } else {
-            let unclaimed = asker::unclaimed_because(self.client, &self.processes);
-            judged_as(by, claims, unclaimed)
+            self.judged_because(by, above).0
         };
         let why = if kept {
             "this machine keeps which one made it, and nothing it believes says that \
@@ -17956,6 +17979,21 @@ impl<S: Store> Shared<S> {
             format!("this asker is judged {by}, so it relays nothing as the person's")
         };
         (judged, why)
+    }
+
+    /// Why this connection's asker, a link's end, was judged `by`
+    /// under the claims of `above`, as [`judged_as`] says it, and
+    /// whether the node couldn't read it: by what no listing told
+    /// the node where that made it strict, said with what mends it
+    /// ([`asker::Unlisted`]), and otherwise by what
+    /// [`asker::unclaimed_because`] reads of it now.
+    fn judged_because(&self, by: By, (claims, unlisted): Above<'_>) -> (String, bool) {
+        if let (true, Some(unlisted)) = (claims.is_empty(), unlisted.filter(|_| false)) {
+            return (judged_as(by, claims, &unlisted.to_string()), true);
+        }
+        let unclaimed = asker::unclaimed_because(self.client, &self.processes);
+        let unread = [asker::UNNAMED, asker::UNTOLD].contains(&unclaimed);
+        (judged_as(by, claims, unclaimed), unread)
     }
 
     /// Starts what `from` relayed here as an agent's start, its asker
@@ -17975,13 +18013,14 @@ impl<S: Store> Shared<S> {
     async fn relayed_as_an_agents(
         &self,
         (from, proven, kept): (&str, bool, bool),
-        (by, claims, charged): (By, &[String], Option<String>),
+        (by, above, charged): (By, Above<'_>, Option<String>),
         asked: Start,
     ) -> Reply {
+        let (claims, _) = above;
         let unattended = self.processes.is_unattended();
         let a_room = unattended || kept;
         if asked.carries && !a_room {
-            return Err(self.takes_no_carry(from, by, claims));
+            return Err(self.takes_no_carry(from, by, above));
         }
         // A session that ran here, resumed or carried back, comes back no
         // looser than it ran, as a start asked here does, so a room taking
@@ -17989,7 +18028,7 @@ impl<S: Store> Shared<S> {
         let asked = self.reopened_no_looser_than_it_ran(self.brought_back_declaring(asked));
         let (asked, a_carrys_arrival) = self.arrived_no_looser_than_it_ran(from, asked);
         let persons_carry = asked.carries;
-        let (judged, why) = self.taken_as_an_agents(by, claims, kept);
+        let (judged, why) = self.taken_as_an_agents(by, above, kept);
         // Quoted, since an agent may have put anything in `from`.
         said!("a start relayed from {from:?} is taken as an agent's: {why}");
         // A fence declared on another machine was weighed there, by the
@@ -18101,13 +18140,12 @@ impl<S: Store> Shared<S> {
     /// judged `by` under `claims`, an agent's: said for the person, who
     /// reads the carry's failure on the machine it left, and in the
     /// log here.
-    fn takes_no_carry(&self, from: &str, by: By, claims: &[String]) -> String {
-        let unclaimed = asker::unclaimed_because(self.client, &self.processes);
-        let why = judged_as(by, claims, unclaimed);
+    fn takes_no_carry(&self, from: &str, by: By, above: Above<'_>) -> String {
+        let (claims, _) = above;
+        let (why, unread) = self.judged_because(by, above);
         said!("a carry relayed from {from:?} is refused: {why}");
         // Where the node couldn't read the link's end, running it
         // elsewhere changes nothing; reading it does.
-        let unread = [asker::UNNAMED, asker::UNTOLD].contains(&unclaimed);
         let when = if claims.is_empty() && unread {
             "its node can read the process at this machine's end of the link"
         } else {
@@ -18375,7 +18413,7 @@ impl<S: Store> Shared<S> {
         // led: one under no such name is judged below before it leads.
         if let Some(said) = asked.once.as_deref() {
             // Under the name its start leads by ([`Self::relayed_start`]).
-            let (_, (by, ..)) = self.judged_relaying((from, proven, made), &asked).await?;
+            let (_, ((by, ..), _)) = self.judged_relaying((from, proven, made), &asked).await?;
             let name = once::Name::of(by, None, said)?;
             let now = jiff::Timestamp::now().as_millisecond();
             match self.onces.joins(&name, now) {
@@ -18841,15 +18879,15 @@ impl<S: Store> Shared<S> {
         &self,
         (from, proven, made): (&str, bool, bool),
         asked: &Start,
-    ) -> Result<(Taken, (By, Vec<String>, Option<String>)), String> {
-        let (by, claims, charged) = self.judged_charging().await?;
+    ) -> Result<(Taken, Noted), String> {
+        let ((by, claims, charged), unlisted) = self.judged_noting().await?;
         if !self.keeps_a_maker() {
             let taken = if self.relays_as_the_persons(by, proven) {
                 Taken::ThePersons
             } else {
                 Taken::AnAgents { kept: false }
             };
-            return Ok((taken, (by, claims, charged)));
+            return Ok((taken, ((by, claims, charged), unlisted)));
         }
         let looked_at = asked.carries && self.processes.is_unattended();
         let made = (proven && made, from);
@@ -18864,7 +18902,7 @@ impl<S: Store> Shared<S> {
             // weighed by the maker's word, so it is said as before.
             (Taken::AnAgents { kept: !looked_at }, by)
         };
-        Ok((taken, (by, claims, charged)))
+        Ok((taken, ((by, claims, charged), unlisted)))
     }
 
     /// Starts what `from` relayed here, once any reopening in it is
@@ -18877,11 +18915,12 @@ impl<S: Store> Shared<S> {
     /// start begins here, and booked as relayed from `from`.
     async fn relayed_start(&self, (from, proven, made): (&str, bool, bool), asked: Start) -> Reply {
         let judged = self.judged_relaying((from, proven, made), &asked).await?;
-        let (taken, (by, claims, charged)) = judged;
+        let (taken, ((by, claims, charged), unlisted)) = judged;
         match taken {
             Taken::AnAgents { kept } => {
+                let above = (claims.as_slice(), unlisted.as_ref());
                 return self
-                    .relayed_as_an_agents((from, proven, kept), (by, &claims, charged), asked)
+                    .relayed_as_an_agents((from, proven, kept), (by, above, charged), asked)
                     .await;
             }
             // Quoted, since its asker names it. Said so a hand reads how
@@ -22213,18 +22252,27 @@ impl<S: Store> Shared<S> {
     /// tells them, and the session a start it asks counts toward, as
     /// [`asker::charged`] tells it, all from one reading.
     async fn judged_charging(&self) -> Result<(By, Vec<String>, Option<String>), String> {
+        self.judged_noting().await.map(|(judged, _)| judged)
+    }
+
+    /// What [`Self::judged_charging`] tells, and, where no listing
+    /// told the node whether a session claims the asker and that
+    /// made it a strict agent, why ([`asker::Unlisted`]): for what
+    /// refuses the asker to say, with what mends it.
+    async fn judged_noting(&self) -> Result<Noted, String> {
         if let Some(vouched) = &self.vouched {
-            return Ok((vouched.by, Vec::new(), vouched.charged.clone()));
+            let judged = (vouched.by, Vec::new(), vouched.charged.clone());
+            return Ok((judged, None));
         }
         let (claims, fences) = self.claims_saying_fences();
         let (client, processes) = (self.client, self.processes.clone());
         let holders = Arc::clone(&self.holders);
         tokio::task::spawn_blocking(move || {
             let says = |session: &str| fences.get(session).copied().flatten();
-            let (by, above) =
+            let (by, above, unlisted) =
                 asker::judged_claimed(client, &processes, &claims, says, &holders.all());
             let charged = asker::charged(client, &processes, &claims);
-            (by, above, charged)
+            ((by, above, charged), unlisted)
         })
         .await
         .map_err(|error| format!("who asks couldn't be told: {error}"))
@@ -22369,7 +22417,14 @@ impl<S: Store> Shared<S> {
         asked: &mut Start,
         marked: Option<bool>,
     ) -> Result<(By, By, Option<String>), String> {
-        let (by, claims, charged) = self.judged_charging().await?;
+        let ((by, claims, charged), unlisted) = self.judged_noting().await?;
+        if let Some(unlisted) = &unlisted {
+            said!(
+                "the asker of a start, process {:?}, is judged {by} and claimed by no \
+                 session: {unlisted}",
+                self.client
+            );
+        }
         if by != By::Person && self.arrives_home_on_a_links_word(asked, &claims, marked) {
             let arrives = crate::carry::unordered_arrival(&asked.command);
             let (session, quest) = arrives.map_or(("", ""), |one| (one.session, one.quest));
@@ -58972,6 +59027,50 @@ exec sleep 30 >/dev/null 2>&1
                 {"id": "h-strict", "holder": 54, "started": null, "fence": "strict"},
             ]),
             "each by its id, with no start"
+        );
+    }
+
+    // HBZALA b4291945: an asker made strict by a listing that failed
+    // is refused in words that say so, and that asking again mends it.
+    #[tokio::test]
+    async fn a_macs_refusal_says_its_listing_failed_where_that_made_its_asker_strict() {
+        use crate::declared::Kind;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, _) = a_room_opening_nothing(dir.path());
+        link.processes = Arc::new(Processes::Listed(dir.path().join("no-tools")));
+        link.client = Some(58);
+        let ((by, claims, _), unlisted) = link.judged_noting().await.expect("it is judged");
+        assert_eq!(by, By::Agent(Kind::Strict));
+        assert_eq!(claims, Vec::<String>::new(), "no session's claim was read");
+        assert_eq!(unlisted, Some(asker::Unlisted::Untold));
+        let above = (claims.as_slice(), unlisted.as_ref());
+        let (judged, unread) = link.judged_because(by, above);
+        let strict = "its link's end is judged a strictly fenced agent, as this machine's";
+        assert!(
+            judged.starts_with(strict)
+                && judged.contains("`ps` listed nothing")
+                && judged.contains("asking again"),
+            "why, and what mends it: {judged}"
+        );
+        assert!(unread, "which is the node's reading, not the asker's place");
+        let refused = link.takes_no_carry("skiff", by, above);
+        assert!(
+            refused.contains("asking again")
+                && refused.contains("once its node can read the process at this machine's end"),
+            "a carry's refusal says it too: {refused}"
+        );
+        let hands = link
+            .carries_hands()
+            .await
+            .expect_err("an agent hands nothing");
+        assert!(
+            hands.contains("a strictly fenced agent, hands it nothing: this machine's `ps`"),
+            "and so does a lend's: {hands}"
+        );
+        assert_eq!(
+            since_unlisted(None),
+            "",
+            "one judged by what was read adds nothing"
         );
     }
 
