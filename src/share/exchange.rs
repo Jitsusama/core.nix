@@ -37987,6 +37987,51 @@ mod tests {
         assert_eq!(lets(name), Some(true), "and the name it was let under is");
     }
 
+    thread_local! {
+        /// The machine each judging [`noting_judge`] made was said
+        /// to be for the link with, and whether it was asked afresh.
+        static JUDGINGS: std::cell::RefCell<Vec<(String, bool)>> =
+            const { std::cell::RefCell::new(Vec::new()) };
+    }
+
+    /// A judge by which nothing reaches, that notes each judging it
+    /// is asked for: the link's machine, and whether afresh.
+    fn noting_judge(_: &Places, asked: &[&(String, String)]) -> Vec<bool> {
+        JUDGINGS.with_borrow_mut(|judgings| judgings.push((String::new(), false)));
+        vec![false; asked.len()]
+    }
+
+    // KP0L6A eb2e9250 and 87b7a8c1, 8 December 2026: what a judging
+    // reads is shared by the links that judge in one round, so a link
+    // says whether its judging may share. One a quest first said
+    // brings may not, and is judged afresh as it was; the one every
+    // tenth look brings may, and says which link judges.
+    #[test]
+    fn a_quest_first_said_is_judged_afresh_and_a_tenth_look_in_its_round() {
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        let others = "QEST-20261116-OSPREY";
+        skiff
+            .places
+            .give("osprey", others)
+            .expect("given to osprey");
+        let mut exchange = skiff.exchange(&tern).judged_by(noting_judge);
+        exchange.made = Made::ByThisEnd;
+        exchange.worker = true;
+        JUDGINGS.with_borrow_mut(Vec::clear);
+        for _ in 0..=GIVEN_LOOKED_EVERY {
+            let mut shares = BTreeMap::from([(QUEST.to_owned(), Told::default())]);
+            exchange.name_given(&mut shares);
+            exchange.told = shares;
+        }
+        let tern = |afresh: bool| ("tern".to_owned(), afresh);
+        assert_eq!(
+            JUDGINGS.with_borrow(Vec::clone),
+            [tern(true), tern(false)],
+            "the look that first says the quest judges afresh, the tenth after it in its \
+             round, and each says the machine its link is with, which a round is shared by"
+        );
+    }
+
     // Found as `asks_back_kept_at_once_are_each_kept` failed once in
     // a build, 8 December 2026: an ask reads its clock before it
     // waits its turn at the file, so one kept after another can be

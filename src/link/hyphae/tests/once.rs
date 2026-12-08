@@ -18,6 +18,139 @@ fn look(places: &Places, asked: &[(&str, &str)]) -> Vec<bool> {
     reaches_by_marks(places, &asked.iter().collect::<Vec<_>>())
 }
 
+/// As [`look`], by the link with the machine `by`, which judges in
+/// the round its node's links share.
+fn round_look(places: &Places, by: &str, asked: &[(&str, &str)]) -> Vec<bool> {
+    let _ = by;
+    look(places, asked)
+}
+
+/// Has the round the links of `places`' node share be past its end.
+fn round_spent(places: &Places) {
+    let _ = places;
+}
+
+/// How long a round lasts at the most.
+fn round_lasts() -> Duration {
+    Duration::from_secs(2)
+}
+
+/// As [`look`], by the link with the machine `by`, for a judging
+/// that was asked at `wanted` and has waited its turn since.
+fn waited_look(
+    places: &Places,
+    by: &str,
+    wanted: std::time::Instant,
+    asked: &[(&str, &str)],
+) -> Vec<bool> {
+    let _ = (by, wanted);
+    look(places, asked)
+}
+
+// KP0L6A eb2e9250, 8 December 2026: a node with 73 links judged for
+// each, at every tenth of its looks, with nothing read kept from
+// the link before it: every machine's marks, and the ledger and
+// README of nearly every quest given, were read 73 times in ten
+// seconds, an eighth of what the node's cores did. What one link's
+// judging reads is shared by each other link that judges in the
+// same round, and by none past it: the round ends as a link that
+// judged in it judges again, and with its time.
+#[test]
+fn links_that_judge_in_one_round_read_each_quest_and_mark_once_for_them_all() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let twice = |made: &[String]| {
+        let mut once = made.to_vec();
+        once.sort();
+        once.dedup();
+        made.len() - once.len()
+    };
+    counted::reads();
+    counted::marks();
+    let began = std::time::Instant::now();
+    let first = round_look(&places, "tern", &[("osprey", DEEPER), ("tern", DEEPER)]);
+    let second = round_look(
+        &places,
+        "wren",
+        &[("tern", UNDER), ("wren", DEEPER), ("osprey", UNDER)],
+    );
+    assert_eq!(
+        (first, second),
+        (vec![false, true], vec![true, false, false]),
+        "each link's are judged as they would be alone"
+    );
+    let (reads, marks) = (counted::reads(), counted::marks());
+    assert!(
+        !reads.is_empty() && !marks.is_empty(),
+        "the walks note what they read: {reads:?} {marks:?}"
+    );
+    let asked = [("tern", DEEPER)];
+    round_look(&places, "gull", &asked);
+    let third = counted::reads();
+    // A round ends with its time on this machine's clock: where
+    // the three looks took longer than one lasts, as a machine
+    // that stalls can make them, one ended among them and this
+    // run can't tell what they shared.
+    if began.elapsed() < round_lasts() {
+        assert_eq!(
+            (twice(&reads), twice(&marks)),
+            (0, 0),
+            "two links that judge in one round read nothing twice: {reads:?} {marks:?}"
+        );
+        assert!(
+            third.is_empty(),
+            "nor does a third, for a quest the round read: {third:?}"
+        );
+    }
+    round_look(&places, "tern", &asked);
+    assert!(
+        !counted::reads().is_empty(),
+        "a link that judged in the round begins the next, and reads anew"
+    );
+    round_spent(&places);
+    round_look(&places, "gull", &asked);
+    assert!(
+        !counted::reads().is_empty(),
+        "a link that judges past a round's time reads anew"
+    );
+    look(&places, &asked);
+    assert!(
+        !counted::reads().is_empty(),
+        "and so does one that judges afresh, within a round or not"
+    );
+}
+
+// A node's links judge one at a time, so at its start, or as one
+// quest is given to many rooms, each link's first judging, asked
+// afresh, would wait for every one before it to read everything
+// again: council 000122 reckoned ten seconds and more of links
+// that hear nothing where it was one. A judging that was asked
+// before a round began judges in it, afresh or not and however
+// long it waited: all that round read, it read after that judging
+// was asked, so none of it is older than its own read would be.
+#[test]
+fn a_judging_that_waited_since_before_a_round_began_judges_in_it_though_afresh() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let asked = [("osprey", DEEPER), ("tern", DEEPER)];
+    counted::reads();
+    let wanted = std::time::Instant::now();
+    let first = look(&places, &asked);
+    assert!(!counted::reads().is_empty(), "the first reads");
+    let second = waited_look(&places, "wren", wanted, &asked);
+    assert_eq!(first, second, "each is judged as the other");
+    let again = counted::reads();
+    assert!(
+        again.is_empty(),
+        "one asked afresh before the round began read again: {again:?}"
+    );
+    waited_look(&places, "gull", std::time::Instant::now(), &asked);
+    assert!(
+        !counted::reads().is_empty(),
+        "one asked afresh after the round began judges by nothing it read"
+    );
+}
+
 #[test]
 fn a_look_over_many_machines_reads_each_quest_once() {
     let dir = tempfile::tempdir().expect("a temporary folder");
