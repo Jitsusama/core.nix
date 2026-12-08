@@ -13,7 +13,9 @@
 // a going there of Joel's is said as the real one says it (visit), by
 // Go To and by each steer as there;
 // and each Put It Off asked is kept as its session's address and the
-// ask it names, which the case sets by address (knowns).
+// ask it names, which the case sets by address (knowns); the sessions
+// whose put-off ask he hasn't been to since are the case's
+// (wantsUnvisited), and each told been to is kept with until when (seen).
 pragma Singleton
 import Quickshell
 import QtQuick
@@ -41,6 +43,11 @@ Singleton {
     // putOff says them; the case sets it.
     property var putOff: ({})
     property var knowns: ({})
+    property var wantsUnvisited: []
+    property var seen: []
+    function wantSeen(address, at) {
+        seen = seen.concat([[address, at]]);
+    }
 
     signal visited(string address)
     function visit(address) {

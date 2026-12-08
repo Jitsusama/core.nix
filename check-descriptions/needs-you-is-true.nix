@@ -5,6 +5,10 @@
   waits for, keeps gone what he or the to do daemon found done, says when nothing watches one,
   keeps nothing of a quest gone from the index and drops nothing by its age, and counts a
   session's want as his only while its quest has something ready or the question is his;
-  and an ask he put off stays put off while its session stands on the same one, is let go
-  once it asks something else, and is read back from its file as it was written
+  and an ask he put off stays put off while its session stands on it or raises one of its
+  kind anew within twelve hours of his putting it off, one of no kind held to its name, is
+  let go once it asks something of another kind or one raised later, is from his being at its
+  session the one standing then alone, an ask begun after he left being none he saw, one
+  kept as a name alone is held to that name, each is read back from its file as written,
+  and an entry saying less than a whole one is read the way that hides least
 ''

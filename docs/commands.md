@@ -474,6 +474,14 @@ the declaration its help is, so the two can't differ.
 - **A word cut short before the cursor is read** as it will be when the
   line is entered, since a person typed it, wherever the script runs:
   `omni so <Tab>` offers what `omni solum <Tab>` does.
+- **A line that is another command's is that command's to answer.**
+  Past an action omni's words are the command's it runs, so Tab there
+  is asked of that command where omni's table says it completes
+  (`completes`), by the same asking, about the words a run would give
+  it: `omni mycelium session go <Tab>` offers what `portal <Tab>` does.
+  Where the table doesn't say so, or the command isn't on the machine,
+  Tab offers no word of the command's there: only omni's shared
+  options, once a dash is typed.
 - **The leaf prints a script and no record.** Asked for a machine's form,
   as `omni completion zsh --json`, it's refused with 64, as a group typed
   bare is, so a program that reads a record never takes a script for one.
@@ -1103,7 +1111,7 @@ only an action, `status`, or a noun that is a tool's whole command acts.
   few things a command acts on, not every word a part's contexts hold,
   and two parts never hold one noun: the table is refused when it's
   built, as it is for a part or noun taking `status`, `help` or
-  `completion`.
+  `completion`, and for a program it says completes that no route runs.
 - **A renamed noun or action answers by its old word**, unlisted, which
   the table keeps as `was`: `omni cell list` is `omni mycelium session
   list`, and `omni vita call` is `omni vita call-load`. A part answers

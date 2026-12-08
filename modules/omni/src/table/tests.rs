@@ -248,3 +248,24 @@ fn a_route_that_runs_no_command_is_refused() {
         Some("disk show runs no command".to_owned())
     );
 }
+
+#[test]
+fn a_program_said_to_complete_is_one_a_route_runs() {
+    let completing =
+        |programs: &str| table(DISK).replacen('{', &format!(r#"{{ "completes": {programs},"#), 1);
+    let read = Table::read(&completing(r#"["health", "disk-guard"]"#));
+    let read = read.unwrap_or_else(|why| panic!("two programs its routes run were refused: {why}"));
+    assert_eq!(read.completes, ["health", "disk-guard"]);
+    assert_eq!(
+        Table::read(&completing(r#"["disk-guard", "portal"]"#)).err(),
+        Some("portal completes, and no route runs it".to_owned())
+    );
+    assert_eq!(
+        Table::read(&completing(r#"["disk-guard", ""]"#)).err(),
+        Some("the table's completes holds an empty word or none".to_owned())
+    );
+    // Core's own names the portal, which going to a session runs.
+    let core = Table::read(include_str!("../../routes.json"));
+    let core = core.unwrap_or_else(|why| panic!("core's routes.json was refused: {why}"));
+    assert_eq!(core.completes, ["portal"]);
+}
