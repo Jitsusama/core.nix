@@ -68,18 +68,18 @@ fn a_sync_asked_of_a_record_that_isnt_there_answers_so_and_syncs_its_folder() {
 /// whose mycelium refuses whatever it is asked. It keeps each thing
 /// asked of it with how many syncs had been asked by then. Where it
 /// `spoils` a path, it makes a folder there as agents' work is
-/// listed, so a record written beside its place there can't be.
+/// listed, so a record written beside its place there can't be. Its
+/// work is shown as running: a stop shows it only as it lists it,
+/// ahead of its freeze.
 #[derive(Default)]
 struct Machine {
     asked: Vec<(&'static str, usize)>,
-    frozen: bool,
     spoils: Option<PathBuf>,
 }
 
 impl Runs for Machine {
     fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
         let words: Vec<&str> = args.iter().map(String::as_str).collect();
-        let freezer = if self.frozen { "frozen" } else { "running" };
         let (what, answer) = match words.as_slice() {
             _ if program == Path::new("mycelium") => ("mycelium", Err("refused here".to_owned())),
             ["--user", "list-units", "--type=timer", ..] => (
@@ -97,16 +97,12 @@ impl Runs for Machine {
             ),
             ["--user", "show", ..] => (
                 "work shown",
-                Ok(format!(
-                    "Id=work.service\nSlice=jobs.slice\nFreezerState={freezer}\n\
-                     ActiveState=active\nLoadState=loaded\n"
-                )),
+                Ok("Id=work.service\nSlice=jobs.slice\nFreezerState=running\n\
+                    ActiveState=active\nLoadState=loaded\n"
+                    .to_owned()),
             ),
             ["--user", "stop", ..] => ("timers stopped", Ok(String::new())),
-            ["--user", "freeze", ..] => {
-                self.frozen = true;
-                ("work frozen", Ok(String::new()))
-            }
+            ["--user", "freeze", ..] => ("work frozen", Ok(String::new())),
             _ => ("something else", Ok(String::new())),
         };
         self.asked.push((what, SYNCED.with_borrow(Vec::len)));
@@ -433,6 +429,42 @@ fn a_stop_on_everything_that_cant_write_what_it_pauses_syncs_what_it_did_place()
         stop.ended,
         stop.synced,
         stop.asked
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_on_everything_that_cant_write_what_it_listed_warns_of_each_sync_refused() {
+    let state = scratch("stop-all-unwritten-refused");
+    let machine = Machine {
+        spoils: Some(state.join("paused/stop-all-1.new")),
+        ..Machine::default()
+    };
+    let stop = stopped_on(machine, &state, Some(Refused::Both));
+    let couldnt =
+        |what: &str, why: &str| format!("couldn't sync {what}, so it may not last: {why}");
+    let (record, its_folder) = ("a record that won't sync", "a folder that won't sync");
+    assert_eq!(
+        (
+            stop.ended
+                .map_err(|why| why.contains("each look freezes agents' work")),
+            stop.warned,
+            stop.told
+        ),
+        (
+            Err(true),
+            vec![
+                couldnt("the stop's record", record),
+                couldnt("the folder of the stop's record", its_folder),
+                couldnt("what it pauses", record),
+                couldnt("the folder of what it pauses", its_folder),
+            ],
+            None
+        ),
+        "a stop that can't write down what it listed, with its own record and what it \
+         first wrote of its pause in place, says on the error output each sync of \
+         the two that failed, the answer being why the stop failed and that a look \
+         goes by what stands"
     );
     let _ = fs::remove_dir_all(&state);
 }

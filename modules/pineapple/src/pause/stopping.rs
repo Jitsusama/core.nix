@@ -41,9 +41,10 @@ use crate::record;
 /// ahead of anything asked of mycelium, whose holds outlast a power
 /// loss; a sync that fails is a step this machine couldn't take,
 /// said in the answer with the rest and not to `here`, and the stop
-/// holds all the same. A stop cut off before then, as by whoever said it once `here` has
-/// answered, leaves both to be written back whenever the kernel does
-/// that itself.
+/// holds all the same. A stop cut off before then, as by whoever
+/// said it once `here` has answered, leaves both to be written back
+/// whenever the kernel does that itself; and one cut off after,
+/// before it answers, leaves a sync that failed said nowhere.
 ///
 /// # Errors
 ///

@@ -312,10 +312,10 @@ fn it_stops_all_and_resuming_undoes_it_out_of_pis_reach() {
     );
 }
 
-/// What a stop notes as it goes on to ask mycelium, after whether
-/// agents here are held.
-const WAITS: &str =
-    "; wait while mycelium is asked to refuse agents' starts and stop the other machines";
+/// What a stop notes as it goes on to sync its records and ask
+/// mycelium, after whether agents here are held.
+const WAITS: &str = "; wait while the stop is synced to disk and mycelium is asked to refuse \
+                     agents' starts and stop the other machines";
 
 /// What a stop's note says of agents here, held or not.
 const FROZEN: &str = "stopped and frozen";
@@ -415,7 +415,7 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
                 first.starts_with("agents' timers and work on ")
                     && first.ends_with(&format!(" are {FROZEN}{WAITS}\n")),
                 "{name}: the note says agents' timers and work here are held, and to \
-                 wait while mycelium is asked: {first:?}"
+                 wait while the stop is synced and mycelium is asked: {first:?}"
             );
         }
     }
