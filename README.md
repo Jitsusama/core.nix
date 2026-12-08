@@ -116,7 +116,11 @@ The harness mesh's messages and presence, carried between machines:
   idle session that would leave it and the machine it would go to:
   its session idle longest that leads no other, to the next in turn
   of the machines with room that refuse no work and whose facts are
-  fresh, the lightest first and one new work is kept off last. It
+  fresh, the lightest first, and one new work is kept off only where
+  no other has room. The turns go by the names of the machines over
+  that name a session, so nodes that hold the same rows say the same
+  in whatever order they hold them; a node given a cordon marks its
+  own rows, and may name another machine than the rest. It
   is said only: nothing carries a session by it, and a machine's
   own node still judges what may leave it (`--eases`). Its head
   also says what the machines that cost money

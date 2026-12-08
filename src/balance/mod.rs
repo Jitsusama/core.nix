@@ -1814,6 +1814,16 @@ mod tests {
             json!({"session": "C", "to": "kestrel"}),
             "the lightest of those with room"
         );
+        // Our council (8 December 2026): the lighter was the first by
+        // name in every case, so the load could go unread.
+        assert_eq!(
+            to(vec![
+                machine("kestrel", 16, 64, 30, 20.0, 20),
+                machine("tern", 16, 64, 40, 4.6, 20),
+            ]),
+            json!({"session": "C", "to": "tern"}),
+            "and by its load, not its name"
+        );
     }
 
     #[test]
@@ -1839,6 +1849,164 @@ mod tests {
                 json!({"session": "W", "to": "kestrel"}),
             ],
             "each the next of those with room, lightest first, and round again"
+        );
+    }
+
+    // Our council (8 December 2026): memory alone decided every case
+    // of "the lightest", so reading it for the load passed, and no two
+    // machines with room weighed the same, so the name that settles
+    // such a pair alike on every node went unread.
+    #[test]
+    fn the_lightest_with_room_is_told_by_its_whole_load_then_by_its_name() {
+        let to = |others: [Machine; 2]| {
+            let mut realm = vec![machine("osprey", 12, 48, 41, 86.0, 40)];
+            realm.extend(others);
+            let sessions = [waiting("C", "osprey", "22:50")];
+            would_move(&read(&realm, &sessions, now()), "osprey")
+        };
+        assert_eq!(
+            to([
+                machine("kestrel", 16, 64, 60, 20.0, 20),
+                machine("tern", 16, 64, 56, 4.6, 20),
+            ]),
+            json!({"session": "C", "to": "tern"}),
+            "kestrel has more memory free, and its processor is the busier"
+        );
+        assert_eq!(
+            to([
+                machine("tern", 16, 64, 40, 4.6, 20),
+                machine("kestrel", 16, 64, 40, 4.6, 20),
+            ]),
+            json!({"session": "C", "to": "kestrel"}),
+            "two that weigh the same go by name, whichever row stands first"
+        );
+    }
+
+    /// A ready machine with room that new work is kept off while
+    /// another fits as well, `free` GiB of its sixty-four available.
+    fn kept_off(name: &str, free: u64) -> Machine {
+        use crate::declared::{Effect, Taint};
+        let mut one = machine(name, 16, 64, free, 4.6, 20);
+        one.declared.get_or_insert_with(Default::default).taints = vec![Taint {
+            key: placement::CORDONED.to_owned(),
+            effect: Effect::PreferNot,
+            why: "its person is at it".to_owned(),
+        }];
+        one
+    }
+
+    // Our council on what a machine over would move (8 December 2026):
+    // the turn went by the order the rows stand in, and each node
+    // reads its own machine first, so two nodes named different
+    // machines for the same facts.
+    #[test]
+    fn machines_over_take_their_turns_by_name_whatever_order_the_rows_stand_in() {
+        let realm = [
+            machine("osprey", 12, 48, 41, 86.0, 40),
+            machine("skiff", 12, 48, 41, 90.0, 40),
+            machine("kestrel", 16, 64, 40, 4.6, 20),
+            machine("tern", 16, 64, 30, 20.0, 20),
+        ];
+        // Osprey is first by its name alone: skiff's session has the
+        // earlier address, and the older test has the heavier first.
+        let sessions = [
+            waiting("T", "osprey", "22:50"),
+            waiting("S", "skiff", "22:50"),
+        ];
+        for first in 0..realm.len() {
+            let mut rows = realm.to_vec();
+            rows.rotate_left(first);
+            let reading = read(&rows, &sessions, now());
+            assert_eq!(
+                ["osprey", "skiff"].map(|name| would_move(&reading, name)),
+                [
+                    json!({"session": "T", "to": "kestrel"}),
+                    json!({"session": "S", "to": "tern"}),
+                ],
+                "read with {} first",
+                rows[0].name
+            );
+        }
+    }
+
+    // And the same council: a machine over with no session to move
+    // took the lightest machine for nothing, and the one session that
+    // would move was pointed at a heavier one.
+    #[test]
+    fn a_machine_over_with_nothing_to_move_spends_no_turn() {
+        let realm = [
+            machine("osprey", 12, 48, 41, 86.0, 40),
+            machine("skiff", 12, 48, 41, 90.0, 40),
+            machine("kestrel", 16, 64, 40, 4.6, 20),
+            machine("tern", 16, 64, 30, 20.0, 20),
+        ];
+        let sessions = [
+            session("A", "osprey", "busy"),
+            waiting("S", "skiff", "22:50"),
+        ];
+        let reading = read(&realm, &sessions, now());
+        assert_eq!(
+            ["osprey", "skiff"].map(|name| would_move(&reading, name)),
+            [
+                json!({"to": "kestrel"}),
+                json!({"session": "S", "to": "kestrel"}),
+            ],
+            "the lightest goes to the one session that would move"
+        );
+        // Our council on that (8 December 2026): it named the lightest
+        // only where it stood before every machine that names a
+        // session, and the next in turn after one.
+        let sessions = [
+            waiting("C", "osprey", "22:50"),
+            session("B", "skiff", "busy"),
+        ];
+        let reading = read(&realm, &sessions, now());
+        assert_eq!(
+            ["osprey", "skiff"].map(|name| would_move(&reading, name)),
+            [
+                json!({"session": "C", "to": "kestrel"}),
+                json!({"to": "kestrel"}),
+            ],
+            "and names the lightest wherever its name stands"
+        );
+    }
+
+    // And the same: with more machines over than machines with room
+    // that new work isn't kept off, the turn came round to one it is
+    // kept off while another still had room.
+    #[test]
+    fn a_turn_comes_to_no_machine_new_work_is_kept_off_while_another_has_room() {
+        let over = [
+            machine("osprey", 12, 48, 41, 86.0, 40),
+            machine("skiff", 12, 48, 41, 90.0, 40),
+        ];
+        let sessions = [
+            waiting("C", "osprey", "22:50"),
+            waiting("S", "skiff", "22:50"),
+        ];
+        let said = |others: [Machine; 2]| {
+            let realm = [over.as_slice(), others.as_slice()].concat();
+            let reading = read(&realm, &sessions, now());
+            ["osprey", "skiff"].map(|name| would_move(&reading, name))
+        };
+        assert_eq!(
+            said([
+                machine("kestrel", 16, 64, 30, 20.0, 20),
+                kept_off("tern", 50)
+            ]),
+            [
+                json!({"session": "C", "to": "kestrel"}),
+                json!({"session": "S", "to": "kestrel"}),
+            ],
+            "both to the one it isn't kept off, however light the other"
+        );
+        assert_eq!(
+            said([kept_off("kestrel", 30), kept_off("tern", 50)]),
+            [
+                json!({"session": "C", "to": "tern"}),
+                json!({"session": "S", "to": "kestrel"}),
+            ],
+            "and in turn among those it is kept off where no other has room"
         );
     }
 }
