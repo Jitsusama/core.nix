@@ -81,11 +81,14 @@ async fn the_log_says_a_worker_asked_once_however_many_each_ask_names() {
     .expect("the worker's side ran");
     drop(stop);
     node.await.expect("the node ended").expect("it ended well");
-    let lines: Vec<String> = (crate::lines::said().into_iter())
+    // Each text once: the log's memory of what it said is one every
+    // test of this process writes, so a line it forgot between two
+    // asks here is said again in the same words.
+    let texts: std::collections::BTreeSet<String> = (crate::lines::said().into_iter())
         .filter(|line| line.contains("asked how"))
         .collect();
     assert!(
-        lines.len() <= 1,
-        "three asks of three counts within a minute are one line at most: {lines:?}"
+        texts.len() <= 1,
+        "three asks of three counts say one line, in the same words: {texts:?}"
     );
 }

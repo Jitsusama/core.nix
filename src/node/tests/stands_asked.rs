@@ -403,6 +403,19 @@ async fn a_seat_whose_hold_is_over_is_answered_with_no_presence_of_it() {
     );
     fs::remove_file(&mark).expect("the mark goes");
     assert_eq!(stands(&skiff, &ids)["0e71"]["is"], "ended", "and is again");
+
+    // Our round on that mend (000010: F10, F14, F20): a mark that
+    // reads and names the seat says a holder may wake it, and no
+    // presence of it is here to be asked whether it stands parked.
+    fs::write(&mark, "0e71\n").expect("a mark of a park that names it");
+    let seats = stands(&skiff, &ids);
+    assert_eq!(
+        seats["0e71"],
+        json!({"is": "unknown"}),
+        "none a mark of a park names is ended: {seats}"
+    );
+    fs::remove_file(&mark).expect("the mark goes");
+    assert_eq!(stands(&skiff, &ids)["0e71"]["is"], "ended", "and is again");
 }
 
 // The same round (F12, F13): a line the file keeps says what was so
