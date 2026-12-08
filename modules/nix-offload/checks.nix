@@ -215,8 +215,10 @@ onLinux {
   # a caller that leaves before a word, where its daemon alone ends
   # otherwise, and fails when its daemon is given a flag it doesn't know,
   # so a caller's leaving isn't told as a failed unit and a door that
-  # can't start still is. A caller gone mid-answer is held by the words
-  # src/door.rs tests, as they were measured, and replayed by no check.
+  # can't start still is. A stand-in that ends 1 with its caller still
+  # there fails too, and one that prints its names has only those the
+  # door was given. A caller gone mid-build is the VM test's, through
+  # the unit itself (tests/vm/admin/offload-lines-vm-test.py).
   nix-offload-standing-door-trusts-no-one =
     let
       lender = {

@@ -2,10 +2,16 @@
 # Runs a door's own command three ways, each over a store of its own with
 # nothing to read and only the names its unit gives it, and fails unless
 # each ends as a door must. As its unit starts it, which is what a caller
-# gone before a word leaves it, it ends 0. Its daemon alone, without
-# nix-offload before it, ends otherwise, so the door's run is seen to be
-# what makes that end clean. And given a flag its daemon doesn't know, it
-# ends otherwise too, so a door that can't start still fails its unit.
+# gone before a word leaves it, it ends 0, having passed on what its daemon
+# said. Its daemon alone, without nix-offload before it, ends otherwise, so
+# the door's run is seen to be what makes that end clean. And given a flag
+# its daemon doesn't know, it ends otherwise too, saying the flag, so a
+# door that can't start still fails its unit.
+#
+# Then the door alone, before two stand-ins for its daemon. One that ends
+# 1 saying nothing while its caller is still there fails, since the
+# caller's own connection says it hasn't left. And one that prints its
+# environment has the names the door was given and no other.
 #
 # Arguments: the door's command, word by word: nix-offload, `door`, `--`,
 # then its daemon's.
@@ -35,6 +41,8 @@ ended() {
 
 left=$(ended "$@")
 [[ ${left} == 0 ]] || fail "a caller gone before a word ended the door with ${left}, saying:"
+grep -q 'unexpected end-of-file' "${here}/said" ||
+  fail "the door ended clean and passed on none of what its daemon said of its caller:"
 
 alone=$(ended "${@:4}")
 [[ ${alone} != 0 && ${alone} != 124 ]] ||
@@ -42,3 +50,21 @@ alone=$(ended "${@:4}")
 
 shut=$(ended "$@" --no-such-flag)
 [[ ${shut} != 0 && ${shut} != 124 ]] || fail "a door whose daemon can't start ended ${shut}:"
+grep -q 'no-such-flag' "${here}/said" ||
+  fail "a door given a flag its daemon doesn't know ended ${shut} for another reason:"
+
+# A caller that is still there: the open end of a pipe nothing is written to.
+mkfifo "${here}/caller"
+sleep 60 >"${here}/caller" &
+caller=$!
+held=0
+env -i "${within}" 60 "$1" door -- "$(command -v sh)" -c 'exit 1' \
+  <"${here}/caller" >/dev/null 2>"${here}/said" || held=$?
+kill "${caller}"
+[[ ${held} == 1 ]] ||
+  fail "a daemon that ended 1 with its caller still there ended its door with ${held}:"
+
+names=$(env -i HOME="${here}" NIX_REMOTE=daemon "$1" door -- "$(command -v env)" \
+  </dev/null 2>"${here}/said" | cut -d= -f1 | sort | tr '\n' ' ')
+[[ ${names} == "HOME NIX_REMOTE " ]] ||
+  fail "the door's daemon got other names than the door was given: ${names}"

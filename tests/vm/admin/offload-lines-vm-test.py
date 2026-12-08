@@ -13,6 +13,7 @@ from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from vm_helpers import journal_cursor
 
 if TYPE_CHECKING:
     from test_driver.driver import Driver
@@ -251,6 +252,52 @@ def test_the_agents_door_offers_the_lent_builder_and_never_a_standing_one(
         )
     assert values["lentUri"].split("?")[0] in through, f"the lent builder wasn't tried: {through}"
     assert "nearby" not in through, f"the standing builder was tried: {through}"
+
+
+# How long a build through the door may take to begin: the standing builder, never reached
+# here, is tried first.
+BEGINNING = timedelta(minutes=3)
+# How long a door's daemon may take to end once its caller has gone.
+LEAVING = timedelta(minutes=2)
+# A builder that never ends: one that says a line and then nothing, so its caller leaves a
+# daemon that waits, and one that says a line over and over, so it leaves one mid-answer.
+BUILDS = {
+    "quiet": "echo begun; while :; do :; done",
+    "loud": "while :; do echo begun; i=0; while :; do i=$((i+1)); "
+    "case $i in 9999) break;; esac; done; done",
+}
+
+
+@pytest.mark.parametrize(
+    ("build", "signal"), [("quiet", "KILL"), ("loud", "KILL"), ("quiet", "TERM")]
+)
+def test_a_caller_gone_mid_build_ends_its_door_unit_clean(
+    lending: BaseMachine, build: str, signal: str
+) -> None:
+    """A build's caller killed or stopped mid-build leaves no door unit said failed."""
+    lending.wait_for_unit("nix-offload-standing.socket")
+    units = "journalctl -o cat -u 'nix-offload-standing@*'"
+    since = journal_cursor(lending.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
+    log = f"/tmp/left-{build}-{signal}"
+    expression = (
+        f'derivation {{ name = "left-{build}-" + builtins.toString builtins.currentTime; '
+        'system = builtins.currentSystem; builder = "/bin/sh"; '
+        f'args = [ "-c" "{BUILDS[build]}" ]; }}'
+    )
+    as_lender(
+        lending,
+        "nix --extra-experimental-features nix-command build -L --no-link --impure "
+        f"--store unix://{DOOR} --expr {shlex.quote(expression)} >{log} 2>&1 </dev/null & "
+        f"echo $! >{log}.pid",
+    )
+    lending.wait_until_succeeds(f"grep -q begun {log}", timeout=BEGINNING)
+    open_doors = "systemctl list-units --plain --no-legend 'nix-offload-standing@*' | grep -q ."
+    lending.succeed(open_doors)
+    lending.succeed(f"kill -{signal} $(cat {log}.pid)")
+    lending.wait_until_fails(open_doors, timeout=LEAVING)
+    ended = lending.succeed(f"journalctl --sync; {units} --after-cursor={shlex.quote(since)}")
+    assert "Failed with result" not in ended, f"a door's unit failed for a leaving: {ended}"
+    assert "Deactivated successfully" in ended, f"no door's unit ended clean: {ended}"
 
 
 def test_no_other_account_opens_the_standing_door(
