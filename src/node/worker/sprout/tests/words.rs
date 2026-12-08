@@ -159,42 +159,77 @@ async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker
         told.contains("tie <its id> OTHER1 --how sprouted-from"),
         "tied to the cell it names: {told}"
     );
+    // Our council 000136: drop the asker from who is answered and
+    // the cell that began the lane never hears of it.
+    assert!(
+        told.contains(
+            "Answer OTHER1 on the mesh as the work moves, and 4UHC5Q, which asked for this lane."
+        ),
+        "it answers the cell named and its asker too: {told}"
+    );
     assert_eq!(
         start.made_by,
         Some(Maker::Cell("4UHC5Q".to_owned())),
         "made by the cell that asked"
     );
-    let book = fs::read_to_string(book).expect("a book");
-    let line: Value = book
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-        .find(|line| line["held"] == json!("7e7e7e7e"))
-        .expect("the book keeps its start");
+    let last_kept = || -> Value {
+        fs::read_to_string(&book)
+            .expect("a book")
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .rfind(|line| line["held"] == json!("7e7e7e7e"))
+            .expect("the book keeps its start")
+    };
+    let line = last_kept();
     assert_eq!(
         line["started_by"],
         json!("4UHC5Q"),
         "counted toward its asker: {line}"
     );
+    let counted = line["quest"].clone();
+
+    // A quest's id names a cell too, and counts as the address did:
+    // toward the asker and the asker's quest, never the quest named.
+    let quest = "QEST-20261116-42P0R4";
+    let by_quest = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": quest});
+    sprouts(&room, by_quest).await.expect("it sprouts on tern");
+    let starts = tern.lock().expect("what tern was asked").clone();
+    assert_eq!(starts.len(), 2, "tern is asked a second start");
+    let told = starts[1].command.join(" ");
+    assert!(
+        told.contains(&format!("tie <its id> {quest} --how sprouted-from")),
+        "tied to the quest it names: {told}"
+    );
+    let line = last_kept();
+    assert_eq!(
+        (&line["started_by"], &line["quest"]),
+        (&json!("4UHC5Q"), &counted),
+        "counted toward its asker and its asker's quest, whatever quest is named: {line}"
+    );
+    assert_ne!(line["quest"], json!(quest), "never the quest named: {line}");
 
     // Its own cell named is the lane it would have been.
     let own = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": "4UHC5Q"});
     sprouts(&room, own).await.expect("it sprouts on tern");
     let starts = tern.lock().expect("what tern was asked").clone();
-    let told = starts.last().expect("a second start").command.join(" ");
+    let told = starts.last().expect("a third start").command.join(" ");
     assert!(
         told.contains("tie <its id> 4UHC5Q --how sprouted-from"),
         "{told}"
     );
 
-    // Its words go into a command the lane is told to run.
-    for from in ["A B", "X;rm", ""] {
+    // Its words go into a command the lane is told to run, where one
+    // that opens with a dash reads as a flag. Our council 000137: the
+    // rule was proved of the function both doors share and of neither
+    // door, so a door judging by a check of its own went unseen.
+    for from in ["A B", "X;rm", "", "--how", "-h"] {
         let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": from});
         let refused = sprouts(&room, asked).await.expect_err("no cell");
         assert!(refused.contains("isn't a cell"), "{from:?}: {refused}");
     }
     assert_eq!(
         tern.lock().expect("what tern was asked").len(),
-        2,
+        3,
         "tern is asked nothing for no cell"
     );
 }
@@ -208,11 +243,24 @@ async fn a_sprout_naming_its_own_cell_is_told_as_one_naming_none() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _) = skiff_beside_rooms(dir.path());
     let tern = room.asks.starting_as("tern", "7e7e7e7e");
-    for from in ["4UHC5Q", "4uhc5q"] {
+    // Our council 000137: the lane is compared with one that names
+    // none, word for word, so no rewording of what a second cell is
+    // told leaves this passing on words that are gone; and each ask
+    // is read from a start of its own.
+    let none = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, none).await.expect("it sprouts on tern");
+    let plain = tern.lock().expect("what tern was asked")[0].command.clone();
+    for (nth, from) in ["4UHC5Q", "4uhc5q"].into_iter().enumerate() {
         let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": from});
         sprouts(&room, asked).await.expect("it sprouts on tern");
         let starts = tern.lock().expect("what tern was asked").clone();
-        let told = starts.last().expect("a start").command.join(" ");
+        assert_eq!(starts.len(), nth + 2, "{from}: tern is asked a start more");
+        assert_eq!(
+            starts[nth + 1].command,
+            plain,
+            "{from}: told word for word what one naming none is told"
+        );
+        let told = starts[nth + 1].command.join(" ");
         assert!(
             told.contains("tie <its id> 4UHC5Q --how sprouted-from"),
             "{from}: tied to its asker as the kernel names it: {told}"

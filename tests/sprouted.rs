@@ -264,6 +264,11 @@ fn a_cell_it_came_from_that_isnt_one_is_refused() {
     );
     assert!(!ran, "it refused: {said}");
     assert!(said.contains("isn't a cell"), "it says why: {said}");
+    // One that opens with a dash would read as a flag in the command
+    // its lane is told to run, so it is no cell either.
+    let (ran, said) = sprout(home.path(), home.path(), &["--from=--how", "make", "tea"]);
+    assert!(!ran, "it refused: {said}");
+    assert!(said.contains("isn't a cell"), "it says why: {said}");
 }
 
 /// A socket named is the node a sprout asks, whatever worker socket its

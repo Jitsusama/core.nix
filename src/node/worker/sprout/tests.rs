@@ -235,12 +235,15 @@ async fn a_sprout_is_refused_what_it_may_not_ask_and_starts_nothing() {
     let no_session = asks(&worker, json!({"Sprout": {"words": ["hello"]}})).await;
     refused_saying(&no_session, "no session");
     let present = present_in_its_hold(&worker, &socket).await;
+    // A sprout names a model now (`words.rs` holds what is none), so
+    // what it may not ask is tried with a word the socket has never
+    // taken: one it doesn't know is refused, not left unread.
     let settings = asks(
         &worker,
-        json!({"Sprout": {"words": ["hello"], "model": "the costliest"}}),
+        json!({"Sprout": {"words": ["hello"], "may_cost": true}}),
     )
     .await;
-    refused_saying(&settings, "model");
+    refused_saying(&settings, "may_cost");
     // ISXEG8 ca987a4d: nor does anything it adds choose its lane's
     // fence or command, and the worker socket takes no start but a
     // sprout, so a session asks for no bare pi told a fence of its
