@@ -159,6 +159,37 @@ it("an asking the map can't hang leaves the cell by its starter", () => {
   });
 });
 
+// Hanging a cell by its asker can free a stem refused before it: the
+// forest drawn is the same whichever of two names sorts first, and a
+// making the book's own ring refused hangs once the ring is broken.
+it("a stem refused before a cell moved to its asker is hung once it closes no loop", () => {
+  for (const [one, other] of [
+    ["GULL01", "TERN01"],
+    ["TERN01", "GULL01"],
+  ] as const) {
+    const made = [
+      { cell: other, by: one },
+      { cell: one, by: other, asked: true as const },
+      { cell: other, by: "OSPREY", asked: true as const },
+    ];
+    const weave = weaveOf([one, other, "OSPREY"], made, []);
+    assert.deepEqual(stemsOf(weave.stems), {
+      [one]: { from: other, by: "made", asked: true },
+      [other]: { from: "OSPREY", by: "made", asked: true },
+    });
+  }
+  const ring = [
+    { cell: "KITE01", by: "TERN01" },
+    { cell: "TERN01", by: "KITE01" },
+    { cell: "KITE01", by: "OSPREY", asked: true as const },
+  ];
+  const weave = weaveOf(["KITE01", "TERN01", "OSPREY"], ring, []);
+  assert.deepEqual(stemsOf(weave.stems), {
+    KITE01: { from: "OSPREY", by: "made", asked: true },
+    TERN01: { from: "KITE01", by: "made" },
+  });
+});
+
 it("of a ring of askers the same one is refused, however they were told", () => {
   const ring = [
     { cell: "TERN01", by: "GULL01", asked: true as const },

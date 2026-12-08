@@ -167,6 +167,31 @@ it("a cell standing by the cell said to have asked for it, not its starter, miss
   assert.deepEqual(reachOf(now, byCells()).failures, []);
 });
 
+it("an asker standing by the cell excuses none the book names a maker for", () => {
+  const now = {
+    ...reading([
+      { name: "KESTRL", type: "session", networks: [] },
+      { name: "TERN01", type: "session", networks: [] },
+      { name: "TERN02", type: "session", networks: [] },
+    ]),
+    made: [
+      { cell: "TERN01", by: "KESTRL" },
+      { cell: "TERN01", by: "TERN02", asked: true as const },
+      { cell: "TERN02", by: "TERN01" },
+    ],
+  };
+  const model = drew({ KESTRL: "#alone", TERN01: "#alone", TERN02: "#alone" });
+  const asker = model.byAddress.get("TERN02");
+  assert.ok(asker);
+  (model.byAddress as Map<string, typeof asker>).set("TERN02", {
+    ...asker,
+    stem: { from: "TERN01" },
+  });
+  assert.deepEqual(reachOf(now, { ...model, aside: true }).failures, [
+    { cell: "TERN01", orchestration: null, why: "apart from its maker" },
+  ]);
+});
+
 it("two cells each said to have made the other miss nothing where one stands by the other", () => {
   const now = {
     ...reading([

@@ -359,7 +359,10 @@ it("of two copies of a cell, who asked is read off the copy started latest", () 
 });
 
 it("who asked is read without regard to case, and named as that cell is drawn", () => {
-  const cells = [record("TERN01", "kestrel", { made_by: { cell: "OSPREY" } }), record("osprey", "osprey")];
+  const cells = [
+    record("TERN01", "kestrel", { made_by: { cell: "OSPREY" } }),
+    record("osprey", "osprey"),
+  ];
   assert.deepEqual(nowOf(told(undefined, cells), AT).made, [
     { cell: "TERN01", by: "osprey", asked: true },
   ]);
@@ -395,7 +398,10 @@ it("a cell asked for by a person, by itself, by none drawn or in no shape hangs 
 });
 
 it("a split from the cell that asked for it is said once, as the asking", () => {
-  const forages = [forage("TERN01", { split_from: "OSPREY" }), forage("GULL01", { split_from: "SKIFF1" })];
+  const forages = [
+    forage("TERN01", { split_from: "OSPREY" }),
+    forage("GULL01", { split_from: "SKIFF1" }),
+  ];
   const cells = [
     record("TERN01", "kestrel", { made_by: { cell: "OSPREY" } }),
     record("GULL01", "kestrel", { made_by: { cell: "OSPREY" } }),

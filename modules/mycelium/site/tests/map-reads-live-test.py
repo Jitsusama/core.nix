@@ -5277,27 +5277,30 @@ def test_a_cell_stands_by_the_cell_that_asked_for_it_and_says_so(
         the_drawer_is(page, ON_ITS_OWN_TITLE, why=f"{ON_ITS_OWN}'s drawer never opened")
         expect(body, "a cell didn't say which cell asked for it").to_contain_text(
             re.compile(
-                f"standing by {re.escape(HEADED['HERON1'])}.*, which asked for it", re.IGNORECASE
+                f"standing by {re.escape(HEADED['HERON1'])}.*, which is said to have asked for it",
+                re.IGNORECASE,
             )
         )
         said = body.locator("dl.facts > div", has=page.locator("dt", has_text="Asked for by"))
         expect(said, "the asker was not among a cell's facts").to_contain_text(
-            re.compile(re.escape(HEADED["HERON1"]), re.IGNORECASE)
+            re.compile(re.escape(HEADED["HERON1"]) + ", as its start said", re.IGNORECASE)
         )
         page.keyboard.press("Escape")
         page.locator("#now-control").click()
         the_drawer_is(page, "Now", why="Now never opened")
         expect(body, "Now counted an asking as the node's own knowledge").to_contain_text(
-            "4 stand by the cell that made or asked for them, 1 by a cell they talk with, "
+            "4 stand by the cell that made them or is said to have asked for them, "
+            "1 by a cell they talk with, "
             "2 by no other and 0 alone. The node says which cell made 3 of the 7, "
-            "1 more name the cell that asked for them, and the map guesses at none of the rest"
+            "1 more name a cell as having asked for them, and the map guesses at none of the rest"
         )
         # The cell that asked says so of the cell standing by it, apart
         # from the one that only talks with it.
         page.keyboard.press("Escape")
         page.evaluate("location.hash = '#net=cell.HERON1'")
         expect(body, "a cell said it made the cell it only asked for").to_contain_text(
-            "A cell with 2 cells standing by it: 1 it asked for and 1 that talk with it",
+            "A cell with 2 cells standing by it: "
+            "1 it is said to have asked for and 1 that talk with it",
             timeout=PACE_MS,
         )
         page.keyboard.press("Escape")
@@ -5307,6 +5310,22 @@ def test_a_cell_stands_by_the_cell_that_asked_for_it_and_says_so(
         made_node.tell("cell", changed=[{**asked, "made_by": "person"}])
         page.wait_for_function(f"{PAINTED}.made === {len(MADE_BY)}", timeout=PACE_MS)
         expect(body, "Now still counted an asking no cell made").to_contain_text(STANDS)
+        expect(body, "Now still said a cell was asked for").not_to_contain_text("asked for them")
+        # A cell the book names a maker for stays in the node's count
+        # though another is said to have asked for it, and is said once.
+        booked: dict[str, object] = {"key": "cell:TERN02", "made_by": {"cell": "HERON1"}}
+        made_node.tell("cell", changed=[booked])
+        expect(body, "a cell the book names a maker for was counted twice").to_contain_text(
+            "is said to have asked for them, 1 by a cell they talk with, "
+            "2 by no other and 1 alone. The node says which cell made 3 of the 7, "
+            "and the map guesses at none of the rest",
+            timeout=PACE_MS,
+        )
+        made_node.tell("cell", changed=[{**booked, "made_by": None}])
+        expect(body, "an asking taken back was still said").not_to_contain_text(
+            "asked for them", timeout=PACE_MS
+        )
+        made_node.tell("cell", changed=[{**asked, "made_by": None}])
     finally:
         opened.close()
 
