@@ -22201,6 +22201,52 @@ mod tests {
         );
     }
 
+    // FCF1K1's finding (8fc0f252), 8 December 2026: the line the log
+    // says of the machines a room says it links past what is kept
+    // held a run of seventeen spaces, a line's continuation lost as
+    // a script rewrote it (d4c9e144), and no test read the line.
+    #[tokio::test]
+    async fn a_home_end_says_in_plain_words_how_many_machines_a_room_links_past_those_kept() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_skiff_end, _far_reading, mut far_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        let mut links = vec!["no/name".to_owned()];
+        links.extend((0..stubs::MOST + 44).map(|nth| format!("m{nth:03}")));
+        let kestrel = facts::measure("kestrel", &facts::Sources::nowhere());
+        let mut machine = serde_json::to_value(kestrel).expect("a machine says itself");
+        machine["links"] = json!(links);
+        let machine = serde_json::from_value::<Frame>(json!({"Machine": machine}));
+        let before = crate::lines::said().len();
+        says(
+            &mut far_writing,
+            &[
+                Frame::Hello(realm("kestrel").hello()),
+                Frame::Have {
+                    messages: Vec::new(),
+                    living: Some(Vec::new()),
+                },
+                machine.expect("a frame"),
+            ],
+        )
+        .await;
+
+        until(&skiff, |store| !store.machines().is_empty()).await;
+        let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.starts_with("kestrel says it links "))
+            .collect();
+        let wanted = format!(
+            "kestrel says it links 45 machines that aren't kept: {} are, each by a machine's \
+             name",
+            stubs::MOST
+        );
+        assert_eq!(
+            said,
+            [wanted],
+            "the log says it once, a space between words"
+        );
+    }
+
     #[tokio::test]
     async fn a_home_end_tells_a_peer_of_a_workers_session_until_it_ends() {
         // Proves a home node's link to a peer carries a stub of a session
