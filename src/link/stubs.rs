@@ -1690,6 +1690,41 @@ mod tests {
         );
     }
 
+    // KP0L6A (fbff18fb, 8 December 2026): the fleet held some 315
+    // sessions on rooms, each room was told 256 of those living
+    // elsewhere, and the newest on other rooms were left out at every
+    // room at once, so a session there could write to none of them
+    // and nothing told it why.
+    #[test]
+    fn a_room_is_told_of_every_session_of_a_fleet_of_rooms() {
+        let presences: Vec<Presence> = (0..60)
+            .flat_map(|room| {
+                (0..8).map(move |n| {
+                    lane(
+                        &format!("r{room:02}s{n}"),
+                        &format!("kestrel{room:02}"),
+                        &[&format!("R{room:02}S0{n}")],
+                    )
+                })
+            })
+            .collect();
+
+        let to_tern = told(
+            &presences,
+            "tern",
+            true,
+            |machine| machine.starts_with("kestrel") || machine == "tern",
+            |_| false,
+        );
+
+        assert_eq!(
+            to_tern.stubs.len(),
+            480,
+            "each session of the fleet is told"
+        );
+        assert!(to_tern.unsaid.is_empty(), "{:?}", to_tern.unsaid.keys());
+    }
+
     #[test]
     fn a_worker_is_told_a_peers_sessions_ahead_of_other_workers_at_the_cap() {
         // A worker hears of other workers' sessions too, and many rooms
