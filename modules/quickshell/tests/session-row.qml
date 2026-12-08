@@ -209,7 +209,22 @@ QtObject {
         const unread = shellOffers.filter(id => !makes.includes(id)).join(" ");
         if (unread !== "")
             failures.push(`the view's source is read for each act it makes: ${unread} unread`);
-        const known = Beside.json(Qt.resolvedUrl("words.json")).things.map(thing => thing.id);
+        const things = Beside.json(Qt.resolvedUrl("words.json")).things;
+        const known = things.map(thing => thing.id);
+        // A carry says each thing by a word of its act (CarryBack.js), and
+        // a word lost says nothing: a refusal, a walk or a press that did
+        // nothing would pass in silence.
+        const carryWords = ["carrying", "unanswered", "unread", "unasked", "outside", "already"];
+        const homeWords = carryWords.concat(["carried", "sends", "elsewhere"]);
+        const unsaid = (id, words) => {
+            const said = things.find(thing => thing.id === id)?.said ?? {};
+            return words.filter(word => String(said[word] ?? "") === "")
+                .map(word => `${id} ${word}`);
+        };
+        const wordsLost = unsaid("verb:carry:back", carryWords)
+            .concat(unsaid("verb:agent:carry", homeWords)).join(", ");
+        if (wordsLost !== "")
+            failures.push(`each word a carry says by is in the launcher's words: ${wordsLost}`);
         const wordless = makes.filter(id => !known.includes(`verb:agent:${id}`)).join(" ");
         if (wordless !== "")
             failures.push(`each of the view's ${makes.length} acts has a word: ${wordless}`);

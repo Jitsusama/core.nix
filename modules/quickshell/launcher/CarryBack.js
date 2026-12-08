@@ -88,6 +88,11 @@ function carry(served, said, shell) {
     if (served.asking) {
         served.asking[once] = now;
     }
+    // A session's own row is the one that reads as carrying, a step out from the act he
+    // pressed, so the foot says it went where he stands.
+    if (served.shown !== undefined) {
+        shell.says?.([[row.name ?? "", said.carrying ?? ""]]);
+    }
     shell.find(ask, answer => {
         // Only its own record: one answered after its minutes leaves a later ask's standing.
         if (served.asking?.[once] === now) {

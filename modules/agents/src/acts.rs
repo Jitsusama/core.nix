@@ -205,7 +205,8 @@ mod tests {
         );
         assert_eq!(
             steer_of(
-                &json!({"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff"}),
+                &json!({"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff",
+                    "address": "P"}),
                 7
             ),
             None,

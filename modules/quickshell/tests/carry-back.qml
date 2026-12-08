@@ -127,11 +127,14 @@ QtObject {
             ask: Object.assign({ address: "P" }, ask) }, words, home);
         Expect.same("its row reads as carrying home under the key the shell made it with",
             home.told, [["becomes", "agent:P", side, "Harbour", "carry back"], ["find", ask]]);
-        Expect.same("with nothing said of where while the node hasn't answered", went, []);
+        // Its own row reads as carrying a step out from the act pressed,
+        // so the foot says it went where he stands.
+        Expect.same("the foot says it went, and nothing of where while the node hasn't answered",
+            went, [[["Harbour", "carrying home"]]]);
         home.answer({ id: 3, carried: { step: "carried", state: "done", machine: "skiff",
             sessions: [{ address: "P", held: "h-1", attach: [] }] } });
         Expect.same("and once carried, where it went is said, as the node names it",
-            [home.until.done(), went], [true, [[["Harbour", "carried home to skiff"]]]]);
+            [home.until.done(), went.slice(1)], [true, [[["Harbour", "carried home to skiff"]]]]);
 
         // Only his own Return carries: a walk from outside, which any
         // program of his can ask, sends the node nothing and is told why,
@@ -160,7 +163,7 @@ QtObject {
         unnamed.answer({ id: 3, carried: { step: "carried", state: "done",
             machine: "skiff\u001b[2J" } });
         Expect.same("a machine's name it can't be is never said",
-            [unnamed.until.done(), nowhere], [true, []]);
+            [unnamed.until.done(), nowhere.slice(1)], [true, []]);
 
         const unserved = recording();
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P",
@@ -194,6 +197,14 @@ QtObject {
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask,
             home: ["tern", "skiff"] }, words, here);
         Expect.same("and one to this machine is", here.told.slice(1), [["find", ask]]);
+        // With no session here the node gives this machine no name, and
+        // nothing is carried.
+        const nameless = recording();
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, home: [] },
+            Object.assign({ elsewhere: "its row named another machine than this one" }, words),
+            nameless);
+        Expect.same("and with this machine unnamed none is sent", nameless.told.slice(1),
+            [["refused", "agent:P", "its row named another machine than this one"]]);
 
         // Asked once: a Return held, or pressed again while the node
         // carries, asks no second carry until the first is answered.
@@ -232,6 +243,10 @@ QtObject {
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words,
             meanwhile);
         Expect.same("an answer come after its minutes lets go of no later ask", meanwhile.told, []);
+        Expect.same("and its refusal names its row, to be said though its row is held no more",
+            [first.told[first.told.length - 1], first.named],
+            [["refused", "agent:P", "skiff is out of reach"],
+                { name: "Harbour", act: "carry back" }]);
         unanswered.answer({ id: 3, refused: true, error: { message: "skiff is out of reach" } });
         const later = recording();
         later.now = () => 16 * minutes + 1;
