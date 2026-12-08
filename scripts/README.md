@@ -192,14 +192,21 @@ Programs run beside the repository rather than built into the command:
   judged. With no `CARGO_TARGET_DIR` the build goes with the run, so
   name one. It builds only the targets the `test` commits touch,
   whether a test is added there or an old one changed: the library's
-  tests for a file under `src`, `tests/NAME.rs` for that file, and
-  every target for a file anywhere else, for `Cargo.toml`, or for a
-  test those targets never name. Main's code is so judged by a
+  tests for Rust under `src`, `tests/NAME.rs` for that file, and
+  every target for Rust anywhere else, for a file under `src` or
+  `tests` that is no Rust, for a program the commits remove, for
+  `Cargo.toml`, or for a test those targets never name. So a `test`
+  commit that changes the library's own code, breaking a program it
+  doesn't touch, is no longer said not to compile; the suite at
+  HEAD builds every target. Main's code is so judged by a
   compiler run as no shipped build is, on threads; what lands is
   built by the suite at HEAD, with the compiler as it comes. A kept
-  place holds several gigabytes and may be removed whenever no run
-  holds its `lock`, as may the `red-first-SUM` folders that runs
-  left until 8 December 2026. A test added by a commit that is no `test`
+  place holds several gigabytes: empty one, leaving its `lock`, as
+  `flock -n red-first-kept/1/lock rm -rf red-first-kept/1/built`
+  under the build folder, which fails while a run holds it. A
+  `red-first-SUM` folder there is the build of a run that found no
+  place to hold; remove it when no run of that tree is going. A test
+  added by a commit that is no `test`
   commit goes with that commit, so where every test did, nothing is
   built. Where it can't judge for a tree that doesn't compile or a
   run that names no test, its last line says what to do next.
