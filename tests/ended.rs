@@ -17,6 +17,7 @@ fn holds(home: &Path, args: &[&str]) -> Output {
         .env("XDG_RUNTIME_DIR", home.join("r"))
         .env("XDG_STATE_HOME", home.join("s"))
         .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
         .stdin(Stdio::null())
         .output()
         .expect("mycelium runs")
