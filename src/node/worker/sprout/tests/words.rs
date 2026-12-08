@@ -1,0 +1,232 @@
+//! What a sprout names besides its words and where it begins: the
+//! model its session runs on, what the machine it begins on must be,
+//! the cell its work comes from and, here as beside, a name for its
+//! start. Each is taken as the node's own socket takes it of a
+//! person's sprout, and none chooses its fence, its asker or the cell
+//! it counts toward.
+
+use super::beside::{a_room, skiff_beside_rooms, sprouts};
+use super::*;
+use crate::placement::Need;
+use crate::wire::Maker;
+
+/// A model as pi names one.
+const MODEL: &str = "anthropic/claude-fable-5-2";
+
+// Joel, 7 December 2026: "NO BLOCKS UNLESS THEY PROVIDE VALUE!
+// PERIOD!" He asked a room's session for a lane on a named model and
+// its sprout was refused: the worker socket took words, a folder, a
+// room and a zone alone, so the model was its machine's to choose and
+// never the asker's. The machine's choice is the default now, and a
+// model named is the last two words of the lane's command, as a
+// person's sprout says one.
+#[tokio::test]
+async fn a_sprout_runs_on_the_model_it_names_below_its_hold_and_beside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _) = a_room(dir.path(), "skiff");
+    let asked = json!({"words": ["hello"], "model": MODEL});
+    let sprouted = sprouts(&room, asked).await.expect("it sprouts here");
+    assert_eq!(sprouted.machine, "skiff");
+    let told = fs::read_to_string(&given).expect("what its holder was given");
+    assert!(
+        told.contains("--model") && told.contains(MODEL),
+        "below its hold, its holder is given the model: {told}"
+    );
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "model": MODEL});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    let starts = tern.lock().expect("what tern was asked").clone();
+    let [start] = starts.as_slice() else {
+        panic!("tern is asked one start: {starts:?}");
+    };
+    assert_eq!(
+        start.command.iter().rev().take(2).collect::<Vec<_>>(),
+        [MODEL, "--model"],
+        "the model is the last two words of its command: {start:?}"
+    );
+    assert!(
+        crate::sprout::is_a_sprouts(&start.command),
+        "still a sprout's own command, which a room can tell: {start:?}"
+    );
+    assert!(!given.exists(), "nothing was started on skiff");
+}
+
+// A word in a model's place that pi would read as a flag or a path is
+// refused before anything starts, as a person's sprout refuses it.
+#[tokio::test]
+async fn a_sprout_names_no_model_that_reads_as_a_flag_or_a_path() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _) = a_room(dir.path(), "skiff");
+    for model in ["--continue", "/tmp/model", "a b", "x/../model", ""] {
+        let asked = json!({"words": ["hello"], "model": model});
+        let refused = sprouts(&room, asked).await.expect_err("no model");
+        assert!(
+            refused.contains("names no model"),
+            "{model:?} is refused as no model: {refused}"
+        );
+    }
+    assert!(!given.exists(), "nothing was started");
+}
+
+// The same refusal held what the machine must be: a need named was
+// refused unread. It goes to placement beside the machine the lane
+// begins on, which judges it as it judges a person's.
+#[tokio::test]
+async fn a_sprout_begins_only_on_a_machine_that_is_what_it_needs() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let needs = json!(["cloud", {"reach": "basin"}]);
+    let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "needs": needs});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    let starts = tern.lock().expect("what tern was asked").clone();
+    let [start] = starts.as_slice() else {
+        panic!("tern is asked one start: {starts:?}");
+    };
+    // The cloud is judged here and not sent, as of any start asked
+    // of another machine, whose node may be too old to read it.
+    assert_eq!(
+        start.work.needs,
+        [
+            Need::Machine("tern".to_owned()),
+            Need::Reach("basin".to_owned())
+        ],
+        "the room named, then what it must be"
+    );
+    assert!(!start.may_cost, "and no machine is made for it: {start:?}");
+
+    let lacks = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows",
+                       "needs": [{"system": "macos"}]});
+    sprouts(&room, lacks)
+        .await
+        .expect_err("tern is no such machine");
+    let here = json!({"words": ["hello"], "needs": [{"system": "macos"}]});
+    sprouts(&room, here).await.expect_err("nor is this machine");
+    // A machine named as a need is one more thing the machine it
+    // begins on must be, and none is two machines: it names no room
+    // the way `on` does, so a lane goes nowhere unjudged.
+    let wren = room.asks.starting_as("wren", "3e3e3e3e");
+    let tern_too = json!([{"machine": "tern"}]);
+    for elsewhere in [
+        json!({"words": ["hello"], "needs": tern_too}),
+        json!({"words": ["hello"], "on": "wren", "zone": "areas/rows", "needs": tern_too}),
+    ] {
+        sprouts(&room, elsewhere)
+            .await
+            .expect_err("no machine is another too");
+    }
+    assert!(
+        wren.lock().expect("what wren was asked").is_empty(),
+        "wren is asked nothing"
+    );
+    assert_eq!(
+        tern.lock().expect("what tern was asked").len(),
+        1,
+        "tern is asked nothing it isn't"
+    );
+    assert!(!given.exists(), "nothing was started on skiff");
+
+    let met = json!({"words": ["hello"], "needs": [{"system": "linux"}]});
+    let sprouted = sprouts(&room, met).await.expect("it sprouts here");
+    assert_eq!(sprouted.machine, "skiff", "below its hold, where it is met");
+}
+
+// And the cell the work comes from: named, it was refused. Who asked
+// is still the kernel's word alone: the lane is counted toward the
+// cell in the asking hold and says that cell made it, and its first
+// words name both, so the lane ties its quest to the cell named and
+// knows which cell said so.
+#[tokio::test]
+async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": "OTHER1"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    let starts = tern.lock().expect("what tern was asked").clone();
+    let [start] = starts.as_slice() else {
+        panic!("tern is asked one start: {starts:?}");
+    };
+    let told = start.command.join(" ");
+    assert!(
+        told.contains("The cell 4UHC5Q sprouted this session"),
+        "its asker, as the kernel names it: {told}"
+    );
+    assert!(
+        told.contains("tie <its id> OTHER1 --how sprouted-from"),
+        "tied to the cell it names: {told}"
+    );
+    assert_eq!(
+        start.made_by,
+        Some(Maker::Cell("4UHC5Q".to_owned())),
+        "made by the cell that asked"
+    );
+    let book = fs::read_to_string(book).expect("a book");
+    let line: Value = book
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|line| line["held"] == json!("7e7e7e7e"))
+        .expect("the book keeps its start");
+    assert_eq!(
+        line["started_by"],
+        json!("4UHC5Q"),
+        "counted toward its asker: {line}"
+    );
+
+    // Its own cell named is the lane it would have been.
+    let own = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": "4UHC5Q"});
+    sprouts(&room, own).await.expect("it sprouts on tern");
+    let starts = tern.lock().expect("what tern was asked").clone();
+    let told = starts.last().expect("a second start").command.join(" ");
+    assert!(
+        told.contains("tie <its id> 4UHC5Q --how sprouted-from"),
+        "{told}"
+    );
+
+    // Its words go into a command the lane is told to run.
+    for from in ["A B", "X;rm", ""] {
+        let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": from});
+        let refused = sprouts(&room, asked).await.expect_err("no cell");
+        assert!(refused.contains("isn't a cell"), "{from:?}: {refused}");
+    }
+    assert_eq!(
+        tern.lock().expect("what tern was asked").len(),
+        2,
+        "tern is asked nothing for no cell"
+    );
+}
+
+// A name for a start was taken only for a room beside: below its own
+// hold it was refused, "here it begins at once", though an ask that
+// heard no answer and asked again began a second lane here as surely
+// as there. The node's own start joins an ask under a name its asker
+// already said, so the name is taken here too.
+#[tokio::test]
+async fn a_sprout_below_its_hold_asked_again_under_its_name_begins_one_lane() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _) = a_room(dir.path(), "skiff");
+    let book = dir.path().join("mycelium").join("starts.jsonl");
+    let asked = || json!({"words": ["hello"], "once": "01J-mine"});
+    let first = sprouts(&room, asked()).await.expect("it sprouts here");
+    let again = sprouts(&room, asked())
+        .await
+        .expect("asked again, it is answered");
+    assert_eq!(
+        (&again.machine, &again.held),
+        (&first.machine, &first.held),
+        "the same lane both times"
+    );
+    let kept = fs::read_to_string(&book).expect("a book");
+    let lanes = kept
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|line| line["sprouted_from"] == json!("5e551011"))
+        .count();
+    assert_eq!(lanes, 1, "and the book counts one start: {kept}");
+    let other = json!({"words": ["hello"], "once": "01J-other"});
+    let second = sprouts(&room, other).await.expect("it sprouts here");
+    assert_ne!(second.held, first.held, "another name is another lane");
+}

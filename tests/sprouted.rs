@@ -6,21 +6,18 @@
 //! standing in, it says what its seed left out only where that node is
 //! from before `"Sprout"`, and only once the session started.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader};
 use std::os::unix::ffi::OsStrExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::process::Command;
-use std::sync::{Arc, Mutex, mpsc};
+use std::sync::mpsc;
 
-/// A home kept in git, with a folder of notes in it that isn't a
-/// repository of its own.
-fn home_in_git() -> tempfile::TempDir {
-    let home = tempfile::tempdir().expect("a home");
-    std::fs::create_dir(home.path().join(".git")).expect("home in git");
-    std::fs::create_dir(home.path().join("notes")).expect("a folder in home");
-    home
-}
+mod sprout;
+
+use sprout::{
+    Answer, always, checkout_on_tern, home_in_git, node_answering, worker_sprout, worker_sprouts,
+};
 
 /// `mycelium sprout` run from `cwd` with `args`, its home `home` and its
 /// node's socket where no node listens.
@@ -111,47 +108,6 @@ fn a_sprout_on_another_machine_needs_no_name_for_this_one() {
         !said.contains("Is a directory"),
         "it asked the node rather than reading this machine's name: {said}"
     );
-}
-
-/// How a node standing in answers one ask, given the line it was asked.
-type Answer = Box<dyn FnOnce(&str) -> serde_json::Value + Send>;
-
-/// An answer that is `value`, whatever was asked.
-fn always(value: serde_json::Value) -> Answer {
-    Box::new(move |_| value)
-}
-
-/// A node at `socket` answering its asks in turn with `answers`, one ask
-/// a connection as the client makes them, keeping each ask it was given.
-fn node_answering(socket: &Path, answers: Vec<Answer>) -> Arc<Mutex<Vec<String>>> {
-    let listener = UnixListener::bind(socket).expect("the node's socket");
-    let asked = Arc::new(Mutex::new(Vec::new()));
-    let kept = Arc::clone(&asked);
-    std::thread::spawn(move || {
-        for answer in answers {
-            let Ok((client, _)) = listener.accept() else {
-                return;
-            };
-            let mut ask = String::new();
-            let _ = BufReader::new(&client).read_line(&mut ask);
-            let answered = answer(&ask);
-            kept.lock().expect("the asks kept").push(ask);
-            let _ = writeln!(&client, "{answered}");
-        }
-    });
-    asked
-}
-
-/// A checkout in a home whose node records this machine as tern, so a
-/// sprout from it is judged here.
-fn checkout_on_tern() -> (tempfile::TempDir, std::path::PathBuf) {
-    let home = home_in_git();
-    let rows = home.path().join("src/rows");
-    std::fs::create_dir_all(rows.join(".git")).expect("a checkout");
-    let state = home.path().join("s/mycelium");
-    std::fs::create_dir_all(&state).expect("the node's state");
-    std::fs::write(state.join("machine"), "tern").expect("this machine's name");
-    (home, rows)
 }
 
 /// Makes the checkout at `rows` a repository that fetches from a remote,
@@ -374,8 +330,7 @@ fn a_sprout_asks_the_socket_it_names_not_the_worker_socket_it_was_told() {
 /// On a room a seat names a room beside its own with `--on` and the
 /// zone that room cuts a tree for with `--in`: both go to the worker
 /// socket its shell was told, which judges them, and no folder of
-/// this machine's goes with them. A need, a cell, a model or a join
-/// named is still refused here and asks nothing.
+/// this machine's goes with them.
 #[test]
 fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
     let (home, rows) = checkout_on_tern();
@@ -439,19 +394,6 @@ fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
         "the room and its zone as named, a zone's `//` taken off, and no folder"
     );
 
-    for more in [
-        &["--need", "cloud"][..],
-        &["--from", "4UHC5Q"],
-        &["--model", "anthropic/claude-fable-5-2"],
-        &["--join"],
-    ] {
-        let named = [&["--on", "wren", "--in", "areas/rows"], more].concat();
-        let (ran, said) = sprout(&named);
-        assert!(
-            !ran && said.contains("--on alone"),
-            "{more:?} is refused here: {said}"
-        );
-    }
     // A zone is plain words, so one that isn't text is refused here
     // rather than sent as a name the room would cut nothing for.
     let no_text = std::ffi::OsStr::from_bytes(b"areas/\xffrows");
@@ -474,43 +416,6 @@ fn a_sprout_below_names_a_room_beside_and_its_zone_to_the_worker_socket() {
         "a zone that isn't text is refused here: {said}"
     );
     assert_eq!(asks().len(), 3, "and the worker socket is asked no more");
-}
-
-/// `mycelium sprout` with `named` then its words, to ask from `cwd` as
-/// a worker's session told the worker socket `worker` and reaching no
-/// node's own; or, told none, as the person, whose node's own socket
-/// isn't there.
-fn worker_sprout(home: &Path, cwd: &Path, worker: Option<&Path>, named: &[&str]) -> Command {
-    let mut sprout = Command::new(env!("CARGO_BIN_EXE_mycelium"));
-    match worker {
-        Some(worker) => sprout.env("MYCELIUM_WORKER_SOCKET", worker),
-        None => sprout.env_remove("MYCELIUM_WORKER_SOCKET"),
-    };
-    sprout
-        .args(["--realm", "work", "sprout"])
-        .args(named)
-        .args(["make", "tea"])
-        .current_dir(cwd)
-        .env("HOME", home)
-        .env("XDG_RUNTIME_DIR", home.join("r"))
-        .env("XDG_STATE_HOME", home.join("s"))
-        .env("MYCELIUM_REALM", "work")
-        .env_remove("AGENTS_RUNTIME_DIR");
-    sprout
-}
-
-/// What [`worker_sprout`] said and whether it ran well.
-fn worker_sprouts(
-    home: &Path,
-    cwd: &Path,
-    worker: Option<&Path>,
-    named: &[&str],
-) -> (bool, String) {
-    let ran = worker_sprout(home, cwd, worker, named)
-        .output()
-        .expect("mycelium runs");
-    let said = String::from_utf8_lossy(&ran.stderr).into_owned();
-    (ran.status.success(), said)
 }
 
 /// A node at `socket` that answers nothing: it takes each ask in turn,
@@ -601,6 +506,8 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
     let asked = node_answering(&worker, answers);
     let worker = Some(worker.as_path());
     let beside = ["--on", "wren", "--in", "areas/rows"];
+    // A lane below its own hold goes under a name only where one is
+    // given, which `sprouted_named.rs` holds.
     let mine = [&beside[..], &["--once", "01J-mine"]].concat();
     let (ran, said) = worker_sprouts(home.path(), &rows, worker, &mine);
     assert!(
@@ -638,17 +545,6 @@ fn a_sprout_beside_goes_under_a_name_said_where_it_fails() {
     assert!(
         where_refused(&first, one) && where_refused(&second, another),
         "each said where its ask failed: {first} {second}"
-    );
-    // A lane below its own hold begins here at once, under no name.
-    let (ran, said) = worker_sprouts(home.path(), &rows, worker, &["--once", "01J-mine"]);
-    assert!(
-        !ran && said.contains("--on <"),
-        "a name with no room beside is refused here: {said}"
-    );
-    assert_eq!(
-        asked.lock().expect("the asks kept").len(),
-        3,
-        "and asks nothing"
     );
     // Pinned by hand, not red before the name: a refusal printed as
     // JSON says the name beside it all the same, and the person's own

@@ -15470,23 +15470,36 @@ its next event once the session's presence has, or when the client
 says anything more.
 
 A connection may open with
-`{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?}}`, a
+`{"Sprout": {"words", "folder"?, "on"?, "zone"?, "once"?, "model"?,
+"needs"?, "from"?}}`, a
 lane sprouted below the hold the kernel shows the connection's
 process below here, as `mycelium sprout` asks where no socket is
 named with `--socket`, the node's own isn't there and
 `MYCELIUM_WORKER_SOCKET` is told; a sprout that names a socket asks
 that one alone. It carries
 the words, joined by spaces and at most 8 KiB, and at most a folder,
-or a room beside this one with a zone and at most a name for its
-start, as below; any other field
+or a room beside this one with a zone, as below, and with either at
+most a name for its start, a model, what the machine it begins on
+must be and the cell its work comes from, each as a `"Sprout"` of the
+node's own says it. Asked again under its name, the lane that began
+is answered and no second begins, here as on a room. A model named
+is the one its `pi` runs on, and the machine's own choice only where
+none is. Its needs are judged as any start's beside the machine it
+begins on, which they never choose: that machine is refused where it
+isn't each of them, and none is made. A cell named is told to the
+lane alone, which ties its quest to that cell and answers it and its
+asker: who asked is the kernel's word, never the request's, so the
+lane counts toward the asking session and its quest whatever cell is
+named. Any other field
 refuses it, so it names no machine but such a room, and no fence,
-model, variable or setting. It is refused where the process runs in no
+variable or setting. It is refused where the process runs in no
 hold here or in more than one or can't be told from one that took
 its number, where the node lists no session or
 more than one in that hold, or where the folder, named from the
 hold's tree or whole and every link followed, isn't that tree or a
 folder within it; none names the tree. Otherwise the node starts a
-bare `pi` told those words as a peer's, on this machine, in the
+`pi` told those words as a peer's, bare but for a model named, on
+this machine, in the
 strict fence or on a room its agent fence, as below, through its own
 start as any agent's, counted toward the
 session in that hold and its quest, waiting for no room, so the
@@ -15589,12 +15602,14 @@ is refused as above and joins once a link reaches it again. A lane
 that landed is answered under its name for an hour, whether or not
 it still runs, so a seat whose lane fell silent learns nothing by
 asking again under it: the lane's last words are on its room.
-A name of no bytes or past 64, and a
-`once` with no `on`, are refused here and no machine is asked.
+A name of no bytes or past 64 is refused here and no machine is
+asked. A lane below its own hold takes a name the same way, joined
+as any start of this node's is under one.
 `mycelium sprout --on` from a worker's session sends the name
 `--once` gives it, or a fresh one each ask, which it says before it
 asks, and says the name where the ask is refused or no answer
-comes, so asking again under it begins nothing twice.
+comes, so asking again under it begins nothing twice; with no
+`--on` it sends a name only where `--once` gives one.
 The node asks that room, through the link
 reaching it, for the start it would make here: a new `pi` told the
 words as a peer's, that may not cost and carries nothing, with the

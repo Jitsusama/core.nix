@@ -224,6 +224,20 @@ reader.
   for them with `-o json`, saying what it says without; and a group
   named as the mesh writes it, `@KELP01` or `#quest/4uhc5q`, asking
   what the node's own spelling asks
+- `sprout/`: a home kept in git with a checkout in it, a node standing
+  in that answers each ask in turn, and `mycelium sprout` as a worker's
+  session asks it, that `sprouted.rs` and `sprouted_named.rs` share
+- `sprouted.rs`: `mycelium sprout` refusing a home folder before it
+  asks its node, saying what its seed left out only to a node from
+  before `"Sprout"`, asking the socket it names rather than the
+  worker socket it was told, and from a worker's session naming a
+  room beside and its zone, under a name it says where the ask fails
+  or is cut short
+- `sprouted_named.rs`: `mycelium sprout` from a worker's session
+  naming a model, what its machine must be, the cell its work comes
+  from and a name for its start, each sent to the worker socket below
+  its own hold and on a room beside, a join named starting the lane
+  and saying it joins none, and one naming none of them sending none
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
