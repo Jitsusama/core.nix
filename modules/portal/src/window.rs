@@ -442,14 +442,16 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Notes the last turn of a cell he asked for as one he has seen
-    /// where it was refused for having nothing to join: there's no
-    /// more of it to show him, and the node says its record for a day
-    /// past its end, through which it would be listed as changed. One
-    /// that's only out of reach may yet be shown, and isn't noted.
+    /// where it's listed as changed and was refused for having
+    /// nothing to join: there's no more of it to show him, and the
+    /// node says its record for a day past its end, through which it
+    /// would stay listed. One that's only out of reach may yet be
+    /// shown, and isn't noted; nor is one no window has shown, which
+    /// a note would list as changed at the next turn it took.
     pub(super) fn sees_gone(&mut self, address: &str, refused: &Failure) {
-        if refused.exit == Exit::NotFound {
-            let turn = self.order.turns.get(address);
-            self.seen.saw(address, turn.map(String::as_str));
+        let turn = self.order.turns.get(address).map(String::as_str);
+        if refused.exit == Exit::NotFound && self.seen.changed(address, turn) {
+            self.seen.saw(address, turn);
         }
     }
 
@@ -1975,6 +1977,26 @@ mod tests {
             let counted = counts_changed_a_level_out(&mut opened);
             assert!(counted.ends_with(left), "refused as {exit:?}: {counted}");
         }
+    }
+
+    #[test]
+    fn a_cell_no_window_showed_isn_t_listed_as_changed_for_having_been_refused() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        node_says(&mut opened, &all_turned(10));
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "bp");
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        let told = refuses(&opened, "MIRROR");
+        opened.window.hear(told).expect("it hears");
+        // He never saw the mirror, so its next turn is no change of
+        // one he was in.
+        node_says(&mut opened, &all_turned(30));
+        let counted = counts_changed_a_level_out(&mut opened);
+        assert!(
+            counted.ends_with("  0"),
+            "the mirror he never saw: {counted}"
+        );
     }
 
     #[test]
