@@ -320,7 +320,9 @@ def what_ends_a_kept_records_fault_is_said_by_what_is_kept(sent: Sent) -> None:
     sent.came(RECORD)
     assert (sent.run().returncode, sent.kept.stat().st_mtime) == (0, CAME)
     # Removing it ends it as well, and loses the last record: the page says none has come.
+    # It is dated ahead afresh, since the passes above may have used up the first margin.
     sent.record.unlink()
+    ahead = int(time.time()) + AHEAD + 60
     os.utime(sent.kept, (ahead, ahead))
     assert sent.run().stderr == told
     sent.kept.unlink()

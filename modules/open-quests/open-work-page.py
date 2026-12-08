@@ -109,7 +109,7 @@ AHEAD_OF_CLOCK = "it is dated ahead of this machine's clock"
 # What ends the fault of a kept record that can't be read, by what is there. A whole record
 # takes the place of a file or a link and of no folder, where removal is the one end true of
 # all that is no plain file. One dated ahead of the clock is whole, so its removal is named
-# last, with what it loses: it is the one end in reach where the date is far off.
+# last, with what it loses: where the date is far off, the clock is no end in reach.
 ENDS_UNREAD = "this ends when a whole record is kept in its place or it is removed"
 ENDS_NO_FILE = "this ends when it is removed"
 ENDS_AHEAD = (
