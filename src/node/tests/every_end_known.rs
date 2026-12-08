@@ -280,3 +280,192 @@ async fn a_node_starts_over_a_line_that_left_at_the_last_time_there_is() {
     let kept = fs::read_to_string(&file).expect("the file");
     assert!(kept.contains("0e72"), "keeping the line: {kept}");
 }
+
+/// The id of a session begun `ago` before now, as pi mints one, and
+/// as a node does for a fork: a UUID version 7.
+fn minted(ago: jiff::SignedDuration, mark: u8) -> String {
+    let at = (jiff::Timestamp::now() - ago).as_millisecond();
+    crate::fork::new_id(u64::try_from(at).expect("after 1970"), [mark; 10])
+}
+
+/// Skiff as a room's node, started in `dir`: what it starts runs as
+/// another account than its own, so every presence here was said on
+/// its worker socket, and it has looked once already.
+fn room(dir: &Path, store: &Memory) -> Shared<Memory> {
+    let mut skiff = started(dir, store);
+    skiff.launches_as = Some(rustix::process::geteuid().as_raw());
+    looks(&skiff);
+    skiff
+}
+
+/// Holds for real, as `hold`, a program started by `command`, as its
+/// holder keeps it, and has it say `says` of `session` on skiff the
+/// way a room's node keeps a presence said on its worker socket: its
+/// owner is the node's, and its wake file, which names its hold, is
+/// the node's word, by the process that said it.
+fn said_in(
+    (store, folder): (&Memory, &Path),
+    (hold, command): (&str, &[&str]),
+    (session, says): (&str, &Value),
+    let_go: &mut LetGo,
+) {
+    let (holder, program) = holds_for_real(folder, hold);
+    let_go.0.extend([holder, program]);
+    let record = folder.join(format!("{hold}.json"));
+    let mut kept: Value =
+        serde_json::from_slice(&fs::read(&record).expect("its record")).expect("a record");
+    kept["command"] = json!(command);
+    fs::write(&record, kept.to_string()).expect("its record is kept");
+    let mut body = json!({"session": session, "addresses": [session.to_ascii_uppercase()],
+                          "groups": [], "busy": false, "state": "listening",
+                          "at": jiff::Timestamp::now().to_string(),
+                          "owner": {"pid": std::process::id()},
+                          "wake": folder.join(format!("{hold}.wake"))});
+    for (key, value) in says.as_object().into_iter().flatten() {
+        body[key] = value.clone();
+    }
+    store.start_here(session, body, true);
+}
+
+/// Ends the hold `hold` kept in `dir`, started by `command`, as
+/// asked, its presence of `session` let go as a room's node lets a
+/// seat's go.
+fn over(dir: &Path, store: &Memory, (hold, command): (&str, &[&str]), session: &str) {
+    fs::remove_file(dir.join("held").join(format!("{hold}.json"))).expect("its record goes");
+    let how = json!({"code": 0, "asked": true, "command": command});
+    ended_here(dir, hold, 0, &how);
+    store
+        .remove_own_presence(session)
+        .expect("its presence goes");
+}
+
+/// The line the file of ends in `dir` keeps of `session`, if any.
+fn line_of(dir: &Path, session: &str) -> Option<Value> {
+    let kept = fs::read_to_string(dir.join("ends-work.jsonl")).expect("the file");
+    (kept.lines())
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find(|line| line["session"] == session)
+}
+
+// Our round on the answer by id (council 000011, F13) and on its
+// first mend (000012): on a room every presence is said on the
+// worker socket by some process of the one account its seats share,
+// and a program a hold runs says one of any id it likes. The session
+// then stood here, so the look forgot what the record kept of it, a
+// line that it left too; it was the one last seen in that hold; and
+// the hold's end was noted as that session's. So a lane that knew
+// the id of a session carried away, or of one this node never knew,
+// had it told ended here, and what was held in its name purged.
+#[tokio::test]
+async fn a_session_a_held_program_only_said_moves_nothing_on_a_room() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let day = jiff::SignedDuration::from_hours(24);
+    let (carried, unknown) = (minted(day * 3, 1), minted(day * 4, 2));
+    laid(
+        dir.path(),
+        &[
+            json!({"began": seen(9)}),
+            json!({"session": carried, "since": seen(1), "at": seen(1), "until": seen(1),
+                   "to": "kestrel"}),
+        ],
+    );
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let skiff = room(dir.path(), &store);
+    let holds = [("5e551081", &carried), ("5e551082", &unknown)];
+    for (hold, session) in holds {
+        let said = (session.as_str(), &json!({}));
+        said_in((&store, &held), (hold, &["pi"]), said, &mut let_go);
+    }
+    looks(&skiff);
+    for (hold, session) in holds {
+        over(dir.path(), &store, (hold, &["pi"]), session);
+    }
+    looks(&skiff);
+    let told = ended(&skiff);
+    assert!(
+        told.is_empty(),
+        "a hold's end is the end of no session a program only said in it: {told:?}"
+    );
+    let line = line_of(dir.path(), &carried).expect("the one carried away is kept");
+    assert_eq!(
+        (&line["to"], line["why"].is_null()),
+        (&json!("kestrel"), true),
+        "as having left for kestrel still: {line}"
+    );
+}
+
+// The same rounds (000012 F1, F17): the node places a presence in a
+// hold by the process that said it, and one said from no hold, or
+// one that says it is a host's, read as standing in none. So a line
+// that says a session left was forgotten on such a presence too,
+// and what the record knew of the leaving went with it.
+#[tokio::test]
+async fn one_kept_as_left_stays_so_whatever_is_said_of_it_from_no_hold_of_its_own() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let day = jiff::SignedDuration::from_hours(24);
+    let (bare, hosted) = (minted(day * 3, 3), minted(day * 3, 4));
+    let left = |session: &str| {
+        json!({"session": session, "since": seen(1), "at": seen(1), "until": seen(1),
+               "to": "kestrel"})
+    };
+    laid(
+        dir.path(),
+        &[json!({"began": seen(9)}), left(&bare), left(&hosted)],
+    );
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let skiff = room(dir.path(), &store);
+    // One said by a process in no hold, and one a held program says
+    // as a conversation of a host.
+    let says = json!({"session": bare, "addresses": ["BARE"], "groups": [], "busy": false,
+                      "state": "listening", "at": jiff::Timestamp::now().to_string()});
+    store.start_here(&bare, says, true);
+    let host = json!({"hosted": {"host": "h1", "conversation": "c1"}});
+    let said = (hosted.as_str(), &host);
+    said_in((&store, &held), ("5e551083", &["pi"]), said, &mut let_go);
+    looks(&skiff);
+    for session in [&bare, &hosted] {
+        store.remove_own_presence(session).expect("it goes");
+    }
+    looks(&skiff);
+    for session in [&bare, &hosted] {
+        let line = line_of(dir.path(), session);
+        assert_eq!(
+            line.as_ref().map(|line| &line["to"]),
+            Some(&json!("kestrel")),
+            "{session} is kept as having left for kestrel still: {line:?}"
+        );
+    }
+    assert!(ended(&skiff).is_empty(), "and no end is told");
+}
+
+// The same round (000012 F18): a presence that says it is parked
+// reads as ended, and one nothing marks as a park to be woken was
+// noted as ended for good, with no hold over. So a held program had
+// any session it named told ended by saying it parked.
+#[tokio::test]
+async fn a_park_a_held_program_says_of_another_session_is_no_end() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 9);
+    let named = minted(jiff::SignedDuration::from_hours(72), 5);
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let skiff = room(dir.path(), &store);
+    let said = (named.as_str(), &json!({"state": "parked"}));
+    said_in((&store, &held), ("5e551084", &["pi"]), said, &mut let_go);
+    looks(&skiff);
+    let told = ended(&skiff);
+    assert!(
+        told.is_empty(),
+        "a park said of a session its hold is not for ends nothing: {told:?}"
+    );
+    assert_eq!(
+        line_of(dir.path(), &named),
+        None,
+        "and nothing is kept of it"
+    );
+}
