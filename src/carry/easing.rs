@@ -2106,6 +2106,57 @@ mod tests {
         );
     }
 
+    // KP0L6A ruled on 8 December, with PPXNM0, whose harness writes it:
+    // a session holding a tree no room takes says so in its presence
+    // ahead of any ask (`refusesRooms`), in the words its refusal would
+    // use, so a look passes it over and its refusal spends none of the
+    // day's carries.
+    #[test]
+    fn a_session_saying_it_would_refuse_a_room_is_asked_to_go_to_none() {
+        let holds = json!({"refusesRooms": "it holds /world/trees/kestrel, which no room takes"});
+        let lines = looks_at(&[carriable("s1", &holds), carriable("s2", &json!({}))], 1);
+        assert_eq!(
+            carried_to(&lines),
+            [("s2", "tern")],
+            "the one saying nothing goes, the day's one carry unspent: {lines:?}"
+        );
+        let lines = looks_at(&[carriable("s1", &holds)], ease::DAILY);
+        assert!(carried_to(&lines).is_empty(), "{lines:?}");
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            json!(
+                "S1 says it would refuse a room: \"it holds /world/trees/kestrel, which no \
+                 room takes\""
+            )
+        );
+    }
+
+    #[test]
+    fn what_a_session_says_of_refusing_rooms_in_no_shape_read_keeps_it() {
+        for unread in [
+            json!(""),
+            json!("  "),
+            json!(7),
+            json!(true),
+            json!({"why": "it holds a tree"}),
+        ] {
+            let said = carriable("s1", &json!({"refusesRooms": unread.clone()}));
+            let lines = looks_at(&[said], ease::DAILY);
+            assert!(carried_to(&lines).is_empty(), "{unread}: {lines:?}");
+            assert_eq!(
+                lines.last().expect("a line")["why"],
+                json!("what S1 says of refusing a room can't be read"),
+                "{unread}"
+            );
+        }
+        let unsaid = carriable("s1", &json!({"refusesRooms": null}));
+        assert_eq!(
+            carried_to(&looks_at(&[unsaid], ease::DAILY)),
+            [("s1", "tern")],
+            "null says nothing, as the key's absence does"
+        );
+    }
+
     #[test]
     fn the_nodes_record_and_the_quests_each_name_orchestrators() {
         let claim = |quests: &[&str]| chain::Claim {
