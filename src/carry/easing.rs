@@ -1826,6 +1826,66 @@ mod tests {
         );
     }
 
+    /// The session `id` of skiff's, in the host named if one is, whose
+    /// presence says `screen` of the window showing it.
+    fn shown(id: &str, host: Option<&str>, screen: &Value) -> Session {
+        let mut more = json!({"presence": {"session": id, "screen": screen}});
+        if let Some(host) = host {
+            more["host"] = host.into();
+        }
+        session(id, "skiff", &more)
+    }
+
+    /// Whether each of `sessions` is on the person's screen, as a look
+    /// at [`NOW`] tells it.
+    fn on_screens(sessions: &[Session]) -> Vec<Option<bool>> {
+        let looked = Looked {
+            sessions,
+            fences: &BTreeMap::new(),
+            holdings: &[],
+            queued: &BTreeSet::new(),
+            sizes: &BTreeMap::new(),
+            orchestrators: Some(&BTreeSet::new()),
+            boot: None,
+            began: None,
+            now: now(),
+        };
+        cells("skiff", &looked)
+            .iter()
+            .map(|cell| cell.on_screen)
+            .collect()
+    }
+
+    /// A window that lost the person's focus `mins` minutes before
+    /// [`NOW`], as a presence says it.
+    fn lost(mins: i64) -> Value {
+        json!({"focused": false, "since": ago(mins).to_string()})
+    }
+
+    #[test]
+    fn a_screen_said_in_no_shape_a_node_reads_cant_be_told() {
+        let old = ago(600).to_string();
+        let sessions = [
+            shown("s1", None, &Value::Null),
+            shown("s2", None, &json!(false)),
+            shown("s3", None, &json!([])),
+            shown("s4", None, &json!({})),
+            shown("s5", None, &json!({"focused": "no", "since": old})),
+            shown("s6", None, &json!({"focused": 0, "since": old})),
+            shown("s7", None, &json!({"focused": false})),
+            shown("s8", None, &json!({"focused": false, "since": "long ago"})),
+            shown("s9", None, &json!({"focused": false, "since": 1})),
+            shown("s10", None, &lost(-1)),
+            shown("s11", None, &json!({"since": old})),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [None; 11],
+            "nothing said, a word that is no boolean, no time, a time that reads as \
+             none and one ahead of the look each leave it untold, which keeps it here"
+        );
+    }
+
     #[test]
     fn the_nodes_record_and_the_quests_each_name_orchestrators() {
         let claim = |quests: &[&str]| chain::Claim {
