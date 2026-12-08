@@ -11462,12 +11462,15 @@ as any start of it is.
 `"Sprout"` starts a session of new work, as `mycelium sprout` asks, held
 in no window: the node makes the `"Start"` and starts it as above, under
 the same limits. `words` is the work, a link alone or words, which
-become the session's first words; `from` the address of the cell it
-comes from; `on` the machine; `needs`, a list of needs as a `"Start"`'s
-work says them, such as `"cloud"`, a machine that costs money
-(`mycelium sprout --need cloud`), which it must meet; `model`, the
-model its session runs on (`mycelium sprout --model`); and all but
-`words` may be left out. A model is a provider's and its own name,
+become the session's first words; `from` the cell it comes from, by
+its address or its quest's id: one to forty letters, digits and
+dashes, opening with no dash, so it is never a flag in the command
+the session is told to tie its quest by; `on` the machine; `needs`,
+a list of needs as a `"Start"`'s work says them, such as `"cloud"`,
+a machine that costs money (`mycelium sprout --need cloud`), which
+it must meet; `model`, the model its session runs on
+(`mycelium sprout --model`); and all but `words` may be left out. A
+model is a provider's and its own name,
 such as `"anthropic/claude-fable-5-2"`: letters, digits, `-`, `_`,
 `.`, `/` and `:`, opening with none of `-`, `/` and `.` and holding
 no `..`, so it is never a flag or a path, and any other word in its
@@ -11477,7 +11480,7 @@ command is a sprout's own still; where a sprout names none, the
 machine it starts on chooses. A node from before `model` refuses a
 sprout naming one, as any field it doesn't know, and a machine whose
 node is from before reads the command as no sprout's own, so a room
-there keeps no agent fence for it. A worker's sprout names none
+there keeps no agent fence for it. A worker's sprout names one too
 ([The Worker Socket](#the-worker-socket)). The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A room takes the start
@@ -11633,7 +11636,8 @@ zone checked out there that the path lies in.
 
 What the judging refuses is answered `{"Refused": {"code", "why"}}`,
 as a crossing's refusal is, `why` saying it in words and `code` one of
-`no_work` (`say what the work is: a link or words`), `not_a_cell`,
+`no_work` (`say what the work is: a link or words`), `not_a_cell`
+(`"<from>" isn't a cell: give its address or its quest's id`),
 `not_here` (`<folder> isn't a folder here`), `needs_folder` (named
 home, or asked from no repository with none named: `it needs a
 repository to work in, and <folder> isn't one: say which, ...`),
