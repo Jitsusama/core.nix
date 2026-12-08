@@ -38,8 +38,12 @@
 //! node started again tells of none of them. One whose session stands
 //! again is forgotten, and judged afresh should it go again; one
 //! whose session went again later from another machine was carried
-//! on, and is judged there alone. One this node saw standing on
-//! another machine after it went, its own among them, moved on: that
+//! on, and is judged there alone. Later is read from the two
+//! machines' own times, except where this node knew the other going
+//! at an earlier look than this one ([`Goings`]): that word is from
+//! before, whatever a clock that runs ahead says. One this node saw
+//! standing on another machine after it went, by no such word from
+//! before, its own machine among them, moved on: that
 //! is kept in the same file, so its end where it went, which no store
 //! says of this node's own machine, is no loss where it left. One
 //! given up after its link dropped is not told: nothing said it
@@ -117,6 +121,8 @@ pub struct Telling {
     seen: Mutex<HashMap<String, (String, String)>>,
     /// When it first knew each session elsewhere gone.
     noticed: Mutex<Noticed>,
+    /// The goings elsewhere it knows, in the order it knew them.
+    goings: Mutex<Goings>,
     /// The holds elsewhere whose end it relayed, and when it first
     /// kept them.
     relayed: Relayed,
@@ -131,6 +137,7 @@ impl Telling {
             began: jiff::Timestamp::now(),
             seen: Mutex::default(),
             noticed: Mutex::default(),
+            goings: Mutex::default(),
             relayed,
         }
     }
@@ -239,7 +246,9 @@ impl Telling {
     /// out from then on, though that session ends where it went: on
     /// `here`, this node's own machine, no store says it went, and
     /// until 8 December 2026 its starter was told it was lost on the
-    /// machine it had left.
+    /// machine it had left. A word this node knows is from before
+    /// the going ([`Self::before`]) shows no such thing, whatever
+    /// time it says.
     pub fn gone_since(
         &self,
         gone: Vec<Session>,
@@ -247,8 +256,15 @@ impl Telling {
         here: &str,
         now: jiff::Timestamp,
     ) -> Vec<(Session, jiff::Timestamp)> {
+        let goings = {
+            let mut goings = self.goings.lock().unwrap_or_else(PoisonError::into_inner);
+            goings.take(&gone, now);
+            goings
+        };
         for one in &gone {
-            if !sessions.iter().any(|other| went_on_to(one, other, here)) {
+            let went_on =
+                |other: &Session| went_on_to(one, other, here) && !goings.before(one, other);
+            if !sessions.iter().any(went_on) {
                 continue;
             }
             if let Err(error) = self.relayed.went_on((&one.machine, &one.id), &one.at, now) {
@@ -260,6 +276,7 @@ impl Telling {
                 );
             }
         }
+        drop(goings);
         let gone: Vec<Session> = gone
             .into_iter()
             .filter(|one| !self.relayed.moved_on(&one.machine, &one.id, &one.at))
@@ -270,6 +287,89 @@ impl Telling {
             .unwrap_or_else(PoisonError::into_inner)
             .since(gone, &stands, now)
     }
+
+    /// Whether `other`, a word of the session `gone` under another
+    /// machine, is from before `gone` went, as this node knows by
+    /// the order it knew the goings in ([`Goings::before`]).
+    pub fn before(&self, gone: &Session, other: &Session) -> bool {
+        self.goings
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .before(gone, other)
+    }
+}
+
+/// The goings elsewhere this node knows, for its own life: of each
+/// machine's latest going of a session, the time its last word said
+/// and the look at which this node first knew it gone.
+///
+/// It is what tells a word from before a going from one after it
+/// where two machines' clocks differ. A store keeps one word of a
+/// session, so a lane's word on the machine it was carried to stands
+/// here only once the word of the machine it left was let go, and
+/// this node knows that earlier going at an earlier look. Until 8
+/// December 2026 the two words' own times were all that was read, so
+/// a lane carried from a machine whose clock ran ahead and lost
+/// where it landed read as carried on from there, or as moved on
+/// where the older word stood again, and its starter was never told.
+/// A node that first knows both goings at one look, as one just
+/// started does, still has the two times alone.
+#[derive(Debug, Default)]
+struct Goings {
+    /// By the going's machine and session: what its last word said
+    /// of when, and when this node first knew it.
+    known: HashMap<(String, String), (jiff::Timestamp, jiff::Timestamp)>,
+}
+
+impl Goings {
+    /// Takes in `gone` as it is at `now`: a going new since the last
+    /// look, or one whose machine now says another time than it did,
+    /// is known from `now`, and one gone no more is forgotten. A stub
+    /// that went says nothing of where its session did.
+    fn take(&mut self, gone: &[Session], now: jiff::Timestamp) {
+        let mut known = HashMap::new();
+        for one in gone.iter().filter(|one| !stub(one)) {
+            let Ok(said) = one.at.parse::<jiff::Timestamp>() else {
+                continue;
+            };
+            let key = (one.machine.clone(), one.id.clone());
+            let since = match self.known.get(&key) {
+                Some((was, since)) if *was == said => *since,
+                _ => now,
+            };
+            known.insert(key, (said, since));
+        }
+        self.known = known;
+    }
+
+    /// Whether `other`, a word of the session `gone` under another
+    /// machine, is from before `gone` went: no later, by its own
+    /// machine's clock, than a going from that machine this node
+    /// knew at an earlier look than it knew `gone`. Such a word was
+    /// written before the lane stood where it went from, so it shows
+    /// where the lane was, never where it went.
+    fn before(&self, gone: &Session, other: &Session) -> bool {
+        let known = |one: &Session| {
+            let at = one.at.parse::<jiff::Timestamp>().ok()?;
+            let key = (one.machine.clone(), one.id.clone());
+            self.known
+                .get(&key)
+                .map(|(said, since)| (at, *said, *since))
+        };
+        let (Some((went, said, since)), Some((written, last, earlier))) =
+            (known(gone), known(other))
+        else {
+            return false;
+        };
+        went == said && written <= last && earlier < since
+    }
+}
+
+/// Whether `session` says a home node relayed it: a stub of a
+/// session that lives on another machine, where it isn't under this
+/// node's own ([`own_word`]).
+fn stub(session: &Session) -> bool {
+    session.presence.get(RELAYED_FROM).is_some()
 }
 
 /// Whether `other` shows that `gone`, a session its machine said
@@ -308,7 +408,7 @@ fn went_on_to(gone: &Session, other: &Session, here: &str) -> bool {
 /// read as a stub, so its move on was never kept and its end here
 /// was told as a loss on the machine it had left.
 fn own_word(session: &Session, here: &str) -> bool {
-    session.machine == here || session.presence.get(RELAYED_FROM).is_none()
+    session.machine == here || !stub(session)
 }
 
 /// What this node's book says of a hold: the cells to tell of it, its
@@ -368,6 +468,10 @@ pub struct Known<'a> {
     /// Whether this node relayed an end of the hold `held` on
     /// `machine`.
     pub end_relayed: &'a dyn Fn(&str, &str) -> bool,
+    /// Whether the second, a word of the first's session under
+    /// another machine, is from before the first went
+    /// ([`Telling::before`]).
+    pub before: &'a dyn Fn(&Session, &Session) -> bool,
 }
 
 /// Whether `session` runs, anywhere.
@@ -496,7 +600,8 @@ pub fn elsewhere(
     now: jiff::Timestamp,
 ) -> Vec<Lost> {
     // When each session last went, from whichever machine: one that
-    // went again later from another was carried on from this one. A
+    // went again later from another was carried on from this one,
+    // unless this node knew that other going first. A
     // stub that went says nothing of where its session did, whatever
     // time it says. The word alone is read, not whose machine it is
     // under ([`own_word`]): a link is never made with this machine
@@ -506,7 +611,6 @@ pub fn elsewhere(
     // tells of a loss rather than keeps it, and it is left out
     // below.
     let mut last: HashMap<&str, jiff::Timestamp> = HashMap::new();
-    let stub = |one: &Session| one.presence.get(RELAYED_FROM).is_some();
     for (one, _) in gone.iter().filter(|(one, _)| !stub(one)) {
         if let Ok(at) = one.at.parse::<jiff::Timestamp>() {
             let latest = last.entry(one.id.as_str()).or_insert(at);
@@ -528,7 +632,16 @@ pub fn elsewhere(
             if !settled || !lately(*since, now) || back || (known.coming_back)(&one.id) {
                 return None;
             }
-            let carried_on = last.get(one.id.as_str()).is_some_and(|last| *last > at);
+            // A going this node knew before this one is no later one,
+            // whatever time its machine's clock gave it.
+            let later = |other: &Session| {
+                let last = other.at.parse::<jiff::Timestamp>();
+                other.id == one.id && !stub(other) && last.is_ok_and(|last| last > at)
+            };
+            let carried_on = last.get(one.id.as_str()).is_some_and(|last| *last > at)
+                && gone
+                    .iter()
+                    .any(|(other, _)| later(other) && !(known.before)(one, other));
             if *since < known.kept_since || carried_on {
                 return None;
             }

@@ -11526,14 +11526,28 @@ two machines' clocks, so a move on quicker than they differ is not
 seen as one, and a lane that ends where it landed so is told as
 lost where it left; and a word from before the going, under a clock
 that runs ahead by more than the time since, reads as written
-after it, so that lane's loss where it went from is never told.
-Seen standing, that word is kept as a move on for eight days; once
-it goes, it is a later presence of the id that went from another
-machine, kept a week from then. Either outlasts the week the
-lane's own going is kept, so nothing is left to tell. Each `at` and
+after it. A node sets such a word aside where its own looks say
+better. Of each machine's latest going of a session it keeps, for
+its own life, the `at` that going said and the look at which it
+first knew it. A presence of the id under another machine whose
+`at` is no later than a going from that machine the node knew at
+an earlier look than it knew the lane's own going is from before
+that going, whatever its `at` reads: it is no move on and no later
+going. A store keeps one presence of a session, so the going of
+the machine a lane was carried from is known before the lane
+stands where it landed, and a lane carried from a machine whose
+clock runs ahead and lost where it landed is told. A node that
+first knows both goings at one look, as one just started does, or
+first hears the older word after the going, has the two times
+alone. Seen standing, that word is then kept as a move on for
+eight days; gone, it reads as a later going for as long as it is
+kept, a week from when it was let go here. A going is told only
+within a day of the node knowing it, so that loss is told only
+where the older word's week ends inside that day. Each `at` and
 id is its machine's to say, so a machine of the realm can keep a
-loss untold so on purpose, and a bound on how far two clocks differ
-would not close that. The ends
+loss untold on purpose by a fresh word of the id, and neither the
+order of a node's looks nor a bound on how far two clocks differ
+would close that. The ends
 a node relays, by a person's or a starter's ask or a cell's end of
 the lane it sprouted beside, are kept in `lost-asked-<realm>.jsonl`
 beside `starts.jsonl`, a line each of `machine`, `held` and `at`,
