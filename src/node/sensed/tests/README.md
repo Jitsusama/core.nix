@@ -162,5 +162,12 @@ a module of `tests.rs` that shares its helpers:
   one shown and never asked past, shown twice from nought, or shown
   and set aside with no ask between or with one beneath it, stands
   again as one unread, and so does one whose rested `read` is no yes
-  or no. The person's read, and an ask that may be shown nothing of
-  a record, mark nothing; what a read marks is yet to rest.
+  or no. An ask by exactly the count of a record set aside is its
+  reader's word that it has it, and one by a count past the node's
+  own, read as one after nought, is no such word. The person's read
+  marks nothing. An ask on past a record by one that may be shown
+  nothing of it, a session told only by the name its process gives,
+  confirms nothing, and under a table that opens one unit to every
+  cell it speaks for that unit's record alone; from beneath, an ask
+  leaves a record set aside unread again whoever makes it. What a
+  read marks is yet to rest.

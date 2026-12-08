@@ -18623,11 +18623,17 @@ moved after the highest count it was shown, so that ask is its word
 that the answer reached it. One shown and then set aside is unread
 again where an ask comes by a lower count. The read after nought a
 reader makes as a wait of its ends is such an ask, and the node
-can't tell it from one that follows a lost answer, so a record set
-aside between a wait's answer and that read is told once more to a
-reader that had it. An ask by a count past the node's own is read
-as one after nought. The person's read of a cell marks nothing.
-Where a change
+can't tell it from one that follows a lost answer, so a record that
+wait's answer showed, set aside before that read, is told once more
+to a reader that had it. An ask by a count past the node's own is
+read as one after nought. An ask by a count at or past a record's
+is its reader's word only where its asker may be shown the record:
+one from a session told only by the name its process gives confirms
+none of a sense of a unit not open to every cell, and still speaks
+for a refusal, which every asker is shown. From beneath, such an
+ask too leaves a record set aside unread again, which costs a
+telling and never loses one. The person's read of a cell marks
+nothing. Where a change
 beneath the sense moved meanwhile, held by another cell's sense or by
 a room, or the sense was refused first, said no longer or said in
 other words, or the gatherings stopped for a minute, it is newly

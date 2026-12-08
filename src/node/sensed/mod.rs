@@ -555,16 +555,20 @@ impl Tray {
             unrested,
             ..
         } = &mut *held;
-        aside.asked(session, cell, after);
+        // An ask on past a record is its reader's word that it has
+        // it only where its asker may be shown it: one proved only by
+        // name confirms nothing of a record it can't read.
+        let may = |record: &Record| proof == Proof::Alone || any_may(record);
+        aside.asked(session, cell, after, may);
         let read = records
             .range_mut(first..)
             .take_while(|((kept_by, _), _)| kept_by == session)
-            .filter(|(_, record)| record.cell == cell);
+            .filter(|(_, record)| record.cell == cell && may(record));
         // What it is shown is marked so, and is read once it asks on
         // past it, which rests with it: one read stands again at its
         // count, and one unread at the next.
         let shown = read.filter_map(|((_, want), record)| {
-            let shows = record.seq > after && (proof == Proof::Alone || any_may(record));
+            let shows = record.seq > after;
             *unrested |= record.asked(after, shows);
             shows.then(|| record.shown(want, proof))
         });
