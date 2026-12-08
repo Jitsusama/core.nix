@@ -142,6 +142,7 @@ onLinux {
       page = "${served.xdg.dataHome}/jitsusama/sites/open-work";
       line = toString services.open-work-page.Service.ExecStart;
       unit = services.open-work-page.Unit;
+      unstarted = key: lib.hasPrefix "Condition" key || lib.hasPrefix "Assert" key;
       program = "${pkgs.callPackage ./page.nix { }}/bin/open-work-page";
     in
     holds "open-work-is-laid-as-a-page-as-it-comes"
@@ -151,9 +152,11 @@ onLinux {
         && services.open-work-page.Service.Slice == "background.slice"
         && services.open-work-page.Service.MemoryHigh == "64M"
         && services.open-work-page.Service.RuntimeMaxSec == "1min"
-        # No condition or assertion of any spelling keeps a pass from starting.
-        && !lib.any (lib.hasPrefix "Condition") (lib.attrNames unit)
-        && !lib.any (lib.hasPrefix "Assert") (lib.attrNames unit)
+        # No condition or assertion of any spelling keeps a pass from starting:
+        # on the service, on its timer, or as a command run before the pass.
+        && !lib.any unstarted (lib.attrNames unit)
+        && !lib.any unstarted (lib.attrNames (timers.open-work-page.Unit or { }))
+        && !(services.open-work-page.Service ? ExecCondition)
         && services.open-work-page.Service.StateDirectory == "open-work-page"
         && services.open-work-page.Service.StateDirectoryMode == "0700"
         && services.open-work-page.Service.ProtectSystem == "strict"
