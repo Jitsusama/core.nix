@@ -594,3 +594,50 @@ async fn a_session_coming_back_through_a_turn_is_no_end() {
     looks(&skiff);
     assert_eq!(ended(&skiff), ["0e51"], "nor once the node looked");
 }
+
+// The same round (F14, F15): the done file a session wrote as it
+// left says it left with no mark of its start beside it, and a carry
+// ordered after one the session refused is one it may have taken.
+#[tokio::test]
+async fn a_done_file_alone_and_a_carry_after_one_refused_each_say_it_left() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let quest = json!({"quest": QUEST});
+    session(&store, "0e51", false, 5, &quest);
+    session(&store, "0e68", false, 5, &quest);
+    session(&store, "0e69", false, 5, &quest);
+    let mut skiff = started(dir.path(), &store);
+    skiff.carries = dir.path().join("carries.jsonl");
+    let scratch = dir.path().join("scratch");
+    skiff.scratch = Some(scratch.clone());
+    let handover = through::handover(&scratch, QUEST, &skiff.hostname);
+    fs::create_dir_all(&handover).expect("the handover");
+    let done = json!({"session": "0e68"});
+    fs::write(handover.join("0e68.done.json"), done.to_string()).expect("done");
+    let carry = |minutes: i64| {
+        let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);
+        let carry = json!({"at": at.to_string(), "by": "person", "session": "0e69",
+                           "address": "0E69", "quest": QUEST, "from": "skiff",
+                           "to": "kestrel"});
+        ordered::keep(&skiff.carries, &carry).expect("the carry is kept");
+        at
+    };
+    let first = carry(20);
+    let refusal = json!({"session": "0e69", "why": "it holds a lease",
+                         "at": (first + jiff::SignedDuration::from_mins(1)).to_string()});
+    fs::write(handover.join("0e69.refused.json"), refusal.to_string()).expect("a refusal");
+    looks(&skiff);
+    assert_eq!(
+        ended(&skiff),
+        ["0e51", "0e69"],
+        "the one that refused its carry ended; the one that wrote a done file left"
+    );
+    carry(10);
+    looks(&skiff);
+    assert_eq!(
+        ended(&skiff),
+        ["0e51"],
+        "a carry ordered after the one it refused is one it may have left by"
+    );
+}
