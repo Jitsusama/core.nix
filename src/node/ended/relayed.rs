@@ -36,8 +36,9 @@ const STOOD_LOOKS: u32 = 10;
 /// A look later than that, or one before the last by this machine's
 /// clock, comes after a sleep, a stop or a step of the clock, and
 /// is the look that may read what is there no more: every count
-/// starts again with it. A node whose looks each take longer lets
-/// no note go, and keeps each for [`RELAYED_FOR`].
+/// starts again with it, and it is the first of the new run. A
+/// node with one such look in each [`STOOD_LOOKS`] lets no note
+/// go, and keeps each for [`RELAYED_FOR`].
 const LOOKS_APART: jiff::SignedDuration = jiff::SignedDuration::from_mins(2);
 
 /// How long a going kept as a move on is kept: eight days, past the
@@ -218,8 +219,9 @@ impl Relayed {
     /// runs in at `now` by machine and held id, and lets go the end
     /// noted of each that was noted [`STOOD_AFTER`] or more before
     /// and has stood at this look and each of the [`STOOD_LOOKS`]
-    /// less one before it, none more than [`LOOKS_APART`] after the
-    /// one before, and writes the rest. An end takes its
+    /// less one before it, each after the first of them no more
+    /// than [`LOOKS_APART`] after the one before and not before it,
+    /// and writes the rest. An end takes its
     /// hold within seconds, so one that stands that long after was
     /// ended by none this node relayed: the link dropped it, or its
     /// machine refused it too late to be heard. It answers those let
@@ -229,7 +231,12 @@ impl Relayed {
     /// a node that slept through those minutes, let go the note of
     /// an end that took, and its lane was told as lost. Until later
     /// that day the count ran on through such a sleep, so that look
-    /// could be the tenth.
+    /// could be the tenth. A look after a gap is the first of a new
+    /// ten, and the log says so where a count is thrown away by it:
+    /// a node with one late look in each ten lets no note go, and
+    /// until that was said nothing told why. One task looks, once a
+    /// minute, so the two locks here are taken by one caller at a
+    /// time.
     pub fn stood<'a>(
         &self,
         standing: impl Iterator<Item = (&'a str, &'a str)>,
@@ -239,10 +246,9 @@ impl Relayed {
         let before = (self.looked.lock())
             .unwrap_or_else(PoisonError::into_inner)
             .replace(now);
-        let apart = before.is_some_and(|before| {
-            let since = now.duration_since(before);
-            since.is_negative() || since > LOOKS_APART
-        });
+        let since = before.map(|before| now.duration_since(before));
+        let apart = since.is_some_and(|since| since.is_negative() || since > LOOKS_APART);
+        let mut again = 0_usize;
         {
             let mut ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
             if ends.is_empty() {
@@ -254,6 +260,7 @@ impl Relayed {
                     *looks = 0;
                     return true;
                 }
+                again += usize::from(apart && *looks > 0);
                 *looks = if apart { 1 } else { looks.saturating_add(1) };
                 let long = *looks >= STOOD_LOOKS && now.duration_since(*at) >= STOOD_AFTER;
                 if long {
@@ -262,6 +269,9 @@ impl Relayed {
                 !long
             });
             stood.sort();
+        }
+        if let (Some(since), true) = (since, again > 0) {
+            said_again(since, again);
         }
         let written = if stood.is_empty() {
             Ok(())
@@ -339,6 +349,24 @@ impl Relayed {
         crate::carry::settle::put_whole(file, lines.as_bytes())
             .map_err(|error| io::Error::other(format!("{:?}: {error}", file.display())))
     }
+}
+
+/// Says in the log that a look `since` after the one before threw
+/// away the looks counted toward letting `again` notes go. How long
+/// after is said to the second, since a look two and a half minutes
+/// late said as `2m after` would read as one that was in time.
+fn said_again(since: jiff::SignedDuration, again: usize) {
+    let came = if since.is_negative() {
+        "before".to_owned()
+    } else {
+        format!("{}m {}s after", since.as_mins(), since.as_secs() % 60)
+    };
+    said!(
+        "this look came {came} the one before, so the looks that saw a hold stand after its \
+         end was relayed count again from this one, for {again} of the ends noted; looks more \
+         than {}m apart let no such note go",
+        LOOKS_APART.as_mins()
+    );
 }
 
 /// What `file` keeps of the ends relayed ([`Relayed::kept_in`]), or,

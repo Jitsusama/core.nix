@@ -604,3 +604,115 @@ async fn an_end_relayed_whose_hold_a_look_after_a_gap_sees_standing_hushes_its_l
     let kept = fs::read_to_string(kept).expect("its file");
     assert!(kept.contains("\"t1\""), "its note is kept: {kept}");
 }
+
+/// What a look of `kept` at `at` that sees `t1` stand on tern lets
+/// go.
+fn look(kept: &ended::lost::Relayed, at: jiff::Timestamp) -> Vec<(String, String)> {
+    kept.stood([("tern", "t1")].into_iter(), at).0
+}
+
+/// The notes of a node kept in no file: an end of `t1` on tern noted
+/// twenty minutes before `from`, and nine looks from `from`, a minute
+/// apart, that each saw it stand.
+fn looked_nine_times(from: jiff::Timestamp) -> ended::lost::Relayed {
+    let kept = ended::lost::Relayed::since(from, None);
+    let noted = from - jiff::SignedDuration::from_mins(20);
+    kept.noted("tern", "t1", noted).expect("kept in no file");
+    for minutes in 0..9 {
+        let at = from + jiff::SignedDuration::from_mins(minutes);
+        assert!(look(&kept, at).is_empty(), "nine looks let none go");
+    }
+    kept
+}
+
+// Our council 000157 and the reviewer of risk, 8 December 2026: a
+// node whose looks come late lets no note go, so the loss of a hold
+// whose end took nothing stays untold for two days, and nothing said
+// why. The log says it at each look that throws a count away, and at
+// no other.
+#[test]
+fn a_look_that_starts_a_count_again_says_so_in_the_log() {
+    let from = jiff::Timestamp::now();
+    let kept = looked_nine_times(from);
+    let gap = from + jiff::SignedDuration::from_mins(38);
+    assert!(look(&kept, gap).is_empty(), "half an hour on");
+    let back = gap - jiff::SignedDuration::from_secs(1);
+    assert!(look(&kept, back).is_empty(), "and a second before that");
+    let late = back + jiff::SignedDuration::from_secs(150);
+    assert!(
+        look(&kept, late).is_empty(),
+        "then two and a half minutes on"
+    );
+    let none = ended::lost::Relayed::since(from, None);
+    assert!(look(&none, from).is_empty(), "no note kept");
+    assert!(look(&none, gap).is_empty(), "and no count thrown away");
+    // A note whose hold no look has seen stand has no count to throw
+    // away, so a late look that sees it says nothing.
+    let unseen = ended::lost::Relayed::since(from, None);
+    let noted = from - jiff::SignedDuration::from_mins(20);
+    unseen.noted("tern", "t1", noted).expect("kept in no file");
+    let (went, _) = unseen.stood(std::iter::empty(), from);
+    assert!(went.is_empty(), "a look that sees no hold stand");
+    assert!(look(&unseen, gap).is_empty(), "then a late one that does");
+    let said: Vec<String> = crate::lines::said()
+        .into_iter()
+        .filter(|line| line.contains("count again from this one"))
+        .collect();
+    let line = |came: &str| {
+        format!(
+            "this look came {came} the one before, so the looks that saw a hold stand after \
+             its end was relayed count again from this one, for 1 of the ends noted; looks \
+             more than 2m apart let no such note go"
+        )
+    };
+    let lines = [line("30m 0s after"), line("before"), line("2m 30s after")];
+    assert_eq!(said, lines, "once each, and none for a count of nothing");
+}
+
+/// The hold [`looked_nine_times`] notes an end of, as a look lets it
+/// go.
+fn let_go() -> Vec<(String, String)> {
+    vec![("tern".to_owned(), "t1".to_owned())]
+}
+
+// The same council: three things of the gap no case held. A clock
+// stepped back puts a look before the last, which is a gap as a
+// sleep is: with that half taken away the tenth look here let the
+// note go.
+#[test]
+fn a_look_before_the_last_by_the_clock_is_the_first_of_a_new_ten() {
+    let from = jiff::Timestamp::now();
+    let kept = looked_nine_times(from);
+    let back = from + jiff::SignedDuration::from_mins(7);
+    assert!(look(&kept, back).is_empty(), "a clock set back a minute");
+}
+
+// Where two minutes ends: a look two minutes after the last counts
+// on, and one a second later is the first of a new ten.
+#[test]
+fn a_look_two_minutes_after_the_last_counts_on_and_one_a_second_later_starts_again() {
+    let from = jiff::Timestamp::now();
+    let last = from + jiff::SignedDuration::from_mins(8);
+    let kept = looked_nine_times(from);
+    let on = last + jiff::SignedDuration::from_secs(120);
+    assert_eq!(look(&kept, on), let_go(), "two minutes is no gap");
+    let kept = looked_nine_times(from);
+    let past = last + jiff::SignedDuration::from_secs(121);
+    assert!(look(&kept, past).is_empty(), "a second more is one");
+}
+
+// And a gap only starts the count again: the look after it is the
+// first of ten, so nine more that see the hold stand let its note
+// go, and eight do not.
+#[test]
+fn a_count_started_again_by_a_gap_reaches_ten_at_nine_looks_more() {
+    let from = jiff::Timestamp::now();
+    let kept = looked_nine_times(from);
+    let gap = from + jiff::SignedDuration::from_mins(38);
+    for minutes in 0..9 {
+        let at = gap + jiff::SignedDuration::from_mins(minutes);
+        assert!(look(&kept, at).is_empty(), "look {minutes} after the gap");
+    }
+    let tenth = gap + jiff::SignedDuration::from_mins(9);
+    assert_eq!(look(&kept, tenth), let_go(), "the tenth of the new run");
+}
