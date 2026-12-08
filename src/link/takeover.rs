@@ -35,21 +35,71 @@ pub(super) enum Asked {
     Stood(Option<i64>),
 }
 
-/// This link's hold on `machine`, with the newest ask for it as it stood
-/// just before the link took it, for [`superseded`]. Where another link
-/// holds it, that one is asked to let it go: a node restarted on 25
-/// November had its new links to a cloud machine refused there while the
-/// old one's end went on for minutes. Refused when it isn't let go in
-/// time.
-pub(super) async fn claimed(store: &impl Store, machine: &str) -> io::Result<(Claim, Asked)> {
-    if let Some(taken) = taken(store, machine)? {
+/// How far the name a link's far end goes by is proved, which says
+/// whose claim it may ask for and whose ask it heeds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Name {
+    /// A key a hand pinned to it proved it.
+    Proved,
+    /// No such key did: it is the far end's word, the word of
+    /// whichever machine passed on the way its key was pinned from,
+    /// or what this node's own dial holds its far end to.
+    Unproved,
+}
+
+/// The newest asks for a claim as they stood when a link took it, each
+/// kind by its own mark.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Asks {
+    /// The newest by a link whose far end's name is proved.
+    proved: Asked,
+    /// The newest by any other, where this link heeds those: one
+    /// whose own far end's name is proved heeds none of them.
+    unproved: Option<Asked>,
+}
+
+/// This link's hold on `machine`, its far end's name proved as `name`
+/// says, with the newest asks for it that such a link heeds as they
+/// stood just before the link took it, for [`superseded_as`]. Where
+/// another link holds it, that one is asked to let it go: a node
+/// restarted on 25 November had its new links to a cloud machine
+/// refused there while the old one's end went on for minutes. Refused
+/// when it isn't let go in time.
+///
+/// Any link lets go for one whose far end's name is proved. One whose
+/// name is not asks by a mark of its own
+/// ([`Store::supersede_unproved`]), which only a link no better
+/// proved reads: an end that says a name by no
+/// key a hand pinned once ended the link that name's own key let in,
+/// as often as it dialled, and for the machine that made this one that
+/// link carries the word by which others arrive here. Such an end is
+/// refused as any is whose claim isn't let go in time, in the same
+/// words: that it is refused says a link a hand's pin let in stands
+/// here under the name, and no more. This holds at the end a hand's
+/// pin let in alone: the link's other end is a dial, unproved where
+/// it began, which lets go there for any newer link that says this
+/// machine's name and so ends the link at both. A claim let go is
+/// free to the
+/// link that looks first, proved or not: at a proved link's end, or
+/// as it hands over to a newer, an unproved one that waited may
+/// carry the name until a proved link asks after that, and a proved
+/// one that asked before is refused when its ten seconds pass.
+pub(super) async fn claimed_as(
+    store: &impl Store,
+    machine: &str,
+    name: Name,
+) -> io::Result<(Claim, Asks)> {
+    if let Some(taken) = taken(store, machine, name)? {
         return Ok(taken);
     }
-    store.supersede(machine)?;
+    match name {
+        Name::Proved => store.supersede(machine)?,
+        Name::Unproved => store.supersede_unproved(machine)?,
+    }
     let waited = tokio::time::timeout(TAKEN_OVER_WITHIN, async {
         loop {
             tokio::time::sleep(LOOK_EVERY / 4).await;
-            if let Some(taken) = taken(store, machine)? {
+            if let Some(taken) = taken(store, machine, name)? {
                 return Ok::<_, io::Error>(taken);
             }
         }
@@ -62,12 +112,16 @@ pub(super) async fn claimed(store: &impl Store, machine: &str) -> io::Result<(Cl
     })
 }
 
-/// `machine`'s claim, where no link holds it, with the newest ask for it
+/// `machine`'s claim, where no link holds it, with the newest asks for
+/// it that a link whose far end's name is proved as `name` says heeds,
 /// read just before, so only an ask made since counts against it; this
 /// link's own ask, made before, never does.
-fn taken(store: &impl Store, machine: &str) -> io::Result<Option<(Claim, Asked)>> {
-    let asked = asked(store.superseded(machine));
-    Ok(store.claim(machine)?.map(|claim| (claim, asked)))
+fn taken(store: &impl Store, machine: &str, name: Name) -> io::Result<Option<(Claim, Asks)>> {
+    let asks = Asks {
+        proved: asked(store.superseded(machine)),
+        unproved: (name == Name::Unproved).then(|| asked(store.superseded_unproved(machine))),
+    };
+    Ok(store.claim(machine)?.map(|claim| (claim, asks)))
 }
 
 /// The ask that stands for `read`: a mark that holds none is no ask, as
@@ -90,20 +144,40 @@ fn asked(read: io::Result<Option<i64>>) -> Asked {
 /// holds none, or was taken away, is gone, so the next ask written is
 /// newer whatever its mark: it may come from a link in a process of its own whose clock went
 /// back to the very mark that stood.
-pub(super) async fn superseded(store: &impl Store, machine: &str, mut asked: Asked) {
+///
+/// Each kind of ask this link heeds is looked at ([`claimed_as`]): one
+/// by a link whose far end's name is proved always, and one by any
+/// other only where this link's own far end's name is no better
+/// proved.
+pub(super) async fn superseded_as(store: &impl Store, machine: &str, mut asks: Asks) {
     let mut looking = tokio::time::interval(LOOK_EVERY);
     loop {
         looking.tick().await;
-        match (asked, store.superseded(machine)) {
-            (Asked::Stood(before), Ok(Some(now))) if before != Some(now) => return,
-            (Asked::Stood(Some(_)), Ok(None)) => asked = Asked::Stood(None),
-            (Asked::Stood(Some(_)), Err(error)) if error.kind() == io::ErrorKind::InvalidData => {
-                asked = Asked::Stood(None);
-            }
-            (Asked::Unknown, read) => asked = self::asked(read),
-            _ => {}
+        if newer(&mut asks.proved, store.superseded(machine)) {
+            return;
+        }
+        if let Some(unproved) = &mut asks.unproved
+            && newer(unproved, store.superseded_unproved(machine))
+        {
+            return;
         }
     }
+}
+
+/// Whether `read`, a look at a mark, shows an ask newer than `asked`,
+/// the one that stood, which is moved on as [`superseded_as`] says
+/// where it shows none.
+fn newer(asked: &mut Asked, read: io::Result<Option<i64>>) -> bool {
+    match (*asked, read) {
+        (Asked::Stood(before), Ok(Some(now))) if before != Some(now) => return true,
+        (Asked::Stood(Some(_)), Ok(None)) => *asked = Asked::Stood(None),
+        (Asked::Stood(Some(_)), Err(error)) if error.kind() == io::ErrorKind::InvalidData => {
+            *asked = Asked::Stood(None);
+        }
+        (Asked::Unknown, read) => *asked = self::asked(read),
+        _ => {}
+    }
+    false
 }
 
 #[cfg(test)]
@@ -113,6 +187,22 @@ mod tests {
 
     /// How long a test waits on what it needs before failing.
     const PATIENCE: Duration = Duration::from_secs(30);
+
+    /// The claim as a link whose far end's name is proved takes it,
+    /// with the newest ask by such a link that stood.
+    async fn claimed(store: &impl Store, machine: &str) -> io::Result<(Claim, Asked)> {
+        let (claim, asks) = claimed_as(store, machine, Name::Proved).await?;
+        Ok((claim, asks.proved))
+    }
+
+    /// Waits as such a link does for an ask newer than `asked`.
+    async fn superseded(store: &impl Store, machine: &str, asked: Asked) {
+        let asks = Asks {
+            proved: asked,
+            unproved: None,
+        };
+        superseded_as(store, machine, asks).await;
+    }
 
     #[tokio::test(start_paused = true)]
     async fn an_ask_in_the_millisecond_the_claim_was_taken_still_takes_it_over() {

@@ -87,6 +87,15 @@ const SAID: &str = ".machine";
 /// mark is named so, as each opens with its machine's name.
 const APART: &str = ".apart";
 
+/// What the name of the file a newer link asks for a machine's claim
+/// in ends with, after the machine's name ([`Store::supersede`]).
+const ASKED: &str = ".newer";
+
+/// What the name of the file such an ask is written in ends with
+/// where the newer link's far end is proved by no more than its word
+/// ([`Store::supersede_unproved`]).
+const ASKED_UNPROVED: &str = ".unproved";
+
 /// What the name of a file holding the carries a machine's node told of
 /// ends with, after the machine's name.
 const TOLD: &str = ".carries";
@@ -681,6 +690,43 @@ impl Folders {
             #[cfg(test)]
             counted: Arc::default(),
         })
+    }
+
+    /// Writes an ask for `machine`'s claim in its file that ends with
+    /// `asks`, marked now, or a millisecond past the last there where
+    /// that is as late.
+    fn ask_in(&self, machine: &str, asks: &str) -> io::Result<()> {
+        let file = format!("{}{asks}", safe(machine)?);
+        // A last mark that can't be read refuses the ask, as one written
+        // without it might equal the mark the link holding the claim keeps;
+        // a read that fails heals by itself. One read whole but no mark at
+        // all never will, and no link can hold what it never parsed, so the
+        // ask writes a mark of its own over it.
+        let last = match self.asked_in(machine, asks) {
+            Err(error) if error.kind() == io::ErrorKind::InvalidData => None,
+            read => read?,
+        };
+        let at = last.map_or_else(now, |last| now().max(last + 1));
+        write_whole(&self.claims, &file, &Value::from(at))
+    }
+
+    /// The mark of the last ask for `machine`'s claim in its file that
+    /// ends with `asks`, none where none was written.
+    fn asked_in(&self, machine: &str, asks: &str) -> io::Result<Option<i64>> {
+        let file = self.claims.join(format!("{}{asks}", safe(machine)?));
+        match read_plain(&file).and_then(|bytes| {
+            String::from_utf8(bytes)
+                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
+        }) {
+            Ok(mark) => mark.trim().parse().map(Some).map_err(|error| {
+                io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    format!("{}: {error}", file.display()),
+                )
+            }),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     /// `machine`'s claim, taken, or `None` while another holds it.
@@ -1799,35 +1845,19 @@ impl Store for Folders {
     }
 
     fn supersede(&self, machine: &str) -> io::Result<()> {
-        let file = format!("{}.newer", safe(machine)?);
-        // A last mark that can't be read refuses the ask, as one written
-        // without it might equal the mark the link holding the claim keeps;
-        // a read that fails heals by itself. One read whole but no mark at
-        // all never will, and no link can hold what it never parsed, so the
-        // ask writes a mark of its own over it.
-        let last = match self.superseded(machine) {
-            Err(error) if error.kind() == io::ErrorKind::InvalidData => None,
-            read => read?,
-        };
-        let at = last.map_or_else(now, |last| now().max(last + 1));
-        write_whole(&self.claims, &file, &Value::from(at))
+        self.ask_in(machine, ASKED)
     }
 
     fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
-        let file = self.claims.join(format!("{}.newer", safe(machine)?));
-        match read_plain(&file).and_then(|bytes| {
-            String::from_utf8(bytes)
-                .map_err(|error| io::Error::new(io::ErrorKind::InvalidData, error))
-        }) {
-            Ok(mark) => mark.trim().parse().map(Some).map_err(|error| {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    format!("{}: {error}", file.display()),
-                )
-            }),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(error),
-        }
+        self.asked_in(machine, ASKED)
+    }
+
+    fn supersede_unproved(&self, machine: &str) -> io::Result<()> {
+        self.ask_in(machine, ASKED_UNPROVED)
+    }
+
+    fn superseded_unproved(&self, machine: &str) -> io::Result<Option<i64>> {
+        self.asked_in(machine, ASKED_UNPROVED)
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {

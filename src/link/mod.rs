@@ -1627,7 +1627,18 @@ async fn run_paced(
         writing.reaches_worker(&other.machine, move |machine| workers.is_worker(machine));
     }
     know_how_it_runs(starting.as_ref(), &other.machine);
-    let (claim, asked_before) = takeover::claimed(&store, &other.machine)
+    // Whether its name is proved for a takeover: by a key a hand
+    // pinned alone, the one pin [`End::vouches_for_its_maker`]
+    // trusts. This node's own dial proves none, a line's among
+    // them, whose far end is first to say the name the line is held
+    // to. It stands as the link began, whatever the ways kept say
+    // of the far end after.
+    let name = if membership.proves() && membership.pinned() == membership::Pinned::ByAHand {
+        takeover::Name::Proved
+    } else {
+        takeover::Name::Unproved
+    };
+    let (claim, asked_before) = takeover::claimed_as(&store, &other.machine, name)
         .await
         .map_err(turned_away)?;
     let reach = reach_start(&store, &other.machine);
@@ -1928,7 +1939,7 @@ async fn run_paced(
     // still lets its claim go to a newer one at once.
     let result = tokio::select! {
         result = carrying => result,
-        () = takeover::superseded(&store, &other_machine, asked_before) => Err(io::Error::new(
+        () = takeover::superseded_as(&store, &other_machine, asked_before) => Err(io::Error::new(
             io::ErrorKind::ConnectionAborted,
             format!("a newer link with {other_machine} took over"),
         )),
@@ -49805,6 +49816,16 @@ mod tests {
         tokio::task::JoinHandle<io::Result<Ending>>,
     );
 
+    /// The far end of the link `dialled` hangs up, and skiff's end is
+    /// done with it, so its hold on the name its far end said is let
+    /// go.
+    async fn hangs_up((reading, writing, link): DialledIn) {
+        drop((reading, writing));
+        let ended = tokio::time::timeout(PATIENCE, link).await;
+        let ended = ended.expect("skiff's end hears its far end hang up");
+        drop(ended.expect("its link's task ends"));
+    }
+
     /// The far end's two halves of a link to skiff, which keeps what
     /// it shares under `kept`: the test's end has said it is
     /// `machine`, that its way in releases skiff, as the end that
@@ -49845,9 +49866,14 @@ mod tests {
         AHandsPin,
         /// A key pinned to that name from a way passed on to skiff.
         AWaysPin,
+        /// No key: skiff dialled it, by a line of its SSH file, which
+        /// pins the first name said over it.
+        SkiffsOwnLine,
     }
 
-    /// As [`says_it_made_skiff`], skiff's end let in by `by`.
+    /// As [`says_it_made_skiff`], skiff's end let in by `by`. The far
+    /// end of skiff's own dial says nothing of releasing skiff, as a
+    /// machine skiff reached made nobody by that.
     async fn says_it_made_skiff_let_in_by(
         skiff: &Memory,
         kept: &std::path::Path,
@@ -49868,11 +49894,15 @@ mod tests {
                 LetInBy::Unkeyed => run(store, &realm("skiff"), end, Some(shares), None).await,
                 LetInBy::AHandsPin => run(store, &by_key, end, Some(shares), None).await,
                 LetInBy::AWaysPin => run(store, &FromAWay(by_key), end, Some(shares), None).await,
+                LetInBy::SkiffsOwnLine => {
+                    let end = dialled_by_a_line(end);
+                    run(store, &realm("skiff"), end, Some(shares), None).await
+                }
             }
         });
         let (far_reading, mut far_writing) = tokio::io::split(far);
         let hello = Hello {
-            releases: true,
+            releases: !matches!(by, LetInBy::SkiffsOwnLine),
             ..realm(machine).hello()
         };
         let have = Frame::Have {
@@ -49948,7 +49978,7 @@ mod tests {
         let mut plain = makers.clone();
         plain.as_object_mut().expect("a line").remove("maker");
         // Kestrel, which made skiff, tells by the key a hand pinned.
-        let (_kestrels_reading, mut kestrel, _) =
+        let (kestrels_reading, mut kestrel, kestrels) =
             says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
         let carries = vec![plain.clone()];
         says(&mut kestrel, &[Frame::Carries { carries }]).await;
@@ -49956,6 +49986,9 @@ mod tests {
             store.told_carries().get("kestrel") == Some(&vec![makers.clone()])
         })
         .await;
+        // Kestrel's link ends: while it stood, no end but one a hand's
+        // pin let in would have taken its name.
+        hangs_up((kestrels_reading, kestrel, kestrels)).await;
 
         // A room beside passed on a way under kestrel's name, and the
         // key it said lets this end in as kestrel.
@@ -49991,6 +50024,110 @@ mod tests {
             "and what it tells takes the place of nothing kestrel told: {:?}",
             skiff.told_carries()
         );
+    }
+
+    // The same row: what stays as it was. A newer link under a
+    // machine's name takes over from the older wherever the older's
+    // name is proved no better than its own: a key a hand pinned
+    // takes over from any, and an end no such key proved from
+    // another such, as a provider's way in that links again does,
+    // or a room beside that this node dials by a line and that
+    // dials it by a way passed on.
+    #[tokio::test(start_paused = true)]
+    async fn a_newer_link_takes_over_from_one_proved_no_better() {
+        use LetInBy::{AHandsPin, AWaysPin, SkiffsOwnLine, Unkeyed};
+        for (older, newer) in [
+            (AHandsPin, AHandsPin),
+            (Unkeyed, AHandsPin),
+            (AWaysPin, AHandsPin),
+            (SkiffsOwnLine, AHandsPin),
+            (Unkeyed, Unkeyed),
+            (AWaysPin, Unkeyed),
+            (SkiffsOwnLine, Unkeyed),
+            (Unkeyed, AWaysPin),
+            (AWaysPin, AWaysPin),
+            (SkiffsOwnLine, AWaysPin),
+            (Unkeyed, SkiffsOwnLine),
+            (AWaysPin, SkiffsOwnLine),
+            (SkiffsOwnLine, SkiffsOwnLine),
+        ] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            let said = ("kestrel", "walgit");
+            let (_olders_reading, mut olders_writing, olders) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, older).await;
+            says(&mut olders_writing, &[present("walgit")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "walgit")
+            })
+            .await;
+            let said = ("kestrel", "merlin");
+            let (_newers_reading, mut newers_writing, newers) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, newer).await;
+            let ended = tokio::time::timeout(PATIENCE, olders).await;
+            let ended = ended.map(|ended| ended.expect("its link's task ends"));
+            let why = ended.map(|ended| ended.err().map(|why| why.to_string()));
+            assert!(
+                matches!(&why, Ok(Some(why)) if why.contains("a newer link with kestrel took over")),
+                "{older:?} then {newer:?}: the older lets go: {why:?}"
+            );
+            says(&mut newers_writing, &[present("merlin")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "merlin")
+            })
+            .await;
+            assert!(
+                !newers.is_finished(),
+                "{older:?} then {newer:?}: and the newer stands"
+            );
+        }
+    }
+
+    // HBZALA's row of an end no key proved that takes over the
+    // maker's link by its hello's name (1b0e4de4, (c)) and council
+    // 000015 (F22), 8 December 2026: a newer link under a machine's
+    // name asked the older to let its claim go, and the older did,
+    // whoever asked. So an end that said the maker's name by no key,
+    // or by a key pinned from a way passed on, ended the link the
+    // maker's own key let in, as often as it dialled: a room beside
+    // kept the maker's word from this machine. An end no key a hand
+    // pinned proved asks no link so proved to let go: it is turned
+    // away as any link is that isn't let go in time. Council 000037
+    // (F1, F11, F16): the far end of this node's own dial of a line
+    // is such an end too, as that line holds it to no name before
+    // the one it says first.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_no_hands_pin_proved_takes_over_no_link_one_did() {
+        for by in [LetInBy::Unkeyed, LetInBy::AWaysPin, LetInBy::SkiffsOwnLine] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            let (_kestrels_reading, mut kestrel, kestrels) =
+                says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+            says(&mut kestrel, &[present("walgit")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "walgit")
+            })
+            .await;
+            let said = ("kestrel", "merlin");
+            let (_reading, _writing, newer) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, by).await;
+            let ended = tokio::time::timeout(PATIENCE, newer).await;
+            let ended = ended.map(|ended| ended.expect("its link's task ends"));
+            let why = ended.map(|ended| ended.err().map(|why| why.to_string()));
+            assert!(
+                matches!(&why, Ok(Some(why)) if why.contains("already carries it here")),
+                "{by:?}: it is turned away, as one not let go in time: {why:?}"
+            );
+            assert!(
+                !kestrels.is_finished(),
+                "{by:?}: and the link kestrel's key let in stands"
+            );
+            says(&mut kestrel, &[present("harrier")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "harrier")
+            })
+            .await;
+        }
     }
 
     // HBZALA d147b3b5 and the council on ab633811 (F13), 7 December
@@ -50058,7 +50195,7 @@ mod tests {
         let mut another = plain.clone();
         another["from"] = json!("wren");
         // Kestrel, which made skiff, dials in by its pinned key.
-        let (_kestrels_reading, mut kestrel, _) =
+        let (kestrels_reading, mut kestrel, kestrels) =
             says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
         let carries = vec![plain.clone()];
         says(&mut kestrel, &[Frame::Carries { carries }]).await;
@@ -50067,6 +50204,9 @@ mod tests {
             store.told_carries().get("kestrel") == Some(&kept)
         })
         .await;
+        // Kestrel's link ends: while it stood, no end but one a hand's
+        // pin let in would have taken its name.
+        hangs_up((kestrels_reading, kestrel, kestrels)).await;
         // Then an end says kestrel's name by no such key, and tells
         // nothing, a carry under the maker's mark, another carry in
         // its place and that it has none.
@@ -50433,7 +50573,7 @@ mod tests {
         );
 
         // Kestrel, which did make skiff, dials in by its pinned key.
-        let (_kestrels_reading, mut kestrel, _) =
+        let (kestrels_reading, mut kestrel, kestrels) =
             says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
         says(&mut kestrel, &[carries()]).await;
         until(&skiff, |store| {
@@ -50445,6 +50585,9 @@ mod tests {
             Some("kestrel"),
             "the machine that made skiff, let in by its key, is kept as it by name"
         );
+        // Kestrel's link ends: while it stood, no end but one a hand's
+        // pin let in would have taken its name.
+        hangs_up((kestrels_reading, kestrel, kestrels)).await;
 
         // Kept, kestrel is the maker only over a link its pinned key
         // let in: one that says its name by no such key is no

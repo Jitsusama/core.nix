@@ -863,7 +863,27 @@ it claimed, not by its clock, so an ask in the claim's own millisecond
 counts too; the second is refused only when it isn't let go within ten
 seconds. Where the first couldn't read the file as it took the claim,
 the first time it reads after stands for it, so a failed read never
-ends a link no newer one asked for. A newer link from a machine means
+ends a link no newer one asked for. An ask in `.newer` is one by a
+link that a key a hand pinned to its far end's name let in, which
+alone proves that name for a takeover. Any other link asks in the
+machine's
+`.unproved` file instead, by the same rule: one no key let in, one
+whose key was pinned from a way passed on, and each this node itself
+dialled, a line of its SSH file among them, whose far end is first to
+say the name. Only a link no hand's pin let in looks there, and which
+of the two a link is stands as it began. So a link a hand's pin let
+in ends for a newer one so let in and for no other: an end that says
+its name by no such key is refused once the ten seconds pass, in the
+words any link is that isn't let go in time, which tells it that
+such a link stands here and no more. That holds where the hand's pin
+let the link in and not at its other end: that end is a dial, whose
+far end's name nothing proves for a takeover, so it ends for any
+newer link there that says this machine's name, which ends the link
+at both. A claim let go is free to
+whichever link looks first: as a link a hand's pin let in ends, or
+hands over to a newer, one no such pin let in may carry the name
+until one so let in asks after that. A newer link from a machine
+means
 the older one's other end is gone, though it may not have heard so, as
 when that machine's node restarted while its end of the link waited on
 a write. Two of one node's own ways in to one machine, as its
@@ -883,7 +903,12 @@ own. A way whose machine no link has yet said is dialled to learn
 it, and may take a link over once before it gives way. A way that
 never keeps its machine's name, as the node's own `--ssh`, is
 dialled as ever, so such a way and any other to one machine still
-take each other's link over. Two rooms beside each other, each told
+take each other's link over. A link the machine itself dialled in by
+a key a hand pinned isn't asked here to let go for such a way. Where
+the way reaches that machine, though, the machine's own end of that
+link lets go for the way's as it arrives there, so the two still take
+each other's link over, by that end. Two rooms beside
+each other, each told
 of the other, are a third case: each dials the other, and each dial
 would take the other's link over, about once a minute for as long as
 both stood. So of two such rooms the one whose name sorts first
