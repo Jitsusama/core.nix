@@ -2931,6 +2931,40 @@ def test_emoji_finds_a_whole_word_typed_in_it(shell: Shell) -> None:
     shell.close_launcher()
 
 
+def test_an_emoji_answer_come_late_takes_the_place_of_what_stood_for_it(shell: Shell) -> None:
+    """A word the history answers late in Super+E lists its own emoji, the best one selected.
+
+    While a word's answer is asked, the emoji the last answer found stand for it where they hold
+    every letter typed (launcher/EmojiSearch.js's whileAsked). An answer come past a frame was
+    taken in place, as one is at home: those emoji stayed above it, gone and still selected, and
+    the word's own came in under them, Party popper the thirty-third row of "tada" with Takeout
+    box selected (the net's desktop VM under load, 2026-12-06). The history is held stopped as
+    the word's last letters are typed, so its answers come late whatever the builder's load.
+    """
+    shell.as_account(shell.ipc("collection", "emoji"))
+    shell.launcher_ready()
+    shell.launcher_until(lambda shown: shown["rows"][:1] == [FIRST_GROUP])
+    shell.type_in("t")
+    # Emoji lists nothing for a t until the history answers, so these are its answer's.
+    shell.launcher_until(lambda shown: shown["count"] > 0)
+    since = shell.mark()
+    with launcher_on_niri.history_stopped(shell):
+        shell.send_chars("ada")
+        shell.reported("listed without answers", lambda rest: rest == "", since)
+        shell.launcher_until(lambda shown: shown["typed"] == "tada")
+        stood = shell.showing()
+    shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Party popper")
+    shown = shell.showing()
+    shell.close_launcher()
+    # With none standing for it, a late answer has no rows to come in under, and shows nothing.
+    assert stood["count"] > 0, "no emoji of t's answer stood for tada's while it was asked"
+    assert stood["rows"][:1] != ["Party popper"], f"t's answer led with it: {stood['rows']}"
+    led = (shown["rows"][:1], shown["went"])
+    assert led == (["Party popper"], 0), (
+        f"tada's answer came in with {shown['went']} gone rows held, {shown['rows']}"
+    )
+
+
 # How the head says a find the history answered only in part, in normal: those shown, of all it
 # found (Launcher.qml's narrowed, which showing() gives as `found`).
 FOUND_OF = re.compile(r"(\d+) of (\d+) found")
