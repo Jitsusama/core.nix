@@ -121,12 +121,12 @@ SECRET = re.compile(
 # A name given a value of some length, and the names that make it a secret's: the word alone
 # or anywhere in a longer name, however joined (DB_PASSWORD, secretKey, AuthToken, PASSWORD2).
 # The name is weighed apart from the search so a long run of marks costs no more than its length.
-# Markdown's marks for bold and code may sit about the name and before the value, and the
-# value is any eight characters with no space among them: a password may hold a mark itself.
-# A value of several short words is not told from a sentence, and is not weighed.
-ASSIGNED = re.compile(
-    r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*]{0,4}\s*[\"'`*]{0,4}\S{8})"
-)
+# Markdown's marks for bold and code may sit about the name, and the value is measured as
+# each reading measures it: marks, escapes, quotes and spaces may stand before it however they
+# fall, and it is any eight characters with no space among them, since a password may hold a
+# mark itself. A value of several short words is not told from a sentence, and is not weighed.
+VALUED = r"[\s\\\"'`*_]*\S{8}"
+ASSIGNED = re.compile(r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=" + VALUED + ")")
 # The words that make a key a secret's, joined to it in a name (PRIVATE_KEY, signingKey) or
 # standing before a bare `key`: spaced as prose spaces a name (the API key: ...), or dotted
 # as a file of settings dots one (api.key=).
@@ -146,10 +146,10 @@ MARKS = re.compile(r"[*`]|(?<![A-Za-z0-9_])_+|_+(?![A-Za-z0-9])")
 # as many as written as its page shows, in the same order.
 GIVEN = re.compile(r"[:=]")
 # The name before one, read backward from it over the line as its page shows it, and the
-# value after one, measured as written: marks, escapes, quotes and spaces may stand before
-# it however they fall, and the marks a value holds are its own and count toward its eight.
+# value after one, measured as written: the marks a value holds are its own and count
+# toward its eight.
 NAME_BACKWARD = re.compile(r"\s*[\"']{0,4}([A-Za-z0-9_-]{1,64})")
-VALUE = re.compile(r"[\s\\\"'`*_]*\S{8}")
+VALUE = re.compile(VALUED)
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"

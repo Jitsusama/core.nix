@@ -336,6 +336,10 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "PASS\\_WORD: \\* " + "hunter8u" * 2,
         'PASS\\_WORD: " ' + "hunter8v" * 2 + ' "',
         "PASS\\_WORD: ' " + "hunter8x" * 2 + " '",
+        # The same set off by an underscore and a space, and over a value of eight as written
+        # that its page shows as six: only the page shows the name, so only it measures these.
+        "PASS\\_WORD: _ " + "hunter8l" * 2,
+        "PASS\\_WORD: aB3*dE`8",
         # A name only the page shows: its colon or equals escaped, quoted with each kind of
         # quote, and standing past many places that give no secret.
         "Password\\: " + "hunter8w" * 2,
@@ -364,6 +368,13 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "db*pass` : " + "hunter8b" * 2,
         "db*pass*: " + "hunter8c" * 2,
         "HOST=localhost db*pass: " + "hunter8j" * 2 + " A=" + "b" * 8,
+        # The same name over a value set off by a mark, an escape or a quote and a space: the
+        # written reading measures a value as the page's does.
+        'db*pass: " ' + "hunter8d" * 2 + ' "',
+        "db*pass: ' " + "hunter8e" * 2 + " '",
+        "db*pass: ` " + "hunter8f" * 2 + " `",
+        "db*pass: \\* " + "hunter8g" * 2,
+        "db*pass: _ " + "hunter8h" * 2,
         "use np" + "m_" + "a1B2c3D4" * 3 + "ab-_cd",
         # A name only the page shows, over a value of eight that holds marks of its own.
         "Log in. __Password:__ aB3*dE`7",
