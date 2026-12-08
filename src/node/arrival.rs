@@ -212,6 +212,7 @@ impl Arrivals {
         });
         let before = cells_of(&kept);
         kept.retain(|id, one| runs(id) || now.saturating_sub(one.ran) < KEPT);
+        let mut arrived = Vec::new();
         for session in &here {
             if let Some(one) = kept.get_mut(&session.id) {
                 one.ran = now;
@@ -230,6 +231,7 @@ impl Arrivals {
                     stands: true,
                 };
                 kept.insert(session.id.clone(), one);
+                arrived.push((session.id.clone(), waited.carry.clone()));
             }
         }
         // Only a cell whose session no longer runs here is let go, so
@@ -273,6 +275,7 @@ impl Arrivals {
         for (id, one) in kept.iter_mut() {
             one.stands = !taken.contains(id);
         }
+        says_arrived(&kept, &arrived);
         cells_of(&kept) != before
     }
 
@@ -393,6 +396,35 @@ impl Arrivals {
             if !later {
                 made.insert(key, daemon::Record::from(record));
             }
+        }
+    }
+}
+
+/// Says of each of `arrived`, a session whose cell was read just
+/// now and the carry it was started by, which cell it stands as and
+/// where it was carried from, or that the cell it brought stands as
+/// none for now: once, as its cell is read. The cell is named by a
+/// file in the handover of the machine it left, which that
+/// machine's sessions can write, so the log is where a person reads
+/// what a carried session came to stand as. Quoted, since a linked
+/// node and that file said them.
+fn says_arrived(kept: &BTreeMap<String, Kept>, arrived: &[(String, Carried)]) {
+    for (id, Carried { from, quest, .. }) in arrived {
+        let Some(one) = kept.get(id) else {
+            continue;
+        };
+        let cell = &one.brought.cell;
+        if one.stands {
+            said!(
+                "session {id:?}, carried from {from:?} in {quest:?}, stands here as the cell \
+                 {cell:?}, which a file in its handover names"
+            );
+        } else {
+            said!(
+                "session {id:?}, carried from {from:?} in {quest:?}, brought the cell \
+                 {cell:?}, which a file in its handover names: another session here goes by \
+                 it, or two brought it, so it stands as none for now"
+            );
         }
     }
 }
@@ -931,6 +963,37 @@ mod tests {
             arrivals.own(&sessions),
             HashMap::from([("HARBOR".to_owned(), "stand1".to_owned())]),
             "neither a session named as its cell nor one that never arrived"
+        );
+    }
+
+    // HBZALA's ask, 8 December 2026: a session carried here stands
+    // as the cell a file in its handover names, which the sessions
+    // of the machine it left can write, and nothing in the log said
+    // which cell a session came to stand as, or from where.
+    #[test]
+    fn a_carried_session_that_stands_as_a_cell_is_said_with_its_cell_and_where_from() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let sessions = vec![session("s-harbour", "stand1", "skiff")];
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        let stands = format!(
+            "session \"s-harbour\", carried from \"tern\" in {QUEST:?}, stands here as the \
+             cell \"HARBOR\", which a file in its handover names"
+        );
+        let said = crate::lines::said();
+        assert!(
+            said.contains(&stands),
+            "the log says which cell it stands as, and where it came from: {said:?}"
+        );
+        // Read again, it is said no second time.
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW + 60_000);
+        let said = crate::lines::said();
+        assert_eq!(
+            said.iter().filter(|line| **line == stands).count(),
+            1,
+            "once, as its cell is read: {said:?}"
         );
     }
 

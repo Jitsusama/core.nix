@@ -39,7 +39,7 @@ use tokio::net::UnixStream;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::{AbortHandle, JoinSet};
 
-use super::starts::{Ask, Asked, Asks};
+use super::starts::{Ask, Asked, Asks, Homing};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
 use crate::steer::Steer;
 use crate::wire::{Ran, Reply, Request, Response, Run, Start};
@@ -153,6 +153,9 @@ enum Carried {
         to: String,
         #[serde(default)]
         checked: bool,
+        /// What the node says of a carry asked back to this machine.
+        #[serde(default)]
+        back: Homing,
     },
     End {
         held: String,
@@ -196,7 +199,17 @@ impl Carried {
             Asked::Update => Self::Update,
             Asked::Stood => Self::Stood,
             Asked::Stays { lift } => Self::Stays { lift },
-            Asked::Carry { quest, to, checked } => Self::Carry { quest, to, checked },
+            Asked::Carry {
+                quest,
+                to,
+                checked,
+                back,
+            } => Self::Carry {
+                quest,
+                to,
+                checked,
+                back,
+            },
             Asked::End { held, by } => Self::End { held, by },
             Asked::Hypha {
                 quest,
@@ -247,7 +260,17 @@ impl Carried {
             Self::Update => Asked::Update,
             Self::Stood => Asked::Stood,
             Self::Stays { lift } => Asked::Stays { lift },
-            Self::Carry { quest, to, checked } => Asked::Carry { quest, to, checked },
+            Self::Carry {
+                quest,
+                to,
+                checked,
+                back,
+            } => Asked::Carry {
+                quest,
+                to,
+                checked,
+                back,
+            },
             Self::End { held, by } => Asked::End { held, by },
             Self::Hypha {
                 quest,

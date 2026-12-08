@@ -11692,7 +11692,12 @@ impl<S: Store> Shared<S> {
             let asked = self.asking_seat(quest, to);
             let seated = self.seat_for_asked(quest, &from, to).await?;
             let asking = self.tell_asking((quest, &from, to));
-            let carried = self.asks.carry(&from, quest, to, true).await;
+            let carried = if to == self.machine {
+                let back = self.homing(&sessions, quest, &from).await;
+                self.asks.carry_back(&from, quest, to, back).await
+            } else {
+                self.asks.carry(&from, quest, to, true).await
+            };
             if let Ok(Ok(Response::Carried(answer))) = &carried {
                 let carry = (quest, &from[..], to);
                 self.keep_asked_carry(&sessions, answer, carry).await;
@@ -11719,6 +11724,52 @@ impl<S: Store> Shared<S> {
         .await
         .map_err(|error| format!("its carry stopped: {error}"))?
         .map(Response::Carried)
+    }
+
+    /// What this node says to its own end of the link with `from` as
+    /// it asks that machine to carry `quest` back here, for that end
+    /// to hold the carry's arrivals to
+    /// ([`link::starts::Homing`]): each of `sessions` its record holds
+    /// of the quest on `from`, ended or not, with the quest's own id
+    /// for the quest's trees; and why it would refuse the arrival of
+    /// that carry in the agent fence as this machine stands now,
+    /// where it would. That end starts each arrival in the agent
+    /// fence at least, and the machine asked weighs one ahead only as
+    /// the arrival declares it, so one this machine could never start
+    /// so is found here, before any session is told. Weighed as a
+    /// relayed start is placed ([`Self::here`]), counting nothing; a
+    /// machine only too full now is no refusal by this, as it may
+    /// have room by the time one arrives.
+    async fn homing(&self, sessions: &[Session], quest: &str, from: &str) -> link::starts::Homing {
+        use crate::placement::{DeclaredFence, FenceFrom, FenceKind};
+        let mut listed: std::collections::BTreeSet<String> = sessions
+            .iter()
+            .filter(|one| one.quest.as_deref() == Some(quest) && one.machine == from)
+            .map(|one| one.id.clone())
+            .collect();
+        listed.insert(quest.to_owned());
+        let own = crate::carry::Done {
+            session: quest.to_owned(),
+            started_before: None,
+        };
+        let mut arriving = crate::carry::arriving(quest, from, &self.machine, &own, None);
+        arriving.work.fence = Some(DeclaredFence {
+            kind: FenceKind::Fence,
+            from: FenceFrom::Default,
+        });
+        let fence = Self::persons_relay_fence(&arriving);
+        let admits = self.admits().await;
+        let screen = held_screen(fence);
+        let placed = self.place(&arriving.work, Counts::Never, fence, screen, &admits);
+        let unfenced = if let Placement::Refused { misses } = placed {
+            Some(placement::said(&misses))
+        } else {
+            None
+        };
+        link::starts::Homing {
+            sessions: listed,
+            unfenced,
+        }
     }
 
     /// Gives machine `to` a seat on `quest` before a carry of it there
@@ -61420,6 +61471,67 @@ esac
                 .as_ref()
                 .is_err_and(|why| why.starts_with("skiff doesn't take it now: ")),
             "an agent's, which here runs no command for, stays refused: {refused:?}"
+        );
+    }
+
+    /// What skiff's node says to its end of a link as it asks `from`
+    /// to carry `quest` back to it, `sessions` being what its record
+    /// holds: each session it lists, and why it would start nothing
+    /// in the agent fence now, if it wouldn't.
+    async fn told_back(
+        skiff: &Shared<Memory>,
+        sessions: &[Session],
+        (quest, from): (&str, &str),
+    ) -> (Vec<String>, Option<String>) {
+        let back = skiff.homing(sessions, quest, from).await;
+        (back.sessions.into_iter().collect(), back.unfenced)
+    }
+
+    // KP0L6A's 3dc312df and HBZALA's ask, 8 December 2026: a carry
+    // asked back let whatever the room then asked, and the room's
+    // look ahead weighed each arrival before this machine raised it
+    // to the agent fence. The node now says with such a carry which
+    // sessions its own record holds of the quest on that room, the
+    // quest's id among them for its trees, and why it would start
+    // nothing in the agent fence, where it wouldn't.
+    #[tokio::test]
+    async fn a_carry_asked_back_says_what_may_arrive_and_whether_the_agent_fence_starts() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let sessions = [
+            on_quest("s-harbour", "HARBOR", "tern", "idle", QUEST),
+            on_quest("s-quay", "QUAY01", "tern", "ended", QUEST),
+            on_quest("s-wharf", "WHARF1", "wren", "idle", QUEST),
+            on_quest("s-dory", "DORY01", "tern", "idle", "QEST-20261115-DORY01"),
+        ];
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let skiff = holding_skiff(dir.path(), Memory::default(), None, processes);
+        let (listed, unfenced) = told_back(&skiff, &sessions, (QUEST, "tern")).await;
+        assert_eq!(
+            listed,
+            [QUEST, "s-harbour", "s-quay"],
+            "the quest's sessions its record holds on tern, ended or not, and the quest's \
+             own trees; none on another machine or of another quest"
+        );
+        assert!(
+            unfenced.is_some(),
+            "skiff's fences run no command here, so it says why none starts: {unfenced:?}"
+        );
+        let other = tempfile::tempdir().expect("a temporary folder");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut fenced = holding_skiff(other.path(), Memory::default(), None, processes);
+        runs_commands(&mut fenced, other.path());
+        let (_, unfenced) = told_back(&fenced, &sessions, (QUEST, "tern")).await;
+        assert!(
+            unfenced.is_some(),
+            "one whose strict fence alone runs a command starts none in the agent fence: \
+             {unfenced:?}"
+        );
+        declares_agent_fence(&fenced.declared, |_| {});
+        let (_, unfenced) = told_back(&fenced, &sessions, (QUEST, "tern")).await;
+        assert_eq!(
+            unfenced, None,
+            "one whose agent fence runs a command would start an arrival in it"
         );
     }
 

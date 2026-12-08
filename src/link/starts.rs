@@ -157,6 +157,23 @@ pub enum Asking {
     Dialled,
 }
 
+/// What this machine's node says to its own end of a link with a
+/// carry it asks the other machine to make back to this one: none of
+/// it goes over the link. To an end the other machine dialled it
+/// crosses this machine's own socket, as the ask does.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Homing {
+    /// The sessions this node's record holds of the quest on the
+    /// machine asked, and the quest's id for the quest's own trees:
+    /// the only arrivals the end lets for this carry.
+    pub sessions: BTreeSet<String>,
+    /// Why this machine would refuse a start of that carry's arrival
+    /// in the agent fence as it stands now, where it would: the end
+    /// starts each arrival in that fence at least.
+    pub unfenced: Option<String>,
+}
+
 /// What is asked of another machine.
 pub(super) enum Asked {
     /// Start a program held there.
@@ -190,11 +207,13 @@ pub(super) enum Asked {
     Lend(Lend, mpsc::Sender<Lent>),
     /// Carry `quest`'s sessions off that machine to the machine `to`, as
     /// the person asks, once this machine's node `checked` the person
-    /// asked.
+    /// asked. `back` is what that node says to this machine's end
+    /// where `to` is this machine, and nothing where it isn't.
     Carry {
         quest: String,
         to: String,
         checked: bool,
+        back: Homing,
     },
     /// End the session held there as `held` for good, as `by` asks, who
     /// this machine's node judged.
@@ -601,6 +620,34 @@ impl Asks {
             quest: quest.to_owned(),
             to: to.to_owned(),
             checked,
+            back: Homing::default(),
+        };
+        self.send(machine, asked, None).await
+    }
+
+    /// Asks `machine` to carry `quest`'s sessions back to this
+    /// machine, `to`, as [`Self::carry`] asks any carry the person's
+    /// own login asked here, saying `back` to this machine's end of
+    /// the link: which arrivals it lets for the carry, and whether
+    /// this machine would start them in the agent fence. A carry
+    /// back asked by [`Self::carry`] lists none, so its end lets no
+    /// arrival for it.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::carry`] says.
+    pub async fn carry_back(
+        &self,
+        machine: &str,
+        quest: &str,
+        to: &str,
+        back: Homing,
+    ) -> Result<Reply, Unsent> {
+        let asked = Asked::Carry {
+            quest: quest.to_owned(),
+            to: to.to_owned(),
+            checked: true,
+            back,
         };
         self.send(machine, asked, None).await
     }

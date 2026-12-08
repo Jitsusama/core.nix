@@ -2487,26 +2487,40 @@ The lines are:
     word for word the arrival of a carry nobody ordered, from that
     worker, needing this machine by name and saying nothing more,
     and a `Carry` of its quest to this machine that this end sent
-    that worker `checked`, within the hour, stands unanswered: a
-    carry's steps ask each start before the carry is answered. It
+    that worker `checked`, within the hour, stands unanswered and
+    listed the session that arrives, or the quest itself for its
+    own trees: a carry's steps ask each start before the carry is
+    answered. This machine's node says with such a carry, to its
+    own end and never over the link, the sessions its record holds
+    of the quest on that worker; the arrival of any other is
+    refused, and one listed is let once, and again only under the
+    name it was first asked by, which joins the first. It
     sends a worker such a `Carry` only where a make of its own
     node's booked that worker's name, so its dial held the worker's
     hello to that name before the machine linked; of any other
     worker it asks none, answering its node that it would start
     nothing that came back, so no session is told. Nor does it
+    send one where its node says, with the carry, that it would
+    refuse a start in the agent fence as it stands. Nor does it
     send one to a machine its node made for the person, no worker
-    by its way in, while it would weigh what that machine asks as a
-    worker's, by what the two machines declare or while one has yet
-    to say what it declares: that arrival would be no carry's this
-    end asked. The start must be asked under a name of that
+    by its way in, unless this machine has said it declares itself
+    no worker: one that declares itself a worker would weigh what
+    that machine asks as a worker's whenever it declares itself one
+    too, so that arrival would be no carry's this end asked, and
+    one that has yet to say is to be asked again in a moment. The
+    start must be asked under a name of that
     worker's own, its machine's name, cut to 47 bytes, a dash and
     sixteen hex digits, as a node names each start it asks of
     another machine: this machine's node joins a start to one asked
     before under the same name. Such a dial
-    proves no name as a key does, so the start is handed on unproven
-    and its mark as the person's carry doesn't pass: by reading the
-    node, the session then arrives under a new address, the alias
-    and ties of its cell left behind. One that
+    proves no name as a key does, so the start is handed on
+    unproven. Its mark as the person's carry goes on as the worker
+    said it all the same, since this end's own ask listed the
+    session: by reading the node, a machine that keeps no maker
+    then notes the session's cell, and it arrives as the cell a
+    file in that worker's handover names, unless a session there
+    that has not ended goes by that name; the node's log says which
+    cell each carried session stands as. One that
     declares no fence is handed on
     declaring the agent fence, so this machine's node starts it in
     that fence or not at all, since an agent on the room wrote the
@@ -2515,8 +2529,10 @@ The lines are:
     one whose pi fences itself lays none, so there the arrival's
     steps before pi read the handover as the node's own account.
     The room weighed the arrival as it declared it, before this end
-    raised its fence, so a machine that can't start it in the agent
-    fence refuses it once its session has ended on the room. A
+    raised its fence, which is why the carry is sent only where
+    this machine's node would start one in the agent fence as it
+    stood; one that can't by the time an arrival comes refuses it,
+    its session ended on the room. A
     carry to this machine that another machine's end asks the
     worker is held by neither end: its arrivals are no carry's this
     end asked, and are weighed as any other start of that worker's.
