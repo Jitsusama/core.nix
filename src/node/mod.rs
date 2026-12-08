@@ -18380,29 +18380,61 @@ impl<S: Store> Shared<S> {
     /// `from`, and one whose arrival has yet to begin doesn't run
     /// here. Nor is one of a session parked here to wake
     /// ([`stands`]), as a room beside's word is held
-    /// ([`Self::stands_as_its_cell`]): the end lets an arrival of a
-    /// carry asked back only for a session this node listed
-    /// ([`Self::homing`]), which its record held on `from` then.
+    /// ([`Self::stands_as_its_cell`]), or of one its presence here
+    /// says stands, or a pi host here woke lately, though the
+    /// record has yet to hold it so ([`Self::stands_here_as`]): the
+    /// end lets an arrival of a carry asked back only for a session
+    /// this node listed ([`Self::homing`]), which its record held
+    /// on `from` then.
     fn persons_carry_noted(
         &self,
         (from, proven): (&str, bool),
         asked: &Start,
     ) -> Option<(String, arrival::Carried)> {
         let (session, carried) = carry_noted(from, &asked.command).filter(|_| asked.carries)?;
-        let stands_here = !proven && {
-            let inner = self.lock();
-            let mut each = inner.state.each_session();
-            each.any(|one| one.id == session && one.machine == self.machine && stands(one))
-        };
-        if stands_here {
+        let stands_here = (!proven).then(|| self.stands_here_as(&session)).flatten();
+        if let Some(how) = stands_here {
             said!(
                 "{session:?} carried from {from:?} wouldn't be noted: it stands here \
-                 already, running or parked, as its start is asked, so it keeps what it \
-                 stands as"
+                 already, {how}, as its start is asked, so it keeps what it stands as"
             );
             return None;
         }
         Some((session, carried))
+    }
+
+    /// How `session` stands on this machine, where it does: running
+    /// or parked to wake as the node's record holds it ([`stands`]),
+    /// which is judged again as a relayed start that names a session
+    /// is asked ([`Self::judged_since_asked`]); or by one reading of
+    /// the store's presences ([`Self::standing_and_woken`]): one a
+    /// pi host here woke lately, its own pi yet to name itself,
+    /// which the record holds as neither for that half minute or
+    /// so, or one that runs or waits parked there. Both lists are
+    /// asked, since a session whose pi names itself between that
+    /// judgement and this reading is among the woken no longer. A
+    /// wake stands no longer than [`WOKEN_STANDS`].
+    fn stands_here_as(&self, session: &str) -> Option<&'static str> {
+        let recorded = {
+            let inner = self.lock();
+            let mut each = inner.state.each_session();
+            each.any(|one| one.id == session && one.machine == self.machine && stands(one))
+        };
+        if recorded {
+            return Some("running or parked");
+        }
+        let (standing, woken) = self.standing_and_woken();
+        let among = |those: &[store::Presence]| those.iter().any(|one| one.session == session);
+        if among(&standing) {
+            Some(
+                "running or parked as its presence here says now, which this node's record \
+                 doesn't hold",
+            )
+        } else if among(&woken) {
+            Some("just woken by its host")
+        } else {
+            None
+        }
     }
 
     /// Notes the arrival of `session`, which [`Self::stands_as_its_cell`]
