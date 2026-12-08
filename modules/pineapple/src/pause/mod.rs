@@ -31,6 +31,7 @@ mod standing;
 mod stopping;
 mod system;
 mod tending;
+mod undoing;
 mod units;
 mod words;
 
@@ -58,6 +59,15 @@ pub const PAUSED: &str = "paused";
 
 /// How long a resume that couldn't take a step waits to try it again.
 const RETRY_MS: u64 = 60_000;
+
+/// What the daemon minds from one look to the next of stops whose
+/// records can't be written: when each standing stop's starts were
+/// last asked, and what each resumed stop's undo left.
+#[derive(Default)]
+struct Minding {
+    starts: standing::Minded,
+    undone: undoing::Unmarked,
+}
 
 /// What a machine pauses for a stop on everything, as its config names it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -192,88 +202,6 @@ pub fn id(at: u64) -> String {
     format!("stop-all-{at}")
 }
 
-/// Undoes what the stop `id` paused here and on each machine it reached,
-/// once its record is resumed, and marks what it paused undone; what it
-/// couldn't undo is kept, to be tried again after a minute.
-fn undo(
-    plan: &Plan,
-    state: &Path,
-    paused: &mut Value,
-    host: &str,
-    at: u64,
-    runs: &mut dyn Runs,
-) -> io::Result<Vec<Took>> {
-    let id = paused["id"].as_str().unwrap_or_default().to_owned();
-    let (froze, timers, starts) = (
-        names(paused, "froze"),
-        names(paused, "timers"),
-        names(paused, "starts"),
-    );
-    let machines: Vec<Reached> = paused["machines"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Reached::from_kept)
-        .collect();
-    let mut failed = Vec::new();
-    let frozen = units::settle(plan, runs, "thaw", &froze).map_or_else(Vec::new, |(left, why)| {
-        failed.push(couldnt(&format!("thaw {}", named(&left)), &why));
-        left
-    });
-    let timers_left = units::start(plan, runs, &timers).map_or_else(Vec::new, |(left, why)| {
-        failed.push(couldnt(
-            &format!("start agents' timers {}", named(&left)),
-            &why,
-        ));
-        left
-    });
-    let starts_left = reach::resume_starts(plan, runs, &starts, &mut failed);
-    let mut took = vec![Took {
-        machine: host.to_owned(),
-        failed,
-        recorded: true,
-        reached: true,
-        realm: None,
-    }];
-    let said = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(&id))))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
-    let mut machines_left = Vec::new();
-    for machine in &machines {
-        let one = match &said {
-            Some(said) => reach::elsewhere(plan, runs, machine, said, "resume"),
-            None => Took {
-                machine: machine.machine.clone(),
-                failed: vec!["its stop's record here can't be read".to_owned()],
-                recorded: false,
-                reached: true,
-                realm: machine.realm.clone(),
-            },
-        };
-        if one.failed.is_empty() {
-            took.push(one);
-        } else if one.reached || machine.asked {
-            machines_left.push(machine.kept());
-            took.push(one);
-        }
-        // Otherwise the resume never ran there, and nothing says the stop
-        // did, as a stop kept before it was asked can't: there is nothing
-        // to undo, so it isn't tried again.
-    }
-    if took.iter().all(|one| one.failed.is_empty()) {
-        paused["undone"] = json!(at);
-        paused["retry_at"] = Value::Null;
-    } else {
-        paused["froze"] = json!(frozen);
-        paused["timers"] = json!(timers_left);
-        paused["starts"] = json!(starts_left);
-        paused["machines"] = json!(machines_left);
-        paused["retry_at"] = json!(at + RETRY_MS);
-    }
-    write_paused(state, &id, paused)?;
-    Ok(took)
-}
-
 /// What `pineapple serve` does each time it looks, unless a stop or a
 /// resume is under way: while a stop-all stands, freezes agents' work and
 /// stops agents' timers started since, and each minute refuses agents'
@@ -283,11 +211,13 @@ fn undo(
 /// it paused, as [`settle`] does, but never while a newer stop-all
 /// stands, whose hold that undo would let go. It holds this machine
 /// alone: one the stop reached keeps nothing a look there reads, so
-/// its starts are asked refused at the stop and by nothing after.
+/// its starts are asked refused at the stop and by nothing after. A
+/// record that can't be written is told as what the look couldn't hold
+/// or undo, and fails nothing else of it.
 ///
 /// # Errors
 ///
-/// Why what a stop paused couldn't be read or written.
+/// Why the pause folder's lock couldn't be opened or taken.
 pub fn tend(
     plan: &Plan,
     state: &Path,
@@ -295,19 +225,20 @@ pub fn tend(
     at: u64,
     runs: &mut dyn Runs,
 ) -> io::Result<Tended> {
-    let mut minded = standing::Minded::default();
+    let mut minded = Minding::default();
     tend_minding(plan, state, host, (at, &mut minded), runs)
 }
 
 /// Tends as [`tend`] does, minding in `minded` when each standing
-/// stop's starts were asked with its record unwritten, which only a
+/// stop's starts were asked with its record unwritten, and what each
+/// resumed stop's undo left with its record unwritten, which only a
 /// caller that keeps it from look to look paces to each minute: `tend`
-/// keeps none, so asks at each look.
+/// keeps none, so asks, and undoes whole, at each look.
 fn tend_minding(
     plan: &Plan,
     state: &Path,
     host: &str,
-    (at, minded): (u64, &mut standing::Minded),
+    (at, minded): (u64, &mut Minding),
     runs: &mut dyn Runs,
 ) -> io::Result<Tended> {
     let Some(_held) = try_lock(state)? else {
@@ -360,13 +291,18 @@ fn tend_minding(
                 }
             }
             tended.unheld.extend(again.unheld);
-            if let Some(asked) = standing::hold_starts(plan, state, paused, at, minded, runs) {
+            if let Some(asked) =
+                standing::hold_starts(plan, state, paused, at, &mut minded.starts, runs)
+            {
                 starts.gather(&mut tended, asked);
             }
             tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
-            let took = undo(plan, state, paused, host, at, runs)?;
-            tended.took.push((id, took));
+            // A record its undo couldn't write fails that undo's last
+            // step and no more of the look: the stops after are undone too.
+            if let Some(took) = minded.undone.undo(plan, state, paused, host, at, runs) {
+                tended.took.push((id, took));
+            }
         }
     }
     let Tended { froze, missed, .. } = &mut tended;
@@ -377,11 +313,13 @@ fn tend_minding(
 /// Undoes what each stop-all under `state` paused once its record is
 /// resumed, however that was: by Joel's command, or his Resume in the
 /// launcher; waiting for a stop or a tend under way to finish. Answers
-/// how each machine took it.
+/// how each machine took it: a record that couldn't be marked undone is
+/// a step this machine couldn't take, and each stop after it is undone
+/// all the same.
 ///
 /// # Errors
 ///
-/// Why what a stop paused couldn't be read or marked undone.
+/// Why the pause folder's lock couldn't be opened or taken.
 pub fn settle(
     plan: &Plan,
     state: &Path,
@@ -399,7 +337,7 @@ pub fn settle(
     for (_, mut paused) in pauses(state) {
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if paused["undone"].is_null() && !standing.contains(&id) {
-            took.extend(undo(plan, state, &mut paused, host, at, runs)?);
+            took.extend(undoing::undo(plan, state, &mut paused, host, at, runs));
         }
     }
     Ok(took)
@@ -630,17 +568,15 @@ fn written_lock(state: &Path) -> io::Result<File> {
 /// refusal is the answer in place of the open's. A look then goes on
 /// to freeze again the work its record names, which needs nothing
 /// written, where it used to fail whole and leave work the jobs
-/// sorter thawed running. What it can't write it
-/// tells, as it does of a record that can't be put in place, so work
-/// started since the stop still runs on. A stop resumed and not yet
-/// undone is undone there, at a look or by a resume typed where no
-/// newer stop stands, and then answered as failed, its mark unwritten,
-/// as wherever its record can't be written: it is undone again at
-/// each look. Where two are, a resume typed undoes the first by its
-/// record's name, and a look the first whose retry isn't still to
-/// come; the mark that failed ends the look or the resume there, so
-/// the other waits. Where no lock was made before and none can be,
-/// why it couldn't be made is the answer.
+/// sorter thawed running. What it can't write it tells, as it does of
+/// a record that can't be put in place, so work started since the
+/// stop still runs on. A stop resumed and not yet undone is undone
+/// there, at a look or by a resume typed where no newer stop stands,
+/// its mark that couldn't be written told as a step not taken, as
+/// wherever its record can't be written (undoing.rs): each such
+/// stop is undone, and the daemon, minding what it undid, doesn't
+/// undo it again. Where no lock was made before and none can be, why
+/// it couldn't be made is the answer.
 fn lock_file(state: &Path) -> io::Result<File> {
     written_lock(state)
         .or_else(|unwritten| File::open(state.join(PAUSED).join(".lock")).map_err(|_| unwritten))

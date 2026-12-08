@@ -14,7 +14,7 @@ use std::io;
 use std::path::Path;
 
 use super::standing::{TIMERS, each_look, held_again, rests_on, starts_of, told_beside};
-use super::{Plan, Runs, Tended, named, one_line, refused_again, said, standing, tend_minding};
+use super::{Minding, Plan, Runs, Tended, named, one_line, refused_again, said, tend_minding};
 
 /// How long a failure that lasts goes untold once told, in milliseconds:
 /// an hour, so a machine gone that still lacks a standing stop, tried
@@ -38,7 +38,8 @@ pub(super) const TELLS_AN_HOUR: usize = 4;
 /// one realm failing in two ways spends one ration. It holds too a tend
 /// that fails whole, since when each look has been passed over, and
 /// when each stop whose record can't be written last had its starts
-/// asked.
+/// asked, and what each resumed stop's undo left where its record
+/// couldn't be written.
 #[derive(Default)]
 pub struct Tending {
     stood: Vec<String>,
@@ -52,7 +53,7 @@ pub struct Tending {
     failing: Lasting,
     passed: Option<Passed>,
     unlooked: Lasting,
-    minded: standing::Minded,
+    minded: Minding,
 }
 
 /// Looks on end that held agents' timers and found none the stop had
