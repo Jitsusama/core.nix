@@ -261,7 +261,10 @@ impl Memory {
     /// the mesh's folders in a process of its own, beside its machine's
     /// node: it holds what the folders hold, as a clone does, and
     /// nothing of what this one keeps in memory alone, the far ends its
-    /// links noted and the claims it holds.
+    /// links noted and the claims it holds. One thing it doesn't show:
+    /// the folders' node keeps a far session's stamp unwritten for up
+    /// to five minutes, so a second store over them reads that `at`
+    /// behind, where this one reads each as last said.
     #[must_use]
     pub fn apart(&self) -> Self {
         Self(Arc::clone(&self.0), Opened::default())

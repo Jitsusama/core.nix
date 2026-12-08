@@ -25,9 +25,14 @@
 //! - `at` goes unread as a reason to send soon: the node's records and
 //!   the launcher take it as when a far session was last heard, which a
 //!   minute's lag leaves true enough, and the harness reads it only of
-//!   presences with an owner, which far ones lack. It goes in each body
-//!   sent, and at least each minute while it moves, or each ten minutes
-//!   to a worker.
+//!   presences with an owner, which far ones lack, and of a starting
+//!   session's own last presence, which it takes as its restart within
+//!   ten minutes. A node's own store may leave the `at` in a session's
+//!   file up to five minutes behind the one it reads out (its
+//!   `TICKS_FOR`), which that last reading meets, and the node's own
+//!   next run until each machine says its sessions again. It goes in
+//!   each body sent, and at least each minute while it moves, or each
+//!   ten minutes to a worker.
 //! - Of `usage`, only what the launcher's lists read is compared, as the
 //!   networks' `kept::PRESENCE` names it, so a field they come to read is
 //!   compared too; the harness reads only its own session's usage.

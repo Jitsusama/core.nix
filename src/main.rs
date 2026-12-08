@@ -4644,7 +4644,7 @@ fn run_node(node: Node, realm: String, named: Option<&Path>) -> io::Result<()> {
     // store settles the realm again, as every command's does, and finds
     // it settled.
     place::settle_named(&state, &realm, &machine)?;
-    let (store, membership, shares) = open(here, realm)?;
+    let (store, membership, shares) = open_node(here, realm)?;
     builds.linked = linked_by(&store, &membership.machine);
     let mut given = node::Given {
         // Read before the shares go to `sharing`, in the order written.
@@ -5990,8 +5990,19 @@ fn keep_refused(state: &Path, from: &str, original: Option<&str>, why: &str) {
 }
 
 /// Opens the realm's store for a command of this machine's own, settling
-/// its realm first where none is settled yet.
+/// its realm first where none is settled yet. A command runs apart
+/// from the node, so its store writes each word of a far session
+/// whole ([`Folders::writing_each`]).
 fn open(here: Here, realm: String) -> io::Result<(Folders, Realm, Places)> {
+    let opened = open_as(here, realm, place::settle_realm)?;
+    Ok((opened.0.writing_each(), opened.1, opened.2))
+}
+
+/// Opens the realm's store for this machine's node, settling its realm
+/// first where none is settled yet: the one store that reads the
+/// folders for the node, and so the one that may keep a far session's
+/// stamp unwritten.
+fn open_node(here: Here, realm: String) -> io::Result<(Folders, Realm, Places)> {
     open_as(here, realm, place::settle_realm)
 }
 
@@ -6016,7 +6027,8 @@ const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_se
 /// stricter close on for this machine ([`Folders::keeps_copies`]),
 /// waiting for another end that is marking it no longer than is left
 /// of `awaited`; one that can't mark it serves as it is, and the
-/// close stays off.
+/// close stays off. Its store is one apart from its node's, so it
+/// writes each word of a far session whole ([`Folders::writing_each`]).
 fn open_dialled(
     here: Here,
     realm: String,
@@ -6044,7 +6056,8 @@ fn open_dialled(
              {error}"
         );
     }
-    Ok(opened)
+    // Its node reads the folders through a store of its own.
+    Ok((opened.0.writing_each(), opened.1, opened.2))
 }
 
 /// Waits `within` for this machine's node on a dialled link's behalf,
@@ -6087,7 +6100,9 @@ fn node_awaited(
 }
 
 /// Opens the realm's store once `joins` lets `realm` in: settling it, or
-/// only checking it against what is settled.
+/// only checking it against what is settled. The store is as a node's
+/// own is, which every other caller turns to writing each word
+/// ([`open`], [`open_dialled`]).
 fn open_as(
     here: Here,
     realm: String,

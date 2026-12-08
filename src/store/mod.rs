@@ -841,7 +841,10 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// machine's own word is kept in the stub's place, the leases held
     /// with the stub let go, and a stub that word refuses is refused as
     /// one that waits ([`waits_behind`]), the machine in reach or out
-    /// of it.
+    /// of it. What this store reads of the session from then on is
+    /// what `machine` said, though the node's own folders leave a word
+    /// that moved only its `at`, by under five minutes, out of the
+    /// session's file.
     fn put_presence(&self, session: &str, machine: &str, body: &Value) -> io::Result<()>;
 
     /// Says again that a session `machine` carries still stands, so a copy
