@@ -88,7 +88,8 @@ pub(super) struct Asks {
 /// claim a proved link let go for its newer one, which was refused
 /// when its ten seconds passed. Where the store can't keep it, or
 /// can't say whether it is kept, the link asks or takes as if none
-/// did. A link heeds an ask from before it writes what opens it
+/// did, and a proved link that asks with nothing kept says so once,
+/// its ask written. A link heeds an ask from before it writes what opens it
 /// ([`superseded_as`]), having waited no longer than five seconds
 /// for its node first, so one whose far end reads slowly lets its
 /// claim go as one that carries does. One thing stays as it was: a
@@ -108,13 +109,25 @@ pub(super) async fn claimed_as(
     }
     // Kept from before the ask, so no unproved link that reads this
     // ask as the one that stood finds the claim free to it.
-    let _kept = match name {
-        Name::Proved => kept_for_proved(store, machine).await,
+    let kept = match name {
+        Name::Proved => Some(keeps_for_proved(store, machine).await),
         Name::Unproved => None,
     };
     match name {
         Name::Proved => store.supersede(machine)?,
         Name::Unproved => store.supersede_unproved(machine)?,
+    }
+    // Said once the ask is written with nothing kept, so never of an
+    // ask the store refused. A proved link is one the other machine
+    // dialled, so the line is this end's, which that machine's dial
+    // says on in its own log where the way in carries this end's
+    // lines back (PROTOCOL.md, A Link): the machine whose handover
+    // had no hold reads why.
+    if let Some(Err(why)) = &kept {
+        said!(
+            "{machine}'s claim couldn't be kept for proved links as this link asks for it, \
+             so it asks with no hold on the claim: {why}"
+        );
     }
     let waited = tokio::time::timeout(TAKEN_OVER_WITHIN, async {
         loop {
@@ -134,20 +147,25 @@ pub(super) async fn claimed_as(
 
 /// `machine`'s claim kept for the proved links, for one of them that
 /// is about to ask: tried again while an unproved link's look is in
-/// its way, for no longer than one [`LOOK_EVERY`], and `None` where
-/// the store can't keep it, so the link asks as it did before there
+/// its way, for no longer than one [`LOOK_EVERY`], and why it isn't
+/// kept where the store can't keep it or its file was held whole at
+/// each try of that long, so the link asks as it did before there
 /// was such a hold.
-async fn kept_for_proved(store: &impl Store, machine: &str) -> Option<Claim> {
+async fn keeps_for_proved(store: &impl Store, machine: &str) -> Result<Claim, String> {
     let kept = tokio::time::timeout(LOOK_EVERY, async {
         loop {
             match store.keep_for_proved(machine) {
-                Ok(Some(kept)) => return Some(kept),
+                Ok(Some(kept)) => return Ok(kept),
                 Ok(None) => tokio::time::sleep(LOOK_EVERY / 40).await,
-                Err(_) => return None,
+                Err(error) => return Err(error.to_string()),
             }
         }
     });
-    kept.await.unwrap_or(None)
+    kept.await.unwrap_or_else(|_| {
+        Err(format!(
+            "its file was held whole at each try for {LOOK_EVERY:?}"
+        ))
+    })
 }
 
 /// `machine`'s claim, where no link holds it, with the newest asks for
@@ -567,5 +585,88 @@ mod tests {
         let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
         let folders = Folders::open(&mesh, &claims).expect("the folders open");
         a_proved_ask_is_first_at_the_claim(folders, false).await;
+    }
+
+    /// The folders a machine runs, under `dir`, and the file there a
+    /// proved link keeps as it asks for kestrel's claim.
+    fn folders_under(dir: &tempfile::TempDir) -> (Folders, std::path::PathBuf) {
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let folders = Folders::open(&mesh, &claims).expect("the folders open");
+        (folders, claims.join("kestrel.asking"))
+    }
+
+    /// How many lines said on this thread hold `words`.
+    fn said_times(words: &str) -> usize {
+        let said = crate::lines::said();
+        said.iter().filter(|line| line.contains(words)).count()
+    }
+
+    /// What a proved link says where it asks with nothing kept.
+    const UNKEPT: &str = "kestrel's claim couldn't be kept for proved links as this link asks \
+                          for it, so it asks with no hold on the claim: ";
+
+    /// A proved link's ask for kestrel's claim while another holds it
+    /// and `skiff` keeps nothing for it: the claim it is given once
+    /// the older link lets go, and how many more lines hold `said`.
+    async fn asked_with_nothing_kept(skiff: &Folders, said: &str) -> (io::Result<Claim>, usize) {
+        let (older, asks) = claimed_as(skiff, "kestrel", Name::Proved)
+            .await
+            .expect("none holds it");
+        let before = said_times(said);
+        let newer = tokio::spawn({
+            let skiff = skiff.clone();
+            async move { claimed_as(&skiff, "kestrel", Name::Proved).await }
+        });
+        let asked = tokio::time::timeout(PATIENCE, superseded_as(skiff, "kestrel", asks)).await;
+        assert!(asked.is_ok(), "the newer link didn't ask in time");
+        drop(older);
+        let newer = tokio::time::timeout(PATIENCE, newer)
+            .await
+            .expect("the newer link is answered in time")
+            .expect("its task runs to its end");
+        (newer.map(|(claim, _)| claim), said_times(said) - before)
+    }
+
+    // Council 000042 (F2, F14, F19) and HBZALA 0f4bf581 (i), 8
+    // December 2026: a proved link that couldn't keep the claim as
+    // it asked for it went on and asked, which left the claim to
+    // whichever link looked first, as it was before there was such a
+    // hold, and no log said so. It asks and takes the claim all the
+    // same, and says once why nothing was kept: here, what the store
+    // says of a folder that stands where the file kept would.
+    #[tokio::test(start_paused = true)]
+    async fn a_proved_link_whose_store_keeps_nothing_for_it_says_so_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kept) = folders_under(&dir);
+        std::fs::create_dir(&kept).expect("a folder in the file's place");
+        let why = (skiff.keep_for_proved("kestrel").err())
+            .expect("the store keeps nothing in a folder")
+            .to_string();
+        let unkept = format!("{UNKEPT}{why}");
+        let (newer, said) = asked_with_nothing_kept(&skiff, &unkept).await;
+        assert!(newer.is_ok(), "it takes the claim: {:?}", newer.err());
+        assert_eq!(
+            said, 1,
+            "said once that nothing was kept, and why: {unkept}"
+        );
+    }
+
+    // The same, where the file was held whole at each of its tries,
+    // as a look holds it for the moment it takes: the test holds it
+    // so throughout.
+    #[tokio::test(start_paused = true)]
+    async fn a_proved_link_whose_file_is_held_whole_as_it_tries_says_so_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, kept) = folders_under(&dir);
+        let looked = std::fs::File::create(&kept).expect("the file kept");
+        rustix::fs::flock(
+            &looked,
+            rustix::fs::FlockOperation::NonBlockingLockExclusive,
+        )
+        .expect("held whole");
+        let held = format!("{UNKEPT}its file was held whole at each try for {LOOK_EVERY:?}");
+        let (newer, said) = asked_with_nothing_kept(&skiff, &held).await;
+        assert!(newer.is_ok(), "it takes the claim: {:?}", newer.err());
+        assert_eq!(said, 1, "said once that its file was held whole");
     }
 }
