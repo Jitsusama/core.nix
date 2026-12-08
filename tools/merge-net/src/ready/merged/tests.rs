@@ -538,8 +538,8 @@ fn a_main_that_fails_them_together_and_none_alone_is_quoted_and_said_as_unknown(
     let said = weighed.expect_err("a merge whose checks fail passed");
     let asked = asked.into_inner();
     assert!(
-        asked.len() == 2 + checks().len() && asked[0] == asked[1] && !asked[0].is_empty(),
-        "main wasn't asked for the checks the merge was, then for each alone: {asked:?}"
+        asked.len() == 3 + checks().len() && asked[0] == asked[2] && !asked[0].is_empty(),
+        "main wasn't asked twice for the checks the merge was, then for each alone: {asked:?}"
     );
     assert!(
         said.contains(&format!(
