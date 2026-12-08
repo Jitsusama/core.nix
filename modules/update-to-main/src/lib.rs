@@ -26,6 +26,8 @@
 //! - `hosted`: main as its host names it, for a host that signs nothing.
 //! - `fetch_log`: the line a fetch of a hosted main leaves in the log.
 //! - `read`: a hosted main's folder read from its host's API, unfetched.
+//! - `mend`: what root's copy lacks of a main's folder it holds the
+//!   commit of, filled from the host's API.
 //! - `limit`: whether the host's rate limit, not a refused token, stopped
 //!   an ask of its API.
 //! - `follows`: the flake's inputs that follow their own signed main.
@@ -59,6 +61,7 @@ pub mod held;
 pub mod hosted;
 pub mod limit;
 pub mod line;
+pub mod mend;
 pub mod power;
 pub mod progress;
 pub mod read;

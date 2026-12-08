@@ -22,13 +22,14 @@
 use crate::config::{Config, Hosted};
 use crate::git::{self, Repo};
 use crate::limit::{FAILED_ANSWER, rate_limited};
+use crate::mend::absent_from;
 use crate::run::{self, Failure};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fmt::Write as _;
-use std::fs::{self, File};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -295,7 +296,7 @@ fn folder(host: &Host, hosted: &Hosted, head: &str) -> Result<String, Failure> {
 
 /// Writes the tree `top` and everything in it that root's copy can't read
 /// yet, each checked against the id its tree names.
-fn fill(host: &Host, top: &str) -> Result<(), Failure> {
+pub(crate) fn fill(host: &Host, top: &str) -> Result<(), Failure> {
     let mut listed: BTreeMap<String, Vec<Entry>> = BTreeMap::new();
     let mut wanted = host.absent(&[top.to_owned()])?;
     while !wanted.is_empty() {
@@ -318,13 +319,7 @@ fn fill(host: &Host, top: &str) -> Result<(), Failure> {
         .filter(|e| e.kind == "blob")
         .map(|e| e.id.clone())
         .collect();
-    let blobs = host.absent(&blobs.into_iter().collect::<Vec<_>>())?;
-    let contents = host.blobs(&blobs)?;
-    if host.ids(&contents, "blob", true)? != blobs {
-        return Err(Failure::new(
-            "the host's API gave a file whose contents aren't the ones its tree names",
-        ));
-    }
+    host.write_blobs(&host.absent(&blobs.into_iter().collect::<Vec<_>>())?)?;
     // Each tree after the trees in it, so none is in root's copy before
     // what it holds.
     let mut order = Vec::new();
@@ -461,7 +456,7 @@ fn base64(text: &str) -> Option<Vec<u8>> {
 
 /// The host's API for the repository, asked with a token, its answers
 /// written to a folder of root's own while they're read.
-struct Host<'a> {
+pub(crate) struct Host<'a> {
     config: &'a Config,
     api: String,
     token: &'a str,
@@ -470,7 +465,7 @@ struct Host<'a> {
 }
 
 impl<'a> Host<'a> {
-    fn new(config: &'a Config, api: &str, token: &'a str) -> Result<Host<'a>, Failure> {
+    pub(crate) fn new(config: &'a Config, api: &str, token: &'a str) -> Result<Host<'a>, Failure> {
         let work = config.reads().join(".work");
         let _ = fs::remove_dir_all(&work);
         fs::create_dir_all(&work).map_err(|e| Failure::new(format!("{}: {e}", work.display())))?;
@@ -601,26 +596,21 @@ impl<'a> Host<'a> {
             .collect()
     }
 
+    /// Writes the files `ids` names to root's copy, each checked against
+    /// its id.
+    pub(crate) fn write_blobs(&self, ids: &[String]) -> Result<(), Failure> {
+        let contents = self.blobs(ids)?;
+        if self.ids(&contents, "blob", true)? != ids {
+            return Err(Failure::new(
+                "the host's API gave a file whose contents aren't the ones its tree names",
+            ));
+        }
+        Ok(())
+    }
+
     /// Of `ids`, those root's copy can't read, in their order.
     fn absent(&self, ids: &[String]) -> Result<Vec<String>, Failure> {
-        if ids.is_empty() {
-            return Ok(Vec::new());
-        }
-        let list = self.work.join("ids");
-        fs::write(&list, ids.join("\n") + "\n")
-            .map_err(|e| Failure::new(format!("{}: {e}", list.display())))?;
-        let mut command = git::git(&self.repo());
-        command.stdin(File::open(&list).map_err(|e| Failure::new(e.to_string()))?);
-        let said = run::output(
-            command,
-            "looking for main's folder in root's copy",
-            ["cat-file", "--batch-check=%(objectname)"],
-        )?;
-        Ok(said
-            .lines()
-            .filter_map(|line| line.strip_suffix(" missing"))
-            .map(str::to_owned)
-            .collect())
+        absent_from(&self.repo(), &self.work, ids)
     }
 
     /// The ids git gives each of `objects` as a `kind`, writing them to
