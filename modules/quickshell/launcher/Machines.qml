@@ -182,7 +182,8 @@ Provider {
     }
 
     // What this machine's row says, and another's: all its row is made of,
-    // so the row stands while each of its `parts` reads the same.
+    // so the row stands while each of its `parts` reads the same. Whether
+    // another is reached is no part of its own, since its side says it.
     function hereSays(record, place) {
         const items = Listed.hereItems(record, place);
         return { items, parts: [JSON.stringify(items)] };
@@ -191,7 +192,7 @@ Provider {
         const note = Listed.note(record, place);
         const side = Listed.side(record, place);
         const gone = !Listed.reached(record);
-        return { note, side, gone, parts: [note, side, gone] };
+        return { note, side, gone, parts: [note, side] };
     }
 
     // This machine: Return opens the Machine place, one place per thing,
