@@ -4,6 +4,7 @@
 //! rather than ask PipeWire, which would cost a process a look and have
 //! root's guard become each account to ask.
 
+use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::Read;
 use std::os::unix::fs::OpenOptionsExt;
@@ -33,105 +34,115 @@ pub const UNSURE: f64 = 60.0;
 /// ended a call at once let a pass go in the middle of one.
 pub const OFF_SETTLES: f64 = 15.0;
 
-/// The longest one call holds anything. Past it the call counts no more
-/// until it has ended once, so a file that says `on` for good, a stuck
-/// follower's or any account's own doing on a machine whose guard reads
-/// them all, slows the guard's tidying for hours and never for good.
+/// The longest one call holds anything. Past it that account's call
+/// counts no more until it has ended once, so a file that says `on` for
+/// good, a stuck follower's or any account's own doing on a machine whose
+/// guard reads them all, slows the guard's tidying for hours and never
+/// for good. Each account's call is timed apart, so one stuck file ends
+/// no hold another account's call asks for.
 pub const LONGEST: f64 = 4.0 * 3600.0;
 
-/// What the accounts' files say between them.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Heard {
-    /// A call is on, as this file says.
-    On(PathBuf),
-    /// No call is on, as these files say, every one that says anything.
-    Off(Vec<PathBuf>),
-    /// No file says anything: none is there, none is fresh, or none is
-    /// this guard's to read.
-    Nothing,
-}
+/// What the accounts' files say between them: each that says anything,
+/// in order of name, and whether it says a call is on. One that isn't
+/// there, isn't fresh, or isn't this guard's to read says nothing.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Heard(pub Vec<(PathBuf, bool)>);
 
-/// The call the guard knows of, from one look at the files to the next,
-/// on the monotonic clock.
+/// The calls the guard knows of, from one look at the files to the next,
+/// each by the file that said it is on, on the monotonic clock.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Call {
-    /// The file that last said a call is on, and when.
-    on: Option<(PathBuf, f64)>,
-    /// Since when that file has said none is, at every look that heard
-    /// it say anything.
+pub struct Call(BTreeMap<PathBuf, Said>);
+
+/// One account's call.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Said {
+    /// When its file last said the call is on.
+    on: f64,
+    /// Since when its file has said none is, at every look since.
     off: Option<f64>,
     /// When the call began.
-    began: Option<f64>,
+    began: f64,
 }
 
 impl Call {
-    /// Takes what the files say at `now`. A call begins when one says so.
-    /// It goes on through [`UNSURE`] of that file saying nothing, whatever
-    /// another account's says, since that one knows nothing of this call;
-    /// and it ends once the file has said none is on for [`OFF_SETTLES`].
+    /// Takes what the files say at `now`. A call begins when a file says
+    /// so. It goes on through [`UNSURE`] of that file saying nothing,
+    /// whatever another account's says, since that one knows nothing of
+    /// this call; and it ends once the file has said none is on at every
+    /// look for [`OFF_SETTLES`]. A look at which it says nothing starts
+    /// that count again: a follower started twice says `off` twice, with
+    /// nothing between, inside one call.
     pub fn look(&mut self, heard: &Heard, now: f64) {
-        let said_on = self.on.as_ref().map(|(file, _)| file);
-        match heard {
-            Heard::On(file) => {
-                self.on = Some((file.clone(), now));
-                self.off = None;
-                self.began.get_or_insert(now);
-            }
-            Heard::Off(files) if said_on.is_some_and(|file| files.contains(file)) => {
-                let since = *self.off.get_or_insert(now);
-                if now - since >= OFF_SETTLES {
-                    *self = Call::default();
+        for (file, _) in heard.0.iter().filter(|(_, on)| *on) {
+            let said = self.0.entry(file.clone()).or_insert(Said {
+                on: now,
+                off: None,
+                began: now,
+            });
+            (said.on, said.off) = (now, None);
+        }
+        self.0.retain(|file, said| {
+            match heard.0.iter().find(|(heard, _)| heard == file) {
+                Some((_, true)) => {}
+                Some((_, false)) => {
+                    let since = *said.off.get_or_insert(now);
+                    if now - since >= OFF_SETTLES {
+                        return false;
+                    }
                 }
+                None => said.off = None,
             }
-            Heard::Off(_) | Heard::Nothing => {}
-        }
-        let unsure = |(_, at): &(PathBuf, f64)| (0.0..UNSURE).contains(&(now - at));
-        if !self.on.as_ref().is_some_and(unsure) {
-            *self = Call::default();
-        }
+            (0.0..UNSURE).contains(&(now - said.on))
+        });
     }
 
-    /// The file that says, or last said, the call is on, while one is.
+    /// The file whose call holds the guard off at `now`, the first by
+    /// name, or where none does, one that has said a call is on for
+    /// longer than a call holds anything.
     #[must_use]
-    pub fn file(&self) -> Option<&Path> {
-        self.on.as_ref().map(|(file, _)| file.as_path())
+    pub fn file(&self, now: f64) -> Option<&Path> {
+        let holding = self.0.iter().find(|(_, said)| said.holds(now));
+        holding
+            .or_else(|| self.0.iter().next())
+            .map(|(file, _)| file.as_path())
     }
 
     /// Whether a call is on at `now` and holds the guard off: one that
     /// has gone on past [`LONGEST`] holds nothing more until it ends.
     #[must_use]
     pub fn holds(&self, now: f64) -> bool {
-        self.began.is_some_and(|began| now - began <= LONGEST)
+        self.0.values().any(|said| said.holds(now))
     }
 }
 
-/// What the accounts whose runtime folders lie under `runtimes` say of a
-/// call as of `now`, the first by name that says one is on. An account's
-/// folder this guard can't read says nothing, as another's is to an
-/// account's guard.
+impl Said {
+    fn holds(&self, now: f64) -> bool {
+        now - self.began <= LONGEST
+    }
+}
+
+/// What each account whose runtime folder lies under `runtimes` says of
+/// a call as of `now`. An account's folder this guard can't read says
+/// nothing, as another's is to an account's guard.
 #[must_use]
 pub fn heard(runtimes: &Path, now: SystemTime) -> Heard {
     let Ok(entries) = std::fs::read_dir(runtimes) else {
-        return Heard::Nothing;
+        return Heard::default();
     };
     let mut files: Vec<PathBuf> = entries
         .flatten()
         .map(|entry| entry.path().join(FILE))
         .collect();
     files.sort();
-    let mut off = Vec::new();
-    for file in files {
-        match said(&file, now) {
-            Some(true) => return Heard::On(file),
-            Some(false) => off.push(file),
-            None => {}
-        }
-    }
-    if off.is_empty() {
-        Heard::Nothing
-    } else {
-        Heard::Off(off)
-    }
+    Heard(
+        files
+            .into_iter()
+            .filter_map(|file| {
+                let on = said(&file, now)?;
+                Some((file, on))
+            })
+            .collect(),
+    )
 }
 
 /// Whether `file` says a call is on, or nothing where it isn't a plain
@@ -176,6 +187,22 @@ mod tests {
         PathBuf::from("/run/user/1000/calls-heard")
     }
 
+    fn other() -> PathBuf {
+        PathBuf::from("/run/user/1001/calls-heard")
+    }
+
+    fn on() -> Heard {
+        Heard(vec![(file(), true)])
+    }
+
+    fn off() -> Heard {
+        Heard(vec![(file(), false)])
+    }
+
+    fn nothing() -> Heard {
+        Heard::default()
+    }
+
     /// Whether a call holds after each of `looks`, a look every five
     /// seconds from none known.
     fn held_through(looks: &[Heard]) -> Vec<bool> {
@@ -194,17 +221,19 @@ mod tests {
     #[test]
     fn a_call_goes_on_a_minute_through_silence_and_begins_with_none() {
         let mut call = Call::default();
-        call.look(&Heard::Nothing, 100.0);
+        call.look(&nothing(), 100.0);
         assert!(!call.holds(100.0), "silence began a call");
-        call.look(&Heard::On(file()), 100.0);
-        call.look(&Heard::Nothing, 159.0);
+        call.look(&off(), 100.0);
+        assert!(!call.holds(100.0), "a file saying none is on began a call");
+        call.look(&on(), 100.0);
+        call.look(&nothing(), 159.0);
         assert!(
-            call.holds(159.0) && call.file() == Some(file().as_path()),
+            call.holds(159.0) && call.file(159.0) == Some(file().as_path()),
             "a call ended the moment its account said nothing"
         );
-        call.look(&Heard::Nothing, 160.0);
+        call.look(&nothing(), 160.0);
         assert!(
-            !call.holds(160.0) && call.file().is_none(),
+            !call.holds(160.0) && call.file(160.0).is_none(),
             "a call went on past a minute of nothing said"
         );
     }
@@ -213,14 +242,14 @@ mod tests {
     fn a_call_ends_only_once_its_account_has_said_so_for_fifteen_seconds() {
         // calls-heard started again mid-call says `off` for its first two
         // seconds, which one look in three of a guard's may read.
-        let (on, off) = (Heard::On(file()), Heard::Off(vec![file()]));
+        let (on, off) = (on(), off());
         let restarted = [on.clone(), off.clone(), on.clone(), on.clone()];
         assert_eq!(
             held_through(&restarted),
             [true; 4],
             "one `off` between two `on` ended a call"
         );
-        let stale_then_off = [on.clone(), Heard::Nothing, Heard::Nothing, off.clone()];
+        let stale_then_off = [on.clone(), nothing(), nothing(), off.clone()];
         assert_eq!(
             held_through(&stale_then_off),
             [true; 4],
@@ -235,17 +264,24 @@ mod tests {
     }
 
     #[test]
+    fn a_follower_started_twice_in_a_call_ends_none_by_its_two_offs() {
+        // Each start says `off` for two seconds and nothing before it, so
+        // two starts fifteen seconds apart say `off` twice and never for
+        // fifteen seconds.
+        let looks = [on(), off(), nothing(), nothing(), nothing(), off(), on()];
+        assert_eq!(
+            held_through(&looks),
+            [true; 7],
+            "two `off` looks with nothing said between them ended a call"
+        );
+    }
+
+    #[test]
     fn another_account_saying_none_is_on_ends_no_call_of_this_one() {
         // A machine's guard reads every account's file: one account's
         // follower stopped mid-call, and another's says `off` as ever.
-        let other = Heard::Off(vec![PathBuf::from("/run/user/1001/calls-heard")]);
-        let looks = [
-            Heard::On(file()),
-            other.clone(),
-            other.clone(),
-            other.clone(),
-            other,
-        ];
+        let other = Heard(vec![(other(), false)]);
+        let looks = [on(), other.clone(), other.clone(), other.clone(), other];
         assert_eq!(
             held_through(&looks),
             [true; 5],
@@ -255,23 +291,59 @@ mod tests {
 
     #[test]
     fn a_call_on_past_four_hours_holds_nothing_more_until_it_has_ended() {
-        let on = Heard::On(file());
+        let on = on();
         let mut call = Call::default();
         call.look(&on, 0.0);
         call.look(&on, LONGEST);
         assert!(call.holds(LONGEST), "a call of four hours held nothing");
         call.look(&on, LONGEST + 5.0);
         assert!(
-            !call.holds(LONGEST + 5.0) && call.file().is_some(),
+            !call.holds(LONGEST + 5.0) && call.file(LONGEST + 5.0).is_some(),
             "a file saying `on` past four hours still held the guard"
         );
         // Over, by a minute of silence, and on again: a call of its own.
-        call.look(&Heard::Nothing, LONGEST + 70.0);
+        call.look(&nothing(), LONGEST + 70.0);
         call.look(&on, LONGEST + 75.0);
         assert!(
             call.holds(LONGEST + 75.0),
             "a call begun after the long one ended held nothing"
         );
+    }
+
+    #[test]
+    fn one_account_s_file_stuck_at_on_ends_no_hold_for_another_s_call() {
+        // A machine's guard reads every account's file. One stuck at `on`
+        // since the morning once ended the hold for every call after it,
+        // whichever of the two comes first by name.
+        for (stuck, real) in [(other(), file()), (file(), other())] {
+            let says = |real_on: Option<bool>| {
+                let mut said = vec![(stuck.clone(), true)];
+                said.extend(real_on.map(|on| (real.clone(), on)));
+                said.sort();
+                Heard(said)
+            };
+            let mut call = Call::default();
+            let mut now = 0.0;
+            while now <= LONGEST + 1800.0 {
+                call.look(&says(None), now);
+                now += 5.0;
+            }
+            assert!(!call.holds(now), "the stuck file still held the guard");
+            call.look(&says(Some(true)), now);
+            assert!(
+                call.holds(now) && call.file(now) == Some(real.as_path()),
+                "a call begun beside a file stuck at `on` held nothing: {call:?}"
+            );
+            // And it ends by its own account, the stuck one saying `on` yet.
+            for _ in 0..4 {
+                now += 5.0;
+                call.look(&says(Some(false)), now);
+            }
+            assert!(
+                !call.holds(now) && call.file(now) == Some(stuck.as_path()),
+                "a call its account ended went on beside the stuck file: {call:?}"
+            );
+        }
     }
 
     /// A runtime folder `1000` holding a calls-heard that says `says`,
@@ -289,11 +361,7 @@ mod tests {
     }
 
     fn says(runtimes: &Path, now: SystemTime) -> Option<bool> {
-        match heard(runtimes, now) {
-            Heard::On(_) => Some(true),
-            Heard::Off(_) => Some(false),
-            Heard::Nothing => None,
-        }
+        heard(runtimes, now).0.first().map(|(_, on)| *on)
     }
 
     #[test]
@@ -323,7 +391,7 @@ mod tests {
         }
         assert_eq!(
             heard(Path::new("/nonexistent/run/user"), now),
-            Heard::Nothing,
+            Heard::default(),
             "a folder that isn't there said something"
         );
     }

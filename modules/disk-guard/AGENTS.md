@@ -1179,17 +1179,25 @@ or launchd, and [`home.nix`][2] the account's.
   since calls-heard starts again with PipeWire, and no longer, or a
   follower that stopped mid-call would hold the disks for good; what
   another account's file says ends none. It ends once its file has
-  said `off` for fifteen seconds: calls-heard started again says so for
-  its first two, mid-call too, and the guard looks every five. One on
+  said `off` at every look for fifteen seconds: calls-heard started
+  again says so for its first two, mid-call too, and the guard looks
+  every five; a look at which the file says nothing starts the count
+  again, as a follower started twice says `off` twice with nothing
+  between. Each account's call is timed by itself, and one on
   past four hours holds nothing more until it has ended once, so a
   file that says `on` for good, which on a machine's guard any account
-  can keep, slows the tidying and never stops it. Two things are known
+  can keep, holds the tidying four hours and ends no hold another
+  account's call asks for. Four things are known
   and left: a guard started while its call's file says nothing knows of
   no call until the file says `on` again, seconds later, as the call is
-  kept in memory alone; and an account that mounts a filesystem of its
-  own over its runtime folder could stall a machine guard's look there,
-  which takes that account being allowed mounts other accounts may
-  read. On 8 December a
+  kept in memory alone; for the same reason a file stuck at `on` holds
+  four hours again after each restart of the guard; an account that
+  says `off` for fifteen seconds every four hours holds a machine's
+  guard short of nearly full for as long as it likes, where a nearly
+  full disk's pass goes whatever; and an account that mounts a
+  filesystem of its own over its runtime folder could stall a machine
+  guard's look there, which takes that account being allowed mounts
+  other accounts may read. On 8 December a
   reach that surveyed ten minutes and a measure that read 23 GB in
   seventeen both ran inside one call. A
   user daemon's ask to collect is answered as waiting, as the deletes'

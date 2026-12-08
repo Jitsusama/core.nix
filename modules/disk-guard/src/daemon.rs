@@ -234,10 +234,11 @@ pub struct Guard {
     listing_failed: bool,
     /// Whether a writers' hold stood when the step began, by a mark or
     /// by a call: no pass, listing, collection, measure of what holds the
-    /// disks or hourly marks starts short of nearly full while one does.
+    /// disks or walk for the hourly marks starts short of nearly full
+    /// while one does.
     /// Not `held_ended`, a process that held store paths having ended.
     writers_held: bool,
-    /// The call an account's calls-heard says is on, kept from look to
+    /// The calls the accounts' calls-heard say are on, kept from look to
     /// look, so one that says nothing for a moment, or `off` as it starts
     /// again, ends none.
     call: crate::calls::Call,

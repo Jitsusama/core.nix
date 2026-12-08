@@ -21,7 +21,7 @@ impl Guard {
             .config
             .calls_heard
             .as_ref()
-            .map_or(Heard::Nothing, |runtimes| {
+            .map_or_else(Heard::default, |runtimes| {
                 crate::calls::heard(runtimes, std::time::SystemTime::now())
             });
         self.call.look(&heard, now);
@@ -29,7 +29,7 @@ impl Guard {
         if held != self.writers_held {
             let holds = "so no pass, listing, collection, measure or walk for the marks \
                          starts short of nearly full";
-            match (mark, self.call.file()) {
+            match (mark, self.call.file(now)) {
                 (Some(mark), _) => say!("disk-guard: {} stands, {holds}", mark.display()),
                 (None, Some(file)) if held => {
                     say!(
