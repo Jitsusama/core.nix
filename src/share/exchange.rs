@@ -36515,6 +36515,82 @@ mod tests {
         }
     }
 
+    // What the mark of a carry asked back opens is the room's own
+    // folder of that quest's handover, of a quest it writes, to what
+    // this end asks for, and nothing beside it.
+    #[test]
+    fn a_made_room_is_asked_no_scratch_but_its_own_folder_of_a_handover_marked() {
+        let stray = [
+            "scratch/handover/skiff/s-harbour.jsonl",
+            "scratch/handover/kestrel/s-harbour.done.json",
+            "scratch/notes/plan.md",
+        ];
+        let said = |near: &mut Exchange, keys: &[&str]| {
+            let files = keys
+                .iter()
+                .map(|key| ((*key).to_owned(), holding(b"another\n")))
+                .collect();
+            let wants = near
+                .hear(Say::Holds {
+                    quest: QUEST.to_owned(),
+                    files,
+                })
+                .expect("skiff hears what tern holds");
+            asked(&wants).len()
+        };
+        let (skiff, _tern, mut near, _far) = given_to_a_room(true);
+        assert_eq!(
+            said(&mut near, &[DONE_BACK]),
+            0,
+            "unmarked, nothing of a room's handover is asked of it"
+        );
+        asked_back(&skiff, "tern");
+        assert_eq!(
+            said(&mut near, &stray),
+            0,
+            "marked, nothing outside the room's own folder of the handover is"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: DONE_BACK.to_owned(),
+            state: holding(b"{}\n"),
+            body: Some(STANDARD.encode("{}\n")),
+            mode: None,
+        })
+        .expect("the room's push is heard");
+        assert_eq!(
+            in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json"),
+            None,
+            "and a file of that folder pushed unasked isn't taken"
+        );
+
+        // A mark from longer ago than a carry runs: its ask never
+        // took it away, as where the node stopped before the answer.
+        let mark = skiff.places.carry_from("tern", QUEST).join(CARRY);
+        let long_ago = std::time::SystemTime::now() - Duration::from_secs(7 * 60 * 60);
+        fs::File::options()
+            .write(true)
+            .open(mark)
+            .and_then(|mark| mark.set_modified(long_ago))
+            .expect("its time set");
+        assert_eq!(
+            said(&mut near, &[DONE_BACK]),
+            0,
+            "and a mark made longer ago than a carry runs opens nothing"
+        );
+
+        let (skiff, tern) = (Machine::new("skiff"), Machine::new("tern"));
+        shared(&skiff, QUEST, "# Read\n");
+        skiff.places.give("tern", QUEST).expect("given to read");
+        asked_back(&skiff, "tern");
+        let mut near = skiff.exchange(&tern).for_worker();
+        assert_eq!(
+            said(&mut near, &[DONE_BACK]),
+            0,
+            "nor is anything of a quest the room was only given to read"
+        );
+    }
+
     // A session's talk is longer than the 16 MiB a worker may write of
     // a record's file, so one handed back is held to what a file of a
     // handover is between two rooms.
