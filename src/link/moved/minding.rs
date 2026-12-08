@@ -62,8 +62,9 @@ impl Moved {
     /// Where the node keeps two links to one machine and the one
     /// asked through is dead, the other is ended with it unless it
     /// carries something in the ten seconds, which costs it a dial.
-    /// A link asked and not judged says why in the log, but one held
-    /// in a write, which waits on that write.
+    /// A link asked and not judged says why in the log, once until
+    /// it is judged again, but one held in a write, which waits on
+    /// that write.
     ///
     /// A move that leaves the kernel an address counts though the
     /// network behind it is gone a while, as one whose every way far
@@ -98,13 +99,16 @@ impl Moved {
         });
         let mut moves = self.moves();
         Minding(Some(tokio::spawn(async move {
+            // Whether the link said it was left unjudged since it
+            // was last judged: said once, not at every move.
+            let mut unjudged = false;
             while moves.changed().await.is_ok() {
                 let Some(machine) = named.get() else {
                     continue;
                 };
                 let before = path.arrivals();
                 match answers(&asks, machine).await {
-                    Ok(true) => {}
+                    Ok(true) => unjudged = false,
                     Ok(false) => path.taken_as_gone(
                         before,
                         format!(
@@ -113,10 +117,14 @@ impl Moved {
                              so the path to it is taken as gone"
                         ),
                     ),
-                    Err(why) => said!(
-                        "the link to {machine} is not judged at this move of this machine's \
-                         own addresses, and ends only as any link does: {why}"
-                    ),
+                    Err(_) if unjudged => {}
+                    Err(why) => {
+                        said!(
+                            "the link to {machine} is not judged at this move of this \
+                             machine's own addresses, and ends only as any link does: {why}"
+                        );
+                        unjudged = true;
+                    }
                 }
             }
         })))

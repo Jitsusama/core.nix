@@ -177,6 +177,8 @@ mod tests {
     use crate::link::dial::Connection;
     use crate::link::starts::{Ask, Asks};
 
+    mod unjudged;
+
     fn at(v4: [u8; 4]) -> Sends {
         Sends {
             v4: Some(IpAddr::V4(Ipv4Addr::from(v4))),

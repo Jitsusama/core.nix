@@ -141,10 +141,10 @@ const REDIAL_UNHEARD_MOST: Duration = Duration::from_secs(600);
 
 /// How often a move of this machine's own addresses has one way
 /// dialled early ([`Hurried::waited`]), and in how long: each starts
-/// the way's waits over, which is five or six dials in the minute
-/// after, so an address that flaps on must not do it for good. Three,
-/// since a machine that changes networks often moves more than once
-/// as the new one comes through.
+/// over the waits of a way that came up, which is five or six dials
+/// in the minute after, so an address that flaps on must not do it
+/// for good. Three, since a machine that changes networks often moves
+/// more than once as the new one comes through.
 const HURRIES_MOST: usize = 3;
 const HURRIED_WITHIN: Duration = Duration::from_secs(600);
 
@@ -3397,11 +3397,13 @@ async fn linking(
 
 /// What hurries one way's waits before it dials again: the moves of
 /// this machine's addresses to where it has one to send from, as the
-/// way last saw them counted, and when a move hurried it, each time
-/// in the last [`HURRIED_WITHIN`], the oldest first.
+/// way last saw them counted, when a move hurried it, each time in
+/// the last [`HURRIED_WITHIN`], the oldest first, and when it last
+/// said in the log that it had none left.
 struct Hurried {
     counted: watch::Receiver<u64>,
-    hurried: VecDeque<tokio::time::Instant>,
+    spent: VecDeque<tokio::time::Instant>,
+    told: Option<tokio::time::Instant>,
 }
 
 impl Hurried {
@@ -3410,7 +3412,8 @@ impl Hurried {
     fn by(moved: &link::moved::Moved) -> Self {
         Self {
             counted: moved.moves(),
-            hurried: VecDeque::new(),
+            spent: VecDeque::new(),
+            told: None,
         }
     }
 
@@ -3418,15 +3421,15 @@ impl Hurried {
     /// machine's addresses moved to where it has one to send from
     /// since the way last waited, and answers the wait after that
     /// one: `next`, or after a move the first again where a link to
-    /// the machine came up `ever` since this node started, and `now`
-    /// over again where none did. A dial that failed over the
-    /// network this machine was on says nothing of the one it is on
-    /// now, so it is tried again [`REDIAL_FIRST`] after it failed,
-    /// or the moment the move is counted where that is later. A
-    /// move counted while the dial still hung is one, since that
-    /// dial began on the network the machine has left; so is one
-    /// counted while a link stood, though the wait after a link
-    /// that stood is the first anyway.
+    /// the machine came up `ever` since this node started, and where
+    /// none did `now` over again, or [`REDIAL_MOST`] where that is
+    /// longer. A dial that failed over the network this machine was
+    /// on says nothing of the one it is on now, so it is tried again
+    /// [`REDIAL_FIRST`] after it failed, or the moment the move is
+    /// counted where that is later. A move counted while the dial
+    /// still hung is one, since that dial began on the network the
+    /// machine has left; so is one counted while a link stood,
+    /// though the wait after a link that stood is the first anyway.
     ///
     /// A move is judged as the way sees it, which is as it waits:
     /// one counted while it dialled, took its turn or held a link
@@ -3438,19 +3441,25 @@ impl Hurried {
     /// every failed way dialled over and over for as long as it
     /// went on. A move the way sees with none left hurries nothing,
     /// then or after, and the way says so in the log as its last is
-    /// spent. A move seen in a wait no longer than the first
-    /// shortens nothing, so it spends none and changes no wait: the
-    /// move that ended a link is seen so, and leaves the way its
-    /// hurries for the moves after, as the new network comes
-    /// through.
+    /// spent, once in [`HURRIED_WITHIN`] however often one comes
+    /// back and is spent. A move seen in a wait no longer than the
+    /// first shortens nothing, so it spends none and changes no
+    /// wait: the move that ended a link that stood a while is seen
+    /// so, and leaves the way its hurries for the moves after, as
+    /// the new network comes through.
     ///
     /// A way to a machine that never came up is dialled once at a
-    /// hurry and keeps the wait it had: most such are gone for
-    /// good, a room whose login ran out or that was taken down, and
-    /// waits started over would dial each nine times in the quarter
-    /// of an hour after every move. So one is dialled at most four
-    /// times in ten minutes however the addresses flap, where its
-    /// waits alone dial it once.
+    /// hurry, and after it waits what it had, or [`REDIAL_MOST`]
+    /// where that is longer, doubling again from there. Most such
+    /// are gone for good, a room whose login ran out or that was
+    /// taken down, and waits started over would dial each nine
+    /// times in the quarter of an hour after every move. But a
+    /// node started off the network has every way so, its waits
+    /// grown to ten minutes, and must not leave its machines that
+    /// long once its network comes. So under a flap that goes on,
+    /// one whose waits have grown to ten minutes is dialled about
+    /// six times in ten minutes, where its waits alone dial it
+    /// once.
     ///
     /// A way whose dial starts a provider's program still
     /// takes its turn ([`taking_a_turn`]), so a move starts no more
@@ -3472,7 +3481,11 @@ impl Hurried {
                         continue;
                     }
                     tokio::time::sleep_until(soonest).await;
-                    return if ever { REDIAL_FIRST } else { now };
+                    return if ever {
+                        REDIAL_FIRST
+                    } else {
+                        now.min(REDIAL_MOST)
+                    };
                 }
             }
         }
@@ -3482,16 +3495,18 @@ impl Hurried {
     /// then counts as one of its [`HURRIES_MOST`].
     fn hurries(&mut self, dial: &impl Dial) -> bool {
         let now = tokio::time::Instant::now();
-        while (self.hurried.front())
+        while (self.spent.front())
             .is_some_and(|hurried| now.duration_since(*hurried) >= HURRIED_WITHIN)
         {
-            self.hurried.pop_front();
+            self.spent.pop_front();
         }
-        if self.hurried.len() >= HURRIES_MOST {
+        if self.spent.len() >= HURRIES_MOST {
             return false;
         }
-        self.hurried.push_back(now);
-        if self.hurried.len() == HURRIES_MOST {
+        self.spent.push_back(now);
+        let told = (self.told).is_some_and(|told| now.duration_since(told) < HURRIED_WITHIN);
+        if self.spent.len() == HURRIES_MOST && !told {
+            self.told = Some(now);
             said!(
                 "the link over {} was dialled early {HURRIES_MOST} times in \
                  {HURRIED_WITHIN:?} as this machine's own addresses moved, and is dialled \
