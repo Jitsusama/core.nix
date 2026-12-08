@@ -16,6 +16,7 @@ mod runaways;
 mod spacing;
 mod status;
 mod steps;
+mod survey_says;
 mod surveying;
 mod wont_run;
 
@@ -401,6 +402,9 @@ pub struct Guard {
     /// or the keep that held it off. For the daemon's own surveys to
     /// say: a plan's survey finds them too, and says nothing.
     unoffered: BTreeMap<String, String>,
+    /// What the last whole survey did, as its journal line, until a
+    /// daemon's own survey says it.
+    survey_said: Option<crate::journal::Line>,
     /// What the last survey offered, less what passes took since, so a
     /// holder can say how much of it the guard may clear, and how much a
     /// clear would take now; none before the first survey, which a disk

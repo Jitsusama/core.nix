@@ -138,6 +138,7 @@ impl Guard {
             ledgers_noted: crate::survey::LedgerNotes::default(),
             ledgers_said: BTreeMap::new(),
             unoffered: BTreeMap::new(),
+            survey_said: None,
             offered: None,
             sizes: crate::sizes::Sizes::load(state),
             remeasure: false,

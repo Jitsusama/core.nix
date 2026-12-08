@@ -353,7 +353,7 @@ fn a_call_stops_the_hourly_marks_until_it_ends_but_never_a_guard_s_first() {
 }
 
 #[test]
-fn a_root_walked_six_hours_ago_is_walked_again_though_unchanged() {
+fn a_root_walked_a_day_ago_is_walked_again_though_unchanged() {
     let Marked {
         home,
         mut guard,
@@ -364,7 +364,7 @@ fn a_root_walked_six_hours_ago_is_walked_again_though_unchanged() {
     assert_eq!(
         walked.len(),
         2,
-        "a root last walked six hours before wasn't walked again: {walked:?}"
+        "a root last walked a day before wasn't walked again: {walked:?}"
     );
     assert!(
         hears_build(&guard, &deps),
@@ -374,16 +374,16 @@ fn a_root_walked_six_hours_ago_is_walked_again_though_unchanged() {
 }
 
 #[test]
-fn a_folder_spared_since_its_walk_is_walked_again_six_hours_after_it() {
+fn a_folder_spared_since_its_walk_is_walked_again_a_day_after_it() {
     // A walk that spared a folder reuses that folder's older walk, so it
-    // is dated by it: dated as new, the root would stand fresh for six
-    // more hours, and a target made deep in the folder wait about twelve.
+    // is dated by it: dated as new, the root would stand fresh for
+    // another day, and a target made deep in the folder wait about two.
     let Marked {
         home, mut guard, ..
     } = marked();
     home.replaced_crate("other");
     // Past the time a stamp must settle for, so the walk an hour in keeps
-    // one for the new checkout that the walk six hours on can match.
+    // one for the new checkout that the walk a day on can match.
     std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
     guard.step(&after(3601.0), &CALM).unwrap();
     guard.step(&after(WALK_AGAIN_AFTER + 1.0), &CALM).unwrap();
@@ -391,11 +391,11 @@ fn a_folder_spared_since_its_walk_is_walked_again_six_hours_after_it() {
     assert_eq!(
         walked.len(),
         3,
-        "a folder whose walk was six hours old wasn't walked again: {walked:?}"
+        "a folder whose walk was a day old wasn't walked again: {walked:?}"
     );
     assert_eq!(
         walked[2]["spared"], 1,
-        "the walk six hours on didn't spare the folder walked an hour in: {walked:?}"
+        "the walk a day on didn't spare the folder walked an hour in: {walked:?}"
     );
 }
 

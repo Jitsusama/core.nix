@@ -251,6 +251,44 @@ pub fn walk_sparing(
     Ok(found)
 }
 
+/// The target or install a walk found at `path` once, as a walk would find
+/// it now, or none where one wouldn't: gone, a folder that is no build
+/// any more, on another filesystem, or reached through a link since. A
+/// caller that kept what an unchanged folder held asks this of each
+/// before it offers one, since a folder's stamp doesn't read as deep as a
+/// walk goes. A target's checkout is read afresh, as a walk reads it.
+#[must_use]
+pub fn found_again(path: &Path, kind: Kind, home: Option<&Path>) -> Option<Found> {
+    let (dir, name) = (path.parent()?, path.file_name()?);
+    let here = fs::symlink_metadata(path).ok()?;
+    // A walk follows no link, so it names every folder where it lies.
+    if !here.is_dir() || fs::canonicalize(path).ok()? != path {
+        return None;
+    }
+    let device = fs::symlink_metadata(dir).ok()?.dev();
+    if here.dev() != device && !crate::pool::within(dir, path) {
+        return None;
+    }
+    let has = |name: &str| dir.join(name).symlink_metadata().is_ok();
+    let beside = || Checkout::At(git_top(dir).unwrap_or_else(|| dir.to_owned()));
+    let checkout = match kind {
+        Kind::Install => {
+            let modules = name == "node_modules"
+                && has("package.json")
+                && LOCKFILES.iter().any(|lock| has(lock));
+            let venv = name == ".venv" && path.join("pyvenv.cfg").is_file();
+            (modules || venv).then(beside)?
+        }
+        Kind::Target if name == "target" && has("Cargo.toml") => beside(),
+        Kind::Target => marked(path).then(|| checkout_of(path, home))?,
+    };
+    Some(Found {
+        path: path.to_owned(),
+        kind,
+        checkout,
+    })
+}
+
 /// A target found, and each target kept inside it.
 fn with_nested(found: &mut Vec<Found>, path: PathBuf, checkout: Checkout, home: Option<&Path>) {
     for inner in nested(&path) {

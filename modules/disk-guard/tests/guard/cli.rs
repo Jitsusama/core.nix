@@ -1031,6 +1031,32 @@ fn the_journal_says_which_walk_read_how_much_and_for_how_long() {
 }
 
 #[test]
+fn the_journal_says_what_a_survey_read_and_which_source_read_most() {
+    let machine = Machine::new();
+    let survey = serde_json::json!({
+        "event": "survey", "at": wall() - 60.0, "walked": 3, "spared": 290,
+        "walk_read": 1_073_741_824_u64,
+        "reads": { "quests": 6_442_450_944_u64, "cargo": 2_147_483_648_u64 }
+    });
+    fs::write(
+        machine.env.state.join("journal.jsonl"),
+        format!("{survey}\n"),
+    )
+    .unwrap();
+    let (code, out, _) = machine.run("journal");
+    assert_eq!(code, 0, "{out}");
+    let row = out.lines().find(|row| row.contains("surveyed"));
+    assert!(
+        row.is_some_and(|row| row.contains("quests")
+            && row.contains("9.0 GiB")
+            && row.contains("3 roots, 290 folders spared")
+            && !row.contains('?')),
+        "a survey should say which source read most, all it read, what it walked and \
+         spared and no band: {out}"
+    );
+}
+
+#[test]
 fn the_journal_says_a_pass_started_and_on_which_disk() {
     // As the guard writes them: a step's second disk, whose pass began two
     // hours into a step three hours ago, both lines stamped with the step.
