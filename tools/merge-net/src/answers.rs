@@ -27,10 +27,14 @@
 //! merge train kept one too.
 //!
 //! A run again over a pass main's moves left stale says `unweighed`
-//! too: why those moves weren't weighed at the merge in its place
-//! (`ready/overlap.rs`). Two of those causes are the machine's and
-//! aren't said to the writer, so until 8 December nothing kept them
-//! and none could be counted. Lines kept before then have none.
+//! too: the name of the cause those moves weren't weighed at the
+//! merge for in its place (`Cause` in `ready/carried.rs`), as
+//! `builds-none` or `vm-test`. Two of those causes are the machine's
+//! and aren't said to the writer, so until 8 December nothing kept
+//! them and none could be counted. It is a name and not what the
+//! writer is told, which names files and holds git's and nix's own
+//! words. Lines kept before then have none, and nor has a head whose
+//! ask sent no run: one behind main whose tree was left as it was.
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -78,9 +82,10 @@ impl Rerun {
     }
 }
 
-/// The line kept for an answer of `verdict` on `head` at `at`, and
-/// for a run again `unweighed`, why what main moved wasn't weighed at
-/// the merge, where that was asked.
+/// The line kept for an answer of `verdict` on `head` at `at`, with
+/// `unweighed` where one is given: the name of the cause what main
+/// moved wasn't weighed at the merge for, which only a run again
+/// over files is kept with (`keep_unweighed`).
 pub fn line(
     at: u64,
     head: &str,
@@ -96,9 +101,9 @@ pub fn line(
     });
     if let Verdict::Regate(rerun) = verdict {
         said["why"] = rerun.said().into();
-        if let Some(unweighed) = unweighed {
-            said["unweighed"] = unweighed.into();
-        }
+    }
+    if let Some(unweighed) = unweighed {
+        said["unweighed"] = unweighed.into();
     }
     format!("{said}\n")
 }
@@ -110,13 +115,14 @@ pub fn keep(head: &str, verdict: Verdict, files: &[String]) {
 }
 
 /// Keep a run again of `head` over a pass main's moves in `files` left
-/// stale, with why those moves weren't weighed at the merge.
-pub fn keep_unweighed(head: &str, files: &[String], unweighed: &str) {
+/// stale, with the name of the cause those moves weren't weighed at
+/// the merge for.
+pub fn keep_unweighed(head: &str, files: &[String], unweighed: &'static str) {
     keep_line(head, Verdict::Regate(Rerun::Files), files, Some(unweighed));
 }
 
 /// [`keep`], with what a run again says of the merge's weighing.
-fn keep_line(head: &str, verdict: Verdict, files: &[String], unweighed: Option<&str>) {
+fn keep_line(head: &str, verdict: Verdict, files: &[String], unweighed: Option<&'static str>) {
     let root = crate::state::State::from_env().root;
     let kept = line(crate::state::now(), head, verdict, files, unweighed);
     if let Err(error) = keep_in(&root, &kept) {
@@ -193,31 +199,25 @@ mod tests {
     }
 
     #[test]
-    fn a_run_again_says_why_main_s_moves_werent_weighed_only_where_that_was_asked() {
-        let said = |verdict, unweighed| {
-            let kept = line(8, "abc", verdict, &["a.rs".to_owned()], unweighed);
+    fn a_run_again_keeps_the_name_of_why_the_merge_wasnt_weighed_where_one_is_given() {
+        let said = |unweighed| {
+            let ran = Verdict::Regate(Rerun::Files);
+            let kept = line(8, "abc", ran, &["a.rs".to_owned()], unweighed);
             serde_json::from_str::<serde_json::Value>(&kept).unwrap_or_default()
         };
-        let why = "this machine doesn't build its own checks";
-        let ran = said(Verdict::Regate(Rerun::Files), Some(why));
+        let ran = said(Some("builds-none"));
         assert_eq!(
-            ran["unweighed"], why,
+            ran["unweighed"], "builds-none",
             "a run again over a stale pass didn't keep why the merge wasn't weighed"
         );
         assert_eq!(
             (ran["verdict"].as_str(), ran["why"].as_str()),
             (Some("regate"), Some("files")),
-            "keeping the cause changed what cadence counts the line as"
+            "the line's verdict or its why changed with the cause kept beside them"
         );
         assert!(
-            said(Verdict::Regate(Rerun::Files), None)
-                .get("unweighed")
-                .is_none(),
-            "a run again nothing was asked of said a cause"
-        );
-        assert!(
-            said(Verdict::Ok, Some(why)).get("unweighed").is_none(),
-            "a pass said why it wasn't weighed"
+            said(None).get("unweighed").is_none(),
+            "a run again given no cause said one"
         );
     }
 }

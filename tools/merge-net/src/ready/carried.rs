@@ -43,6 +43,77 @@ use crate::SYSTEM;
 use crate::gated::{Heard, Named};
 use crate::state::short;
 
+/// Which cause turned a head from being weighed at the merge, of
+/// those `overlap.rs` lists. Its name is what a run again keeps
+/// (`answers.rs`), so each can be counted: what the writer is told
+/// names files and holds git's and nix's own words, and counts as
+/// nothing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cause {
+    /// The machine builds none of its own checks.
+    BuildsNone,
+    /// A gate, or a run `ready` started at the head, speaks for it.
+    FullRun,
+    /// A VM test stands before the merge that no pass speaks for.
+    VmTest,
+    /// Main moved a crate's manifest or lock since the pass.
+    Manifest,
+    /// The change took a path away.
+    PathGone,
+    /// The run that passed kept no names.
+    NoNames,
+    /// It named a check by letters nix isn't handed, or no one check.
+    OddName,
+    /// Git, nix or a run didn't say what the weighing turns on.
+    Unsaid,
+}
+
+impl Cause {
+    /// Every cause, for a case that holds each name apart.
+    #[cfg(test)]
+    pub const ALL: [Self; 8] = [
+        Self::BuildsNone,
+        Self::FullRun,
+        Self::VmTest,
+        Self::Manifest,
+        Self::PathGone,
+        Self::NoNames,
+        Self::OddName,
+        Self::Unsaid,
+    ];
+
+    /// The name kept to count it by.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::BuildsNone => "builds-none",
+            Self::FullRun => "full-run",
+            Self::VmTest => "vm-test",
+            Self::Manifest => "manifest",
+            Self::PathGone => "path-gone",
+            Self::NoNames => "no-names",
+            Self::OddName => "odd-name",
+            Self::Unsaid => "unsaid",
+        }
+    }
+
+    /// Whether it is this machine's and asks nothing of the writer,
+    /// so it isn't said. What follows is said as it was (`stale.rs`),
+    /// and the cause would add no step to it. Until 8 December each
+    /// was said first.
+    pub fn quiet(self) -> bool {
+        matches!(self, Self::BuildsNone | Self::NoNames)
+    }
+
+    /// A head that takes main in for this cause, `why` saying it.
+    pub fn turns(self, why: String) -> Uncarried {
+        Uncarried {
+            why,
+            again: false,
+            cause: self,
+        }
+    }
+}
+
 /// Why a VM test's pass doesn't carry, or a head isn't weighed at the
 /// merge at all.
 #[derive(Clone, Debug, PartialEq)]
@@ -53,35 +124,19 @@ pub struct Uncarried {
     /// killed or never ran: the ask is made again, where otherwise the
     /// head takes main in.
     pub again: bool,
-    /// Whether `why` is the machine's or the ask's and asks nothing of
-    /// the writer, so it isn't said (`quietly`).
-    pub quiet: bool,
+    /// Which cause it is, kept by name where the head is sent to run
+    /// again, and unsaid where it asks nothing of the writer
+    /// (`Cause::quiet`).
+    pub cause: Cause,
 }
 
 impl Uncarried {
     /// A head that takes main in, for `why`, which its writer is told:
     /// a check or a VM test the merge would otherwise land unrun, or
-    /// something git, nix or a run didn't say.
+    /// something git, nix or a run didn't say. `overlap.rs` names the
+    /// cause where it is one of its own.
     pub fn owed(why: String) -> Self {
-        Self {
-            why,
-            again: false,
-            quiet: false,
-        }
-    }
-
-    /// A head that takes main in, for a `why` that is this machine's
-    /// and asks nothing of the writer, which isn't said: it builds
-    /// none of its own checks, or kept no pass with its names. What
-    /// follows is said as it was (`stale.rs`), and `why` would add no
-    /// step to it. Until 8 December each was said first. `why` is
-    /// kept with the head's run again (`answers.rs`), so it can be
-    /// counted though nobody is told it.
-    pub fn quietly(why: String) -> Self {
-        Self {
-            quiet: true,
-            ..Self::owed(why)
-        }
+        Cause::Unsaid.turns(why)
     }
 
     /// What whoever asked is told as the head is turned from the
@@ -89,7 +144,7 @@ impl Uncarried {
     pub fn said(&self) -> Option<String> {
         if self.again {
             Some(self.why.clone())
-        } else if self.quiet {
+        } else if self.cause.quiet() {
             None
         } else {
             Some(format!(
@@ -478,14 +533,14 @@ pub(super) fn listed(
             "it didn't run here ({error}), {AGAIN} once nix runs{or}"
         )),
         again: true,
-        quiet: false,
+        cause: Cause::Unsaid,
     })?;
     if !ran.status.success() {
         let (why, again) = ended(&ran, within, or);
         return Err(Uncarried {
             why: unsaid(&why),
             again,
-            quiet: false,
+            cause: Cause::Unsaid,
         });
     }
     serde_json::from_slice(&ran.stdout)
