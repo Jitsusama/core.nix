@@ -12,8 +12,8 @@ use serde_json::{Value, json};
 
 mod lists;
 
-pub(super) use lists::{Beside, note_parted, part_shown, unlisted_at_stop};
-use lists::{parted, shown_again, unlisted, unnoted};
+pub(super) use lists::{Beside, kept, note_parted, part_shown, unlisted_at_stop};
+use lists::{shown_again, unkept, unlisted, unnoted};
 
 use super::system::unanswered;
 use super::{
@@ -90,17 +90,16 @@ pub(super) fn hold(
     state: &Path,
     paused: &mut Value,
     beside: Beside,
-    at: u64,
+    (at, kept): (u64, Option<&str>),
     runs: &mut dyn Runs,
 ) -> Held {
     let froze = names(paused, "froze");
     let stopped = names(paused, "timers");
     let unsure = names(paused, UNLISTED);
     let (mut unheld, mut whole) = (Vec::new(), Vec::new());
-    let kept = parted(paused, at);
     let mut noted = paused.clone();
     let mut reshown = false;
-    let (mut again, work) = match units::agents_work(plan, runs, kept.as_deref()) {
+    let (mut again, work) = match units::agents_work(plan, runs, kept) {
         Ok(found) => {
             reshown = note_parted(&mut noted, found.parted.as_ref(), kept.is_some(), at);
             let (again, new, told) = shown_again(found, &froze, beside.stands);
@@ -164,6 +163,11 @@ pub(super) fn hold(
                 // out, nothing runs on for want of the note: the record
                 // says it still, and is written at a look that can.
                 unheld.extend(fresh.then(|| unnoted(held.iter().any(missed), &error)));
+                // The one show is asked at the next look, nothing being
+                // kept of it, so the line of the parts says that.
+                if reshown {
+                    unkept(&mut unheld, &noted, &error);
+                }
                 held.clear();
             }
         }

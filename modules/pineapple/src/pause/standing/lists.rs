@@ -21,23 +21,53 @@ const PARTED: &str = "parted";
 const SHOW_AGAIN_MS: u64 = 3_600_000;
 
 /// What one show of the running units came to, where the record
-/// `paused` says it got no answer within the hour before `at`, so the
-/// look asks the parts at once and doesn't wait on it again. None where
-/// it says nothing of it, where the hour is up, and where the clock
-/// reads earlier than when it was noted, so the one show is asked.
-pub(super) fn parted(paused: &Value, at: u64) -> Option<String> {
+/// `paused` says it got no answer within the hour before `at`. None
+/// where it says nothing of it, or nothing that reads as that; where
+/// the hour is up; and where the clock reads earlier than when it was
+/// noted. A clock set back by less than has passed since stretches the
+/// hour by as much, and no more.
+fn parted(paused: &Value, at: u64) -> Option<String> {
     let kept = &paused[PARTED];
     let since = at.checked_sub(kept["at"].as_u64()?)?;
-    let why = kept["why"].as_str()?;
+    let why = kept["why"].as_str().filter(|why| unanswered(why))?;
     (since < SHOW_AGAIN_MS).then(|| why.to_owned())
+}
+
+/// Whether `other` is the record of a stop among `standing`, and one
+/// not resumed.
+fn stands(other: &Value, standing: &[String]) -> bool {
+    let id = other["id"].as_str();
+    other["undone"].is_null() && id.is_some_and(|id| standing.iter().any(|one| one == id))
+}
+
+/// What the look of `records[index]` takes as the one show's word, so
+/// that it asks the parts at once and doesn't wait on that show again:
+/// what its record keeps at `at`, where the record of every other stop
+/// `standing` keeps it too. Where another's doesn't, that one's look
+/// asks the one show, so this one's asks it as well, rather than tell
+/// from its record what the other's ask may find otherwise.
+pub(in crate::pause) fn kept(
+    records: &[Value],
+    index: usize,
+    standing: &[String],
+    at: u64,
+) -> Option<String> {
+    let mut others = records.iter().enumerate();
+    let unkept = |(place, other): (usize, &Value)| {
+        place != index && stands(other, standing) && parted(other, at).is_none()
+    };
+    if others.any(unkept) {
+        return None;
+    }
+    parted(&records[index], at)
 }
 
 /// Notes in `noted`, a stop's record, how the running units were shown
 /// at `at`: that the one show got no answer, where they were shown as
-/// `parted` for that; and nothing of it where one show answered, were
-/// it to refuse. Where the look took the record's word, `kept`, the
-/// one show wasn't asked, and what the record says of it stands.
-/// Answers whether that changed the record.
+/// `parted` for that; and nothing of it, forgetting what it kept, where
+/// one show answered or systemd refused it. Where the look took the
+/// record's word, `kept`, the one show wasn't asked, and what the
+/// record says of it stands. Answers whether that changed the record.
 pub(in crate::pause) fn note_parted(
     noted: &mut Value,
     parted: Option<&units::Parted>,
@@ -77,13 +107,9 @@ pub(in crate::pause) struct Beside {
 impl Beside {
     /// What the stops `standing` hold beside that of `records[index]`.
     pub(in crate::pause) fn of(records: &[Value], index: usize, standing: &[String]) -> Self {
-        let stands = |other: &Value| {
-            let id = other["id"].as_str();
-            other["undone"].is_null() && id.is_some_and(|id| standing.iter().any(|one| one == id))
-        };
         let mut beside = Self::default();
         for (at, other) in records.iter().enumerate() {
-            if at != index && stands(other) {
+            if at != index && stands(other, standing) {
                 beside.stands = true;
                 beside.work |= !names(other, "froze").is_empty();
                 beside.timers |= !names(other, "timers").is_empty();
@@ -139,29 +165,53 @@ pub(super) fn shown_again(
                 why: part_shown(&unshown, true, beside),
             }
         }
-        None => parts_taken(&parted.why),
+        None => parts_taken(&parted.why, None),
     });
     (again, new, told)
 }
 
 /// What a look tells where every part was shown: that the one show
 /// failed for `why` and looks take longer, as a thing of its own,
-/// since all the work is listed; and when the one show is asked again,
-/// which is within the hour where it got no answer, as the stop's
-/// record keeps that, and at each look where systemd refused it.
-fn parts_taken(why: &str) -> Unheld {
-    let when = if unanswered(why) {
-        "within the hour"
-    } else {
-        "at each look"
+/// since all the work is listed; and when the one show is asked again.
+/// Where it got no answer that is hourly, as the stop's record keeps
+/// it, and the line says it of the last hour, so that it is as true of
+/// a look that took the record's word as of the one that asked. Where
+/// systemd refused it, and where the record went `unkept` for an
+/// error, it is at each look.
+fn parts_taken(why: &str, unkept: Option<&io::Error>) -> Unheld {
+    const ASK: &str = "show the running units in one ask";
+    let (failed, when) = match unkept {
+        None if unanswered(why) => {
+            let failed = couldnt(&format!("{ASK} within the last hour"), why);
+            (failed, "hourly".to_owned())
+        }
+        None => (couldnt(ASK, why), "at each look".to_owned()),
+        Some(error) => {
+            let when = format!(
+                "at each look, as the stop's record couldn't be written to keep that it \
+                 got no answer: {error}"
+            );
+            (couldnt(ASK, why), when)
+        }
     };
     Unheld {
         what: WORK_PARTED.to_owned(),
         why: format!(
-            "{}, so each look shows them in parts and takes longer, though none of \
-             agents' work goes unlisted; one ask is tried again {when}",
-            couldnt("show the running units in one ask", why)
+            "{failed}, so each look shows them in parts and takes longer, though none of \
+             agents' work goes unlisted; one ask is tried again {when}"
         ),
+    }
+}
+
+/// Words anew the line of parts among `unheld`, where `noted`, which
+/// keeps that the one show got no answer, couldn't be written for
+/// `error`: the next look finds nothing kept, and asks the one show.
+pub(super) fn unkept(unheld: &mut [Unheld], noted: &Value, error: &io::Error) {
+    let Some(why) = noted[PARTED]["why"].as_str() else {
+        return;
+    };
+    for told in unheld.iter_mut().filter(|told| told.what == WORK_PARTED) {
+        *told = parts_taken(why, Some(error));
     }
 }
 

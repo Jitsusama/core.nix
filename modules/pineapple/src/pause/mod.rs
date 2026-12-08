@@ -424,6 +424,7 @@ pub fn tend(
         // isn't: where systemd lists for that one and not this, this
         // one's line says more runs on than does, until the next look.
         let beside = standing::Beside::of(&records, index, &standing);
+        let kept = standing::kept(&records, index, &standing, at);
         let paused = &mut records[index];
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if !paused["undone"].is_null() {
@@ -436,7 +437,7 @@ pub fn tend(
             // by up to three asks' wait once a minute, as it does a stop;
             // and a systemd that gives one show of the running units no
             // answer, by each part's wait at every look and its own hourly.
-            let again = standing::hold(plan, state, paused, beside, at, runs);
+            let again = standing::hold(plan, state, paused, beside, (at, kept.as_deref()), runs);
             for unit in again.paused {
                 if !tended.froze.contains(&unit) {
                     tended.froze.push(unit);

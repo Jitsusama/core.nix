@@ -12,16 +12,22 @@ use serde_json::Value;
 
 use super::parts::{ALL, AT_LOOK, LATE, SECOND, crowded, froze, shows, work_and};
 use super::standing::{tended, whys};
-use super::{Machine, asked_with, json, plan, scratch};
+use super::{Machine, asked_with, json, plan, resumed, running, scratch};
 
 /// What a show killed at its limit comes to.
 const UNANSWERED: &str = "no answer in 6 s";
 
 /// What a look tells where every part was shown and the one show got
 /// no answer, at that look or as the record keeps it.
-const KEPT: &str = "couldn't show the running units in one ask: no answer in 6 s, so each \
-                    look shows them in parts and takes longer, though none of agents' work \
-                    goes unlisted; one ask is tried again within the hour";
+const KEPT: &str = "couldn't show the running units in one ask within the last hour: no \
+                    answer in 6 s, so each look shows them in parts and takes longer, \
+                    though none of agents' work goes unlisted; one ask is tried again hourly";
+
+/// How that begins where the record couldn't be written to keep it.
+const UNKEPT: &str = "couldn't show the running units in one ask: no answer in 6 s, so each \
+                      look shows them in parts and takes longer, though none of agents' \
+                      work goes unlisted; one ask is tried again at each look, as the \
+                      stop's record couldn't be written to keep that it got no answer: ";
 
 /// How long a record's word of the one show is taken, in milliseconds.
 const HOUR: u64 = 3_600_000;
@@ -35,9 +41,22 @@ fn slow() -> Machine {
     here
 }
 
-/// What the stop's record keeps of the one show.
+/// What the first stop's record keeps of the one show.
 fn kept(state: &Path) -> Value {
-    json(&state.join("paused/stop-all-1.json"))["parted"].clone()
+    kept_by(state, "stop-all-1")
+}
+
+/// What the record of the stop `id` keeps of the one show.
+fn kept_by(state: &Path, id: &str) -> Value {
+    json(&state.join(format!("paused/{id}.json")))["parted"].clone()
+}
+
+/// Has the first stop's record keep `word` of the one show.
+fn keeps(state: &Path, word: &Value) {
+    let path = state.join("paused/stop-all-1.json");
+    let mut record = json(&path);
+    record["parted"] = word.clone();
+    fs::write(&path, format!("{record:#}\n")).expect("the record rewritten");
 }
 
 /// What the record would keep of a show unanswered at `at`.
@@ -247,19 +266,23 @@ fn a_record_that_cant_be_written_costs_only_the_one_show_asked_again() {
     here.refusing = Some(ALL);
     here.refusal = Some(UNANSWERED);
     for at in [2, 3] {
+        let (asked, told) = look(&state, at, &mut here);
         assert_eq!(
-            (look(&state, at, &mut here), kept(&state)),
-            ((3, vec![KEPT.to_owned()]), Value::Null),
-            "nothing runs on for want of the note, so the look tells nothing of the \
-             write that failed, and the one show is asked at the look after, which is \
-             within the hour as it says"
+            (asked, kept(&state)),
+            (3, Value::Null),
+            "nothing is kept, so the look after waits on the one show again"
+        );
+        assert!(
+            told.len() == 1 && told[0].starts_with(UNKEPT) && told[0].len() > UNKEPT.len(),
+            "and the one line told of the parts says so, and why, in place of saying \
+             that it is asked hourly: {told:?}"
         );
     }
     fs::remove_dir(&blocked).expect("the folder out of the way");
     assert_eq!(
-        (look(&state, 4, &mut here).0, kept(&state)),
-        (3, unanswered_at(4)),
-        "a look that can write the record keeps it"
+        (look(&state, 4, &mut here), kept(&state)),
+        ((3, vec![KEPT.to_owned()]), unanswered_at(4)),
+        "a look that can write the record keeps it, and says the one show is asked hourly"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -288,20 +311,33 @@ fn where_the_record_keeps_it_and_no_part_is_shown_the_one_show_is_asked_once_aft
          part asked over again; what is told is why it failed now, not what the record \
          keeps, which stands"
     );
+    let asked = asked_with(&here, "systemctl --user show");
+    assert!(
+        !asked[0].contains(ALL) && asked[2].contains(ALL),
+        "the parts come first, as the look took the record's word: {asked:?}"
+    );
     here.refusal = Some(UNANSWERED);
     assert_eq!(
-        look(&state, 3, &mut here),
+        (look(&state, 3, &mut here), kept(&state)),
         (
-            2,
-            vec![
-                "couldn't list agents' work: systemd named the running units, and showing \
-                 them all got no answer in 6 s, so any started since the stop runs on; it \
-                 is listed again at each look"
-                    .to_owned()
-            ]
+            (
+                1,
+                vec![
+                    "couldn't list agents' work: systemd named the running units, and \
+                     showing them in parts got no answer in 6 s, so any started since the \
+                     stop runs on; it is listed again at each look"
+                        .to_owned()
+                ]
+            ),
+            unanswered_at(1)
         ),
-        "and where the first part gets no answer, the asking of parts ends there and \
-         the one show's wait is told as at a look that keeps nothing"
+        "and where the first part gets no answer, the asking ends there: the one show \
+         would get none either, so the look waits on one ask where it waited on two"
+    );
+    let asked = asked_with(&here, "systemctl --user show");
+    assert!(
+        !asked[0].contains(ALL),
+        "and that ask is the first part: {asked:?}"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -317,6 +353,117 @@ fn where_the_record_keeps_it_and_one_part_would_hold_them_all_the_one_show_is_as
         ((1, Vec::new()), Value::Null),
         "no more run than a part holds, so a part would be the show of them all: it \
          is asked, answers, and the record keeps nothing of it"
+    );
+    let _ = fs::remove_dir_all(&state);
+    let state = scratch("parted-few-unshown");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let ended = ["kitty-a.scope", "kitty-z.scope"];
+    here.units.retain(|unit| !ended.contains(&unit.id));
+    here.refusing = Some("--user show");
+    assert_eq!(
+        (look(&state, 2, &mut here), kept(&state)),
+        (
+            (
+                1,
+                vec![
+                    "couldn't list agents' work: systemd named the running units, and \
+                     showing them all got no answer in 6 s, so any started since the stop \
+                     runs on; it is listed again at each look"
+                        .to_owned()
+                ]
+            ),
+            unanswered_at(1)
+        ),
+        "and where it gets no answer, that is told as of the show of them all, once \
+         asked, and what the record keeps stands"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_word_in_the_record_that_doesnt_read_as_no_answer_is_taken_by_no_look() {
+    let state = scratch("parted-unread");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let unread = [
+        serde_json::json!({"at": "1", "why": UNANSWERED}),
+        serde_json::json!({"at": 1}),
+        serde_json::json!({"at": 1, "why": "refused here"}),
+        serde_json::json!(7),
+    ];
+    for (at, word) in (2..).zip(unread) {
+        keeps(&state, &word);
+        assert_eq!(
+            (look(&state, at, &mut here), kept(&state)),
+            ((3, vec![KEPT.to_owned()]), unanswered_at(at)),
+            "a time that is no number, no reason, one that isn't that it got no \
+             answer, or no such note at all: the one show is asked, and what it \
+             came to is kept in place of {word}"
+        );
+    }
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn two_stops_take_the_word_only_where_both_records_keep_it() {
+    let state = scratch("parted-two-stops");
+    let mut here = slow();
+    for (id, at) in [("stop-all-1", 1), ("stop-all-2", 2)] {
+        pause::stop(&plan(), &state, id, "here", at, &mut here).expect("stops");
+    }
+    let both = |state: &Path| (kept(state), kept_by(state, "stop-all-2"));
+    let mut tending = Tending::default();
+    let mut told = |at: u64, here: &mut Machine| {
+        let look = tended(&plan(), &state, at, here);
+        (shows(here), tending.lines(&look, at))
+    };
+    let (asked, lines) = told(3, &mut here);
+    assert!(
+        asked == 4 && lines.len() == 1 && lines[0].starts_with(&format!("<4>{KEPT}; ")),
+        "each stop's look asks its two parts and neither the one show, and what both \
+         tell is one line: {asked} {lines:?}"
+    );
+    assert_eq!(
+        (told(HOUR + 1, &mut here), both(&state)),
+        ((5, Vec::new()), (unanswered_at(HOUR + 1), unanswered_at(2))),
+        "the first stop's hour is up, so its look asks the one show and keeps it anew; \
+         the second's isn't, and both records keep it, so its look takes parts"
+    );
+    here.refusing = None;
+    assert_eq!(
+        (told(HOUR + 2, &mut here), both(&state)),
+        (
+            (
+                2,
+                vec!["systemd shows the running units in one ask again".to_owned()]
+            ),
+            (Value::Null, Value::Null)
+        ),
+        "the second's hour is up, so the first's look doesn't take its own record's \
+         word either: each asks the one show, which answers, and no look tells from \
+         a record that it got no answer beside one that was just shown them all"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_whose_record_keeps_nothing_has_the_other_ask_the_one_show_too() {
+    let state = scratch("parted-one-keeps");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusing = None;
+    pause::stop(&plan(), &state, "stop-all-2", "here", 2, &mut here).expect("stops");
+    assert_eq!(
+        (kept(&state), kept_by(&state, "stop-all-2")),
+        (unanswered_at(1), Value::Null),
+        "the second stop asked the one show itself, and was answered"
+    );
+    assert_eq!(
+        (look(&state, 3, &mut here), kept(&state)),
+        ((2, Vec::new()), Value::Null),
+        "so the first's look asks it within its hour, is answered, and forgets; \
+         neither tells of parts"
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -358,6 +505,50 @@ fn a_stop_shown_only_a_part_keeps_that_the_one_show_got_no_answer() {
         look(&state, 2, &mut here).0,
         2,
         "so its look waits on the second part alone"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_resumed_and_not_yet_undone_keeps_no_look_from_taking_the_word() {
+    let state = scratch("parted-beside-resumed");
+    let mut here = crowded();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 2);
+    here.refusing = Some(ALL);
+    here.refusal = Some(UNANSWERED);
+    pause::stop(&plan(), &state, "stop-all-2", "here", 3, &mut here).expect("stops again");
+    assert_eq!(
+        (look(&state, 4, &mut here), kept_by(&state, "stop-all-2")),
+        ((2, vec![KEPT.to_owned()]), unanswered_at(3)),
+        "the resumed stop's record keeps nothing, but no look holds it again, so it \
+         has no ask of the one show to find otherwise: the standing stop's look \
+         takes its own record's word"
+    );
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn work_that_cant_be_noted_at_a_look_that_took_the_word_leaves_the_word_kept() {
+    let state = scratch("parted-unnoted");
+    let mut here = slow();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let blocked = state.join("paused/stop-all-1.new");
+    fs::create_dir_all(&blocked).expect("a folder in the way of the record's write");
+    here.units.push(running("work-9-9.scope", "jobs.slice"));
+    let (asked, told) = look(&state, 2, &mut here);
+    assert!(
+        asked == 2
+            && told.len() == 2
+            && told[0] == KEPT
+            && told[1].starts_with("couldn't note agents' work"),
+        "the record as it stands keeps the word still, so the one show stays hourly \
+         and the line of the parts says so; only the work is told as unnoted: {told:?}"
+    );
+    assert_eq!(
+        kept(&state),
+        unanswered_at(1),
+        "and what the record keeps is as it was"
     );
     let _ = fs::remove_dir_all(&state);
 }
