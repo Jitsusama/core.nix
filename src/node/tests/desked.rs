@@ -12,6 +12,9 @@ use std::collections::BTreeSet;
 use super::*;
 use crate::stimuli::Table;
 
+// Kept apart for this file's length: a desk whose cells all parked.
+mod woken;
+
 /// The desk's quest.
 const DESK: &str = "QEST-20261118-KESTRL";
 
@@ -35,6 +38,7 @@ struct Machine {
 
 /// A node of `skiff` in realm `work` over the receptors' folder
 /// `receptors`, holding nothing: a store of its own, and no session.
+/// Its parks are marked in the folder `parked` beside the receptors'.
 fn node_over(receptors: &Path) -> Shared<Memory> {
     let (to_dial, _) = mpsc::unbounded_channel();
     let membership = Realm {
@@ -46,6 +50,7 @@ fn node_over(receptors: &Path) -> Shared<Memory> {
         (membership.hello(), "/nowhere/node".into()),
         Given {
             receptors: Some(receptors.to_owned()),
+            parked: receptors.with_file_name("parked"),
             ..bare("/nowhere/steer".into(), None)
         },
         to_dial,

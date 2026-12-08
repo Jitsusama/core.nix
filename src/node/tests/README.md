@@ -31,6 +31,11 @@ module of its `tests` that shares its helpers:
   does with no live cell here; and it is fed nothing while such a
   quest is still unread, a wait that ends once the quest was read for.
   Only a table naming a desk has the quests of cells elsewhere read.
+  `desked/woken.rs` holds a desk whose cells all parked: the one
+  parked last that the node can wake by its own mark is fed and woken
+  for the question that starts its turn, at most once in ten minutes;
+  a desk with a cell running wakes none, and a parked cell with no
+  mark of its own, or on no desk's quest, is fed nothing.
 - `reviewed.rs`: a review asked of the person elsewhere than GitHub,
   which the reviews receptor names. It is fed to the cell whose quest
   claims the change, as GitHub's is and only where the table says the
