@@ -85,7 +85,6 @@ impl Desk {
 
     /// The authors it names, each in lower case: a GitHub login or
     /// another host's address.
-    #[must_use]
     pub fn authors(&self) -> impl Iterator<Item = &str> {
         self.by.iter().map(String::as_str)
     }
