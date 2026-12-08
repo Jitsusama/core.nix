@@ -64082,6 +64082,13 @@ esac
         crate::lines::said().iter().any(|line| line.contains(words))
     }
 
+    /// How many lines holding `words` this test's log was told.
+    fn told_times(words: &str) -> usize {
+        (crate::lines::said().iter())
+            .filter(|line| line.contains(words))
+            .count()
+    }
+
     /// The starts the placements' log in `folder` keeps, none where it
     /// has kept no day.
     fn starts_kept(folder: &Path) -> Vec<placements::Record> {
@@ -64767,6 +64774,46 @@ esac
             1,
             "it went on once, as any start that may cost does: its provider was asked \
              what it offers, and the start osprey linked for asked none"
+        );
+    }
+
+    // Our council on the wait beside (2026-12-08): a start beside is
+    // weighed again at every move of the realm's machines, and each
+    // weighing said anew that this machine's launcher runs no agent's
+    // work: a line a move for each start beside, for as long as a
+    // quarter hour. The look that ends no wait says it no more.
+    #[tokio::test]
+    async fn a_start_beside_weighed_again_as_machines_move_says_a_launcher_no_more() {
+        const UNPLACED_HERE: &str = "an agent's run or held start isn't placed here";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let who = skiff.asker_of_a_make().await;
+        let asked = start_of_osprey(true);
+        let work = placed_as(&asked);
+        let ground = (Some(crate::declared::Kind::Strict), Screen::Held);
+        let admits = skiff.admits_as(&who);
+        let _ = skiff.weigh(&work, Counts::Never, (ground.0, ground.1, &admits), &[]);
+        let before = told_times(UNPLACED_HERE);
+        assert!(
+            before > 0,
+            "a held start weighed here is told this machine's launcher runs none"
+        );
+        let (realm, moved) = watch::channel(0_u64);
+        let mut look =
+            std::pin::pin!(skiff.taken_elsewhere(&work, (ground.0, ground.1, &who), moved));
+        for moving in 1..=3 {
+            realm
+                .send(moving)
+                .expect("the look hears the machines move");
+            assert!(
+                turn(&mut look).await.is_none(),
+                "no machine takes the start, so its wait goes on"
+            );
+        }
+        assert_eq!(
+            told_times(UNPLACED_HERE),
+            before,
+            "weighed again at each of three moves, the log is told nothing anew of the launcher"
         );
     }
 
