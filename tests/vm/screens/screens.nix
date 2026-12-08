@@ -291,11 +291,15 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
         # lock and stepping away are the desktop's tests' to prove.
         systemd.user.services.swayidle-away.Install.WantedBy = lib.mkForce [ ];
       };
-      # As in the greeter test: debug lines copied to the serial console make
-      # journald fall behind, and PID 1 drops lines it won't take. Info stays,
-      # unlike the desktop's areas, since the sleep's subtests wait on the
-      # console for the kernel's "PM: suspend entry", an info line.
-      services.journald.settings.Journal.MaxLevelConsole = lib.mkForce "info";
+      # Only warnings go from the journal to the serial console, as in the
+      # desktop's areas. The margin cat says where it sits each frame it walks,
+      # and at info those lines were 7.4 MB of one run's 9 MB of console, more
+      # than the port carries: on 7 December kitty's one process sat 21 s at a
+      # time in the port's interrupt, waiting on its lock, so a session asked
+      # for at 69 s opened its window at 119 s and never sat in time. The
+      # sleep's subtests still read "PM: suspend entry" there, since the
+      # kernel writes its own lines to the console, whatever journald copies.
+      services.journald.settings.Journal.MaxLevelConsole = lib.mkForce "warning";
     };
 
   tests = ./screens-${area}-vm-test.py;

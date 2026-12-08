@@ -784,6 +784,11 @@
             # passes with its fix undone is found before review is.
             pkgs.cargo-mutants
             pkgs.clippy
+            # The terminal kit's tests read a quoted word back through
+            # these three and bash, as its package gives them.
+            pkgs.dash
+            pkgs.fish
+            pkgs.zsh
             # code-health's tests run these three over Terraform, tflint
             # with Google's rules, as the program itself does.
             pkgs.opentofu

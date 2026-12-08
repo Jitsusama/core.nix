@@ -15,6 +15,15 @@
 //! again at the new head; and one that failed at this head is left to its
 //! author rather than run again.
 //!
+//! Its log gains no line for ten minutes or more while its checks are
+//! evaluated, and a fenced shell sees neither its processes nor its
+//! unit by the plain door: on 7 December a writer took one for gone,
+//! started a run by hand at a newer head, and the two shared the tree
+//! and the machine for a quarter hour. So the line that says a run
+//! goes says the log is quiet meanwhile and gives the command that
+//! stops it, through the door that answered, and a run asked for by
+//! hand stops the one `ready` started in its tree at another head.
+//!
 //! The run ends its log with how it ended, as `merge-net run-again` says
 //! it, so the log's last line is never a note from along the way. On 15
 //! November one that passed ended on nix-offload failing to share a kept
@@ -124,11 +133,18 @@ pub fn ending(commit: &str, code: Option<i32>) -> String {
 /// start again, doesn't.
 #[must_use]
 pub fn failed(words: &str) -> bool {
-    words
-        .lines()
-        .map(str::trim)
-        .rfind(|line| !line.is_empty())
-        .is_some_and(|line| line.starts_with(FAILED))
+    last_line(words).is_some_and(|line| line.starts_with(FAILED))
+}
+
+/// Whether the run whose log says `words` passed, by its last line.
+#[must_use]
+pub fn passed(words: &str) -> bool {
+    last_line(words).is_some_and(|line| line.starts_with(PASSED))
+}
+
+/// The last line of `words` that says anything.
+fn last_line(words: &str) -> Option<&str> {
+    words.lines().map(str::trim).rfind(|line| !line.is_empty())
 }
 
 /// The gate a change runs by hand, which the run again is, asking to
@@ -150,7 +166,22 @@ pub fn gate() -> Command {
 ///
 /// When nix-offload can't be started.
 pub fn again(commit: &str) -> Result<ExitCode, String> {
-    let ended = gate()
+    let here = std::env::current_dir().ok();
+    again_with(here.as_deref(), commit, &Manager::of_the_user(), gate())
+}
+
+/// As `again`, asked in the folder `here`, where it could be named, of
+/// the manager `manager` reaches, with `gate` to run.
+fn again_with(
+    here: Option<&Path>,
+    commit: &str,
+    manager: &Manager,
+    mut gate: Command,
+) -> Result<ExitCode, String> {
+    for said in here.map_or(Vec::new(), |here| stop_older(here, commit, manager)) {
+        eprintln!("merge-net: {said}");
+    }
+    let ended = gate
         .status()
         .map_err(|error| format!("running nix-offload: {error}"))?;
     println!("{}", ending(commit, ended.code()));
@@ -159,6 +190,72 @@ pub fn again(commit: &str) -> Result<ExitCode, String> {
     } else {
         ExitCode::FAILURE
     })
+}
+
+/// What the manager is asked to show of a unit a run by hand may
+/// stop: where it runs too, since a unit is named after the last part
+/// of its tree's folder alone, which another tree may share.
+const SHOWN_WITH_TREE: &str = "--property=Description,ActiveState,WorkingDirectory";
+
+/// Stops the run `ready` started in the tree at `folder` where it goes
+/// at another commit than `commit`, for a run asked for there by hand:
+/// the tree has left that head, and the two would share the tree and
+/// the machine. What it says of that is given back. The unit's own run
+/// asks at its own commit and stops nothing, however either is named,
+/// a unit of another tree of the same name is left alone, and so is
+/// one no door reaches. A manager that gave no answer is said, since
+/// it answers slowest while a run builds.
+fn stop_older(folder: &Path, commit: &str, manager: &Manager) -> Vec<String> {
+    let unit = unit(folder);
+    let (door, shown) = match manager.reached(&["show", &unit, SHOWN_WITH_TREE]) {
+        Ok(reached) => reached,
+        Err(Failed::Silent(said)) => {
+            return vec![format!(
+                "{}, so whether a run merge-net started goes in this tree, as {unit}, isn't \
+                 known ({said}): this run goes on, beside that one if it does",
+                crate::manager::UNHEARD
+            )];
+        }
+        // No door reached a manager, so none started a run here.
+        Err(Failed::Refused(_)) => return Vec::new(),
+    };
+    let here = format!("WorkingDirectory={}", folder.display());
+    let in_this_tree = shown.lines().any(|line| line == here);
+    let same = |older: &str| {
+        let read = |name: &str| resolved(folder, name);
+        older == commit || read(older).is_some_and(|older| Some(older) == read(commit))
+    };
+    let Some(older) = going_at(&shown).filter(|older| in_this_tree && !same(older)) else {
+        return Vec::new();
+    };
+    let mut said = vec![format!(
+        "the run merge-net started in this tree at {} still goes, as {unit}, and the tree \
+         has left that head: it is stopped",
+        crate::state::short(older)
+    )];
+    if let Err(why) = manager.stopped(&door, &unit) {
+        said.push(format!("the stop of {unit} didn't end well: {why}"));
+    }
+    said
+}
+
+/// The commit git reads `name` as in `folder`: none where it reads it
+/// as none, or the folder is no tree.
+fn resolved(folder: &Path, name: &str) -> Option<String> {
+    let commit = format!("{name}^{{commit}}");
+    git_in(folder, &["rev-parse", "--verify", "--quiet", &commit])
+        .map(|said| said.trim().to_owned())
+}
+
+/// The commit the unit the manager `shown` goes at: none where it
+/// doesn't go, or isn't a run again.
+fn going_at(shown: &str) -> Option<&str> {
+    let field = |name: &str| {
+        let said = shown.lines().find_map(|line| line.strip_prefix(name));
+        said.and_then(|said| said.strip_prefix('='))
+    };
+    let active = matches!(field("ActiveState"), Some("active" | "activating"));
+    field("Description").and_then(running_at).filter(|_| active)
 }
 
 /// What the unit's description says of the commit it runs at.
@@ -224,22 +321,37 @@ pub fn log(root: &Path, commit: &str) -> PathBuf {
 }
 
 /// What `ready` tells the asker, having done `done` for the change at
-/// `commit`, with its run's words in `log`. A run started ends only what
-/// main's moves left stale, so its line promises nothing of what else
-/// may stand before the merge, which `ready` says beside it.
+/// `commit`, with its run's words in `log`, `stop` being the command
+/// that stops the run. A run started ends only what main's moves left
+/// stale, so its line promises nothing of what else may stand before
+/// the merge, which `ready` says beside it.
 #[must_use]
-pub fn said(done: &Rerun, commit: &str, log: &Path) -> Option<String> {
+pub fn said(done: &Rerun, commit: &str, log: &Path, stop: &str) -> Option<String> {
     let short = crate::state::short(commit);
     let log = log.display();
+    // A quiet log reads as a run that died, and a fenced shell can't
+    // see that it didn't.
+    let stops = match stop {
+        "" => String::new(),
+        stop => format!(
+            ", and `{stop}` stops it, leaving its log, which a run of your own in this tree \
+             needs done first"
+        ),
+    };
+    let quiet = format!(
+        "its log gains no line for ten minutes or more while its checks are evaluated, so \
+         a quiet log is no sign that it stopped{stops}"
+    );
     match done {
         Rerun::Start | Rerun::Restart => Some(format!(
             "merge-net started changed-checks at {short} in this tree itself, its words \
              going to {log}, so start no other run here and change nothing in this tree \
-             until it ends; it still runs, about 13 minutes: merge again once it has passed"
+             until it ends; it still runs, a quarter hour or more; {quiet}: merge again \
+             once it has passed"
         )),
         Rerun::Runs => Some(format!(
             "merge-net's own run of changed-checks at {short} still runs, its words going \
-             to {log}; merge again once it ends"
+             to {log}; {quiet}; merge again once it ends"
         )),
         Rerun::Failed => Some(format!(
             "merge-net's own run of changed-checks at {short} ended without passing; its \
@@ -289,30 +401,51 @@ pub fn offer(folder: &Path, commit: &str, gates: &[crate::going::Gate]) -> Offer
     offer_with(&asked, &Manager::of_the_user())
 }
 
-/// Whether a run `ready` started itself at `commit`, in the tree asked
-/// from, speaks for that head: one that goes on there, one that ended
-/// without passing, or one that can't be asked after. A full run at a
-/// head says more than what an earlier pass named, so nothing narrower
-/// is weighed over it (`ready/overlap.rs`).
+/// Whether a full run speaks for the head at `commit`: a run `ready`
+/// started itself there, from any tree, that goes on or didn't pass; a
+/// gate that goes in the tree asked from, which its writer started at
+/// its head; or one that can't be asked after. A full run at a head
+/// says more than what an earlier pass named, so nothing narrower is
+/// weighed over it (`ready/overlap.rs`).
 ///
 /// The tree is the folder asked from, given whole as `offer` is given
-/// it, since the unit is named after the folder's last part.
+/// it, since the unit is named after the folder's last part. A run
+/// started from another tree goes as that tree's unit, and `ready`'s
+/// own words send its writer to another tree while it goes, so the
+/// commit's log is read whatever the unit says: it has no ending while
+/// its run goes. One stopped has none either, and speaks until a run
+/// at the commit passes, which a head on main is then sent to start.
 #[must_use]
 pub fn speaks(commit: &str) -> bool {
     let root = crate::state::State::from_env().root;
+    let gates = crate::going::folder()
+        .map(|folder| crate::going::gates(&folder))
+        .unwrap_or_default();
     match std::env::current_dir() {
-        Ok(here) => speaks_with(&root, &here, commit, &Manager::of_the_user()),
+        Ok(here) => speaks_with(&root, &here, commit, &gates, &Manager::of_the_user()),
         // A folder that can't be named may hold a run going.
         Err(_) => true,
     }
 }
 
-/// As `speaks`, of the tree at `folder` and the manager `manager`
-/// reaches, for an asker whose state folder is `root`.
-fn speaks_with(root: &Path, folder: &Path, commit: &str, manager: &Manager) -> bool {
+/// As `speaks`, of the tree at `folder`, the `gates` that go and the
+/// manager `manager` reaches, for an asker whose state folder is `root`.
+fn speaks_with(
+    root: &Path,
+    folder: &Path,
+    commit: &str,
+    gates: &[crate::going::Gate],
+    manager: &Manager,
+) -> bool {
     // A folder that ends in no name, as `.` does, names no tree's unit,
     // and a run that goes in it would be asked after as no run goes.
     if folder.file_name().is_none() {
+        return true;
+    }
+    // `ready` sends a head to take main in and gate it: asked again
+    // while that gate goes, the head would be weighed over it.
+    let here = |gate: &crate::going::Gate| gate.folder == folder && crate::going::alive(gate);
+    if gates.iter().any(here) {
         return true;
     }
     let shown = match manager.reached(&["show", &unit(folder), SHOWN]) {
@@ -321,18 +454,12 @@ fn speaks_with(root: &Path, folder: &Path, commit: &str, manager: &Manager) -> b
         // No door reached a manager, so none started a run here.
         Err(Failed::Refused(_)) => String::new(),
     };
-    let field = |name: &str| {
-        let said = shown.lines().find_map(|line| line.strip_prefix(name));
-        said.and_then(|said| said.strip_prefix('='))
-    };
-    let active = matches!(field("ActiveState"), Some("active" | "activating"));
-    let going = field("Description").and_then(running_at).filter(|_| active);
-    if going == Some(commit) {
+    if going_at(&shown) == Some(commit) {
         return true;
     }
-    // One that goes at another commit says nothing of what ended at this.
-    // A log that isn't there is of no run ended here, so none failed.
-    std::fs::read_to_string(log(root, commit)).is_ok_and(|words| failed(&words))
+    // One that goes at another commit says nothing of the run at this.
+    // A log that isn't there is of no run started here, so none speaks.
+    std::fs::read_to_string(log(root, commit)).is_ok_and(|words| !passed(&words))
 }
 
 /// What `offer` is asked: the change at `commit` in the tree at
@@ -382,9 +509,7 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Offered {
             .lines()
             .find_map(|line| line.strip_prefix(name)?.strip_prefix('='))
     };
-    let active =
-        field("ActiveState") == Some("active") || field("ActiveState") == Some("activating");
-    let ours = field("Description").and_then(running_at).filter(|_| active);
+    let ours = going_at(shown);
     let main_pid: u32 = field("MainPID")
         .and_then(|pid| pid.parse().ok())
         .unwrap_or(0);
@@ -418,7 +543,12 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Offered {
     };
     match begun {
         Ok(()) => Offered {
-            said: said(&done, commit, &log),
+            said: said(
+                &done,
+                commit,
+                &log,
+                &door.map_or(String::new(), |door| door.stop_of(&unit)),
+            ),
             sent: matches!(done, Rerun::Start | Rerun::Restart | Rerun::Leave),
         },
         Err(Failed::Refused(why)) => {
@@ -960,8 +1090,9 @@ mod tests {
             let root = state(name);
             let stand_ins = StandIns::new(&format!("rerun-{name}"), "machine");
             set(&stand_ins, &root);
-            let spoke =
-                stand_ins.with(nothing, |manager| speaks_with(&root, folder, "c1", manager));
+            let spoke = stand_ins.with(nothing, |manager| {
+                speaks_with(&root, folder, "c1", &[], manager)
+            });
             let _ = std::fs::remove_dir_all(&root);
             let asked = stand_ins.asked();
             let unit = "merge-net-rerun-a-tree.service";
@@ -1035,12 +1166,52 @@ mod tests {
         let stand_ins = StandIns::new("rerun-speaks-silent", "plain");
         let bound = ["/bin/sh", "-c", "exit 126", "timeout"];
         let silent = stand_ins.within(&bound, nothing, |manager| {
-            speaks_with(&root, folder, "c1", manager)
+            speaks_with(&root, folder, "c1", &[], manager)
         });
         let _ = std::fs::remove_dir_all(&root);
         assert!(
             silent,
             "a manager that gave no answer was read as holding no run"
+        );
+    }
+
+    #[test]
+    fn a_logs_ending_is_its_last_line_that_says_anything() {
+        let ended = |code| format!("along the way\n{}\n \n\n", ending("c1", Some(code)));
+        for (name, words, ends) in [
+            ("passed", ended(0), (true, false)),
+            ("failed", ended(1), (false, true)),
+            ("going", "along the way\n".to_owned(), (false, false)),
+            ("empty", String::new(), (false, false)),
+        ] {
+            assert_eq!(
+                (passed(&words), failed(&words)),
+                ends,
+                "{name}: how a run's log says it ended was misread"
+            );
+        }
+    }
+
+    #[test]
+    fn a_run_whose_log_has_no_ending_speaks_from_any_tree() {
+        // A run `ready` started in one tree goes as that tree's unit,
+        // and ready's own words send the writer to another tree at the
+        // same head. Asked from there, no unit of that tree's goes, and
+        // the log, which has no ending while the run goes, was read
+        // only for one that failed: the head was weighed over the run.
+        let folder = Path::new("/trees/another-tree");
+        let root = state("speaks-unended");
+        let log = log(&root, "c1");
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        std::fs::write(&log, "changed-checks: evaluates the tree\n").unwrap();
+        let stand_ins = StandIns::new("rerun-speaks-unended", "machine");
+        let spoke = stand_ins.with(nothing, |manager| {
+            speaks_with(&root, folder, "c1", &[], manager)
+        });
+        let _ = std::fs::remove_dir_all(&root);
+        assert!(
+            spoke,
+            "a run that goes on as another tree's unit didn't speak for its head"
         );
     }
 
@@ -1051,7 +1222,9 @@ mod tests {
         let root = state("speaks-nameless");
         let stand_ins = StandIns::new("rerun-speaks-nameless", "machine");
         let here = Path::new(".");
-        let spoke = stand_ins.with(nothing, |manager| speaks_with(&root, here, "c1", manager));
+        let spoke = stand_ins.with(nothing, |manager| {
+            speaks_with(&root, here, "c1", &[], manager)
+        });
         let _ = std::fs::remove_dir_all(&root);
         assert!(
             spoke,
@@ -1071,10 +1244,211 @@ mod tests {
     #[test]
     fn a_run_started_promises_nothing_of_what_else_stands_before_the_merge() {
         for done in [Rerun::Start, Rerun::Restart] {
-            let said = said(&done, "c1", Path::new("/logs/c1.log")).unwrap_or_default();
+            let said = said(&done, "c1", Path::new("/logs/c1.log"), "stop it").unwrap_or_default();
             assert!(
                 said.ends_with("merge again once it has passed") && !said.contains("nothing more"),
                 "a run started was said to be all that stands before the merge: {said}"
+            );
+        }
+    }
+
+    // 7 December: a run's log was quiet for a quarter hour while its
+    // checks were evaluated, and from a fenced shell neither its
+    // processes nor its unit showed, so its writer took it for gone.
+    #[test]
+    fn a_run_that_goes_is_said_to_be_quiet_a_while_with_the_command_that_stops_it() {
+        let going = format!("Description={AT}c1\nActiveState=active\nMainPID=7\n");
+        let (found, _) = offered("quiet-found", |stand_ins| stand_ins.shows(&going));
+        let (started, _) = offered("quiet-started", |_| {});
+        let stop = "`systemctl --user --machine=1001@.host stop merge-net-rerun-a-tree.service` \
+                    stops it";
+        for (name, said) in [("found going", found), ("started", started)] {
+            assert!(
+                said.as_ref().is_some_and(|said| said.contains(stop)
+                    && said.contains("gains no line for ten minutes or more")),
+                "a run {name} wasn't said to be quiet while it evaluates, or the command \
+                 that stops it wasn't given by the door that answered: {said:?}"
+            );
+        }
+        assert_eq!(
+            Door::Plain.stop_of("a.service"),
+            "systemctl --user stop a.service",
+            "the plain door's stop isn't the plain ask"
+        );
+        let unnamed = said(&Rerun::Runs, "c1", Path::new("/logs/c1.log"), "").unwrap_or_default();
+        assert!(
+            !unnamed.contains('`') && unnamed.contains("gains no line"),
+            "a stop no door names was printed as an empty command: {unnamed}"
+        );
+    }
+
+    // 7 December: a run by hand at the head that took main in went
+    // beside the one ready had started at the head before it.
+    #[test]
+    fn a_run_by_hand_stops_the_run_ready_started_in_its_tree_at_another_head() {
+        let tree = Path::new("/trees/a-tree");
+        let unit = "merge-net-rerun-a-tree.service";
+        let shown = |commit: &str, state: &str, folder: &str| {
+            format!("Description={AT}{commit}\nActiveState={state}\nWorkingDirectory={folder}\n")
+        };
+        // Each unit shown, and whether a run by hand at c1 stops it.
+        let rows = [
+            (
+                "a run at an older head",
+                shown("c0", "active", "/trees/a-tree"),
+                true,
+            ),
+            (
+                "one still starting",
+                shown("c0", "activating", "/trees/a-tree"),
+                true,
+            ),
+            (
+                "the unit's own run",
+                shown("c1", "active", "/trees/a-tree"),
+                false,
+            ),
+            (
+                "one that ended",
+                shown("c0", "inactive", "/trees/a-tree"),
+                false,
+            ),
+            (
+                "another tree's of the same name",
+                shown("c0", "active", "/other/a-tree"),
+                false,
+            ),
+            (
+                "a unit that is no run again",
+                "ActiveState=active\n".to_owned(),
+                false,
+            ),
+        ];
+        for (row, (name, shown, stops)) in rows.into_iter().enumerate() {
+            let stand_ins = StandIns::new(&format!("rerun-by-hand-{row}"), "machine");
+            stand_ins.shows(&shown);
+            let said = stand_ins.with(nothing, |manager| stop_older(tree, "c1", manager));
+            let stop = format!("--user --machine=1001@.host stop {unit}");
+            assert_eq!(
+                (stand_ins.order().contains(&stop), said.len()),
+                (stops, usize::from(stops)),
+                "{name} was stopped by a run by hand at c1, or left to go beside it, or \
+                 not said so: {:?} {said:?}",
+                stand_ins.order()
+            );
+            let ask = format!("show {unit} {SHOWN_WITH_TREE}");
+            assert!(
+                stand_ins.asked().iter().any(|asked| asked.ends_with(&ask))
+                    && SHOWN_WITH_TREE.ends_with(",WorkingDirectory"),
+                "the manager wasn't asked where the unit runs: {:?}",
+                stand_ins.asked()
+            );
+        }
+    }
+
+    // The manager answers slowest while a run builds, and a head named
+    // another way than the unit names it is the same head.
+    #[test]
+    fn a_run_by_hand_says_a_silent_manager_and_knows_its_own_head_by_any_name() {
+        use crate::tests::{commit, git_in};
+        let tree = Path::new("/trees/a-tree");
+        let stand_ins = StandIns::new("rerun-by-hand-silent", "plain");
+        stand_ins.answers_slowly();
+        let bound = ["timeout", "-k", "1", "3"];
+        let said = stand_ins.within(&bound, nothing, |manager| stop_older(tree, "c1", manager));
+        assert!(
+            said.len() == 1 && said[0].contains("isn't known") && said[0].contains("goes on"),
+            "a manager that gave no answer wasn't said to a run by hand: {said:?}"
+        );
+        let repo = std::env::temp_dir().join(format!("merge-net-by-hand-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&repo);
+        std::fs::create_dir_all(&repo).unwrap();
+        git_in(&repo, &["init", "-q", "-b", "main"]);
+        std::fs::write(repo.join("w"), "none").unwrap();
+        git_in(&repo, &["add", "w"]);
+        let (main, head) = (commit(&repo, "main's"), commit(&repo, "the head's"));
+        let unit = unit(&repo);
+        let shown = format!(
+            "Description={AT}{head}\nActiveState=active\nWorkingDirectory={}\n",
+            repo.display()
+        );
+        let stopped = |name: &str, commit: &str| {
+            let stand_ins = StandIns::new(&format!("rerun-by-hand-{name}"), "plain");
+            stand_ins.shows(&shown);
+            stand_ins.with(nothing, |manager| stop_older(&repo, commit, manager));
+            stand_ins.order().contains(&format!("--user stop {unit}"))
+        };
+        assert_eq!(
+            (stopped("named", "HEAD"), stopped("other", &main)),
+            (false, true),
+            "a run by hand at the unit's own head, named as the tree's head, stopped it, \
+             or one at another head left it"
+        );
+        std::fs::remove_dir_all(&repo).unwrap();
+    }
+
+    #[test]
+    fn a_run_by_hand_asks_after_the_older_run_and_ends_as_its_gate_does() {
+        let tree = Path::new("/trees/a-tree");
+        let shown =
+            format!("Description={AT}c0\nActiveState=active\nWorkingDirectory=/trees/a-tree\n");
+        let ended = |name: &str, exit: &str| {
+            let stand_ins = StandIns::new(&format!("rerun-again-{name}"), "plain");
+            stand_ins.shows(&shown);
+            let mut gate = Command::new("sh");
+            gate.args(["-c", exit]);
+            let ended = stand_ins.with(nothing, |manager| {
+                again_with(Some(tree), "c1", manager, gate)
+            });
+            let stop = "--user stop merge-net-rerun-a-tree.service".to_owned();
+            (format!("{ended:?}"), stand_ins.order().contains(&stop))
+        };
+        let as_said = |code: ExitCode| format!("{:?}", Ok::<_, String>(code));
+        assert_eq!(
+            (ended("passed", "exit 0"), ended("failed", "exit 3")),
+            (
+                (as_said(ExitCode::SUCCESS), true),
+                (as_said(ExitCode::FAILURE), true)
+            ),
+            "a run by hand didn't stop the older run in its tree, or didn't end as its \
+             gate did"
+        );
+    }
+
+    /// A gate nix-offload would say goes in `folder` as this process,
+    /// begun `late` ticks after it did: one begun late isn't going.
+    #[cfg(target_os = "linux")]
+    fn gate_in(folder: &str, late: u64) -> crate::going::Gate {
+        let here = std::process::id();
+        let began = crate::going::ticks(here).expect("this process has no stat");
+        crate::going::Gate {
+            pid: here,
+            ticks: began + late,
+            folder: folder.into(),
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_gate_going_in_the_asking_tree_speaks_for_its_head() {
+        // A head refused the short proof is told to take main in and
+        // gate that head. Asked again while the gate went, no run of
+        // ready's own was found, and the head was weighed over it.
+        for (name, gate, speaks) in [
+            ("spoken-gate-here", gate_in("/trees/a-tree", 0), true),
+            ("spoken-gate-ended", gate_in("/trees/a-tree", 1), false),
+            ("spoken-gate-elsewhere", gate_in("/trees/another", 0), false),
+        ] {
+            let root = state(name);
+            let (folder, gates) = (Path::new("/trees/a-tree"), [gate]);
+            let stand_ins = StandIns::new(&format!("rerun-{name}"), "machine");
+            let spoke = stand_ins.with(nothing, |manager| {
+                speaks_with(&root, folder, "c1", &gates, manager)
+            });
+            let _ = std::fs::remove_dir_all(&root);
+            assert_eq!(
+                spoke, speaks,
+                "{name}: whether a gate going in the tree speaks for its head was misread"
             );
         }
     }
@@ -1087,17 +1461,10 @@ mod tests {
     #[cfg(target_os = "linux")]
     #[test]
     fn a_gate_going_in_the_asking_tree_leaves_the_run_to_its_author() {
-        let here = std::process::id();
-        let began = crate::going::ticks(here).expect("this process has no stat");
-        let going = |folder: &str, ticks: u64| crate::going::Gate {
-            pid: here,
-            ticks,
-            folder: folder.into(),
-        };
         for (name, gate, starts) in [
-            ("gate-here", going("/trees/a-tree", began), 0),
-            ("gate-ended", going("/trees/a-tree", began + 1), 1),
-            ("gate-elsewhere", going("/trees/another", began), 1),
+            ("gate-here", gate_in("/trees/a-tree", 0), 0),
+            ("gate-ended", gate_in("/trees/a-tree", 1), 1),
+            ("gate-elsewhere", gate_in("/trees/another", 0), 1),
         ] {
             let root = state(name);
             let gates = [gate];

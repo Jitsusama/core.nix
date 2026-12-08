@@ -288,6 +288,7 @@ let
       cp ${../../slack/SlackRows.qml} qs/SlackRows.qml
       cp ${../../slack/SlackUnreads.qml} qs/SlackUnreads.qml
       cp ${../../slack/SlackUnreads.js} qs/SlackUnreads.js
+      cp ${../../slack/SlackReadThere.js} qs/SlackReadThere.js
       cp ${../../slack/NewSlack.qml} qs/pieces/slack.qml
       cp ${../../slack/SlackProgram.qml} qs/launcher/slack-program.qml
       # The VMs come with a workstation's libvirt, which the account here
@@ -682,6 +683,8 @@ let
       '';
       waiting = singleton "WaitingOnYou.qml" ''
         property var items: []
+        // Whether the items are a whole read, as a case says.
+        property bool heardNow: false
         property var now: []
         property var later: []
         property var foremost: null
@@ -704,8 +707,10 @@ let
       # Where an item is done names its session, and For You lists
       # the sessions wanting Joel and those to reopen.
       sessions = ../tests/stand-ins/now-sessions.qml;
-      # A look For You opens is opened through niri, which nothing here does.
+      # A look For You opens is opened through niri, which nothing here
+      # does; the window with the keys is the one the case names.
       niri = singleton "Niri.qml" ''
+        property var focused: null
         function spawn(command) {}
       '';
       # Now says a minute turned for the opening test, which these don't

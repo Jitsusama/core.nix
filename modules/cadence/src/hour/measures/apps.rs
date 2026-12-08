@@ -12,6 +12,8 @@ use serde_json::Value;
 
 use super::{Class, Measure};
 
+pub mod timer;
+
 /// Where apps-under-load writes its hour, beside the state home.
 pub const FILE: &str = "apps-under-load/hour.json";
 

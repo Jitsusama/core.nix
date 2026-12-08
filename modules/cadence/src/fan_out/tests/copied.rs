@@ -263,6 +263,38 @@ fn a_copy_is_judged_by_its_stamp_and_one_with_no_header_row_is_refused() {
         Err("it was last copied 17 min ago".to_owned()),
         "a copy three rounds old was read"
     );
+    // The stamp is 176 s before NOW: at fifteen minutes old the copy
+    // still reads, and a second on it doesn't.
+    assert!(
+        copied(folder.path(), "sheet.tsv", "id", NOW + 724).is_ok_and(|rows| rows.is_some()),
+        "a copy fifteen minutes old, at the bound, was refused"
+    );
+    assert_eq!(
+        copied(folder.path(), "sheet.tsv", "id", NOW + 725),
+        Err("it was last copied 15 min ago".to_owned()),
+        "a copy a second past the bound was read"
+    );
+    // A stamp well ahead is no fresher than one well behind; one a
+    // clock's drift ahead still reads, at two minutes and not a
+    // second past them.
+    fs::write(at("sheet.tsv.read"), "2026-12-07T06:03:00Z 6007783d\n").expect("the stamp");
+    assert_eq!(
+        copied(folder.path(), "sheet.tsv", "id", NOW),
+        Err("its stamp says it was copied 20 min from now".to_owned()),
+        "a copy stamped well ahead was read as fresh"
+    );
+    fs::write(at("sheet.tsv.read"), "2026-12-07T05:44:56Z 6007783d\n").expect("the stamp");
+    assert!(
+        copied(folder.path(), "sheet.tsv", "id", NOW).is_ok_and(|rows| rows.is_some()),
+        "a copy stamped two minutes ahead, at the bound, was refused"
+    );
+    fs::write(at("sheet.tsv.read"), "2026-12-07T05:44:57Z 6007783d\n").expect("the stamp");
+    assert_eq!(
+        copied(folder.path(), "sheet.tsv", "id", NOW),
+        Err("its stamp says it was copied 2 min from now".to_owned()),
+        "a copy stamped a second past the bound ahead was read as fresh"
+    );
+    fs::write(at("sheet.tsv.read"), "2026-12-07T05:44:56Z 6007783d\n").expect("the stamp");
     // The copier's own error line, laid as the record on 7 December.
     fs::write(
         at("sheet.tsv"),
@@ -280,5 +312,172 @@ fn a_copy_is_judged_by_its_stamp_and_one_with_no_header_row_is_refused() {
     assert_eq!(
         copied(folder.path(), "sheet.tsv", "id", NOW),
         Err("the stamp beside it names no time".to_owned())
+    );
+}
+
+// A record beyond the node that goes unread is said on the run's own
+// line at every read, and asked of cadence's keeper at the third
+// running and again at the sixth: on 7 December a copy held its
+// copier's error line for seventy minutes, and only the journal said
+// so. The count is the state file's, read back at each read as a run
+// reads it. A read that reads the record ends the count, so a later
+// spell of it unread is asked of anew.
+#[test]
+fn a_record_unread_three_reads_running_is_asked_of_the_keeper_and_again_at_six() {
+    let folder = tempfile::tempdir().expect("a folder for the copies");
+    let copy = folder.path().join("staging-3-bookings.tsv");
+    let stamp = folder.path().join("staging-3-bookings.tsv.read");
+    let fault = "cat: /x/bookings.tsv: No such file or directory\n";
+    fs::write(&stamp, "2026-12-07T05:40:00Z 6007783d\n").expect("the stamp");
+    fs::write(&copy, fault).expect("the copier's error line, laid as the record");
+    let unit = Asked {
+        copies: Some(folder.path().to_owned()),
+        ..Asked::default()
+    };
+    let scene = Scene::new();
+    let kept_at = folder.path().join(KEPT);
+    // Whether a read said the bookings unread, and what it asked of
+    // the keeper, the state read from its file and kept there after.
+    let keeper_asked = || {
+        let Ok(mut state) = kept(&kept_at, false) else {
+            panic!("the state didn't read back from its file");
+        };
+        let (due, read_as) = further(&unit, &scene.look(NOW), &mut state, Ok(""));
+        assert!(
+            keep(&kept_at, &state).is_ok(),
+            "the state wasn't kept in its file"
+        );
+        let opens = "the bookings went unread: it opens with no header row";
+        let said_unread = read_as.iter().any(|read| read.starts_with(opens));
+        let lines: Vec<Line> = due.into_iter().filter(|line| line.to == KEEPER).collect();
+        (said_unread, lines)
+    };
+    let six: Vec<_> = (0..6).map(|_| keeper_asked()).collect();
+    let asked_at: Vec<usize> = six.iter().map(|(_, lines)| lines.len()).collect();
+    assert!(
+        six.iter().all(|(said_unread, _)| *said_unread) && asked_at == [0, 0, 1, 0, 0, 1],
+        "each read didn't say the copy unread, or the keeper wasn't asked at the third and \
+         the sixth alone: {six:?}"
+    );
+    let line = &six[2].1[0];
+    let last = "That read's last words: \"it opens with no header row but: cat: \
+                /x/bookings.tsv: No such file or directory\"";
+    assert!(
+        line.asks
+            && line
+                .text
+                .contains("its read of the bookings has failed 3 reads running")
+            && line.text.ends_with(last),
+        "the keeper's line didn't ask, or didn't name the record and its last words: {line:?}"
+    );
+    let again = &six[5].1[0];
+    assert!(
+        again.asks && again.text.contains("has failed 6 reads running"),
+        "the keeper wasn't asked again with the count as it then stood: {again:?}"
+    );
+    fs::write(&copy, BOOKINGS).expect("the record, copied whole again");
+    let (said_unread, _) = keeper_asked();
+    let still_blind = kept(&kept_at, false).ok().map(|state| state.blind);
+    assert!(
+        !said_unread && still_blind.as_ref().is_some_and(BTreeMap::is_empty),
+        "a record that read was still counted unread: {still_blind:?}"
+    );
+    fs::write(&copy, fault).expect("the copier's error line again");
+    let anew: Vec<usize> = (0..3).map(|_| keeper_asked().1.len()).collect();
+    assert_eq!(
+        anew,
+        [0, 0, 1],
+        "a later spell of the record unread wasn't asked of anew"
+    );
+}
+
+// A copy that has read and is there no longer is unread: said so on
+// the run's own line and asked of the keeper as any record unread is,
+// since a folder emptied would else read as all being well. One never
+// laid is only absent, and one gone a day of reads is taken as laid
+// no more, the keeper asked of it a last time. The day is counted
+// from its going: one stale longer than that and then removed, stamp
+// and all, is unread as any gone is.
+#[test]
+fn a_copy_that_read_and_is_gone_is_unread_until_a_day_of_reads_on() {
+    let folder = tempfile::tempdir().expect("a folder for the copies");
+    let copy = folder.path().join("staging-3-bookings.tsv");
+    let stamp = folder.path().join("staging-3-bookings.tsv.read");
+    fs::write(&stamp, "2026-12-07T05:40:00Z 6007783d\n").expect("the stamp");
+    fs::write(&copy, BOOKINGS).expect("the copy");
+    let unit = Asked {
+        copies: Some(folder.path().to_owned()),
+        ..Asked::default()
+    };
+    let scene = Scene::new();
+    let mut state = State::default();
+    // What a read said of the bookings on the run's own line, and how
+    // many questions of them it asked the keeper.
+    let read = |state: &mut State| {
+        let (due, read_as) = further(&unit, &scene.look(NOW), state, Ok(""));
+        let said = read_as.into_iter().find(|read| read.contains("bookings"));
+        let asked = due
+            .iter()
+            .filter(|line| line.to == KEEPER && line.text.contains("its read of the bookings"))
+            .count();
+        (said.unwrap_or_default(), asked)
+    };
+    let whole = read(&mut state);
+    assert_eq!(
+        whole,
+        ("11 bookings read".to_owned(), 0),
+        "a copy laid whole didn't read"
+    );
+    fs::remove_file(&copy).expect("the copy goes, its stamp left");
+    let gone = "the bookings went unread: the copy that was there is gone";
+    let three: Vec<(String, usize)> = (0..3).map(|_| read(&mut state)).collect();
+    assert!(
+        three.iter().all(|(said, _)| said == gone)
+            && three.iter().map(|(_, asked)| *asked).eq([0, 0, 1]),
+        "a copy gone wasn't said unread, or not asked of the keeper at the third: {three:?}"
+    );
+    assert_eq!(
+        state.blind.keys().collect::<Vec<_>>(),
+        ["the bookings"],
+        "a copy never laid was counted unread with the one gone"
+    );
+    let on: Vec<String> = (3..144).map(|_| read(&mut state).0).collect();
+    assert!(
+        on.iter().all(|said| said == gone),
+        "a copy gone under a day of reads was let go: {on:?}"
+    );
+    let (due, read_as) = further(&unit, &scene.look(NOW), &mut state, Ok(""));
+    let last = "the copy of the bookings that was there has been gone 144 reads running, so it \
+                is taken as laid no more";
+    assert!(
+        read_as.contains(&"no copy of the bookings".to_owned())
+            && told(&due) == [KEEPER]
+            && due[0].asks
+            && due[0].text.contains(last),
+        "a copy gone a day of reads was still counted unread, or the keeper wasn't asked of it \
+         a last time: {read_as:?}, {due:?}"
+    );
+    assert!(
+        state.blind.is_empty() && state.copied.is_empty() && state.asked.is_empty(),
+        "what was held of a copy let go was kept: {:?}, {:?}, {:?}",
+        state.blind,
+        state.copied,
+        state.asked
+    );
+    fs::write(&copy, BOOKINGS).expect("the copy, laid again");
+    let again = read(&mut state);
+    fs::write(&stamp, "2026-12-07T05:00:00Z 6007783d\n").expect("a stamp grown old");
+    let aged: Vec<String> = (0..150).map(|_| read(&mut state).0).collect();
+    fs::remove_file(&copy).expect("the copy goes");
+    fs::remove_file(&stamp).expect("and its stamp with it");
+    let then_gone = read(&mut state);
+    assert!(
+        again.0 == "11 bookings read"
+            && aged.iter().all(|said| said.contains("it was last copied"))
+            && then_gone.0 == gone
+            && state.gone.get("staging-3-bookings.tsv") == Some(&1),
+        "a copy stale over a day and then gone wasn't counted gone from its going: {again:?}, \
+         {then_gone:?}, {:?}",
+        state.gone
     );
 }

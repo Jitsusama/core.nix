@@ -831,15 +831,23 @@ impl History {
     }
 
     fn shape(path: &Path) -> Option<i64> {
+        History::looking(path)?
+            .query_row("SELECT value FROM meta WHERE key = 'schema'", [], |row| {
+                row.get::<_, String>(0)
+            })
+            .ok()?
+            .parse()
+            .ok()
+    }
+
+    /// A connection that only reads the history at `path`, waiting on
+    /// a writer as long as any connection to it does, or none where it
+    /// can't be made: a history that isn't there has no shape to read.
+    fn looking(path: &Path) -> Option<Connection> {
         let flags = rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY;
         let db = Connection::open_with_flags(path, flags).ok()?;
         db.busy_timeout(wait_at(path)).ok()?;
-        db.query_row("SELECT value FROM meta WHERE key = 'schema'", [], |row| {
-            row.get::<_, String>(0)
-        })
-        .ok()?
-        .parse()
-        .ok()
+        Some(db)
     }
 
     /// Where a history of `shape` is set aside: a name nothing holds yet,
@@ -1412,6 +1420,36 @@ mod tests {
                 .is_err_and(|why| why.contains("sessions index") && why.contains("no such table")),
             "an index that can't be made was gone on from: {:?}",
             opened.err()
+        );
+    }
+
+    // A test that says its history waits long is held to that wait by
+    // each connection made to it, the look at its shape first, which is
+    // the first a command makes: a wait that missed one would leave such
+    // a test bounded by ten seconds it believes are two minutes. No
+    // other history waits so.
+    #[test]
+    fn a_history_said_to_wait_long_is_opened_waiting_so() {
+        let dir = tempfile::tempdir().unwrap();
+        let (long, plain) = (dir.path().join("long.db"), dir.path().join("plain.db"));
+        waits_long(&long, Duration::from_secs(77));
+        let waits = |db: &Connection| {
+            let wait = db.query_row("PRAGMA busy_timeout", [], |row| row.get::<_, i64>(0));
+            u128::try_from(wait.unwrap()).expect("a wait of no less than nothing")
+        };
+        let opened = History::open(&long).unwrap();
+        let beside = History::open_taking(&long, || Ok(None::<()>)).unwrap();
+        let looking = History::looking(&long).expect("a look at the history's shape");
+        assert_eq!(
+            (waits(&opened.db), waits(&beside.db), waits(&looking)),
+            (77_000, 77_000, 77_000),
+            "a history said to wait 77 s was opened or looked at waiting otherwise"
+        );
+        let plainly = waits(&History::open(&plain).unwrap().db);
+        assert!(
+            plainly == WAIT.as_millis() && plainly != 77_000,
+            "a history no test spoke of waits {plainly} ms: other than as every history does, \
+             or as the one said to wait long"
         );
     }
 

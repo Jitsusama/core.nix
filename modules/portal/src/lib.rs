@@ -9,11 +9,13 @@
 //! - `chords`: the portal's own keys, as the key map lists them.
 //! - `node`: the node's socket, watched for its cells.
 //! - `cell`: a cell joined, its screen held here.
+//! - `watched`: that screen, and how it's left between looks at it.
 //! - `pty`: the pseudo-terminal its join runs on, read to its last word.
 //! - `keys`: a key as the cell's own terminal would send it.
 //! - `language`: the key language's waits, read as it builds.
 //! - `modes`: where a key goes, and what it does there.
 //! - `frame`: every square of the window, and the strokes that draw it.
+//! - `handed`: a frame's way to the terminal, on a thread of its own.
 //! - `line`: the one line under the cell.
 //! - `finder`: the float that finds a cell, and what it lists.
 //! - `reach`: what the window asks the node of a cell while it's open.
@@ -29,6 +31,7 @@ pub mod cells;
 pub mod chords;
 pub mod finder;
 pub mod frame;
+mod handed;
 pub mod keys;
 pub mod language;
 pub mod line;
@@ -44,6 +47,7 @@ pub mod seek;
 pub mod select;
 pub mod theme;
 pub mod verbs;
+mod watched;
 pub mod window;
 mod words;
 #[cfg(test)]

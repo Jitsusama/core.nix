@@ -89,7 +89,6 @@ Item {
             selected: command.index === rows.chosen
             shown: commands.up
             name: command.named
-            plainName: command.named
             count: command.modelData.title ?? ""
             side: command.modelData.key ?? ""
         }

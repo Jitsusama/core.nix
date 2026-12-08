@@ -5,5 +5,8 @@
   it's listed only with something to read, never with nothing or the daemon not answering,
   naming the first two conversations and how many more, and Slack's own Unread counts the
   conversations it lists; Slack's own desktop notice of a message read in Slack is found by
-  its conversation, sender, time and words, one to one, and none is found on a guess
+  its conversation, sender, time and words, one to one, and none is found on a guess; asked
+  again of the same history, a notice is worded once and one read long since never, and a
+  message only for a notice that could be of it by its sender, time and place, none while
+  none held was read in Slack
 ''

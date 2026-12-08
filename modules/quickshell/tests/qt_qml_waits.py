@@ -184,17 +184,21 @@ def where(module: str) -> str:
     return module if module.endswith("/qmldir") else f"{MODULES}{module.replace('.', '/')}/qmldir"
 
 
-def apart(build: Path, things: Things) -> dict[str, str]:
-    """Give each module kept apart from Qt's modules by the name its qmldir gives it.
+def apart(build: Path, things: Things) -> dict[str, list[str]]:
+    """Give the modules kept apart from Qt's modules by each name a qmldir of theirs gives.
 
-    An import names a module by that name wherever its qmldir is kept, so should one find a
-    tool's module it is followed there, and not passed by as a module this tree doesn't build.
+    An import names a module by that name, and Qt keeps a module's qmldir in a folder ending
+    in the name's parts wherever that folder is, so should an import find a tool's module it is
+    followed there, and not passed by as a module this tree doesn't build. A name may be given
+    by more than one qmldir, and by one of Qt's own modules as well: which of them an import
+    finds is told by folders this doesn't read, so each is given, to be followed with the rest.
     """
-    found = {}
+    found = defaultdict(list)
     for module in sorted({module for module, _ in things if module.endswith("/qmldir")}):
-        if (build / module).exists():
-            said = [line.split() for line in text(build / module).splitlines()]
-            found.update({line[1]: module for line in said if line[:1] == ["module"] and line[1:]})
+        said = text(build / module).split("\n") if (build / module).exists() else []
+        for words in map(str.split, said):
+            if words[:1] == ["module"] and words[1:]:
+                found[words[1]].append(module)
     return found
 
 
@@ -295,23 +299,27 @@ def strays(steps: list[Step], files: dict[str, set[str]]) -> list[str]:
 
 
 def imported(
-    build: Path, first: Iterable[str], files: dict[str, list[str]], kept: dict[str, str]
+    build: Path, first: Iterable[str], files: dict[str, list[str]], tools: dict[str, list[str]]
 ) -> set[str]:
     """Give each of the modules named first that this tree holds, and each module those bring.
 
-    A module brings what its qmldir imports and what its own QML files import. One of those
-    kept apart from Qt's modules is found by the name its qmldir gives it.
+    A module brings what its qmldir imports and what its own QML files import. A name brings
+    as well each module kept apart from Qt's modules whose qmldir gives that name, beside any
+    module of Qt's so named, since this can't tell which of them an import of it finds.
     """
     names = list(first)
+    asked: set[str] = set()
     seen: set[str] = set()
     while names:
         name = names.pop()
-        name = kept.get(name, name)
-        qmldir = build / where(name)
-        if name in seen or not qmldir.exists():
+        if name in asked:
             continue
-        seen.add(name)
-        names += [*files.get(name, []), *brought(qmldir)]
+        asked.add(name)
+        names += tools.get(name, [])
+        qmldir = build / where(name)
+        if qmldir.exists():
+            seen.add(name)
+            names += [*files.get(name, []), *brought(qmldir)]
     return seen
 
 
@@ -390,9 +398,9 @@ def unwaited(build: Path) -> tuple[list[str], list[str], dict[tuple[str, str], l
     holders = owners(before)
     own = kept(before, things)
     odd, steps = compiles(before)
+    tools = apart(build, things)
     unread = [*odd, *unfound(build, things, own), *strays(steps, own), *beside(build, own.values())]
     files = written(build, own)
-    tools = apart(build, things)
     done = settled(before, things)
     lacking = defaultdict(list)
     for output, source, qmldirs in steps:

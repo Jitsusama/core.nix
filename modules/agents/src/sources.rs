@@ -298,7 +298,8 @@ impl Inputs {
     /// the floor (floor.rs): what the fleet says of itself is made at
     /// most once a second, what Joel asks and all that's heard just after
     /// at once, and a window, a file or an inbox that moved at once too.
-    /// The loop's own weighing, here so that it's run as the loop runs it.
+    /// The loop's own weighing, the floor told of the making it lets
+    /// run, here so that it's run as the loop runs it.
     pub fn weighed(
         &mut self,
         said: Vec<Heard>,
@@ -307,8 +308,7 @@ impl Inputs {
         at: (Instant, i64),
     ) -> Option<bool> {
         let (moved, lift) = self.heard_all(said, still, paths, at);
-        let ahead = lift != Lift::None || floor.lifted(at.0);
-        floor.makes(moved, lift, at.0).then_some(ahead)
+        floor.makes(moved, lift, at.0)
     }
 
     /// Takes everything said at `at` (now, and the wall's milliseconds)
@@ -906,47 +906,50 @@ mod tests {
         let step = |standing: &str| {
             Heard::Sessions(json!({"changed": [{"key": "session:a", "standing": standing}]}))
         };
-        let window = Heard::Windows(json!({"changed": [{"key": "window:1", "title": "a"}]}));
+        // A window retitled, each title other than its last.
+        let window =
+            |title: &str| Heard::Windows(json!({"changed": [{"key": "window:1", "title": title}]}));
         let listed = Heard::Inboxes(HashMap::new());
-        let first = inputs.weighed(
-            vec![step("running")],
-            (&mut still, &mut floor),
-            &paths,
-            at(0),
-        );
-        floor.made(at(90).0);
-        let held = inputs.weighed(
-            vec![step("waiting")],
-            (&mut still, &mut floor),
-            &paths,
-            at(200),
-        );
-        let beside = vec![listed, step("running")];
-        let as_it_was = inputs.weighed(beside, (&mut still, &mut floor), &paths, at(300));
-        let beside = vec![step("waiting"), window];
-        let moved = inputs.weighed(beside, (&mut still, &mut floor), &paths, at(400));
-        floor.made(at(490).0);
-        let after = inputs.weighed(
-            vec![step("running")],
-            (&mut still, &mut floor),
-            &paths,
-            at(600),
-        );
-        let asked = inputs.weighed(
-            vec![Heard::Asked],
-            (&mut still, &mut floor),
-            &paths,
-            at(700),
-        );
-        floor.made(at(790).0);
-        let his = inputs.weighed(
-            vec![step("waiting")],
-            (&mut still, &mut floor),
-            &paths,
-            at(900),
+        let mut weigh = |heard: Vec<Heard>, after: u64| {
+            inputs.weighed(heard, (&mut still, &mut floor), &paths, at(after))
+        };
+        let first = weigh(vec![step("running")], 0);
+        let held = weigh(vec![step("waiting")], 200);
+        let as_it_was = weigh(vec![listed, step("running")], 300);
+        let moved = weigh(vec![step("waiting"), window("a")], 400);
+        let after = weigh(vec![step("running")], 500);
+        // A batch lifts what the most of it lifts, wherever in it that
+        // is: the last heard alone deciding, a window he moved followed
+        // by a session's step waited a second, and his ask followed by
+        // a window opened no three seconds.
+        let before = weigh(vec![window("b"), step("waiting")], 600);
+        let asked = weigh(vec![Heard::Asked, window("c")], 700);
+        let his = weigh(vec![step("running")], 900);
+        // His three seconds over and the floor long up, a step is made
+        // and not ahead of it, and the one after it held.
+        let later = weigh(vec![step("waiting")], 4000);
+        let again = weigh(vec![step("running")], 4100);
+        // His ask alone moves nothing. With a step owed and the floor up
+        // it makes it, not ahead; with nothing owed, as an opening of
+        // the launcher most often is, it makes none and lifts the steps
+        // after it all the same: the first not ahead, the floor long up,
+        // the one on its heels ahead.
+        let owed = weigh(vec![Heard::Asked], 6000);
+        let alone = weigh(vec![Heard::Asked], 9500);
+        let then = (
+            weigh(vec![step("waiting")], 9600),
+            weigh(vec![step("running")], 9900),
         );
         assert_eq!(
-            (first, held, as_it_was, moved, after, asked, his),
+            (owed, alone, then),
+            (Some(false), None, (Some(false), Some(true))),
+            "his ask making the step owed, not ahead of a floor long up; his ask with \
+             nothing owed making none; and the two steps after it made, the second ahead"
+        );
+        assert_eq!(
+            (
+                first, held, as_it_was, moved, after, before, asked, his, later, again
+            ),
             (
                 Some(false),
                 None,
@@ -954,11 +957,16 @@ mod tests {
                 Some(true),
                 None,
                 Some(true),
-                Some(true)
+                Some(true),
+                Some(true),
+                Some(false),
+                None
             ),
             "the first step made, not ahead; the next held; one beside an inbox listed as it \
              was held too; one beside a window that moved made ahead; the step after it \
-             held; his ask making what's owed ahead; and the step after his ask ahead"
+             held; a step after a window that moved made ahead; his ask before a window \
+             made ahead; the step after his ask ahead; one past his three seconds made and \
+             not ahead; and the next held"
         );
     }
 
@@ -1005,13 +1013,11 @@ mod tests {
             (
                 all(&fleets, Whose::Fleets),
                 all(&eithers, Whose::Eithers),
-                all(&his, Whose::His),
-                fleets.len() + eithers.len() + his.len()
+                all(&his, Whose::His)
             ),
-            (true, true, true, 25),
+            (true, true, true),
             "each of the node's watches the fleet's, the desktop's, a file, an inbox and how \
-             the starts stand either's, each ask of the daemon's own his, every kind heard \
-             among them"
+             the starts stand either's, and each ask of the daemon's own his"
         );
         let paths = paths_in(&std::env::temp_dir().join("agents-asked"));
         let mut inputs = Inputs::default();

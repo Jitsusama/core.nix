@@ -20,8 +20,10 @@
 //! the reader couldn't read, a dash, says nothing either way: a
 //! request with such a part is left unsaid where it wasn't said and
 //! stays said where it was, and one that may have stood long keeps
-//! the queue's spell from ending, alone for a day and no longer. Such
-//! rows are counted on the run's own line ([`unjudged_of`]).
+//! the queue's spell from ending, alone for a day and no longer. A
+//! row that names no change may be any request said, and holds them
+//! all for a day of its own and no longer too. Such rows are counted
+//! on the run's own line ([`unjudged_of`]).
 //!
 //! The table names no session. A request is told to the hub the heads'
 //! table names for its change, where that is a session under the
@@ -32,8 +34,10 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::copies::{Row, cell, copied};
-use super::{COSTS_THE_LEAD_AT, Line, Look, State, lapse, stamped};
+use super::copies::{Row, cell, copied, worded};
+use super::{
+    COSTS_THE_LEAD_AT, Line, Look, State, holdable, holds_all, lapse, let_go, not_ahead, stamped,
+};
 
 /// The first name of the table's header.
 const FIRST: &str = "change";
@@ -48,6 +52,9 @@ const LEFT: i64 = 1800;
 const LONG_LEFT: i64 = 86_400;
 /// The code of a request its own writer took out of the queue.
 const TAKEN_OUT: &str = "user_dequeue";
+/// The parts of a row that stay as they are while its request does,
+/// by which a row that names no change is known from read to read.
+const STAYS: [&str; 3] = ["branch", "asked", "asked_head"];
 
 /// A request that costs its writer: the key it is kept by, its
 /// change's number, how a line names it, and whether it still stands.
@@ -120,7 +127,8 @@ fn might_stand(row: &Row, now: i64) -> bool {
 }
 
 /// Whether `row` names no change: it may be any request said, so it
-/// holds what was said of them all.
+/// holds what was said of them all, for under a day from the first
+/// read that found it so ([`holds_all`]).
 fn nameless(row: &Row) -> bool {
     numbered(cell(row, "change")).is_empty()
 }
@@ -134,9 +142,10 @@ fn unasked(row: &Row) -> Option<String> {
     (!change.is_empty() && stamped(cell(row, "asked")).is_none()).then(|| format!("{change}:"))
 }
 
-/// How many rows had a part unread, so they were judged neither way:
-/// for the run's own line, since a reader that leaves parts unread
-/// would else read as a queue that costs no one.
+/// How many rows had a part unread, so nothing new is said of them
+/// and what was said of them stays said: for the run's own line, since
+/// a reader that leaves parts unread would else read as a queue that
+/// costs no one.
 pub fn unjudged_of(rows: &[Row]) -> usize {
     rows.iter()
         .filter(|row| unjudged(row).is_some() || unasked(row).is_some() || nameless(row))
@@ -197,9 +206,15 @@ pub fn lines(
     let waits: Vec<Wait> = rows.iter().filter_map(|row| wait(row, look.now)).collect();
     let held: Vec<String> = rows.iter().filter_map(unjudged).collect();
     let unasked: Vec<String> = rows.iter().filter_map(unasked).collect();
-    let unnamed = rows.iter().any(nameless);
-    state.merges.retain(|kept, _| {
-        unnamed
+    let rows_unnamed = rows
+        .iter()
+        .filter(|row| nameless(row))
+        .map(|row| worded(row, &STAYS));
+    let (unnamed, ran_out) = holds_all(&mut state.merges_unnamed, rows_unnamed, look.now);
+    state.noted.extend(let_go(ran_out, "merge requests"));
+    state.merges.retain(|kept, at| {
+        not_ahead(at, look.now);
+        (unnamed && holdable(at, look.now))
             || held.contains(kept)
             || waits.iter().any(|wait| wait.key == *kept)
             || unasked
@@ -269,7 +284,10 @@ fn queue(look: &Look, waits: &[Wait], may_stand: usize, state: &mut State) -> Op
     if standing.len() < COSTS_THE_LEAD_AT {
         let counted = (standing.len(), may_stand);
         let (spell, unproven) = (&mut state.queue_stood, &mut state.queue_unproven);
-        lapse(spell, unproven, counted, look.now);
+        let did = lapse(spell, unproven, counted, look.now);
+        state
+            .noted
+            .extend(did.map(|did| did.note("three merge requests standing")));
         return None;
     }
     state.queue_unproven = None;

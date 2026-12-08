@@ -598,6 +598,16 @@ impl State {
         if let Some(kept) = self.kept(kind, check, commit) {
             return Ok(kept);
         }
+        self.find_anew(finding)
+    }
+
+    /// Write a finding whatever is written already: for one that tells of
+    /// a while, as the net's rounds not ending, which may come again at
+    /// the same commit and is then told again.
+    pub fn find_anew(&self, finding: &Value) -> Result<PathBuf, String> {
+        let commit = finding["commit"].as_str().unwrap_or_default();
+        let check = finding["test"].as_str().unwrap_or("net");
+        let kind = finding["kind"].as_str().unwrap_or_default();
         let findings = self.root.join("findings");
         let named = format!("{}-{}-{check}", now(), short(commit));
         let mut path = findings.join(format!("{named}.json"));

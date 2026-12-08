@@ -1,7 +1,7 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js, GivingBack.js, Viewers.js and SessionLines.js beside this
+// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js and SessionStarts.js beside this
 // file and runs `qml -platform offscreen places.qml`. Each case is one a
 // boot or a dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
@@ -13,6 +13,7 @@ import "GivingBack.js" as GivingBack
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
+import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 
 QtObject {
@@ -1824,6 +1825,18 @@ QtObject {
         expect("a record's title that isn't pi's is no viewer's",
             Viewers.viewerTitle("mycelium", "Reef", "/home/skiff/harbour"),
             "\u03c0 - Reef - harbour");
+        // The slashes a path ends in name no folder, and are walked from
+        // its end: a run of two million inside a path, or ending it, is
+        // read at once, where a pattern tried from each slash of the run
+        // inside would outlast this check.
+        const run = "/".repeat(2000000);
+        expect("only the slashes a path ends in are taken off",
+            ["/home/skiff/harbour///", "/home//harbour", "///", ""].map(Viewers.unslashed),
+            ["/home/skiff/harbour", "/home//harbour", "", ""]);
+        expect("a long run of slashes inside a path or ending it is walked once",
+            [Viewers.viewerTitle("", "Reef", `/home/skiff${run}harbour`),
+                Viewers.viewerTitle("", "Reef", `/home/skiff/harbour${run}`)],
+            ["\u03c0 - Reef - harbour", "\u03c0 - Reef - harbour"]);
         expect("words titled first, the title one word, said to nothing but the title",
             Viewers.titled("\u03c0 - Reef\u001b]2;x\u0007\u007f\u009b\u00a0",
                 ["mycelium", "attach"]),
@@ -2146,6 +2159,18 @@ QtObject {
             title: "Reef", fresh: true, afreshFor: "s-a" });
         expect("afresh leaves the one lost as it was", lost.id, "s-a");
 
+        // The word a login shell starts a session's pi by: its name where
+        // none is named, or the path the machine names as one word,
+        // whatever it holds, and what resumes a session with it.
+        expect("no pi named starts pi by its name",
+            [undefined, null, ""].map(named => SessionStarts.program(named)), ["pi", "pi", "pi"]);
+        expect("a named pi is one word to a shell, whatever it holds",
+            ["/run/sw/bin/pi", "/a/machine's own/$pi"].map(named => SessionStarts.program(named)),
+            ["'/run/sw/bin/pi'", "'/a/machine'\\''s own/$pi'"]);
+        expect("a session resumed by the pi named, a fresh one under its id, on its model",
+            [SessionStarts.resuming("'/a b/pi'", "s-1", false, ""),
+                SessionStarts.resuming("pi", "s-2", true, "m-1:high")],
+            ["'/a b/pi' --session s-1", "pi --session-id s-2 --model m-1:high"]);
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);

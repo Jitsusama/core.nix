@@ -20,7 +20,17 @@
 # finder where none does (src/main.rs). The portal is all that runs in
 # that terminal's window, which goes when it does, so the row asks it to
 # hold an end Joel didn't ask for on the screen until Return: a failure,
-# or a join that ended by itself, and not a window he closed.
+# or a join that ended by itself, and not a window he closed. A terminal
+# titled with the portal's mark counts for Portal among the windows
+# (modules/windows/src/entries.rs, `portal_titled`), so with one open the
+# row goes to it rather than opening another. The row holds the portal's
+# keys as its Shortcuts, open or not, since the launcher's key map names
+# this entry among the programs that run inside the terminal
+# (modules/quickshell/launcher/KeyMap.qml, `terminalPrograms`).
+#
+# It completes in zsh with the terminal kit's script (completion.nix),
+# which asks the portal itself on each Tab: its options, and where a
+# cell is named each cell the node holds, by its address beside its name.
 { lib, pkgs, ... }:
 let
   inherit (builtins.fromTOML (builtins.readFile ./keys.toml)) key;
@@ -29,7 +39,10 @@ in
 {
   imports = [ ../keys/home.nix ];
 
-  home.packages = [ portal ];
+  home.packages = [
+    portal
+    (pkgs.callPackage ./completion.nix { })
+  ];
 
   # Its row among the launcher's programs, where a desktop holds them. It
   # asks for a terminal, which the launcher gives it, and wears the mark

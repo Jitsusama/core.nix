@@ -17,7 +17,13 @@
 //!
 //! A copy is judged by its stamp, not the file's own time, and one
 //! that opens with no header row is refused: the first night, two
-//! copies held the copier's own error line in the record's place.
+//! copies held the copier's own error line in the record's place. A
+//! copy that has read and is there no longer is unread too, where one
+//! never laid is only absent: a folder emptied would else read as all
+//! being well. Gone a day of reads it is taken as laid no more, the
+//! keeper asked a last time: the day is counted from its going, not
+//! from when it first went unread, so one long stale and then removed
+//! is asked of as any gone is.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -26,11 +32,22 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use super::{COSTS_THE_LEAD_AT, Line, Look, State, stamped};
+use super::keeper::let_go;
+use super::{COSTS_THE_LEAD_AT, Gathered, Line, Look, State, stamped};
 
 /// A copy last read well longer ago than this many seconds is unread:
 /// three of the copier's rounds missed.
 const TOO_OLD: i64 = 900;
+/// A copy stamped more than this many seconds after the read is unread
+/// too: two machines' clocks drift by less, and a stamp allowed as far
+/// ahead as behind would read as fresh for near twice [`TOO_OLD`] after
+/// its copier stopped.
+const AHEAD_AT_MOST: i64 = 120;
+/// How many reads running a copy that was there may be gone before it
+/// is taken as laid no more: a day of reads ten minutes apart. A read
+/// that finds it there and unread for another reason is no read of
+/// it gone, and neither adds to the count nor ends it.
+const GONE_FOR: u32 = 144;
 /// How long a head may stand handed and not begun, in seconds, before
 /// it is said.
 const HEAD_WAITED: i64 = 1200;
@@ -127,8 +144,9 @@ pub fn there(path: &Path) -> Result<Option<String>, String> {
 ///
 /// # Errors
 ///
-/// When the stamp beside it names no time or one more than
-/// [`TOO_OLD`] seconds before `now`, or the copy is no table.
+/// When the stamp beside it names no time, one more than [`TOO_OLD`]
+/// seconds before `now` or one more than [`AHEAD_AT_MOST`] after it,
+/// or the copy is no table.
 pub fn copied(
     folder: &Path,
     name: &str,
@@ -149,10 +167,52 @@ pub fn copied(
             (now - read_at) / 60
         ));
     }
+    if read_at - now > AHEAD_AT_MOST {
+        let ahead = (read_at - now) / 60;
+        return Err(format!("its stamp says it was copied {ahead} min from now"));
+    }
     let Some(text) = there(&folder.join(name))? else {
         return Ok(None);
     };
     table(&text, first).map(Some)
+}
+
+/// The read of each of the three copies in `folder`, gathered with the
+/// other records' reads: its rows' lines where it reads, and counted
+/// as unread where it doesn't. A copy that has read once and has no
+/// stamp or no file now is unread, by the name it is unread under for
+/// any other reason, so the keeper is asked of it as of those; gone
+/// more than [`GONE_FOR`] reads running, it is taken as laid no more
+/// and is absent, as one never laid is, and the keeper is asked of it
+/// a last time ([`let_go`]).
+pub(super) fn gathered(folder: &Path, look: &Look, state: &mut State, got: &mut Gathered) {
+    for copy in ALL {
+        let what = format!("the {}", copy.what);
+        match copied(folder, copy.file, copy.first, look.now) {
+            Ok(Some(rows)) => {
+                state.copied.insert(copy.file.to_owned());
+                state.gone.remove(copy.file);
+                let read = format!("{} {} read", rows.len(), copy.what);
+                got.read_as.push(read);
+                got.due.extend((copy.lines)(look, &rows, state));
+            }
+            Ok(None) if state.copied.contains(copy.file) => {
+                let before = state.gone.get(copy.file).copied().unwrap_or(0);
+                let gone = before.saturating_add(1);
+                if gone <= GONE_FOR {
+                    state.gone.insert(copy.file.to_owned(), gone);
+                    got.went_unread(state, &what, "the copy that was there is gone");
+                } else {
+                    state.copied.remove(copy.file);
+                    state.gone.remove(copy.file);
+                    got.read_as.push(format!("no copy of the {}", copy.what));
+                    got.due.push(let_go(&what, GONE_FOR));
+                }
+            }
+            Ok(None) => got.read_as.push(format!("no copy of the {}", copy.what)),
+            Err(why) => got.went_unread(state, &what, &why),
+        }
+    }
 }
 
 /// The hub the heads' copy in `folder` names for each change, by the
@@ -176,6 +236,13 @@ pub fn hubs(folder: &Path, now: i64) -> BTreeMap<String, String> {
 /// A row's cell by name, empty where the row has none.
 pub fn cell<'a>(row: &'a Row, name: &str) -> &'a str {
     row.get(name).map_or("", String::as_str)
+}
+
+/// A row's words in the `parts` named, for a row that names nothing to
+/// be known by from one read to the next.
+pub fn worded(row: &Row, parts: &[&str]) -> String {
+    let cells: Vec<&str> = parts.iter().map(|part| cell(row, part)).collect();
+    cells.join("\t")
 }
 
 /// What is due of the bookings: each queued behind rows that are done

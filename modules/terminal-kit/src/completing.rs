@@ -1,10 +1,11 @@
 //! What Tab offers, worked out by the command itself and asked of it by
 //! a script that holds no words of its own, as kubectl's and docker's
 //! are (docs/commands.md, Tab). `NAME completion zsh` prints the script,
-//! and on Tab the script runs `NAME __complete -- WORDS`, the line's
-//! words up to the one being typed, and gives zsh each line answered: a
-//! word, a tab and what it means. The reasoning is here, where it's
-//! tested as any other, and none is in the script.
+//! or the module's build writes it where NAME is its own leaf and has
+//! no such word, and on Tab the script runs `NAME __complete -- WORDS`,
+//! the line's words up to the one being typed, and gives zsh each line
+//! answered: a word, a tab and what it means. The reasoning is here,
+//! where it's tested as any other, and none is in the script.
 //!
 //! Everything offered is the declaration's own: a subcommand help lists,
 //! an option, or a word that an argument or an option's value spells
@@ -71,7 +72,7 @@ pub(crate) fn leaf(command: &str) -> Help {
 /// on a line. None where the command doesn't complete or wasn't asked.
 pub(crate) fn answered(root: &Help, args: &[String]) -> Option<String> {
     let (asks, words) = args.split_first()?;
-    if root.tab != Tab::Answered || asks != ASKS {
+    if root.tab == Tab::Unanswered || asks != ASKS {
         return None;
     }
     let words = match words.split_first() {
@@ -130,11 +131,17 @@ fn unanswerable(root: &Help) -> Option<String> {
             "{level} asks to, and only the command's own help can"
         ));
     }
-    if root.tab != Tab::Answered {
+    if root.tab == Tab::Unanswered {
         return None;
     }
     if root.hands_on.is_some() {
         return Some("it hands every word on, so none is left to complete".to_owned());
+    }
+    // One that is its own leaf has no word to gain, so nothing below
+    // is asked of it: only that it is one.
+    if root.tab == Tab::AnsweredBare {
+        let holds = "it holds commands, so it isn't its own leaf and takes the completion word";
+        return (!root.subs.is_empty()).then(|| holds.to_owned());
     }
     // Words that may be left out are looked for after its commands, so
     // the leaf is reached past them; any other name is taken first.
@@ -206,10 +213,10 @@ fn lists_undeclared<'a>(level: &'a Help, own: &[&str]) -> Option<(&'a Help, &'a 
 /// its name.
 fn asks_below(help: &Help) -> Option<&str> {
     help.subs.iter().find_map(|sub| {
-        if sub.tab == Tab::Answered {
-            Some(sub.name.as_str())
-        } else {
+        if sub.tab == Tab::Unanswered {
             asks_below(sub)
+        } else {
+            Some(sub.name.as_str())
         }
     })
 }
@@ -291,12 +298,14 @@ fn offers(root: &Help, words: &[String]) -> Vec<Offer> {
     // `help` before the words asks about them, as the kit reads it, so
     // the words after it complete as they would without it. The kit
     // takes the shared flags out first, so a flag's value isn't a word.
+    // A command that holds none isn't walked, so `help` is a word of
+    // its own there, as it is for one with a subcommand of that name.
     let mut before = before.to_vec();
     let first = first_word(&before);
-    let helps = root.subs.iter().any(|sub| sub.name == "help");
+    let its_own = root.subs.is_empty() || root.subs.iter().any(|sub| sub.name == "help");
     if let Some(at) = first
         && before[at] == "help"
-        && !helps
+        && !its_own
     {
         before.remove(at);
     }
@@ -1230,6 +1239,69 @@ mod tests {
             "{}",
             ending.stderr
         );
+    }
+
+    /// A command that is its own leaf: it takes names, and an option
+    /// of its own with a value.
+    fn lone() -> Help {
+        Help::new("thing", "Opens one thing")
+            .argument("[<name>...]", "Which, by its name")
+            .option("--hold", "Keep it open")
+            .option("--realm REALM", "The realm asked")
+            .completes_itself_with(asked_back)
+    }
+
+    #[test]
+    fn a_command_that_is_its_own_leaf_answers_tab_and_gains_no_word() {
+        let help = lone();
+        assert_eq!(help.subs, [], "it gained a word that a name would hide");
+        let named = |line: &str| -> Vec<String> {
+            let offered = offers(&help, &typed(line));
+            offered.into_iter().map(|offer| offer.word).collect()
+        };
+        assert_eq!(named(""), ["/[<name>...]/"]);
+        assert_eq!(named("gate "), ["/[<name>...]/gate"]);
+        assert_eq!(named("--hold --realm home gate "), ["/[<name>...]/gate"]);
+        // Its run reads `help` as a name, so Tab does.
+        assert_eq!(named("help "), ["/[<name>...]/help"]);
+        assert_eq!(named("--realm "), [""; 0]);
+        assert_eq!(named("-")[..2], ["--hold", "--realm"]);
+        // The script's asking is answered by a run, which starts nothing.
+        let ending = ran_as(&help, "__complete -- ");
+        assert_eq!(ending.exit, Exit::Done, "{}", ending.stderr);
+        assert_eq!(ending.stdout, "/[<name>...]/\twhere it stood\n");
+    }
+
+    #[test]
+    fn a_command_that_is_no_leaf_can_t_complete_as_one() {
+        let leaf = || Help::new("go", "Go");
+        let plain = || Help::new("thing", "A thing");
+        for (help, why) in [
+            (
+                plain().subcommand(leaf()).completes_itself_with(asked_back),
+                "it holds commands, so it isn't its own leaf and takes the completion word",
+            ),
+            (
+                plain()
+                    .hands_words_on(&[])
+                    .completes_itself_with(asked_back),
+                "it hands every word on, so none is left to complete",
+            ),
+            (
+                plain().subcommand(leaf().completes_itself_with(asked_back)),
+                "go asks to, and only the command's own help can",
+            ),
+        ] {
+            for line in ["go", "__complete -- ", "--help"] {
+                let ending = ran_as(&help, line);
+                assert_eq!(ending.exit, Exit::Bug, "{why}: {line} ended otherwise");
+                assert_eq!(
+                    ending.stderr,
+                    format!("\u{2715} thing can't complete as its help asks\n  {why}\n"),
+                    "{line}"
+                );
+            }
+        }
     }
 
     #[test]

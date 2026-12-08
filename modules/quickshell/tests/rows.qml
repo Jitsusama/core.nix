@@ -30,8 +30,9 @@
 // and starting on the mark column, and its glyph is measured once, however many rows show it after. A
 // status line's dot before Return goes with Return, the room held for a
 // wider word before it. A side of items on the cursor row says its words
-// in the row's ink and the dots between them muted. It exits 0 once every
-// case holds, and otherwise 1, saying which didn't.
+// in the row's ink and the dots between them muted. A foot's key is drawn
+// in the text's colour and its word muted, but where it names its own. It
+// exits 0 once every case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import QtQuick
 import QtQuick.Shapes
@@ -421,6 +422,22 @@ ShellRoot {
             // markup, and one of the letter alone, to hold it drawn as typed.
             Choice { id: markupHeading; width: root.panel; name: "<b>x</b>"; heading: true }
             Choice { id: letterHeading; width: root.panel; name: "x"; heading: true }
+            // A row whose words after its name look like markup, as a
+            // window's title or the word that found it can, and one of the
+            // letters alone.
+            Choice { id: markupDetail; width: root.panel; name: "zsh"; also: "<b>x</b>" }
+            Choice { id: letterDetail; width: root.panel; name: "zsh"; also: "x" }
+            // A row at rest whose name looks like markup, as a saved network's
+            // can in a command's line, one of the letter alone, and one handed
+            // its name with the launcher's marks beside it.
+            Choice { id: markupName; width: root.panel; name: "<b>x</b>" }
+            Choice { id: letterName; width: root.panel; name: "x" }
+            Choice {
+                id: marksName
+                width: root.panel
+                name: "<b>x</b>"
+                markedName: "&lt;b>x&lt;/b>"
+            }
             // Rows whose line is read with their mark: one whose mark is set
             // to stand past its name's line, one with no glyph, and a heading
             // given one, to hold a row's line to its mark's ink alone.
@@ -496,6 +513,14 @@ ShellRoot {
             KeyHints {
                 id: chordHints
                 keys: [["Super+\u21b5", "next time"], ["Ctrl++", "larger"]]
+            }
+            // Keys with colours of their own and without: a done mark in
+            // success, a word in the accent, and For You's d, which carries
+            // its teller's mark past its colours (Standing.js's endingKey).
+            KeyHints {
+                id: huedHints
+                keys: [["d", "clear", undefined, undefined, true], ["y", "copy"],
+                    ["\u2713", "done", Theme.success], ["\u21b5", "again", undefined, Theme.accent]]
             }
         }
     }
@@ -1035,6 +1060,45 @@ ShellRoot {
             `${markup?.implicitWidth} against ${letter?.implicitWidth}`);
     }
 
+    // What a row says after its name is drawn as typed too, never as
+    // markup: the word that found it, what it holds and a noun's side can
+    // be another program's words, and Qt left to judge takes words that
+    // look like markup for it, hiding their tags and fetching a picture
+    // they name (round 000017 on the row echo, 2026-12-07).
+    function detailPlain() {
+        const markup = textItem(markupDetail, "\u201c<b>x</b>\u201d");
+        const letter = textItem(letterDetail, "\u201cx\u201d");
+        expect("a row's words in markup draw their tags", markup !== null && letter !== null
+            && markup.textFormat === Text.PlainText
+            && markup.implicitWidth > 2 * letter.implicitWidth,
+            `format ${markup?.textFormat}, ${markup?.implicitWidth} against `
+                + `${letter?.implicitWidth}`);
+    }
+
+    // A row's name is drawn as typed as well: only the name the launcher
+    // hands with its own marks, its letters escaped, is read as markup. A
+    // command's line names a saved network, and a row an ask covers a
+    // window's title, and both were handed as they came to a name read as
+    // markup at rest (round 000019, 2026-12-07).
+    function namePlain() {
+        // The Text that draws the words, not the box that reads them on.
+        const drawn = (item, words) => textItemsOf(item, [])
+            .find(text => text.visible && text.text === words);
+        const markup = drawn(markupName, "<b>x</b>");
+        const letter = drawn(letterName, "x");
+        expect("a row's name in markup draws its tags", markup !== undefined
+            && letter !== undefined && markup.textFormat === Text.PlainText
+            && markup.implicitWidth > 3 * letter.implicitWidth,
+            `format ${markup?.textFormat}, ${markup?.implicitWidth} against `
+                + `${letter?.implicitWidth}`);
+        const marks = drawn(marksName, "&lt;b>x&lt;/b>");
+        expect("a name handed with marks is drawn by them", marks !== undefined
+            && marks.textFormat === Text.StyledText
+            && Math.abs(marks.implicitWidth - markup.implicitWidth) <= 0.5,
+            `format ${marks?.textFormat}, ${marks?.implicitWidth} against `
+                + `${markup?.implicitWidth}`);
+    }
+
     // A row's line runs from the top of its name's and its mark's ink to
     // the foot of either (Choice.qml's drawnFrom and drawnTo), so a mark
     // standing past its name's line is drawn whole; a row with no glyph, or
@@ -1078,7 +1142,7 @@ ShellRoot {
             unglyphed.drawnFrom === bare.from && unglyphed.drawnTo === bare.to,
             `line ${bare.from} to ${bare.to}, its mark at ${markIn(unglyphed).inkFrom}, `
                 + `drawn ${unglyphed.drawnFrom} to ${unglyphed.drawnTo}`);
-        const headText = textItem(headedGlyph, headedGlyph.plainName);
+        const headText = textItem(headedGlyph, headedGlyph.name);
         expect("a heading keeps its name's line, glyph or not", headText !== null
             && headedGlyph.drawnFrom === headText.y
             && headedGlyph.drawnTo === headText.y + headText.height,
@@ -1695,6 +1759,20 @@ ShellRoot {
                     "larger"]), JSON.stringify(wordsOf()));
             expect("in them too", keptOf(shrunk) === 0,
                 `${keptOf(shrunk)} of ${chordsWere.length} texts made again`);
+            // A key is drawn in the text's colour and its word muted, but
+            // where it names its own, third and fourth; what a teller keeps
+            // past them is never drawn. For You's d kept a mark third and
+            // was drawn all but black on the card (2026-12-07).
+            const hues = {};
+            for (const text of textItemsOf(huedHints, []))
+                hues[text.text] = text.color;
+            for (const [text, hue, named] of [["d", Theme.text, "the text's colour"],
+                ["clear", Theme.muted, "muted"], ["y", Theme.text, "the text's colour"],
+                ["\u2713", Theme.success, "success"], ["done", Theme.muted, "muted"],
+                ["\u21b5", Theme.text, "the text's colour"], ["again", Theme.accent, "the accent"]])
+                expect(`a key's ${text} is drawn in ${named}`,
+                    hues[text] !== undefined && Qt.colorEqual(hues[text], hue),
+                    `${hues[text]}, not ${hue}`);
             // A key is measured once a face, since the foot weighs every
             // listed row's keys as the rows change; another face measures
             // it afresh, so a key is never held at a width it isn't drawn.
@@ -1760,6 +1838,8 @@ ShellRoot {
             root.sideItemsHold();
             root.headMarkHolds();
             root.headingPlain();
+            root.detailPlain();
+            root.namePlain();
             root.inkLinesHold();
             turns.begin();
         } catch (error) {
