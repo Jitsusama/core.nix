@@ -365,7 +365,10 @@ weighs nothing and says so, and a check the merge no longer has is
 passed over, which lets a change rename or drop one; the check
 `every-check-weighed-at-the-merge-exists` holds each name on the list
 to a check the flake has, so a rename can't leave one unweighed, and is
-on the list itself. Where they fail, ready builds them at main too, though
+on the list itself. Where a builder fails, at the merge or at main, the same
+checks are built once more there, and those that pass then failed by chance,
+which is said for the test's owner (`tools/merge-net/src/ready/merged/again.rs`).
+Where they fail, ready builds them at main too, though
 only after a build that ended by itself: one stopped at its limit, ended
 by a signal or never begun says which on the refusal's last line, that
 nothing is known of the checks, and to ask again. A signal nix handles

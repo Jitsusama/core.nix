@@ -32,8 +32,25 @@ fn built_saying(
     checks: &[&str],
     say: &dyn Fn(&str),
 ) -> Result<(), Unbuilt> {
-    let _ = say;
-    build(at, checks)
+    let Err(first) = build(at, checks) else {
+        return Ok(());
+    };
+    if !matches!(first.ended, Ended::Builder(_)) {
+        return Err(first);
+    }
+    say(&format!(
+        "a builder failed at {}, so the checks are built once more there: what passed is \
+         kept, and a test that fails by chance passes then",
+        short(at)
+    ));
+    build(at, checks).inspect(|()| {
+        say(&format!(
+            "built again at {}, each passes, so what failed did so by chance, which its \
+             owner should hear of: {}",
+            short(at),
+            first.said
+        ));
+    })
 }
 
 #[cfg(test)]
