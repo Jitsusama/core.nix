@@ -132,7 +132,7 @@ pub fn cells(here: &str, looked: &Looked) -> Vec<Cell> {
                 session: session.clone(),
                 fence: looked.fences.get(id(session)).copied(),
                 alone: alone(here, looked.sessions, session),
-                on_screen: on_screen(session, looked.now),
+                on_screen: on_screen(session, looked),
                 driven: session.presence.get("driven").and_then(Value::as_bool),
                 asleep: super::parked(session, looked.boot),
                 orchestrates,
@@ -516,16 +516,20 @@ const UNWATCHED_FOR: SignedDuration = SignedDuration::from_mins(10);
 /// [`UNWATCHED_FOR`] has passed since it left; said in no shape read
 /// here (no boolean, no time it left, a time that is none or lies ahead
 /// of `now`), it can't be told. Where its presence says nothing of it:
-/// not, where a host runs it in the background, and can't be told
-/// otherwise.
-fn on_screen(session: &Session, now: Timestamp) -> Option<bool> {
+/// not, where a host runs it in the background, or where no host runs
+/// it and it is parked, since a session in a window of its own parks
+/// only out of the person's sight unless they park it themselves; and
+/// can't be told otherwise, as of a conversation parked in a host, whose
+/// window stays and may be in front of them.
+fn on_screen(session: &Session, looked: &Looked) -> Option<bool> {
+    let now = looked.now;
     let screen = match session.presence.get("screen") {
         None | Some(Value::Null) => {
-            return session
-                .host
-                .as_deref()
-                .is_some_and(|host| host.ends_with("-background"))
-                .then_some(false);
+            return match session.host.as_deref() {
+                Some(host) => host.ends_with("-background"),
+                None => super::parked(session, looked.boot),
+            }
+            .then_some(false);
         }
         Some(screen) => screen,
     };
@@ -1259,7 +1263,8 @@ mod tests {
                     None
                 ),
                 ("s2", None, Some(false), None, None, false, None, Some(512)),
-                ("s5", None, None, None, None, true, None, None),
+                // Parked in no host, so off the person's screen unsaid.
+                ("s5", None, None, Some(false), None, true, None, None),
                 (
                     "s6",
                     None,

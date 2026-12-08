@@ -7943,7 +7943,9 @@ takes none, since a carried session lasts. A session in a turn,
 on the person's screen (its presence says `"screen": {"focused":
 true}` of a window in their focus, or `false` with the `since` it
 left, which still counts as on it for ten minutes; saying nothing, only
-a host named as in the background says not), written in by the person
+a host named as in the background says not, or its being parked in no
+host, where a park leaves no window in their sight), written in by the
+person
 (its presence says
 `"driven": true`, and only `false` says not), orchestrating other
 sessions, holding a lease
