@@ -74,7 +74,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
 
@@ -256,11 +256,7 @@ impl Telling {
         here: &str,
         now: jiff::Timestamp,
     ) -> Vec<(Session, jiff::Timestamp)> {
-        let goings = {
-            let mut goings = self.goings.lock().unwrap_or_else(PoisonError::into_inner);
-            goings.take(&gone, now);
-            goings
-        };
+        let goings = self.goings_at(&gone, now);
         for one in &gone {
             let went_on =
                 |other: &Session| went_on_to(one, other, here) && !goings.before(one, other);
@@ -286,6 +282,20 @@ impl Telling {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .since(gone, &stands, now)
+    }
+
+    /// The goings it knows, `gone` taken in as one more look
+    /// ([`Goings::take`]).
+    fn goings_at(&self, gone: &[Session], now: jiff::Timestamp) -> MutexGuard<'_, Goings> {
+        let mut goings = self.goings.lock().unwrap_or_else(PoisonError::into_inner);
+        goings.take(gone, now);
+        goings
+    }
+
+    /// Takes `gone` in at a look that tells nothing, so the order
+    /// the goings are known in is kept through it.
+    pub fn known_gone(&self, gone: &[Session], now: jiff::Timestamp) {
+        drop(self.goings_at(gone, now));
     }
 
     /// Whether `other`, a word of the session `gone` under another
@@ -314,32 +324,49 @@ impl Telling {
 /// where the older word stood again, and its starter was never told.
 /// A node that first knows both goings at one look, as one just
 /// started does, still has the two times alone.
+///
+/// The looks are counted, never timed, and a going is kept though a
+/// look's list lacks it: as it landed on 8 December the order was
+/// this machine's clock at each look and a going missing from one
+/// look was known anew at the next, so a clock set back here, or one
+/// machine's goings unread for a look, read a true carry on as from
+/// before, and its starter was told of a loss where it left.
 #[derive(Debug, Default)]
 struct Goings {
+    /// How many looks have taken goings in.
+    looks: u64,
     /// By the going's machine and session: what its last word said
-    /// of when, and when this node first knew it.
-    known: HashMap<(String, String), (jiff::Timestamp, jiff::Timestamp)>,
+    /// of when, the look this node first knew it at, and when that
+    /// was, by which it is forgotten.
+    known: HashMap<(String, String), (jiff::Timestamp, u64, jiff::Timestamp)>,
 }
 
+/// How long a going is kept known: eight days, past the week a
+/// store keeps what a session last said as it went.
+const GOING_KNOWN_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(192);
+
 impl Goings {
-    /// Takes in `gone` as it is at `now`: a going new since the last
-    /// look, or one whose machine now says another time than it did,
-    /// is known from `now`, and one gone no more is forgotten. A stub
-    /// that went says nothing of where its session did.
+    /// Takes in `gone` as one more look: a going new to this node,
+    /// or one whose machine now says another time than it did, is
+    /// known from this look. One the list lacks is kept, since a
+    /// list that read short lacks what still went, until it is
+    /// [`GOING_KNOWN_FOR`] old by `now`; one whose time reads as none
+    /// is forgotten. A stub that went says nothing of where its
+    /// session did.
     fn take(&mut self, gone: &[Session], now: jiff::Timestamp) {
-        let mut known = HashMap::new();
+        self.looks += 1;
         for one in gone.iter().filter(|one| !stub(one)) {
+            let key = (one.machine.clone(), one.id.clone());
             let Ok(said) = one.at.parse::<jiff::Timestamp>() else {
+                self.known.remove(&key);
                 continue;
             };
-            let key = (one.machine.clone(), one.id.clone());
-            let since = match self.known.get(&key) {
-                Some((was, since)) if *was == said => *since,
-                _ => now,
-            };
-            known.insert(key, (said, since));
+            if self.known.get(&key).is_none_or(|(was, ..)| *was != said) {
+                self.known.insert(key, (said, self.looks, now));
+            }
         }
-        self.known = known;
+        self.known
+            .retain(|_, (_, _, first)| now.duration_since(*first) <= GOING_KNOWN_FOR);
     }
 
     /// Whether `other`, a word of the session `gone` under another
@@ -350,18 +377,14 @@ impl Goings {
     /// where the lane was, never where it went.
     fn before(&self, gone: &Session, other: &Session) -> bool {
         let known = |one: &Session| {
-            let at = one.at.parse::<jiff::Timestamp>().ok()?;
             let key = (one.machine.clone(), one.id.clone());
-            self.known
-                .get(&key)
-                .map(|(said, since)| (at, *said, *since))
+            self.known.get(&key).map(|(said, look, _)| (*said, *look))
         };
-        let (Some((went, said, since)), Some((written, last, earlier))) =
-            (known(gone), known(other))
-        else {
+        let (Some((_, since)), Some((last, earlier))) = (known(gone), known(other)) else {
             return false;
         };
-        went == said && written <= last && earlier < since
+        let written = other.at.parse::<jiff::Timestamp>();
+        written.is_ok_and(|written| written <= last) && earlier < since
     }
 }
 
@@ -633,10 +656,13 @@ pub fn elsewhere(
                 return None;
             }
             // A going this node knew before this one is no later one,
-            // whatever time its machine's clock gave it.
+            // whatever time its machine's clock gave it. The map says
+            // at once where no going of its id reads later, as of a
+            // lane that went from one machine alone; only past it is
+            // each going asked.
             let later = |other: &Session| {
-                let last = other.at.parse::<jiff::Timestamp>();
-                other.id == one.id && !stub(other) && last.is_ok_and(|last| last > at)
+                let last = || other.at.parse::<jiff::Timestamp>();
+                other.id == one.id && !stub(other) && last().is_ok_and(|last| last > at)
             };
             let carried_on = last.get(one.id.as_str()).is_some_and(|last| *last > at)
                 && gone

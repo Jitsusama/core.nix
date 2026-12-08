@@ -11549,7 +11549,12 @@ that runs ahead by more than the time since, reads as written
 after it. A node sets such a word aside where its own looks say
 better. Of each machine's latest going of a session it keeps, for
 its own life, the `at` that going said and the look at which it
-first knew it. A presence of the id under another machine whose
+first knew it. Its looks are counted, never timed by its own
+clock, which may be set back; a going is known anew only where
+its machine says another `at`, and is kept for eight days though
+a look's list lacks it, since a list that read short lacks what
+still went; and a look that tells nothing, the carries unread,
+takes the goings in all the same. A presence of the id under another machine whose
 `at` is no later than a going from that machine the node knew at
 an earlier look than it knew the lane's own going is from before
 that going, whatever its `at` reads: it is no move on and no later

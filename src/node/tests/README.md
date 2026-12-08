@@ -81,6 +81,10 @@ module of its `tests` that shares its helpers:
   it for one. An end is noted of the hold asked, whatever its
   machine answers, and a lane that went on to stand on another
   machine, this one among them, is not told where it left.
+- `lost_clock.rs`: the order a node knows two goings of a lane in,
+  which no clock says. Its looks are counted, a going is kept
+  through a look that read short or told nothing, and a true carry
+  never reads as a word from before.
 - `every_end.rs`: every session a node saw end for good. One that
   ended here is kept whatever its quest, as first seen, past the
   node's own life and for thirty days; on a room, the session a hold
