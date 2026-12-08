@@ -21,7 +21,6 @@ use super::ledger::shared_of;
 use super::reached::lacking;
 use super::settle::State;
 use super::tree::Quest;
-use super::tree::content;
 
 /// How far one file has been asked for by one machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -223,14 +222,18 @@ pub fn owed(places: &Places, quest: &str, to: &str) -> io::Result<Option<Uncross
     Ok(Some(owed))
 }
 
-/// The sessions among `sessions` whose done file, under `here`'s own
-/// folder of `quest`'s handover, `to` hasn't said it holds as it
-/// stands on this disk now, or `None` where `to` has said nothing of
-/// the quest yet. Read from the ledger as last kept, as [`owed`] is,
-/// and each done file from the disk: one this machine's ledger has
-/// yet to look at, or last looked at before it was written again, is
-/// owed whatever `to` says, so the done file of an earlier carry that
-/// `to` holds never stands for one written since.
+/// The sessions among `read` whose done file, under `here`'s own
+/// folder of `quest`'s handover, `to` hasn't said it holds as a
+/// carry read it on this disk, each given with the hash of what the
+/// carry read, or none where it read none; or `None` where `to` has
+/// said nothing of the quest yet. Read from the ledger as last kept,
+/// as [`owed`] is, and no file from the disk: the carry reads each
+/// as it reads one to start from, so nothing left at a done file's
+/// name holds this. One the carry read nothing of is owed, and so is
+/// one this machine's ledger has yet to look at, or last looked at
+/// before it was written again, whatever `to` says, so the done file
+/// of an earlier carry that `to` holds never stands for one written
+/// since.
 ///
 /// # Errors
 ///
@@ -239,28 +242,27 @@ pub fn done_owed(
     places: &Places,
     quest: &str,
     (here, to): (&str, &str),
-    sessions: &[&str],
+    read: &[(&str, Option<&str>)],
 ) -> io::Result<Option<Vec<String>>> {
     let ledger = places.ledgers().look(quest)?;
     let Some(theirs) = ledger.theirs.get(to).or_else(|| ledger.read.get(to)) else {
         return Ok(None);
     };
-    let folder = crate::carry::through::handover(&places.scratch, quest, here);
     let short = crate::carry::through::short_host(here);
-    let held = |session: &str| {
+    let held = |session: &str, stands: Option<&str>| {
         let name = format!("{session}{}", crate::carry::through::DONE);
         let key = format!("scratch/{HANDOVER}/{short}/{name}");
-        let stands = fs::read(folder.join(&name)).ok()?;
-        let stands = content(&stands).hash;
         let kept = ledger.files.get(&key)?;
-        let looked = kept.hash.as_deref() == Some(stands.as_str());
+        let looked = stands.is_some() && kept.hash.as_deref() == stands;
         let here = BTreeMap::from([(key, kept.state())]);
         Some(looked && lacking(&here, theirs).is_empty())
     };
-    let owed = sessions
+    let owed = read
         .iter()
-        .filter(|session| held(session) != Some(true));
-    Ok(Some(owed.map(|session| (*session).to_owned()).collect()))
+        .filter(|(session, stands)| held(session, *stands) != Some(true));
+    Ok(Some(
+        owed.map(|(session, _)| (*session).to_owned()).collect(),
+    ))
 }
 
 /// How long the file at `key` lies on this disk, following no link, or
@@ -573,7 +575,19 @@ mod tests {
         to: &str,
         sessions: &[&str],
     ) -> Option<Vec<String>> {
-        done_owed(places, quest, ("skiff", to), sessions).expect("read")
+        // Each as a carry would read it: whole, from skiff's folder.
+        let folder = places.scratch.join(quest).join("handover/skiff");
+        let hash = |session: &&str| {
+            let read = fs::read(folder.join(format!("{session}.done.json"))).ok()?;
+            Some(crate::share::tree::content(&read).hash)
+        };
+        let read: Vec<(&str, Option<String>)> =
+            sessions.iter().map(|one| (*one, hash(one))).collect();
+        let read: Vec<(&str, Option<&str>)> = read
+            .iter()
+            .map(|(session, hash)| (*session, hash.as_deref()))
+            .collect();
+        done_owed(places, quest, ("skiff", to), &read).expect("read")
     }
 
     // KP0L6A's 262fc126, 8 December 2026: a carry asks no start until
@@ -676,8 +690,7 @@ mod tests {
         to: &str,
         read: &[(&str, Option<&str>)],
     ) -> Option<Vec<String>> {
-        let _ = (places, quest, to, read);
-        None
+        done_owed(places, quest, ("skiff", to), read).expect("read")
     }
 
     // The council on the wait for done files (000112), 8 December

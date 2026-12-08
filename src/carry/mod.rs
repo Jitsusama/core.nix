@@ -68,7 +68,7 @@ pub enum Step {
     /// Each session's work, and the rest, put in the quest's handover.
     Push,
     /// The quest shared with its handover, and each done file held
-    /// where it goes, unless that is a worker beside this machine.
+    /// where it goes, unless that machine is asked each start first.
     Share,
     /// Each carried session started on the other machine.
     Start,
@@ -425,17 +425,34 @@ pub trait Hands {
     /// how far those crossing in pieces were asked for. None where it
     /// can't tell, as before `to` has said anything of the quest.
     fn owed(&mut self, quest: &str, to: &str) -> Option<Uncrossed>;
-    /// Whether `to` is a worker beside this one, neither having made
-    /// the other and no provider's link reaching it: its end takes a
-    /// quest's handover only once it has let an arrival of the carry,
-    /// so a start there is asked before any file crosses. Every other
-    /// machine's link serves what it was shared at once.
+    /// Waits a moment before what `to` holds of the done files is
+    /// looked at again, and says whether the share step's own
+    /// patience has more: a wait apart from the carry's
+    /// ([`Self::wait`]), which it neither spends nor begins afresh,
+    /// so what the sessions here have left to end in, and the
+    /// starts there to run in, is what it was.
+    fn hold_wait(&mut self) -> bool;
+    /// Begins the share step's own patience afresh
+    /// ([`Self::hold_wait`]).
+    fn hold_afresh(&mut self);
+    /// Whether `to`, as these hands found it when they last shared a
+    /// quest with it ([`Self::share`]), is asked each start before it
+    /// holds a done file: a worker, as this machine is, that no
+    /// provider's link reaches, whose end takes a quest's handover
+    /// only once it has let an arrival of the carry. Every other
+    /// machine's link serves what it was shared at once. It is what
+    /// the share read of the two, asked of the node no second time,
+    /// so the two never differ; none before any share.
     fn beside(&mut self, to: &str) -> bool;
     /// The sessions among `done` whose done file `to` hasn't said it
-    /// holds as it stands here, none where it holds each, or `None`
-    /// where that can't be told, as before `to` has said anything of
-    /// the quest.
-    fn done_owed(&mut self, quest: &str, to: &str, done: &[Done]) -> Option<Vec<String>>;
+    /// holds as it stands here: none where it holds each, and each
+    /// where it has said nothing of the quest.
+    ///
+    /// # Errors
+    ///
+    /// When what `to` holds can't be told, as where the quest's
+    /// ledger can't be read, with why.
+    fn done_owed(&mut self, quest: &str, to: &str, done: &[Done]) -> Result<Vec<String>, String>;
     /// Says `line` as a log line of the process that carries too,
     /// the node's where the node carries, where these hands say any.
     fn note(&mut self, _line: &str) {}
@@ -802,28 +819,34 @@ fn rest<F: FnMut(&Value)>(
 }
 
 /// The words a person takes a carried session up here again by, once
-/// its carry left it in the handover and nothing started it: by
-/// reading the harness, which starts no arrival again by itself.
+/// its carry left it in the handover, it has ended here and nothing
+/// started it. They are the harness's, which reads
+/// `PI_CARRIED_OPEN_HERE` as it opens a session and starts no
+/// arrival again by itself (its pull #3033, as KP0L6A's 262fc126 of
+/// 8 December 2026 gives them): nothing here reads the harness, and
+/// no test ties these words to it.
 const BACK_HERE: &str = "`PI_CARRIED_OPEN_HERE=ID pi --session ID`";
 
 /// Each done file a carry starts from, and the sessions it told.
 type Watched<'a> = (&'a [Done], &'a [Session]);
 
 /// Shares `quest` with its handover for the machine `to`, and answers
-/// whether `to` is a worker beside this one ([`Hands::beside`]). Where
-/// it is none, its link serves what it was shared at once, so this
-/// waits, with a patience of its own that begins afresh while the
-/// quest is seen to cross, until `to` says it holds the done file of
-/// each of `done` as it stands here, and fails the step where it
-/// never does: a start was asked the moment the quest was
-/// shared, whatever had crossed, so where the link never served the
-/// handover each session had ended here and its arrival waited on
-/// files that never came (KP0L6A's 262fc126, 8 December 2026). What
-/// the failure gives the person: nothing was started there, each
-/// session's work is in the handover here, and how to take one up
-/// here again. A worker beside this one is asked each start first, as
-/// before, and what it never came to hold is said after
-/// ([`unheld`]).
+/// whether `to` is asked each start first ([`Hands::beside`]). Where
+/// it isn't, its link serves what it was shared at once, so this
+/// waits, with a patience of its own ([`Hands::hold_wait`]) that
+/// begins afresh while the quest is seen to cross, until `to` says
+/// it holds the done file of each of `done` as it stands here, and
+/// fails the step where it never does: a start was asked the moment
+/// the quest was shared, whatever had crossed, so where the link
+/// never served the handover each session had ended here and its
+/// arrival waited on files that never came (KP0L6A's 262fc126, 8
+/// December 2026). What the failure gives the person: nothing was
+/// started there, each session's work is in the handover here, and
+/// how to take up here again one that has ended. The wait is no part
+/// of the carry's own: the sessions here have as long to end after
+/// it as before it, and the starts there as long to run. A machine
+/// asked each start first is so asked as before, and what it never
+/// came to hold is said after ([`unheld`]).
 fn shared_there<F: FnMut(&Value)>(
     hands: &mut impl Hands,
     (quest, to): (&str, &str),
@@ -841,11 +864,7 @@ fn shared_there<F: FnMut(&Value)>(
         let holding = held_there(hands, (quest, to), (done, sessions), &mut |waiting| {
             said.line(Step::Share, Stood::Doing, waiting);
         });
-        // What waited for a slow link leaves the sessions here no less
-        // to do before they end, so they get a wait of their own.
-        if said.or_failed(Step::Share, holding)? {
-            hands.wait_afresh();
-        }
+        said.or_failed(Step::Share, holding)?;
     }
     said.line(
         Step::Share,
@@ -856,25 +875,30 @@ fn shared_there<F: FnMut(&Value)>(
 }
 
 /// Waits until `to` says it holds the done file of each of `done` as
-/// it stands here, saying once to `waiting` which it waits for, and
-/// answers whether it waited at all; one that can't be told is waited
-/// for as one owed. The wait begins afresh where fewer are owed than
-/// at any look before, or the quest is seen to cross as a wait for
-/// its starts sees it ([`Crossed::look`]), so a large quest's
-/// handover isn't given up on while its files still arrive there.
+/// it stands here, saying once to `waiting` which it waits for; a
+/// look that can't tell what `to` holds is waited on as one that
+/// found each owed, and said as what it was where the wait ends on
+/// it. The wait is the share step's own ([`Hands::hold_wait`]), and
+/// begins afresh where fewer are owed than at any look before, or
+/// the quest is seen to cross as a wait for its starts sees it
+/// ([`Crossed::look`]), so a large quest's handover isn't given up
+/// on while its files still arrive there.
 fn held_there(
     hands: &mut impl Hands,
     (quest, to): (&str, &str),
     (done, sessions): (&[Done], &[Session]),
     waiting: &mut impl FnMut(String),
-) -> Result<bool, String> {
+) -> Result<(), String> {
     let each = || done.iter().map(|one| one.session.clone()).collect();
     let mut fewest: Option<usize> = None;
     let mut crossed = Crossed::default();
     loop {
-        let owed = hands.done_owed(quest, to, done).unwrap_or_else(each);
+        let (owed, untold): (Vec<String>, _) = match hands.done_owed(quest, to, done) {
+            Ok(owed) => (owed, None),
+            Err(why) => (each(), Some(why)),
+        };
         if owed.is_empty() {
-            return Ok(fewest.is_some());
+            return Ok(());
         }
         let names = named(&owed, quest, sessions);
         let (moved, _) = crossed.look(hands.owed(quest, to));
@@ -884,25 +908,36 @@ fn held_there(
             ));
         }
         if moved || fewest.is_none_or(|fewest| owed.len() < fewest) {
-            hands.wait_afresh();
+            hands.hold_afresh();
             fewest = Some(owed.len());
         }
-        if !hands.wait() {
+        if !hands.hold_wait() {
             let ids = of_sessions(done.iter().map(|one| &one.session), sessions);
+            // Nothing here has seen a session end, so the way back
+            // is said of one that has.
             let back = if ids.is_empty() {
                 String::new()
             } else {
-                format!(", or take a session up here again with {BACK_HERE}, by its id: {ids}")
+                format!(
+                    ", or take up here again a session that has ended here, with \
+                     {BACK_HERE}, by its id: {ids}"
+                )
             };
-            let why = if hands.stopped() {
-                format!("this machine's node stopped before {to} said it holds")
-            } else {
-                format!("{to} hasn't said it holds")
+            let why = match untold {
+                _ if hands.stopped() => format!(
+                    "this machine's node stopped before {to} said it holds the done file \
+                     of {names} as it stands here"
+                ),
+                Some(why) => {
+                    format!("whether {to} holds the done file of {names} can't be told ({why})")
+                }
+                None => {
+                    format!("{to} hasn't said it holds the done file of {names} as it stands here")
+                }
             };
             return Err(format!(
-                "{why} the done file of {names} as it stands here, so no session was \
-                 started there; each waits in the handover here{}. Carry again once {to} \
-                 takes {quest}'s files{back}",
+                "{why}, so no session was started there; each waits in the handover \
+                 here{}. Carry again once {to} takes {quest}'s files{back}",
                 crossed.ended_said(quest, to)
             ));
         }
@@ -937,21 +972,36 @@ fn of_sessions<'a>(ids: impl Iterator<Item = &'a String>, sessions: &[Session]) 
     told.map(String::as_str).collect::<Vec<_>>().join(", ")
 }
 
-/// What is said, in the carry's line and as a log line too, of
-/// the done files among `done` that `to`, a worker beside this one,
-/// hasn't said it holds as a wait for its starts ends: which, that
-/// an arrival there has nothing whole to begin from, and how a
-/// person takes up here again one of `sessions`, which this carry
-/// told. None where it holds each.
+/// What is said, in the carry's line and as a log line too, of the
+/// done files among `done` that `to`, asked each start first, hasn't
+/// said it holds as a wait for its starts ends, for the starts
+/// still `silent` alone: which, that an arrival there may have
+/// nothing whole to begin from, and how a person takes up here
+/// again one of `sessions`, which this carry told, once it has
+/// ended here. What `to` holds is the ledger's word as last kept,
+/// which a start seen to run there has outrun, so one that runs is
+/// offered no way back, which would run it on two machines; and of
+/// the rest it is no proof, so it is said as what may be. Where
+/// what `to` holds can't be told, that is said, with why. Nothing
+/// where it holds each. Led by `; `, to follow why the wait failed.
 fn unheld(
     hands: &mut impl Hands,
     (quest, to): (&str, &str),
-    (done, sessions): Watched<'_>,
-) -> Option<String> {
+    watched: Option<Watched<'_>>,
+    silent: &[&Arrived],
+) -> String {
+    let Some((done, sessions)) = watched else {
+        return String::new();
+    };
+    let still = |id: &String| silent.iter().any(|one| one.session == *id);
     let each = || done.iter().map(|one| one.session.clone()).collect();
-    let owed = hands.done_owed(quest, to, done).unwrap_or_else(each);
+    let (owed, untold): (Vec<String>, _) = match hands.done_owed(quest, to, done) {
+        Ok(owed) => (owed, None),
+        Err(why) => (each(), Some(why)),
+    };
+    let owed: Vec<String> = owed.into_iter().filter(still).collect();
     if owed.is_empty() {
-        return None;
+        return String::new();
     }
     let names = named(&owed, quest, sessions);
     let ids = of_sessions(owed.iter(), sessions);
@@ -959,16 +1009,17 @@ fn unheld(
         String::new()
     } else {
         format!(
-            "; should it never run, take the session up here again with {BACK_HERE}, by \
-             its id: {ids}"
+            "; should it never run, take up here again a session that has ended here, \
+             with {BACK_HERE}, by its id: {ids}"
         )
     };
-    let said = format!(
-        "{to} hasn't said it holds the done file of {names} as it stands here, so its \
-         arrival there has nothing whole to begin from{back}"
-    );
+    let why = match untold {
+        Some(why) => format!("whether {to} holds the done file of {names} can't be told ({why})"),
+        None => format!("{to} hasn't said it holds the done file of {names} as it stands here"),
+    };
+    let said = format!("{why}, so its arrival there may have nothing whole to begin from{back}");
     hands.note(&said);
-    Some(said)
+    format!("; {said}")
 }
 
 /// Waits until each of `arrived` runs on `to`, as the node there says
@@ -1011,10 +1062,11 @@ fn unheld(
 /// the wait it has left runs out. The same carry's pi ended as it
 /// arrived and was waited on for the four hours its quest kept moving.
 ///
-/// Where `to` is a worker beside this one, `watched` is each done
+/// Where `to` was asked each start first, `watched` is each done
 /// file the carry started from with the sessions it told, and a wait
-/// that fails says which of those files `to` never said it holds
-/// ([`unheld`]).
+/// that fails, or that this machine's node stopping cuts short, says
+/// which of those files `to` never said it holds, of the starts
+/// still silent ([`unheld`]).
 fn answered(
     hands: &mut impl Hands,
     (quest, to): (&str, &str),
@@ -1073,9 +1125,10 @@ fn answered(
         if !hands.wait() {
             if hands.stopped() {
                 let addresses: Vec<&str> = silent.iter().map(|one| one.address.as_str()).collect();
+                let unheld = unheld(hands, (quest, to), watched, &silent);
                 return Err(format!(
                     "{} started on {to}, but this machine's node stopped before it could see \
-                     them run, so look with `mycelium sessions` once it is back",
+                     them run, so look with `mycelium sessions` once it is back{unheld}",
                     addresses.join(", ")
                 ));
             }
@@ -1087,8 +1140,7 @@ fn answered(
                 .map(|error| format!("; the last look at what runs failed: {error}"))
                 .unwrap_or_default();
             let owed = crossed.ended_said(quest, to);
-            let unheld = watched.and_then(|told| unheld(hands, (quest, to), told));
-            let unheld = unheld.map(|one| format!("; {one}")).unwrap_or_default();
+            let unheld = unheld(hands, (quest, to), watched, &silent);
             return Err(format!(
                 "{}{unread}{owed}{unheld}; a carry asked again carries only the quest's \
                  trees and won't say whether they run, so look with `mycelium sessions`",
@@ -3098,11 +3150,34 @@ mod tests {
         fn beside(&mut self, _to: &str) -> bool {
             self.far == Far::Beside
         }
-        fn done_owed(&mut self, _quest: &str, _to: &str, _done: &[Done]) -> Option<Vec<String>> {
+        fn hold_wait(&mut self) -> bool {
+            if self.stopped() {
+                return false;
+            }
+            let more = self.held > 0;
+            self.held = self.held.saturating_sub(1);
+            if more {
+                self.pass(LOOK);
+            }
+            more
+        }
+        fn hold_afresh(&mut self) {
+            self.holds_afresh += 1;
+            self.held = self.afresh;
+        }
+        fn done_owed(
+            &mut self,
+            _quest: &str,
+            _to: &str,
+            _done: &[Done],
+        ) -> Result<Vec<String>, String> {
+            if let Some(why) = &self.done_untold {
+                return Err(why.clone());
+            }
             if self.done_owed.len() > 1 {
-                Some(self.done_owed.remove(0))
+                Ok(self.done_owed.remove(0))
             } else {
-                Some(self.done_owed.first().cloned().unwrap_or_default())
+                Ok(self.done_owed.first().cloned().unwrap_or_default())
             }
         }
         fn note(&mut self, line: &str) {
