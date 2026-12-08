@@ -19,14 +19,16 @@
 # read as the next line's. A table whose last line ends in no newline
 # has that line asked as any other. A table of no line fails, saying
 # it asked nothing, and one that isn't there fails without the script
-# saying so, by no exit it names. Every saying is run with its home, state
-# and runtime folders under the temporary folder the script was
-# given, each holding nothing a saying before it left, and at each end
+# saying so, by no exit it names. Every saying is run with its home,
+# state and runtime folders under the folder `TMPDIR` names to the
+# script, each holding nothing a saying before it left, and at each end
 # made here, a pass, a failure, a table of no line and one that isn't
 # there, the script leaves none of its own work in that folder. The
-# stand-in can't show whether the locked mycelium parts a say where
-# the script does: the rows in checks.nix passing on the lock show
-# that.
+# stand-in's own marks are held too: it ends 65 in a folder holding
+# any of the three it leaves, and 66, writing nothing, in one outside
+# the folder it is told. The stand-in can't show whether the locked
+# mycelium parts a say where the script does: the rows in checks.nix
+# passing on the lock show that.
 #
 #   tests/takes-each-receptor-s-say.sh TAKES-EACH-RECEPTOR-S-SAY
 set -euo pipefail
@@ -48,9 +50,12 @@ wrong=()
 # each author whole and no file of the state said, and
 # `forgets-later` keeps a change numbered 1 whole and no file at all
 # of any other. It writes where each saying's home, state and
-# runtime were to go on a line of the file SEEN names, leaves a file
-# of its own in each of the three, and ends 65 where one is there
-# already, as a saying before it would have left it.
+# runtime were to go on a line of the file SEEN names, and ends 66,
+# writing nothing, where one of them isn't under the folder UNDER
+# names. In each of the three it leaves a file, a hidden file and a
+# folder of its own, and ends 65 where any is there already, as a
+# saying before it would have left it: a wipe that keeps what a
+# glob misses, or a folder, is caught as one that keeps all.
 printf '#!%s\n' "${BASH}" >"${work}/mycelium"
 cat >>"${work}/mycelium" <<'EOF_STAND_IN'
 set -euo pipefail
@@ -69,11 +74,25 @@ keeps=${KEEPS}
 hour=1 today=2 addressed=0
 for given in "${HOME}" "${XDG_STATE_HOME}" "${XDG_RUNTIME_DIR}"; do
   echo "${given}" >>"${SEEN}"
-  if [ -e "${given}/stood-in" ]; then
-    echo "${given} holds what a saying before this one left" >&2
-    exit 65
-  fi
+  case ${given} in
+    "${UNDER}"/*) ;;
+    *)
+      echo "${given} isn't under ${UNDER}" >&2
+      exit 66
+      ;;
+  esac
+done
+for given in "${HOME}" "${XDG_STATE_HOME}" "${XDG_RUNTIME_DIR}"; do
+  for mark in stood-in .stood-in stood-in.d; do
+    if [ -e "${given}/${mark}" ]; then
+      echo "${given} holds what a saying before this one left" >&2
+      exit 65
+    fi
+  done
   : >"${given}/stood-in"
+  : >"${given}/.stood-in"
+  mkdir "${given}/stood-in.d"
+  : >"${given}/stood-in.d/kept"
 done
 case ${KEEPS}:${author} in
   refuses:*@*)
@@ -164,7 +183,7 @@ elsewhere='how this script reads who wrote it'
 runs() {
   ended=0
   : >"${work}/seen"
-  said=$(KEEPS=$1 SEEN=${work}/seen TMPDIR=${work}/given \
+  said=$(KEEPS=$1 SEEN=${work}/seen UNDER=${work}/given TMPDIR=${work}/given \
     "${BASH}" "${script}" "${work}/mycelium" "${work}/$2" 2>&1) || ended=$?
   while read -r went; do
     [[ ${went} == "${work}/given/"* ]] ||
@@ -256,8 +275,11 @@ runs forgets logins
 [[ ${said} == *"it kept no "*"/state/mycelium/receptors/github.json"* ]] ||
   wrong+=("that no file was kept isn't said: ${said}")
 
-# The first saying's files would stand in for the second's, of the
-# same source, state and login, were they still there.
+# A second saying of a source, kept in no file, is told so. The
+# first saying's files would stand in for it, of the same source,
+# state and login, were they still there; the stand-in's marks end a
+# saying in a folder left unwiped before this is reached, in every
+# case of two lines.
 runs forgets-later twice
 [[ ${ended} != 0 ]] || wrong+=("a second saying of a source, kept in no file, passed")
 [[ ${said} == *"took a receptor's saying and kept another:"*"--item ${second}"* ]] ||
@@ -295,6 +317,42 @@ runs whole missing
 [[ ${ended} != 0 ]] || wrong+=("a table that isn't there passed")
 [[ ${said} != *"no receptor's saying was given"* && ${said} != *"Move core's mycelium lock"* ]] ||
   wrong+=("a table that isn't there ended by an exit the script names: ${said}")
+[[ ${said} == *"${work}/missing: No such file or directory"* ]] ||
+  wrong+=("a table that isn't there isn't named by the shell that ended it: ${said}")
+
+# The stand-in's own marks, which every case above leans on. Run in
+# three folders of which one holds a mark, it ends 65, whichever mark
+# and whichever folder; run outside the folder it is told, it ends 66
+# and writes nothing.
+stands() {
+  ended=0
+  KEEPS=whole SEEN=/dev/null UNDER=$1 HOME=${work}/trip/home \
+    XDG_STATE_HOME=${work}/trip/state XDG_RUNTIME_DIR=${work}/trip/runtime \
+    "${work}/mycelium" receptors say github --state reading --item "${login}" \
+    >/dev/null 2>&1 || ended=$?
+}
+laid() {
+  rm -rf "${work}/trip"
+  mkdir -p "${work}/trip/home" "${work}/trip/state" "${work}/trip/runtime"
+}
+laid
+stands "${work}/trip"
+[[ ${ended} == 0 ]] || wrong+=("the stand-in, run in three empty folders, ended ${ended}")
+for mark in stood-in .stood-in stood-in.d; do
+  for folder in home state runtime; do
+    laid
+    mkdir "${work}/trip/${folder}/${mark}"
+    stands "${work}/trip"
+    [[ ${ended} == 65 ]] ||
+      wrong+=("the stand-in ran in a ${folder} holding ${mark}: it ended ${ended}")
+  done
+done
+laid
+stands "${work}/elsewhere"
+[[ ${ended} == 66 ]] || wrong+=("the stand-in ran outside the folder it was told: ${ended}")
+left=$(find "${work}/trip" -mindepth 2)
+[[ -z ${left} ]] ||
+  wrong+=("the stand-in wrote before it judged where its folders were: ${left}")
 
 if [[ ${#wrong[@]} -gt 0 ]]; then
   printf 'FAIL: %s\n' "${wrong[@]}" >&2
