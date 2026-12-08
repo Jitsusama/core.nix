@@ -1762,6 +1762,7 @@ async fn run_paced(
         left_out: left_out::Gathered::default(),
         linked: stubs::Linked::default(),
         stubs_lapse: None,
+        chosen: stubs::Chosen::default(),
         untold: HashSet::new(),
         light: HashSet::new(),
         judging: Judging::default(),
@@ -4834,6 +4835,10 @@ struct End<S: Store> {
     /// holds any: the look after it sends presence anew, which ends it
     /// there.
     stubs_lapse: Option<i64>,
+    /// The stubs last chosen for the other end, told again unchosen
+    /// while all they were chosen by stands ([`stubs::Chosen`]), and
+    /// forgotten as this end begins or stops telling of a session.
+    chosen: stubs::Chosen,
     /// Each of this machine's sessions the other end, a worker as this
     /// one is, isn't told of now, being past the most it is told
     /// ([`Self::fewer`]), so the log hears of each once while it is.
@@ -13187,7 +13192,9 @@ impl<S: Store> End<S> {
                 .await?;
         }
         for session in ended {
-            self.sent.remove(&session);
+            if self.sent.remove(&session).is_some() {
+                self.chosen.forget();
+            }
             self.pacing.ended(&session);
             self.cuts.ended(&session);
             self.light.remove(&session);
@@ -13257,7 +13264,9 @@ impl<S: Store> End<S> {
                 come.extend(names(&session, &whole));
             }
             let said = said.going_after(self.sent.get(&session));
-            self.sent.insert(session, said);
+            if self.sent.insert(session, said).is_none() {
+                self.chosen.forget();
+            }
         }
         self.ahead.behind(&come);
         self.say_again(writing).await
@@ -13552,7 +13561,9 @@ impl<S: Store> End<S> {
             links: &self.linked.there,
             held: &held,
         };
-        let told = stubs::told_of(
+        // Taken out for the choosing, which reads this end as it is.
+        let mut chosen = std::mem::take(&mut self.chosen);
+        let told = stubs::chosen_for(
             reading,
             there,
             |machine| self.store.is_worker(machine),
@@ -13562,7 +13573,9 @@ impl<S: Store> End<S> {
                 |quest, machine| self.kept_from_rooms(quest, machine),
             ),
             now(),
+            &mut chosen,
         );
+        self.chosen = chosen;
         self.stubs_lapse = told.lapses;
         self.linked.spared.keep(told.linked, at);
         if told.lapsed > 0 {
@@ -22719,6 +22732,52 @@ mod tests {
     fn seated(store: &Memory, session: &str, machine: &str) {
         let seat = json!({"session": session, "addresses": [], "groups": []});
         (store.put_presence(session, machine, &seat)).expect("a session kept");
+    }
+
+    // Home's node, sampled on 8 December 2026 with 73 links up and
+    // some 450 sessions living through them, spent a twentieth of
+    // itself choosing each link's stubs anew at every pass of every
+    // link, twice a second each, though no stub had moved: a session
+    // that only ticks moves none.
+    #[tokio::test(start_paused = true)]
+    async fn a_pass_chooses_a_links_stubs_again_only_once_what_chooses_them_moves() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = home_of_workers(8);
+        built::taken("chosen");
+        let (_skiff_end, _far_writing, mut lines) =
+            home_with_a_room(&skiff, dir.path(), "wren007").await;
+        seated(&skiff, "gull01", "gull");
+        heard_until(&mut lines, |frame| presence_of(frame, "gull01")).await;
+        // The pass a second on, two beats of presence, tells nothing,
+        // and chooses once more: the room was told of one more session
+        // since the last.
+        time_passes(Duration::from_secs(1)).await;
+        let first = built::taken("chosen");
+        assert!(
+            first >= 1,
+            "the link chose its stubs as they came to it, {first} times"
+        );
+
+        // A session living elsewhere ticks, six times over: presence
+        // is read anew each time, and its stub says what it said.
+        for nth in 0..6 {
+            let at = format!("2026-12-08T05:00:0{nth}Z");
+            let seat = json!({"session": "tern01", "addresses": [], "groups": [], "at": at});
+            (skiff.put_presence("tern01", "tern", &seat)).expect("a session kept");
+            time_passes(Duration::from_secs(1)).await;
+        }
+        let ticked = built::taken("chosen");
+        assert_eq!(
+            ticked, 0,
+            "no stub moved, so none was chosen again, however often the link passed"
+        );
+
+        seated(&skiff, "gull02", "gull");
+        heard_until(&mut lines, |frame| presence_of(frame, "gull02")).await;
+        assert!(
+            built::taken("chosen") >= 1,
+            "one new is chosen with the rest, as ever"
+        );
     }
 
     /// How many of `heard` are a presence, or an end, of a session
