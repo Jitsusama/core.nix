@@ -232,7 +232,8 @@ impl Telling {
     pub fn gone_since(
         &self,
         gone: Vec<Session>,
-        (sessions, here): (&[Session], &str),
+        sessions: &[Session],
+        here: &str,
         now: jiff::Timestamp,
     ) -> Vec<(Session, jiff::Timestamp)> {
         for one in &gone {
@@ -486,9 +487,12 @@ pub fn elsewhere(
     // When each session last went, from whichever machine: one that
     // went again later from another was carried on from this one. A
     // stub that went says nothing of where its session did, whatever
-    // time it says.
+    // time it says. The word alone is read, not whose machine it is
+    // under ([`own_word`]): a store says only what another machine
+    // ran went, so none of these is this machine's.
     let mut last: HashMap<&str, jiff::Timestamp> = HashMap::new();
-    for (one, _) in gone.iter().filter(|(one, _)| own_word(one, known.machine)) {
+    let stub = |one: &Session| one.presence.get(RELAYED_FROM).is_some();
+    for (one, _) in gone.iter().filter(|(one, _)| !stub(one)) {
         if let Ok(at) = one.at.parse::<jiff::Timestamp>() {
             let latest = last.entry(one.id.as_str()).or_insert(at);
             *latest = (*latest).max(at);
