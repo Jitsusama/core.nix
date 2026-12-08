@@ -217,8 +217,8 @@ const UNASKED: &str = "couldn't note which machines it asks, so no other machine
 /// What he is told where it couldn't name the realms whose starts the
 /// stop refuses.
 const OPEN: &str = "couldn't note whose starts it refuses, so agents' starts weren't refused, \
-                    and a look refuses those mycelium lists open in about a minute at most, \
-                    once it can note them";
+                    and a look asks to refuse those mycelium lists open in about a minute \
+                    at most, once it can note them";
 
 /// What he is told where it couldn't name the realms that took it.
 const WIDE: &str = "couldn't note which starts it refused, so a resume lets each realm it \
@@ -231,7 +231,9 @@ const UNREACHED: &str =
 /// What a stop whose record couldn't be written from one ask of
 /// mycelium to another, or on, is held to: what it says of that, whether
 /// agents' starts were asked refused and the Mac asked to stop, the
-/// machines and starts the record names after, and when a look while
+/// machines the record named as agents' starts were first listed, which
+/// is none where the machines' first note failed, the machines and
+/// starts the record names after, and when a look while
 /// it stands refuses the starts it left open, where it left them: the
 /// next where a note of the stop's landed after, and else the first a
 /// minute on, none inside the minute asking.
@@ -243,6 +245,7 @@ struct Unkept {
     said: &'static [&'static str],
     refused: bool,
     reached: bool,
+    noted: usize,
     machines: usize,
     starts: &'static [&'static str],
     look: Option<u64>,
@@ -298,6 +301,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &[],
         refused: true,
         reached: true,
+        noted: 0,
         machines: 1,
         starts: &[""],
         look: None,
@@ -311,6 +315,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &[],
         refused: false,
         reached: true,
+        noted: 0,
         machines: 1,
         starts: &[],
         look: None,
@@ -327,6 +332,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &[WIDE, UNREACHED],
         refused: true,
         reached: true,
+        noted: 0,
         machines: 1,
         starts: &[""],
         look: None,
@@ -340,6 +346,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &[UNASKED],
         refused: false,
         reached: false,
+        noted: 0,
         machines: 0,
         starts: &[],
         look: None,
@@ -352,6 +359,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &[OPEN],
         refused: false,
         reached: true,
+        noted: 1,
         machines: 1,
         starts: &[],
         look: Some(2),
@@ -364,6 +372,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &[OPEN, UNASKED],
         refused: false,
         reached: false,
+        noted: 0,
         machines: 0,
         starts: &[],
         look: Some(60_002),
@@ -376,6 +385,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &[OPEN, UNREACHED],
         refused: false,
         reached: true,
+        noted: 1,
         machines: 1,
         starts: &[],
         look: Some(60_002),
@@ -388,6 +398,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &[WIDE, UNREACHED],
         refused: true,
         reached: true,
+        noted: 1,
         machines: 1,
         starts: &[""],
         look: None,
@@ -402,6 +413,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &["couldn't refuse agents' starts in late", WIDE],
         refused: true,
         reached: true,
+        noted: 1,
         machines: 1,
         starts: &["work", "late"],
         look: None,
@@ -416,6 +428,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &["couldn't list the sessions", OPEN],
         refused: false,
         reached: false,
+        noted: 0,
         machines: 0,
         starts: &[],
         look: Some(60_002),
@@ -429,6 +442,7 @@ const UNKEPT: [Unkept; 11] = [
         said: &["couldn't list the sessions"],
         refused: false,
         reached: false,
+        noted: 0,
         machines: 0,
         starts: &[],
         look: None,
@@ -469,6 +483,39 @@ fn looked(row: &Unkept, realms: &Plan, state: &Path, here: &mut Machine) -> u64 
     at
 }
 
+/// Holds the record in place at each of `row`'s stop's asks on `here`
+/// to what the row says of it. An ask is weighed by what stands ahead
+/// of a script sent to another machine, as [`Peeking`] weighs it.
+fn named_as_asked(row: &Unkept, here: &Peeking) {
+    let first = |words: &str| {
+        let ahead = |asked: &String| {
+            asked
+                .split(" -- sh -c ")
+                .next()
+                .is_some_and(|ask| ask.contains(words))
+        };
+        here.machine.asked.iter().position(ahead)
+    };
+    let machines = |held: &Value| held["machines"].as_array().map_or(0, Vec::len);
+    assert_eq!(
+        (
+            first("machine=mac").map(|at| &here.held[at]["machines"][0]["asked"]),
+            first("mycelium starts stop").map(|at| &here.held[at]["starts"]),
+            first("mycelium starts list").map(|at| machines(&here.held[at])),
+        ),
+        (
+            row.reached.then_some(&json!(true)),
+            row.refused.then_some(&json!(row.starts)),
+            Some(row.noted)
+        ),
+        "{}: the record in place as the Mac and as agents' starts were first asked \
+         named each as asked, and as the starts were first listed it named the \
+         machines only where their first note landed: {:?}",
+        row.name,
+        here.held
+    );
+}
+
 #[test]
 fn a_stop_whose_record_cant_be_written_once_it_froze_holds_here_and_says_what_it_left() {
     for row in UNKEPT {
@@ -499,23 +546,7 @@ fn a_stop_whose_record_cant_be_written_once_it_froze_holds_here_and_says_what_it
              this machine couldn't do whatever another took whole: {:?}",
             took[0].failed
         );
-        let first = |words: &str| {
-            let asked = &here.machine.asked;
-            asked.iter().position(|asked| asked.contains(words))
-        };
-        assert_eq!(
-            (
-                first("machine=mac").map(|at| &here.held[at]["machines"][0]["asked"]),
-                first("mycelium starts stop").map(|at| &here.held[at]["starts"]),
-            ),
-            (
-                row.reached.then_some(&json!(true)),
-                row.refused.then_some(&json!(row.starts))
-            ),
-            "{name}: the record in place as the Mac and as agents' starts were first \
-             asked named each as asked: {:?}",
-            here.held
-        );
+        named_as_asked(&row, &here);
         assert_eq!(
             (
                 !asked_with(&here.machine, "mycelium starts stop").is_empty(),

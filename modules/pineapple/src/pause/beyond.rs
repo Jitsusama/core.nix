@@ -109,8 +109,8 @@ fn refuse(
     if let Err(why) = keep(paused) {
         failed.push(format!(
             "couldn't note whose starts it refuses, so agents' starts weren't refused, and a \
-             look refuses those mycelium lists open in about a minute at most, once it can \
-             note them: {why}"
+             look asks to refuse those mycelium lists open in about a minute at most, once \
+             it can note them: {why}"
         ));
         paused["starts"] = json!([]);
         // They weren't asked, so a note of this stop's that lands after
@@ -135,4 +135,103 @@ fn refuse(
         ));
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::RefCell;
+    use std::io;
+    use std::path::{Path, PathBuf};
+
+    use serde_json::{Value, json};
+
+    use super::asked;
+    use crate::pause::{Plan, Runs};
+
+    /// A machine whose every ask is refused, keeping what was asked.
+    struct Refusing(Vec<String>);
+
+    impl Runs for Refusing {
+        fn run(&mut self, _: &Path, args: &[String]) -> Result<String, String> {
+            let asked = args.join(" ");
+            self.0.push(
+                asked
+                    .split(" -- sh -c ")
+                    .next()
+                    .unwrap_or_default()
+                    .to_owned(),
+            );
+            Err("refused here".to_owned())
+        }
+    }
+
+    #[test]
+    fn the_machines_note_landing_on_its_second_try_has_the_next_look_ask_the_starts() {
+        let plan = Plan {
+            systemctl: PathBuf::from("systemctl"),
+            mycelium: Some(PathBuf::from("mycelium")),
+            timers: Vec::new(),
+            machines: vec!["mac".to_owned()],
+            realms: Vec::new(),
+            keep: Vec::new(),
+        };
+        // The machines' note and the starts' note fail, and each after lands.
+        let notes: RefCell<Vec<Option<Value>>> = RefCell::new(Vec::new());
+        let keep = |paused: &Value| {
+            let mut notes = notes.borrow_mut();
+            if notes.len() < 2 {
+                notes.push(None);
+                return Err(io::Error::other("the disk said no"));
+            }
+            notes.push(Some(paused.clone()));
+            Ok(())
+        };
+        let mut paused = json!({"id": "stop-all-1", "starts_asked": 1, "starts": []});
+        let (mut failed, mut here) = (Vec::new(), Refusing(Vec::new()));
+        let said = json!({"id": "stop-all-1"});
+        let took = asked(
+            &plan,
+            "here",
+            &said,
+            &keep,
+            &mut paused,
+            &mut failed,
+            &mut here,
+        );
+        let opens: Vec<&str> = failed
+            .iter()
+            .map(|why| why.split(": ").next().unwrap_or_default())
+            .collect();
+        assert_eq!(
+            opens,
+            [
+                "couldn't list the sessions",
+                "couldn't note whose starts it refuses, so agents' starts weren't refused, \
+                 and a look asks to refuse those mycelium lists open in about a minute at \
+                 most, once it can note them"
+            ],
+            "only the starts are said left, the machines' note having landed: {failed:?}"
+        );
+        let notes = notes.borrow();
+        assert_eq!(
+            (notes.len(), &notes[2], took.len()),
+            (
+                4,
+                &Some(json!({
+                    "id": "stop-all-1",
+                    "starts_asked": null,
+                    "starts": [],
+                    "machines": [{"machine": "mac", "realm": null, "asked": true}],
+                })),
+                1
+            ),
+            "the second try lands, naming the Mac as asked and the starts as not asked, \
+             so the next look asks them, and the Mac is asked: {notes:?}"
+        );
+        assert_eq!(
+            here.0,
+            ["sessions", "starts list", "run --need machine=mac"],
+            "agents' starts aren't asked refused, and the Mac is asked to stop"
+        );
+    }
 }
