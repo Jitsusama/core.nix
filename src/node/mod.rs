@@ -2492,6 +2492,17 @@ const STARTED_AGAIN: Awaited = Awaited {
 /// ([`Shared::started_again`]).
 type StartedAgain = watch::Receiver<Option<(Result<(), String>, tokio::time::Instant)>>;
 
+/// The asking to start `machine` again that stands among `asked`: one
+/// not yet answered, or one that ended well within [`LINKED_WITHIN`].
+fn standing(asked: &HashMap<String, StartedAgain>, machine: &str) -> Option<StartedAgain> {
+    let going = asked.get(machine)?;
+    let stands = match &*going.borrow() {
+        None => true,
+        Some((answer, at)) => answer.is_ok() && at.elapsed() < LINKED_WITHIN,
+    };
+    stands.then(|| going.clone())
+}
+
 /// How long a start on a machine just made is given to answer: the first
 /// start there readies what its node runs it with, and on 25 November one
 /// on a cloud machine answered past the 90 seconds a start on a machine
@@ -5873,8 +5884,9 @@ struct Inner {
     /// only while the node runs.
     starting_again: HashMap<String, StartedAgain>,
     /// Each machine a start waited for that stayed unfed, by name, so
-    /// a start it links for within [`UNFED_STANDS`], its room lacking
-    /// the same, is judged at once ([`Shared::once_fed`]). One is taken
+    /// a start it links for within [`UNFED_STANDS`] that minds a thing
+    /// it lacked then, its room lacking all of that still, whatever
+    /// beside, is judged at once ([`Shared::unfed_still`]). One is taken
     /// out as its hour is up or its room is seen to say no longer a
     /// thing it lacked, by the one task that watches it and nothing
     /// else ([`Shared::watch_unfed`]), so the names kept are those of
@@ -17286,25 +17298,35 @@ impl<S: Store> Shared<S> {
     /// a start that rode it sees the machine link ([`Self::spent`]): one
     /// stopped after that is asked for anew, however lately. One nobody
     /// waited on, each asker having given up, stands its
-    /// [`LINKED_WITHIN`]. A machine that reads up by now, started for
-    /// another start since this one was judged, is asked for by none:
+    /// [`LINKED_WITHIN`]. An asking that stands is ridden whatever the
+    /// machine reads as, so a start that finds it up lets go of that
+    /// asking at the link as any that rode it does. Where none stands,
+    /// a machine that reads up by now, started for another start since
+    /// this one was judged, is asked for by none: the log is told,
     /// what is answered is that it was started, and the start goes on
-    /// to its link.
+    /// to its link. The read and the lock that begins an asking are
+    /// two steps, and the read is of the store, which the lock is
+    /// never held across: a machine that comes up between them is
+    /// asked for once more, which its provider refuses, and that start
+    /// goes on to a make.
     fn started_again(&self, made: &Made, provider: String, asker: String) -> StartedAgain {
-        let up = |one: &facts::Machine| one.name == made.machine && one.state == Readiness::Ready;
+        let machine = &made.machine;
+        let stood = standing(&self.lock().starting_again, machine);
+        if let Some(going) = stood {
+            return going;
+        }
+        let up = |one: &facts::Machine| one.name == *machine && one.state == Readiness::Ready;
         if self.others().iter().any(up) {
+            said!(
+                "{machine} was judged stopped for a start asked now and reads up since, so \
+                 {provider} isn't asked to start it again for {asker}"
+            );
             let now = tokio::time::Instant::now();
             return watch::channel(Some((Ok(()), now))).1;
         }
         let mut inner = self.lock();
-        if let Some(going) = inner.starting_again.get(&made.machine) {
-            let stands = match &*going.borrow() {
-                None => true,
-                Some((answer, at)) => answer.is_ok() && at.elapsed() < LINKED_WITHIN,
-            };
-            if stands {
-                return going.clone();
-            }
+        if let Some(going) = standing(&inner.starting_again, machine) {
+            return going;
         }
         let (answered, going) = watch::channel(None);
         inner
@@ -18043,20 +18065,27 @@ impl<S: Store> Shared<S> {
                 let _ = changed.changed().await;
             }
         };
-        let waited = tokio::time::timeout(within, ended).await;
+        let waited = match tokio::time::timeout(within, ended).await {
+            Ok(waited) => Some(waited),
+            // A leaving comes due by the clock and moves no record, so
+            // nothing woke the wait for one that came due since its
+            // last wake: asked after once more, so a machine that left
+            // is not said to have a record that couldn't be read.
+            Err(_) => stands(&seen()).filter(|ended| matches!(ended, Waited::Away(_))),
+        };
         let after = began.elapsed().as_secs_f64();
         match waited {
             // What the room says now, not that it was handed a thing:
             // one that stops saying what it lacks reads the same, and
             // takes the start as a room that says none of it does.
-            Ok(Waited::Fed) => {
+            Some(Waited::Fed) => {
                 said!(
                     "{machine}'s room no longer says a session there would lack \
                      {lacked}, {after:.0}s on, so the start it linked for goes on"
                 );
                 Ok(String::new())
             }
-            Ok(Waited::Away(away)) => {
+            Some(Waited::Away(away)) => {
                 said!(
                     "{machine} {} {after:.0}s into the wait for its room to be \
                      handed {lacked}, where no feed reaches it, so the start it linked \
@@ -18065,7 +18094,7 @@ impl<S: Store> Shared<S> {
                 );
                 Err(away)
             }
-            Err(_) => Ok(self.unfed_after(machine, within)),
+            None => Ok(self.unfed_after(machine, within)),
         }
     }
 

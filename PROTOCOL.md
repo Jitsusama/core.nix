@@ -10157,9 +10157,11 @@ record says it left the realm, which no feed reaches, and the
 refusal says that alone: `osprey was started again, but was stopped
 as its room waited to be handed what it lacks, and is kept as it
 stands`, or that it `left the realm as its room waited to be handed
-what it lacks`. One stopped so, or at any time after it linked, is
-started again for the next start it would take, however lately its
-provider was asked. The node's
+what it lacks`. A leaving that came due since the wait last woke is
+seen as its time runs out, and said so too. One stopped so, or at
+any time after a start that waited on it saw it link, is started
+again for the next start it would take, however lately its provider
+was asked. The node's
 log is told as the wait begins, with what the room lacks, and as it
 ends: `osprey's room no longer says a session there would lack
 delta, 70s on`, `osprey wasn't handed what its room lacks within
@@ -10209,8 +10211,13 @@ and then for the link, and none has it asked again until a start
 that waited on it has seen the machine link, after which one stopped
 is asked for anew; or, where every asker gave up before the link,
 until the time a link is waited for has passed since it ended well.
-A machine that reads up by the time a start would ask, started for
-another since that start was judged, is asked for by none. A machine started
+A start rides an asking that stands whatever the machine reads as
+by then, and so lets go of it at the link. Where none stands, a
+machine that reads up by the time a start would ask, started for
+another since that start was judged, is asked for by none, and the
+log is told so. The read and the beginning of an asking are two
+steps: a machine that comes up between them is asked for once more,
+its provider refuses, and that start goes on to a make. A machine started
 so that a start then doesn't begin on is not let go for want of that
 start: it stands as any machine the node keeps does, let go once it
 stands empty or its time is up.
