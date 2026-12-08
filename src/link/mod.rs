@@ -49775,9 +49775,14 @@ mod tests {
         AHandsPin,
         /// A key pinned to that name from a way passed on to skiff.
         AWaysPin,
+        /// No key: skiff dialled it, by a line of its SSH file, which
+        /// pins the first name said over it.
+        SkiffsOwnLine,
     }
 
-    /// As [`says_it_made_skiff`], skiff's end let in by `by`.
+    /// As [`says_it_made_skiff`], skiff's end let in by `by`. The far
+    /// end of skiff's own dial says nothing of releasing skiff, as a
+    /// machine skiff reached made nobody by that.
     async fn says_it_made_skiff_let_in_by(
         skiff: &Memory,
         kept: &std::path::Path,
@@ -49798,11 +49803,15 @@ mod tests {
                 LetInBy::Unkeyed => run(store, &realm("skiff"), end, Some(shares), None).await,
                 LetInBy::AHandsPin => run(store, &by_key, end, Some(shares), None).await,
                 LetInBy::AWaysPin => run(store, &FromAWay(by_key), end, Some(shares), None).await,
+                LetInBy::SkiffsOwnLine => {
+                    let end = dialled_by_a_line(end);
+                    run(store, &realm("skiff"), end, Some(shares), None).await
+                }
             }
         });
         let (far_reading, mut far_writing) = tokio::io::split(far);
         let hello = Hello {
-            releases: true,
+            releases: !matches!(by, LetInBy::SkiffsOwnLine),
             ..realm(machine).hello()
         };
         let have = Frame::Have {
@@ -49921,6 +49930,63 @@ mod tests {
             "and what it tells takes the place of nothing kestrel told: {:?}",
             skiff.told_carries()
         );
+    }
+
+    // The same row: what stays as it was. A newer link under a
+    // machine's name takes over from the older wherever the older's
+    // name is proved no better than its own: a key a hand pinned
+    // takes over from any, and an end no such key proved from
+    // another such, as a provider's way in that links again does,
+    // or a room beside that this node dials by a line and that
+    // dials it by a way passed on.
+    #[tokio::test(start_paused = true)]
+    async fn a_newer_link_takes_over_from_one_proved_no_better() {
+        use LetInBy::{AHandsPin, AWaysPin, SkiffsOwnLine, Unkeyed};
+        for (older, newer) in [
+            (AHandsPin, AHandsPin),
+            (Unkeyed, AHandsPin),
+            (AWaysPin, AHandsPin),
+            (SkiffsOwnLine, AHandsPin),
+            (Unkeyed, Unkeyed),
+            (AWaysPin, Unkeyed),
+            (SkiffsOwnLine, Unkeyed),
+            (Unkeyed, AWaysPin),
+            (AWaysPin, AWaysPin),
+            (SkiffsOwnLine, AWaysPin),
+            (Unkeyed, SkiffsOwnLine),
+            (AWaysPin, SkiffsOwnLine),
+            (SkiffsOwnLine, SkiffsOwnLine),
+        ] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            let said = ("kestrel", "walgit");
+            let (_olders_reading, mut olders_writing, olders) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, older).await;
+            says(&mut olders_writing, &[present("walgit")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "walgit")
+            })
+            .await;
+            let said = ("kestrel", "merlin");
+            let (_newers_reading, mut newers_writing, newers) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, newer).await;
+            let ended = tokio::time::timeout(PATIENCE, olders).await;
+            let ended = ended.map(|ended| ended.expect("its link's task ends"));
+            let why = ended.map(|ended| ended.err().map(|why| why.to_string()));
+            assert!(
+                matches!(&why, Ok(Some(why)) if why.contains("a newer link with kestrel took over")),
+                "{older:?} then {newer:?}: the older lets go: {why:?}"
+            );
+            says(&mut newers_writing, &[present("merlin")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "merlin")
+            })
+            .await;
+            assert!(
+                !newers.is_finished(),
+                "{older:?} then {newer:?}: and the newer stands"
+            );
+        }
     }
 
     // HBZALA d147b3b5 and the council on ab633811 (F13), 7 December
