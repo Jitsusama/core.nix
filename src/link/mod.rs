@@ -53210,6 +53210,43 @@ mod tests {
         );
     }
 
+    // And a room that kept a mark reads on from it as before, a
+    // day back at most: the mark says what its home was sent, so
+    // what was said since is owed however old, and a reading cut
+    // short is read on from its last slice.
+    #[tokio::test(start_paused = true)]
+    async fn a_room_that_kept_a_mark_reads_on_from_it_a_day_back_at_most() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        skiff
+            .mark_told_whole("tern", now() - 26 * HOUR)
+            .expect("a memory store marks");
+        let old = own_said_ago(&skiff, 2 * HOUR, 0);
+        let older = own_said_ago(&skiff, 25 * HOUR, 1);
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+        let read = |_: &[Frame]| !said_read_back(before).is_empty();
+        let mut heard = keeps_until(&mut lines, read).await;
+        // The log says the reading as it is written: a keep more
+        // and what it sent has been heard.
+        heard.extend(through_keeps(&mut lines, 1).await);
+        assert_eq!(
+            (times(&heard, &old), times(&heard, &older)),
+            (1, 0),
+            "one said since the mark never went, or one over a day old did: {heard:?}"
+        );
+        let wanted = "skiff read back 1 of its own sessions' lines from before this link's \
+                      reach, a day back at most, and sent tern the 1 of them it isn't known to \
+                      hold";
+        assert_eq!(
+            said_read_back(before),
+            [wanted],
+            "the log says how far back it read"
+        );
+    }
+
     // Council 000106 (F1, F8, F16 and F20), the same day: a line
     // written is no line arrived, and a reading goes out as a link
     // opens, when a link that flaps is likeliest to drop. A reading
