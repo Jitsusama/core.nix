@@ -16,8 +16,14 @@
 //! a minute: agents.slice, the sessions and the node that carries them,
 //! held 5 to 6 processors under no brake. Held by hand to 4, with jobs
 //! held lower, the microphone ran dry once a minute and then not at all.
-//! So a call here holds agents.slice to a quarter as well, which leaves
-//! a quarter of the processors to the call and what Joel uses beside it.
+//! So a call here holds agents.slice to a quarter as well, which on 16
+//! processors leaves 4 to the call and what Joel uses beside it. The
+//! quota is the whole slice's, and the slice holds more than agents: the
+//! kitty that draws every session's window, the window Joel is at and
+//! the node stand still with them, for what is left of each tenth of a
+//! second, once the slice has spent its share. The hand's brake paid
+//! that too, unmeasured; a machine that won't pay it gives agents.slice
+//! a share of 100 with `--brake`, every processor, which brakes nothing.
 //! A call on another of his machines brakes builds and jobs alone, as
 //! [`ELSEWHERE`] says: its microphone isn't here, and his sessions here
 //! are held back for nothing.
@@ -59,13 +65,17 @@ pub const ELSEWHERE: [bool; BRAKED.len()] = [true, true, false];
 
 /// The share of the processors each slice of [`BRAKED`] is held to
 /// through a call, by its place there, as a percentage, unless `--brake`
-/// gives it another: a quarter each, so the three leave a quarter.
+/// gives it another: a quarter each, which on 16 processors leaves 4.
+/// Each is rounded up to whole processors ([`quota`]), so on 6 or fewer
+/// the three together are held to every processor, a brake on each and
+/// none on their sum.
 pub const SHARES: [u64; BRAKED.len()] = [25; BRAKED.len()];
 
 /// Which slices of [`BRAKED`] are braked, by their places there, with a
-/// call `here`, counting the hourly test call, or `elsewhere`.
-pub fn wanted(here: bool, elsewhere: bool) -> [bool; BRAKED.len()] {
-    ELSEWHERE.map(|there_too| here || (elsewhere && there_too))
+/// call `here`, the hourly test call `testing`, which brakes as a call
+/// here does so it measures what Joel's calls see, or a call `elsewhere`.
+pub fn wanted(here: bool, testing: bool, elsewhere: bool) -> [bool; BRAKED.len()] {
+    ELSEWHERE.map(|there_too| here || testing || (elsewhere && there_too))
 }
 
 /// A quota systemd reads as none.
@@ -178,21 +188,25 @@ impl Brake {
         self.failed[slice] = Some((now, calling));
     }
 
-    /// The places of the slices the brake set that `read` finds with no
-    /// quota or more than its own of `quotas` at `now`, each of which is
-    /// set again:
+    /// The places of the slices the brake set, and `wanted` still asks
+    /// braked, that `read` finds with no quota or more than its own of
+    /// `quotas` at `now`, each of which is set again:
     /// on this look, or once it has waited, when it was found so within
     /// the last wait too, so something clearing it over and over isn't
     /// fought every second. One whose cpu.max can't be read is taken to
-    /// hold, and one the brake let go isn't read.
+    /// hold, and one the brake let go isn't read. Nor is one about to be
+    /// let go, as the agents are when a call here ends beside one
+    /// elsewhere: found cleared, it would be said braked again as it was
+    /// let go.
     pub fn check(
         &mut self,
         read: impl Fn(usize) -> Option<String>,
+        wanted: [bool; BRAKED.len()],
         quotas: [u64; BRAKED.len()],
         now: Instant,
     ) -> Vec<usize> {
         let lost: Vec<usize> = (0..BRAKED.len())
-            .filter(|&place| self.stands[place] == Some(true))
+            .filter(|&place| wanted[place] && self.stands[place] == Some(true))
             .filter(|&place| read(place).is_some_and(|cpu_max| !holds(&cpu_max, quotas[place])))
             .collect();
         for &place in &lost {
@@ -295,14 +309,28 @@ mod tests {
     #[test]
     fn a_call_here_brakes_the_agents_and_one_elsewhere_doesnt() {
         assert_eq!(BRAKED[2], ("--user", "agents.slice"), "the agents moved");
-        assert_eq!(wanted(true, false), ALL, "a call here left a slice free");
         assert_eq!(
-            wanted(true, true),
+            wanted(true, false, false),
+            ALL,
+            "a call here left a slice free"
+        );
+        assert_eq!(
+            wanted(true, false, true),
             ALL,
             "a call here and there left one free"
         );
-        assert_eq!(wanted(false, false), NONE, "no call braked a slice");
-        let there = wanted(false, true);
+        assert_eq!(
+            wanted(false, true, false),
+            ALL,
+            "the test call braked other than a call here does"
+        );
+        assert_eq!(
+            wanted(false, true, true),
+            ALL,
+            "the test call beside a call elsewhere left the agents free"
+        );
+        assert_eq!(wanted(false, false, false), NONE, "no call braked a slice");
+        let there = wanted(false, false, true);
         assert_eq!(
             there,
             [true, true, false],
@@ -367,7 +395,7 @@ mod tests {
     fn a_half_set_brake_is_let_go_and_a_refusal_waits() {
         let now = Instant::now();
         // A call on another machine, so the agents stand let go throughout.
-        let calling = wanted(false, true);
+        let calling = wanted(false, false, true);
         let mut brake = Brake::default();
         brake.set(2, false);
         brake.set(0, true);
@@ -429,12 +457,12 @@ mod tests {
             brake.set(place, true);
         }
         assert!(
-            brake.check(read, QUOTAS, now).is_empty(),
+            brake.check(read, ALL, QUOTAS, now).is_empty(),
             "a held brake was taken as lost"
         );
         cpu_max.borrow_mut()[1] = Some("max 100000\n");
         assert_eq!(
-            brake.check(read, QUOTAS, now),
+            brake.check(read, ALL, QUOTAS, now),
             [1],
             "build.slice read max, unseen"
         );
@@ -446,7 +474,7 @@ mod tests {
         brake.set(1, true);
         let soon = now + Duration::from_secs(1);
         assert_eq!(
-            brake.check(read, QUOTAS, soon),
+            brake.check(read, ALL, QUOTAS, soon),
             [1],
             "a second clearing went unseen"
         );
@@ -464,7 +492,7 @@ mod tests {
         // once.
         let later = soon + AGAIN;
         assert_eq!(
-            brake.check(read, QUOTAS, later),
+            brake.check(read, ALL, QUOTAS, later),
             [1],
             "a later clearing went unseen"
         );
@@ -477,22 +505,45 @@ mod tests {
         cpu_max.borrow_mut()[0] = Some("800000 100000\n");
         cpu_max.borrow_mut()[1] = None;
         assert_eq!(
-            brake.check(read, QUOTAS, later),
+            brake.check(read, ALL, QUOTAS, later),
             [0],
             "a raised quota passed as held, or an unread one as lost"
         );
         brake.set(0, false);
         asked.borrow_mut().clear();
-        let _ = brake.check(read, QUOTAS, later);
+        let _ = brake.check(read, ALL, QUOTAS, later);
         assert_eq!(*asked.borrow(), [1, 2], "a slice the brake let go was read");
         // Each slice is held to its own quota: the agents, given half the
         // others', are lost at what holds the others.
         let mut halved = QUOTAS;
         halved[2] = 2_000_000;
         assert_eq!(
-            brake.check(read, halved, later),
+            brake.check(read, ALL, halved, later),
             [2],
             "a slice past its own quota passed as held, by another's"
+        );
+        // A call here ends beside one elsewhere, and the agents' quota was
+        // cleared since the last look: they're let go, never said braked
+        // again, nor made to wait as a slice fought over is.
+        brake.set(2, true);
+        let there = wanted(false, false, true);
+        asked.borrow_mut().clear();
+        cpu_max.borrow_mut()[0] = Some("400000 100000\n");
+        cpu_max.borrow_mut()[2] = Some("max 100000\n");
+        brake.set(0, true);
+        assert!(
+            brake.check(read, there, QUOTAS, later).is_empty(),
+            "a slice about to be let go was taken as lost mid-call"
+        );
+        assert_eq!(
+            *asked.borrow(),
+            [0, 1],
+            "a slice about to be let go was read"
+        );
+        assert_eq!(
+            brake.due(there, later),
+            [2],
+            "the agents weren't let go as the call here ended"
         );
         assert_eq!(
             cgroup(0, Path::new("/c"), Path::new("/c/u")),
@@ -535,6 +586,12 @@ mod tests {
         assert_eq!(
             held, 12_000_000,
             "the slices braked at their own shares don't leave 4 of 16 processors"
+        );
+        // Each rounded up to a whole processor, on 6 they leave it none.
+        let small: u64 = quotas(6, SHARES).iter().sum();
+        assert_eq!(
+            small, 6_000_000,
+            "the three on 6 processors aren't held to 2 each"
         );
     }
 

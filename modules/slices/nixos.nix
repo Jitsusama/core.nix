@@ -514,11 +514,15 @@ in
       The share of the processors a call holds a slice to, as a whole
       percentage, for each slice named: jobs.slice, build.slice or
       agents.slice, the three jobs-sorter brakes through a call
-      (jobs-sorter/src/brake.rs). One not named is held to a quarter, so
-      the three leave a quarter of the processors to the call and what
-      Joel uses beside it. The share is rounded up to whole processors,
-      and a slice is never held under one. Any other name is refused by
-      the sorter as it starts.
+      (jobs-sorter/src/brake.rs). One not named is held to a quarter,
+      which on 16 processors leaves 4 to the call and what Joel uses
+      beside it. The share is rounded up to whole processors, and a slice
+      is never held under one, so on 6 or fewer the three together are
+      held to every processor. A share of 100 brakes that slice not at
+      all: agents.slice holds the sessions' terminal and the window
+      Joel types into as well, which stand still with the agents once
+      the slice has spent its share. Any other name is refused as the
+      machine is evaluated.
     '';
     default = { };
     example = {
@@ -568,6 +572,20 @@ in
           "jitsusama.slices.agentsMayRepeat names ${unit}, "
           + "which isn't one system unit's whole name, or is one run0 makes.";
       }) config.jitsusama.slices.agentsMayRepeat
+      # The sorter refuses a slice no call brakes as it starts, every 5 s
+      # from then on, and nothing is sorted meanwhile: so a name is one of
+      # brake.rs's `BRAKED`, which the-call-brake-is-the-machines holds
+      # these three to.
+      ++ lib.mapAttrsToList (slice: _: {
+        assertion = lib.elem slice [
+          "jobs.slice"
+          "build.slice"
+          "agents.slice"
+        ];
+        message =
+          "jitsusama.slices.callBrake names ${slice}, which no call brakes: "
+          + "it's jobs.slice, build.slice or agents.slice.";
+      }) config.jitsusama.slices.callBrake
       # The name goes into units' names and a path under /sys/block, so it's
       # a plain name, never a pattern or a path; and it's never a disk
       # io.cost shares, whose throttle the unit's stop would turn back on.

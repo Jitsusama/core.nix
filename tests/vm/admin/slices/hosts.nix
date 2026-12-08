@@ -3,7 +3,8 @@
 # sessions start runs in it, so one runaway there once slowed them all. It
 # also asks what a call does to the work beside it: the sorter hears a call
 # through the account's PipeWire and holds build.slice and jobs.slice to a
-# quarter of the processors till it ends, and keeps them held when
+# quarter of the processors and agents.slice to the half this machine
+# gives it, till it ends, and keeps them held when
 # something clears a quota mid-call, since on 16 November jobs.slice was
 # found uncapped through a call with no check to say so. A VM has no
 # microphone, so a silent source stands in for one, and a PulseAudio
@@ -17,6 +18,10 @@ let
   # Processors enough that a quarter of them is less than all, and as many
   # spinners for the busy-work test, so its session has none to spare.
   processors = 4;
+  # The share of them a call holds agents.slice to here, in a hundred:
+  # not the sorter's own quarter, so the test shows a machine's share
+  # reaching the slice.
+  agentsShare = 50;
   # The programs the tests' units run, which they read from this file as
   # their values fixture.
   values = pkgs.writeText "hosts-values.json" (
@@ -28,7 +33,7 @@ let
       pacat = "${pkgs.pulseaudio}/bin/pacat";
       pwDump = "${pkgs.pipewire}/bin/pw-dump";
       jq = "${pkgs.jq}/bin/jq";
-      inherit processors;
+      inherit processors agentsShare;
     }
   );
 in
@@ -41,6 +46,7 @@ import ../../../lib/pytest-vm-test.nix { inherit pkgs; } {
       self.nixosModules.pipewire
     ];
     virtualisation.cores = processors;
+    jitsusama.slices.callBrake."agents.slice" = agentsShare;
     users.users.alice = {
       isNormalUser = true;
       linger = true;

@@ -5,8 +5,9 @@ stand-in host's unit in agents.slice starts a command that spins, and that comma
 in a session of its own, as Nix starts ssh to a builder. The sorter moves the command whole to
 jobs, where the kernel ends it first when memory runs out, while the host stays in its unit and a
 stand-in session beside it, in agents.slice, keeps waking on time. Through a call, which the sorter
-hears in the account's PipeWire, builds, jobs and agents are each held to a quarter of the
-processors, held again when something clears that mid-call, and let go once it ends. On a second
+hears in the account's PipeWire, builds and jobs are each held to a quarter of the processors
+and agents to the half hosts.nix gives them, a share of the machine's own, each held again when
+something clears it mid-call, and let go once it ends. On a second
 machine, whose second core is named its efficient one, agents' work and builds run on that core
 alone, while Joel's own terminal work runs on either. The programs the units run are hosts.nix's,
 given as the `values` fixture.
@@ -143,11 +144,11 @@ def said(machine: BaseMachine) -> str:
     )
 
 
-def held_to(machine: BaseMachine, cpu_max: str) -> None:
-    """Wait until each slice's cpu.max reads cpu_max, saying what the sorter heard if it doesn't."""
+def held_to(machine: BaseMachine, cpu_max: dict[str, str]) -> None:
+    """Wait until each slice's cpu.max reads its own of cpu_max, saying what the sorter heard."""
     try:
-        for folder in (JOBS, BUILDS, AGENTS):
-            machine.wait_until_succeeds(f"grep -qx '{cpu_max}' {folder}/cpu.max", timeout=BRAKING)
+        for folder, wanted in cpu_max.items():
+            machine.wait_until_succeeds(f"grep -qx '{wanted}' {folder}/cpu.max", timeout=BRAKING)
     except Exception:
         print(said(machine))
         raise
@@ -172,7 +173,7 @@ def says_again(machine: BaseMachine, line: str, before: int) -> None:
 def test_a_call_keeps_builds_jobs_and_agents_braked_till_it_ends(
     up: BaseMachine, values: dict[str, Any]
 ) -> None:
-    """Through a call builds, jobs and agents each hold a quarter of the processors, held again."""
+    """Through a call builds and jobs hold a quarter of the processors, agents their own half."""
     sleep = values["sleep"]
     sorter = up.succeed(user("show -P InvocationID jobs-sorter.service")).strip()
     try:
@@ -181,9 +182,19 @@ def test_a_call_keeps_builds_jobs_and_agents_braked_till_it_ends(
         up.succeed(f"systemd-run -M alice@ --user --slice=jobs.slice --unit=a-job {sleep} 1043")
         up.succeed(f"systemd-run -M alice@ --user --slice=agents.slice --unit=agent {sleep} 1046")
         processors = int(up.succeed("nproc"))
-        quota = math.ceil(processors / 4) * PERIOD
-        assert quota < processors * PERIOD, f"a quarter of {processors} processors is all of them"
-        braked, free = f"{quota} {PERIOD}", f"max {PERIOD}"
+        quarter = math.ceil(processors / 4) * PERIOD
+        # The machine gives agents.slice a share of its own (hosts.nix), so the share is seen
+        # to reach the slice: it reads another quota than the sorter's quarter.
+        own = math.ceil(processors * values["agentsShare"] / 100) * PERIOD
+        assert quarter < own < processors * PERIOD, (
+            f"on {processors} processors the agents' share isn't between a quarter and all"
+        )
+        free = dict.fromkeys((JOBS, BUILDS, AGENTS), f"max {PERIOD}")
+        braked = {
+            JOBS: f"{quarter} {PERIOD}",
+            BUILDS: f"{quarter} {PERIOD}",
+            AGENTS: f"{own} {PERIOD}",
+        }
         try:
             up.succeed(user("start pipewire.service pipewire-pulse.service"))
             up.wait_for_unit("wireplumber.service", "alice")

@@ -3273,7 +3273,7 @@ fn number<T: std::str::FromStr>(value: &str, what: &str) -> Result<T, Failure> {
 
 #[cfg(test)]
 mod settings_tests {
-    use super::{braked_for, settings};
+    use super::{brake, braked_for, settings};
     use std::path::Path;
 
     fn given(words: &str) -> Vec<String> {
@@ -3333,25 +3333,25 @@ mod settings_tests {
             "with no --brake each slice isn't held to a quarter"
         );
         assert_eq!(
-            parsed("--brake agents.slice=12% --brake jobs.slice=100")
+            parsed("--brake agents.slice=12% --brake jobs.slice=100 --brake build.slice=1")
                 .map(|got| got.brake)
                 .ok(),
-            Some([100, 25, 12]),
-            "a share given a slice wasn't that slice's alone"
+            Some([100, 1, 12]),
+            "a share given a slice, from 1 to 100, wasn't that slice's alone"
         );
         for wrong in [
             "--brake agents.slice",
             "--brake agents.slice=0",
             "--brake agents.slice=101",
-            "--brake agents.slice=a quarter",
+            "--brake agents.slice=quarter",
             "--brake app.slice=25",
             "--brake =25",
         ] {
             let refused = parsed(wrong);
             assert!(
-                refused
-                    .as_ref()
-                    .is_err_and(|refused| refused.what.contains("agents.slice")),
+                refused.as_ref().is_err_and(|refused| refused
+                    .what
+                    .contains("jobs.slice, build.slice, agents.slice")),
                 "{wrong} was taken, or refused without naming the slices a call brakes"
             );
         }
@@ -3359,28 +3359,37 @@ mod settings_tests {
 
     #[test]
     fn the_test_calls_brake_is_said_as_its_own() {
+        // What is said names the slices from what was set, never from the
+        // calls again, so the line can't name a slice left free.
+        let said =
+            |here, testing, there| braked_for(brake::wanted(here, testing, there), here, there);
         assert_eq!(
-            braked_for(false, true, false),
+            said(false, true, false),
             "Braked builds, jobs and agents, the hourly test call on"
         );
         assert_eq!(
-            braked_for(true, true, false),
+            said(true, true, false),
             "Braked builds, jobs and agents, a call on",
             "a call of Joel's beside the test call was said as the test call"
         );
         assert_eq!(
-            braked_for(false, false, true),
+            said(false, false, true),
             "Braked builds and jobs, a call on another machine",
             "a call on another machine was said to brake the agents, which it doesn't"
         );
         assert_eq!(
-            braked_for(false, true, true),
+            said(false, true, true),
             "Braked builds, jobs and agents, a call on another machine",
             "the agents the test call brakes beside a call elsewhere went unsaid"
         );
         assert_eq!(
-            braked_for(false, false, false),
+            said(false, false, false),
             "Let go of builds, jobs and agents, no call on"
+        );
+        assert_eq!(
+            braked_for([true, false, false], true, false),
+            "Braked jobs, a call on",
+            "a slice not set was said braked"
         );
     }
 
@@ -3966,15 +3975,11 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     let now = std::time::Instant::now();
     let (here, there) = calling(doorway, now);
     let testing = doorway.calls.as_ref().is_some_and(calls::Calls::testing);
-    let wanted = brake::wanted(here || testing, there);
+    let wanted = brake::wanted(here, testing, there);
     let processors = std::thread::available_parallelism().map_or(1, usize::from);
     let quotas = brake::quotas(processors, doorway.shares);
-    let lost = if wanted.contains(&true) {
-        let read = |place| braked_cpu_max(place, account);
-        doorway.brake.check(read, quotas, now)
-    } else {
-        Vec::new()
-    };
+    let read = |place| braked_cpu_max(place, account);
+    let lost = doorway.brake.check(read, wanted, quotas, now);
     let due = doorway.brake.due(wanted, now);
     for place in lost.iter().filter(|place| !due.contains(place)) {
         eprintln!(
@@ -4021,30 +4026,46 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
         }
     }
     if doorway.brake.stands(wanted) {
-        eprintln!("{}.", braked_for(here, testing, there));
+        eprintln!("{}.", braked_for(wanted, here, there));
     }
 }
 
-/// What the journal says of the brake as it comes to stand, a call `here`,
-/// the hourly test call `testing` or a call `there` on, so a test call's
-/// brake is never read as one of Joel's calls: what it holds, the agents
-/// only with a call or the test call here, and why.
-fn braked_for(here: bool, testing: bool, there: bool) -> String {
+/// The slices of brake.rs's `BRAKED` as the journal names them, by their
+/// places there, in the order it says them.
+const NAMED: [(usize, &str); brake::BRAKED.len()] = [(1, "builds"), (0, "jobs"), (2, "agents")];
+
+/// The slices `wanted` names, as a sentence lists them.
+fn listed(wanted: [bool; brake::BRAKED.len()]) -> String {
+    let names: Vec<&str> = NAMED
+        .iter()
+        .filter(|(place, _)| wanted[*place])
+        .map(|(_, name)| *name)
+        .collect();
+    match names.split_last() {
+        Some((last, rest)) if !rest.is_empty() => format!("{} and {last}", rest.join(", ")),
+        Some((last, _)) => (*last).to_owned(),
+        None => String::new(),
+    }
+}
+
+/// What the journal says of the brake as it comes to stand: the slices
+/// it holds, read from `wanted`, what was set, so the line names no
+/// slice left free, and why, a call `here`, one `there` on another
+/// machine, or neither, which is the hourly test call, so its brake is
+/// never read as one of Joel's calls.
+fn braked_for(wanted: [bool; brake::BRAKED.len()], here: bool, there: bool) -> String {
+    if !wanted.contains(&true) {
+        let all = listed([true; brake::BRAKED.len()]);
+        return format!("Let go of {all}, no call on");
+    }
     let why = if here {
         "a call on"
     } else if there {
         "a call on another machine"
-    } else if testing {
+    } else {
         "the hourly test call on"
-    } else {
-        return "Let go of builds, jobs and agents, no call on".to_owned();
     };
-    let held = if here || testing {
-        "builds, jobs and agents"
-    } else {
-        "builds and jobs"
-    };
-    format!("Braked {held}, {why}")
+    format!("Braked {}, {why}", listed(wanted))
 }
 
 /// Whether a call is on `now`, here and on another of the person's
