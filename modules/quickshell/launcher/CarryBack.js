@@ -22,6 +22,9 @@ const MACHINE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/u;
 // asked again after it.
 const PATIENCE_MS = 900000;
 
+// The act a carrying row is held by, either way: the launcher's words say what it did.
+const ACT = "carry";
+
 // The key a carried row reads as carrying back under, and has its refusal
 // said on: the one ReadyRows.qml made it with from its record's key
 // (KeysServed.js's keyMade), by the agents daemon's socket, `daemon`, as
@@ -37,7 +40,8 @@ function keyed(row, key, daemon) {
 // said on it in the node's own words. A session's own row, which the shell keys itself, says
 // its key as `shown`, and carries its quest home by the same ask (Agents.qml's carryHome). Once
 // carried, `shell.says`, where it has one, is given the row's name and where it went, for
-// the foot. Only his own Return carries (`shell.own`): a walk from outside, which any program
+// the foot, and `shell.settled` is called, so its row is let go then. Only his own Return
+// carries (`shell.own`): a walk from outside, which any program
 // of his can ask, an agent's among them, sends nothing and is told so (`shell.outside`),
 // since the node takes whatever the shell asks for his own. Only the ask asked rebuilds is
 // sent;
@@ -67,13 +71,15 @@ function carry(served, said, shell) {
         return;
     }
     // A refusal is said by the row's name where its row is held no longer, as one answered
-    // after its minutes, rather than dropped (Provider.qml's refused).
-    const named = { name: row.name ?? "", act: "carry back" };
+    // after its minutes, rather than dropped (Provider.qml's refused). The act is `carry`,
+    // which the vocabulary's `did` words "carried", so one refused reads "not carried":
+    // as "carry back", a word `did` never held, it read "not done".
+    const named = { name: row.name ?? "", act: ACT };
     let answered = false;
     shell.becomes(shown, {
         side: said.carrying ?? "",
         sideItems: [{ said: said.carrying ?? "", keep: 4 }]
-    }, row.name ?? "", "carry back", { done: () => answered, within: PATIENCE_MS });
+    }, row.name ?? "", ACT, { done: () => answered, within: PATIENCE_MS });
     if (ask === null) {
         shell.refused(shown, said.unasked ?? "", named);
         return;
@@ -81,9 +87,16 @@ function carry(served, said, shell) {
     // Carry Home goes to this machine alone, as the node itself names it (`home`, the
     // machines of the sessions it says are here): a row naming any other sends nothing, so
     // no row, whatever another machine said to make it, carries a quest anywhere but home.
-    if (Array.isArray(served.home) && !served.home.includes(ask.to)) {
-        shell.refused(shown, said.elsewhere ?? "", named);
-        return;
+    // A caller that says `home` is held to it whatever it gave, so one that isn't a list of
+    // names carries nowhere rather than anywhere; with none named yet, as before the node
+    // has said a session here, the row says that rather than blaming what it named.
+    if (served.home !== undefined) {
+        const homes = Array.isArray(served.home) ? served.home : [];
+        if (!homes.includes(ask.to)) {
+            shell.refused(shown, (homes.length === 0 ? said.unnamed : undefined)
+                ?? said.elsewhere ?? "", named);
+            return;
+        }
     }
     if (served.asking) {
         served.asking[once] = now;
@@ -93,22 +106,34 @@ function carry(served, said, shell) {
     if (served.shown !== undefined) {
         shell.says?.([[row.name ?? "", said.carrying ?? ""]]);
     }
+    let sent = false;
     shell.find(ask, answer => {
+        // No answer once it was sent is the link to this machine's node gone, not the node's
+        // no: the carry may still run there, so it stays asked for its minutes, and the row
+        // says the link went rather than that its machine didn't answer.
+        const dropped = sent && (answer === null || answer === undefined);
         // Only its own record: one answered after its minutes leaves a later ask's standing.
-        if (served.asking?.[once] === now) {
+        if (!dropped && served.asking?.[once] === now) {
             delete served.asking[once];
         }
-        const end = ended(answer, said);
+        const end = dropped ? { done: false, why: said.dropped ?? said.unanswered ?? "" }
+            : ended(answer, said);
         if (end.done) {
             answered = true;
             const where = landed(answer, said);
             if (where !== "") {
                 shell.says?.([[row.name ?? "", where]]);
             }
-        } else {
-            shell.refused(shown, end.why, named);
+            // Its row is let go now, rather than when its source next makes rows.
+            shell.settled?.();
+            return;
         }
+        // Answered after its own minutes, its hold has lapsed and been said, and whatever
+        // holds its row now is another act's: the refusal is said by name, taking none back.
+        const lapsed = (shell.now ? shell.now() : Date.now()) - now >= PATIENCE_MS;
+        shell.refused(lapsed ? "" : shown, end.why, named);
     });
+    sent = true;
 }
 
 // Where a carry that ended carried went, in `said`'s words, naming the machine the node says

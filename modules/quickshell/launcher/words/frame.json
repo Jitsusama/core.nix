@@ -506,6 +506,7 @@
       "did": {
         "addMinute": "given a minute",
         "again": "started again",
+        "carry": "carried",
         "connect": "connected",
         "copy": "copied",
         "disconnect": "disconnected",

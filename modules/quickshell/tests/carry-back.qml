@@ -120,13 +120,15 @@ QtObject {
 
         const home = recording();
         const went = [];
+        const letGo = [];
         home.says = tells => went.push(tells);
+        home.settled = () => letGo.push(home.until.done());
         // The session's address is served beside the ask, to name its
         // row, and is never sent.
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P",
             ask: Object.assign({ address: "P" }, ask) }, words, home);
         Expect.same("its row reads as carrying home under the key the shell made it with",
-            home.told, [["becomes", "agent:P", side, "Harbour", "carry back"], ["find", ask]]);
+            home.told, [["becomes", "agent:P", side, "Harbour", "carry"], ["find", ask]]);
         // Its own row reads as carrying a step out from the act pressed,
         // so the foot says it went where he stands.
         Expect.same("the foot says it went, and nothing of where while the node hasn't answered",
@@ -135,6 +137,9 @@ QtObject {
             sessions: [{ address: "P", held: "h-1", attach: [] }] } });
         Expect.same("and once carried, where it went is said, as the node names it",
             [home.until.done(), went.slice(1)], [true, [[["Harbour", "carried home to skiff"]]]]);
+        // Its row read as carrying until Agents next made its rows, up to
+        // its fifteen minutes, though the node had said it was home.
+        Expect.same("and its row is let go then, once it reads as done", letGo, [true]);
 
         // Only his own Return carries: a walk from outside, which any
         // program of his can ask, sends the node nothing and is told why,
@@ -169,10 +174,12 @@ QtObject {
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P",
             ask: CarryBack.servedWith([], "verb:agent:carry") }, words, unserved);
         Expect.same("a row served no carry asks the node nothing, and says so on its row",
-            unserved.told, [["becomes", "agent:P", side, "Harbour", "carry back"],
+            unserved.told, [["becomes", "agent:P", side, "Harbour", "carry"],
                 ["refused", "agent:P", "its row named no carry to send"]]);
+        // The act is one the vocabulary's `did` words ("carried"): as
+        // "carry back", which it never held, one refused read "not done".
         Expect.same("named by its row and act, so a refusal is said where its row is held no more",
-            unserved.named, { name: "Harbour", act: "carry back" });
+            unserved.named, { name: "Harbour", act: "carry" });
 
         // What he presses is what goes: its row says the quest and the
         // machine the rebuilt ask names, and nothing for what's never sent.
@@ -191,20 +198,31 @@ QtObject {
             Object.assign({ elsewhere: "its row named another machine than this one" }, words),
             away);
         Expect.same("a Carry Home to any machine but this one is never sent, nor held as asked",
-            [away.told, Object.keys(unsent)], [[["becomes", "agent:P", side, "Harbour", "carry back"],
+            [away.told, Object.keys(unsent)], [[["becomes", "agent:P", side, "Harbour", "carry"],
                 ["refused", "agent:P", "its row named another machine than this one"]], []]);
         const here = recording();
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask,
             home: ["tern", "skiff"] }, words, here);
         Expect.same("and one to this machine is", here.told.slice(1), [["find", ask]]);
         // With no session here the node gives this machine no name, and
-        // nothing is carried.
+        // nothing is carried: its row says that, not that it named another.
+        const homeWords = Object.assign({ elsewhere: "its row named another machine than this one",
+            unnamed: "the node hasn't named this machine yet" }, words);
         const nameless = recording();
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, home: [] },
-            Object.assign({ elsewhere: "its row named another machine than this one" }, words),
-            nameless);
+            homeWords, nameless);
         Expect.same("and with this machine unnamed none is sent", nameless.told.slice(1),
-            [["refused", "agent:P", "its row named another machine than this one"]]);
+            [["refused", "agent:P", "the node hasn't named this machine yet"]]);
+        // A caller that says home is held to it, whatever it gave: one
+        // that isn't a list of names carries nowhere, not anywhere.
+        const shapeless = ["skiff", null, { skiff: true }].map(home => {
+            const shell = recording();
+            CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, home },
+                homeWords, shell);
+            return shell.told.slice(1);
+        });
+        Expect.same("a home that is no list of names sends none either", shapeless,
+            [1, 2, 3].map(() => nameless.told.slice(1)));
 
         // Asked once: a Return held, or pressed again while the node
         // carries, asks no second carry until the first is answered.
@@ -212,7 +230,8 @@ QtObject {
         const first = recording();
         const again = recording();
         const minutes = 60000;
-        first.now = () => minutes;
+        let firstAt = minutes;
+        first.now = () => firstAt;
         again.now = () => 15 * minutes;
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words, first);
         // Another row of its quest offers the same carry and reads as it
@@ -237,22 +256,54 @@ QtObject {
             unanswered.told.slice(1), [["find", ask]]);
         // The first, answered after its minutes, leaves the later ask's
         // record standing.
+        firstAt = 16 * minutes;
         first.answer({ id: 3, refused: true, error: { message: "skiff is out of reach" } });
         const meanwhile = recording();
         meanwhile.now = () => 16 * minutes + 1;
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words,
             meanwhile);
         Expect.same("an answer come after its minutes lets go of no later ask", meanwhile.told, []);
-        Expect.same("and its refusal names its row, to be said though its row is held no more",
+        // Its own hold lapsed with its minutes, so whatever holds its row
+        // now is another act's, the later ask's here: its refusal is said
+        // by its name under no key, and takes back no hold.
+        Expect.same("and its refusal is said by its row's name, taking back no hold on its row",
             [first.told[first.told.length - 1], first.named],
-            [["refused", "agent:P", "skiff is out of reach"],
-                { name: "Harbour", act: "carry back" }]);
+            [["refused", "", "skiff is out of reach"], { name: "Harbour", act: "carry" }]);
         unanswered.answer({ id: 3, refused: true, error: { message: "skiff is out of reach" } });
         const later = recording();
         later.now = () => 16 * minutes + 1;
         CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking }, words, later);
         Expect.same("and once answered, refused or carried, it can be asked again",
             later.told.slice(1), [["find", ask]]);
+
+        // The link to this machine's node gone once it was asked is not
+        // the node's no: the carry may still run there, so it stays asked
+        // for its minutes, and its row says the link went.
+        const linkWords = Object.assign({ unanswered: "its machine didn't answer",
+            dropped: "the link to this machine's node went" }, words);
+        const held = {};
+        const dropped = recording();
+        dropped.now = () => minutes;
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking: held },
+            linkWords, dropped);
+        dropped.answer(null);
+        const pressed = recording();
+        pressed.now = () => 2 * minutes;
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking: held },
+            linkWords, pressed);
+        Expect.same("a link gone mid-carry is said as that, and its carry is not asked again",
+            [dropped.told[dropped.told.length - 1], pressed.told],
+            [["refused", "agent:P", "the link to this machine's node went"], []]);
+        // A node not there to ask answers nothing at once, before anything
+        // was sent, so nothing is held as asked.
+        const absent = recording();
+        const unheld = {};
+        absent.find = (asked, answered) => answered(null);
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask, asking: unheld },
+            linkWords, absent);
+        Expect.same("a node not there to ask is said as unanswered, and nothing is held as asked",
+            [absent.told[absent.told.length - 1], Object.keys(unheld)],
+            [["refused", "agent:P", "its machine didn't answer"], []]);
     }
 
     function carrying() {
@@ -267,7 +318,7 @@ QtObject {
             ask
         }, words, done);
         Expect.same("Carry Back has its row, keyed by its thing, read as carrying back, then asks",
-            done.told, [["becomes", "carry:7", side, "Harbour", "carry back"], ["find", ask]]);
+            done.told, [["becomes", "carry:7", side, "Harbour", "carry"], ["find", ask]]);
         Expect.same("which stays carrying back while the node hasn't answered",
             done.until.done(), false);
         done.answer({ id: 3, carried: { step: "carried", state: "done" } });
@@ -280,7 +331,7 @@ QtObject {
         refused.answer({ id: 3, refused: true, error: { message: "skiff is out of reach" } });
         Expect.same("a refusal is said on the row it read as carrying back, row: kept",
             refused.told.slice(0, 1).concat(refused.told.slice(2)),
-            [["becomes", "row:place:Harbour", side, "Harbour", "carry back"],
+            [["becomes", "row:place:Harbour", side, "Harbour", "carry"],
                 ["refused", "row:place:Harbour", "skiff is out of reach"]]);
         Expect.same("and never ends carrying back as done", refused.until.done(), false);
 
@@ -302,7 +353,7 @@ QtObject {
         }, { carrying: "carrying back", unasked: "it named no carry to send" }, unasked);
         Expect.same("one that is no carry is never sent, and is refused on its row",
             unasked.told,
-            [["becomes", "carry:7", side, "Harbour", "carry back"],
+            [["becomes", "carry:7", side, "Harbour", "carry"],
                 ["refused", "carry:7", "it named no carry to send"]]);
         Expect.same("nor ever ends carrying back as done", unasked.until.done(), false);
 
@@ -315,6 +366,6 @@ QtObject {
         }, words, served);
         Expect.same("a carried row is keyed by the daemon that served it, as ReadyRows keyed it",
             served.told.slice(0, 1),
-            [["becomes", "program:firefox", side, "Firefox", "carry back"]]);
+            [["becomes", "program:firefox", side, "Firefox", "carry"]]);
     }
 }
