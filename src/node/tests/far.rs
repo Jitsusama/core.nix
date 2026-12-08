@@ -147,6 +147,28 @@ async fn a_start_answered_as_a_hold_this_node_asked_for_none_of_is_refused_whoev
     );
 }
 
+// The same council: the machine that runs a worker's gate or lend
+// answers its start held as `gate-` or `lend-` and the first twelve
+// digits of the commit or id asked, a hyphen in it, so it is no id a
+// holder could have. A start answered so is started, and kept under
+// that hold, as it was before any hold was judged.
+#[tokio::test]
+async fn a_gate_and_a_lend_answered_as_their_runs_are_held_are_started_and_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let holds = ["gate-0123456789ab", "lend-0123456789ab"];
+    let skiff = skiff_asking_tern(dir.path(), &store, &holds).await;
+    for (act, held) in [("answer", holds[0]), ("lend", holds[1])] {
+        let command = ["nix-offload", act, QUEST, COMMIT];
+        let started = started_on_tern(&skiff, &command, false).await;
+        assert_eq!(started, began_on_tern(dir.path(), held), "as tern said");
+        assert!(
+            skiff.starts.landed_on(held).is_some(),
+            "and its book keeps it on tern under {held}"
+        );
+    }
+}
+
 /// The lines skiff's log holds of the start held as `held`.
 fn said_of(held: &str) -> Vec<String> {
     let held = format!("held as {held}");
