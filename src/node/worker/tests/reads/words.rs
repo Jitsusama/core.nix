@@ -1,0 +1,132 @@
+//! The tests of the words a room's node holds, read through the worker
+//! socket: what waits on the mesh, each of its cells' forage and the
+//! latest messages, as `mycelium unanswered`, `forage` and `messages`
+//! ask them of a node's own socket. A module of `../reads.rs` that
+//! shares its helpers. A hold the node started looser than strict reads
+//! them as it reads the realm's sessions; a strict one, which reads
+//! strangers' text, reads no other seat's words and is told why.
+
+use serde_json::json;
+
+use super::{answered, client_of, refused, room};
+use crate::group::Pattern;
+use crate::node::Shared;
+use crate::store::memory::Memory;
+use crate::wire::Request;
+
+/// Puts a question to the lane beside this one through `room`'s node,
+/// as a peer on another machine would; the question's id.
+fn asked(room: &Shared<Memory>) -> String {
+    let now = jiff::Timestamp::now();
+    let id = format!("{}-KESTRL-1-00000001", now.as_millisecond());
+    let body = json!({
+        "v": 1, "id": id, "at": now.to_string(), "from": "KESTRL",
+        "to": ["@OTHER1"], "intent": "question", "text": "which build is yours?",
+        "pid": 1,
+    });
+    room.store.send_here(&id, body);
+    room.read_message(&id);
+    id
+}
+
+// A seat on a room asked `mycelium unanswered`, `forage` and `messages`
+// on 8 December 2026 and each was told no node answers at a socket no
+// room's session has, though the same seat reads every session, machine
+// and quest of its room through the worker socket. What a room's node
+// holds of the mesh is read there as the node's own socket answers it,
+// by a hold that reads the realm, and nothing is asked of another
+// machine for it.
+#[tokio::test]
+async fn a_fenced_hold_on_a_room_reads_the_words_its_node_holds() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    let id = asked(&room);
+    let everything = Request::Messages {
+        groups: Pattern::everything(),
+        limit: 20,
+    };
+    let latest = answered(&room, everything);
+    assert_eq!(
+        latest["Ok"]["Messages"][0]["id"], id,
+        "the node holds the question: {latest}"
+    );
+    let (reader, lists) = (client_of(&room), client_of(&room));
+    tokio::task::spawn_blocking(move || {
+        let mut reader = reader;
+        assert_eq!(
+            reader.ask(&json!({"Messages": {"groups": ">", "limit": 20}})),
+            latest,
+            "the latest messages, whole, as the node's own socket answers"
+        );
+        assert_eq!(
+            reader.ask(&json!({"Messages": {"groups": "quest.*", "limit": 20}})),
+            json!({"Ok": {"Messages": []}}),
+            "and only those of the groups asked for, on the one connection"
+        );
+        // What waits and the forages, as `mycelium unanswered` and
+        // `mycelium forage` list them of a node's socket.
+        let mut lists = lists;
+        let hello = lists.ask(&json!({"id": 1, "ask": "hello"}));
+        assert!(
+            hello["kinds"]["unanswered"].is_object() && hello["kinds"]["forage"].is_object(),
+            "its hello names both kinds: {hello}"
+        );
+        let waits = lists.ask(&json!({"id": 2, "ask": "list", "kind": "unanswered"}));
+        assert_eq!(
+            (&waits["records"][0]["key"], &waits["records"][0]["from"]),
+            (&json!(format!("unanswered:{id}")), &json!("KESTRL")),
+            "the question waits on the peer it was put to: {waits}"
+        );
+        let forages = lists.ask(&json!({"id": 3, "ask": "list", "kind": "forage"}));
+        assert_eq!(
+            forages["records"],
+            json!([]),
+            "its machine's forages, none where no cell's quest is in the store: {forages}"
+        );
+        let another = lists.ask(&json!({"id": 4, "ask": "list", "kind": "message"}));
+        assert_eq!(
+            another["error"]["code"], "unknown-kind",
+            "and still no kind beyond those: {another}"
+        );
+    })
+    .await
+    .expect("the reader's run");
+}
+
+// What a strict session reads, a stranger's text may ask it to say, so
+// it reads no word another seat was sent; nor does a hold whose fence
+// the node never said. Each is told that, in the line that refuses it,
+// so the refusal says what it is for.
+#[tokio::test]
+async fn a_strict_hold_reads_no_words_of_another_seats_and_is_told_why() {
+    for (said, why) in [
+        (Some("\"strict\""), "runs in the strict fence"),
+        (None, "said no fence"),
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = room(dir.path(), said);
+        asked(&room);
+        let refusal = refused(&room, json!({"Messages": {"groups": ">", "limit": 20}})).await;
+        assert!(
+            refusal.contains(why) && refusal.contains("reads its own machine's cells alone"),
+            "the messages are refused it, as the realm is: {refusal}"
+        );
+        let lists = refused(&room, json!({"id": 1, "ask": "hello"})).await;
+        assert!(
+            lists.contains(why),
+            "and so is what waits and each forage: {lists}"
+        );
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let strict = room(dir.path(), Some("\"strict\""));
+    for ask in [
+        json!({"Messages": {"groups": ">", "limit": 20}}),
+        json!({"id": 1, "ask": "hello"}),
+    ] {
+        let refusal = refused(&strict, ask).await;
+        assert!(
+            refusal.contains("a stranger's text may ask it to say"),
+            "a strict hold is told what the refusal is for: {refusal}"
+        );
+    }
+}

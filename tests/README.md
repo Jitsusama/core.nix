@@ -174,8 +174,8 @@ reader.
   join there ends, once the node says the session has, or on Ctrl+C
 - `room/`: the `mycelium` command run as a room's process, with no
   node's socket of its own and told a worker socket and its realm,
-  that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_health.rs`
-  and `roomed_networks.rs` share
+  that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_health.rs`,
+  `roomed_networks.rs` and `roomed_words.rs` share
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
@@ -192,6 +192,11 @@ reader.
   no node socket, as on a room, read through the worker socket its
   node named to it as its cells are: the realm's where its hold may
   read the realm, and this machine's alone, said so, where it may not
+- `roomed_words.rs`: `mycelium messages`, `unanswered` and `forage`
+  asked by a session with no node socket, as on a room, of the worker
+  socket its node named to it, each as a node's own socket is asked
+  it; and a hold refused them told why in its node's words, a list
+  refused at its hello among them
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a

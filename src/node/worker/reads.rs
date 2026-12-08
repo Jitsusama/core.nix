@@ -1,8 +1,10 @@
 //! The realm as a room's session reads it, where it can't open the node's
 //! own socket: every session, machine and builder, where work would go,
-//! how a room's take went, and the records a read of the cells lists,
-//! each as the node's own socket answers it (Joel, 4 December: every
-//! cloud machine does everything). They start, end and steer nothing.
+//! how a room's take went, the records a read of the cells lists, and
+//! the words its node holds of the mesh ([`WORDS`], and the latest
+//! messages), each as the node's own socket answers it (Joel, 4
+//! December: every cloud machine does everything). They start, end and
+//! steer nothing, and ask no other machine for a word.
 //!
 //! Who reads is never what the ask says. The kernel names the asking
 //! process, the node's record of its holds names the one it runs in, and
@@ -34,10 +36,11 @@ use super::super::{BUILDER, Counts, Shared, Vouched, as_line, formed, team, wove
 use super::own;
 use crate::daemon;
 use crate::declared::Kind;
+use crate::group::Pattern;
 use crate::placement::Work;
-use crate::receptor;
 use crate::store::Store;
 use crate::wire::{Answer, By, Reply, Request};
+use crate::{forage, receptor, unanswered};
 
 mod places;
 
@@ -52,6 +55,23 @@ const LISTED: [&str; 7] = [
     formed::KIND,
     woven::KIND,
 ];
+
+/// The kinds that hold words of the mesh, listed beside those, as
+/// `mycelium unanswered` and `mycelium forage` ask them of a node's own
+/// socket: who waits on whom and how each question opens, and what each
+/// of this machine's cells works on, read from this machine's store. A
+/// seat on a room has no other socket to ask (8 December 2026), and its
+/// hold reads every session and quest of the room already.
+const WORDS: [&str; 2] = [unanswered::KIND, forage::KIND];
+
+/// Whether a read through this socket lists `kind`.
+fn listed(kind: &str) -> bool {
+    LISTED.contains(&kind) || WORDS.contains(&kind)
+}
+
+/// What refusing a strict hold is for, said in the line that refuses
+/// it: it reads strangers' text, which may tell it to say what it read.
+const STRICT_FOR: &str = "what a strict session reads, a stranger's text may ask it to say";
 
 /// A read as the node's own socket takes it, a line each, so a client of
 /// that socket reads through this one unchanged.
@@ -74,6 +94,17 @@ pub(super) enum Wire {
         /// The machine asked of, this one or one a link reaches.
         machine: String,
     },
+    /// The latest messages this node holds to the groups `groups`
+    /// hears, oldest first, as `mycelium messages` asks them: every
+    /// seat's, whole, where the watch of this socket sends a session
+    /// its own groups' alone, since that watch serves a strict hold
+    /// too and this is asked by one that reads the realm.
+    Messages {
+        /// Which groups.
+        groups: Pattern,
+        /// At most this many.
+        limit: usize,
+    },
 }
 
 impl Wire {
@@ -88,6 +119,7 @@ impl Wire {
             Self::Machines => Some("the realm's machines"),
             Self::Builders => Some("the realm's builders"),
             Self::Place(_) => Some("where work would go"),
+            Self::Messages { .. } => Some("the latest messages its node holds"),
             Self::Stood { .. } => None,
         }
     }
@@ -165,7 +197,11 @@ fn judged<S: Store>(shared: &Shared<S>, (pid, started): Asker) -> Result<(String
     };
     let kind = match said {
         Some(kind) if kind < Kind::Strict => kind,
-        Some(_) => return Err(format!("{held} runs in the strict fence, {alone}")),
+        Some(_) => {
+            return Err(format!(
+                "{held} runs in the strict fence, {alone}: {STRICT_FOR}"
+            ));
+        }
         None => {
             return Err(format!(
                 "this node said no fence it started {held} in, as of one held before it said \
@@ -565,6 +601,10 @@ pub(super) async fn keep<S: Store>(
             Wire::Machines => {
                 in_turn(&node, Request::Machines, &mut lines, &writing, &mut next).await
             }
+            Wire::Messages { groups, limit } => {
+                let latest = Request::Messages { groups, limit };
+                in_turn(&node, latest, &mut lines, &writing, &mut next).await
+            }
             Wire::Builders => Some(as_line(&node.answer(Request::Builders))),
             Wire::Place(work) => Some(as_line(&node.place_asked(&work, Counts::Never).await)),
             Wire::Stood { machine } => {
@@ -608,9 +648,9 @@ pub(super) async fn keep<S: Store>(
 }
 
 /// The node as a read of the cells lists it, for the hold named, in the
-/// fence it was judged in: the kinds in [`LISTED`], each as the node
-/// holds it for as long as the hold is [`still`] said to run so, and
-/// nothing steered. It shares no build with the node's other watches,
+/// fence it was judged in: the kinds in [`LISTED`] and [`WORDS`], each
+/// as the node holds it for as long as the hold is [`still`] said to
+/// run so, and nothing steered. It shares no build with the node's other watches,
 /// which would send a watch records without asking whether its hold
 /// still reads.
 struct Listed<S>(Shared<S>, String, Kind);
@@ -618,14 +658,24 @@ struct Listed<S>(Shared<S>, String, Kind);
 impl<S> Listed<S> {
     /// Whether `kind` is one its hold reads, now.
     fn reads(&self, kind: &str) -> bool {
-        LISTED.contains(&kind) && still(&self.0, &self.1, self.2)
+        if !listed(kind) || !still(&self.0, &self.1, self.2) {
+            return false;
+        }
+        if WORDS.contains(&kind) {
+            // Which hold reads which words, never the words.
+            let held = &self.1;
+            told(format!(
+                "the worker's session in {held} reads its node's {kind} records"
+            ));
+        }
+        true
     }
 }
 
 impl<S: Store> daemon::Holds for Listed<S> {
     fn kinds(&self) -> BTreeMap<String, Vec<&'static str>> {
         let mut kinds = self.0.kinds();
-        kinds.retain(|kind, _| LISTED.contains(&kind.as_str()));
+        kinds.retain(|kind, _| listed(kind));
         kinds
     }
 
@@ -660,11 +710,11 @@ impl<S: Store> daemon::Holds for Listed<S> {
     }
 
     fn readies(&self, kind: &str) -> bool {
-        LISTED.contains(&kind) && self.0.readies(kind)
+        listed(kind) && self.0.readies(kind)
     }
 
     fn ready(&self, kind: &str) {
-        if LISTED.contains(&kind) {
+        if listed(kind) {
             self.0.ready(kind);
         }
     }

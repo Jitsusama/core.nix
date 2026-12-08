@@ -84,6 +84,14 @@ pub(crate) fn asked(
             return Err(io::Error::other("the node hung up before it answered"));
         }
         let answer: Value = serde_json::from_str(&line).map_err(io::Error::other)?;
+        // A hello refused is all a worker socket says to a hold that may
+        // not read through it, before it hangs up: its reason is the
+        // answer, where waiting on would say only that the node left.
+        if let (Some(0), Some(why)) = (answer["id"].as_u64(), answer["error"]["message"].as_str()) {
+            return Err(io::Error::other(format!(
+                "the node refuses this read: {why}"
+            )));
+        }
         if let Some(id) = answer["id"].as_u64().filter(|id| wanted.contains(id)) {
             answers.insert(id, answer);
         }
