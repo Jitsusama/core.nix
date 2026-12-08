@@ -52,8 +52,11 @@
   a link tells the lender said in eleven lines of the link's main file and no other, each read
   whole, the first setting it from a name a make booked that the way's pin held ahead, the
   holder one of them keeps it in for carries back made in one run, named in the lines of
-  that file's code this check reads and in no other file of the link's, and its word read in
-  two, that file calling the lender's answer in one line, with that word, and the file that
+  that file's code this check reads and in no code of another file of the link's, each read
+  by the line, its word said in nine lines and read in two, the two runs that weigh it and
+  the five of the holder's they lean on each read whole, no file of the link's mounting
+  another by a path or an include, that file calling the lender's answer in one line,
+  with that word, and the file that
   hands a machine its look calling the look in one, what carries the word between them read above
   each file's tests, two of the three functions it passes through as runs and the third down
   to the arm that refuses, each line that names the two read whole, the one that lends for a
