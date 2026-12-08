@@ -17078,6 +17078,63 @@ mod tests {
         );
     }
 
+    // The folders refused a session's end for leases another machine
+    // told of it, and that reached the link as an error, which ended
+    // it (8 December 2026): the far end's word that a session ended
+    // is no fault of the link's, whoever holds leases by its id.
+    #[tokio::test]
+    async fn the_end_of_a_session_another_machine_told_leases_of_ends_no_link() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff =
+            store::folders::Folders::open(&dir.path().join("mesh"), &dir.path().join("claims"))
+                .expect("the folders open");
+        lives_here(&dir.path().join("mesh/presence"), "s-first", "FIRST1");
+        let mut ends = linked_to_each(&skiff, &["kestrel"], "s-first").await;
+        let (end, _lines, far) = ends.first_mut().expect("one link");
+        sends_its_own(&skiff, far, "s-moved", "MOVED1").await;
+        let change = json!({"kind": "change", "subject": "core.nix:flake.nix",
+                            "since": "s", "until": "u"});
+        skiff
+            .put_leases("s-moved", "tern", std::slice::from_ref(&change))
+            .expect("no holding stood, so tern's word of its leases is kept");
+        let ended = Frame::Ended {
+            session: "s-moved".to_owned(),
+        };
+        let next = Frame::Presence {
+            session: "s-next".to_owned(),
+            body: json!({"session": "s-next", "addresses": ["NEXT01"]}),
+            leases: None,
+            held: None,
+            started_by: None,
+        };
+        says(far, &[ended, next]).await;
+        let kept = || skiff.presences().iter().any(|one| one.session == "s-next");
+        let settled = within_patience(async {
+            while !kept() && !end.is_finished() {
+                tokio::task::yield_now().await;
+            }
+        })
+        .await;
+        assert!(settled.is_some(), "the link neither went on nor ended");
+        assert!(
+            !end.is_finished(),
+            "the link ended on its far end's word that a session ended"
+        );
+        assert!(kept(), "what the far end says next is kept");
+        let held = skiff.presences();
+        assert!(
+            !held.iter().any(|one| one.session == "s-moved"),
+            "the session that ended is let go"
+        );
+        assert!(
+            skiff
+                .holdings()
+                .iter()
+                .any(|one| one["session"] == json!("s-moved") && one["machine"] == json!("tern")),
+            "and the leases tern told of it stand"
+        );
+    }
+
     /// Links `skiff` to each of `machines`, each far end having heard
     /// of the session `first`.
     async fn linked_to_each(
