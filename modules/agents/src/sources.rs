@@ -28,6 +28,8 @@ use crate::floor::{Floor, Lift, Whose};
 use crate::inboxes::{self, Inboxes};
 use crate::inputs::Inputs;
 use crate::kept_places::KeptPlaces;
+use crate::seen;
+use crate::session::Session;
 use crate::starts_stopped::Stood;
 use crate::talks::Talk;
 use crate::wants;
@@ -355,7 +357,10 @@ impl Inputs {
     pub fn hear(&mut self, heard: Heard, paths: &Paths) -> bool {
         let watched = |held: &mut Held, answer: &Value| !held.took(answer).is_empty();
         match heard {
-            Heard::Sessions(answer) => return self.sessions.took_moving(&answer),
+            Heard::Sessions(answer) => {
+                let moved = self.sessions.took_moving(&answer);
+                return self.saw_landings(&answer, paths) || moved;
+            }
             Heard::Jobs(answer) => return watched(&mut self.jobs, &answer),
             Heard::Landings(answer) => return watched(&mut self.landings, &answer),
             Heard::Quests(answer) => return watched(&mut self.quests, &answer),
@@ -430,6 +435,41 @@ impl Inputs {
             Heard::Asked => return false,
         }
         true
+    }
+
+    /// Keeps the landings said in the presences `answer` brought, and
+    /// writes them where any is new or taken back, saying whether what's
+    /// kept moved (seen.rs). Only a session the answer names with a
+    /// presence saying landings is weighed, since the node says each
+    /// session again whenever its presence is written.
+    fn saw_landings(&mut self, answer: &Value, paths: &Paths) -> bool {
+        let now = i64::try_from(clock::now_ms()).unwrap_or(0);
+        let mut moved = false;
+        for said in ["records", "changed"]
+            .iter()
+            .filter_map(|field| answer[field].as_array())
+            .flatten()
+        {
+            let says_some = said
+                .pointer("/presence/landings")
+                .and_then(Value::as_array)
+                .is_some_and(|landings| !landings.is_empty());
+            let Some(record) = said["key"]
+                .as_str()
+                .filter(|_| says_some)
+                .and_then(|key| self.sessions.get(key))
+            else {
+                continue;
+            };
+            moved |= self.seen.take(Session(record), now);
+        }
+        if moved {
+            let path = paths.landed.with_file_name(seen::FILE);
+            if let Err(why) = self.seen.write(&path) {
+                eprintln!("agents: can't keep {}: {why}", path.display());
+            }
+        }
+        moved
     }
 
     /// Writes what Joel said, saying when it can't, as the next start
@@ -1063,6 +1103,67 @@ mod tests {
             "the boot offered put off, and the one forgotten"
         );
         assert_eq!(Kept::read(&paths.kept), kept, "written for the next start");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    // A presence keeps a session's newest five landings, and the node
+    // serves the landing records of this machine's sessions alone, so one
+    // by a session elsewhere left Landed and To Try five landings on.
+    #[test]
+    fn a_landing_said_in_a_presence_outlives_the_five_it_keeps() {
+        let folder = std::env::temp_dir().join(format!("agents-seen-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let now = i64::try_from(clock::now_ms()).expect("a time");
+        let landing = |number: i64| {
+            json!({"ref": format!("o#{number}"), "what": format!("Change {number}"),
+                "person": "Open Agents and try the new bar.", "at": now - 600_000 + number})
+        };
+        let said = |landings: Vec<Value>| {
+            Heard::Sessions(json!({"changed": [{"key": "session:p", "presence": {
+                "addresses": ["P"], "session": "s-p", "landings": landings}}]}))
+        };
+        let mut inputs = Inputs::default();
+        inputs.hear(
+            Heard::Sessions(
+                json!({"records": [{"key": "session:p", "standing": "running",
+                "here": false, "presence": {"addresses": ["P"], "session": "s-p",
+                "landings": [landing(1)]}}]}),
+            ),
+            &paths,
+        );
+        inputs.hear(said(vec![landing(3), landing(2)]), &paths);
+        inputs.hear(said((4..=8).rev().map(landing).collect()), &paths);
+        // The node serves one of them too, as it does a landing of this
+        // machine's sessions, which is still the one landing.
+        let mut served = landing(8);
+        served["key"] = json!("landing:s-p:o#8");
+        served["session"] = json!("s-p");
+        inputs.hear(Heard::Landings(json!({"records": [served]})), &paths);
+        let (records, _) = inputs.landed();
+        let of = |kind: &str| -> Vec<bool> {
+            let first = format!("s-p o#1 {}", now - 600_000 + 1);
+            records
+                .iter()
+                .filter(|one| one["kind"] == kind)
+                .map(|one| one["key"].as_str().is_some_and(|key| key.ends_with(&first)))
+                .collect()
+        };
+        assert_eq!(
+            (
+                of("landed").len(),
+                of("landed").iter().filter(|first| **first).count(),
+                of("try").iter().filter(|first| **first).count()
+            ),
+            (8, 1, 1),
+            "the first landing, in Landed once and waiting in To Try, seven landings on"
+        );
+        let kept = seen::Seen::read(&paths.landed.with_file_name(seen::FILE));
+        assert_eq!(
+            kept.records().count(),
+            8,
+            "each landing seen is written for the next start"
+        );
         let _ = fs::remove_dir_all(&folder);
     }
 

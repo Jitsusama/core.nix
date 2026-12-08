@@ -23,7 +23,8 @@
 //! file of what Joel said of those (where each session's window sat is
 //! kept beside it, in arrangement.json, and where those moving onto pi's
 //! host sat, in kept-places.json), LANDED its file of the landings he
-//! has read, STEER the harness's steer folders, which keep each
+//! has read (those it saw in a session's presence are kept beside it, in
+//! landings-seen.json), STEER the harness's steer folders, which keep each
 //! session's talks, SHELLS the launcher's own folders, where it kept them
 //! before the daemon did, SWITCHED update-to-main's answer to its last
 //! ask and CLONE a clone of core's, which together say what of core's
@@ -63,6 +64,7 @@ use agents::places;
 use agents::reopen::Kept;
 use agents::row::Words;
 use agents::said::Said;
+use agents::seen::{self, Seen};
 use agents::served::Served;
 use agents::session::Session;
 use agents::sources::{self, Heard, Paths};
@@ -554,6 +556,7 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
         kept_places: KeptPlaces::read(&paths.kept_places)
             .unwrap_or_else(|| KeptPlaces::from_shell(&paths.shells)),
         fed_back: feedback::kept(&paths.landed.with_file_name(FEEDBACK)),
+        seen: Seen::read(&paths.landed.with_file_name(seen::FILE)),
         put_off: PutOff::read(
             &paths.kept.with_file_name(wants::PUT_OFF_FILE),
             clock::now_ms(),

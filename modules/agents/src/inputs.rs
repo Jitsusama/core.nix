@@ -37,6 +37,7 @@ use crate::networks;
 use crate::recent;
 use crate::reopen::{self, Kept};
 use crate::row::{self, Known, Row, Shown, Words};
+use crate::seen::Seen;
 use crate::served;
 use crate::session::{self, Lives, Session};
 use crate::shape;
@@ -162,6 +163,9 @@ pub struct Inputs {
     pub jobs: Held,
     /// The node's `landing` records, what the realm's sessions landed.
     pub landings: Held,
+    /// The landings seen in a session's presence, which outlive it
+    /// (seen.rs).
+    pub seen: Seen,
     /// The node's `quest` records, which say how a closed orchestrator
     /// reopens.
     pub quests: Held,
@@ -676,6 +680,7 @@ impl Inputs {
             .landings
             .records()
             .map(|(_, one)| one)
+            .chain(self.seen.records())
             .chain(carried)
             .filter_map(|one| clock::ms_of(&one["at"]))
             .map(|at| at.saturating_add(landed::TRY_FOR_MS))
@@ -721,7 +726,10 @@ impl Inputs {
 
     fn landed_from(&self, live: &[Session], now: i64) -> (Vec<Value>, HashSet<String>) {
         let (mut records, held) = landed::landed(
-            self.landings.records().map(|(_, one)| one),
+            self.landings
+                .records()
+                .map(|(_, one)| one)
+                .chain(self.seen.records()),
             live,
             &self.read,
             now,
@@ -1195,6 +1203,23 @@ mod tests {
                 "at": NOON - landed::TRY_FOR_MS + 30_000}]});
         let change = json!({"changed": [{"key": "session:p", "presence": presence}]});
         inputs.sessions.took(&change);
+        inputs.landed_at(NOON);
+        assert_eq!(
+            inputs.landed_due(NOON),
+            Some(Duration::from_mins(1)),
+            "at the minute after it leaves"
+        );
+    }
+
+    // One kept from a presence that says it no more (seen.rs) leaves To
+    // Try's day as any does.
+    #[test]
+    fn landed_is_due_again_as_a_landing_seen_in_a_presence_leaves_its_day() {
+        let mut inputs = inputs();
+        let said = json!({"key": "session:p", "standing": "running", "here": true,
+            "presence": {"addresses": ["P"], "session": "s-p", "landings": [
+                {"ref": "o#9", "what": "Nine", "at": NOON - landed::TRY_FOR_MS + 30_000}]}});
+        inputs.seen.take(Session(&said), NOON);
         inputs.landed_at(NOON);
         assert_eq!(
             inputs.landed_due(NOON),

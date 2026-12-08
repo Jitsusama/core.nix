@@ -30,6 +30,7 @@
 //! - `reopen`: the sessions there are to reopen, and what Joel said of them.
 //! - `recent`: the sessions closed this boot that Recent lists.
 //! - `landed`: what the sessions landed, and what of it Joel has read.
+//! - `seen`: the landings seen in a presence, kept past the five it holds.
 //! - `closed`: the closed orchestrators, and what reopening each needs.
 //! - `top`: Agents' top level, one row for each orchestration.
 //! - `networks`: the mycelium's other networks, one row after the tree.
@@ -78,6 +79,7 @@ pub mod recent;
 pub mod reopen;
 pub mod row;
 pub mod said;
+pub mod seen;
 pub mod served;
 pub mod session;
 pub mod shape;
