@@ -61,6 +61,13 @@ onLinux {
         && lib.hasPrefix "${builtins.storeDir}/" runs
         && lib.hasSuffix "/bin/portal --hold" runs
       );
+  # The completion an account installs for the portal is the terminal
+  # kit's script under the portal's name, and the portal built beside it
+  # answers it: asked as the script asks, it offers its own options
+  # (completion.nix). The cells it offers where one is named are held by
+  # its tests, run as the command against a node standing in
+  # (tests/tab.rs), and the script's own work in zsh by the kit's check.
+  portal-answers-the-completion-it-installs = pkgs.callPackage ./completion.nix { };
   # The portal builds again for a change to the language's waits, and for
   # no other: the key language changes most often for the launcher's lists,
   # and each rebuild of the portal runs its tests on a pseudo-terminal and

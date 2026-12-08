@@ -21,6 +21,10 @@
 //! stays on the screen until Return, or Ctrl+C or Ctrl+D as end any
 //! program there. An end he asked for isn't held: closing the window,
 //! or a signal sent to the portal, which asks it to go.
+//!
+//! Tab completes it in zsh, asked of the portal by the terminal kit's
+//! script: its options, and where a cell is named each cell the node
+//! holds, by its address beside its name (`cells_offered`).
 
 use std::cell::RefCell;
 use std::ffi::OsString;
@@ -95,6 +99,45 @@ fn help() -> Help {
         .exit(Exit::Refused, "the node wouldn't say the cell's session")
         .exit(Exit::Config, "nothing says which realm's node to ask")
         .exit(Exit::Interrupted, "a signal stopped it; the cell runs on")
+        .completes_itself_with(cells_offered)
+}
+
+/// The cells Tab offers where the line names one (`finder::offered`),
+/// as the node the line itself names holds them now. None once a word
+/// is given: an address is the whole of a name, and the words of a
+/// cell's name are Joel's to type, where one offered would narrow to
+/// nothing he chose. None either where the node isn't answering or the
+/// line can't be read, when the line entered says why.
+fn cells_offered(stood: &terminal_kit::Asked) -> Vec<(String, String)> {
+    if !stood.given.is_empty() {
+        return Vec::new();
+    }
+    let line: Vec<String> = std::env::args().skip(1).collect();
+    let Some(named) = node_tabbed_at(&line) else {
+        return Vec::new();
+    };
+    let held = named.node().and_then(|node| node::cells(&node, |_| {}));
+    // Why there are none is the entered line's to say, not Tab's.
+    held.map_or_else(
+        |_| Vec::new(),
+        |held| finder::offered(&cells::sessions(&held), &cells::turns(&held)),
+    )
+}
+
+/// What names the node on a line half typed, where `line` is what the
+/// kit's script ran the portal with: its asking word, `--`, and the
+/// line's words, the last being the one typed, which names nothing
+/// yet. The kit says where the line stands and not its options, and a
+/// `--realm` or `--socket` before the name says whose cells are meant.
+/// None where the words before the one typed can't be read.
+fn node_tabbed_at(line: &[String]) -> Option<Named> {
+    let words = line.get(1..)?;
+    let words = match words.split_first() {
+        Some((dashes, rest)) if dashes == "--" => rest,
+        _ => words,
+    };
+    let (_typed, before) = words.split_last()?;
+    asked(before).ok().map(|asked| asked.named)
 }
 
 /// What the line asks for.
@@ -450,6 +493,27 @@ mod tests {
 
     fn code(ended: Ended) -> u8 {
         ended_as(ended, "GATE01").map_or_else(|failure| failure.code(), |_| Exit::Done.code())
+    }
+
+    #[test]
+    fn a_line_half_typed_names_its_node_by_the_words_before_the_one_typed() {
+        let named = |line: &str| {
+            let line: Vec<String> = line.split(' ').map(str::to_owned).collect();
+            node_tabbed_at(&line).map(|named| (named.socket, named.realm))
+        };
+        let socket = Some("/run/node.sock".to_owned());
+        assert_eq!(
+            named("__complete -- --hold --socket /run/node.sock --realm work "),
+            Some((socket.clone(), Some("work".to_owned())))
+        );
+        // The word being typed names nothing, whatever it looks like.
+        assert_eq!(
+            named("__complete -- --socket /run/node.sock --re").map(|(socket, _)| socket),
+            Some(socket)
+        );
+        // A line the portal would refuse names no node to ask.
+        assert_eq!(named("__complete -- --sideways "), None);
+        assert_eq!(named("__complete"), None);
     }
 
     #[test]
