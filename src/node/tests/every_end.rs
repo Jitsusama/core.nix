@@ -30,13 +30,13 @@ fn ends(skiff: &Shared<Memory>) -> BTreeMap<String, Value> {
 }
 
 /// The sessions those ends name.
-fn ended(skiff: &Shared<Memory>) -> Vec<String> {
+pub(super) fn ended(skiff: &Shared<Memory>) -> Vec<String> {
     ends(skiff).into_keys().collect()
 }
 
 /// Stands the session `id` in `store` as one of skiff's, its process
 /// living or gone, last heard `minutes` ago and saying `more` besides.
-fn session(store: &Memory, id: &str, lives: bool, minutes: i64, more: &Value) {
+pub(super) fn session(store: &Memory, id: &str, lives: bool, minutes: i64, more: &Value) {
     let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);
     let mut says = json!({"session": id, "addresses": [id.to_ascii_uppercase()],
                           "groups": [], "busy": false, "state": "listening",
@@ -50,7 +50,7 @@ fn session(store: &Memory, id: &str, lives: bool, minutes: i64, more: &Value) {
 /// Has the record of ends kept in `dir` begin `days` ago, as a node
 /// that first kept ends then left it: nothing is noted of a session
 /// that last said anything before its record began.
-fn began(dir: &Path, days: i64) {
+pub(super) fn began(dir: &Path, days: i64) {
     let began = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * days);
     let line = json!({"began": began.to_string()});
     fs::write(dir.join("ends-work.jsonl"), format!("{line}\n")).expect("its beginning");
@@ -58,7 +58,7 @@ fn began(dir: &Path, days: i64) {
 
 /// Has `skiff` read its sessions and look at them as it does each
 /// minute.
-fn looks(skiff: &Shared<Memory>) {
+pub(super) fn looks(skiff: &Shared<Memory>) {
     skiff.read_sessions();
     skiff.tell_idle();
 }

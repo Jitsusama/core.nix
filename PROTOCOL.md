@@ -16875,12 +16875,13 @@ from before it; one that says it began later than the node's clock
 reads began then all the same. None is told until the node has
 looked for itself, nor after a look that couldn't read the carries,
 the park markers or the holds, or a reading of the presences that
-came up short, which the node's log says once, until one reads
-again. And one kept is told only while, as it is asked, its session
-doesn't wait its turn, its presence here says neither that it runs
-nor anything since the look, and no other machine says anything of
-it. The file is the node's own, so what it says is the word of the
-account the node runs as and of no session.
+came up short or left a presence file out, which the node's log
+says once, until one reads again. And one kept is told only while,
+as it is asked, its session doesn't wait its turn, its presence
+here says neither that it runs nor anything since the look, and no
+other machine says anything of it. The file is the node's own, so
+what it says is the word of the account the node runs as and of no
+session.
 
 A record says the `session`, `since`, when the node first saw it
 ended, `at`, when the session last said anything here or its hold
