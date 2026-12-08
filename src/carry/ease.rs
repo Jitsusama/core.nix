@@ -2785,6 +2785,12 @@ pub(super) mod tests {
         room
     }
 
+    /// What a look says where a room or a worker with room was set
+    /// aside for starting no carried session.
+    const NOWHERE: &str = "a room or a worker with room doesn't start a carried session yet, so \
+                           nothing is carried there, nor to the person's own machines while \
+                           that is so";
+
     /// `machine` saying nothing of a carried session starting there, as
     /// one of a build before the word.
     fn wordless(mut machine: Machine) -> Machine {
@@ -2797,8 +2803,7 @@ pub(super) mod tests {
         let silent = vec![machine("skiff", 86.0), wordless(a_room("tern", 4.6))];
         assert_eq!(
             why_not(&chose(&silent, &[cell("s1")], &hot_for(&silent, 11))),
-            "tern has room, but it is a room or a worker where a carried session doesn't \
-             start yet, so nothing is carried there",
+            NOWHERE,
             "a carry to a room that says nothing of starting one is refused as it is \
              asked, so none is chosen for it"
         );
@@ -2828,9 +2833,10 @@ pub(super) mod tests {
         );
         assert_eq!(
             why_not(&chosen),
-            "osprey and 2 more have room, but they are rooms or workers where a carried \
-             session doesn't start yet, so nothing is carried there",
-            "a worker named here that takes carries starts none unsaid either"
+            NOWHERE,
+            "a worker named here that takes carries starts none unsaid either, and \
+             however many are set aside the words are the same, so a look that says a \
+             reason once says this one once"
         );
         let one_starts = vec![
             machine("skiff", 86.0),
@@ -2853,9 +2859,63 @@ pub(super) mod tests {
             machine("wren", 20.0),
         ];
         assert_eq!(
+            why_not(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
+            NOWHERE,
+            "easing moves load into the cloud, so while a room with room is set aside \
+             none goes to one of the person's own instead"
+        );
+        let own = vec![
+            machine("skiff", 86.0),
+            a_room("tern", 86.0),
+            machine("wren", 20.0),
+        ];
+        assert_eq!(
             carries(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
             Some(("s1", "wren")),
-            "one of the person's own starts a carried session with no word of it"
+            "with no room set aside, one of the person's own takes it, starting a \
+             carried session with no word of it"
+        );
+    }
+
+    // #1664's council (8 December): the rooms set aside were said in
+    // place of every session's own stop, and not at all where another
+    // machine was weighed and refused.
+    #[test]
+    fn rooms_set_aside_are_said_once_after_each_sessions_stop() {
+        let silent = vec![machine("skiff", 86.0), wordless(a_room("tern", 4.6))];
+        let history = hot_for(&silent, 11);
+        let mut busy = cell("s2");
+        busy.session.state = State::Busy;
+        assert_eq!(
+            why_not(&chose(&silent, std::slice::from_ref(&busy), &history)),
+            format!("S2 is in a turn; {NOWHERE}"),
+            "a session's own stop is said first"
+        );
+        assert_eq!(
+            why_not(&chose(&silent, &[busy, cell("s1")], &history)),
+            format!("S2 is in a turn; {NOWHERE}"),
+            "one that every stop lets through adds nothing, and the rooms are said once"
+        );
+        assert_eq!(
+            why_not(&chose(&silent, &[], &history)),
+            "no session runs on skiff",
+            "with no session to carry, the rooms aren't the reason"
+        );
+        let mut leaving = a_room("osprey", 4.6);
+        leaving.declared.as_mut().expect("declared").leaves_at = Some(now() + PIN);
+        let mixed = vec![
+            machine("skiff", 86.0),
+            leaving,
+            wordless(a_room("tern", 4.6)),
+        ];
+        let why = why_not(&chose(&mixed, &[cell("s1")], &hot_for(&mixed, 11))).to_owned();
+        assert!(
+            why.starts_with("S1: ") && why.contains("osprey leaves at"),
+            "the machine weighed says why it refused: {why}"
+        );
+        assert!(
+            why.ends_with(&format!("; {NOWHERE}")),
+            "and the rooms set aside are still said: {why}"
         );
     }
 
