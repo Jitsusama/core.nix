@@ -8019,6 +8019,95 @@ mod tests {
         );
     }
 
+    // Council 000145: nothing held when the time a file may stand
+    // shut begins again. One read since it was found shut, and
+    // shut again later, stands anew from the keep that finds it
+    // so, whichever store keeps.
+    #[test]
+    fn a_file_of_what_is_older_read_since_it_was_shut_stands_anew_when_shut_again() {
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let (dir, store) = store();
+        let claims = dir.path().join("claims");
+        let held = BTreeSet::from([kept_sent(&store, KEPT_AT - 2 * MINUTE, 0)]);
+        store
+            .keep_held_as_of("kestrel", &held, 0, KEPT_AT)
+            .expect("what was held back is kept");
+        let older = claims.join("kestrel.heldlong");
+        let before = crate::lines::said().len();
+
+        moded(&older, 0o000);
+        let read = store.held_back("kestrel", 0);
+        store
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + MINUTE)
+            .expect("a keep that finds it shut is kept");
+        moded(&older, 0o644);
+        store
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + 2 * MINUTE)
+            .expect("a keep that reads it is kept");
+        moded(&older, 0o000);
+        drop(store);
+        let again = Folders::open(&dir.path().join("mesh"), &claims).expect("the folders open");
+        let read = again.held_back("kestrel", 0);
+        again
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + 61 * MINUTE)
+            .expect("a keep that finds it shut again is kept");
+
+        let said = given_up_since(before);
+        assert!(
+            said.is_empty() && fs::read(&older).is_err(),
+            "shut again an hour after it was first, and read between, it was given up: {said:?}"
+        );
+    }
+
+    // Council 000147 (F5, F10, F13): nor does one a link read whole
+    // as it opened, with no keep between. A node started again
+    // after the fault passed has only that read to take the time
+    // away, so without it the next want of descriptors, at the
+    // hour, would be given up by its first keep.
+    #[test]
+    fn a_file_of_what_is_older_a_link_read_since_it_was_shut_stands_anew_when_shut_again() {
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let (dir, store) = store();
+        let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
+        let held = BTreeSet::from([kept_sent(&store, KEPT_AT - 2 * MINUTE, 0)]);
+        store
+            .keep_held_as_of("kestrel", &held, 0, KEPT_AT)
+            .expect("what was held back is kept");
+        let older = claims.join("kestrel.heldlong");
+        let before = crate::lines::said().len();
+
+        moded(&older, 0o000);
+        let read = store.held_back("kestrel", 0);
+        store
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + MINUTE)
+            .expect("a keep that finds it shut is kept");
+        drop(store);
+        moded(&older, 0o644);
+        let link = Folders::open(&mesh, &claims).expect("the folders open");
+        assert_eq!(link.held_back("kestrel", 0), held, "a link reads it whole");
+        assert!(
+            !claims.join("kestrel.heldshut").exists(),
+            "nothing says it is shut any more"
+        );
+        drop(link);
+        moded(&older, 0o000);
+        let again = Folders::open(&mesh, &claims).expect("the folders open");
+        let read = again.held_back("kestrel", 0);
+        again
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + 61 * MINUTE)
+            .expect("a keep that finds it shut again is kept");
+
+        let said = given_up_since(before);
+        assert!(
+            said.is_empty() && fs::read(&older).is_err(),
+            "shut again an hour after it was first, and read between, it was given up: {said:?}"
+        );
+    }
+
     /// The lines said on this thread past its first `before` that
     /// name the file of when kestrel's was found shut.
     fn of_the_times_since(before: usize) -> Vec<String> {
