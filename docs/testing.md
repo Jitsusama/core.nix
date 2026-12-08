@@ -282,8 +282,9 @@ at what the head lands as, each check the earlier pass's run named, VM
 tests apart: one main's moves don't reach builds nothing, and nothing is
 taken in. A weighing that passes is kept with the checks it built, and for a
 day it is a pass made at its main: at a later main that has since moved
-nothing that reaches the change, as any pass is judged, nor a nix file or a
-lock no crate holds, those checks aren't built again, only the ones that
+nothing that reaches the change, as any pass is judged, nor a nix file, a
+lock or a file no crate holds but Markdown, those checks aren't built again,
+only the ones that
 judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`). A head whose pass went stale takes
 main in and is gated again
@@ -366,8 +367,10 @@ passed over, which lets a change rename or drop one; the check
 `every-check-weighed-at-the-merge-exists` holds each name on the list
 to a check the flake has, so a rename can't leave one unweighed, and is
 on the list itself. Where a builder fails, at the merge or at main, the same
-checks are built once more there, and those that pass then failed by chance,
-which is said for the test's owner (`tools/merge-net/src/ready/merged/again.rs`).
+checks are built once more there, under the limit anew, and where each passes
+then, what failed did so by chance, which is said for the test's owner; where
+they don't, what the first build said is said beside the second's
+(`tools/merge-net/src/ready/merged/again.rs`).
 Where they fail, ready builds them at main too, though
 only after a build that ended by itself: one stopped at its limit, ended
 by a signal or never begun says which on the refusal's last line, that
