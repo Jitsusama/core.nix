@@ -43,6 +43,10 @@ pub enum Tab {
     /// Its `completion` leaf prints the script a shell reads, and the
     /// script asks it what to offer.
     Answered,
+    /// It is its own leaf and gains no word: its module writes the
+    /// script as it's built, and the script asks it what to offer
+    /// (`Help::completes_itself_with`).
+    AnsweredBare,
 }
 
 /// Whose `-v` is: the kit's, as `--verbose` cut short, or the
@@ -278,6 +282,24 @@ impl Help {
     pub fn completes_with(mut self, names: fn(&Asked) -> Vec<(String, String)>) -> Self {
         self.names = Some(Names(names));
         self.completes()
+    }
+
+    /// The same, answering Tab, for a command that is its own leaf:
+    /// one that holds no command, whose every word is a name or an
+    /// option. It gains no `completion` word, which would be read as a
+    /// name, so its module writes the script as it's built, from the
+    /// one the leaf prints (completion.zsh), and the script asks the
+    /// command as any other's does (docs/commands.md, Tab). Its options
+    /// are offered from the declaration, and `names` answers where a
+    /// name goes, as `completes_with` has it.
+    ///
+    /// One that holds a command is a bug the kit says at every run,
+    /// 70, as is one that hands its words on.
+    #[must_use]
+    pub fn completes_itself_with(mut self, names: fn(&Asked) -> Vec<(String, String)>) -> Self {
+        self.names = Some(Names(names));
+        self.tab = Tab::AnsweredBare;
+        self
     }
 
     /// The same, as a group: only the commands under it act, so typed
