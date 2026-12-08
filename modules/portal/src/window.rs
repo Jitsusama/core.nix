@@ -45,7 +45,7 @@ use signal_hook::consts::{SIGHUP, SIGINT, SIGTERM};
 use signal_hook::iterator::Signals;
 
 use crate::cell::{Joined, Size};
-use crate::cells::{self, Cell, Standing};
+use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::chords;
 use crate::finder;
 use crate::frame::{Caret, Frame, Shape};
@@ -61,9 +61,11 @@ use crate::verbs;
 mod finding;
 mod seeking;
 mod selecting;
+mod waiting;
 
 use finding::Finding;
 use terminal_kit::layout::one_line;
+use waiting::Waiting;
 
 /// The least time between two frames, so a cell pouring out lines is
 /// drawn as often as a screen shows and no oftener.
@@ -120,6 +122,11 @@ pub struct Opens {
     /// The chord the line names for taking the keys from the cell: one
     /// the window's terminal delivers.
     pub leaves: Option<String>,
+    /// Since when each cell that needs Joel has, where it was read
+    /// from the node before the window opened, as it is to pick the
+    /// cell a bare portal opens on; none where it's yet to be read,
+    /// which the window then asks as it opens.
+    pub waits: Option<Waits>,
 }
 
 /// How a window came by the cell it opens on.
@@ -186,6 +193,18 @@ pub struct Window<Out: Write> {
     tell: Sender<Told>,
     /// Where the node is asked about a cell.
     asks: Sender<Asked>,
+    /// Where the node is asked since when the cells that need Joel
+    /// have: a thread apart from the one asked about a cell, where
+    /// each thing asked gives way to the next, so a cell he looks at
+    /// never takes the place of the waits nor they of it.
+    reads: Sender<Asked>,
+    /// What places the cells that stand alike, as the node last said:
+    /// the turns its cells took and the waits its sessions say.
+    order: Order,
+    waiting: Waiting,
+    /// What time it is, in seconds since 1970, by which a wait is said
+    /// as so long.
+    clock: fn() -> i64,
     finding: Finding,
     /// The address of a cell asked for, while the node is asked how
     /// it's joined.
@@ -265,9 +284,15 @@ impl<Out: Write> Window<Out> {
             let _ = says.send(Told::Cell(0, said));
         })?;
         let answers = tell.clone();
-        let asks = reach::asking(opens.reach, move |answered| {
+        let asks = reach::asking(opens.reach.clone(), move |answered| {
             let _ = answers.send(Told::Reach(answered));
         });
+        let answers = tell.clone();
+        let reads = reach::asking(opens.reach, move |answered| {
+            let _ = answers.send(Told::Reach(answered));
+        });
+        let order = Order::of(&opens.held, opens.waits.clone());
+        let waiting = Waiting::opened(opens.waits.map(|_| cells::wants(&opens.held)));
         let mut window = Self {
             out,
             aside,
@@ -285,6 +310,10 @@ impl<Out: Write> Window<Out> {
             join: 0,
             tell,
             asks,
+            reads,
+            order,
+            waiting,
+            clock: cells::now,
             finding: Finding::default(),
             opening: None,
             by: By::Back,
@@ -294,6 +323,7 @@ impl<Out: Write> Window<Out> {
             unread: opens.came == Came::Needing,
             leaves: opens.leaves,
         };
+        window.read_waits();
         if opens.came != Came::Named {
             // The terminal's keys are read from here on, and stamped as
             // they're read, so what was typed before the window was
@@ -424,6 +454,8 @@ impl<Out: Write> Window<Out> {
                 if self.in_the_counts_place() != counted {
                     self.modes.counted();
                 }
+                self.order.turns = cells::turns(&self.held);
+                self.read_waits();
                 self.found_again();
             }
             Told::Node(Heard::Silent) => {
@@ -532,18 +564,23 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Where the cell shown stands among those that need Joel, counted
-    /// from one by name, the order next goes through them in and no
-    /// turn taken changes, none where it isn't one; and whether another of
+    /// from one by how long each has waited, the order next goes
+    /// through them in, none where it isn't one; and whether another of
     /// them is left that next could show, which a cell that couldn't
     /// be opened when last asked for isn't until it opens. Neither is
-    /// known while the node isn't answering.
+    /// known while the node isn't answering, nor the place while the
+    /// waits are unread: a place counted without them is one their
+    /// answer would change.
     fn among(&self) -> (Option<usize>, bool) {
         if !self.answering {
             return (None, false);
         }
-        let needing = finder::needing(&self.held);
+        let needing = finder::needing(&self.held, &self.order.waits);
         let shown = |cell: &&Cell| cell.address == self.cell.address;
-        let place = needing.iter().position(|cell| shown(&cell));
+        let place = needing
+            .iter()
+            .position(|cell| shown(&cell))
+            .filter(|_| !self.unread_waits());
         let another = needing
             .iter()
             .filter(|cell| !shown(cell))
@@ -641,6 +678,7 @@ impl<Out: Write> Window<Out> {
             picked: self.joined.picked(),
             wanting: self.counts(),
             place,
+            unread: self.answering && self.unread_waits(),
             onward: chords::onward().filter(|_| another),
             note: verbs
                 .as_ref()
@@ -1100,11 +1138,17 @@ mod tests {
     /// How long an idle host may take over a shell's first words.
     const PATIENCE: Duration = Duration::from_secs(10);
 
+    /// The time a window under test reads: noon on 8 December 2026, in
+    /// seconds since 1970, so a wait is as long whenever the test runs.
+    const NOW: i64 = 1_796_731_200;
+
     struct Opened {
         window: Window<Vec<u8>>,
         told: Receiver<Told>,
         /// What the window asks the node, which a test answers itself.
         asked: Receiver<Asked>,
+        /// The waits it asks the node for, answered the same way.
+        read: Receiver<Asked>,
     }
 
     fn held(standing: &str) -> Held {
@@ -1167,10 +1211,14 @@ mod tests {
         // The thread that asks a node ends as its window lets it go.
         let (asks, asked) = mpsc::channel();
         window.asks = asks;
+        let (reads, read) = mpsc::channel();
+        window.reads = reads;
+        window.clock = || NOW;
         Opened {
             window,
             told,
             asked,
+            read,
         }
     }
 
@@ -1193,6 +1241,8 @@ mod tests {
             came,
             shut: Vec::new(),
             leaves: chords::leaving(true),
+            // The mirror, which needs him from the start, says no time.
+            waits: Some(Waits::new()),
         }
     }
 
@@ -1390,8 +1440,35 @@ mod tests {
                 .map(|asked| match asked {
                     Asked::Look(cell) => format!("look {}", cell.address),
                     Asked::Join(cell) => format!("join {}", cell.address),
+                    Asked::Waits(_) => "waits".to_owned(),
                 })
                 .collect()
+        }
+
+        /// The cells whose waits the window has asked the node for
+        /// since this was last read, by address, each ask apart.
+        fn read(&self) -> Vec<String> {
+            let named = |asked| match asked {
+                Asked::Waits(wants) => wants
+                    .iter()
+                    .map(|(cell, _)| cell.address.as_str())
+                    .collect::<Vec<&str>>()
+                    .join(" "),
+                Asked::Look(_) | Asked::Join(_) => "a cell".to_owned(),
+            };
+            self.read.try_iter().map(named).collect()
+        }
+
+        /// The node's answer to the waits last asked for: since when
+        /// each cell named has waited, the others saying no time.
+        fn waits(&mut self, since: &[(&str, &str)]) {
+            let asked = cells::wants(&self.window.held);
+            let since = since
+                .iter()
+                .map(|(address, since)| ((*address).to_owned(), (*since).to_owned()))
+                .collect();
+            let answered = Answered::Waited(asked, Some(since));
+            self.window.hear(Told::Reach(answered)).expect("it hears");
         }
     }
 
@@ -2298,6 +2375,7 @@ mod tests {
         let opens = opens_on(COLOURED, Came::Named);
         let mut window = Window::open(outs, opens, (60, 8), (0, 0), tell).expect("a shell joins");
         let (asks, asked) = mpsc::channel();
+        window.reads = asks.clone();
         window.asks = asks;
         let mut parked = Parked {
             window,
@@ -3435,6 +3513,8 @@ mod tests {
             .window
             .hear(Told::Node(Heard::Answer(change)))
             .expect("it hears");
+        // Neither says since when, so by name the gate is first.
+        opened.waits(&[]);
         // At rest the line says where the cell stands among those that
         // need him, and once he takes the keys, how many more do.
         let (rows, _) = opened.until("1 of 2 need you");
@@ -3499,6 +3579,7 @@ mod tests {
             came: Came::Named,
             shut: Vec::new(),
             leaves: None,
+            waits: Some(Waits::new()),
         };
         let outs = (Vec::new(), Vec::new());
         let window = Window::open(outs, opens, (60, 1), (0, 0), tell).expect("a shell joins");
@@ -4013,6 +4094,116 @@ mod tests {
         said_in_normal(&opened, "no other cell needs you");
     }
 
+    /// An instant of the day the window under test reads the time on,
+    /// as the waits keep one.
+    fn since(time: &str) -> String {
+        format!("2026-12-08T{time}.000000000")
+    }
+
+    #[test]
+    fn the_waits_are_asked_as_who_needs_him_changes_and_said_unread_until_answered() {
+        let mut opened = opened_in(ONCE, (80, 14));
+        opened.until("ready");
+        // What it opened on was read before it opened.
+        assert_eq!(opened.read(), [""; 0], "it asked for waits it was given");
+        assert_eq!(at_rest(&opened), "W 1 needs you \u{b7} Alt+n next");
+        let more = [
+            says("GATE01", "Gate on a Room", "needs-you"),
+            says("NEARBY", "lanes Are Woven", "needs-you"),
+        ];
+        node_says(&mut opened, &more);
+        assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY"]);
+        // Until the node answers, no place is counted: one would be
+        // counted by an order its answer changes.
+        let unread = "W 3 need you, order not read yet \u{b7} Alt+n next";
+        assert_eq!(at_rest(&opened), unread);
+        // A turn taken begins no wait and ends none.
+        let turn = [json!({"key": "cell:MIRROR",
+            "usage": {"last_turn": "2026-12-08T11:59:00.000Z"}})];
+        node_says(&mut opened, &turn);
+        assert_eq!(opened.read(), [""; 0], "a turn taken asked for the waits");
+        let (mirror, gate, lanes) = (since("09:30:00"), since("10:00:00"), since("11:48:30"));
+        let three = [
+            ("MIRROR", &*mirror),
+            ("GATE01", &*gate),
+            ("NEARBY", &*lanes),
+        ];
+        opened.waits(&three);
+        assert_eq!(at_rest(&opened), "W 2 of 3 need you \u{b7} Alt+n next");
+        // Another comes to need him. An answer for the three asked
+        // before is old, and one that gives nothing leaves them unread
+        // and is asked for again as the cells next change.
+        let before = cells::wants(&opened.window.held);
+        node_says(&mut opened, &[says("ZONES1", "Zones Open", "needs-you")]);
+        assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY ZONES1"]);
+        let now = cells::wants(&opened.window.held);
+        for answered in [
+            Answered::Waited(before, Some(Waits::new())),
+            Answered::Waited(now, None),
+        ] {
+            opened.window.hear(Told::Reach(answered)).expect("it hears");
+            let unread = "W 4 need you, order not read yet \u{b7} Alt+n next";
+            assert_eq!(at_rest(&opened), unread);
+        }
+        node_says(&mut opened, &turn);
+        assert_eq!(opened.read(), ["GATE01 MIRROR NEARBY ZONES1"]);
+        let zones = since("08:00:00");
+        let four = [three[0], three[1], three[2], ("ZONES1", &*zones)];
+        opened.waits(&four);
+        assert_eq!(at_rest(&opened), "W 3 of 4 need you \u{b7} Alt+n next");
+        // The list is in that order, each row saying how long.
+        opened.finds();
+        let rows = opened.rows();
+        let first = rows.iter().position(|row| row.contains("Zones Open"));
+        let first = first.expect("the one that has waited longest is listed");
+        let listed = [
+            ("Zones Open", "4 h  ZONES1"),
+            ("The Mirror Builds", "2 h  MIRROR"),
+            ("Gate on a Room", "2 h  GATE01"),
+            ("lanes Are Woven", "11 min  NEARBY"),
+        ];
+        for (row, (name, waited)) in rows[first..].iter().zip(listed) {
+            assert!(
+                row.contains(name) && row.trim_end().ends_with(waited),
+                "{row:?} isn't {name}, waited {waited}"
+            );
+        }
+    }
+
+    #[test]
+    fn next_goes_to_the_cell_that_has_waited_longest_and_on_round_them() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 14));
+        opened.until("ready");
+        let more = [
+            says("GATE01", "Gate on a Room", "needs-you"),
+            says("NEARBY", "lanes Are Woven", "needs-you"),
+        ];
+        node_says(&mut opened, &more);
+        // By name they go the gate, the lanes, the mirror; the lanes
+        // have waited longest and the mirror least.
+        let (lanes, gate, mirror) = (since("09:00:00"), since("10:00:00"), since("11:00:00"));
+        opened.waits(&[
+            ("NEARBY", &*lanes),
+            ("GATE01", &*gate),
+            ("MIRROR", &*mirror),
+        ]);
+        let goes = |opened: &mut Opened, next: &str| {
+            opened.leads('n');
+            assert_eq!(opened.asked(), [format!("join {next}")]);
+            opened.hears_joined(next, &format!("echo at {next}; sleep 30"));
+            opened.until(&format!("at {next}"));
+        };
+        // From the gate, shown, on to the mirror and round to the lanes.
+        for next in ["MIRROR", "NEARBY", "GATE01"] {
+            goes(&mut opened, next);
+        }
+        // He answers the gate, which then waits no more: from it next
+        // goes to the one that has waited longest, not on to the mirror.
+        node_says(&mut opened, &[says("GATE01", "Gate on a Room", "quiet")]);
+        opened.waits(&[("NEARBY", &*lanes), ("MIRROR", &*mirror)]);
+        goes(&mut opened, "NEARBY");
+    }
+
     #[test]
     fn the_place_the_line_counts_is_the_one_next_goes_on_from() {
         let chord = (KeyCode::Char('n'), KeyModifiers::ALT);
@@ -4027,6 +4218,8 @@ mod tests {
         ]);
         let heard = Told::Node(Heard::Answer(json!({"changed": more})));
         opened.window.hear(heard).expect("it hears");
+        // None says since when it has waited, so by name they go.
+        opened.waits(&[]);
         assert_eq!(at_rest(&opened), "W 1 of 3 need you \u{b7} Alt+n next");
         let mut at = Instant::now();
         for (place, next) in [(2, "NEARBY"), (3, "MIRROR")] {

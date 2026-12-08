@@ -1,7 +1,8 @@
 //! A node standing in for the tests: it answers the hello, a watch of
 //! cells with the records it holds when asked and then each change
-//! handed to it, and a get with the session it was given, or with why
-//! not where that session's record says it's refused.
+//! handed to it, a get with the session it was given, or with why
+//! not where that session's record says it's refused, and a list of
+//! its sessions with since when each wants its person.
 
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -69,11 +70,7 @@ fn answer(
             // a list of them is each of the node's sessions.
             Some("get") => {
                 let asked = asked["keys"].as_array().cloned().unwrap_or_default();
-                let all = match session {
-                    Value::Array(all) => all.clone(),
-                    one => vec![one.clone()],
-                };
-                let held: Vec<Value> = all
+                let held: Vec<Value> = sessions(session)
                     .into_iter()
                     .filter(|session| session.get("key").is_none_or(|key| asked.contains(key)))
                     .collect();
@@ -87,6 +84,22 @@ fn answer(
                     Some(why) => daemon_serve::asks::error(&id, "refused", why),
                     None => json!({"id": id, "records": held}),
                 }
+            }
+            // Sessions are listed as a node lists them cut to the one
+            // field the portal asks for: each that has a key, with
+            // since when it wants its person where it says so.
+            Some("list") if asked["kind"] == "session" => {
+                let listed: Vec<Value> = sessions(session)
+                    .iter()
+                    .filter_map(|session| {
+                        let mut listed = json!({"key": session.get("key")?, "kind": "session"});
+                        if let Some(since) = session["wants"].get("since") {
+                            listed["wants"] = json!({ "since": since });
+                        }
+                        Some(listed)
+                    })
+                    .collect();
+                json!({"id": id, "records": listed})
             }
             _ => json!({"id": id, "error": "not here"}),
         };
@@ -110,6 +123,14 @@ fn answer(
         if writeln!(stream, "{change}").is_err() {
             break;
         }
+    }
+}
+
+/// The sessions a stand-in was given: several, or the one.
+fn sessions(session: &Value) -> Vec<Value> {
+    match session {
+        Value::Array(all) => all.clone(),
+        one => vec![one.clone()],
     }
 }
 

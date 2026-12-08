@@ -1,9 +1,10 @@
 //! The node, asked over its socket in the daemon interface (mycelium's
 //! PROTOCOL.md, The Daemon Interface): a watch of its `cell` kind, held
-//! open for as long as the window is, and one session's record when a
-//! cell is joined. Nothing is polled: the node says each cell that moved
-//! as it moves, and the portal mends what it holds (daemon-serve's
-//! `watch`).
+//! open for as long as the window is, one session's record when a cell
+//! is joined, and its sessions listed with since when each wants its
+//! person, when who needs Joel changes. Nothing is polled: the node
+//! says each cell that moved as it moves, and the portal mends what it
+//! holds (daemon-serve's `watch`).
 
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::net::UnixStream;
@@ -190,32 +191,10 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
 /// 77, where it answers that it won't say this session, which says
 /// nothing of any other; not found, 66, where it holds no such session.
 pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
-    // What the node answered: the session's record where it holds one,
-    // or its own words where it refused to say.
-    let asked = || -> io::Result<Result<Option<Value>, Value>> {
-        let mut stream = UnixStream::connect(&node.socket)?;
-        stream.set_read_timeout(Some(ASKING))?;
-        let hello = json!({"id": 1, "ask": "hello"});
-        let get = json!({"id": 2, "ask": "get", "keys": [format!("session:{id}")]});
-        writeln!(stream, "{hello}\n{get}")?;
-        for line in BufReader::new(stream).lines() {
-            let Some(answer) = spoken(&line?)? else {
-                continue;
-            };
-            if answer.get("id") == Some(&json!(2)) {
-                if let Some(refused) = answer.get("error") {
-                    return Ok(Err(refused.clone()));
-                }
-                return Ok(Ok(answer["records"].get(0).cloned()));
-            }
-        }
-        Err(io::Error::new(
-            io::ErrorKind::UnexpectedEof,
-            "the node hung up",
-        ))
-    };
-    asked()
+    let get = json!({"id": 2, "ask": "get", "keys": [format!("session:{id}")]});
+    asked(node, &get)
         .map_err(|why| unavailable(node, &why))?
+        .map(|answer| answer["records"].get(0).cloned())
         .map_err(|refused| {
             Failure::new(
                 Exit::Refused,
@@ -228,6 +207,58 @@ pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
             Failure::new(Exit::NotFound, "the node holds no session for that cell")
                 .because(format!("it answered nothing for session {id}"))
                 .try_this("mycelium sessions")
+        })
+}
+
+/// One thing asked of the node on a connection of its own, after the
+/// hello every client opens with, and what it answered: its answer
+/// whole, or its own words where it refused. The ask's id is 2.
+fn asked(node: &Node, ask: &Value) -> io::Result<Result<Value, Value>> {
+    let mut stream = UnixStream::connect(&node.socket)?;
+    stream.set_read_timeout(Some(ASKING))?;
+    let hello = json!({"id": 1, "ask": "hello"});
+    writeln!(stream, "{hello}\n{ask}")?;
+    for line in BufReader::new(stream).lines() {
+        let Some(answer) = spoken(&line?)? else {
+            continue;
+        };
+        if answer.get("id") == Some(&json!(2)) {
+            return Ok(match answer.get("error") {
+                Some(refused) => Err(refused.clone()),
+                None => Ok(answer),
+            });
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::UnexpectedEof,
+        "the node hung up",
+    ))
+}
+
+/// Every session the node holds, each with since when it has wanted
+/// its person (`wants.since`) and nothing else of it but its key: a
+/// session's record is hundreds of fields, and the list is asked
+/// whenever who needs Joel changes. A session that wants nothing is
+/// listed with no time.
+///
+/// # Errors
+///
+/// Unavailable, 69, where the node doesn't answer in time; refused,
+/// 77, where it answers that it won't list them so, as a node from
+/// before a list took `fields` does.
+pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
+    let fields = ["wants.since"];
+    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
+    asked(node, &list)
+        .map_err(|why| unavailable(node, &why))?
+        .map(|answer| answer["records"].as_array().cloned().unwrap_or_default())
+        .map_err(|refused| {
+            Failure::new(
+                Exit::Refused,
+                "the node refused to say how long its sessions have waited",
+            )
+            .because(format!("it answered: {}", reason(&refused)))
+            .try_this("mycelium health")
         })
 }
 

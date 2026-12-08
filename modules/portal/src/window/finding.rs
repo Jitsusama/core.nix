@@ -11,7 +11,7 @@ use terminal_kit::layout::{cut, width};
 
 use super::{By, Told, Window};
 use crate::cell::Joined;
-use crate::cells::{self, Cell, Standing, Turns};
+use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Shows};
 use crate::frame::{Caret, Frame};
 use crate::modes::{Mode, Move, Step};
@@ -30,8 +30,11 @@ pub(super) struct Finding {
     /// as the node says it now, so one that comes to need him moves up
     /// among those that do, placed there by the turn it had then, and
     /// one the node first names since, or that first says a turn, is
-    /// placed as having said none.
-    turns: Turns,
+    /// placed as having said none. Since when each that needs him has
+    /// is kept as the node last said it: a wait read after the list
+    /// floated lays it again, as nothing else says where the cell
+    /// that has waited longest is.
+    order: Order,
     choice: Choice,
     /// The address of the cell the node was last asked about.
     looked: Option<String>,
@@ -77,7 +80,7 @@ impl<Out: Write> Window<Out> {
             return;
         };
         let all = cells::sessions(&self.held);
-        self.finding.found = finder::matching(&all, typed, &self.finding.turns);
+        self.finding.found = finder::matching(&all, typed, &self.finding.order);
         self.finding.all = all.len();
     }
 
@@ -90,7 +93,7 @@ impl<Out: Write> Window<Out> {
         // A list he moves along keeps its order under his hand; one
         // just floated or typed into is laid by the turns taken since.
         if matches!(step, Step::First | Step::Shown) {
-            self.finding.turns = cells::turns(&self.held);
+            self.finding.order.clone_from(&self.order);
         }
         self.find();
         if std::mem::take(&mut self.finding.unanswered) {
@@ -159,6 +162,13 @@ impl<Out: Write> Window<Out> {
             self.finding.looked = None;
         }
         self.look();
+    }
+
+    /// Lays the list again by waits just read, where a finder floats,
+    /// its choice staying on its cell.
+    pub(super) fn laid_by_waits(&mut self) {
+        self.finding.order.waits.clone_from(&self.order.waits);
+        self.found_again();
     }
 
     /// Forgets what a finder held once none floats, so one floated
@@ -297,9 +307,11 @@ impl<Out: Write> Window<Out> {
     }
 
     /// Opens the next cell that needs Joel: the first after this one's
-    /// place by name, an order no turn taken changes, round to the
-    /// first again, so the key pressed over and over visits each, whether or
-    /// not the cell left still needs him. Pressed again with nothing
+    /// place in their ring (`finder::round`), the one that has waited
+    /// longest first, round to the first again, so the key pressed
+    /// over and over visits each, and from a cell that needs him no
+    /// more it goes to the one that has waited longest. Pressed again
+    /// with nothing
     /// of his done between, it goes on from a cell that couldn't be
     /// opened, so that one hides none after it, and round to none it
     /// has already asked for so: once each has been, it says that no
@@ -314,7 +326,8 @@ impl<Out: Write> Window<Out> {
         if self.by != By::Next {
             self.passed.clear();
         }
-        let listed = finder::needing(&self.held);
+        let waits = &self.order.waits;
+        let listed = finder::needing(&self.held, waits);
         let needing: Vec<&Cell> = listed
             .iter()
             .filter(|cell| cell.address != self.cell.address)
@@ -328,8 +341,10 @@ impl<Out: Write> Window<Out> {
             .last()
             .and_then(|address| cells::at(&self.held, address))
             .unwrap_or_else(|| self.cell.clone());
-        let place = finder::by_name(&from);
-        let after = needing.iter().find(|cell| finder::by_name(cell) > place);
+        let place = finder::round(&from, waits);
+        let after = needing
+            .iter()
+            .find(|cell| finder::round(cell, waits) > place);
         match after.or(needing.first()).copied().cloned() {
             Some(cell) => self.ask_to_open(cell, By::Next),
             // What a silent node last said is no word on who needs him
@@ -554,6 +569,7 @@ impl<Out: Write> Window<Out> {
                     self.finding.seen = session.map(|session| (address, session));
                 }
             }
+            Answered::Waited(wants, since) => self.waited(wants, since),
             Answered::Words(cell, words) => {
                 if self.opening.as_deref() != Some(&cell.address) {
                     return Ok(());
@@ -651,12 +667,20 @@ impl<Out: Write> Window<Out> {
             .seen
             .as_ref()
             .filter(|(address, _)| chosen.is_some_and(|cell| cell.address == *address));
+        let waits = &self.finding.order.waits;
+        let waited = finder::waited(
+            &self.finding.found,
+            waits,
+            self.unread_waits(),
+            (self.clock)(),
+        );
         let shows = Shows {
             typed,
             found: &self.finding.found,
             all: self.finding.all,
             chosen: self.finding.choice.at(),
             seen: seen.map(|(_, session)| session),
+            waited: &waited,
             moving: matches!(self.modes.mode, Mode::Listed(_)),
         };
         finder::draw(frame, self.rows.saturating_sub(1), &shows, &self.theme)

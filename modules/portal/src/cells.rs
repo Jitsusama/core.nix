@@ -7,6 +7,7 @@
 //! tested here beside it, a record at a time.
 
 use std::collections::HashMap;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use daemon_serve::watch::Held;
 use serde_json::Value;
@@ -160,6 +161,109 @@ pub fn turns(held: &Held) -> Turns {
             Some((text(record, "name").to_owned(), turned))
         })
         .collect()
+}
+
+/// Since when each session's cell that needs Joel has, by its address,
+/// as its session's want says it (`wants.since`), each kept as
+/// `instant` puts it, so the one of two that has waited longer is the
+/// one whose letters sort first. A cell whose session says no time
+/// isn't among them, nor one that says it in a way `instant` can't
+/// read.
+pub type Waits = HashMap<String, String>;
+
+/// What places the cells that stand alike in the finder's list: when
+/// each last took a turn, and since when each that needs Joel has.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Order {
+    pub turns: Turns,
+    pub waits: Waits,
+}
+
+impl Order {
+    /// What places the cells held: the turns they took, and the waits
+    /// read for them, where they were.
+    pub fn of(held: &Held, waits: Option<Waits>) -> Self {
+        Self {
+            turns: turns(held),
+            waits: waits.unwrap_or_default(),
+        }
+    }
+}
+
+/// The cells that need Joel with what each asks, by address: what the
+/// waits are read for. So they are read again once a cell comes to
+/// need him, stops, or asks something else, each of which starts or
+/// ends a wait, and never as cells take turns, which moves none.
+pub type Wants = Vec<(Cell, String)>;
+
+/// The cells that need Joel and what each asks, as the node now says
+/// them, in the order it keys them by, which is their addresses'.
+pub fn wants(held: &Held) -> Wants {
+    held.records()
+        .filter(|(_, record)| text(record, "standing") == "needs-you")
+        .filter_map(|(_, record)| Some((cell(record)?, text(record, "asks").to_owned())))
+        .collect()
+}
+
+/// Since when each of `wants` has waited, read from the node's
+/// sessions as it lists them with each one's `wants.since` and nothing
+/// else (`node::waits`). The cell's record doesn't say it: its `since`
+/// is when its session began.
+pub fn waits(wants: &Wants, sessions: &[Value]) -> Waits {
+    wants
+        .iter()
+        .filter_map(|(cell, _)| {
+            let key = format!("session:{}", cell.session);
+            let session = sessions
+                .iter()
+                .find(|session| text(session, "key") == key)?;
+            let since = instant(session.get("wants")?.get("since")?.as_str()?)?;
+            Some((cell.address.clone(), since))
+        })
+        .collect()
+}
+
+/// The seconds since 1970 of an instant as `instant` puts it, its
+/// parts of a second left off; none for a month no calendar has. The
+/// days are counted by the civil calendar with each year begun in
+/// March, so a leap day is a year's last and no month's length is
+/// looked up.
+fn seconds(instant: &str) -> Option<i64> {
+    let figure = |from: usize| instant.get(from..from + 2)?.parse::<i64>().ok();
+    let year = instant.get(..4)?.parse::<i64>().ok()?;
+    let (month, day) = (figure(5)?, figure(8)?);
+    if !(1..=12).contains(&month) {
+        return None;
+    }
+    let year = year - i64::from(month <= 2);
+    let (era, of_era) = (year.div_euclid(400), year.rem_euclid(400));
+    let of_year = (153 * ((month + 9) % 12) + 2) / 5 + day - 1;
+    let days = era * 146_097 + of_era * 365 + of_era / 4 - of_era / 100 + of_year - 719_468;
+    Some(days * 86_400 + figure(11)? * 3600 + figure(14)? * 60 + figure(17)?)
+}
+
+/// How long it is from `since`, an instant as [`Waits`] keeps one, to
+/// `now`, in seconds since 1970: in the largest unit it's whole in and
+/// never less than a minute, "12 min", "15 h", "3 d", as the launcher
+/// says how long a to-do has waited (quickshell's launcher/Ago.js,
+/// `span`), so a wait reads alike wherever Joel meets it. None where
+/// the instant can't be read.
+pub fn waited(since: &str, now: i64) -> Option<String> {
+    let waited = (now - seconds(since)?).max(0);
+    Some(match waited {
+        0..3600 => format!("{} min", (waited / 60).max(1)),
+        3600..86_400 => format!("{} h", waited / 3600),
+        _ => format!("{} d", waited / 86_400),
+    })
+}
+
+/// Now, in seconds since 1970; nought where the clock reads before it.
+pub fn now() -> i64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| {
+            i64::try_from(since.as_secs()).unwrap_or(i64::MAX)
+        })
 }
 
 /// The sessions' cells that need Joel, in no order, a cell made of
@@ -523,6 +627,87 @@ mod tests {
     #[test]
     fn the_cells_that_need_joel_and_the_stuck_are_counted_apart() {
         assert_eq!(wanting(&some()), (2, 1));
+    }
+
+    #[test]
+    fn the_waits_are_read_for_who_needs_joel_and_what_each_asks() {
+        let held = |asks: &str| {
+            let mut mirror = session("MIRROR", "π - The Mirror Builds - world", "needs-you");
+            mirror["asks"] = json!(asks);
+            let mut cells = some();
+            cells.took(&json!({"changed": [mirror]}));
+            cells
+        };
+        let wants = wants(&held("Which rooms?"));
+        let asked: Vec<(&str, &str)> = wants
+            .iter()
+            .map(|(cell, asks)| (cell.address.as_str(), asks.as_str()))
+            .collect();
+        // A machine is no cell, whatever standing a node gives it.
+        assert_eq!(asked, [("MIRROR", "Which rooms?"), ("ROOMS2", "")]);
+        assert_eq!(wants, super::wants(&held("Which rooms?")));
+        assert_ne!(
+            wants,
+            super::wants(&held("Which keys?")),
+            "a cell that asks something else has begun another wait"
+        );
+    }
+
+    #[test]
+    fn since_when_a_cell_has_waited_is_its_session_s_and_never_its_record_s() {
+        let wants = wants(&some());
+        let sessions = [
+            json!({"key": "session:id-MIRROR", "kind": "session",
+                "wants": {"since": "2026-12-08T09:30:00Z"}}),
+            // One that says no time, one that says it unreadably, and
+            // one no cell that needs him keys.
+            json!({"key": "session:id-ROOMS2", "kind": "session"}),
+            json!({"key": "session:id-GATE01", "kind": "session",
+                "wants": {"since": "2026-12-08T08:00:00Z"}}),
+        ];
+        let read = [(
+            "MIRROR".to_owned(),
+            "2026-12-08T09:30:00.000000000".to_owned(),
+        )];
+        assert_eq!(waits(&wants, &sessions), Waits::from(read));
+        let unreadable = [json!({"key": "session:id-ROOMS2", "kind": "session",
+            "wants": {"since": "this morning"}})];
+        assert_eq!(waits(&wants, &unreadable), Waits::new());
+    }
+
+    #[test]
+    fn a_wait_is_said_in_the_largest_unit_it_is_whole_in_and_never_under_a_minute() {
+        // Noon on 8 December 2026, counted from 1970 by hand: 20,795
+        // days and twelve hours.
+        let noon = 20_795 * 86_400 + 12 * 3600;
+        assert_eq!(seconds("2026-12-08T12:00:00.000000000"), Some(noon));
+        // A leap day is counted, and a month no calendar has isn't.
+        let midnight = |day: &str| seconds(&format!("{day}T00:00:00.000000000"));
+        assert_eq!(
+            [midnight("2024-02-28"), midnight("2024-03-01")],
+            [Some(19_781 * 86_400), Some(19_783 * 86_400)]
+        );
+        assert_eq!(seconds("2026-13-08T12:00:00.000000000"), None);
+        let since = |said: &str| instant(said).expect("an instant");
+        for (began, said) in [
+            ("2026-12-08T12:00:00Z", "1 min"),
+            ("2026-12-08T11:59:01Z", "1 min"),
+            ("2026-12-08T11:48:30.5Z", "11 min"),
+            ("2026-12-08T11:00:01Z", "59 min"),
+            ("2026-12-08T11:00:00Z", "1 h"),
+            ("2026-12-07T12:00:01Z", "23 h"),
+            ("2026-12-07T12:00:00Z", "1 d"),
+            ("2026-11-08T12:00:00Z", "30 d"),
+            // A clock behind the session's says no wait less than none.
+            ("2026-12-08T12:05:00Z", "1 min"),
+        ] {
+            assert_eq!(
+                waited(&since(began), noon).as_deref(),
+                Some(said),
+                "a wait since {began}"
+            );
+        }
+        assert_eq!(waited("this morning", noon), None);
     }
 
     #[test]
