@@ -360,10 +360,11 @@ fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
          stands, and went on to ask mycelium nothing: {said:?}, {asked}"
     );
     let again = stop_all(&unkept, &["stop", "all"], false);
+    let answered = String::from_utf8_lossy(&again.stdout);
     assert!(
         again.status.success()
-            && String::from_utf8_lossy(&again.stdout)
-                .contains("a stop on everything already stands, by stop-all-")
+            && answered.contains("a stop on everything already stands, by stop-all-")
+            && !answered.contains("stopped")
             && everything_stops(&unkept).len() == 1,
         "said again, it is told only that the first stands, as that one said, and \
          never that agents are stopped: {again:?}"

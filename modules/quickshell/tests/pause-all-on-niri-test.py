@@ -179,7 +179,9 @@ def test_pause_all_agents_says_a_stop_already_stands_and_no_more(
 ) -> None:
     """A stop that stands may have frozen nothing, so the foot never says agents are stopped."""
     stand_in.asked.clear()
-    stand_in.answer = {"error": {"code": "paused-already", "message": "by stop-all-7"}}
+    # What a serve from before the word changed still answers, which mustn't reach the foot.
+    already = "agents are already stopped, by stop-all-7"
+    stand_in.answer = {"error": {"code": "paused-already", "message": already}}
     pressed_twice(shell, stand_in)
     shell.launcher_until(
         lambda shown: f"{NAME} didn't take: a stop on everything already stands" in foot(shown)
