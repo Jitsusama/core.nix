@@ -12227,26 +12227,12 @@ impl<S: Store> End<S> {
             }
             return Ok(());
         }
-        let (mut went, mut linked) = (0_usize, None);
-        for id in self.ahead.next() {
-            let Some(body) = self.store.message(&id) else {
-                continue;
-            };
-            if is_filed(&body) || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
-                continue;
-            }
-            let from = body.get("from").and_then(Value::as_str);
-            if let Some(from) = from.filter(|from| !self.said_answering(from)) {
-                self.ahead.put_back(from, &id);
-                continue;
-            }
-            let body = unmarked(body);
-            let path = self.path_of(true, &body, &mut linked);
-            send(writing, &Frame::Message { id, body, path }).await?;
-            went += 1;
-        }
+        // Said whether or not each went: a link that ends on a
+        // write says how many had gone before it.
+        let mut went = 0_usize;
+        let said = self.say_owed(writing, &mut went).await;
         if went == 0 {
-            return Ok(());
+            return said;
         }
         let left = match self.ahead.left() {
             0 => String::new(),
@@ -12259,6 +12245,40 @@ impl<S: Store> End<S> {
             self.here,
             self.other
         );
+        said
+    }
+
+    /// Says a keep's worth of the lines owed again, adding to `went`
+    /// as each goes ([`Self::say_again`]). Each is settled as it
+    /// goes, or as it is found one not to say again, so where a
+    /// write fails those left of that worth are counted among what
+    /// the link forgets ([`ahead::Ahead::forgotten`]).
+    async fn say_owed(
+        &mut self,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+        went: &mut usize,
+    ) -> io::Result<()> {
+        let mut linked = None;
+        for id in self.ahead.next() {
+            let body = (self.store.message(&id)).filter(|body| {
+                !is_filed(body) && !mesh::stays_here(body, |earlier| self.store.message(earlier))
+            });
+            let Some(body) = body else {
+                self.ahead.settled(&id);
+                continue;
+            };
+            let from = body.get("from").and_then(Value::as_str);
+            if let Some(from) = from.filter(|from| !self.said_answering(from)) {
+                self.ahead.put_back(from, &id);
+                continue;
+            }
+            let body = unmarked(body);
+            let path = self.path_of(true, &body, &mut linked);
+            let said = id.clone();
+            send(writing, &Frame::Message { id, body, path }).await?;
+            self.ahead.settled(&said);
+            *went += 1;
+        }
         Ok(())
     }
 

@@ -3913,7 +3913,8 @@ Three seams shape a link:
   its id says was sent over a day back. Its log says once when it
   remembers no more, once when lines owed wait for its node to
   say what its machine declares, and, as the link ends, how many
-  it forgets.
+  it forgets, those it was saying again as a write failed among
+  them; how many went again is said though the link ends so.
   At most
   64 wait for one link, the oldest let go for the next, and one
   whose body is more than 65536 bytes as this node would write it,

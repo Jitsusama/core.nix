@@ -74,8 +74,9 @@ pub(super) struct Ahead {
     /// The lines owed again, the oldest of each sender first, and
     /// when each went.
     owed: VecDeque<(String, Instant)>,
-    /// The lines [`Self::next`] last gave, by when each went: one
-    /// of them put back keeps its hour.
+    /// The lines [`Self::next`] last gave and that are not settled
+    /// yet, by when each went: one of them put back keeps its
+    /// hour, and one a link ends before saying is forgotten.
     gave: HashMap<String, Instant>,
     /// How many more may go again before the next keep.
     may: usize,
@@ -126,9 +127,12 @@ impl Ahead {
     }
 
     /// How many lines a link that ends now forgets, and how many of
-    /// them are owed again, where it remembers any.
+    /// them are owed again, where it remembers any. Those
+    /// [`Self::next`] last gave that are not yet settled are owed
+    /// still: a link that ends on a write forgets the rest of what
+    /// it was saying.
     pub(super) fn forgotten(&self) -> Option<(usize, usize)> {
-        let owed = self.owed.len();
+        let owed = self.owed.len() + self.gave.len();
         (self.lines + owed > 0).then_some((self.lines + owed, owed))
     }
 
@@ -150,6 +154,13 @@ impl Ahead {
             self.may += 1;
             self.went_at(from, id, at);
         }
+    }
+
+    /// Notes that the line `id`, which [`Self::next`] just gave,
+    /// went again, or isn't one to say again: this link owes it no
+    /// more.
+    pub(super) fn settled(&mut self, id: &str) {
+        self.gave.remove(id);
     }
 
     fn went_at(&mut self, from: &str, id: &str, at: Instant) {
