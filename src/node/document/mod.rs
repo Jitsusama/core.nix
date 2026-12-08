@@ -711,8 +711,9 @@ fn file_in(folder: &fs::File, name: &str) -> Result<Option<fs::File>, Errno> {
 /// Whether a quest's README, of which `readme` is the beginning, marks
 /// it to keep its documents home: its front matter, found where a
 /// person reading it sees one ([`front`]), blank lines before it or
-/// not, says `documents: home`. The mark is looked for in each line,
-/// as it is written and as it is seen, and through no reader of YAML, which would pass over
+/// not, says `documents: home`. The mark is looked for in each
+/// line, as it is written and as it is seen, and through no reader of
+/// YAML, which would pass over
 /// a key it reads another way than its writer meant: a mark misspelt,
 /// quoted, indented or said on the line after its key is a mark still,
 /// so any word said for `documents`, in any case, keeps them
@@ -757,20 +758,21 @@ enum Marked {
 /// none. Where a line end only some readers keep stands in what was
 /// read so, a wider one ([`ENDS`]) or a return with no line fed after
 /// it, a person may see another front matter than that reading did:
-/// it is read again with a line ended at each wider one, and again
-/// with a line ended where one is fed alone, and what any reading
-/// finds stands, so the others only add. A reader may keep some of
-/// those line ends and not others, so none of the readings is sure
-/// where the front matter closes: where none finds a mark, a whole
-/// line that says one says nothing certain and not none.
+/// it is read again as each other reader ends a line ([`others`]),
+/// and what any reading finds stands, so the others only add. A
+/// reader may keep some of the wider line ends and not others, so
+/// none of the readings is sure where the front matter closes: where
+/// none finds a mark, a whole line that says one says nothing
+/// certain and not none.
 ///
 /// A front matter that closes with no such line end through its
 /// closing line is read by every such reader as it is here: each
 /// opens it on the same line and closes it no later, so what lies
 /// below it is read by none, whatever line end stands there. One
 /// whose closing line is the last thing read, where the read ran to
-/// its bound, closes nothing: that line may be cut short
-/// ([`Front::within`]).
+/// its bound, closes nothing, and a first line that isn't blank and
+/// is the last thing read there opens nothing certain: either may be
+/// cut short ([`Front::within`]).
 fn mark_in(readme: &[u8]) -> Marked {
     let text = !readme.contains(&0);
     let past = u64::try_from(readme.len()).is_ok_and(|read| read >= README_READ);
@@ -785,11 +787,8 @@ fn mark_in(readme: &[u8]) -> Marked {
     if !odd || matches!(marked, Marked::Said) {
         return marked;
     }
-    if readme.contains(ENDS) {
+    for ends in others(&readme) {
         marked = marked.or(front(&readme, ends, true).within(past));
-    }
-    if lone_return(&readme, readme.len()) {
-        marked = marked.or(front(&readme, fed, true).within(past));
     }
     match marked {
         Marked::Said => Marked::Said,
@@ -821,13 +820,27 @@ impl Marked {
 }
 
 /// Whether a whole line of `text` says a word for `documents`
-/// ([`says`]), its lines ended as a writer ends them or, where it
-/// holds a wider line end ([`ENDS`]), at each of those: the last of
-/// either may be cut short, and says nothing.
+/// ([`says`]), its lines ended as a writer ends them or as any other
+/// reader of it does ([`others`]): the last under each may be cut
+/// short, and says nothing.
 fn whole(text: &str) -> bool {
-    let whole = |lines: Vec<&str>| says(&lines[..lines.len().saturating_sub(1)], true);
-    whole(text.split(written).collect())
-        || (text.contains(ENDS) && whole(text.split(ends).collect()))
+    let whole = |ends: Ends| {
+        let lines: Vec<&str> = text.split(ends).collect();
+        says(&lines[..lines.len().saturating_sub(1)], true)
+    };
+    whole(written) || others(text).any(whole)
+}
+
+/// How each reader of `text` that reads it otherwise than as written
+/// ends a line: at each wider line end too where it holds one
+/// ([`ENDS`]); where one is fed alone, where it holds a return with
+/// no line fed after it; and where it holds both, at a line fed and
+/// at each wider one and at no return alone.
+fn others(text: &str) -> impl Iterator<Item = Ends> {
+    let (wide, lone) = (text.contains(ENDS), lone_return(text, text.len()));
+    let each: [(bool, Ends); 3] = [(wide, ends), (lone, fed), (wide && lone, apart)];
+    each.into_iter()
+        .filter_map(|(stands, ends)| stands.then_some(ends))
 }
 
 /// Whether `text` holds, within its first `through` bytes, a return
@@ -850,6 +863,9 @@ const ENDS: [char; 8] = [
     '\u{b}', '\u{c}', '\u{1c}', '\u{1d}', '\u{1e}', '\u{85}', '\u{2028}', '\u{2029}',
 ];
 
+/// Whether a letter ends a line, to one reader of text.
+type Ends = fn(char) -> bool;
+
 /// Whether `letter` ends a line to any reader of text ([`ENDS`]).
 fn ends(letter: char) -> bool {
     written(letter) || ENDS.contains(&letter)
@@ -867,13 +883,20 @@ fn fed(letter: char) -> bool {
     letter == '\n'
 }
 
+/// Whether `letter` ends a line to a reader that ends one at each
+/// wider line end ([`ENDS`]) and where one is fed, and none at a
+/// return alone.
+fn apart(letter: char) -> bool {
+    fed(letter) || ENDS.contains(&letter)
+}
+
 /// The lines of a text, each ended where `ends` says, taken one at a
 /// time so a reading stops where it has read enough.
 struct Lines<'a> {
     /// What is yet to be taken, or none once the last line was.
     rest: Option<&'a str>,
     /// Whether a letter ends a line.
-    ends: fn(char) -> bool,
+    ends: Ends,
 }
 
 impl Lines<'_> {
@@ -922,7 +945,7 @@ fn hidden(letter: char) -> bool {
     (letter.is_control() && letter != '\t')
         || forage::unseen(letter)
         || forage::turns_direction(letter)
-        || letter == '\u{2800}'
+        || letter == forage::BRAILLE_BLANK
 }
 
 /// What `text`, a README's, says of the mark ([`mark_in`]), its
@@ -937,7 +960,7 @@ fn hidden(letter: char) -> bool {
 /// written, only a mark of byte order is taken off, as every build
 /// reads one ([`text_says_home`]). The line that closes it is read
 /// as written either way, so none closes it that didn't.
-fn front(text: &str, ends: fn(char) -> bool, seen: bool) -> Front {
+fn front(text: &str, ends: Ends, seen: bool) -> Front {
     let mut lines = Lines {
         rest: Some(text),
         ends,
@@ -965,7 +988,7 @@ fn front(text: &str, ends: fn(char) -> bool, seen: bool) -> Front {
         return Front {
             marked: Marked::Unsaid,
             through: lines.taken(text),
-            cut: false,
+            cut: lines.rest.is_none(),
         };
     }
     let mut inside = Vec::new();
@@ -1002,8 +1025,9 @@ struct Front {
     /// line that closes the front matter, through the first line
     /// that isn't blank where that opens none, or all of it.
     through: usize,
-    /// Whether the line that closed a front matter was the last of
-    /// the text, with no line end after it.
+    /// Whether the last line it read, the one that closed a front
+    /// matter or the first that isn't blank and opened none, was the
+    /// last of the text, with no line end after it.
     cut: bool,
 }
 
@@ -1021,8 +1045,9 @@ impl Front {
     /// What it says of the mark where the README was read as far as
     /// is read, or `past` that: a line that closed its front matter
     /// as the last thing read may be cut short there and close
-    /// nothing, so a front matter that closed on one with no mark
-    /// says nothing certain and not none.
+    /// nothing, and one that opened none so may be the beginning of
+    /// one that does, so a reading that ended on such a line with no
+    /// mark says nothing certain and not none.
     fn within(self, past: bool) -> Marked {
         match self.marked {
             Marked::Unsaid if self.cut && past => Marked::Unknown { line: false },
