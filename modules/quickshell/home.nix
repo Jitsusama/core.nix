@@ -908,11 +908,13 @@ let
   # An account naming none, or with no pi, says nothing, and its sessions
   # start pi by name. Quoted, as systemd splits an unquoted entry at its
   # spaces and reads a quote as its own, with each % doubled so it reads
-  # none as a specifier.
-  ++
-    lib.optional (machinesPi != null)
-      ''"${lib.replaceStrings [ "%" ] [ "%%" ] (lib.escape [ "\\" "\"" ] "MACHINES_PI=${machinesPi}")}"'';
+  # none as a specifier. Its text alone is told, so a path given as a file
+  # of this flake's is never copied to the store to be named from there.
+  ++ lib.optional (machinesPi != null) ''"${piTold}"'';
   machinesPi = config.jitsusama.pi.program or null;
+  piTold = lib.replaceStrings [ "%" ] [ "%%" ] (
+    lib.escape [ "\\" "\"" ] "MACHINES_PI=${toString machinesPi}"
+  );
   # What the shell's environment never holds, whatever sets it, each name's
   # reason given where the unit takes them (UnsetEnvironment, below).
   shellUnsets = [
