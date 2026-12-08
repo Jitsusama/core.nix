@@ -179,3 +179,70 @@ async fn a_session_here_held_as_an_id_is_joined_by_it_in_this_nodes_own_words() 
     let there = skiff.attach(&held_on_heron("5e55aa01"));
     assert_eq!(there, None, "and one elsewhere by nothing, with no link");
 }
+
+/// Skiff's node over `dir`, the sessions `store` holds judged once.
+fn judging_skiff(dir: &Path, store: &Memory) -> Shared<Memory> {
+    let processes = Processes::Folder("/nowhere/proc".into());
+    let skiff = holding_skiff(dir, store.clone(), None, processes);
+    skiff.read_sessions();
+    skiff
+}
+
+/// The session `id` as `skiff` lists it.
+fn listed(skiff: &Shared<Memory>, id: &str) -> Session {
+    let sessions = skiff.lock().state.sessions();
+    let found = sessions.into_iter().find(|session| session.id == id);
+    found.expect("a session listed by that id")
+}
+
+// What a judgement of the sessions does that no test held, pinned
+// ahead of one that keeps what it made of each presence. A session
+// on another machine is joined through the link that reaches it,
+// which comes with nothing of its presence moving: the judgement
+// after it came lists it with the words that join it.
+#[tokio::test]
+async fn a_session_elsewhere_is_joined_once_its_link_comes_as_its_presence_stands() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let far = json!({"session": "0e51", "addresses": ["LANE01"], "groups": [],
+                     "state": "idle", "at": "2026-12-08T17:00:00Z",
+                     "heldAs": "5e55aa01"});
+    store.start_elsewhere("0e51", "heron", far);
+    let skiff = judging_skiff(dir.path(), &store);
+    assert_eq!(listed(&skiff, "0e51").attach, None, "no link reaches it");
+
+    let _link = skiff.asks.taking_a_run("heron");
+    skiff.read_sessions();
+    let joined = listed(&skiff, "0e51").attach;
+    assert!(joined.is_some(), "its link came, so words join it");
+}
+
+// And of two presences that say one session, each judgement gives
+// the list both, so the later is the one listed, whichever of them
+// moved.
+#[tokio::test]
+async fn of_two_presences_that_say_one_session_the_later_is_listed_whichever_moved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let says = |title: &str| {
+        json!({"session": "s-9", "addresses": ["OAR009"], "groups": [], "busy": false,
+               "state": "listening", "title": title, "at": "2026-12-08T17:00:00Z",
+               "owner": {"pid": 7009}})
+    };
+    store.start_here("k-1", says("Rowing"), true);
+    store.start_here("k-2", says("Bailing"), true);
+    let skiff = judging_skiff(dir.path(), &store);
+    let title = listed(&skiff, "s-9").title;
+    assert_eq!(title.as_deref(), Some("Bailing"), "the later is listed");
+
+    store.start_here("k-1", says("Sculling"), true);
+    for _ in 0..2 {
+        skiff.read_sessions();
+        let title = listed(&skiff, "s-9").title;
+        assert_eq!(
+            title.as_deref(),
+            Some("Bailing"),
+            "though the earlier moved"
+        );
+    }
+}
