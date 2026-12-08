@@ -310,7 +310,7 @@ it("a cell's maker is the starter its node's book names, never one read from its
 // room's cell among them, while a cell's record also says who asked for
 // it (`made_by`), which the map never read: a seat a hub asked for hung
 // by talk alone.
-it("a cell hangs from the cell its record says asked for it, said as that cell's word", () => {
+it("a cell's record names the cell that asked for it, said after its starter as that cell's word", () => {
   const cells = [
     record("TERN01", "kestrel", { made_by: { cell: "OSPREY" } }),
     record("GULL01", "kestrel", {
@@ -323,10 +323,39 @@ it("a cell hangs from the cell its record says asked for it, said as that cell's
     record("SKIFF1", "skiff"),
   ];
   assert.deepEqual(nowOf(told(undefined, cells), AT).made, [
+    { cell: "GULL01", by: "SKIFF1" },
+    { cell: "KITE01", by: "SKIFF1" },
     { cell: "TERN01", by: "OSPREY", asked: true },
     { cell: "GULL01", by: "OSPREY", asked: true },
-    { cell: "KITE01", by: "SKIFF1" },
   ]);
+});
+
+it("a cell its starter also asked for is said once, as the book's", () => {
+  const cells = [
+    record("TERN01", "kestrel", {
+      made_by: { cell: "OSPREY" },
+      started_by: "OSPREY",
+      started_by_from: "book",
+    }),
+    record("OSPREY", "osprey"),
+  ];
+  assert.deepEqual(nowOf(told(undefined, cells), AT).made, [{ cell: "TERN01", by: "OSPREY" }]);
+});
+
+it("of two copies of a cell, who asked is read off the copy started latest", () => {
+  const stale = record("HERON1", "osprey", {
+    key: "cell:HERON1@osprey",
+    since: "2026-11-19T00:00:00Z",
+    made_by: { cell: "OSPREY" },
+  });
+  const moved = record("HERON1", "kestrel", { since: "2026-11-19T00:30:00Z", made_by: "person" });
+  const asker = record("OSPREY", "osprey");
+  assert.deepEqual(nowOf(told(undefined, [stale, moved, asker]), AT).made, []);
+  assert.deepEqual(
+    nowOf(told(undefined, [moved, stale, asker]), AT).made,
+    [],
+    "the copy told last should not win over the one started latest",
+  );
 });
 
 it("who asked is read without regard to case, and named as that cell is drawn", () => {
@@ -336,11 +365,22 @@ it("who asked is read without regard to case, and named as that cell is drawn", 
   ]);
 });
 
+it("a cell of exactly the asker's name is the asker, whatever else differs only by case", () => {
+  const cells = [
+    record("osprey", "skiff"),
+    record("OSPREY", "osprey"),
+    record("TERN01", "kestrel", { made_by: { cell: "OSPREY" } }),
+  ];
+  assert.deepEqual(nowOf(told(undefined, cells), AT).made, [
+    { cell: "TERN01", by: "OSPREY", asked: true },
+  ]);
+});
+
 it("a cell asked for by a person, by itself, by none drawn or in no shape hangs as its book says", () => {
   const book = { started_by: "SKIFF1", started_by_from: "book" };
   const cells = [
     record("TERN01", "kestrel", { made_by: "person", ...book }),
-    record("GULL01", "kestrel", { made_by: { cell: "GULL01" }, ...book }),
+    record("GULL01", "kestrel", { made_by: { cell: "gull01" }, ...book }),
     record("KITE01", "kestrel", { made_by: { cell: "FARAWAY" }, ...book }),
     record("HERON1", "kestrel", { made_by: "SKIFF1" }),
     record("HERON2", "kestrel", { made_by: { cell: 7 } }),

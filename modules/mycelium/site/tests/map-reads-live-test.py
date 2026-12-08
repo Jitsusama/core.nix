@@ -5288,9 +5288,21 @@ def test_a_cell_stands_by_the_cell_that_asked_for_it_and_says_so(
         page.locator("#now-control").click()
         the_drawer_is(page, "Now", why="Now never opened")
         expect(body, "Now counted an asking as the node's own knowledge").to_contain_text(
-            "The node says which cell made 3 of the 7, "
+            "4 stand by the cell that made or asked for them, 1 by a cell they talk with, "
+            "2 by no other and 0 alone. The node says which cell made 3 of the 7, "
             "1 more name the cell that asked for them, and the map guesses at none of the rest"
         )
+        # The cell that asked says so of the cell standing by it, apart
+        # from the one that only talks with it.
+        page.keyboard.press("Escape")
+        page.evaluate("location.hash = '#net=cell.HERON1'")
+        expect(body, "a cell said it made the cell it only asked for").to_contain_text(
+            "A cell with 2 cells standing by it: 1 it asked for and 1 that talk with it",
+            timeout=PACE_MS,
+        )
+        page.keyboard.press("Escape")
+        page.locator("#now-control").click()
+        the_drawer_is(page, "Now", why="Now never opened again")
         # A person asking, said of the same cell, hangs it from none.
         made_node.tell("cell", changed=[{**asked, "made_by": "person"}])
         page.wait_for_function(f"{PAINTED}.made === {len(MADE_BY)}", timeout=PACE_MS)

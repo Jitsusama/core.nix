@@ -114,22 +114,64 @@ it("a cell that splits takes the cells hanging from it along", () => {
   assert.deepEqual(weave.roots, ["GULL01"]);
 });
 
-// A cell another asked for hangs from it as from a maker, and its stem
-// says it is by the asker's word, which the drawer says apart; of two
-// makings said of one cell the first stands, and a ring of askers closes
-// no loop.
-it("a cell hangs from the cell that asked for it, its stem said as asked", () => {
+// A cell another asked for hangs from it as from a maker, ahead of its
+// own starter, and its stem says it is by the asker's word, which the
+// drawer says apart. The cells hanging from it go where it goes.
+it("a cell hangs from the cell that asked for it, ahead of its starter, its stem said as asked", () => {
   const made = [
-    { cell: "TERN01", by: "OSPREY", asked: true as const },
     { cell: "TERN01", by: "SKIFF1" },
     { cell: "GULL01", by: "TERN01" },
-    { cell: "OSPREY", by: "GULL01", asked: true as const },
+    { cell: "TERN01", by: "OSPREY", asked: true as const },
   ];
   const weave = weaveOf(["OSPREY", "TERN01", "GULL01", "SKIFF1"], made, []);
   assert.deepEqual(stemsOf(weave.stems), {
     GULL01: { from: "TERN01", by: "made" },
     TERN01: { from: "OSPREY", by: "made", asked: true },
   });
+});
+
+// An asking is a word the node proves nothing of, so it moves the cell
+// it is said of alone: one said by a cell the node's book hangs from
+// that cell would unseat the book's stem, and is refused.
+it("an asking unseats no stem the book gave another cell, however the two were told", () => {
+  const book = { cell: "GULL01", by: "TERN01" };
+  const asking = { cell: "TERN01", by: "GULL01", asked: true as const };
+  for (const made of [
+    [book, asking],
+    [asking, book],
+  ]) {
+    const weave = weaveOf(["TERN01", "GULL01"], made, []);
+    assert.deepEqual(stemsOf(weave.stems), { GULL01: { from: "TERN01", by: "made" } });
+  }
+});
+
+it("an asking the map can't hang leaves the cell by its starter", () => {
+  const made = [
+    { cell: "TERN01", by: "SKIFF1" },
+    { cell: "GULL01", by: "TERN01" },
+    { cell: "TERN01", by: "GULL01", asked: true as const },
+    { cell: "SKIFF1", by: "FARAWAY", asked: true as const },
+  ];
+  const weave = weaveOf(["TERN01", "GULL01", "SKIFF1"], made, []);
+  assert.deepEqual(stemsOf(weave.stems), {
+    GULL01: { from: "TERN01", by: "made" },
+    TERN01: { from: "SKIFF1", by: "made" },
+  });
+});
+
+it("of a ring of askers the same one is refused, however they were told", () => {
+  const ring = [
+    { cell: "TERN01", by: "GULL01", asked: true as const },
+    { cell: "GULL01", by: "OSPREY", asked: true as const },
+    { cell: "OSPREY", by: "TERN01", asked: true as const },
+  ];
+  for (const made of [ring, ring.toReversed()]) {
+    const weave = weaveOf(["TERN01", "GULL01", "OSPREY"], made, []);
+    assert.deepEqual(stemsOf(weave.stems), {
+      GULL01: { from: "OSPREY", by: "made", asked: true },
+      OSPREY: { from: "TERN01", by: "made", asked: true },
+    });
+  }
 });
 
 it("a maker that isn't drawn, a cell said to have made itself and a loop hang nothing", () => {
