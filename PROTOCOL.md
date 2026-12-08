@@ -2476,13 +2476,34 @@ The lines are:
     node's booked that worker's name, so its dial held the worker's
     hello to that name before the machine linked; of any other
     worker it asks none, answering its node that it would start
-    nothing that came back, so no session is told. Such a dial
+    nothing that came back, so no session is told. Nor does it
+    send one to a machine its node made for the person, no worker
+    by its way in, while it would weigh what that machine asks as a
+    worker's, by what the two machines declare or while one has yet
+    to say what it declares: that arrival would be no carry's this
+    end asked. The start must be asked under a name of that
+    worker's own, its machine's name, cut to 47 bytes, a dash and
+    sixteen hex digits, as a node names each start it asks of
+    another machine: this machine's node joins a start to one asked
+    before under the same name. Such a dial
     proves no name as a key does, so the start is handed on unproven
-    and its mark as the person's carry doesn't pass. One that
+    and its mark as the person's carry doesn't pass: by reading the
+    node, the session then arrives under a new address, the alias
+    and ties of its cell left behind. One that
     declares no fence is handed on
     declaring the agent fence, so this machine's node starts it in
     that fence or not at all, since an agent on the room wrote the
-    handover it reads. Every other start of a worker's stays refused
+    handover it reads. By reading the node, one that holds its
+    fences runs the whole arrival within that fence's launcher, and
+    one whose pi fences itself lays none, so there the arrival's
+    steps before pi read the handover as the node's own account.
+    The room weighed the arrival as it declared it, before this end
+    raised its fence, so a machine that can't start it in the agent
+    fence refuses it once its session has ended on the room. A
+    carry to this machine that another machine's end asks the
+    worker is held by neither end: its arrivals are no carry's this
+    end asked, and are weighed as any other start of that worker's.
+    Every other start of a worker's stays refused
     as it was:
     an agent on a room starts nothing on the machine that made it,
     and this lets only what the person asked there. No time limits
