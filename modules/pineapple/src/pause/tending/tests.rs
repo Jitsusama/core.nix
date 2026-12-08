@@ -569,20 +569,28 @@ fn a_stop_found_standing_has_its_own_resume_told_again_within_the_hours_lines() 
          resume, which stays held back"
     );
     // The stop's own record reads by turns: found standing at one
-    // look, taken for resumed at the next.
-    let by_turns: Vec<String> = (0..5)
-        .flat_map(|turn| {
-            let at = (3 + 2 * turn) * MINUTE;
+    // look, taken for resumed at the next two.
+    let by_turns: Vec<Vec<String>> = (0..5)
+        .map(|turn| {
+            let at = (3 + 3 * turn) * MINUTE;
             let mut told = tending.lines(&waiting("stop-all-1"), at);
             told.extend(tending.lines(&stuck("nowhere"), at + MINUTE));
+            told.extend(tending.lines(&stuck("nowhere"), at + 2 * MINUTE));
             told
         })
         .collect();
     assert_eq!(
         by_turns,
-        vec![rationed(line, 2), rationed(line, 3), rationed(line, 4)],
-        "found standing itself, its resume is told again in the same words each time \
-         it comes, until the hour's four lines are spent"
+        vec![
+            vec![rationed(line, 2)],
+            vec![rationed(line, 3)],
+            vec![rationed(line, 4)],
+            Vec::new(),
+            Vec::new(),
+        ],
+        "found standing itself, its resume is told again in the same words when it \
+         comes, once, the try a minute after held back as before, until the hour's \
+         four lines are spent"
     );
 }
 

@@ -214,9 +214,13 @@ impl Tending {
     /// its end is still said. A stop found standing, as after a look
     /// that took it for resumed, has what was told of its resume ended
     /// as [`Hourly::ended`] ends it: the same words are told when its
-    /// resume comes, and its lines of the last hour still count, so a
-    /// stop whose record reads by turns costs four lines an hour, not
-    /// one at every other look. What couldn't be held and isn't
+    /// resume comes, and its lines of the last hour still count, so the
+    /// resume of a stop whose record reads by turns is told four times
+    /// an hour, not at every other look, and once those are spent goes
+    /// untold, a real one too, until the oldest is an hour old. That
+    /// holds for this line alone: the look that took such a stop for
+    /// resumed found none standing, so what else is told of it starts
+    /// over there as above. What couldn't be held and isn't
     /// among what fails has ended, starts once they are listed and work
     /// at any look, as each look holds it, though never at a look where
     /// something it [`rests_on`] fails, which looked at none of it. Its

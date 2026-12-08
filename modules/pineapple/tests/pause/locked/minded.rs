@@ -18,10 +18,14 @@ const UNWRITTEN: &str = "couldn't write down what was undone";
 /// other machine asked among them.
 const WHOLE: [usize; 3] = [1, 1, 4];
 
-/// How a line opens that names this machine alone, its mark
-/// unwritten: that of a try of the mark alone, which asks nothing of
-/// any machine, and of a whole undo of a stop that reached no other.
-const RETRIED: &str = "resuming every session on here; here couldn't write down what was undone";
+/// Whether `line` says a resume of this machine alone, its mark
+/// unwritten, and goes on to name no other: the line of a try of the
+/// mark alone, which asks nothing of any machine, and of a whole undo
+/// of a stop that reached no other.
+fn names_here_alone(line: &str) -> bool {
+    line.starts_with("resuming every session on here; here couldn't write down what was undone")
+        && !line.contains("; mac ")
+}
 
 /// A look at `at` by a daemon that minds `tending` from look to look:
 /// the lines it journals, and how often it asked for agents' timers
@@ -93,7 +97,7 @@ fn a_daemon_undoes_once_what_it_cant_mark_undone_and_marks_it_once_it_can() {
             && late == quiet
             && again == [0; 3]
             && retold.len() == 1
-            && retold[0].starts_with(RETRIED)
+            && names_here_alone(&retold[0])
             && held_back == quiet
             && waiting == quiet
             && waited,
@@ -311,7 +315,7 @@ fn a_stop_found_standing_forgets_only_what_was_minded_of_itself() {
             && second == WHOLE
             && marks == [0; 3]
             && marked.len() == 1
-            && marked[0].starts_with(RETRIED),
+            && names_here_alone(&marked[0]),
         "a newer stop found standing forgets nothing minded of the older one beside \
          it, undone and unmarked: once the newer is resumed it alone is undone, and a \
          minute on from the older's undo only its mark is tried, which its line \
@@ -349,7 +353,7 @@ fn a_stop_found_standing_has_its_resume_told_when_it_comes() {
     let nth = |nth: usize| format!("line {nth} of at most 4 in the last hour");
     assert!(
         mistaken.len() == 1
-            && mistaken[0].starts_with(RETRIED)
+            && names_here_alone(&mistaken[0])
             && mistaken[0].ends_with(&nth(1))
             && told == [mistaken[0].replace(&nth(1), &nth(2))],
         "a look that took a stop for resumed told its undo and the mark unwritten; \
