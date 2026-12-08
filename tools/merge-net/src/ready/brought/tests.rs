@@ -8,11 +8,13 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 
+mod moves;
+
 /// A tree named for `name` on the branch `head`, whose one commit
 /// adds `ours` on a main that has since added `theirs`, with the
 /// head's commit and main's. Its own config names who commits,
-/// signs nothing and runs no hook, since the merge is made by the
-/// git `ready` runs, which heeds its asker's config.
+/// signs nothing, verifies nothing and runs no hook, since the merge
+/// is made by the git `ready` runs, which heeds its asker's config.
 pub(in crate::ready::brought) fn tree(
     name: &str,
     ours: &str,
@@ -24,6 +26,7 @@ pub(in crate::ready::brought) fn tree(
         ["user.email", "t@t"],
         ["commit.gpgsign", "false"],
         ["core.hooksPath", "/dev/null"],
+        ["merge.verifySignatures", "false"],
     ] {
         git_in(&repo, &["config", key, value]);
     }
@@ -185,7 +188,10 @@ fn a_tree_is_said_as_it_was_after_a_refused_merge_only_where_it_is() {
             stuck.clone(),
             Brought::Stuck(
                 "merge-net couldn't take origin's main in here itself, and this tree's \
-                 head and the files git tracks are as they were: git said no"
+                 head and the files git tracks are as they were: git said no; ask \
+                 merge-net ready again once any file of this tree's that git names \
+                 there is moved away or committed, since a merge by hand before that \
+                 may lose it"
                     .to_owned()
             ),
             stuck,
@@ -291,7 +297,10 @@ fn a_head_that_isnt_the_merge_starts_no_run_and_is_all_that_is_said() {
             )),
             Brought::Stuck(
                 "merge-net couldn't take origin's main in here itself, and this tree's \
-                 head and the files git tracks are as they were: git moved nothing"
+                 head and the files git tracks are as they were: git moved nothing; ask \
+                 merge-net ready again once any file of this tree's that git names \
+                 there is moved away or committed, since a merge by hand before that \
+                 may lose it"
                     .to_owned()
             ),
         ],
@@ -522,181 +531,5 @@ fn a_merge_git_cant_commit_leaves_the_tree_as_it_was() {
     assert!(
         said.starts_with(begins) && said.contains("sign"),
         "a merge git couldn't commit wasn't said as that, with git's words: {said}"
-    );
-}
-
-#[test]
-fn no_setting_of_the_askers_makes_another_merge_of_it() {
-    // Each, heeded, makes a merge that keeps none of main; the
-    // branch's name holds what an option on the command line is cut
-    // at.
-    for (name, key) in [
-        ("brought-steered", "branch.he=ad.mergeOptions"),
-        ("brought-strategy", "pull.twohead"),
-    ] {
-        let (repo, head, main) = tree(name, "ours", "theirs");
-        git_in(&repo, &["branch", "-m", "he=ad"]);
-        let steers = key
-            .strip_prefix("pull.")
-            .map_or("--no-ff -s ours", |_| "ours");
-        git_in(&repo, &["config", key, steers]);
-        let (did, ran) = brought(&repo, &head, &main, [false, false]);
-        let new = git_in(&repo, &["rev-parse", "HEAD"]);
-        let made = [
-            git_in(&repo, &["log", "-1", "--format=%P"]),
-            git_in(&repo, &["ls-files"]),
-            git_in(&repo, &["status", "--porcelain"]),
-        ];
-        let _ = fs::remove_dir_all(&repo);
-        assert_eq!(
-            made,
-            [
-                format!("{head} {main}"),
-                "first\nours\ntheirs".to_owned(),
-                String::new(),
-            ],
-            "{key} made another merge than the one weighed, or left the tree holding \
-             less than both sides"
-        );
-        assert!(
-            matches!(did, Brought::Taken { .. }),
-            "a tree that sets {key} didn't have main taken in: {did:?}"
-        );
-        assert_eq!(
-            ran,
-            [new],
-            "the run wasn't started at the head that took main in, under {key}"
-        );
-    }
-}
-
-#[test]
-fn a_move_git_refuses_over_a_file_is_the_last_thing_said_and_the_file_kept() {
-    // A file that wasn't there when the tree was read, as one made
-    // between the reading and the move: the move is asked directly.
-    let (repo, head, main) = tree("brought-gap", "ours", "theirs");
-    let Ok(merge) = weighed(&repo, &head, &main) else {
-        panic!("git couldn't weigh a merge that clashes nowhere");
-    };
-    write(&repo, "theirs", "nobody's\n");
-    ignore(&repo, "theirs\n");
-    let asked = Asked {
-        folder: &repo,
-        commit: &head,
-        main: &main,
-        going: false,
-        leaves: false,
-    };
-    let ran = RefCell::new(0);
-    let did = moved(
-        &|arguments| crate::git_at(&repo, arguments),
-        &asked,
-        "head",
-        &|| merged(&asked, "head", &merge.tree),
-        &|_| {
-            *ran.borrow_mut() += 1;
-            (true, None)
-        },
-    );
-    let after = [
-        git_in(&repo, &["rev-parse", "HEAD"]),
-        fs::read_to_string(repo.join("theirs")).unwrap_or_default(),
-        git_in(&repo, &["status", "--porcelain"]),
-    ];
-    let _ = fs::remove_dir_all(&repo);
-    let Brought::Stuck(said) = did else {
-        panic!("a move git refused wasn't the last thing said: {did:?}");
-    };
-    let begins = "merge-net couldn't take origin's main in here itself, and this tree's \
-                  head and the files git tracks are as they were: git made the merge of ";
-    assert!(
-        said.starts_with(begins)
-            && said.contains("wouldn't move this tree to it")
-            && said.contains("ask merge-net ready again")
-            && said.contains("theirs"),
-        "a move git refused over a file wasn't said as that, with git's words of the \
-         file and what to do about it: {said}"
-    );
-    assert_eq!(
-        (after, ran.into_inner()),
-        ([head, "nobody's\n".to_owned(), String::new()], 0),
-        "a move git refused left the tree off its head, the ignored file written \
-         over or something uncommitted, or a run was started"
-    );
-}
-
-#[test]
-fn a_tree_that_verifies_what_it_merges_or_cant_say_what_it_signs_is_left() {
-    let (strict, at, onto) = tree("brought-verifies", "ours", "theirs");
-    git_in(&strict, &["config", "merge.verifySignatures", "true"]);
-    let (did, after) = tried(&strict, &at, &onto, "ours");
-    assert_eq!(
-        (did, after),
-        (
-            Brought::Left(Some(
-                "merge-net takes origin's main in itself only where git isn't set to \
-                 verify what it merges, and merge.verifySignatures is set in this tree, \
-                 which the merge made here would pass in main's place"
-                    .to_owned()
-            )),
-            [at, "false".to_owned(), "ours\n".to_owned()]
-        ),
-        "a tree that has git verify what it merges had main taken in, or wasn't told why"
-    );
-    let (unsure, head, main) = tree("brought-unsure", "ours", "theirs");
-    git_in(&unsure, &["config", "commit.gpgsign", "perhaps"]);
-    let (did, after) = tried(&unsure, &head, &main, "ours");
-    assert_eq!(
-        after,
-        [head, "false".to_owned(), "ours\n".to_owned()],
-        "a tree whose signing git couldn't read had main taken in"
-    );
-    let Brought::Left(Some(said)) = did else {
-        panic!("a tree whose signing git couldn't read wasn't said as left: {did:?}");
-    };
-    assert!(
-        said.contains("left this tree as it was: git couldn't say whether commits are signed")
-            && said.contains("perhaps"),
-        "a signing setting git couldn't read wasn't said with git's words: {said}"
-    );
-}
-
-#[test]
-fn a_head_that_slipped_back_is_moved_nowhere_and_the_merge_is_of_the_commit_asked() {
-    let (repo, head, main) = tree("brought-slipped", "ours", "theirs");
-    // The head goes back to the commit before, as its writer's hand
-    // does between the tree being read and the merge.
-    git_in(&repo, &["reset", "-q", "--hard", "HEAD~1"]);
-    let back = git_in(&repo, &["rev-parse", "HEAD"]);
-    let Ok(merge) = weighed(&repo, &head, &main) else {
-        panic!("git couldn't weigh a merge that clashes nowhere");
-    };
-    let holds = git_in(&repo, &["ls-tree", "--name-only", &merge.tree]);
-    let asked = Asked {
-        folder: &repo,
-        commit: &head,
-        main: &main,
-        going: false,
-        leaves: false,
-    };
-    let did = merged(&asked, "head", &merge.tree);
-    let after = git_in(&repo, &["rev-parse", "HEAD"]);
-    let _ = fs::remove_dir_all(&repo);
-    assert_eq!(
-        (holds.as_str(), merge.writes),
-        ("first\nours\ntheirs", vec![PathBuf::from("theirs")]),
-        "the merge weighed wasn't of the commit asked of and main, whatever the \
-         tree's head had become"
-    );
-    assert_eq!(
-        (did, after),
-        (
-            Err(Unmade::Uncommitted(format!(
-                "this tree's head moved to {} while the merge was weighed",
-                short(&back)
-            ))),
-            back
-        ),
-        "a head that slipped back was carried forward to the merge, or wasn't said"
     );
 }
