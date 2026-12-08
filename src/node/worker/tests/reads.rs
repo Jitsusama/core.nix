@@ -6,8 +6,7 @@
 
 use std::fs;
 use std::io::{BufRead as _, BufReader};
-use std::os::unix::fs::MetadataExt as _;
-use std::os::unix::fs::PermissionsExt as _;
+use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -28,6 +27,7 @@ mod given_up;
 mod refused;
 mod shares;
 mod stood;
+mod words;
 
 /// Skiff as a room, its sessions run as an account of their own: the
 /// reading lane's own session in hold 5e551011, where this process runs
@@ -405,17 +405,16 @@ async fn a_read_through_the_worker_socket_keeps_nothing_and_tells_no_more() {
         }
         let mut cells = cells;
         let hello = cells.ask(&json!({"id": 1, "ask": "hello"}));
-        let kinds: Vec<&String> = hello["kinds"]
+        let kinds: Vec<&str> = hello["kinds"]
             .as_object()
             .expect("its kinds")
             .keys()
+            .map(String::as_str)
             .collect();
         assert_eq!(
-            kinds,
-            [
-                "builder", "formed", "machine", "receptor", "session", "team", "woven"
-            ],
-            "it says only what a read of the cells lists: {hello}"
+            kinds.join(" "),
+            "builder forage formed machine receptor session team unanswered woven",
+            "only what a read of the cells lists, and its node's words: {hello}"
         );
         let watched = cells.ask(&json!({"id": 2, "ask": "watch", "kind": "message"}));
         assert_eq!(

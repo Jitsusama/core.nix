@@ -48,3 +48,10 @@ once plain is said under the room's name. A machine no link reaches
 is refused as plainly, and
 the node's log says an ask of a take by the line that names its
 room, and one of a machine no link reaches by its hold alone.
+
+`words.rs` holds the words a room's node holds, read through the
+worker socket, a module of `../reads.rs` that shares its helpers: a
+hold that reads the realm reads the latest messages, what waits on
+the mesh and its machine's forages, each as the node's own socket
+answers; a strict hold, and one whose fence the node never said,
+reads none of them, and a strict one is told what that is for.
