@@ -53238,6 +53238,99 @@ mod tests {
         );
     }
 
+    // What its node kept lets nothing the ask in hand wouldn't: a
+    // worker no make of skiff's booked, an arrival an orchestrator
+    // ordered, one that says more than an arrival and one that left
+    // another machine stay refused as every start of a worker's,
+    // whatever is kept on disk.
+    #[tokio::test]
+    async fn what_its_node_kept_of_a_carry_asked_back_lets_no_other_start_of_a_workers() {
+        let again = Back {
+            carry: None,
+            kept: &["01b2", CARRIED],
+            ..Back::ASKED
+        };
+        let unbooked = Back {
+            booked: false,
+            ..again
+        };
+        let home = arrival("tern", "skiff", "01b2");
+        let ordered = crate::carry::Ordered {
+            by: "16V6F4".to_owned(),
+            why: "it needs the camera".to_owned(),
+        };
+        let one = crate::carry::Done {
+            session: "01b2".to_owned(),
+            started_before: None,
+        };
+        let mut bidden = crate::carry::arriving(CARRIED, "tern", "skiff", &one, Some(&ordered));
+        bidden.once.clone_from(&home.once);
+        let mut longer = home.clone();
+        longer.command.push("more".to_owned());
+        let mut elsewhere = arrival("wren", "skiff", "01b2");
+        elsewhere.once.clone_from(&home.once);
+        let cases = [
+            ("a worker no make of skiff's booked", unbooked, home),
+            ("one an orchestrator ordered", again, bidden),
+            ("one whose command says more", again, longer),
+            ("one that left another machine", again, elsewhere),
+        ];
+        for (what, back, start) in cases {
+            let (reply, handed) = start_asked_back(back, start).await;
+            assert_eq!(
+                reply,
+                Err("skiff starts nothing for a worker".to_owned()),
+                "{what} is refused as every start of a worker's"
+            );
+            assert!(
+                handed.is_empty(),
+                "{what}: skiff's node is handed nothing: {handed:?}"
+            );
+        }
+    }
+
+    // Council 000117: an ask in hand that listed the session and
+    // let it under one name holds it to that name, and what is kept
+    // on disk isn't asked, whatever a later ask of the node's kept
+    // there of the session.
+    #[tokio::test]
+    async fn an_ask_in_hand_that_let_an_arrival_holds_it_whatever_is_kept_after() {
+        let back = Back {
+            kept: &[CARRIED],
+            ..Back::ASKED
+        };
+        let mut link = skiff_linked_back(back).await;
+        let places = link.places.clone().expect("skiff shares quests");
+        let _carrying = asks_the_carry(&link.asks, back).expect("a carry to ask");
+        let a_carry = |frame: &Frame| matches!(frame, Frame::Carry { .. });
+        heard_until(&mut link.lines, a_carry).await;
+        let asked = Frame::Start {
+            ask: 9,
+            start: Box::new(arrival("tern", "skiff", "01b2")),
+        };
+        says(&mut link.far, &[asked]).await;
+        let reply = started_for(&mut link.lines, &[9]).await.remove(&9);
+        assert!(
+            matches!(&reply, Some(Ok(Response::Started(_)))),
+            "it arrives: {reply:?}"
+        );
+        // A later ask of the node's lists it on disk, under no name.
+        keeps_back(&places, &["01b2"]);
+        let mut again = arrival("tern", "skiff", "01b2");
+        again.once = Some("tern-fedcba9876543210".to_owned());
+        let asked = Frame::Start {
+            ask: 10,
+            start: Box::new(again),
+        };
+        says(&mut link.far, &[asked]).await;
+        let reply = started_for(&mut link.lines, &[10]).await.remove(&10);
+        assert_eq!(
+            reply,
+            Some(Err("skiff starts nothing for a worker".to_owned())),
+            "under another name it is refused, as the ask in hand holds it"
+        );
+    }
+
     // The council on this change (000104), 8 December 2026: a room
     // lifts its refusal of a carry back on its maker's `homes`, so a
     // maker that says it must ask no carry back whose arrivals it
