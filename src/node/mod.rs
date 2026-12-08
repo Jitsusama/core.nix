@@ -18186,8 +18186,8 @@ impl<S: Store> Shared<S> {
             }
             !stands
         };
-        let waiter = "the start it linked for";
-        let waited = (self.until_fed(there, machine, (&lacked, waiter), within, changed)).await;
+        let who = "the start it linked for";
+        let waited = (self.until_fed(there, machine, (&lacked, who), within, changed)).await;
         if mine {
             let mut inner = self.lock();
             if (inner.feeding.get(machine)).is_some_and(|(_, ends)| *ends == until) {
@@ -18239,7 +18239,7 @@ impl<S: Store> Shared<S> {
         within: Duration,
         changed: &mut watch::Receiver<u64>,
     ) -> Option<Waited> {
-        let (lacked, waiter) = said;
+        let (lacked, who) = said;
         let began = tokio::time::Instant::now();
         // Read of the realm's other machines alone, which this one is
         // never among: each wake would else measure this machine too.
@@ -18269,7 +18269,7 @@ impl<S: Store> Shared<S> {
                     said!(
                         "{machine}'s record can't be read {:.0}s into the wait for its \
                          room to be handed {lacked}, which says nothing of whether it \
-                         was, so {waiter} waits on",
+                         was, so {who} waits on",
                         began.elapsed().as_secs_f64()
                     );
                 }
@@ -18362,8 +18362,8 @@ impl<S: Store> Shared<S> {
             left.as_secs_f64()
         );
         let began = tokio::time::Instant::now();
-        let waiter = "the start that waits beside the one it linked for";
-        let waited = (self.until_fed(&work, &machine, (&lacked, waiter), left, &mut changed)).await;
+        let who = "the start that waits beside the one it linked for";
+        let waited = (self.until_fed(&work, &machine, (&lacked, who), left, &mut changed)).await;
         let after = began.elapsed().as_secs_f64();
         match waited {
             Some(Waited::Fed) => {
