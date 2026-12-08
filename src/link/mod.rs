@@ -34437,6 +34437,50 @@ mod tests {
         );
     }
 
+    // Council 000151 (F33): the minute was held from above alone. A
+    // reading that stood for no time, or one each line within the
+    // minute pushed on, left every test of it as it was: the first
+    // reads the record for nearly every line, and the second leaves
+    // a worker that signs steadily never learning of a session
+    // another hand let go.
+    #[tokio::test(start_paused = true)]
+    async fn a_reading_of_the_sessions_gone_stands_a_minute_from_when_it_was_made() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let both = [lane(), lane_of("lane02", &["SAK9G2"])];
+        says(&mut tern_writing, &both).await;
+        until(&skiff, |store| standing(store, "lane02")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let first = recent(0, "SAK9FZ", 1);
+        says(&mut tern_writing, &[signed(&first, "SAK9FZ")]).await;
+        until(&skiff, |store| store.message(&first).is_some()).await;
+        (skiff.remove_presence("lane02", "tern")).expect("its presence is let go");
+
+        tokio::time::advance(Duration::from_secs(59)).await;
+        let (second, after) = (recent(0, "SAK9G2", 2), recent(0, "another", 3));
+        let lines = [signed(&second, "SAK9G2"), signed(&after, "another")];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&second).is_none(),
+            "what was read stood less than its minute"
+        );
+
+        tokio::time::advance(Duration::from_secs(1)).await;
+        let (third, last) = (recent(0, "SAK9G2", 4), recent(0, "another", 5));
+        let lines = [signed(&third, "SAK9G2"), signed(&last, "another")];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        assert!(
+            skiff.message(&third).is_some(),
+            "a line within the minute put off the next reading"
+        );
+    }
+
     // Only the worker that ran a session says its last words: a line
     // signed by a session gone from another machine waits for a
     // presence of its sender's, as any signed by a name the worker
