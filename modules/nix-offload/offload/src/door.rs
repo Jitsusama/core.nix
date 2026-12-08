@@ -37,6 +37,10 @@
 //! its unit's to tell, and isn't a door's. Measured with the daemon
 //! behind a door out of reach: the caller was told so and left, and the
 //! door's daemon ended 0, alone as through a door.
+//!
+//! Long because its tests, over half of it, stay beside the private
+//! judgment they pin: each end, each word a door says of one, and what a
+//! real connection reads as once its other end has left.
 
 use std::fs::File;
 use std::io::{self, Read, Write};

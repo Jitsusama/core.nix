@@ -23,6 +23,8 @@ set -euo pipefail
 here=$(mktemp -d)
 trap 'rm -rf -- "${here}"' EXIT
 within=$(command -v timeout)
+shell=$(command -v sh)
+printed=$(command -v env)
 : >"${here}/said"
 
 fail() {
@@ -66,7 +68,7 @@ mkfifo "${here}/caller"
 sleep 60 >"${here}/caller" &
 caller=$!
 held=0
-env -i "${within}" 60 "$1" door -- "$(command -v sh)" -c 'exit 1' \
+env -i "${within}" 60 "$1" door -- "${shell}" -c 'exit 1' \
   <"${here}/caller" >/dev/null 2>"${here}/said" || held=$?
 kill "${caller}"
 [[ ${held} == 1 ]] ||
@@ -75,7 +77,7 @@ grep -q "^nix-offload: this door's daemon ended 1 with its caller not seen to ha
   "${here}/said" ||
   fail "a door that failed for a caller still there didn't say that was why:"
 
-names=$(env -i HOME="${here}" NIX_REMOTE=daemon NIX_SSHOPTS=given "$1" door -- "$(command -v env)" \
+names=$(env -i HOME="${here}" NIX_REMOTE=daemon NIX_SSHOPTS=given "$1" door -- "${printed}" \
   </dev/null 2>"${here}/said" | cut -d= -f1 | sort | tr '\n' ' ')
 [[ ${names} == "HOME NIX_REMOTE " ]] ||
   fail "the door's daemon got other names than the two it may of those given: ${names}"
