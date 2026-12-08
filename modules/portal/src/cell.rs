@@ -2873,6 +2873,21 @@ mod tests {
     }
 
     #[test]
+    fn a_selection_follows_the_cursor_from_part_to_part() {
+        // Three parts, a row each but the last: an answer, a box and
+        // an answer of two rows.
+        let script = "printf 'one\\n\\033[48;5;236m $ ls \\033[m\\ntwo\\nthree'; sleep 30";
+        let (joined, _, _) = shown(script, "three");
+        joined.stand(true);
+        joined.scroll(Move::Top);
+        joined.select(Span::Lines);
+        joined.part(false, 2);
+        assert_eq!(joined.picked(), Some(Picked::Lines(3)), "]] left its end");
+        joined.part(true, 1);
+        assert_eq!(joined.picked(), Some(Picked::Lines(2)), "[[ left its end");
+    }
+
+    #[test]
     fn a_selection_goes_when_the_cell_draws_over_what_was_selected() {
         let script = "printf 'one two\\nthree'; read -r go; printf '\\033[2J\\033[Hnew'; sleep 30";
         let (joined, _, _) = shown(script, "three");
