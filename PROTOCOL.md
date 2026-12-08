@@ -15194,8 +15194,9 @@ presence: what purges the trees cut for a room's sessions runs in no
 hold. It says which of five ways an id its asker names stands, the
 machine one was carried to and since when one ended, and nothing else a
 presence holds; it tells no id, and a session's id is 74 bits of chance
-past when it began, so asking finds none. The node's log says how many
-were asked of, a line once a minute, never which.
+past when it began, so asking finds none. The node's log says that the
+account asked, a line once a minute, never of which sessions nor of how
+many, since whoever asks picks the count.
 
 `{"Wanted": {}}`, a connection's first and only ask, reads what this
 machine's cells want of outside sources, as a room's reader asks it
@@ -17054,11 +17055,12 @@ sessions are parked.
 
 What stands here is answered before what the record keeps, so a session
 that came back runs or is parked. Whoever purges what was held in a
-session's name reads this and keeps the claim on `unknown`: a wrong
-`ended` is the one answer it must never give, and `carried` says only
-that another machine started the session, whose own node says how it
-stands from then on. The answer names no address, title or quest, and an
-ask of more ids is refused in words.
+session's name reads this and keeps the claim on `unknown` and on
+`carried` alike: a wrong `ended` is the one answer it must never give,
+and `carried` says only that another machine started the session, whose
+own node says how it stands from then on; it is answered even while the
+node can't read all the `end` kind needs. The answer names no address,
+title or quest, and an ask of more ids is refused in words.
 
 The `unanswered` kind holds what waits on the mesh, keyed by the
 message's id, as `mesh_read unanswered` and the hold leases judge it:

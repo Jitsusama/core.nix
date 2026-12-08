@@ -566,7 +566,8 @@ enum Action {
     /// which is what the node answers of everything it can't know,
     /// another machine's session among them. `-o json` prints the
     /// node's answer, each id with how it `is`. It changes nothing.
-    /// A session on a room asks its node's worker socket.
+    /// A session on a room asks its node's worker socket, and what
+    /// runs there in no session names that socket with `--socket`.
     #[command(after_help = "Example:\n  mycelium stands 0199b7e4-5d6f-7a3c-9e21-4f0c8d2a6b1e")]
     Stands {
         /// Each session's id, 256 at most
