@@ -26,7 +26,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
@@ -89,11 +89,16 @@ const LOOKED_AT_EVERY: Duration = Duration::from_millis(5);
 
 /// How many of one of a machine's tools, its `ps` or its `lsof`,
 /// this node may have asked and not be done with at once
-/// ([`Tools`]), those it left running past their time among them. A machine in good health has a few for a
-/// moment; one whose tools hang, as on a mount that answers nothing,
-/// would otherwise gain two threads and a pipe's end for each ask
-/// with no bound.
+/// ([`Tools`]), those it left running past their time among them.
+/// A machine in good health has a few for a moment; one whose tools
+/// hang, as on a mount that answers nothing, would otherwise gain
+/// two threads and a pipe's end for each ask with no bound.
 const TOOLS_AT_MOST: usize = 64;
+
+/// How often at most the log is told that a count of tools is full
+/// ([`Tools::says_full`]), since each ask that meets it full would
+/// otherwise write a line.
+const FULL_SAID_EVERY: Duration = Duration::from_secs(60);
 
 /// The tools this node has asked and isn't done with yet: each one
 /// from before it is started until it was waited for and what reads
@@ -102,25 +107,74 @@ const TOOLS_AT_MOST: usize = 64;
 /// still holds open, is counted for as long as it keeps a thread.
 #[derive(Debug, Clone)]
 struct Tools {
-    /// How many there are now.
-    asked: Arc<AtomicUsize>,
+    /// Which tool it counts, as the log names it.
+    of: &'static str,
+    /// What it counts now.
+    kept: Arc<Kept>,
     /// How many there may be.
     at_most: usize,
+    /// How long an ask that finds as many waits for a place
+    /// ([`Self::a_place`]).
+    waits: Duration,
+}
+
+/// The node's one count of the tool named: a copy of it, which
+/// counts with every other. Under test it is the thread's own.
+macro_rules! node_counts {
+    ($of:literal) => {{
+        #[cfg(not(test))]
+        {
+            static TOOLS: std::sync::LazyLock<Tools> =
+                std::sync::LazyLock::new(|| Tools::counting($of, TOOLS_AT_MOST, PATIENCE));
+            TOOLS.clone()
+        }
+        #[cfg(test)]
+        {
+            thread_local! {
+                static TOOLS: Tools = Tools::counting($of, TOOLS_AT_MOST, Duration::ZERO);
+            }
+            TOOLS.with(Clone::clone)
+        }
+    }};
+}
+
+/// What a node counts of its [`Tools`].
+#[derive(Debug, Default)]
+struct Kept {
+    /// How many are asked and not done with.
+    asked: AtomicUsize,
+    /// How many of those it left running past their time
+    /// ([`left_at_its_time`]).
+    left: AtomicUsize,
+    /// When the log was last told there were as many as may be.
+    full_said: Mutex<Option<Instant>>,
 }
 
 impl Tools {
-    /// A count of its own, of `at_most` tools at once.
-    fn at_most(at_most: usize) -> Self {
+    /// A count of its own of the tool `of`, of `at_most` at once,
+    /// where an ask that finds as many waits `waits` for a place.
+    fn counting(of: &'static str, at_most: usize, waits: Duration) -> Self {
         Self {
-            asked: Arc::new(AtomicUsize::new(0)),
+            of,
+            kept: Arc::default(),
             at_most,
+            waits,
         }
     }
 
-    /// The node's count of the `ps` it asks, of [`TOOLS_AT_MOST`].
-    fn of_ps() -> &'static Self {
-        static TOOLS: LazyLock<Tools> = LazyLock::new(|| Tools::at_most(TOOLS_AT_MOST));
-        &TOOLS
+    /// A count of its own, of `at_most` tools at once, where an ask
+    /// that finds as many waits for none.
+    #[cfg(test)]
+    fn at_most(at_most: usize) -> Self {
+        Self::counting("tool", at_most, Duration::ZERO)
+    }
+
+    /// The node's count of the `ps` it asks, of [`TOOLS_AT_MOST`],
+    /// where an ask waits [`PATIENCE`] for a place. Under test each
+    /// thread has a count of its own that waits for none, so a case
+    /// may fill it and no case meets another's.
+    fn of_ps() -> Self {
+        node_counts!("ps")
     }
 
     /// The node's count of the `lsof` it asks, of [`TOOLS_AT_MOST`]
@@ -128,16 +182,15 @@ impl Tools {
     /// process holds, so it is the one a mount that answers nothing
     /// hangs, and as many of them as may be left then leave `ps`,
     /// which reads no mount, asked as before.
-    fn of_lsof() -> &'static Self {
-        static TOOLS: LazyLock<Tools> = LazyLock::new(|| Tools::at_most(TOOLS_AT_MOST));
-        &TOOLS
+    fn of_lsof() -> Self {
+        node_counts!("lsof")
     }
 
     /// Counts one tool more, until what is answered and each copy of
     /// it is dropped: none where there are as many as may be.
     fn one_more(&self) -> Option<Arc<Counted>> {
-        let mut asked = self.asked.load(Ordering::SeqCst);
-        while let Err(now) = self.asked.compare_exchange(
+        let mut asked = self.kept.asked.load(Ordering::SeqCst);
+        while let Err(now) = self.kept.asked.compare_exchange(
             asked,
             (asked < self.at_most).then_some(asked + 1)?,
             Ordering::SeqCst,
@@ -145,23 +198,85 @@ impl Tools {
         ) {
             asked = now;
         }
-        Some(Arc::new(Counted(Arc::clone(&self.asked))))
+        Some(Arc::new(Counted(Arc::clone(&self.kept))))
+    }
+
+    /// Counts one tool more as [`Self::one_more`] does, waiting for
+    /// a place where there are as many as may be: `rests` between
+    /// two looks, for as long as this count waits, while any tool
+    /// counted wasn't left yet, since one inside its time gives its
+    /// place back or is left. So asks that come together wait their
+    /// turn and aren't told nothing. None once the wait is over, and
+    /// at once where every tool counted was left.
+    fn a_place(&self, mut rests: impl FnMut()) -> Option<Arc<Counted>> {
+        let asked = Instant::now();
+        loop {
+            if let Some(counted) = self.one_more() {
+                return Some(counted);
+            }
+            let _ = (&mut rests, asked, self.waits);
+            return None;
+        }
+    }
+
+    /// Tells the log that no tool more is asked, with how many are
+    /// counted and how many of those were left running past their
+    /// time: once in [`FULL_SAID_EVERY`].
+    fn says_full(&self) {
+        let mut last = self
+            .kept
+            .full_said
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        if last.is_none_or(|at| at.elapsed() < FULL_SAID_EVERY) {
+            return;
+        }
+        *last = Some(Instant::now());
+        said!(
+            "this node asks no {} just now: {} are asked and not done with, {} of them left \
+             running past their time, and it asks no more than {} at once, so one more is told \
+             nothing of until one of those ends. One left that nothing waits for ends only as \
+             this node does",
+            self.of,
+            self.kept.asked.load(Ordering::SeqCst),
+            self.kept.left.load(Ordering::SeqCst),
+            self.at_most
+        );
     }
 
     /// How many are counted now.
     #[cfg(test)]
     fn now(&self) -> usize {
-        self.asked.load(Ordering::SeqCst)
+        self.kept.asked.load(Ordering::SeqCst)
     }
 }
 
 /// One tool counted among [`Tools`], for as long as this is kept.
 #[derive(Debug)]
-struct Counted(Arc<AtomicUsize>);
+struct Counted(Arc<Kept>);
 
 impl Drop for Counted {
     fn drop(&mut self) {
-        self.0.fetch_sub(1, Ordering::SeqCst);
+        self.0.asked.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// One counted tool left running past its time, for as long as this
+/// is kept.
+#[derive(Debug)]
+struct Left(Arc<Counted>);
+
+impl Left {
+    /// `counted` as left, from now.
+    fn of(counted: Arc<Counted>) -> Self {
+        counted.0.left.fetch_add(1, Ordering::SeqCst);
+        Self(counted)
+    }
+}
+
+impl Drop for Left {
+    fn drop(&mut self) {
+        self.0.0.left.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -174,7 +289,8 @@ enum Asked {
     /// badly, or was cut off at its time.
     Nothing,
     /// It wasn't asked, or nothing could hear it: the node has as
-    /// many tools as it may ([`Tools`]), or no thread could be
+    /// many tools as it may ([`Tools`]) and none gave its place back
+    /// inside the wait for one, or no thread could be
     /// started to read what it wrote. That is the node's own lack
     /// and no word of the machine's, and it passes: asked again, the
     /// tool may tell.
@@ -256,8 +372,18 @@ impl Processes {
     }
 
     /// Process `pid` and each of its forebears in turn, as far as can be
-    /// read, nearest first.
+    /// read, nearest first: `pid` alone where its line was never
+    /// asked of ([`Self::line_asked`]).
     fn lineage(&self, pid: i32) -> Vec<i32> {
+        self.line_asked(pid).unwrap_or_else(|| vec![pid])
+    }
+
+    /// Process `pid` and each of its forebears in turn, as far as can be
+    /// read, nearest first; none where a machine that tells of its
+    /// processes by its tools never asked its `ps` of them
+    /// ([`Lack::Unasked`]), which is the node's own lack and no word
+    /// that `pid` has no forebear.
+    fn line_asked(&self, pid: i32) -> Option<Vec<i32>> {
         let walk = |process: &dyn Fn(i32) -> Option<i32>| {
             let mut lineage = vec![pid];
             let mut at = pid;
@@ -272,24 +398,26 @@ impl Processes {
             }
             lineage
         };
-        match self.kernel() {
+        Some(match self.kernel() {
             Self::Folder(procs) => walk(&|process| {
                 let status =
                     fs::read_to_string(procs.join(process.to_string()).join("status")).ok()?;
                 named(&status).map(|(_, parent)| parent)
             }),
             Self::Listed(root) => {
-                let listed = tool(root, PS)
-                    .and_then(|mut ps| {
-                        ps.args(["-axo", "pid=,ppid=,comm="]);
-                        ran(ps)
-                    })
-                    .map(|listed| listing(&String::from_utf8_lossy(&listed)))
-                    .unwrap_or_default();
+                let wrote = tool(root, PS).map(|mut ps| {
+                    ps.args(["-axo", "pid=,ppid=,comm="]);
+                    wrote(ps)
+                });
+                let listed = match wrote {
+                    Some(Err(Lack::Unasked)) => return None,
+                    Some(Ok(listed)) => listing(&String::from_utf8_lossy(&listed)),
+                    Some(Err(Lack::Untold)) | None => HashMap::default(),
+                };
                 walk(&|process| listed.get(&process).map(|(_, parent)| *parent))
             }
             Self::Unattended(_) => vec![pid],
-        }
+        })
     }
 
     /// The session process `pid` says it runs for, as the harness tells
@@ -417,7 +545,7 @@ impl Processes {
                     return Told::Untold;
                 };
                 ps.args(["-axo", "pid=,ppid=,comm="]);
-                told_as_listed(pid, asks(ps, Tools::of_ps(), read_apart))
+                told_as_listed(pid, asks(ps, &Tools::of_ps(), read_apart))
             }
             Self::Unattended(_) => Told::Agent(UNATTENDED.to_owned()),
         }
@@ -705,8 +833,14 @@ pub struct HoldStarted {
     /// When that process started, in the words the machine's `ps`
     /// gave while the holder was still the node's own unwaited child
     /// ([`started_as`]): an id alone is given again to a later
-    /// process, and no later process started when this one did.
-    pub started: String,
+    /// process, and no later process started when this one did. None
+    /// where `ps` didn't list it then, or the hold was kept by a node
+    /// that kept no start: such a hold is told by its holder's id
+    /// alone, and only where it was started in a fence, since a
+    /// later process read as below it is then told tighter than it
+    /// runs and never looser.
+    #[serde(default)]
+    pub started: Option<String>,
     /// The fence the hold runs in at least: the stricter of the one
     /// the node judged the start in and the one the start named for
     /// itself.
@@ -736,7 +870,10 @@ pub struct HoldStarted {
 /// it as the hold was remembered ([`starts_listed`]). So a holder
 /// that ended, its id taken again by a later process, is no hold of
 /// that process's line, but for one that took the id inside the
-/// second the holder started in.
+/// second the holder started in. A hold remembered with no start
+/// counts by its holder's id alone where it was started in a fence,
+/// which can only tighten what is told, and is no hold where it was
+/// started in none.
 ///
 /// On a Mac whose pi lays its own profile round each command the
 /// fence told is the one pi was told to keep, not one that holds pi,
@@ -920,7 +1057,7 @@ fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<K
 /// process's parent and `starts` when each started.
 fn held_as_listed(
     parents: impl Fn() -> Result<HashMap<i32, i32>, Lack>,
-    starts: impl FnOnce() -> Result<HashMap<i32, String>, Lack>,
+    starts: impl Fn() -> Result<HashMap<i32, String>, Lack>,
     pid: i32,
     holds: &[HoldStarted],
 ) -> Result<Option<Kind>, Doubt> {
@@ -934,25 +1071,26 @@ fn held_as_listed(
     if line_listed(&again, pid).as_ref() != Ok(&line) {
         return Err(format!("two listings tell two lines above process {pid}").into());
     }
-    let mut on_line = holds
-        .iter()
-        .filter(|hold| line.contains(&hold.holder))
-        .peekable();
-    if on_line.peek().is_none() {
-        return Ok(None);
-    }
-    let starts = starts().map_err(|lack| {
-        Doubt::of(
-            lack,
-            "this machine's processes can't be listed with their starts",
-        )
-    })?;
-    let mut strictest = None;
-    for hold in on_line {
-        let Some(started) = starts.get(&hold.holder) else {
+    let (mut listed, mut strictest) = (None, None);
+    for hold in holds.iter().filter(|hold| line.contains(&hold.holder)) {
+        let Some(kept) = &hold.started else {
+            // By its holder's id alone, which may be a later
+            // process's: so only where that tightens.
+            continue;
+        };
+        let listed = match &listed {
+            Some(listed) => listed,
+            None => listed.insert(starts().map_err(|lack| {
+                Doubt::of(
+                    lack,
+                    "this machine's processes can't be listed with their starts",
+                )
+            })?),
+        };
+        let Some(started) = listed.get(&hold.holder) else {
             return Err(format!("process {} isn't in the listing of starts", hold.holder).into());
         };
-        if *started == hold.started {
+        if started == kept {
             strictest = strictest.max(Some(hold.fence));
         }
     }
@@ -2192,7 +2330,7 @@ fn ran(tool: Command) -> Option<Vec<u8>> {
 /// it is where it tells nothing: the node's own where it wasn't
 /// asked.
 fn wrote(tool: Command) -> Result<Vec<u8>, Lack> {
-    lacking(asks(tool, Tools::of_ps(), read_apart))
+    lacking(asks(tool, &Tools::of_ps(), read_apart))
 }
 
 /// What a tool `asked` wrote, or whose lack it is that it wrote
@@ -2223,15 +2361,20 @@ fn lacking(asked: Asked) -> Result<Vec<u8>, Lack> {
 /// of the pipe that thread holds, with whatever it goes on to write.
 /// Either way the tool stays counted until both are done with.
 ///
-/// It is unasked where `tools` holds as many as it may, when nothing
-/// is started at all, and where `reads` can start nothing to read
-/// it, when it is killed and waited for as one cut off is.
+/// It is unasked where `tools` holds as many as it may and gives no
+/// place inside its wait ([`Tools::a_place`]), when nothing is
+/// started at all and the log is told ([`Tools::says_full`]); and
+/// where `reads` can start nothing to read it, when it is killed and
+/// waited for as one cut off is. An ask that waits for a place holds
+/// whoever asked that much longer, [`PATIENCE`] at most for one of
+/// the node's own counts.
 fn asks(
     mut tool: Command,
     tools: &Tools,
     reads: impl FnOnce(std::process::ChildStdout, Heard, Arc<Counted>) -> std::io::Result<()>,
 ) -> Asked {
-    let Some(counted) = tools.one_more() else {
+    let Some(counted) = tools.a_place(|| std::thread::sleep(LOOKED_AT_EVERY)) else {
+        tools.says_full();
         return Asked::Unasked;
     };
     let asked = Instant::now();
@@ -2317,15 +2460,16 @@ fn left_at_its_time(
             Ok(None) => std::thread::sleep(LOOKED_AT_EVERY),
             Ok(Some(_)) => return None,
             Err(_) => {
-                std::mem::forget(counted);
+                std::mem::forget(Left::of(counted));
                 return None;
             }
         }
     }
-    let unwaited = Arc::clone(&counted);
+    let left = Arc::new(Left::of(counted));
+    let unwaited = Arc::clone(&left);
     let waits = std::thread::Builder::new().spawn(move || {
         let _ = child.wait();
-        drop(counted);
+        drop(left);
     });
     if waits.is_err() {
         std::mem::forget(unwaited);
@@ -2468,7 +2612,7 @@ fn second_of(month: &str, day: &str, time: &str, year: &str) -> Option<i64> {
 fn lists_log(root: &Path, pid: i32, logs: &Path, session: &str) -> bool {
     let Some(held) = tool(root, LSOF).and_then(|mut lsof| {
         lsof.args(["-n", "-P", "-w", "-p", &pid.to_string(), "-Fn"]);
-        lacking(asks(lsof, Tools::of_lsof(), read_apart)).ok()
+        lacking(asks(lsof, &Tools::of_lsof(), read_apart)).ok()
     }) else {
         return false;
     };
@@ -2904,7 +3048,8 @@ fn told_as_listed(pid: i32, listed: Asked) -> Told {
 ///
 /// A `ps` that was never asked is no such doubt and is refused,
 /// saying to ask again: the node has as many `ps` asked as it may
-/// ([`TOOLS_AT_MOST`]), or could start no thread to read it
+/// ([`TOOLS_AT_MOST`]) and none gave its place back inside the wait
+/// for one ([`Tools::a_place`]), or could start no thread to read it
 /// ([`Asked::Unasked`]). That is the node's own lack, which a
 /// process of the account can bring on by leaving tools hung or by
 /// starving the node of threads, and it would otherwise turn the
@@ -3359,19 +3504,68 @@ fn claims_as_its_own(claim: &Claim, process: i32) -> bool {
 /// not the machine.
 #[must_use]
 pub fn claimed_above(asker: Option<i32>, processes: &Processes, claims: &[Claim]) -> Vec<String> {
+    claims_above(asker, processes, claims).unwrap_or_default()
+}
+
+/// The sessions [`claimed_above`] tells, or none where the asker's
+/// line was never asked of the machine's `ps`
+/// ([`Processes::line_asked`]): the node's own lack, which says
+/// nothing of whether a session claims the asker.
+fn claims_above(
+    asker: Option<i32>,
+    processes: &Processes,
+    claims: &[Claim],
+) -> Option<Vec<String>> {
     let Some(pid) = asker else {
-        return Vec::new();
+        return Some(Vec::new());
     };
-    processes
-        .lineage(pid)
-        .into_iter()
-        .flat_map(|process| {
-            claims
-                .iter()
-                .filter(move |claim| claims_as_its_own(claim, process))
-                .map(|claim| claim.session.clone())
-        })
-        .collect()
+    let line = processes.line_asked(pid)?;
+    let claiming = line.into_iter().flat_map(|process| {
+        claims
+            .iter()
+            .filter(move |claim| claims_as_its_own(claim, process))
+            .map(|claim| claim.session.clone())
+    });
+    Some(claiming.collect())
+}
+
+/// Who process `asker` is, for a command it asks to run, and the
+/// sessions claiming it ([`claimed_above`]): [`judge`]'s word of it
+/// under the fence each of those sessions `says` it runs in and the
+/// holds of `holds` it runs in ([`above_held`]). An asker whose line
+/// was never asked of ([`claims_above`]) is judged under no fence,
+/// the strictest, and named as claimed by none: a process of the
+/// account can fill the node's count of `ps` for that one listing,
+/// and would otherwise be judged without the stricter word of a
+/// session above it.
+#[must_use]
+pub fn judged_claimed(
+    asker: Option<i32>,
+    processes: &Processes,
+    claims: &[Claim],
+    says: impl Fn(&str) -> Option<Kind>,
+    holds: &Result<Vec<HoldStarted>, String>,
+) -> (By, Vec<String>) {
+    let claimed = claims_above(asker, processes, claims);
+    judged_as(claimed, asker, processes, says, holds)
+}
+
+/// What [`judged_claimed`] tells, where `claimed` is what
+/// [`claims_above`] told of the asker.
+fn judged_as(
+    claimed: Option<Vec<String>>,
+    asker: Option<i32>,
+    processes: &Processes,
+    says: impl Fn(&str) -> Option<Kind>,
+    holds: &Result<Vec<HoldStarted>, String>,
+) -> (By, Vec<String>) {
+    let unasked = claimed.is_none();
+    let above = claimed.unwrap_or_default();
+    let mut kinds: Vec<_> = above.iter().map(|session| says(session)).collect();
+    let _ = unasked;
+    // On a Mac, never looser than the hold the asker runs in.
+    let kinds = above_held(asker, processes, kinds, holds);
+    (judge(asker, processes, &kinds), above)
 }
 
 /// The session whose cell a start `asker` asks counts toward: the one
@@ -5603,6 +5797,84 @@ mod tests {
         assert_eq!(tools.now(), 0);
     }
 
+    /// A tool that runs until `input`, its own, is dropped, left at
+    /// its time as one of `tools`: its input, and the thread that
+    /// waits for it.
+    fn a_tool_left(tools: &Tools) -> (std::process::ChildStdin, std::thread::JoinHandle<()>) {
+        let mut child = Command::new("cat")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .spawn()
+            .expect("a tool that ends when its input does");
+        let input = child.stdin.take().expect("its input");
+        let counted = tools.one_more().expect("room for it");
+        let waits = left_at_its_time(child, Duration::ZERO, counted)
+            .expect("one still running is left to a thread");
+        (input, waits)
+    }
+
+    // HBZALA d636d6a2, row (b): asks that come together wait their
+    // turn.
+    #[test]
+    fn an_ask_waits_for_a_place_while_a_tool_counted_is_inside_its_time() {
+        let tools = Tools::counting("tool", 1, Duration::from_secs(3600));
+        let mut inside = tools.one_more();
+        assert!(inside.is_some(), "room for one");
+        let waited = tools.a_place(|| drop(inside.take()));
+        assert!(waited.is_some(), "the place given back is taken");
+        drop(waited);
+        let (input, waits) = a_tool_left(&tools);
+        assert!(
+            tools
+                .a_place(|| panic!("no wait where every tool counted was left"))
+                .is_none(),
+            "one left gives no place back inside any wait"
+        );
+        drop(input);
+        waits.join().expect("it is waited for");
+        assert!(tools.a_place(|| ()).is_some(), "room once it ended");
+        let unwaiting = Tools::at_most(1);
+        let _inside = unwaiting.one_more();
+        assert!(
+            unwaiting
+                .a_place(|| panic!("this count waits for none"))
+                .is_none()
+        );
+    }
+
+    // HBZALA e3fe03c1, row (b): a full count is said, with those left.
+    #[test]
+    fn a_full_count_of_tools_is_said_once_with_how_many_were_left() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let tools = Tools::at_most(2);
+        let (input, waits) = a_tool_left(&tools);
+        let inside = tools.one_more().expect("room for one more");
+        let told = || {
+            asks(
+                tool_noting_its_start(dir.path(), "echo told"),
+                &tools,
+                read_here(),
+            )
+        };
+        assert_eq!(told(), Asked::Unasked);
+        assert_eq!(told(), Asked::Unasked);
+        let said: Vec<String> = crate::lines::said()
+            .into_iter()
+            .filter(|line| line.contains("asks no tool just now"))
+            .collect();
+        assert_eq!(said.len(), 1, "one line for the two: {said:?}");
+        assert!(
+            said[0].contains(
+                "2 are asked and not done with, 1 of them left running past their time, and it \
+                 asks no more than 2 at once"
+            ),
+            "{said:?}"
+        );
+        drop((inside, input));
+        waits.join().expect("it is waited for");
+        assert_eq!(tools.now(), 0);
+    }
+
     #[test]
     fn a_ps_never_asked_refuses_what_claims_the_person_and_one_cut_off_gives_leave() {
         assert_eq!(told_as_listed(58, Asked::Unasked), Told::Unasked);
@@ -5629,15 +5901,61 @@ mod tests {
         assert_eq!(says_as(Told::Person), Ok(true));
     }
 
-    // Council 000043, F1: a listing never asked sheds no hold's fence.
     // Council 000043, F16 and F22: a mount that hangs `lsof` leaves
     // `ps` asked.
     #[test]
     fn an_lsof_left_takes_no_place_among_the_ps_this_node_asks() {
         assert!(
-            !Arc::ptr_eq(&Tools::of_ps().asked, &Tools::of_lsof().asked),
+            !Arc::ptr_eq(&Tools::of_ps().kept, &Tools::of_lsof().kept),
             "each tool is counted apart"
         );
+    }
+
+    /// Every place of `tools`, taken: its count is full while this
+    /// is kept.
+    fn every_place(tools: &Tools) -> Vec<Arc<Counted>> {
+        let places: Vec<_> = std::iter::from_fn(|| tools.one_more()).collect();
+        assert_eq!(places.len(), TOOLS_AT_MOST, "the count is full");
+        places
+    }
+
+    // HBZALA 30d7e674: a real full count, by the line and by the
+    // lineage, to the judge's answer.
+    #[test]
+    fn a_full_count_of_ps_judges_strict_by_the_line_and_by_the_lineage() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let processes = Processes::Listed(root.path().into());
+        let holds = Ok(vec![hold_started(41, Kind::Fence)]);
+        let claims = [macs_claim("s-own", 58, STARTED_58)];
+        let own = || vec!["s-own".to_owned()];
+        let strict = |_: &str| Some(Kind::Strict);
+        let judged = || judged_claimed(Some(58), &processes, &claims, strict, &holds);
+        assert_eq!(claims_above(Some(58), &processes, &claims), Some(own()));
+        assert_eq!(
+            judged(),
+            (By::Agent(Kind::Strict), own()),
+            "asked, a session's stricter word stands over its hold's"
+        );
+        assert_eq!(
+            judged_as(None, Some(58), &processes, strict, &holds),
+            (By::Agent(Kind::Strict), Vec::new()),
+            "a lineage never asked of sheds no stricter word for the hold's"
+        );
+        let full = every_place(&Tools::of_ps());
+        assert_eq!(
+            claims_above(Some(58), &processes, &claims),
+            None,
+            "the lineage is never asked of, which is no word that none claims it"
+        );
+        assert_eq!(
+            above_held(Some(58), &processes, Vec::new(), &holds),
+            vec![None],
+            "nor is the line, which is no fence: the strictest"
+        );
+        assert_eq!(judged(), (By::Agent(Kind::Strict), Vec::new()));
+        drop(full);
+        assert_eq!(judged(), (By::Agent(Kind::Strict), own()), "asked again");
     }
 
     // Council 000043, F1: a listing never asked sheds no hold's fence.
@@ -5889,8 +6207,18 @@ mod tests {
         HoldStarted {
             id: format!("h-{holder}"),
             holder,
-            started: HELD_AT.to_owned(),
+            started: Some(HELD_AT.to_owned()),
             fence,
+        }
+    }
+
+    /// A hold remembered as [`hold_started`] remembers one, but with
+    /// no start: `ps` didn't list its holder as it started.
+    fn hold_unstarted(holder: i32, fence: Kind) -> HoldStarted {
+        HoldStarted {
+            id: format!("h-unstarted-{holder}"),
+            started: None,
+            ..hold_started(holder, fence)
         }
     }
 
@@ -5899,7 +6227,7 @@ mod tests {
     fn hold_since_gone(holder: i32, fence: Kind) -> HoldStarted {
         HoldStarted {
             id: format!("h-gone-{holder}"),
-            started: "Mon Dec 7 09:00:00 2026".to_owned(),
+            started: Some("Mon Dec 7 09:00:00 2026".to_owned()),
             ..hold_started(holder, fence)
         }
     }
@@ -6009,6 +6337,96 @@ mod tests {
                 "and says nothing beside a hold whose holder does run above it"
             );
         }
+    }
+
+    // Council 000042 (F18, F22; F1, F8, F16, F21): a hold whose
+    // holder's start wasn't listed ran on unremembered, so an ask
+    // from below it was judged by its session's word alone; and a
+    // file kept before starts were couldn't be read at all.
+    #[test]
+    fn a_macs_fenced_hold_with_no_start_counts_by_its_holders_id_alone() {
+        for fence in [Kind::Fence, Kind::Strict] {
+            assert_eq!(
+                held_on_a_mac(&LINE_OF_58, &LINE_OF_58, &[hold_unstarted(41, fence)]),
+                Ok(fence),
+                "whatever holds its holder's id, which only tightens"
+            );
+        }
+        let told = held_on_a_mac(&LINE_OF_58, &LINE_OF_58, &[hold_unstarted(41, Kind::None)]);
+        assert!(
+            told.as_ref()
+                .is_err_and(|why| why.contains("runs in no hold this node remembers starting")),
+            "one started in no fence is no hold by an id alone: {told:?}"
+        );
+        assert_eq!(
+            held_on_a_mac(
+                &LINE_OF_58,
+                &LINE_OF_58,
+                &[
+                    hold_started(41, Kind::None),
+                    hold_unstarted(30, Kind::Strict)
+                ]
+            ),
+            Ok(Kind::Strict),
+            "beside a hold told by id and start it tightens what is told"
+        );
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        fs::write(root.path().join("bin/ps.starts"), "").expect("no starts");
+        let processes = Processes::Listed(root.path().into());
+        let holds = Ok(vec![hold_unstarted(41, Kind::Strict)]);
+        assert_eq!(
+            above_held(Some(58), &processes, vec![Some(Kind::None)], &holds),
+            vec![Some(Kind::None), Some(Kind::Strict)],
+            "an ask from below it is judged no looser, where no start is listed at all"
+        );
+        assert_eq!(
+            above_held(Some(58), &processes, Vec::new(), &holds),
+            vec![Some(Kind::Strict)],
+            "and an asker no session claims is an agent's below it"
+        );
+        let dir = tempfile::tempdir().expect("a folder");
+        let kept = dir.path().join("holders.json");
+        fs::write(
+            &kept,
+            r#"[{"id":"h-a","holder":41,"fence":"strict"},{"id":"h-b","holder":30,"fence":"none"}]"#,
+        )
+        .expect("a file kept before starts were");
+        let old = super::super::fences::Holds::at(kept).all();
+        assert_eq!(
+            old.as_ref().map(Vec::len),
+            Ok(2),
+            "a file a node kept before it kept starts is read: {old:?}"
+        );
+        assert_eq!(
+            held_on_a_mac(&LINE_OF_58, &LINE_OF_58, &old.expect("read")),
+            Ok(Kind::Strict),
+            "its fenced hold by id alone, its unfenced one not at all"
+        );
+    }
+
+    // What is forgotten of a hold with no start is told by its
+    // holder's id alone.
+    #[test]
+    fn a_macs_hold_with_no_start_is_forgotten_once_no_process_holds_its_holders_id() {
+        let (dir, logs) = (
+            tempfile::tempdir().expect("a folder"),
+            tempfile::tempdir().expect("pi's logs"),
+        );
+        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let processes = Processes::Listed(root.path().into());
+        let holds = super::super::fences::Holds::at(dir.path().join("holders.json"));
+        let runs = hold_unstarted(41, Kind::Strict);
+        for hold in [hold_unstarted(77, Kind::Strict), runs.clone()] {
+            assert_eq!(holds.remember(hold, |_| true), Ok(()));
+        }
+        let new = hold_unstarted(99, Kind::Fence);
+        assert_eq!(holds.remember_among(new.clone(), &processes), Ok(()));
+        assert_eq!(
+            holds.all(),
+            Ok(vec![runs, new]),
+            "the one whose holder's id no process holds goes, and no other"
+        );
     }
 
     /// The fence `s-own` is held in below holder 41, remembered as

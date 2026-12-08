@@ -209,7 +209,8 @@ impl Holds {
 
     /// Remembers `started` as [`Self::remember_as`] does, forgetting the
     /// holds whose holders `processes` lists no more, by their id and
-    /// their start both, and none where it lists nothing. It lists
+    /// their start both, or by the id alone for a hold remembered
+    /// with no start, and none where it lists nothing. It lists
     /// them while it holds the holds, so a start beside this one
     /// waits out one listing.
     ///
@@ -224,9 +225,12 @@ impl Holds {
         self.remember_as(started, || {
             let starts = asker::started_now(processes);
             move |hold: &HoldStarted| {
-                starts
-                    .as_ref()
-                    .is_none_or(|starts| starts.get(&hold.holder) == Some(&hold.started))
+                starts.as_ref().is_none_or(|starts| {
+                    match (&hold.started, starts.get(&hold.holder)) {
+                        (Some(kept), Some(started)) => kept == started,
+                        (None, _) | (_, None) => false,
+                    }
+                })
             }
         })
     }
@@ -314,7 +318,7 @@ mod tests {
         HoldStarted {
             id: id.to_owned(),
             holder,
-            started: "Tue Dec 8 10:00:00 2026".to_owned(),
+            started: Some("Tue Dec 8 10:00:00 2026".to_owned()),
             fence,
         }
     }

@@ -412,11 +412,13 @@ impl Starter {
         // Read before the wait below is started, so the id is still
         // this holder's own.
         let holds = said.as_deref().map(str::trim) == Ok("held");
+        // Taken before the read, so an early end is told by when the
+        // holder held and not by how long the read took.
+        let since = Instant::now();
         let own = (holds && matches!(self.scope, Scope::None)).then(|| reads(holder.id()));
         // One a node holds is watched for an end as it starts, off the
         // answer's path.
-        let watched = (login && said.as_deref().map(str::trim) == Ok("held"))
-            .then(|| (crate::place::held(realm), id.clone(), Instant::now()));
+        let watched = (login && holds).then(|| (crate::place::held(realm), id.clone(), since));
         // The holder stays this process's child for as long as it holds,
         // so it is waited on, or every session ended would leave a zombie.
         std::thread::spawn(move || {
