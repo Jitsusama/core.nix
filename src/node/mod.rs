@@ -34030,6 +34030,58 @@ esac
         );
     }
 
+    // HBZALA's row of what the maker told a room, mend (a), and the
+    // council on it (000029: F1, F18, F20), 8 December 2026: no two
+    // links under one name stand at once, since each holds its
+    // machine's claim for its life, but the node's own pass held
+    // none. It judged that no link had carried a machine for a day
+    // and then let go of what that machine told, as two steps, so a
+    // maker unlinked for over a day that dialled in between them had
+    // the word it told as its link opened removed by the node. The
+    // pass takes the machine's claim for its let-go, and leaves what
+    // a machine told where a link holds that claim.
+    #[tokio::test]
+    async fn what_a_machine_told_is_not_let_go_while_a_link_holds_its_claim() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut given = bare("/nowhere/steer".into(), None);
+        given.carries = dir.path().join("carries.jsonl");
+        let membership = Realm {
+            name: "work".to_owned(),
+            machine: "skiff".to_owned(),
+        };
+        let (to_dial, _) = mpsc::unbounded_channel();
+        let hello = (membership.hello(), "/nowhere/node".into());
+        let (shared, _) = Shared::of(Memory::default(), hello, given, to_dial);
+        let now = jiff::Timestamp::now();
+        let told = vec![json!({
+            "at": now.to_string(), "by": "person", "quest": "QEST-20261115-HARBOR",
+            "from": "tern", "to": "skiff", "left": false, "maker": true,
+        })];
+        // No link has carried kestrel for two days, by its mark.
+        let two_days = 2 * 24 * 60 * 60 * 1000;
+        let linked = now.as_millisecond() - two_days;
+        (shared.store.mark_linked("kestrel", linked)).expect("the time is kept");
+        // Its link opens: it holds kestrel's claim, and keeps what
+        // kestrel tells before its mark moves.
+        let claim = shared.store.claim("kestrel").expect("the claim is asked");
+        assert!(claim.is_some(), "no other link holds kestrel's claim");
+        (shared.store.put_told_carries("kestrel", &told)).expect("its carries are kept");
+        shared.tell_carries();
+        assert_eq!(
+            shared.store.told_carries().get("kestrel"),
+            Some(&told),
+            "what kestrel told stands while a link holds its claim"
+        );
+        // The link ends, and no link carries kestrel for a day yet.
+        drop(claim);
+        shared.tell_carries();
+        assert_eq!(
+            shared.store.told_carries().get("kestrel"),
+            None,
+            "and is let go once none does"
+        );
+    }
+
     /// Skiff's node linked to kestrel's, which shares its quests and runs
     /// HARBOR's session: their sockets, kestrel's scratch, and both nodes.
     async fn harbour_on_kestrel_linked_to_skiff(
