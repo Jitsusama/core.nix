@@ -8,7 +8,12 @@
 //! links spent a twentieth of its time so, most of it reading
 //! names off the disk, on the one thread its links share.
 //!
-//! So one listing is kept and handed to each ask that it covers.
+//! So one listing is kept and handed to each ask that it covers:
+//! one from the time it was read from, or later. A link asks from
+//! its own reach, so an ask from before what is kept reads the disk
+//! and is kept in its place, and the links of a node list the
+//! folder as few as twice a minute between them, and a few times
+//! more where their reaches differ and the earlier ask later.
 //! The watch adds each message it tells of, and the store each it
 //! writes itself, so what is kept names a new message as soon as a
 //! listing from disk would. What neither tells of is found once
@@ -33,8 +38,9 @@ use super::{day_of, sent_since};
 /// the longest a message that no watch told of, and the store
 /// didn't write, goes unnamed past when a listing from disk would
 /// have named it. Half a keep, so such a message still crosses
-/// within two keeps, and a node's links list twice a minute between
-/// them however many they are.
+/// within two keeps, and a node's links list as few as twice a
+/// minute between them: once more for each ask from an earlier time
+/// than the listing then kept was read from.
 pub(super) const STANDS: Duration = Duration::from_secs(30);
 
 /// The messages a listing read from disk: every record at the top

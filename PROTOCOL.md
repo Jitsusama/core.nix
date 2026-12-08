@@ -1297,8 +1297,9 @@ The lines are:
    which names each the watch tells of and each the node writes,
    and is read from the disk again half a minute on: so one a
    watch missed goes within that minute and half of one more, and
-   a node's links list the folder twice a minute between them,
-   however many they are. Only a worker's end says `path`,
+   a node's links list the folder as few as twice a minute between
+   them, once more for each that asks from before the time the one
+   kept was read from. Only a worker's end says `path`,
    and only of a word of its own machine's session that it sends an
    end that is no worker to it, whole or judged: the machines it links
    itself, sixteen at most, that a session answering an address the
