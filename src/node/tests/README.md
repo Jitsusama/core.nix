@@ -210,6 +210,11 @@ areas sharing one would hide one from a reader:
   asked of the node that holds it. The person's own login ends it, by
   the holder the kernel names at its socket; a session is told why it
   ends none such, and who does.
+- `shared_once.rs`: what the kinds a watch is sent are made of. The
+  teams are made once for their own records, the cells' and the
+  networks' at one telling, and the sessions the model of the last
+  two is made of are read once for both; a get or a list shares
+  none of it.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept
