@@ -3033,6 +3033,37 @@ mod tests {
     }
 
     #[test]
+    fn a_probe_that_failed_is_known_to_say_nothing_until_it_is_asked_again() {
+        use std::time::{Duration, Instant};
+
+        let pmset = "/usr/bin/pmset -g batt";
+        let mut asked = macos::Asked::new();
+        let failed = Instant::now();
+        assert_eq!(
+            asked.known(pmset, failed),
+            macos::Known::Unasked,
+            "nothing was heard of it yet"
+        );
+        asked.heard(pmset, failed, None);
+        let last = failed + macos::ASKED_AGAIN_AFTER.saturating_sub(Duration::from_secs(1));
+        assert_eq!(
+            asked.known(pmset, last),
+            macos::Known::Said(None),
+            "a second short of the while it is left unasked"
+        );
+        assert_eq!(
+            asked.known("/usr/bin/sw_vers -productVersion", last),
+            macos::Known::Unasked,
+            "its failing says nothing of another"
+        );
+        assert_eq!(
+            asked.known(pmset, failed + macos::ASKED_AGAIN_AFTER),
+            macos::Known::Unasked,
+            "the while is over"
+        );
+    }
+
+    #[test]
     fn this_machine_is_measured_without_guessing() {
         let home = tempfile::tempdir().expect("a temporary folder");
         let machine = measure(
