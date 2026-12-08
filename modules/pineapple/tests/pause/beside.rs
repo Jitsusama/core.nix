@@ -59,6 +59,22 @@ fn a_look_that_cant_list_work_says_only_what_no_standing_stop_names_runs_on() {
         "so the journal is told one line of it, not two that differ: {lines:?}"
     );
     let _ = fs::remove_dir_all(&state);
+    // The stop that names none is the older here, and read first.
+    let state = scratch("beside-work-older");
+    let mut here = machine();
+    here.refusing = Some("--user show");
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    here.refusing = None;
+    pause::stop(&plan(), &state, "stop-all-2", "here", 2, &mut here).expect("stops again");
+    here.refusing = Some("--type=service,scope");
+    let look = tended(&plan(), &state, 3, &mut here);
+    assert_eq!(
+        whys(&look),
+        [told, told],
+        "a record that names none is weighed by one read after it that names some, as \
+         by one read before it"
+    );
+    let _ = fs::remove_dir_all(&state);
 }
 
 #[test]

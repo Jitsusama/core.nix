@@ -73,6 +73,8 @@ pub(super) fn unnoted(missed: bool, error: &io::Error) -> Unheld {
 /// as a thing of its own, since all the work is listed. It says no
 /// more than that of the work, as it is worded before any of it is
 /// noted or frozen, which have lines of their own where they fail.
+/// Where another stop stands `beside`, a part unshown is told as
+/// [`part_shown`] words it of either's record.
 pub(super) fn shown_again(
     found: units::Work,
     froze: &[String],
@@ -145,9 +147,9 @@ pub(in crate::pause) fn unlisted_at_stop(things: &str, why: &str) -> String {
 }
 
 /// What a look holds again of `things`, agents' work or their timers,
-/// that systemd couldn't list and `why`, and how that is told as being
-/// of `what`: those the record `named`, any started since running on;
-/// or none of them, told as `unasked`, where it gave the list no answer.
+/// that systemd couldn't list and `why`, and how that is told: those
+/// the record `named`, any started since running on; or none of them,
+/// told as `unasked`, where it gave the list no answer.
 /// Where the record names none, as that of a stop that couldn't list
 /// them either, nothing of theirs is held at all, and that is told in
 /// place of either: whatever there is of them runs on. Where it names
