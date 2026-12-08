@@ -52,7 +52,11 @@ failed=0
 # folder it was given there, where `LAID_AT` does the folder it ran in,
 # and where `BUILT_FOR` does the targets it was asked, a line for each
 # run, `every target` for none; it says it compiled the tree it ran in,
-# as cargo does of a tree it builds, unless `BUILT_BEFORE` is set; a
+# as cargo does of a tree it builds, unless `BUILT_BEFORE` is set;
+# where `BUILT_AS` names a file it writes how each run was asked to
+# build: the debug lines and the units, and the program the compiler
+# is run through with that program's last line; a file `breaks` has
+# its compiler break wherever it is run through such a program; a
 # file `silent` has it run no test, and a test listed in `elsewhere` is
 # named only where every target is built;
 # a file `broken` stops it compiling, a test listed in
@@ -73,6 +77,12 @@ cat >> "${work}/cargo" << 'EOF'
 if [[ -n ${BUILT_INTO:-} ]]; then
   echo "${CARGO_TARGET_DIR:-none}" > "${BUILT_INTO}"
 fi
+if [[ -n ${BUILT_AS:-} ]]; then
+  through=${RUSTC_WORKSPACE_WRAPPER:-none}
+  [[ ! -r ${through} ]] || through+=": $(tail -n 1 "${through}")"
+  echo "debug=${CARGO_PROFILE_DEV_DEBUG:-unset} units=${CARGO_PROFILE_DEV_CODEGEN_UNITS:-unset}" \
+    "through=${through}" >> "${BUILT_AS}"
+fi
 if [[ -e broken ]]; then
   echo 'error[E0425]: cannot find value `gone` in this scope'
   echo 'error: could not compile `mycelium` (lib test) due to 1 previous error'
@@ -91,6 +101,11 @@ if [[ -n ${BUILT_FOR:-} ]]; then
 fi
 if [[ -n ${LAID_AT:-} ]]; then
   pwd -P > "${LAID_AT}"
+fi
+if [[ -e breaks && -n ${RUSTC_WORKSPACE_WRAPPER:-} ]]; then
+  echo 'error: internal compiler error: a thread of the compiler fell'
+  echo 'error: could not compile `stand-in` (lib test)'
+  exit 101
 fi
 if [[ -z ${BUILT_BEFORE:-} ]]; then
   echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
@@ -3058,6 +3073,60 @@ commit 'fix(src): make it hold'
 expect 2 main silent "the run said no test's result" "a run that names no test can't be judged"
 ends main silent "Next: cargo ran, and no test it built is one HEAD adds." \
   "and ends saying where a test the build leaves out is to be looked for"
+
+# How main's code is built, which is the check's own build and no
+# tree's: with no debug lines, the units of machine code unmerged, and
+# the crate's own targets through a program, kept beside the build,
+# that runs the compiler on as many threads as the build has jobs,
+# sixteen at most. `BUILT_AS` has the stand-in cargo write how each
+# run was asked.
+as_built() {
+  local wanted=$1 why=$2 read=""
+  [[ ! -e ${work}/built-as ]] || read=$(< "${work}/built-as")
+  if [[ ${read} != "${wanted}" ]]; then
+    echo "FAIL ${why}: cargo was asked: ${read}" >&2
+    failed=1
+  fi
+  rm -f "${work}/built-as"
+}
+rm -f "${work}/built-as"
+through="${shared}/red-first-kept/1/built/red-first-compiler"
+on_threads='RUSTC_BOOTSTRAP=1 exec "$@" -Zthreads='
+BUILT_AS="${work}/built-as" RED_FIRST_THREADS=4 kept_run "${work}/tree" main red
+as_built "debug=0 units=10000 through=${through}: ${on_threads}4" \
+  "main's code is built with no debug lines, its units unmerged, on the threads asked"
+BUILT_AS="${work}/built-as" RED_FIRST_THREADS="" CARGO_BUILD_JOBS=3 kept_run "${work}/tree" main red
+as_built "debug=0 units=10000 through=${through}: ${on_threads}3" \
+  "the threads are the build's jobs where none are asked"
+BUILT_AS="${work}/built-as" RED_FIRST_THREADS=64 kept_run "${work}/tree" main red
+as_built "debug=0 units=10000 through=${through}: ${on_threads}16" "and sixteen at most"
+BUILT_AS="${work}/built-as" RED_FIRST_THREADS=1 kept_run "${work}/tree" main red
+as_built "debug=0 units=10000 through=none" "one thread asked runs the compiler as it comes"
+BUILT_AS="${work}/built-as" RED_FIRST_THREADS=4 RUSTC_WORKSPACE_WRAPPER=/a/writers/own \
+  kept_run "${work}/tree" main red
+as_built "debug=0 units=10000 through=/a/writers/own" \
+  "a shell that names a program for the compiler keeps its own"
+# A compiler that breaks on its threads has said nothing of the code:
+# it is run once more as it comes, and that run is judged. One that
+# says the code doesn't compile is believed the first time.
+git checkout -q -b breaks main
+add_test holds '#[test]'
+touch breaks
+commit 'test(src): hold it where the compiler breaks on its threads'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+BUILT_AS="${work}/built-as" RED_FIRST_THREADS=4 kept_run "${work}/tree" main breaks
+kept 0 "the compiler broke building main's code on 4 threads" built-for "--lib"$'\n'"--lib" \
+  "a compiler that breaks on its threads is run once more"
+as_built "debug=0 units=10000 through=${through}: ${on_threads}4"$'\n'"debug=0 units=10000 through=none" \
+  "and that once as it comes, which is the run judged"
+if [[ ${said} != *"red: holds"* ]]; then
+  echo "FAIL and the run on one thread is judged: ${said}" >&2
+  failed=1
+fi
+BUILT_AS="${work}/built-as" RED_FIRST_THREADS=4 kept_run "${work}/tree" compiles fixed-build
+as_built "debug=0 units=10000 through=${through}: ${on_threads}4" \
+  "code that doesn't compile is built once, threads or none"
 
 # With the flock a host has, where it has one: a place another shell
 # holds is passed over for as long as that shell holds it, and taken
