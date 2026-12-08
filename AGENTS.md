@@ -118,7 +118,7 @@ one that does, on x86_64-linux alone: it builds the few checks
 `tools/merge-net/at-the-merge.txt` names at what a head lands as, each
 reading the tree's text or no more of the flake than its checks' names,
 in seconds where the store holds code-health and minutes where it
-doesn't. That build is stopped at fifteen minutes, or at nine seconds for each
+doesn't. That build is stopped at fifteen minutes, or at thirty seconds for each
 check it builds where that is longer, up to an hour, however many nix build it at
 once, and a head whose
 checks fail has main built the same way. Where a builder fails, at the merge or at

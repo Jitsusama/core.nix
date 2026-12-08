@@ -34,9 +34,12 @@ use std::time::Instant;
 use super::{Build, Ended, Unbuilt};
 use crate::state::short;
 
-/// How long finding main's red may take over all its builds, in
+/// How long finding main's red may take over all its builds alone, in
 /// seconds, before it is given up as unknown: each build alone has its
-/// own limit, and an earlier pass may have named dozens of checks.
+/// own limit, and an earlier pass may have named dozens of checks. The
+/// build of the rest together isn't counted: it has the limit its
+/// count is allowed, which may be longer, and one that passes late
+/// has passed.
 const WITHIN: u64 = super::AT_LEAST;
 
 /// Why main isn't known to fail a check, where nix ended by itself and
@@ -119,8 +122,8 @@ fn mains_own_within<'a>(
     build: Build,
     spent: &dyn Fn() -> u64,
 ) -> Found<'a> {
-    let late = || {
-        (spent() > WITHIN).then(|| {
+    let late = |apart: u64| {
+        (spent().saturating_sub(apart) > WITHIN).then(|| {
             Found::Unknown(format!(
                 "finding which of them fail alone there took more than {WITHIN} seconds"
             ))
@@ -128,7 +131,7 @@ fn mains_own_within<'a>(
     };
     let (mut red, mut rest) = (Vec::new(), Vec::new());
     for check in checks {
-        if let Some(late) = late() {
+        if let Some(late) = late(0) {
             return late;
         }
         match build(main, &[check]) {
@@ -152,17 +155,19 @@ fn mains_own_within<'a>(
         return Found::Unknown("they failed there together, and none alone".to_owned());
     }
     let names: Vec<&str> = red.iter().map(|(check, _, _)| *check).collect();
+    let before = spent();
     let rest_built = if rest.is_empty() {
         Ok(())
     } else {
         build(lands, &rest)
     };
+    let apart = spent().saturating_sub(before);
     if let Err(unbuilt) = rest_built {
         let beside = format!("; main's own red, {}, isn't what holds it", named(&names));
         return Found::Heads(beside, unbuilt);
     }
     for (check, at_main, _) in &red {
-        if let Some(late) = late() {
+        if let Some(late) = late(apart) {
             return late;
         }
         match build(lands, &[check]) {
@@ -401,6 +406,48 @@ mod tests {
                 Vec::<String>::new()
             ),
             "a build alone was begun after the time for all of them was spent"
+        );
+    }
+
+    /// What is found where the clock passes [`WITHIN`] as the build
+    /// `long` names is asked for: `true` for the rest together at the
+    /// merge, `false` for the second check alone at main.
+    fn found_as_the_time_passes(long: bool) -> Found<'static> {
+        let clock = std::cell::Cell::new(0);
+        mains_own_within(
+            MAIN,
+            LANDS,
+            &["a", "b", "c"],
+            &|at, checks| {
+                if (at == LANDS && checks.len() > 1) == long && *checks != ["a"] {
+                    clock.set(WITHIN + 1);
+                }
+                match checks {
+                    ["b"] => fails(Ended::Builder(1)),
+                    _ => Ok(()),
+                }
+            },
+            &|| clock.get(),
+        )
+    }
+
+    // 8 December: a build of the rest is allowed thirty seconds a
+    // check, so 74 of them may pass after this hunt's fifteen minutes.
+    #[test]
+    fn the_rest_built_together_spend_none_of_the_time_for_finding_mains_red() {
+        assert_eq!(
+            (
+                found_as_the_time_passes(true),
+                found_as_the_time_passes(false)
+            ),
+            (
+                Found::MainsAlone(vec![("b", "red".to_owned())]),
+                unknown(&format!(
+                    "finding which of them fail alone there took more than {WITHIN} seconds"
+                )),
+            ),
+            "a build of the rest that passed late had its pass given up as unknown, or \
+             the builds alone at main weren't held to their time"
         );
     }
 
