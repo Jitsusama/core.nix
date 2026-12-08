@@ -306,7 +306,10 @@ fn judged(
 /// `cell_less` holds the quests meant to move that no cell ran at the
 /// last read, by id, and is left holding those none runs at this one,
 /// for the one read a move spares a quest (see `unrun`); one whose cells
-/// all parked is in neither, as a question wakes it. It is left as
+/// all parked is in neither, as a question wakes it. `with_cells` holds
+/// those a cell of their own ran or was parked on at the last read, and
+/// is left holding those of this one, for the one read a quest whose
+/// cell is listed nowhere since is spared (see `unrun`). Each is left as
 /// it was where a realm or the READMEs couldn't be read, which says
 /// nothing of them.
 #[must_use]
@@ -317,7 +320,7 @@ pub fn cells_since(
     zone: &TimeZone,
     now: i64,
     fallback: &str,
-    cell_less: &mut Vec<String>,
+    (cell_less, with_cells): (&mut Vec<String>, &mut Vec<String>),
 ) -> Vec<Measure> {
     // A realm counts as read only where its node named its sessions; an
     // error from it says nothing of them.
@@ -353,13 +356,13 @@ pub fn cells_since(
         &owners,
     );
     let parked_done = parked_done(&all, &readme, &owners);
-    let mut less = cell_less.clone();
+    let (mut less, mut with) = (cell_less.clone(), with_cells.clone());
     let [never, ended, past_start] = unrun(
         quests.unwrap_or_default(),
         &all,
         &realms,
         (now, zone),
-        &mut less,
+        (&mut less, &mut with),
         &|q, stuck| owners.of_quest(q, stuck),
     );
     // A realm that didn't answer would read as one whose cells all went,
@@ -372,6 +375,7 @@ pub fn cells_since(
         Some("the quests' READMEs couldn't be read")
     } else {
         *cell_less = less;
+        *with_cells = with;
         None
     };
     [
@@ -421,7 +425,9 @@ pub fn cells(
     now: i64,
     fallback: &str,
 ) -> Vec<Measure> {
-    cells_since(answers, quests, here, zone, now, fallback, &mut Vec::new())
+    let (mut cell_less, mut with_cells) = (Vec::new(), Vec::new());
+    let since = (&mut cell_less, &mut with_cells);
+    cells_since(answers, quests, here, zone, now, fallback, since)
 }
 
 /// How many names one climb tries, the one it starts from and the quests
@@ -739,6 +745,18 @@ fn parked_done(all: &[Cell], readme: &BTreeMap<&str, &Quest>, owners: &Owners) -
 /// lost its line for an hour to a write, its ask closing as back in and
 /// the line that came back held unasked for a day.
 ///
+/// A quest none of whose cells the node lists at all is spared one read
+/// more where a cell of its own ran or was parked on it at the last:
+/// `with_cells` holds those quests and is left holding this read's. A
+/// cell that ends stays listed, as ended, for days, so one listed
+/// nowhere an hour after it sat there is on a machine starting again,
+/// whose cells the node drops until each is back. At 01:10 on 8
+/// December 3ZKUY6's room was forty minutes into a start, its quest
+/// read as one with no cell, and a parked cell was woken to be asked
+/// of it. Such a quest is kept among `cell_less`, so the read after
+/// says it if no cell of its own is back; one said at the last read is
+/// said on, its ask standing.
+///
 /// The quests under one parent that no cell took up are one line, to
 /// whom the first of them is laid, which is the parent's cell where it
 /// is there: at 04:10 on 5 December 90
@@ -753,7 +771,7 @@ fn unrun(
     all: &[Cell],
     realms: &BTreeSet<&str>,
     (now, zone): (i64, &TimeZone),
-    cell_less: &mut Vec<String>,
+    (cell_less, with_cells): (&mut Vec<String>, &mut Vec<String>),
     owner: &dyn Fn(&Quest, Option<&Cell>) -> String,
 ) -> [Vec<String>; 3] {
     // A step waiting on Joel is no cell's to start, parked or not.
@@ -768,6 +786,7 @@ fn unrun(
     let (mut never, mut ended, mut parked) = (Vec::new(), Vec::new(), Vec::new());
     let mut children: BTreeMap<String, Vec<&Quest>> = BTreeMap::new();
     let before = std::mem::take(cell_less);
+    let had_cells = std::mem::take(with_cells);
     for q in quests.iter().filter(|q| {
         q.status == "active"
             && MOVING.contains(&q.priority.as_str())
@@ -776,6 +795,9 @@ fn unrun(
         let of_quest = of(q);
         let asleep = !of_quest.is_empty() && of_quest.iter().all(|c| c.parked());
         let begun: Vec<&Cell> = of_quest.iter().copied().filter(|c| started(c)).collect();
+        if of_quest.iter().any(|c| c.runs(now) || c.parked()) {
+            with_cells.push(q.id.clone());
+        }
         if of_quest.iter().any(|c| c.runs(now))
             || carried(q, quests, &runs, CARRIED_DEPTH)
             || kept(q, all, now)
@@ -786,6 +808,10 @@ fn unrun(
             cell_less.push(q.id.clone());
         }
         if in_a_move(q, now) && !asleep && !before.contains(&q.id) {
+            continue;
+        }
+        // Its cell sat there an hour ago and is listed nowhere, not ended.
+        if of_quest.is_empty() && had_cells.contains(&q.id) && !before.contains(&q.id) {
             continue;
         }
         let named = short_id(&q.id);
@@ -1188,6 +1214,18 @@ pub(super) mod tests {
             "work".to_owned(),
             json!({"Ok": {"Sessions": sessions}}).to_string(),
         )
+    }
+
+    /// The cells' measures at a read after one that left `cell_less`
+    /// and found no quest with a cell of its own.
+    fn cells_after(
+        answers: &[(String, String)],
+        quests: &[Quest],
+        cell_less: &mut Vec<String>,
+    ) -> Vec<Measure> {
+        let mut with_cells = Vec::new();
+        let since = (cell_less, &mut with_cells);
+        cells_since(answers, Some(quests), HERE, &zone(), NOW, "F", since)
     }
 
     pub(in crate::hour::measures) fn quest_of(
@@ -1947,7 +1985,7 @@ pub(super) mod tests {
             cell("CCCCCC", "busy", "CCCCCC"),
         ])];
         let read = |cell_less: &mut Vec<String>| {
-            let all = cells_since(&answers, Some(&quests), HERE, &zone(), NOW, "F", cell_less);
+            let all = cells_after(&answers, &quests, cell_less);
             [UNTAKEN, "quests-cells-ended"].map(|key| measure(&all, key).behind.clone())
         };
         let ended = vec!["AAAAAA driving, every cell ended · F".to_owned()];
@@ -1973,6 +2011,46 @@ pub(super) mod tests {
             "a quest spared at the last read was spared again"
         );
         let err = ("work".to_owned(), json!({"Err": "no node"}).to_string());
+        let unread = cells_after(&[err], &quests, &mut cell_less);
+        assert_eq!(
+            (measure(&unread, UNTAKEN).target, cell_less.len()),
+            (None, 2),
+            "a read whose node didn't answer forgot the quests no cell ran"
+        );
+    }
+
+    /// A room that starts again takes its sessions out of the node's
+    /// list until each is back: at 01:10 on 8 December 3ZKUY6's room was
+    /// forty minutes into a start, its quest read as one with no cell,
+    /// and its parent's parked cell was woken to be asked of it.
+    #[test]
+    fn a_quest_whose_cell_is_listed_nowhere_since_the_last_read_is_spared_that_read() {
+        let quests = ["AAAAAA", "BBBBBB", "CCCCCC"].map(|q| quest_of(q, "active", "driving", None));
+        let mut parked = cell("BBBBB1", "ended", "BBBBBB");
+        parked["presence"]["state"] = json!("parked");
+        let seated = [cell("AAAAA1", "busy", "AAAAAA"), parked];
+        let elsewhere = [cell("ZZZZZ1", "busy", "ZZZZZZ")];
+        let read = |cells: &[Value], cell_less: &mut Vec<String>, with: &mut Vec<String>| {
+            let answers = [answer(cells)];
+            let since = (cell_less, with);
+            let all = cells_since(&answers, Some(&quests), HERE, &zone(), NOW, "F", since);
+            measure(&all, UNTAKEN).behind.clone()
+        };
+        let said = |short: &str| format!("{short} driving, no cell the node knows · F");
+        let (mut cell_less, mut with) = (Vec::new(), Vec::new());
+        assert_eq!(
+            (read(&seated, &mut cell_less, &mut with), with.clone()),
+            (
+                vec![said("CCCCCC")],
+                vec![
+                    "QEST-20261116-AAAAAA".to_owned(),
+                    "QEST-20261116-BBBBBB".to_owned()
+                ]
+            ),
+            "a quest no cell ever took up was spared its first read, or the quests a \
+             cell ran or was parked on weren't kept for the next"
+        );
+        let err = ("work".to_owned(), json!({"Err": "no node"}).to_string());
         let unread = cells_since(
             &[err],
             Some(&quests),
@@ -1980,12 +2058,28 @@ pub(super) mod tests {
             &zone(),
             NOW,
             "F",
-            &mut cell_less,
+            (&mut cell_less, &mut with),
         );
         assert_eq!(
-            (measure(&unread, UNTAKEN).target, cell_less.len()),
+            (measure(&unread, UNTAKEN).target, with.len()),
             (None, 2),
-            "a read whose node didn't answer forgot the quests no cell ran"
+            "a read whose node didn't answer forgot the quests a cell sat on"
+        );
+        assert_eq!(
+            (
+                read(&elsewhere, &mut cell_less, &mut with),
+                cell_less.len(),
+                with.len()
+            ),
+            (vec![said("CCCCCC")], 3, 0),
+            "a quest whose cell ran or was parked at the last read and is listed \
+             nowhere at this one was said, one said before was spared, or the two \
+             weren't kept as quests no cell runs for the next read"
+        );
+        assert_eq!(
+            read(&elsewhere, &mut cell_less, &mut with),
+            ["AAAAAA", "BBBBBB", "CCCCCC"].map(said),
+            "a quest spared at the last read, its cell listed nowhere, was spared again"
         );
     }
 
@@ -2001,7 +2095,7 @@ pub(super) mod tests {
         parked["presence"]["state"] = json!("parked");
         let read = |cells: &[Value], cell_less: &mut Vec<String>| {
             let answers = [answer(cells)];
-            let all = cells_since(&answers, Some(&quests), HERE, &zone(), NOW, "F", cell_less);
+            let all = cells_after(&answers, &quests, cell_less);
             measure(&all, "quests-cells-ended").behind.clone()
         };
         let mut cell_less = Vec::new();
@@ -2041,7 +2135,7 @@ pub(super) mod tests {
         };
         let read = |cells: &[Value], cell_less: &mut Vec<String>| {
             let answers = [answer(cells)];
-            let all = cells_since(&answers, Some(&quests), HERE, &zone(), NOW, "F", cell_less);
+            let all = cells_after(&answers, &quests, cell_less);
             measure(&all, "quests-cells-ended").behind.clone()
         };
         let mut cell_less = Vec::new();
