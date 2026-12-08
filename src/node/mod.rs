@@ -35200,6 +35200,58 @@ esac
         tern.stopped().await;
     }
 
+    /// Whether `places` marks `quest`'s handover as taken from `from`
+    /// for a carry asked back.
+    fn marked_home(places: &Places, from: &str, quest: &str) -> bool {
+        places.takes_carry(from, quest).expect("looked for")
+    }
+
+    // Council 000113: a carry back refused at its push or share had
+    // told its sessions already, and one refused beside another ask
+    // of the same carry left that one's sessions handing over, yet
+    // the mark went with the refusal and what they handed over was
+    // taken no longer.
+    #[tokio::test]
+    async fn a_carry_asked_back_and_refused_leaves_its_mark_to_what_crosses_yet() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        let marked = || marked_home(&shares, "tern", QUEST);
+        let failed = |step: &str| -> Reply {
+            Err(format!(
+                "{QUEST} wasn't carried to skiff: its {step} failed: tern said no"
+            ))
+        };
+
+        let ask = tern.asks_carry(2, "skiff").await;
+        tern.answers(ask, failed("push")).await;
+        assert!(
+            marked(),
+            "a carry refused at its push told its sessions, and what one of them \
+             handed over crosses yet, so the mark this ask made stands"
+        );
+        let ask = tern.asks_carry(3, "skiff").await;
+        let carried = json!({
+            "step": "carried", "state": "done", "machine": "skiff", "ms": 1, "steps": [],
+            "sessions": [],
+        });
+        tern.answers(ask, Ok(Response::Carried(carried))).await;
+        assert!(!marked(), "asked again and carried, the mark goes");
+
+        let first = tern.asks_carry(4, "skiff").await;
+        let second = tern.asks_carry(5, "skiff").await;
+        let _ = tern.answers(first, failed("find")).await;
+        assert!(
+            marked(),
+            "the ask that made the mark, refused at its find, leaves it to the ask \
+             of the same carry still out"
+        );
+        let _ = tern.answers(second, failed("close")).await;
+        tern.stopped().await;
+    }
+
     // The row #1195 left: what the asks of a carry found is kept in
     // the node alone, so one stopped as it waited settled nothing,
     // and nothing on disk said the seat had an ask out.

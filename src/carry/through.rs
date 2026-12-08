@@ -2552,6 +2552,103 @@ mod tests {
         );
     }
 
+    /// Whether `places` marks `quest`'s handover as taken from `from`
+    /// for a carry asked back.
+    fn marked_home(places: &super::Places, from: &str, quest: &str) -> bool {
+        places.takes_carry(from, quest).expect("looked for")
+    }
+
+    // Council 000113: marking named the quest's handover here for
+    // sharing with no look through it, where a carry made from here
+    // and a seat given both look first, so a file named as a secret
+    // in it was sent to each worker given the quest to write.
+    #[test]
+    fn a_carry_asked_back_names_no_handover_that_holds_a_file_named_as_a_secret() {
+        use super::Places;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261208-SECRET";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        places.offer(quest, &[]).expect("shared here");
+        let secret = places
+            .scratch
+            .join(quest)
+            .join("handover/skiff/github-token");
+        fs::create_dir_all(secret.parent().expect("a folder")).expect("a handover");
+        fs::write(&secret, "no token at all").expect("a file");
+        let named = || {
+            let ledger = places.ledgers().read(quest).expect("its ledger read");
+            ledger.scratch.contains("handover")
+        };
+        let marked = || marked_home(&places, "tern", quest);
+
+        let refused = super::takes_home(&places, (quest, "tern"), None)
+            .expect_err("no carry back is asked over such a handover");
+        assert!(
+            refused.contains("github-token") && refused.contains("names a secret"),
+            "the refusal names the file and why: {refused}"
+        );
+        assert!(
+            refused.contains("None was told to carry"),
+            "and that no session was told: {refused}"
+        );
+        assert!(
+            !named() && !marked(),
+            "the handover is neither named for sharing nor marked as taken"
+        );
+        fs::remove_file(&secret).expect("the file taken out");
+        let asked = super::takes_home(&places, (quest, "tern"), None);
+        assert!(
+            asked.is_ok(),
+            "asked again once it is out, the carry goes on: {asked:?}"
+        );
+        assert!(
+            named() && marked(),
+            "with the handover named and marked as taken from tern"
+        );
+    }
+
+    // Council 000115: the look fails shut. A handover that can't be
+    // looked through is named for no sharing, and its carry back is
+    // asked of nobody.
+    #[test]
+    fn a_carry_asked_back_names_no_handover_it_cant_look_through() {
+        use super::Places;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261208-UNSEEN";
+        fs::create_dir_all(places.record(quest)).expect("its record");
+        places.offer(quest, &[]).expect("shared here");
+        // Deeper than the look goes.
+        let mut deep = places.scratch.join(quest).join("handover");
+        for _ in 0..20 {
+            deep.push("deeper");
+        }
+        fs::create_dir_all(&deep).expect("a deep handover");
+        let refused = super::takes_home(&places, (quest, "tern"), None)
+            .expect_err("no carry back is asked over a handover not looked through");
+        assert!(
+            refused.contains("can't be told free of secrets")
+                && refused.contains("None was told to carry"),
+            "the refusal says why, and that none was told: {refused}"
+        );
+        let ledger = places.ledgers().read(quest).expect("its ledger read");
+        assert!(
+            !ledger.scratch.contains("handover") && !marked_home(&places, "tern", quest),
+            "the handover is neither named for sharing nor marked as taken"
+        );
+    }
+
     // Council 000069: refused as the handover was read, such a file
     // failed the carry's push after its sessions were told, so they
     // ended here and none started there. It is passed over instead,

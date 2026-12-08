@@ -36882,6 +36882,148 @@ mod tests {
         );
     }
 
+    // Council 000113: what the room hands back was settled by the
+    // version the room says, so a room whose ledger of the quest
+    // began anew, as one given the quest again is, was answered
+    // that this end's older copy stands, and the done file of the
+    // session's next carry back never landed.
+    #[test]
+    fn a_file_the_room_hands_back_again_is_taken_whatever_version_it_says() {
+        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        handed_back(&tern, b"its talk\n");
+        asked_back(&skiff, "tern");
+        talk(&mut near, &mut far);
+        assert_eq!(
+            in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
+            Some(&b"{}\n"[..]),
+            "the done file of a first carry back stands here"
+        );
+        // As tern says it once its ledger began anew: another done
+        // file, under a version that counts nothing this end knows.
+        let again = holding(b"{\"again\": true}\n");
+        let files = BTreeMap::from([(DONE_BACK.to_owned(), again.clone())]);
+        let wants = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("skiff hears what tern holds");
+        assert_eq!(
+            asked(&wants),
+            [(QUEST, DONE_BACK)],
+            "the done file the room says again is asked of it"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: DONE_BACK.to_owned(),
+            state: again,
+            body: Some(STANDARD.encode("{\"again\": true}\n")),
+            mode: None,
+        })
+        .expect("the room's answer is heard");
+        assert_eq!(
+            in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
+            Some(&b"{\"again\": true}\n"[..]),
+            "and taken over the copy here, which only the room writes"
+        );
+    }
+
+    // Council 000115: taken whatever version it says, but only once
+    // two looks at what this end forgot or let go of had passed it,
+    // and those judge by the version too. So a done file handed
+    // again after this end removed the first and forgot it was
+    // kept out, and the arrival waited.
+    #[test]
+    fn a_done_file_handed_again_after_this_end_forgot_the_first_is_taken() {
+        let (skiff, tern, mut near, mut far) = given_to_a_room(true);
+        handed_back(&tern, b"its talk\n");
+        asked_back(&skiff, "tern");
+        talk(&mut near, &mut far);
+        let done = skiff.places.scratch.join(QUEST);
+        fs::remove_file(done.join("handover/tern/s-harbour.done.json")).expect("removed here");
+        {
+            let mut held = skiff.places.ledgers().hold(QUEST).expect("held");
+            let entry = held.ledger.files.remove(DONE_BACK).expect("its entry");
+            held.ledger
+                .forgotten
+                .insert(DONE_BACK.to_owned(), entry.version);
+            held.keep().expect("kept");
+        }
+        let again = holding(b"{\"again\": true}\n");
+        let files = BTreeMap::from([(DONE_BACK.to_owned(), again.clone())]);
+        let wants = near
+            .hear(Say::Holds {
+                quest: QUEST.to_owned(),
+                files,
+            })
+            .expect("skiff hears what tern holds");
+        assert_eq!(
+            asked(&wants),
+            [(QUEST, DONE_BACK)],
+            "the done file the room says again is asked of it"
+        );
+        near.hear(Say::File {
+            quest: QUEST.to_owned(),
+            file: DONE_BACK.to_owned(),
+            state: again,
+            body: Some(STANDARD.encode("{\"again\": true}\n")),
+            mode: None,
+        })
+        .expect("the room's answer is heard");
+        assert_eq!(
+            in_scratch(&skiff, QUEST, "handover/tern/s-harbour.done.json").as_deref(),
+            Some(&b"{\"again\": true}\n"[..]),
+            "and taken, whatever this end held of the file before"
+        );
+    }
+
+    // Councils 000113 and 000115: the ask's mark was the file a
+    // worker beside this one's handover is taken by, which only an
+    // arrival's judging makes. Told apart by the record of which
+    // machine made this one, an ask marked nothing, and said
+    // nothing, wherever any end's word had laid that record. So the
+    // ask's mark is one of its own, whatever made this machine.
+    #[test]
+    fn a_carry_asked_back_makes_no_mark_a_room_besides_end_takes_by() {
+        let skiff = Machine::new("skiff");
+        shared(&skiff, QUEST, "# Beside\n");
+        for made in [false, true] {
+            if made {
+                skiff
+                    .places
+                    .made_by("osprey", true)
+                    .expect("kept as made by osprey");
+            }
+            asked_back(&skiff, "tern");
+            assert!(
+                skiff.places.takes_home("tern", QUEST),
+                "asked back, the handover is marked as taken from tern for the end that \
+                 made it (made by another: {made})"
+            );
+            assert!(
+                !skiff.places.takes_carry("tern", QUEST).expect("looked for"),
+                "by no mark a worker beside this one's handover is taken by (made by \
+                 another: {made})"
+            );
+        }
+        skiff
+            .places
+            .take_for_a_carry("tern", QUEST)
+            .expect("marked, as an arrival's judging marks it");
+        skiff
+            .places
+            .take_home_no_more("tern", QUEST)
+            .expect("asked, as the carry's answer asks it");
+        assert!(
+            skiff.places.takes_carry("tern", QUEST).expect("looked for"),
+            "the mark an arrival made isn't the ask's to take away"
+        );
+        assert!(
+            !skiff.places.takes_home("tern", QUEST),
+            "and the ask's own is gone"
+        );
+    }
+
     // The mark is the taking end's alone to hold, made on the word of
     // the end that made it: a worker that says it gave a quest is
     // believed by no worker beside it. The log says so once a link.
