@@ -21,8 +21,9 @@
 //! keeps off while Joel is at the keys too, since its Chromiums load his
 //! apps' own slice, but for every other hour, so cadence still has one to
 //! read (src/gate.rs says how, and what it costs). A run its timer starts
-//! off its minute, as one started after a stop does at once, is skipped
-//! too. A run stopped or skipped writes nothing.
+//! off its minute, as one started after a stop does at once, or one
+//! whose machine slept over the minute, is skipped too. A run stopped
+//! or skipped writes nothing.
 //!
 //! `call-under-load watch` watches Joel's own calls as they happen, and
 //! each hour's figures carry the worst of those since the hour before
@@ -430,12 +431,13 @@ fn cache() -> PathBuf {
 const MINUTE: &str = "CALL_UNDER_LOAD_MINUTE";
 
 /// Why this run isn't the hour's, if its timer started it off its
-/// minute (`gate::off_its_minute`): systemd tells what a timer starts
+/// minute (`gate::off_the_tick`): systemd tells what a timer starts
 /// when it ticked, and the unit names its minute. A run started by hand
 /// is told neither, and runs.
 fn off_the_tick() -> Option<String> {
-    let number = |name: &str| -> Option<u64> { std::env::var(name).ok()?.trim().parse().ok() };
-    gate::off_its_minute(number("TRIGGER_TIMER_REALTIME_USEC")?, number(MINUTE)?)
+    let ticked = std::env::var("TRIGGER_TIMER_REALTIME_USEC").ok();
+    let minute = std::env::var(MINUTE).ok();
+    gate::off_the_tick(ticked.as_deref(), minute.as_deref())
 }
 
 /// The hour's test call, and the figures written for cadence.
