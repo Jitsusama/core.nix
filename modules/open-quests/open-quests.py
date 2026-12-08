@@ -121,22 +121,27 @@ SECRET = re.compile(
 # A name given a value of some length, and the names that make it a secret's: the word alone
 # or anywhere in a longer name, however joined (DB_PASSWORD, secretKey, AuthToken, PASSWORD2).
 # The name is weighed apart from the search so a long run of marks costs no more than its length.
-# Markdown's marks for bold, emphasis and code may sit about the name and before the value,
-# and the value is any eight characters with no space among them: a password may hold a mark.
+# Markdown's marks for bold and code may sit about the name and before the value, and the
+# value is any eight characters with no space among them: a password may hold a mark itself.
 # A value of several short words is not told from a sentence, and is not weighed.
 ASSIGNED = re.compile(
-    r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*_]{0,4}\s*[\"'`*_]{0,4}\S{8,})"
+    r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*]{0,4}\s*[\"'`*]{0,4}\S{8,})"
 )
 # The words that make a key a secret's, joined to it in a name (PRIVATE_KEY, signingKey) or
-# standing before a bare `key`: spaced as prose spaces a name (the API key: ...), dotted as a
-# file of settings dots one (api.key=), or cut from it by the mark that escapes an underscore.
+# standing before a bare `key`: spaced as prose spaces a name (the API key: ...), or dotted
+# as a file of settings dots one (api.key=).
 OF_KEYS = "api|access|secret|private|auth|signing"
 NAMES = re.compile(
     rf"(?i)passw(?:or)?d|pass[_-]?phrase|secret|token|(?:{OF_KEYS})[_-]?key"
     r"|(?<![a-z0-9])pass(?![a-z0-9])"
 )
 KEY = re.compile(r"(?i)key")
-KEYS = re.compile(rf"(?i)(?:{OF_KEYS})[\s\"'`*.\\]{{1,4}}$")
+KEYS = re.compile(rf"(?i)(?:{OF_KEYS})[\s\"'`*.]{{1,4}}$")
+# Markdown's escapes, and its marks for bold, emphasis and code. Taken off in that order, a
+# line reads as its page shows it, where `_API_ key:`, `__Password:__` and `SECRET\_KEY=`
+# name what they name: an underscore inside a name stays, and one on a word's edge goes.
+ESCAPES = re.compile(r"\\(?=[!-/:-@\[-`{-~])")
+MARKS = re.compile(r"[*`]|(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])")
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -151,15 +156,20 @@ class UnreadError(Exception):
 
 
 def secret(words: str) -> bool:
-    """Say whether words hold something shaped like a secret."""
+    """Say whether words hold something shaped like a secret, as written or as a page shows."""
+    shown_as = MARKS.sub("", ESCAPES.sub("", words))
+    return weighed(words) or (shown_as != words and weighed(shown_as))
+
+
+def weighed(words: str) -> bool:
+    """Say whether words, read as they stand, hold something shaped like a secret."""
     if SECRET.search(words):
         return True
     for name in ASSIGNED.finditer(words):
         if NAMES.search(name.group(1)):
             return True
         before = words[max(0, name.start(1) - BEFORE) : name.start(1)]
-        # Emphasis by underscores, or an escaped one, leaves its marks on the name's ends.
-        if KEY.fullmatch(name.group(1).strip("_-")) and KEYS.search(before):
+        if KEY.fullmatch(name.group(1)) and KEYS.search(before):
             return True
     return False
 

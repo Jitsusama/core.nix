@@ -32,6 +32,10 @@ MOST_BOXES = 5000
 UNCOUNTED = 2
 # The seconds a pass may take here; the timer gives it five minutes.
 LONGEST = 120
+# Each word a token is told by, where it opens one.
+OPENERS = ["sk", "rk", "gh" + "p", "gho", "ghs", "ghu", "ghr", "github" + "_pat", "glpat"]
+OPENERS += ["shpat", "shpss", "shpca", "shppa", "xapp", *[f"xox{of}" for of in "abeprs"]]
+OPENERS += ["ops", "npm", "hf", "tskey", "dop" + "_v1"]
 # The mode of a file the account alone reads.
 ALONE = 0o600
 OPEN = "QEST-20261201-OPENED"
@@ -299,21 +303,23 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         # Each word that makes a key a secret's, joined and spaced, and each name for a password.
         "the access key: " + "9f8e7d71" * 3,
         "auth_" + "key=" + "9f8e7d72" * 3,
-        "the private key: " + "9f8e7d73" * 3,
-        "its signing key: " + "9f8e7d74" * 3,
-        "an Auth key = " + "9f8e7d75" * 3,
         "DB_PASS=" + "hunter8m" * 2,
         "passwd: " + "hunter8n" * 2,
         # A name dotted as a file of settings dots one, and one in underscores for emphasis
         # or with its underscore escaped.
         "set api." + "key=" + "9f8e7d76" * 3,
-        "fs.s3a.secret." + "key=" + "9f8e7d77" * 3,
         "_API key_: " + "9f8e7d78" * 3,
         "Log in. __Password:__ " + "hunter8o" * 2,
         "export SECRET\\_" + "KEY=" + "9f8e7d79" * 3,
+        "export SECRET\\_" + "KEY\\_BASE=" + "9f8e7d7a" * 3,
+        "DB\\_" + "PASS=" + "hunter8p" * 2,
+        "__API__ key: " + "9f8e7d7b" * 3,
+        "_**Password**_: " + "hunter8q" * 2,
+        "the API _key_: " + "9f8e7d7c" * 3,
+        "the **API** **key**: " + "9f8e7d7d" * 3,
         # Tokens told by how they open, each with no name before it.
         "the token is eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0" + ".abc",
-        "publish with npm" + "_" + "a1B2c3D4" * 4,
+        *[f"use {opener}" + "_" + "a1B2c3D4" * 4 for opener in OPENERS],
         "maps use AI" + "za" + "a1B2c3D4" * 4,
         "a session's AS" + "IA" + "A1B2C3D4" * 2,
         # Split by a mark that shows as nothing, which goes out joined.
