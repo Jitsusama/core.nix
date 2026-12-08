@@ -3708,9 +3708,13 @@ Three seams shape a link:
   one out of reach. A node reads a machine stopped, in health, the
   machines and placement alike, only on what its own way in said: since
   it began, or before, where the node keeps that word. It keeps, beside
-  the refusals it remembers, what a given machine's way in last said
-  that keeps it undialled, stopped or gone, until that way next says
-  otherwise. A node that starts again and finds one kept doesn't dial
+  the refusals it remembers, what the way in of a machine a file names
+  last said that keeps it undialled, stopped or gone, for as long as
+  that way rests and no longer: the word is dropped as the machine is
+  named afresh or named no more, or as the wait below runs out, so a
+  machine whose link came up since is never read by it. Of one given
+  by `--via` none is kept, since the node's start is what names it
+  afresh. A node that starts again and finds one kept doesn't dial
   that way as it starts: on 8 December 2026 one dialled 29 stopped and
   7 gone rooms so, four programs at a time, ahead of rooms that were
   up. Its log says `WAY said before this node started that its machine
@@ -3721,7 +3725,9 @@ Three seams shape a link:
   600 by its way so that such ways are dialled one after another:
   it may have been started again by a hand that left what names it
   as it was, and until that dial such a machine reads stopped though
-  it runs. A stop nothing kept reads out of reach. Anything else its
+  it runs. A stop nothing kept reads out of reach. A stop is ended by
+  the name it was laid by, the one kept over its way where no link
+  has said one since the node started. Anything else its
   way in says of it, a dial turned away or a hello refused, ends the
   stop, so its refusal is said. One that declared nothing has no time of leaving
   to say it by, so it reads out of reach, its sessions let go; one
