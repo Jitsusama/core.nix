@@ -156,6 +156,8 @@ struct Held {
     /// The sessions whose presence file is given up unread: a reading
     /// leaves each out and stays whole, saying it left one out.
     given_up: BTreeSet<String>,
+    /// The messages filed straight to their day, never told of.
+    filed: BTreeSet<String>,
     /// How many times a message has been read.
     messages_read: usize,
     /// How many times a message was asked to be put, kept or not.
@@ -568,6 +570,12 @@ impl Memory {
         self.held().messages_put
     }
 
+    /// The messages filed straight to their day
+    /// ([`Store::file_message`]), in the order of their ids.
+    pub fn filed(&self) -> Vec<String> {
+        self.held().filed.iter().cloned().collect()
+    }
+
     /// Holds `body` as message `id` without telling anyone, as one a watch
     /// missed.
     pub fn miss(&self, id: &str, body: Value) {
@@ -842,6 +850,10 @@ impl Store for Memory {
         body.as_object_mut().map(|fields| fields.remove("session"));
         held.messages.insert(id.to_owned(), body);
         held.tell(&Change::Message(id.to_owned()));
+        Ok(true)
+    }
+
+    fn file_message(&self, _id: &str, _body: &Value) -> io::Result<bool> {
         Ok(true)
     }
 

@@ -56182,6 +56182,57 @@ mod tests {
         }
     }
 
+    // KP0L6A (608e4a42), 8 December 2026: rooms that took a build
+    // read a day of their own sessions' lines back to their home,
+    // and each the home didn't hold was kept there as new: told to
+    // its node, sent on to every room that could use it, and seats
+    // woke to answer talk a day old. A worker passes on no word but
+    // its own sessions', so its link brings none sent before its
+    // reach but one held back an hour at most, or read back that
+    // far, with ten minutes for two clocks: one older is filed in
+    // its day's folder, told to nobody, and counted in the log.
+    #[tokio::test(start_paused = true)]
+    async fn a_workers_line_older_than_its_link_could_bring_is_filed_and_told_to_nobody() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        // No link to gull was ever marked, so this one reaches back
+        // to its opening, and brings none sent 70 minutes before.
+        let (end, lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let aged = |minutes: i64, n: usize| {
+            let id = recent(minutes * 60_000, "GULL02", n);
+            let body = json!({"id": id, "from": "GULL02", "to": ["@HERN01"], "text": "a line"});
+            (id, body)
+        };
+        let (older, olders) = aged(75, 0);
+        let (within, withins) = aged(65, 1);
+        let (fresh, freshs) = aged(0, 2);
+        for (id, body) in [(&older, olders), (&within, withins), (&fresh, freshs)] {
+            says_pathed(&mut writing, id, json!({"body": body})).await;
+        }
+        until(&skiff, |store| store.message(&fresh).is_some()).await;
+        assert_eq!(
+            skiff.filed(),
+            std::slice::from_ref(&older),
+            "the one sent before its link could bring it isn't filed, or another is"
+        );
+        let kept = skiff.message(&older).expect("it is kept all the same");
+        assert_eq!(
+            (kept["worker"].as_str(), skiff.message(&within).is_some()),
+            (Some("gull"), true),
+            "it is kept as a worker's word, and the one within the bound is kept"
+        );
+        drop((lines, writing));
+        let _ = end.await;
+        let said = said_past(before, "skiff filed 1 of gull's lines");
+        assert!(
+            said.len() == 1
+                && said[0].contains("sent over 70 minutes before this link's reach")
+                && said[0].contains("told to nobody"),
+            "the log counts what was filed, once: {said:?}"
+        );
+    }
+
     // Our round on this change (council 000043): what was taken on a
     // worker's word was said only at a keep, so a link that ended
     // within its minute, as one that flaps does, took the word and

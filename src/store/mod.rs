@@ -538,6 +538,18 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// where its folder says nothing of who wrote it.
     fn put_message(&self, id: &str, body: &Value) -> io::Result<bool>;
 
+    /// Keeps the message `id` as [`Self::put_message`] does, but
+    /// straight where one six hours old is moved, its day's folder
+    /// by the UTC day its id says, and never where every reader
+    /// lists: a line a link brings that is older than any it could
+    /// bring. No change is told of it, so nothing that follows a
+    /// message's arrival follows it: its node reads it at no watch's
+    /// word, and no other link sends it on as new. It answers whether
+    /// it was kept now by the looks a put makes, so one filed and
+    /// then put, or put and then filed, is one line. One whose id
+    /// says no time names no day and is refused.
+    fn file_message(&self, id: &str, body: &Value) -> io::Result<bool>;
+
     /// Tidies the messages held as files, as of `now` in milliseconds
     /// since the epoch, and says what it did ([`tidy`]): each one six
     /// hours old moves out of where every reader lists, a standing

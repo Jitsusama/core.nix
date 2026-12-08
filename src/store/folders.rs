@@ -1784,6 +1784,10 @@ impl Store for Folders {
         write_in(&messages, &file, body).map(|()| true)
     }
 
+    fn file_message(&self, _id: &str, _body: &Value) -> io::Result<bool> {
+        Ok(true)
+    }
+
     fn tidy_messages(&self, now: i64) -> io::Result<super::Tidied> {
         // The folder as it stands, closed or not: a tidy moves and lets
         // go by a file's name and age, whoever wrote it, as any account
