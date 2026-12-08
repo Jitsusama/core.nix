@@ -98,3 +98,24 @@ async fn a_hold_is_joined_up_to_sixty_four_ascii_letters_and_digits_and_no_furth
         );
     }
 }
+
+// Council 000156 (8 December): what counts as a hold's id was written
+// out here a third time, looser than the rule the tree goes by before
+// it runs anything ([`crate::hold::is_an_id`]), which also refuses the
+// word a command reads as its asker's own hold. A start held as that
+// word is joined by nothing, as any other that is no holder's id.
+#[tokio::test]
+async fn a_start_held_as_the_word_for_an_askers_own_hold_is_joined_by_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let honest = ["mycelium", "--realm", "work", "attach", "self"];
+    let started = asked_of_heron(dir.path(), "self", &honest).await;
+    assert_eq!(
+        started.held, "self",
+        "it is still answered as heron said it"
+    );
+    assert_eq!(
+        started.attach,
+        Vec::<String>::new(),
+        "no holder has it as its id, so no words join it"
+    );
+}
