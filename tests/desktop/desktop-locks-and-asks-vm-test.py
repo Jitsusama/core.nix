@@ -715,12 +715,11 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
     takes the mark down once swayidle-away has stopped, and no watcher is left starting for a
     session that ended. The session's systemd side is graphical-session.target, which the
     stand-in compositor starts and other units go on needing once that has stopped, so the
-    target itself is stopped, by a job nothing replaces, as niri's session script ends one: a
-    start that needs the session up, as the portal's does, cancels a plain stop. It is the one
-    test that takes the whole session down, so it comes last but for the read of the shell's
-    journal. Starting the compositor and the shell again gives that read its session back, the
-    shell being the one unit here that the session doesn't start: the watcher stays down, since
-    this desktop has no session start it (desktop.nix).
+    target itself is stopped, as it is when a session ends. It is the one test that takes the
+    whole session down, so it comes last but for the read of the shell's journal. Starting
+    the compositor and the shell again gives that read its session back, the shell being the
+    one unit here that the session doesn't start: the watcher stays down, since this desktop
+    has no session start it (desktop.nix).
     """
     machine = desktop.machine
     down = " && ".join(
@@ -743,13 +742,18 @@ def test_the_mark_goes_with_a_session_whose_swayidle_away_dies_as_it_ends(
     units = "swayidle-away mark-goes-with-the-session graphical-session.target"
     try:
         with a_watcher_killed_as_it_stops(desktop) as dies_as_these_stop:
+            # Stopped by a job nothing replaces, as niri's session script ends a session. A
+            # start that needs the session up cancels a plain stop, and the portal's unit
+            # needs it: run alone, this test stops a session seconds old, where a program
+            # still starting asks for the portal, and about every other run the stop was
+            # cancelled, which left the session up and the mark's unit running.
             dies_as_these_stop("--job-mode=replace-irreversibly graphical-session.target")
             try:
                 machine.wait_until_succeeds(desktop.in_session(down), timeout=timedelta(seconds=30))
             except Exception:
-                # Which of the three stayed up, or which stop is left, the wait can't say.
-                shown = f"systemctl --user show -p Id,ActiveState,Result {units}"
-                print(desktop.diagnosis(f"{shown}; systemctl --user list-jobs --no-pager"))
+                # Which of the three stayed up is the whole of why, and the wait can't say.
+                # Where all three read down, a stop is left: systemctl's list-jobs names it.
+                print(desktop.diagnosis(f"systemctl --user show -p Id,ActiveState,Result {units}"))
                 raise
             desktop.as_account(f"test ! -e {HERE}")
     finally:
