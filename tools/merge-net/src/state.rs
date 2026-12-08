@@ -46,7 +46,7 @@
 //! excused run, is read from those same files, so the budget that ages
 //! logs out reads them beside the code that writes them.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -515,27 +515,39 @@ impl State {
         append(&self.root.join("results.jsonl"), &line)
     }
 
-    /// How many seconds each check's newest pass took, by check.
+    /// How many seconds each check takes, by check: the longest of its
+    /// newest [`LATE`] passes. A pass says how long the net waited for
+    /// it, and a check a builder had already built passes in seconds.
+    /// On 8 December vm-desktop-keeps-pace, 24 minutes long, was run
+    /// again at a head it had passed at and took 5 s; read by its
+    /// newest pass alone, it began last in the next round and that
+    /// round stood 22 minutes for it.
     pub fn lasted(&self) -> HashMap<String, u64> {
         // A failure may end early, an excused one too, and a stall at its
         // limit, so only a run that passed says how long a check takes.
         let mut lines = self.results();
-        let lasted = lines
+        let mut late: HashMap<String, VecDeque<u64>> = HashMap::new();
+        let passes = lines
             .by_ref()
             .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
-            .filter(|line| line["passed"] == true && line["code"] == 0)
-            .filter_map(|line| {
-                Some((
-                    line["check"].as_str()?.to_owned(),
-                    line["seconds"].as_u64()?,
-                ))
-            })
-            .collect();
-        if lines.failed() {
-            HashMap::new()
-        } else {
-            lasted
+            .filter(|line| line["passed"] == true && line["code"] == 0);
+        for line in passes {
+            let (Some(check), Some(seconds)) = (line["check"].as_str(), line["seconds"].as_u64())
+            else {
+                continue;
+            };
+            let of = late.entry(check.to_owned()).or_default();
+            if of.len() == LATE {
+                of.pop_front();
+            }
+            of.push_back(seconds);
         }
+        if lines.failed() {
+            return HashMap::new();
+        }
+        late.into_iter()
+            .filter_map(|(check, of)| Some((check, of.into_iter().max()?)))
+            .collect()
     }
 
     /// The hold a broken merge put on switching, if one stands.
@@ -805,6 +817,14 @@ const LOGS_READ: Duration = Duration::from_hours(24);
 /// quarantined whole and broken outright, every run of it excused, can't
 /// keep them all. On 30 November the net held 16 such logs, 8.7 MB.
 const EXCUSED_KEPT: usize = 3;
+
+/// How many of a check's newest passes say how long it takes, by the
+/// longest of them (`State::lasted`). One would do but for a pass a
+/// builder already held; five, so that a check run again and again at
+/// heads it has passed at, as a net restarted twice in an hour runs
+/// one, still reads as long, and one that came to take less reads so
+/// within five passes.
+pub const LATE: usize = 5;
 
 /// How many bytes of runs' logs are kept, the newest first. Three days
 /// of logs grew to 14 GiB by 17 November on a disk 83% full, 13 GiB of

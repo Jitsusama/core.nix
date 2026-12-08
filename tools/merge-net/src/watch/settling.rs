@@ -133,7 +133,7 @@ impl Job {
         }
     }
 
-    fn to_json(&self) -> Value {
+    pub(super) fn to_json(&self) -> Value {
         match self {
             Self::Search { base, head, test } => {
                 json!({ "kind": "search", "base": base, "head": head, "test": test })
@@ -330,6 +330,12 @@ impl Queue {
             self.trails.push(job.clone());
         }
         Some((job, lane))
+    }
+
+    /// How many tests have a run behind a round that waits or goes.
+    fn behind(&self) -> usize {
+        let waits = |job: &&Job| matches!(job, Job::Trail { .. });
+        self.trails.len() + self.waiting.iter().filter(waits).count()
     }
 
     /// `lane`, if it takes one job at a time and has none under way.
@@ -959,7 +965,10 @@ impl<'a> Settler<'a> {
     /// meanwhile runs the test at the newest head handed. Any other
     /// job kept for the test refuses this one, and the round runs the
     /// test itself, as it did before; so does a settler that takes no
-    /// test behind its round (`trailing`).
+    /// test behind its round (`trailing`), and one that holds as many
+    /// tests' runs as go behind a round at once, for a test it holds
+    /// no run of: with no place, the test would end later behind its
+    /// round than in it.
     pub fn trail(&self, job: Job) -> bool {
         if !self.trailing {
             return false;
@@ -995,7 +1004,11 @@ impl<'a> Settler<'a> {
                 // its test until a round takes it up, and one that ends
                 // so between a round's taking up and its hand is this
                 // one's earlier run all the same.
-                let job = match self.kept_behind(&test) {
+                let kept = self.kept_behind(&test);
+                if kept.is_none() && queue.behind() >= super::trailing::AT_ONCE {
+                    return false;
+                }
+                let job = match kept {
                     Some(kept) => since(&kept, &job),
                     None => job,
                 };
