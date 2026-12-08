@@ -412,3 +412,12 @@ cell murmured in its quest's web, the latest alone until a word
 is typed. From the kept check as it stands at that commit, run
 once. Its own README has the table, the keys and what the run
 doesn't show.
+
+## search-quest-1
+
+Core's branch `jitsusama/portal-search-quest` at bc5c38dc1c06:
+a word typed over a quest's cells is looked for in what those
+cells say, each line that holds it a row under its cell, and no
+other quest's cell is among them. From the kept check as it
+stands at that commit, run once. Its own README has the table,
+the keys and what the run doesn't show.
