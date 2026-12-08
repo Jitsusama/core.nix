@@ -64,8 +64,9 @@
 //! seat is another hold, is claimed by that hold: once its seat's
 //! hold is over it stands for the record while the claim does, as
 //! one seen living out of its seat stands, unless it is kept as
-//! having left or something says it went on as that hold ended. A
-//! command naming a session thus keeps an end back, and makes none.
+//! having left, something says it went on as that hold ended, or
+//! another machine says anything of it. A command naming a session
+//! thus keeps an end back, and makes none.
 //!
 //! What this does not close: a session of another machine that a
 //! held program says within [`FRESH_WITHIN`] of its beginning, and a

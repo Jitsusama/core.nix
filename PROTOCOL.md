@@ -17227,20 +17227,21 @@ does to be started again in place, seats none: the node marks a hold
 as its program asks to name one, and where the seats it kept can't be
 read it takes no hold's command so. A session a living hold's command
 names, whose seat is another hold, is not ended by its seat's end
-while that hold lives, unless it is kept as having left or something
-says it went on. A turn asked for a session lets it stand there only
-where its seat is a hold that lives and nothing is kept of its having
-left, and the first look of a node that kept no seats takes none kept
-as having left. A session has one seat, the latest, and only a start
-that names it moves it. A hold's end is then the end of each session
-whose seat it was, unless the node itself sees that session in a hold
-that lives here or running here in no hold, as one started again by a
-command that doesn't name it is, or it is a conversation a host ran
-there; and what a presence says of a session out of its seat ends
-nothing, and forgets only that a session ended, where the node sees it
-so, never that it left. One the node sees so whose seat's hold is over
-is still asked of its leaving, and kept as having left where anything
-says it went on as that hold ended. The seats are kept beside the ends
+while that hold lives, unless it is kept as having left, something
+says it went on, or another machine says anything of it. A turn asked
+for a session lets it stand there only where its seat is a hold that
+lives and nothing is kept of its having left, and the first look of a
+node that kept no seats takes none kept as having left. A session has
+one seat, the latest, and only a start that names it moves it. A
+hold's end is then the end of each session whose seat it was, unless
+the node itself sees that session in a hold that lives here or running
+here in no hold, as one started again by a command that doesn't name
+it is, or it is a conversation a host ran there; and what a presence
+says of a session out of its seat ends nothing, and forgets only that
+a session ended, where the node sees it so, never that it left. One
+the node sees so whose seat's hold is over is still asked of its
+leaving, and kept as having left where anything says it went on as
+that hold ended. The seats are kept beside the ends
 (`seats-<realm>.jsonl`), each for thirty days past its hold. One that
 stands here again, running, parked to be woken or waiting its turn, is
 forgotten, and ends afresh should it end again. A park the node marked

@@ -8490,11 +8490,15 @@ impl<S: Store> Shared<S> {
     /// hold's command names whose own seat's hold `ran` says is over
     /// ([`ended::seats::Seats::claimed`]): that hold is to start it,
     /// so the older hold's end is no end of it, and an end noted of
-    /// it at a look that missed the claim is forgotten.
+    /// it at a look that missed the claim is forgotten. Not one of
+    /// those `away`, that another machine says anything of: a
+    /// command and that machine's word stand side by side, as a
+    /// presence here and one there can't, so such a one is seen gone
+    /// and kept as having left, as with no command naming it.
     fn lives_on(
         &self,
         living: Option<&HashSet<String>>,
-        ran: &BTreeMap<String, String>,
+        (ran, away): (&BTreeMap<String, String>, &HashMap<String, jiff::Timestamp>),
         leaving: &dyn Fn(&ended::every::Gone) -> ended::every::Leaving,
         now: jiff::Timestamp,
     ) -> Vec<String> {
@@ -8509,7 +8513,8 @@ impl<S: Store> Shared<S> {
             })
         };
         let claimed = living.map(|_| self.seats.claimed()).unwrap_or_default();
-        let claimed = claimed.iter().filter(|one| ran.contains_key(*one));
+        let claimed =
+            (claimed.iter()).filter(|one| ran.contains_key(*one) && !away.contains_key(*one));
         let living = living.into_iter().flatten().chain(claimed);
         let stand = living.filter(|one| !self.kept_left(one, now) && !went(one));
         stand.cloned().collect()
@@ -8715,7 +8720,9 @@ impl<S: Store> Shared<S> {
         };
         let ran = self.ran_in(sessions, &over, has_seats);
         let leaving = |one: &every::Gone| left(one, self.ends.refused_of(&one.session));
-        stand.extend(self.lives_on(seated.as_ref(), &ran, &leaving, now));
+        // One another machine says anything of went on.
+        let away = every::away(sessions, &self.machine, now);
+        stand.extend(self.lives_on(seated.as_ref(), (&ran, &away), &leaving, now));
         let mut gone = Self::gone_here(here(), &stand);
         Self::ran_gone(ran, &stand, &mut gone);
         // One coming back through a turn, waiting for it or let
@@ -8728,8 +8735,6 @@ impl<S: Store> Shared<S> {
             stand.extend(coming.into_iter().map(|one| one.session));
             gone = ended;
         }
-        // One another machine says anything of went on.
-        let away = every::away(sessions, &self.machine, now);
         match self.ends.look(&stand, &gone, &away, &left, now) {
             Ok(true) => self.said.ended_moved(),
             Ok(false) => {}
