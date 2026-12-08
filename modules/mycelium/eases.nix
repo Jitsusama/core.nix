@@ -14,6 +14,21 @@ let
   # The node carries only where the source it's built from keeps the
   # person's and the leading sessions (carry-guards.nix).
   carries = cfg.easesCarry && carryGuards.keepsTheLed mycelium;
+  # What marks, in the source the node is built from, that it reads a
+  # day's count: the flag's own item, as a pattern a whole line of its
+  # main.rs matches, read as text as carry-guards.nix reads its guards.
+  # This shows the source names the count, not that its package was built
+  # from it. One with no such file to read doesn't name it.
+  dayItem = "[[:space:]]*eases_carries_a_day: Option<[a-z0-9]+>,.*";
+  readsItsDay =
+    let
+      main = "${mycelium}/src/main.rs";
+    in
+    mycelium ? outPath
+    && builtins.pathExists main
+    && lib.any (line: builtins.match dayItem line != null) (
+      lib.splitString "\n" (builtins.readFile main)
+    );
 in
 {
   options = {
@@ -62,15 +77,21 @@ in
       example = 4;
       description = ''
         The most sessions the home realm's node carries away within a day
-        to ease this machine, for one that wants fewer than mycelium's own
-        48, and none at all where it is 0. Those it made count, and those
-        it only said it would, so a node told a small count after a day of
-        only saying may carry none until that day has passed. It still
-        waits five minutes after each, whatever the count. The node says
-        the count in its log once it eases. Unset, the node is told none
-        and keeps mycelium's own. It needs a mycelium that knows the flag,
-        as core's lock does: a node built from one that doesn't ends as it
-        starts, naming the flag.
+        to ease this machine, in place of mycelium's own 48: fewer, none
+        at all at 0, or more, though it still waits five minutes after
+        each, so no count buys more than 288 a day. Those it made count,
+        and those it only said it would, so a node given a small count
+        after a day of only saying may carry none until that day has
+        passed. The node says the count in its log once it eases. Unset,
+        the node is given no count and keeps mycelium's own. On Linux,
+        where no switch restarts the node, a count takes hold at the
+        node's next start, so restart it to lower one now (systemctl
+        --user restart mycelium). It needs a mycelium that knows the flag,
+        as core's lock does, in each build the node may start as: a node
+        that doesn't know it ends as it starts, naming the flag. Where the
+        source it is built from names no such count the switch warns, and
+        the node is told all the same, since one that went on without the
+        count would carry at mycelium's own.
       '';
     };
     easesOnto = lib.mkOption {
@@ -120,7 +141,18 @@ in
   # machine updating, kernel and fixes too, over one flag the node can go
   # without. Only where a home realm runs a node, since elsewhere no node
   # is told anything.
-  warnings = lib.optional (cfg.realm != null && cfg.easesCarry && !carries) (
-    carryGuards.missing mycelium
-  );
+  # A day's count is warned of and told all the same, since a node that
+  # went on without it would carry at mycelium's own count where its
+  # machine asked for fewer, and one that can't read the flag ends as it
+  # starts, the safe end for a limit.
+  warnings =
+    lib.optional (cfg.realm != null && cfg.easesCarry && !carries) (carryGuards.missing mycelium)
+    ++ lib.optional (cfg.realm != null && cfg.easesCarriesADay != null && !readsItsDay) (
+      "jitsusama.mycelium.easesCarriesADay is set, but the mycelium the node is built from ("
+      + (mycelium.rev or mycelium.dirtyRev or "a source with no revision")
+      + ") has no line of code in src/main.rs matching ${dayItem}, so its node may not know "
+      + "--eases-carries-a-day. The node is told the count all the same, and one that doesn't "
+      + "know the flag ends as it starts, naming it: on Linux at its next start, not at this "
+      + "switch. Take a mycelium that reads the count, or unset the option."
+    );
 }
