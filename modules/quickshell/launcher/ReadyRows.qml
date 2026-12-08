@@ -912,7 +912,9 @@ Scope {
         searched(words);
     }
 
-    // What's typed asked of the daemon again.
+    // What's typed asked of the daemon again. The words last listed stand (`typedListed`):
+    // nothing is asked once this ends, so the next listing asks whether it reads as a key's
+    // or as the same words again, and by the listing after it they're this search's own.
     function typedAgain() {
         typing = { within: "", words: null, keys: [], refused: typing.refused };
         typedAsking = "";

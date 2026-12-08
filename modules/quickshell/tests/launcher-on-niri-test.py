@@ -2957,6 +2957,8 @@ def emoji_asked_late(shell: Shell, more: str) -> Iterator[Json]:
     group alike the key is held for its answer a moment (Launcher.qml's awaitedFor), and the
     shell says once it lists it without, which only a key that was held says. The stop outlasts
     EMOJI_ANSWERS_LATE, so the answer is never taken as the key's own search on a quick builder.
+    Left only once the shell says an answer of Emoji's came late, taken or dropped: a case read
+    its rows as a late answer's with nothing saying the launcher had taken one as late.
     """
     typed = cast("str", shell.showing()["typed"]) + more
     since = shell.mark()
@@ -2971,6 +2973,7 @@ def emoji_asked_late(shell: Shell, more: str) -> Iterator[Json]:
         sent = time.monotonic()
         yield shell.showing()
         time.sleep(max(0.0, EMOJI_ANSWERS_LATE.total_seconds() - (time.monotonic() - sent)))
+    shell.reported("answered late emoji", lambda rest: rest == "", since)
 
 
 def emoji_answered(shell: Shell, typed: str) -> Json:
@@ -3147,7 +3150,6 @@ def test_an_ask_let_go_inside_an_emoji_group_is_late_by_its_own_answer(shell: Sh
         shell.send_key("backspace")
         shell.launcher_until(lambda shown: shown["typed"] == "g")
         time.sleep(HELD_PAST_LETTING_GO)
-    shell.reported("answered late emoji", lambda rest: rest == "", since)
     dropped = EMOJI_LATE.findall(launcher_on_niri.logged_since(shell, since))
     typed_on = shell.mark()
     shell.type_in("a")
