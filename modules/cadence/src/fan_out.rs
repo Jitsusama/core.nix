@@ -272,6 +272,10 @@ pub struct State {
     /// How many reads running each of those has been gone, by file.
     #[serde(default)]
     gone: BTreeMap<String, u32>,
+    /// The copies let go whose last question to the keeper has yet to
+    /// go, each as the run's own line calls its record.
+    #[serde(default)]
+    let_go: BTreeSet<String>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
     #[serde(skip)]
@@ -747,6 +751,7 @@ fn further(
     state.unsent.retain(|owed| !owed.line.asks);
     state.asked.retain(|what, _| state.blind.contains_key(what));
     got.due.extend(asked_of(&got.blind));
+    got.due.extend(copies::asked_a_last_time(state));
     got.read_as.append(&mut state.noted);
     (got.due, got.read_as)
 }
