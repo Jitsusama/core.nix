@@ -228,7 +228,8 @@ fn stop_all(state: &Path, args: &[&str], pi_says: bool) -> Output {
 /// as it began, so the time between two is the command's and none of it
 /// the test's own wait to be run. The machine counts in hundredths of a
 /// second and each reading is cut down to one, so two readings a second
-/// or more apart are never read as less.
+/// or more apart are never read as less. It counts the time the machine
+/// was asleep too, which would read as time between two of them.
 fn asked_at(state: &Path) -> Vec<(String, Duration)> {
     let stamps = fs::read_to_string(state.join("asked-at")).unwrap_or_default();
     stamps
@@ -424,10 +425,11 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
         let waited = between_asks(&at);
         assert!(
             waited.is_some_and(|waited| waited < Duration::from_secs(1)),
-            "{name}: and a note taken at once costs the stop none of the second it \
+            "{name}: and a note taken at once costs the stop less than the second it \
              would wait on one: between its last ask of systemd and its first of \
              mycelium lay {waited:?}, unless the machine had no time to give the stop, \
-             or its stand-ins couldn't read when they ran: {at:?}"
+             its disk was slow to sync what the stop pauses, or its stand-ins couldn't \
+             read when they ran: {at:?}"
         );
         if inked {
             // As the kit's own pen marks each where there is no theme,
@@ -572,11 +574,13 @@ fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
          first of mycelium lay {waited:?}, so it didn't wait, or the socket took the \
          note, or its stand-ins couldn't read when they ran: {at:?}"
     );
-    // Beside its second the stop starts two programs and syncs a write
-    // between the two asks, which are given a second more where the
-    // machine is idle, so that a wait of two seconds fails there, and
-    // little over three at its busiest, short of the six one ask of
-    // mycelium is given.
+    // Beside its second, between the two asks the stop sees one program
+    // end, syncs what it pauses and that file's folder, starts the
+    // note's thread and starts another program. Those are given a
+    // second more where the machine is idle, so that a wait of two
+    // seconds fails there, and three and a quarter more at its busiest:
+    // four and a quarter in all, short of the six one ask of mycelium
+    // is given.
     let allowed = Duration::from_secs(1) + pace.allowed(Duration::from_millis(750));
     assert!(
         waited.is_some_and(|waited| waited < allowed),
