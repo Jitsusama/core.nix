@@ -10,19 +10,19 @@ use super::*;
 use crate::ready::weighed::asked_at;
 use crate::tests::git_in;
 
-/// How many checks each build was asked for, of `head` asked at each
-/// of `mains` in turn in the repository at `repo`, its weighing kept
-/// under `root`: `build` answers each, told whether it is the first
-/// ask's.
+/// What each ask answered, and how many checks each build was asked
+/// for, of `head` asked at each of `mains` in turn in the repository
+/// at `repo`, its weighing kept under `root`: `build` answers each,
+/// told whether it is the first ask's.
 fn built_at(
     (root, repo): (&Path, &Path),
     head: &str,
     mains: &[&str],
     build: &dyn Fn(bool) -> Result<(), Unbuilt>,
-) -> Vec<usize> {
+) -> (Vec<ExitCode>, Vec<usize>) {
     let counts = RefCell::new(Vec::new());
     let named = ["one".to_owned()];
-    asked_at((root, repo), head, mains, &named, &|main, named| {
+    let answers = asked_at((root, repo), head, mains, &named, &|main, named| {
         let weighed = weighed_by(repo, head, main, named, &|_, checks| {
             counts.borrow_mut().push(checks.len());
             build(main == mains[0])
@@ -33,18 +33,18 @@ fn built_at(
             ExitCode::FAILURE
         }
     });
-    counts.into_inner()
+    (answers, counts.into_inner())
 }
 
 #[test]
 fn a_head_weighed_at_one_main_is_weighed_by_the_whole_tree_alone_at_one_that_moved_apart() {
     let (repo, main, head) = apart("kept-joined", ("m", "main's\n"), ("h", "the head's\n"));
     git_in(&repo, &["checkout", "-q", "main"]);
-    let apart_from = add(&repo, "other", "nothing the head reads\n");
+    let apart_from = add(&repo, "notes.md", "nothing a check reads\n");
     let reaching = add(&repo, "flake.lock", "what every check reads\n");
     let root = repo.join(".git").join("state");
     let mains = [main.as_str(), &apart_from, &reaching, &reaching];
-    let built = built_at((&root, &repo), &head, &mains, &|_| Ok(()));
+    let (_, built) = built_at((&root, &repo), &head, &mains, &|_| Ok(()));
     fs::remove_dir_all(&repo).unwrap();
     let all = checks().len();
     assert_eq!(
@@ -75,16 +75,17 @@ fn a_build_that_fails_keeps_no_weighing_nor_does_a_head_let_by_on_mains_own_red(
         };
         let build = |first: bool| if first { Err(red()) } else { Ok(()) };
         git_in(&repo, &["checkout", "-q", "main"]);
-        let apart_from = add(&repo, "other", "nothing the head reads\n");
-        let counts = built_at((&root, &repo), &head, &[&main, &apart_from], &build);
+        let apart_from = add(&repo, "notes.md", "nothing a check reads\n");
+        let (answers, counts) = built_at((&root, &repo), &head, &[&main, &apart_from], &build);
         fs::remove_dir_all(&repo).unwrap();
-        came.push(counts.last().copied());
+        came.push((answers[0] == ExitCode::SUCCESS, counts.last().copied()));
     }
     let whole = Some(checks().len() + 1);
     assert_eq!(
         came,
-        [whole, whole],
-        "after a build that was stopped, or one that failed as main's does, the check a \
-         pass named wasn't built at the next main: a weighing that didn't pass was kept"
+        [(false, whole), (true, whole)],
+        "a head whose build was stopped was let by, or one that failed as main's does \
+         wasn't; or the check a pass named wasn't built at the next main after either: \
+         a weighing that didn't pass was kept"
     );
 }

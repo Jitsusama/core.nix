@@ -14,9 +14,10 @@ pub fn lines_in_a_second(running: &mut Running, told: &mpsc::Receiver<String>) -
     let deadline = Instant::now() + Duration::from_secs(1);
     let mut said = 0;
     while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-        if told.recv_timeout(left).is_err() {
+        let Ok(line) = told.recv_timeout(left) else {
             break;
-        }
+        };
+        eprintln!("heard in that second: {line}");
         said += 1;
     }
     assert_eq!(running.child.try_wait().unwrap(), None, "the daemon ended");

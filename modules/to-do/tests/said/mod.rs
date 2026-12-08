@@ -10,12 +10,13 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::common::Running;
+use crate::started::begun;
 
 /// Starts `command`, whose verdicts are read at `verdicts`, with what
 /// it says to its journal heard a line at a time.
 pub fn heard(mut command: Command, verdicts: PathBuf) -> (Running, mpsc::Receiver<String>) {
     let mut running = Running {
-        child: command.stderr(Stdio::piped()).spawn().unwrap(),
+        child: begun(command.stderr(Stdio::piped())),
         verdicts,
     };
     let said = BufReader::new(running.child.stderr.take().unwrap());
