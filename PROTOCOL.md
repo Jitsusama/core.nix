@@ -11762,19 +11762,25 @@ answered is, since it may still end the hold there. A note holds
 for two days from when it was made, by this machine's clock as a
 going is judged, and is let go sooner at the tenth of ten looks of
 this node, one after another, that each see a session running in
-its hold, where none of the ten came more than two minutes after
-the look before it, or before it by this machine's clock, and the
-tenth comes ten minutes or more after the note: an end takes a
-hold within seconds, so that one took nothing, which the log says,
-and the hold's loss after is told as any is. A node that runs looks
-once a minute. One look at a presence not yet taken away, by a node
-that slept or whose clock was stepped, lets none go, and starts
-each count again, as the first look of a node started again does. A
-look that does not see the hold running, since its machine is out
-of reach or its session parked, starts its count again too, on
-purpose: the loss of a hold behind a link that drops within each
-ten minutes, or of one whose looks each take more than two
-minutes, may stay untold for the note's two days.
+its hold, where each of the nine after the first came two minutes
+or less after the look before it, and not before it by this
+machine's clock, and the tenth comes ten minutes or more after the
+note: an end takes a hold within seconds, so that one took
+nothing, which the log says, and the hold's loss after is told as
+any is. A node that runs looks once a minute. A look that comes
+more than two minutes after the one before, or before it, is the
+first of a new ten for each hold it sees, and where that throws a
+count away the log says so: how long after the one before it
+came, to the second, or only that it came before it, and how many
+notes' counts it threw away. So one look at
+a presence not yet taken away, by a node that slept that long or
+whose clock was stepped, lets none go, as the first look of a
+node started again lets none go. A look that does not see the
+hold running, since its machine is out of reach or its session
+parked, starts its count again too, on purpose: the loss of a hold
+behind a link that drops within each ten minutes, or on a node
+with one late look in each ten, may stay untold for the note's two
+days.
 A going seen to be a move on is kept there too, for eight days, a
 line of `machine`, `session`, `said` (the `at` of the presence that
 went) and `at`, so a later going from that machine is judged afresh;
