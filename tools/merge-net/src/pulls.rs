@@ -243,13 +243,7 @@ pub fn drafted(branch: &str, commit: &str) -> Result<Draft, String> {
 fn as_draft(asked: Asked, commit: &str, lifting: &Lifting) -> Result<Draft, String> {
     match asked {
         Ok(Some(pull)) => match pull.draft {
-            // Refused as it was until the cure: `lifted` is asked of nothing yet.
-            Some(true) => Ok(Draft::Held(format!(
-                "#{} is a draft, which GitHub won't merge; mark it ready for review, then \
-                 ask merge-net ready again{}",
-                pull.number,
-                lifting_unasked(lifting)
-            ))),
+            Some(true) => Ok(lifted(&pull, lifting)),
             Some(false) => Ok(Draft::No),
             // Taken as no draft, it passed one with no word.
             None => Err(unasked_as_draft(
@@ -263,12 +257,6 @@ fn as_draft(asked: Asked, commit: &str, lifting: &Lifting) -> Result<Draft, Stri
         Ok(None) => Ok(Draft::No),
         Err(why) => Err(unasked_as_draft(commit, &why)),
     }
-}
-
-/// Nothing: the red commit's stand-in, which asks nothing of a draft.
-fn lifting_unasked(_: &Lifting) -> &'static str {
-    let _ = lifted;
-    ""
 }
 
 /// The repository and number of the open pull request `commit` is of:

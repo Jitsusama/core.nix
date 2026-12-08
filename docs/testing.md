@@ -425,6 +425,10 @@ that merges keeps for the head's pull request, through every push of it,
 or for a change a round was asked of the head for, stands until
 `review_draft decide` settles it there, mended or answered. The pull
 request is the one the head heads, before the one the tree's branch is.
+Where it is a draft, the ask marks it ready for review and says so, since
+an ask to merge is its writer's word that the change is finished; a draft
+whose own title or body says it isn't to merge is left one and held, so a
+change marked that way isn't landed by an ask that didn't mean it.
 The head is held too while which pull request it is can't be learnt, or
 while the findings of a change that counts for it, or what was decided of
 them, can't be read, since each may hide one nobody decided, and the
