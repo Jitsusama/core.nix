@@ -250,7 +250,8 @@ impl Processes {
     /// [`LOADS_CODE`] set to load code into it. Where such a
     /// machine's node wouldn't, no spawner is ever said for the host, so
     /// what runs below one is told the host's one session, as before
-    /// spawners were said; a Mac's sessions are told none.
+    /// spawners were said; a session a host holds on a Mac is told
+    /// none.
     fn takes_word_of(&self, host: i32) -> bool {
         let Self::Folder(procs) = self else {
             return false;
@@ -280,7 +281,18 @@ impl Processes {
         named(&status).map(|(name, _)| name == SPAWNER)
     }
 
-    /// What is told of process `pid`.
+    /// What is told of process `pid`. Where the machine's tools list
+    /// its processes, as on a Mac, no unit is read, so it is told by
+    /// its forebears alone ([`forebears`]), and a `ps` that can't be
+    /// run, or goes on past its time ([`ran`]), tells nothing. That
+    /// is the Mac's known limit: a process an agent leaves behind,
+    /// its parent gone and process 1 its parent now, has no pi among
+    /// its forebears and is told as the person. Nothing there tells
+    /// the person's own shell from such an orphan in a way a process
+    /// of the account can't forge, and a mark that would (a terminal
+    /// it leads, say) would refuse what the person starts from no
+    /// terminal. On Linux the agents' unit is read first, so one
+    /// left behind is still an agent's while it stays in its unit.
     fn tell(&self, pid: i32) -> Told {
         match self {
             Self::Folder(procs) => {
@@ -485,8 +497,9 @@ const CHILDREN_READ: usize = 64 * 1024;
 ///
 /// # Errors
 ///
-/// Where who owns `session` can't be proved, or its process read, as on a
-/// Mac, or its host's record names no fence for it, or a forebear or a
+/// Where who owns `session` can't be proved, or its process can't be
+/// read, as on a Mac, whatever is proved of its owner there, or its
+/// host's record names no fence for it, or a forebear or a
 /// mark of its line can't be read, since then the fence it runs in
 /// can't be told. So too where the look below its process couldn't
 /// read all it had to ([`Tree::fences_below`]) and neither it nor its
@@ -1721,8 +1734,19 @@ fn ran(mut tool: Command) -> Option<Vec<u8>> {
 /// proved is which process keeps pi's habit for a session, never that
 /// no other process of the account stands in for one that isn't
 /// running. A start is told to the second, so a later process given
-/// the same id within it reads as the first. What rests on a session's
-/// fence stays refused here ([`shown_fence`]).
+/// the same id within it reads as the first. What reads a session's
+/// fence stays refused here ([`shown_fence`], [`shown_fences`],
+/// [`Spawners::register`]), so a carry ordered on a Mac is refused
+/// where its fence is asked for. Every other ask this proof backs is
+/// open there to whatever passes as a session not standing: a
+/// reopening that leaves its fence behind for a looser machine and
+/// a fork, a run told its session and its quest's scratch, a hold's
+/// end, an orchestration, and a make's asker, as the person where
+/// that session's address holds the person's grant. No fence stands
+/// between a Mac's processes and the person's login today, so
+/// refusing these would stop the person's own sessions and no
+/// forger; the day a session there runs fenced, they are shut as
+/// the fence's readers are.
 fn proved_listed(claims: &[Claim], root: &Path, logs: &Path) -> Result<Vec<(String, i32)>, String> {
     let listed = tool(root, PS)
         .and_then(|mut ps| {
