@@ -444,3 +444,41 @@ async fn of_two_parked_sessions_at_one_address_the_one_its_quest_lists_is_woken(
         "and never one the README doesn't list"
     );
 }
+
+#[tokio::test]
+async fn a_desks_question_wakes_its_own_session_of_two_desks_parked_at_one_address() {
+    let stood = machine(
+        &[
+            (DESK, "work", &[], &["s-desk"]),
+            (OSPREY, "work", &[], &["s-other"]),
+        ],
+        vec![
+            parked_at("s-desk", "DESK01", "2026-11-18T08:00:00Z", DESK),
+            // Another desk's cell at the same address, parked later
+            // and listed by its own quest's README.
+            parked_at("s-other", "DESK01", "2026-11-18T09:00:00Z", OSPREY),
+        ],
+    );
+    let wake = stood.marks("s-desk", "DESK01");
+    let other = stood.marks("s-other", "DESK01");
+    let table = stood.table(&format!(
+        r#"{{"say": ["github"], "desks": [
+            {{"quest": "{DESK}", "reason": "review-asked", "by": ["osprey-dev"]}},
+            {{"quest": "{OSPREY}", "reason": "review-asked", "by": ["heron-dev"]}}]}}"#
+    ));
+    let now = jiff::Timestamp::now();
+    stood.asked(&[("jsama/tern", 12, Some("osprey-dev"))], now);
+
+    stood.feeds(&table, now).await;
+
+    assert_eq!(
+        woken_for(&wake),
+        Some(("s-desk".to_owned(), stood.asked_of("@DESK01"))),
+        "the session the fed desk's quest lists is woken for its question"
+    );
+    assert_eq!(
+        woken_for(&other),
+        None,
+        "and never one that sits at another desk"
+    );
+}
