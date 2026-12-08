@@ -1,6 +1,7 @@
 //! The steps of a head's own that stand before its merge, which no run
 //! of changed-checks ends: its pull request no draft that says it
-//! isn't to merge (any other the ask marks ready, `pulls.rs`), `needs` asked of
+//! isn't to merge (any other the ask marks ready as it says its yes,
+//! `draft.rs`), `needs` asked of
 //! the change, and each VM test it named passed at the head. `ready`
 //! asks them before it says a head may merge, and says them beside a
 //! run it starts again (`stale.rs`). They were a function in `main.rs`
@@ -9,17 +10,17 @@
 //! early returns to one conjunction, several one-line faults in it
 //! passed every case.
 
+use super::draft::{self, Draft, Lift};
 use super::passes::Tests;
 use crate::gated::Heard;
+use crate::macs;
 use crate::state::{State, short};
-use crate::{macs, pulls};
 
 /// What the steps ask of `ready` and its machine.
 pub trait Own {
-    /// Why the head's pull request may not merge as a draft, if it is
-    /// one this ask left so, or what its writer is told where GitHub
-    /// couldn't be asked.
-    fn drafted(&self) -> Result<Option<String>, String>;
+    /// What this ask makes of the head's pull request as a draft, or
+    /// what its writer is told where GitHub couldn't be asked.
+    fn drafted(&self) -> Result<Draft, String>;
     /// What `needs` answered of the change, or what its writer is told
     /// where it was never asked.
     fn heard(&self) -> Result<Heard, String>;
@@ -45,6 +46,9 @@ pub struct Stands {
     pub owed: bool,
     /// Its writer was told to run something at the head.
     pub asked: bool,
+    /// The draft its pull request is, by number, which this ask marks
+    /// ready as it says a yes: it holds nothing.
+    pub lifts: Option<u64>,
 }
 
 impl Stands {
@@ -55,29 +59,33 @@ impl Stands {
 }
 
 /// Whether each step of the head's own is done, saying what stands of
-/// each.
-pub fn done(own: &dyn Own) -> bool {
-    standing(own).none()
+/// each: where it is, the draft to mark ready as the yes is said.
+pub fn done(own: &dyn Own) -> Option<Lift> {
+    let stands = standing(own);
+    stands.none().then_some(Lift(stands.lifts))
 }
 
 /// What stands of the head's own steps, saying each.
 pub fn standing(own: &dyn Own) -> Stands {
-    // A draft left one says it isn't to merge, or GitHub didn't mark
-    // it ready, and GitHub merges none, so it isn't told it may merge.
-    // It is said whatever
-    // else stands: said only once the VM tests had passed, it was found
-    // after them.
+    // A draft left one is said whatever else stands: said only once
+    // the VM tests had passed, it was found after them. One this ask
+    // marks ready holds nothing, and is marked only as a yes is said
+    // (`draft.rs`).
     // GitHub failing to say reads as no draft, since it merges none all
     // the same, but is said: the ask goes to it up to three times, and
     // a failure of any hid a draft with no word.
     let drafted = own.drafted().unwrap_or_else(|unasked| {
         own.tell(&unasked);
-        None
+        Draft::No
     });
-    if let Some(said) = &drafted {
-        own.tell(said);
-    }
-    let draft = drafted.is_some();
+    let (draft, lifts) = match drafted {
+        Draft::No => (false, None),
+        Draft::Lifts(number) => (false, Some(number)),
+        Draft::Held(said) => {
+            own.tell(&said);
+            (true, None)
+        }
+    };
     let heard = match own.heard() {
         Ok(heard) => heard,
         Err(unasked) => {
@@ -86,6 +94,7 @@ pub fn standing(own: &dyn Own) -> Stands {
                 draft,
                 owed: true,
                 asked: true,
+                lifts,
             };
         }
     };
@@ -100,20 +109,7 @@ pub fn standing(own: &dyn Own) -> Stands {
         draft,
         owed,
         asked: tests != Tests::Passed,
-    }
-}
-
-/// Why a head's pull request goes no further, as the draft this ask
-/// left it; one the ask marked ready is told with `tell`, and holds
-/// nothing.
-fn left_a_draft(draft: pulls::Draft, tell: &dyn Fn(&str)) -> Option<String> {
-    match draft {
-        pulls::Draft::No => None,
-        pulls::Draft::Lifted(said) => {
-            tell(&said);
-            None
-        }
-        pulls::Draft::Held(said) => Some(said),
+        lifts,
     }
 }
 
@@ -127,11 +123,10 @@ pub struct At<'a> {
 }
 
 impl Own for At<'_> {
-    fn drafted(&self) -> Result<Option<String>, String> {
+    fn drafted(&self) -> Result<Draft, String> {
         let branch =
             crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-        let draft = pulls::drafted(&branch, self.commit)?;
-        Ok(left_a_draft(draft, &|said| self.tell(said)))
+        draft::asked(&branch, self.commit)
     }
 
     fn heard(&self) -> Result<Heard, String> {
@@ -183,31 +178,13 @@ mod tests {
     use super::*;
     use std::cell::RefCell;
 
-    #[test]
-    fn a_draft_the_ask_marked_ready_is_told_and_holds_nothing() {
-        let told = RefCell::new(Vec::new());
-        let tell = |said: &str| told.borrow_mut().push(said.to_owned());
-        let came = [
-            left_a_draft(pulls::Draft::No, &tell),
-            left_a_draft(pulls::Draft::Lifted("marked ready".to_owned()), &tell),
-            left_a_draft(pulls::Draft::Held("left a draft".to_owned()), &tell),
-        ];
-        assert_eq!(
-            (came, told.into_inner()),
-            (
-                [None, None, Some("left a draft".to_owned())],
-                vec!["marked ready".to_owned()]
-            ),
-            "a draft the ask marked ready held the head or went untold, or one left a \
-             draft didn't hold it"
-        );
-    }
-
     /// A head whose pull request is `drafted` or not, where GitHub
-    /// could be asked, of which needs was asked or not, whose VM
-    /// tests came to `tests`, and which keeps each thing done in turn.
+    /// could be asked, a draft this ask `lifts` where it is one, of
+    /// which needs was asked or not, whose VM tests came to `tests`,
+    /// and which keeps each thing done in turn.
     struct Head {
         drafted: Result<bool, String>,
+        lifts: Option<u64>,
         needs_asked: bool,
         tests: Tests,
         did: RefCell<Vec<String>>,
@@ -218,6 +195,7 @@ mod tests {
         fn whole() -> Self {
             Self {
                 drafted: Ok(false),
+                lifts: None,
                 needs_asked: true,
                 tests: Tests::Passed,
                 did: RefCell::default(),
@@ -230,7 +208,7 @@ mod tests {
 
         /// Whether its steps are done, and what asking did, in turn.
         fn judged(self) -> (bool, Vec<String>) {
-            let done = done(&self);
+            let done = done(&self).is_some();
             (done, self.did.into_inner())
         }
 
@@ -242,9 +220,12 @@ mod tests {
     }
 
     impl Own for Head {
-        fn drafted(&self) -> Result<Option<String>, String> {
-            let drafted = self.drafted.clone()?;
-            Ok(drafted.then(|| "a draft".to_owned()))
+        fn drafted(&self) -> Result<Draft, String> {
+            Ok(match (self.drafted.clone()?, self.lifts) {
+                (false, _) => Draft::No,
+                (true, Some(number)) => Draft::Lifts(number),
+                (true, None) => Draft::Held("a draft".to_owned()),
+            })
         }
         fn heard(&self) -> Result<Heard, String> {
             if self.needs_asked {
@@ -354,9 +335,45 @@ mod tests {
             Stands {
                 draft: true,
                 owed: false,
-                asked: false
+                asked: false,
+                lifts: None
             },
             "a draft alone was said to have something to run at the head"
+        );
+    }
+
+    #[test]
+    fn a_draft_this_ask_marks_ready_holds_nothing_and_goes_with_the_yes_alone() {
+        let lifting = || Head {
+            drafted: Ok(true),
+            lifts: Some(7),
+            ..Head::whole()
+        };
+        let whole = lifting();
+        let goes = done(&whole);
+        assert_eq!(
+            (goes, whole.did.into_inner()),
+            (Some(Lift(Some(7))), did(&["each passed", "mark macs"])),
+            "a draft this ask marks ready held the head, was said to stand, or didn't \
+             go with what is done as the yes is said"
+        );
+        let owing = Head {
+            tests: Tests::Owed,
+            ..lifting()
+        };
+        assert_eq!(
+            (done(&owing), done(&Head::whole())),
+            (None, Some(Lift(None))),
+            "a head that owes a test had its draft go with a yes, or one with no draft \
+             had one to mark"
+        );
+        assert_eq!(
+            lifting().stands().0,
+            Stands {
+                lifts: Some(7),
+                ..Stands::default()
+            },
+            "a draft this ask marks ready was said to stand, or isn't kept for the yes"
         );
     }
 
@@ -373,7 +390,8 @@ mod tests {
                 Stands {
                     draft: true,
                     owed: true,
-                    asked: true
+                    asked: true,
+                    lifts: None
                 },
                 did(&["tell: a draft", "tell: needs wasn't asked"])
             ),
@@ -395,7 +413,8 @@ mod tests {
                 Stands {
                     draft: false,
                     owed: true,
-                    asked: true
+                    asked: true,
+                    lifts: None
                 },
                 did(&["tell: needs wasn't asked"])
             ),
@@ -431,7 +450,8 @@ mod tests {
             Stands {
                 draft: false,
                 owed: true,
-                asked: true
+                asked: true,
+                lifts: None
             },
             "a head whose VM tests hadn't passed wasn't said to owe one, or to run it"
         );

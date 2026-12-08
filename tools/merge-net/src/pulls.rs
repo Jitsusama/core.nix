@@ -1,12 +1,6 @@
 //! A change's pull request as GitHub lists it: its number and head, and
-//! whether it's a draft. GitHub merges no draft, and `ready` refused
-//! one, for its owner to mark ready and ask again: a second step for
-//! something already said, since an ask to merge is its writer's word
-//! that the change is finished. So `ready` marks a draft ready for
-//! review itself and says it did. It leaves one a draft, and refuses
-//! it, only where the change's own title or body says it isn't to
-//! merge, which gives its owner this: a change marked so isn't landed
-//! by an ask that didn't mean it. A review
+//! whether it's a draft. GitHub merges no draft, and what `ready` does
+//! with one is `ready/draft.rs`'s to say. A review
 //! round's findings are kept by the pull request's number
 //! (`earlier/critical.rs`), which `numbered` finds for a commit.
 //!
@@ -133,137 +127,27 @@ fn listed_of(listed: &str) -> Result<Vec<Value>, String> {
     }
 }
 
-/// What `ready` makes of whether a head's pull request is a draft.
-#[derive(Debug, PartialEq)]
-pub enum Draft {
-    /// None, or no pull request.
-    No,
-    /// One this ask marked ready for review, with the line that says so.
-    Lifted(String),
-    /// One left a draft, with why it goes no further toward main.
-    Held(String),
+/// `owner/name` of the repository origin names.
+pub fn origin() -> Result<String, String> {
+    crate::git(&["remote", "get-url", "origin"]).map(|origin| slug_of(&origin))
 }
 
-/// The words that, in a draft's title or body, say it isn't to merge.
-const NOT_TO_MERGE: [&str; 5] = [
-    "do not merge",
-    "don't merge",
-    "don\u{2019}t merge",
-    "not to merge",
-    "not to be merged",
-];
-
-/// The words of `described`, a pull request's title and body, that say
-/// it isn't to merge, whatever their case, if any do.
-fn held_by(described: &str) -> Option<&'static str> {
-    let described = described.to_lowercase();
-    NOT_TO_MERGE
-        .into_iter()
-        .find(|words| described.contains(words))
-}
-
-/// What GitHub is asked of a draft: what its title and body say, and
-/// to mark it ready for review.
-struct Lifting<'a> {
-    described: &'a dyn Fn(&Pull) -> Result<String, String>,
-    lift: &'a dyn Fn(&Pull) -> Result<(), String>,
-}
-
-/// What becomes of the draft `pull` at an ask to merge it: marked
-/// ready for review, unless its description says it isn't to merge or
-/// GitHub didn't say what it says, and left a draft where GitHub
-/// didn't mark it.
-fn lifted(pull: &Pull, lifting: &Lifting) -> Draft {
-    let number = pull.number;
-    let again = "then ask merge-net ready again";
-    let described = match (lifting.described)(pull) {
-        Ok(described) => described,
-        Err(why) => {
-            return Draft::Held(format!(
-                "#{number} is a draft, and GitHub couldn't be asked whether its description \
-                 says it isn't to merge, so it is left one: {why}; mark it ready for review, \
-                 {again}"
-            ));
-        }
-    };
-    if let Some(words) = held_by(&described) {
-        return Draft::Held(format!(
-            "#{number} is a draft whose description says \"{words}\", so merge-net leaves it \
-             one and doesn't say it may merge; take those words out or mark it ready for \
-             review, {again}"
-        ));
-    }
-    match (lifting.lift)(pull) {
-        Ok(()) => Draft::Lifted(format!(
-            "#{number} was a draft, and merge-net marked it ready for review: an ask to \
-             merge it is its writer's word that it is finished"
-        )),
-        Err(why) => Draft::Held(format!(
-            "#{number} is a draft, which GitHub won't merge, and it couldn't be marked ready \
-             for review: {why}; mark it ready, {again}"
-        )),
-    }
-}
-
-/// What `ready` says where GitHub couldn't be asked, for `why`, whether
-/// `commit`'s pull request is a draft.
-fn unasked_as_draft(commit: &str, why: &str) -> String {
-    format!(
-        "GitHub couldn't be asked whether {}'s pull request is a draft, so that isn't said \
-         here; GitHub merges no draft all the same: {why}",
-        crate::state::short(commit)
-    )
-}
-
-/// Whether `commit`'s pull request is a draft, and what this ask made
-/// of one (`lifted`); `Err` with what its writer is told when GitHub
-/// can't say whether it is. The pull request is
-/// the one `numbered` reads findings by (`pull_for`): asked by the
-/// tree's `branch` alone, `ready` asked of another change's head said
-/// this branch's draft of it, and from a tree on no branch said none.
-pub fn drafted(branch: &str, commit: &str) -> Result<Draft, String> {
-    let slug = crate::git(&["remote", "get-url", "origin"]).map(|origin| slug_of(&origin));
+/// The repository origin names, and the open pull request `commit` is
+/// of there (`pull_for`), for what `ready` makes of a draft
+/// (`ready/draft.rs`).
+pub fn of_head(branch: &str, commit: &str) -> (String, Asked) {
+    let slug = origin();
     let asked = slug
         .clone()
         .and_then(|slug| pull_for(&slug, branch, commit));
-    let slug = slug.unwrap_or_default();
-    let of = |pull: &Pull| pull.number.to_string();
-    let said = ".title + \"\\n\" + .body";
-    let lifting = Lifting {
-        described: &|pull| {
-            let view = ["pr", "view", &of(pull), "--repo", &slug];
-            gh(&[&view[..], &["--json", "title,body", "--jq", said]].concat())
-        },
-        lift: &|pull| gh(&["pr", "ready", &of(pull), "--repo", &slug]).map(drop),
-    };
-    as_draft(asked, commit, &lifting)
-}
-
-/// What `drafted` makes of what GitHub was `asked` of `commit`.
-fn as_draft(asked: Asked, commit: &str, lifting: &Lifting) -> Result<Draft, String> {
-    match asked {
-        Ok(Some(pull)) => match pull.draft {
-            Some(true) => Ok(lifted(&pull, lifting)),
-            Some(false) => Ok(Draft::No),
-            // Taken as no draft, it passed one with no word.
-            None => Err(unasked_as_draft(
-                commit,
-                &format!(
-                    "GitHub's answer gave #{} no draft state that reads",
-                    pull.number
-                ),
-            )),
-        },
-        Ok(None) => Ok(Draft::No),
-        Err(why) => Err(unasked_as_draft(commit, &why)),
-    }
+    (slug.unwrap_or_default(), asked)
 }
 
 /// The repository and number of the open pull request `commit` is of:
 /// what a review round's findings are kept by (`earlier/critical.rs`).
 /// None when there is none; `Err` when GitHub can't say.
 pub fn numbered(branch: &str, commit: &str) -> Result<Option<(String, u64)>, String> {
-    let slug = slug_of(&crate::git(&["remote", "get-url", "origin"])?);
+    let slug = origin()?;
     let pull = pull_for(&slug, branch, commit)?;
     Ok(pull.map(|pull| (slug, pull.number)))
 }
@@ -318,7 +202,7 @@ fn slug_of(url: &str) -> String {
 
 /// What `gh` says, or why it failed, given two minutes, as a stalled
 /// call would otherwise hold `ready` for as long as it stalls.
-fn gh(arguments: &[&str]) -> Result<String, String> {
+pub fn gh(arguments: &[&str]) -> Result<String, String> {
     let ran = Command::new("timeout")
         .arg("120")
         .arg("gh")
@@ -559,153 +443,6 @@ mod tests {
             ),
             (Ok(Some(7)), Ok(Some(7))),
             "a pull request whose draft state doesn't read gave no number"
-        );
-    }
-
-    /// What `as_draft` makes of a pull request whose draft state is
-    /// `draft`, GitHub saying its title and body are `described` and
-    /// answering the ask to mark it ready as `lift`; with what GitHub
-    /// was asked of it, in turn.
-    fn asked_of(
-        draft: Option<bool>,
-        described: Result<&str, &str>,
-        lift: Result<(), &str>,
-    ) -> (Result<Draft, String>, Vec<&'static str>) {
-        let pull = Pull {
-            number: 7,
-            head: "abc".to_owned(),
-            draft,
-        };
-        let asked = std::cell::RefCell::new(Vec::new());
-        let lifting = Lifting {
-            described: &|pull| {
-                assert_eq!(
-                    pull.number, 7,
-                    "another pull request's description was asked"
-                );
-                asked.borrow_mut().push("described");
-                described.map(str::to_owned).map_err(str::to_owned)
-            },
-            lift: &|pull| {
-                assert_eq!(pull.number, 7, "another pull request was marked ready");
-                asked.borrow_mut().push("lift");
-                lift.map_err(str::to_owned)
-            },
-        };
-        let made = as_draft(Ok(Some(pull)), "abc1234", &lifting);
-        (made, asked.into_inner())
-    }
-
-    #[test]
-    fn an_ask_to_merge_marks_a_draft_ready_unless_its_description_says_not_to_merge() {
-        let (lifted, asked) = asked_of(Some(true), Ok("A Title\nwhat it does"), Ok(()));
-        assert_eq!(
-            (lifted, asked),
-            (
-                Ok(Draft::Lifted(
-                    "#7 was a draft, and merge-net marked it ready for review: an ask to \
-                     merge it is its writer's word that it is finished"
-                        .to_owned()
-                )),
-                vec!["described", "lift"]
-            ),
-            "a draft asked to merge wasn't marked ready once its description was read, \
-             or that isn't said"
-        );
-        for (described, words) in [
-            ("DO NOT MERGE: a spike\n", "do not merge"),
-            ("A Title\nPlease don't merge until Friday.", "don't merge"),
-            ("A Title\nDon\u{2019}t Merge", "don\u{2019}t merge"),
-            ("A Title\nnot to merge yet", "not to merge"),
-            ("A Title\nIt is not to be merged.", "not to be merged"),
-        ] {
-            let (held, asked) = asked_of(Some(true), Ok(described), Ok(()));
-            assert_eq!(
-                (held, asked),
-                (
-                    Ok(Draft::Held(format!(
-                        "#7 is a draft whose description says \"{words}\", so merge-net \
-                         leaves it one and doesn't say it may merge; take those words out \
-                         or mark it ready for review, then ask merge-net ready again"
-                    ))),
-                    vec!["described"]
-                ),
-                "a draft whose description says it isn't to merge was marked ready, or \
-                 held without the words it says"
-            );
-        }
-    }
-
-    #[test]
-    fn a_draft_github_doesnt_answer_for_is_left_one_and_held_with_why() {
-        let (undescribed, asked) = asked_of(Some(true), Err("gh pr: HTTP 502"), Ok(()));
-        assert_eq!(
-            (undescribed, asked),
-            (
-                Ok(Draft::Held(
-                    "#7 is a draft, and GitHub couldn't be asked whether its description \
-                     says it isn't to merge, so it is left one: gh pr: HTTP 502; mark it \
-                     ready for review, then ask merge-net ready again"
-                        .to_owned()
-                )),
-                vec!["described"]
-            ),
-            "a draft whose description GitHub didn't give was marked ready, or held \
-             without why"
-        );
-        let (unlifted, asked) = asked_of(Some(true), Ok("A Title\n"), Err("gh pr: HTTP 403"));
-        assert_eq!(
-            (unlifted, asked),
-            (
-                Ok(Draft::Held(
-                    "#7 is a draft, which GitHub won't merge, and it couldn't be marked \
-                     ready for review: gh pr: HTTP 403; mark it ready, then ask merge-net \
-                     ready again"
-                        .to_owned()
-                )),
-                vec!["described", "lift"]
-            ),
-            "a draft GitHub didn't mark ready passed as ready, or is held without why"
-        );
-    }
-
-    #[test]
-    fn a_pull_request_that_is_no_draft_is_asked_nothing_more_and_a_failure_is_kept_with_why() {
-        let none: Vec<&str> = Vec::new();
-        let unasked = |_: &Pull| -> Result<String, String> { panic!("no draft was asked of") };
-        let lifting = Lifting {
-            described: &unasked,
-            lift: &|pull| unasked(pull).map(drop),
-        };
-        assert_eq!(
-            (
-                asked_of(Some(false), Ok("do not merge"), Ok(())),
-                as_draft(Ok(None), "abc", &lifting),
-            ),
-            ((Ok(Draft::No), none.clone()), Ok(Draft::No)),
-            "a pull request ready for review, or none, was taken for a draft or asked of"
-        );
-        let (unread, asked) = asked_of(None, Ok("A Title\n"), Ok(()));
-        assert!(
-            asked == none
-                && unread.as_ref().is_err_and(|said| {
-                    said.contains(
-                        "GitHub couldn't be asked whether abc1234's pull request is a draft",
-                    ) && said.ends_with("GitHub's answer gave #7 no draft state that reads")
-                }),
-            "a draft state that doesn't read passed as no draft, was marked ready, or \
-             isn't said: {unread:?}"
-        );
-        let unasked = as_draft(
-            Err("gh api: HTTP 502".to_owned()),
-            "0123456789abcdef",
-            &lifting,
-        )
-        .expect_err("GitHub failing to answer read as an answer");
-        assert!(
-            unasked.contains("couldn't be asked whether 0123456789ab's pull request is a draft")
-                && unasked.ends_with(": gh api: HTTP 502"),
-            "a failure to ask doesn't name the commit, or drops why: {unasked}"
         );
     }
 

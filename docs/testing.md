@@ -425,10 +425,15 @@ that merges keeps for the head's pull request, through every push of it,
 or for a change a round was asked of the head for, stands until
 `review_draft decide` settles it there, mended or answered. The pull
 request is the one the head heads, before the one the tree's branch is.
-Where it is a draft, the ask marks it ready for review and says so, since
-an ask to merge is its writer's word that the change is finished; a draft
+Where it is a draft, the ask marks it ready for review as it says its yes,
+and says so, since an ask to merge is its writer's word that the change is
+finished; a head refused for anything else stays the draft it was. A draft
 whose own title or body says it isn't to merge is left one and held, so a
-change marked that way isn't landed by an ask that didn't mean it.
+change marked that way isn't landed by an ask that didn't mean it, and so is
+one GitHub shows at another head than the commit asked of. An asker that
+sets `MERGE_NET_LEAVES_DRAFTS`, as lock-follows does, has every draft left
+one: it asks on a timer and is no writer, so turning its pull request to a
+draft still stops its merge (`tools/merge-net/src/ready/draft.rs`).
 The head is held too while which pull request it is can't be learnt, or
 while the findings of a change that counts for it, or what was decided of
 them, can't be read, since each may hide one nobody decided, and the

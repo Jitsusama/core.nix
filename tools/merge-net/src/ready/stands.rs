@@ -118,9 +118,47 @@ fn yes_with(
     Ok(ExitCode::FAILURE)
 }
 
+/// Says the change at `head` is ready, as `ready` words it, with what is
+/// left to its writer, and keeps the answer by its `files`: said only
+/// with its pull request no draft (`draft.rs`).
+pub fn merges(head: &str, files: &[String], ready: &str, _: super::draft::Marked) -> ExitCode {
+    println!("{ready}");
+    eprintln!("merge-net: {}", left_to_merge(head));
+    crate::answers::keep(head, crate::answers::Verdict::Ok, files);
+    ExitCode::SUCCESS
+}
+
+/// What a head `ready` passes still needs, said beside its pass: nothing
+/// queues a head, and one that may merge is left to its writer's merge.
+/// On 3 December #7999 and #8001 were each told they
+/// were ready and sat about three hours, since their owners read it as
+/// queued, until asked again.
+pub fn left_to_merge(head: &str) -> String {
+    format!(
+        "nothing has queued {}, so it lands only once merged: merge it now, as \
+         review_offer merge does, which asks this again first",
+        short(head)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ready_head_is_told_nothing_queued_it() {
+        // On 3 December #7999 and #8001 sat about three hours after a pass,
+        // read as queued when nothing had queued them.
+        let said = left_to_merge("5906b3a2f0c1d2e3f4a5b6c7d8e9f0a1b2c3d4e5");
+        assert!(
+            said.starts_with("nothing has queued 5906b3a2f0c1,"),
+            "the head it names, by its short form: {said}"
+        );
+        assert!(
+            said.contains("merge it now"),
+            "what its owner does next: {said}"
+        );
+    }
 
     /// What an ask came to: its answer, the mains weighed against, the
     /// mains a yes was said at, the lines said and how often main was
