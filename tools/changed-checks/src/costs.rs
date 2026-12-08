@@ -200,12 +200,22 @@ pub fn learn(costs: &mut Costs, chunk: &[String], took: Duration) {
 /// word that one was: its keeps after that ask for their turn once
 /// and don't wait, as whatever held the turn likely holds it still.
 pub fn take_in(at: &Path, unkept: &AtomicBool, chunk: &[String], took: Duration) {
-    take_in_asking(at, unkept, chunk, took, ASKS);
+    // Said by `take_in_asking`, once a run.
+    let _ = take_in_asking(at, unkept, chunk, took, ASKS);
 }
 
 /// [`take_in`], asking for the turn `asks` times where no keep of the
-/// evaluation was given up.
-fn take_in_asking(at: &Path, unkept: &AtomicBool, chunk: &[String], took: Duration, asks: u32) {
+/// evaluation was given up, and giving why a keep was. The turn goes
+/// to whoever asks first once it is let go, and a keep that just made
+/// one asks at once while the rest sleep between asks: of eight
+/// workers keeping twelve costs each, the last may wait for 84 keeps.
+fn take_in_asking(
+    at: &Path,
+    unkept: &AtomicBool,
+    chunk: &[String],
+    took: Duration,
+    asks: u32,
+) -> Result<(), String> {
     static SAID: AtomicBool = AtomicBool::new(false);
     // One name serves every keep, as each has its turn: what a keep
     // killed before its rename left there, the next writes over.
@@ -235,8 +245,8 @@ fn take_in_asking(at: &Path, unkept: &AtomicBool, chunk: &[String], took: Durati
         let _ = turn.unlock();
         written
     });
-    let Err(error) = written else {
-        return;
+    let Err(error) = &written else {
+        return written;
     };
     unkept.store(true, Ordering::Relaxed);
     if !SAID.swap(true, Ordering::Relaxed) {
@@ -245,6 +255,7 @@ fn take_in_asking(at: &Path, unkept: &AtomicBool, chunk: &[String], took: Durati
              may cut its chunks as this one did; said once a run: {error}"
         );
     }
+    written
 }
 
 /// The whole seconds these checks are taken to cost together, those
@@ -527,28 +538,41 @@ mod tests {
     fn keeps_made_at_once_each_stay() {
         // A minute of asks, where a run's keep waits a second: the case
         // is of what two keeps write, not of how long one waits. On
-        // 8 December, built on a loaded machine whose disk was slow to
-        // sync, one of these 96 keeps outwaited its second, the 22
-        // after it asked once each, and a change's merge check failed.
+        // 8 December, built on a loaded machine, 23 of these 96 keeps
+        // were given up and a change's merge check failed: the last
+        // thread waits for up to 84 keeps, each of which syncs its
+        // file, and at twelve milliseconds a keep that is a second.
+        // Once one is given up the rest ask once each.
         const PATIENT: u32 = 6_000;
         let cache = Scratch::new("costs-at-once");
         let at = keeping(&cache, "x86_64-linux");
         let all = named("check", 96);
         let unkept = AtomicBool::new(false);
+        let given_up = std::sync::Mutex::new(Vec::new());
         std::thread::scope(|scope| {
             for mine in all.chunks(12) {
-                let (at, unkept) = (&at, &unkept);
+                let (at, unkept, given_up) = (&at, &unkept, &given_up);
                 scope.spawn(move || {
                     for one in mine.chunks(1) {
-                        take_in_asking(at, unkept, one, Duration::from_secs(8), PATIENT);
+                        let took = Duration::from_secs(8);
+                        if let Err(why) = take_in_asking(at, unkept, one, took, PATIENT) {
+                            given_up.lock().expect("no thread died").push(why);
+                        }
                     }
                 });
             }
         });
+        let given_up = given_up.into_inner().expect("no thread died");
         assert_eq!(
-            (kept(&at).len(), unkept.load(Ordering::Relaxed)),
-            (all.len(), false),
-            "a keep made beside another dropped what the other kept, or gave its own up"
+            (kept(&at).len(), given_up.first()),
+            (all.len(), None),
+            "a keep made beside another dropped what the other kept, or {} gave their own \
+             up, the first for the reason shown",
+            given_up.len()
+        );
+        assert!(
+            !unkept.load(Ordering::Relaxed),
+            "no keep was given up, yet the evaluation is told one was"
         );
     }
 
@@ -565,7 +589,14 @@ mod tests {
         let held = fs::File::create(at.with_extension("lock")).expect("the lock opened");
         held.try_lock()
             .expect("the turn, let go once a keep is made");
+        let began = std::time::Instant::now();
         take_in(&at, &unkept, &all[1..2], Duration::from_secs(8));
+        // A sleep lasts at least what it is asked, so a keep that
+        // asked a run's own times waited no less than this.
+        assert!(
+            began.elapsed() >= BETWEEN * (ASKS - 1),
+            "a run's keep gave up before asking for its turn as often as it says"
+        );
         assert_eq!(
             (kept(&at).len(), unkept.load(Ordering::Relaxed)),
             (1, true),
