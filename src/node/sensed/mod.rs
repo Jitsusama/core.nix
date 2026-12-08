@@ -739,13 +739,15 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             Arc::clone(&self.spawners),
         );
         let proved = tokio::task::spawn_blocking(move || {
-            let (above, _) = asker::unread_above(client.0, &processes, &claims);
+            let (above, unlisted) = asker::unread_above(client.0, &processes, &claims);
             if asker::judge(client.0, &processes, &above) == By::Person {
                 return Ok(None);
             }
-            let owners = asker::proved(&claims, &processes, &hosts, &logs)?;
+            let said = |why| asker::Unlisted::beside(why, unlisted.as_ref());
+            let owners = asker::proved(&claims, &processes, &hosts, &logs).map_err(said)?;
             asker::session_reading(client, &processes, &owners, &claims, &hosts, &spawners)
                 .map(Some)
+                .map_err(said)
         })
         .await
         .map_err(|error| format!("who asks couldn't be told: {error}"))?;

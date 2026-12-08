@@ -7736,16 +7736,21 @@ session says of itself:
   start is placed in one, and as strict where such a hold is told
   by its holder's id alone, since that id may be a later
   process's and the asker must be judged no looser than with no
-  hold at all; a hold started in none, or a doubt, adds
-  nothing there, but for a listing the node never asked of `ps`,
-  its count of tools being full: that is read as strict, since a
-  process of the account can fill the count for one listing and
-  not the next. So is the listing that tells which sessions claim
-  the asker: never asked, or asked and telling nothing, as a `ps`
-  that couldn't be started, ended badly or ran past its time
-  does, the asker is judged under no fence, the strictest, and
-  named as claimed by none, where it would otherwise be judged
-  without the stricter word of a session above it. The person's
+  hold at all; a hold started in none, or a line that moved
+  between two listings that each told one, adds nothing there,
+  but a listing that isn't there does: never asked of `ps`, the
+  node's count of them being full, or asked and telling nothing,
+  it is read as strict, since a process of the account can fill
+  the count, or starve `ps`, for one listing and not the next. So
+  is the listing that tells which sessions claim the asker: never
+  asked, or asked and telling nothing of the asker, as a `ps`
+  that couldn't be started, ended badly, ran past its time or
+  left the asker itself out does, an empty listing among them,
+  the asker is judged under no fence, the strictest, and named as
+  claimed by none, where it would otherwise be judged without the
+  stricter word of a session above it. Who reads a cell's tray is
+  judged so too: an asker whose line wasn't listed is never the
+  person there, and what refuses it says why. The person's
   own ask is judged so too where that listing fails once, so a
   refusal that names how such an asker was judged says which of
   the three made it strict and what mends it: `this node asked no

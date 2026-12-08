@@ -399,8 +399,9 @@ impl Processes {
     /// Where a machine that tells of its processes by its tools
     /// listed none of them: its `ps` was never asked
     /// ([`Lack::Unasked`]), the node's own lack, or it has none, or
-    /// the one asked told nothing ([`Lack::Untold`]). Neither is a
-    /// word that `pid` has no forebear.
+    /// the one asked told nothing, or listed others and left `pid`
+    /// itself out ([`Lack::Untold`]). None of them is a word that
+    /// `pid` has no forebear.
     fn line_asked(&self, pid: i32) -> Result<Vec<i32>, Lack> {
         let walk = |process: &dyn Fn(i32) -> Option<i32>| {
             let mut lineage = vec![pid];
@@ -426,6 +427,11 @@ impl Processes {
                 let mut ps = tool(root, PS).ok_or(Lack::Untold)?;
                 ps.args(["-axo", "pid=,ppid=,comm="]);
                 let listed = listing(&String::from_utf8_lossy(&wrote(ps)?));
+                // A true listing holds the asker while its
+                // connection lives.
+                if !listed.contains_key(&pid) {
+                    return Err(Lack::Untold);
+                }
                 walk(&|process| listed.get(&process).map(|(_, parent)| *parent))
             }
             Self::Unattended(_) => vec![pid],
@@ -957,12 +963,14 @@ pub fn held_fence(
 /// later process's, so the asker is under no fence there, the
 /// strictest: never looser than it is judged with no hold at all. A
 /// hold started in no fence makes no agent of such an asker, and neither
-/// does a doubt of the machine's, which is left to what [`judge`]
-/// reads of the asker itself. A line the node couldn't ask its own
-/// tool of ([`Asked::Unasked`]) is no such doubt: it is no fence
-/// there too, the strictest, since a process of the account can
-/// fill the node's count of tools for one listing and not the next,
-/// and would otherwise shed a hold's fence by it. An asker the
+/// does a line that moved between two listings that each told one,
+/// which is left to what [`judge`] reads of the asker itself. A
+/// listing that isn't there is no such doubt, whether the node
+/// couldn't ask its own tool ([`Asked::Unasked`]) or the machine's
+/// `ps` told nothing: it is no fence there too, the strictest, since
+/// a process of the account can fill the node's count of `ps`, or
+/// starve the machine's, for one listing and not the next, and would
+/// otherwise shed a hold's fence by it. An asker the
 /// kernel doesn't name is left as `said` leaves it. Where no hold is
 /// remembered nothing is listed at all.
 ///
@@ -993,7 +1001,7 @@ pub fn above_held(
 fn with_held(mut said: Vec<Option<Kind>>, held: Option<Result<Held, Doubt>>) -> Vec<Option<Kind>> {
     if said.is_empty() {
         match held {
-            Some(Err(doubt)) if doubt.unasked => said.push(None),
+            Some(Err(doubt)) if doubt.lack.is_some() => said.push(None),
             Some(Ok(held)) if held.by_id.is_some() => said.push(None),
             Some(Ok(held)) if held.fence > Some(Kind::None) => said.push(held.fence),
             _ => {}
@@ -1043,6 +1051,17 @@ pub enum Unlisted {
 }
 
 impl Unlisted {
+    /// `why`, what refuses an asker judged an agent's, with what
+    /// `unlisted` says beside it where a listing that failed made
+    /// it one: so the refusal says that asking again mends it.
+    #[must_use]
+    pub fn beside(why: String, unlisted: Option<&Self>) -> String {
+        match unlisted {
+            Some(unlisted) => format!("{why}; {unlisted}"),
+            None => why,
+        }
+    }
+
     /// Why a line that isn't there for `lack` is read as it is.
     const fn of(lack: Lack) -> Self {
         match lack {
@@ -1056,7 +1075,7 @@ impl Unlisted {
     /// [`with_held`] reads it, arm for arm.
     fn under(held: &Result<Held, Doubt>, holds: &[HoldStarted]) -> Option<Self> {
         match held {
-            Err(doubt) => doubt.unasked.then_some(Self::Unasked),
+            Err(doubt) => doubt.lack.map(Self::of),
             Ok(held) => {
                 let holder = held.by_id?;
                 let by_id = |hold: &&HoldStarted| hold.holder == holder && hold.started.is_none();
@@ -1080,9 +1099,9 @@ impl std::fmt::Display for Unlisted {
             ),
             Self::Untold => f.write_str(
                 "this machine's `ps` listed nothing of the processes above it just now, as \
-                 one that couldn't be started, ended badly or ran past its time does, so \
-                 whether a session claims it couldn't be read: asking again judges it as \
-                 it is once `ps` lists them",
+                 one that couldn't be started, ended badly, ran past its time or left \
+                 the asker itself out does, so whether a session claims it couldn't be \
+                 read: asking again judges it as it is once `ps` lists them",
             ),
             // Quoted, since its starter named the hold.
             Self::HeldById { hold, holder } => write!(
@@ -1112,9 +1131,11 @@ enum Lack {
 struct Doubt {
     /// The words for it.
     why: String,
-    /// Whether it is the node's own lack ([`Lack::Unasked`]) and no
-    /// word of the machine's.
-    unasked: bool,
+    /// Which lack of a listing it is, the node's own
+    /// ([`Lack::Unasked`]) or the machine's ([`Lack::Untold`]):
+    /// none where each listing told a line and the line moved
+    /// between them.
+    lack: Option<Lack>,
 }
 
 impl Doubt {
@@ -1122,18 +1143,15 @@ impl Doubt {
     fn of(lack: Lack, why: &str) -> Self {
         Self {
             why: why.to_owned(),
-            unasked: lack == Lack::Unasked,
+            lack: Some(lack),
         }
     }
 }
 
 impl From<String> for Doubt {
-    /// A doubt of the machine's, said as `why`.
+    /// A doubt of a line that listings told, said as `why`.
     fn from(why: String) -> Self {
-        Self {
-            why,
-            unasked: false,
-        }
+        Self { why, lack: None }
     }
 }
 
@@ -2439,14 +2457,12 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 ///
 /// A `ps` that tells nothing tells nothing of any process. Of what
 /// reads that, [`may_say`] takes one cut off as leave and one never
-/// asked as a refusal, which see; [`above_held`] leaves one cut off
-/// above an asker no session claims to [`judge`] and reads one never
-/// asked as the strictest fence; and two that prove nothing read an
-/// asker with no forebear seen as one with none: [`charged`], so a
-/// start asked below a pi then counts toward no cell's limit, and
-/// [`claimed_above`], which then names no claim above the asker.
-/// That gives no leave: [`judge`], which reads it, makes the
-/// strictest fence of an asker nothing claims and nothing tells of.
+/// asked as a refusal, which see; [`above_held`] and
+/// [`judged_claimed`] read either as the strictest fence above the
+/// asker, as [`unread_above`] does; [`charged`] reads an asker with
+/// no forebear seen as one with none, so a start asked below a pi
+/// then counts toward no cell's limit; and [`claimed_above`] then
+/// names no claim above the asker, which is leave for nothing.
 /// The rest that read a listing refuse, in words that name no `ps`:
 /// "this asks from no session this node knows", or that the asker
 /// doesn't run in a hold.
@@ -3629,21 +3645,33 @@ fn claims_as_its_own(claim: &Claim, process: i32) -> bool {
 /// forebears, nearest first, this node's own process apart
 /// ([`claims_as_its_own`]). Nothing is proved: a claim here can only
 /// limit what the asker may do, so one forged or stale costs the asker,
-/// not the machine.
+/// not the machine. None are told where the asker's line wasn't
+/// listed, as a machine that tells of its processes by its tools may
+/// leave it: so this is for a reader that takes no claim for leave
+/// only, as [`shows_unfenced`] does, and one that judges by the
+/// claims reads [`unread_above`] or [`judged_claimed`].
 #[must_use]
 pub fn claimed_above(asker: Option<i32>, processes: &Processes, claims: &[Claim]) -> Vec<String> {
     claims_above(asker, processes, claims).unwrap_or_default()
 }
 
-/// One unread fence for each session [`claimed_above`] tells.
+/// The fences [`judge`] is told stand above process `asker` by a
+/// reader that reads no session's word of its fence: one unread, the
+/// strictest, for each session claiming it ([`claimed_above`]), and
+/// one where its line wasn't listed, its `ps` never asked or telling
+/// nothing, with why ([`Unlisted`]). So an asker whose listing
+/// failed is never judged the person there, whatever [`judge`] reads
+/// of the asker itself after.
 #[must_use]
 pub fn unread_above(
     asker: Option<i32>,
     processes: &Processes,
     claims: &[Claim],
 ) -> (Vec<Option<Kind>>, Option<Unlisted>) {
-    let above = claimed_above(asker, processes, claims);
-    (vec![None; above.len()], None)
+    match claims_above(asker, processes, claims) {
+        Ok(above) => (vec![None; above.len()], None),
+        Err(lack) => (vec![None], Some(Unlisted::of(lack))),
+    }
 }
 
 /// The sessions [`claimed_above`] tells.
@@ -6158,13 +6186,17 @@ mod tests {
         assert_eq!(lacking(Asked::Nothing), Err(Lack::Untold));
         let unasked =
             held_as_listed(|| Err(Lack::Unasked), starts, 58, &holds).expect_err("no line is told");
-        assert!(unasked.unasked, "the node's own lack: {unasked:?}");
+        assert_eq!(unasked.lack, Some(Lack::Unasked), "the node's own lack");
         let unstarted =
             held_as_listed(line, || Err(Lack::Unasked), 58, &holds).expect_err("no start is told");
-        assert!(unstarted.unasked, "the node's own lack: {unstarted:?}");
+        assert_eq!(unstarted.lack, Some(Lack::Unasked), "the node's own lack");
         let untold =
             held_as_listed(|| Err(Lack::Untold), starts, 58, &holds).expect_err("no line is told");
-        assert!(!untold.unasked, "a `ps` cut off is the machine's doubt");
+        assert_eq!(
+            untold.lack,
+            Some(Lack::Untold),
+            "a `ps` cut off is the machine's"
+        );
         assert_eq!(
             with_held(Vec::new(), Some(Err(unasked))),
             vec![None],
@@ -6172,8 +6204,14 @@ mod tests {
         );
         assert_eq!(
             with_held(Vec::new(), Some(Err(untold))),
+            vec![None],
+            "a `ps` that told nothing sheds no hold's fence either"
+        );
+        let moved = Doubt::from("two listings tell two lines".to_owned());
+        assert_eq!(
+            with_held(Vec::new(), Some(Err(moved))),
             Vec::new(),
-            "the machine's doubt is left to what is read of the asker"
+            "a line that moved is left to what is read of the asker"
         );
         assert_eq!(
             with_held(Vec::new(), Some(Ok(fenced))),
