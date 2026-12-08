@@ -44,6 +44,63 @@ fn newest_booked(far: &Path) -> Value {
     serde_json::from_str(lines.lines().last().expect("a line")).expect("JSON")
 }
 
+/// Stands the link's end that asks `room`, made in `far` by
+/// [`a_room`] with that end as process 31, as holding the node's
+/// claim on `machine`, as the end of the link `machine` dialled does
+/// while it runs: the claim's file open and locked whole, under a
+/// state folder in `far` that the node is made to say it keeps.
+fn ends_link_with(room: &mut Shared<Memory>, far: &Path, machine: &str) {
+    use std::os::unix::fs::MetadataExt;
+    let state = far.join("state");
+    let mut keeps = (*room.keeps).clone().expect("it says its folders");
+    keeps.state.clone_from(&state);
+    room.keeps = Arc::new(Ok(keeps));
+    let claims = state.join("claims");
+    fs::create_dir_all(&claims).expect("the claims' folder is made");
+    let claim = claims.join(format!("{machine}.lock"));
+    fs::write(&claim, "").expect("the claim's file is made");
+    let process = far.join("proc").join("31");
+    for folder in ["fd", "fdinfo"] {
+        fs::create_dir_all(process.join(folder)).expect("its folder is made");
+    }
+    let numbered = fs::metadata(&claim).expect("the claim is read").ino();
+    std::os::unix::fs::symlink(&claim, process.join("fd").join(machine)).expect("it is open");
+    fs::write(
+        process.join("fdinfo").join(machine),
+        format!(
+            "pos:\t0\nflags:\t0100001\nmnt_id:\t29\nino:\t{numbered}\n\
+             lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:{numbered} 0 EOF\n"
+        ),
+    )
+    .expect("its lock is written");
+}
+
+/// What the room in `far`, whose shared hour others spent, answers
+/// `start` relayed from skiff over a link its key proved, once
+/// `stood` has made the room what the case asks: its refusal, and
+/// how its book keeps the line.
+async fn refused_with_the_rest(
+    far: &Path,
+    start: Start,
+    stood: impl FnOnce(&mut Shared<Memory>),
+) -> (String, Value) {
+    hour_spent(far, &json!({}));
+    let (mut tern, _given, _cut) = a_room(far, "tern");
+    stood(&mut tern);
+    // It names a folder, so held strict it may still begin.
+    let folder = far.join("worker").join("src");
+    fs::create_dir_all(&folder).expect("a folder of the sessions'");
+    let named = Start {
+        folder: Some(folder),
+        ..start
+    };
+    let refused = tern
+        .relayed_over("skiff", named, true)
+        .await
+        .expect_err("the shared hour is spent");
+    (refused, newest_booked(far))
+}
+
 // Our read of 7 December 2026 for the third word: a room counted a
 // lane from the room beside it toward the agents no cell is charged
 // for, one number shared by every room's relays and every agent here
@@ -128,4 +185,56 @@ async fn a_relay_unproven_or_asked_by_no_links_end_counts_with_the_rest() {
             "and booked as no relay a key proved: {line}"
         );
     }
+}
+
+// Our council 000130, 8 December 2026: an asker that spoke as a
+// link's end named the machine its relay came from, and each name it
+// said bought a cell's number of its own, up to the node's whole
+// hour. Only the end holding this node's claim on a machine relays
+// as that machine: any other is counted with the agents no cell is
+// charged for, and booked as no relay a key proved.
+#[tokio::test]
+async fn a_links_end_holding_no_claim_on_the_machine_it_names_counts_with_the_rest() {
+    let start = sent_to_tern().await;
+    let far = tempfile::tempdir().expect("a temporary folder");
+    // It ends wren's link, and says skiff relayed the start.
+    let stood = |tern: &mut Shared<Memory>| ends_link_with(tern, far.path(), "wren");
+    let (refused, line) = refused_with_the_rest(far.path(), start, stood).await;
+    assert!(
+        refused.contains(&format!(
+            "agents of no known cell started {CELL_AN_HOUR} sessions"
+        )),
+        "a name its asker holds no claim on buys no hour: {refused}"
+    );
+    assert_eq!(
+        (&line["relayed_from"], &line["relay_proven"]),
+        (&json!("skiff"), &Value::Null),
+        "and booked as no relay a key proved: {line}"
+    );
+}
+
+// The same council: where sessions run as the node's own account a
+// process of theirs that nothing marks could take a claim no link
+// holds, so a claim held tells the machine only where they run as an
+// account of their own.
+#[tokio::test]
+async fn a_claim_held_buys_no_hour_where_sessions_run_as_the_nodes_account() {
+    let start = sent_to_tern().await;
+    let far = tempfile::tempdir().expect("a temporary folder");
+    let stood = |tern: &mut Shared<Memory>| {
+        ends_link_with(tern, far.path(), "skiff");
+        tern.starts_apart = false;
+    };
+    let (refused, line) = refused_with_the_rest(far.path(), start, stood).await;
+    assert!(
+        refused.contains(&format!(
+            "agents of no known cell started {CELL_AN_HOUR} sessions"
+        )),
+        "a claim any session could take buys no hour: {refused}"
+    );
+    assert_eq!(
+        (&line["relayed_from"], &line["relay_proven"]),
+        (&json!("skiff"), &Value::Null),
+        "and booked as no relay a key proved: {line}"
+    );
 }

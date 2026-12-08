@@ -3139,4 +3139,41 @@ mod tests {
             "a third machine's relay is the same cell's: {why}"
         );
     }
+
+    /// Three machines' whole hours of relays their links' keys
+    /// proved, kept in `starts`, and how many that is.
+    fn three_rooms_hours(starts: &Starts) -> usize {
+        let machines = ["wren", "tern", "heron"];
+        let most = machines.len() * CELL_AN_HOUR;
+        kept_each(starts, most, |number, at| {
+            relayed(Some(machines[number % machines.len()]), true, at)
+        });
+        most
+    }
+
+    // Our council 000130, 8 December 2026: four busy rooms beside a
+    // node could spend its whole hour between them, each within its
+    // own machine's number, and a cell that lives there was refused
+    // for starts none of its machine asked. Every machine's relays
+    // together stop a cell's number short of the node's.
+    #[test]
+    fn relays_together_leave_a_cells_number_for_the_cells_that_live_here() {
+        let (_dir, starts) = book();
+        let most = three_rooms_hours(&starts);
+        let why = starts
+            .admit(relayed(Some("gull"), true, NOW + 900))
+            .expect_err("the relays' hour is spent");
+        assert!(
+            why.contains(&format!(
+                "machines beside this one relayed {most} starts for agents of no known cell"
+            )),
+            "a fourth machine's relay is held by the relays' number: {why}"
+        );
+        // What is left is a cell's whole number.
+        kept_each(&starts, CELL_AN_HOUR, |_, at| agent("OSPREY", at + 900));
+        let why = starts
+            .admit(agent("OSPREY", NOW + 2000))
+            .expect_err("its own hour is spent");
+        assert!(why.contains(&osprey_full()), "its own, whole: {why}");
+    }
 }
