@@ -53,3 +53,40 @@ fn an_old_spelling_says_what_its_tree_says() {
         "one held session, asked by an id nothing holds"
     );
 }
+
+// A sheet written for one read is run on another. On 8 December 2026 a
+// carry proof's words asked `sessions -o json` of a room and were
+// refused, "unexpected argument '-o' found": `sessions` prints JSON
+// lines whatever is said, so it took no word of how to print, while
+// `cells` and `machines` beside it take `-o json`. A refusal there gives
+// nobody anything: each read that prints only JSON lines takes the
+// words that ask for them and says what it says without.
+#[test]
+fn a_read_that_prints_only_json_lines_takes_the_words_that_ask_for_them() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    for read in [
+        "sessions",
+        "holds",
+        "said",
+        "messages",
+        "flows",
+        "offers",
+        "health",
+        "place",
+        "stood tern",
+        "starts",
+        "rooms",
+        "watch",
+    ] {
+        let bare = run(dir.path(), read);
+        for asking in ["-o json", "--output json", "--json"] {
+            let asked = run(dir.path(), &format!("{read} {asking}"));
+            assert_eq!(
+                (&asked.status, &asked.stdout, &asked.stderr),
+                (&bare.status, &bare.stdout, &bare.stderr),
+                "{read} {asking} and {read}: {:?}",
+                String::from_utf8_lossy(&asked.stderr)
+            );
+        }
+    }
+}
