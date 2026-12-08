@@ -729,6 +729,23 @@ mod tests {
         format!("{FROM}: {line}")
     }
 
+    /// What the node says behind a line from [`FROM`] too long to
+    /// keep whole, of which it relayed the start. The words are its
+    /// own, so they are a line of their own that never starts with
+    /// the source, where the far machine's words are relayed and
+    /// could say the same (council 000107, F23, F27, F30 and F35);
+    /// and what was kept of the line stays behind the source, as
+    /// every word of the far machine's does (council 000111).
+    fn was_cut() -> String {
+        format!("the line before this from the {FROM} is cut short: it ran past {LINE_MOST} bytes")
+    }
+
+    /// What the node says where no more of what [`FROM`] says could
+    /// be read, for `why`: its own words too.
+    fn unread_for(why: &str) -> String {
+        format!("no more of what the {FROM} says could be read: {why}")
+    }
+
     #[tokio::test]
     async fn a_line_is_said_behind_its_source_and_matched_as_it_came() {
         assert_eq!(
@@ -918,10 +935,7 @@ mod tests {
 
         assert_eq!(
             crate::lines::said(),
-            [
-                relayed(&format!("{} (cut)", "a".repeat(LINE_MOST))),
-                relayed("next"),
-            ],
+            [relayed(&"a".repeat(LINE_MOST)), was_cut(), relayed("next"),],
             "a line past the most is said once, cut and marked, and the next whole"
         );
     }
@@ -938,7 +952,7 @@ mod tests {
 
         // Only a reading that keeps no more than the most of a line says it
         // before its end: one keeping it whole waits on an end never sent.
-        let cut = relayed(&format!("{} (cut)", "a".repeat(LINE_MOST)));
+        let cut = was_cut();
         let said = async {
             while !crate::lines::said().contains(&cut) {
                 tokio::task::yield_now().await;
@@ -986,7 +1000,7 @@ mod tests {
 
         assert_eq!(
             crate::lines::said(),
-            [relayed(&format!("{} (cut)", "a".repeat(LINE_MOST - 1)))],
+            [relayed(&"a".repeat(LINE_MOST - 1)), was_cut()],
             "a character the cut would split is left out whole"
         );
     }
@@ -1006,10 +1020,10 @@ mod tests {
             None,
             "words past the most of a line aren't the start of one"
         );
-        let cut = relayed(&format!("{} (cut)", "x".repeat(LINE_MOST)));
+        let cut = relayed(&"x".repeat(LINE_MOST));
         assert_eq!(
             crate::lines::said(),
-            [cut.clone(), cut],
+            [cut.clone(), was_cut(), cut, was_cut()],
             "and each line is said once, cut"
         );
     }
@@ -1024,10 +1038,10 @@ mod tests {
 
         assert_eq!(
             crate::lines::said(),
-            [relayed(&format!(
-                "banner \u{fffd}{} (cut)",
-                "a".repeat(LINE_MOST - 8)
-            ))],
+            [
+                relayed(&format!("banner \u{fffd}{}", "a".repeat(LINE_MOST - 8))),
+                was_cut(),
+            ],
             "a byte that was never a character is replaced, not cut at"
         );
     }
@@ -1105,7 +1119,8 @@ mod tests {
             [
                 relayed("banner"),
                 relayed("tern@kestrel: Permission denied (publickey)."),
-                relayed(&format!("{} (cut)", "a".repeat(LINE_MOST))),
+                relayed(&"a".repeat(LINE_MOST)),
+                was_cut(),
                 relayed("next"),
             ],
             "each line is said once, whole or cut, however its pieces came"
@@ -1130,7 +1145,7 @@ mod tests {
             [
                 relayed("banner"),
                 relayed("tern@kestrel: Permission denied (publickey)."),
-                relayed("no more could be read: the pipe broke"),
+                unread_for("the pipe broke"),
             ],
             "and said, and then why nothing more is"
         );
@@ -1148,8 +1163,8 @@ mod tests {
             crate::lines::said(),
             [
                 relayed("banner"),
-                relayed("no more could be read: the pipe broke"),
-                relayed("no more could be read: the pipe broke"),
+                unread_for("the pipe broke"),
+                unread_for("the pipe broke"),
             ],
             "a pipe breaking after a whole line, or before any, says why nothing more is"
         );
@@ -1162,8 +1177,9 @@ mod tests {
         assert_eq!(
             crate::lines::said(),
             [
-                relayed(&format!("{} (cut)", "a".repeat(LINE_MOST))),
-                relayed("no more could be read: the pipe broke"),
+                relayed(&"a".repeat(LINE_MOST)),
+                was_cut(),
+                unread_for("the pipe broke"),
             ],
             "a pipe breaking while a cut line is read past says why nothing more is"
         );

@@ -1219,10 +1219,96 @@ mod tests {
         assert_eq!(
             crate::lines::said(),
             [
-                "the process carrying the link to sandbox-1 ended with status 3 before its output \
-              was read to its end"
+                "the process carrying the link to sandbox-1, its output not read to its end, \
+                 ended with status 3"
             ],
             "a process that had ended says how as its link is dropped"
+        );
+    }
+
+    // Council 000107 (F22, F25, F29 and F33), 7 December 2026: where
+    // no read had found the output closed and the process couldn't be
+    // asked, the line read `the process carrying the link to X how
+    // it ended can't be read: E before its output was read to its
+    // end`: no verb, and the error amid the node's words. Neither
+    // line promises that it ended, which nothing read, and each ends
+    // with the error.
+    #[test]
+    fn a_way_in_that_cant_be_asked_how_it_ended_says_so_with_the_error_last() {
+        let unasked = || how_read(Err(io::Error::other("no child of this one")));
+        assert_eq!(
+            its_end("link to kestrel", true, &unasked()),
+            "the process carrying the link to kestrel closed its output and can't be asked how \
+             it ended: no child of this one",
+        );
+        assert_eq!(
+            its_end("link to kestrel", false, &unasked()),
+            "the process carrying the link to kestrel, its output not read to its end, can't \
+             be asked how it ended: no child of this one",
+        );
+    }
+
+    // The same round (F34): a link this end ended closed its way
+    // in's input and looked a few drops later whether the process
+    // had ended, so one that ends as its input closes said by a race
+    // that it ended before its output was read, as though it had
+    // gone first. What carries a link is let go ahead of its writer,
+    // so the look finds ended only what ended before this end let go.
+    #[test]
+    fn a_link_let_go_whole_drops_what_carries_it_ahead_of_its_writer() {
+        use std::sync::Mutex;
+        struct Noted(Arc<Mutex<Vec<&'static str>>>, &'static str);
+        impl Drop for Noted {
+            fn drop(&mut self) {
+                self.0.lock().expect("the notes").push(self.1);
+            }
+        }
+        struct Writer {
+            to: tokio::io::Sink,
+            _noted: Noted,
+        }
+        impl AsyncWrite for Writer {
+            fn poll_write(
+                mut self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+                bytes: &[u8],
+            ) -> Poll<io::Result<usize>> {
+                Pin::new(&mut self.to).poll_write(cx, bytes)
+            }
+            fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+                Pin::new(&mut self.to).poll_flush(cx)
+            }
+            fn poll_shutdown(
+                mut self: Pin<&mut Self>,
+                cx: &mut Context<'_>,
+            ) -> Poll<io::Result<()>> {
+                Pin::new(&mut self.to).poll_shutdown(cx)
+            }
+        }
+        let dropped = Arc::new(Mutex::new(Vec::new()));
+        let connection = Connection {
+            reading: Box::new(tokio::io::empty()),
+            writing: Box::new(Writer {
+                to: tokio::io::sink(),
+                _noted: Noted(Arc::clone(&dropped), "its writer"),
+            }),
+            keep: Box::new(Noted(Arc::clone(&dropped), "what carries it")),
+            said: None,
+            releases: false,
+            worker: false,
+            hello_within: None,
+            named: None,
+            booked: None,
+            way: None,
+            reached: None,
+        };
+
+        drop(connection);
+
+        assert_eq!(
+            *dropped.lock().expect("the notes"),
+            ["what carries it", "its writer"],
+            "a link's writer was let go while what carries it still stood"
         );
     }
 
