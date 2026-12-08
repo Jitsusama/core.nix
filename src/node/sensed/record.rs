@@ -80,14 +80,17 @@ enum Read {
 /// before is unread again, as one set aside is
 /// ([`Record::asked_aside`]). An answer that shows none at or past a
 /// record gives no count that could be spent on it, and leaves it.
+/// The count its asker holds already is the one the ask came `by`,
+/// which is past `after` where that was past the node's own count
+/// and so read as nought: it is at or past every record then.
 pub(super) fn answered<'a>(
     records: impl Iterator<Item = (&'a (String, String), &'a mut Record)>,
-    after: u64,
+    (after, by): (u64, u64),
     proof: Proof,
     may: impl Fn(&Record) -> bool,
 ) -> (Vec<Value>, bool) {
     let (mut answer, mut passed) = (Vec::new(), Vec::new());
-    let (mut given, mut moved) = (after, false);
+    let (mut given, mut moved) = (by, false);
     for ((_, want), record) in records {
         if !may(record) {
             passed.push(record);
