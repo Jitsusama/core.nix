@@ -264,7 +264,7 @@ enum Action {
     /// Each is a JSON line, as the node holds it.
     #[command(after_help = "Example:\n  mycelium sessions")]
     Sessions(Lines),
-    /// Prints the sessions rooms told this node of on rooms beside them.
+    /// Prints the sessions rooms told of on rooms beside them.
     ///
     /// One JSON line, as the node answers it: each session a room this
     /// node links told it of, living on a room that room links itself
