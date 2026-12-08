@@ -29,9 +29,7 @@
 //! one that made it: only a room beside this one, as a sprout may
 //! name one ([`sprout::lacking`]), is asked.
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::Arc;
 
 use serde::Deserialize;
 use tokio::io::{BufReader, Lines};
@@ -45,9 +43,6 @@ use crate::share::exchange::Places;
 use crate::share::ledger::is_quest;
 use crate::store::Store;
 use crate::wire::{By, Run};
-
-/// The most runs a hold has going on rooms beside this one at once.
-const RUNS_AT_ONCE: usize = 4;
 
 /// The most bytes of a command a run takes, its words joined by
 /// spaces, as a sprout's are measured: what to run, not a file sent
@@ -67,55 +62,6 @@ pub(super) struct Running {
     command: Vec<String>,
 }
 
-/// How many runs each hold has going beside: by the folder its node
-/// keeps its holds in, and its id there.
-type Counts = BTreeMap<(PathBuf, String), usize>;
-
-static GOING: Mutex<Counts> = Mutex::new(BTreeMap::new());
-
-fn going() -> MutexGuard<'static, Counts> {
-    // A panic while holding the lock leaves the counts as they were
-    // before it, so carrying on with them is sound.
-    GOING.lock().unwrap_or_else(PoisonError::into_inner)
-}
-
-/// One run a hold has going beside, counted until this is dropped.
-struct Going((PathBuf, String));
-
-impl Going {
-    /// Counts one more run of `hold`, a hold of the node keeping its
-    /// holds in `folder`.
-    ///
-    /// # Errors
-    ///
-    /// Where it has [`RUNS_AT_ONCE`] going already, naming that bound.
-    fn one_more(folder: &Path, hold: &str) -> Result<Self, String> {
-        let key = (folder.to_owned(), hold.to_owned());
-        let mut going = going();
-        let count = going.entry(key.clone()).or_default();
-        if *count >= RUNS_AT_ONCE {
-            return Err(format!(
-                "{hold} has {RUNS_AT_ONCE} runs going on rooms beside this one, the most a \
-                 hold has at once, so it asks no other until one of them ends"
-            ));
-        }
-        *count += 1;
-        Ok(Self(key))
-    }
-}
-
-impl Drop for Going {
-    fn drop(&mut self) {
-        let mut going = going();
-        if let Some(count) = going.get_mut(&self.0) {
-            *count = count.saturating_sub(1);
-            if *count == 0 {
-                going.remove(&self.0);
-            }
-        }
-    }
-}
-
 /// Answers a connection whose first ask is the run `asked`, for the
 /// process `client`: why it isn't asked, in one line ([`asking`]); or
 /// where it runs and then what it says as it goes, each as the node's
@@ -129,7 +75,7 @@ pub(super) async fn run<S: Store>(
     mut writing: OwnedWriteHalf,
 ) {
     match asking(shared, client, asked) {
-        Ok((node, run, _going)) => hand_on_run(&node, run, lines, writing).await,
+        Ok((node, run)) => hand_on_run(&node, run, lines, writing).await,
         Err(why) => {
             // An asker that hung up already hears nothing either way.
             let _ = write(&mut writing, &Reply::Err(why)).await;
@@ -146,8 +92,11 @@ pub(super) async fn run<S: Store>(
 /// of a machine, names no folder, and is asked as an agent in the
 /// agent fence, which is as loose as a hold that may ask one was
 /// started, and the room asked runs it strictly fenced whatever this
-/// says. With them, its count toward the runs that hold has going
-/// beside, held until it ends.
+/// says. The hold is held to no count of its runs here: the room
+/// asked counts what it runs for this one, and for all the rooms
+/// beside it ([`super::super::run_beside`]), and refuses past that
+/// in its own words, so a count here would only refuse a run on a
+/// room with none of this hold's going.
 ///
 /// # Errors
 ///
@@ -161,12 +110,12 @@ pub(super) async fn run<S: Store>(
 /// where that session says no quest, or one that is no quest's id;
 /// where the room named is none beside this one that a run may name
 /// ([`sprout::lacking`]), this machine and the one that made it among
-/// them; or where the hold has [`RUNS_AT_ONCE`] going already.
+/// them.
 fn asking<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
     asked: Running,
-) -> Result<(Shared<S>, Run, Going), String> {
+) -> Result<(Shared<S>, Run), String> {
     let Running { on: room, command } = asked;
     if command.is_empty() {
         return Err("nothing to run: name a command".to_owned());
@@ -228,7 +177,6 @@ fn asking<S: Store>(
             shared.machine
         ));
     }
-    let going = Going::one_more(&shared.held, &hold)?;
     // Who asked, where and for which quest: the record of runs keeps
     // the command, as it keeps any run's.
     said!(
@@ -265,7 +213,7 @@ fn asking<S: Store>(
         unfenced: None,
         sprouted_from: None,
     }));
-    Ok((node, run, going))
+    Ok((node, run))
 }
 
 #[cfg(test)]

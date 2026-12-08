@@ -15750,10 +15750,12 @@ is no room; where the node lists no session or more than one in that
 hold; where that session's presence names no quest, or what is no
 quest's id; where `on` names this machine, the machine kept as having
 made it, or any other that is no room beside this one as a sprout may
-name one, above, by any of its three words; or where that
-hold has four runs going on rooms
-beside this one, the most a hold has at once, which the refusal names.
-A run counts toward the four until it ends or its asker lets go, and
+name one, above, by any of its three words. A hold is held to no
+count of its runs: the room asked counts what it runs for the asking
+room, four, and for all the rooms beside it, eight ([A
+Link](#a-link)), and refuses past that in its own words, so a seat
+with runs going on some rooms is never refused one on a room with
+none of its going; and
 nothing bounds how often a hold asks one. A machine that only its own
 node's word of which machine made it tells of is named for a run as
 for a lane: the room named lets a run on that same word, held against
