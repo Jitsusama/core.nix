@@ -199,6 +199,32 @@ async fn a_sprout_names_the_cell_its_work_comes_from_and_counts_toward_its_asker
     );
 }
 
+// A cell that names itself as where its work comes from names no
+// other, in whatever case it says its letters: its lane is told what
+// one naming none is told, tied to its asker by the address the kernel
+// gives and answering that one cell.
+#[tokio::test]
+async fn a_sprout_naming_its_own_cell_is_told_as_one_naming_none() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.starting_as("tern", "7e7e7e7e");
+    for from in ["4UHC5Q", "4uhc5q"] {
+        let asked = json!({"words": ["hello"], "on": "tern", "zone": "areas/rows", "from": from});
+        sprouts(&room, asked).await.expect("it sprouts on tern");
+        let starts = tern.lock().expect("what tern was asked").clone();
+        let told = starts.last().expect("a start").command.join(" ");
+        assert!(
+            told.contains("tie <its id> 4UHC5Q --how sprouted-from"),
+            "{from}: tied to its asker as the kernel names it: {told}"
+        );
+        assert!(
+            !told.contains("as the cell the work comes from")
+                && !told.contains("which asked for this lane"),
+            "{from}: and told of no second cell: {told}"
+        );
+    }
+}
+
 // A name for a start was taken only for a room beside: below its own
 // hold it was refused, "here it begins at once", though an ask that
 // heard no answer and asked again began a second lane here as surely
