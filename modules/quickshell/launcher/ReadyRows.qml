@@ -638,6 +638,10 @@ Scope {
     readonly property int searchlessFor: 60000
     // Said once an answer to `words` is held, for the place to show it.
     signal searched(string words)
+    // Said as an ask for words typed inside a row is let go unanswered (typedTaken): its answer
+    // is dropped once it comes and `searched` never says it, so whoever marked a key as waiting
+    // on it has nothing else to end the mark by.
+    signal typedLetGo
     // The keys found before their rows were served, each said once.
     readonly property var unserved: ({})
 
@@ -808,7 +812,10 @@ Scope {
             // few for gr, the cursor sent to the first, until gr's own came back (a council,
             // 2026-12-08). Words the daemon refused aren't answered: the ask typed over is
             // kept, since its answer coming is what has them asked again.
+            const owed = typedAsking !== "";
             typedAsking = "";
+            if (owed)
+                typedLetGo();
         }
         if (typing.within !== within)
             return [];
