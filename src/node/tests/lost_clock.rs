@@ -188,3 +188,167 @@ async fn a_carry_with_a_look_between_its_goings_is_no_loss_where_it_left() {
     let told = told_lost(&store);
     assert_eq!(told.len(), 0, "it went on from tern: {told:?}");
 }
+
+/// What `store` says went, as skiff's node reads it.
+fn gone_in(store: &Memory) -> Vec<Session> {
+    (store.gone().iter())
+        .filter_map(|one| mesh::session(one, "skiff"))
+        .collect()
+}
+
+/// What `store` says went from heron and from tern.
+fn from_heron_and_tern(store: &Memory) -> (Session, Session) {
+    let gone = gone_in(store);
+    let of = |machine: &str| {
+        let going = gone.iter().find(|one| one.machine == machine);
+        going.expect("its going").clone()
+    };
+    (of("heron"), of("tern"))
+}
+
+/// Has `skiff` take `list` as what went, in place of what its store
+/// says, at a look `minutes` from now: each of it with when the node
+/// first knew it gone.
+fn looks_at(
+    skiff: &Shared<Memory>,
+    list: &[Session],
+    minutes: i64,
+) -> Vec<(Session, jiff::Timestamp)> {
+    skiff.read_sessions();
+    let sessions = skiff.lock().state.sessions();
+    let at = jiff::Timestamp::now() + jiff::SignedDuration::from_mins(minutes);
+    skiff.lost.gone_since(list.to_vec(), &sessions, "skiff", at)
+}
+
+/// Skiff's node over `dir` and the store it reads, its book saying
+/// OAR001 started the lane on tern as `t1` and as `t3`: the lane
+/// stood on heron, whose clock runs an hour ahead, was carried to
+/// tern, which a look knew, and went from tern, which the next knew.
+fn carried_from_heron_ahead(dir: &Path) -> (Shared<Memory>, Memory, jiff::Timestamp) {
+    booked(dir, "tern", "t1", &json!({}));
+    booked(dir, "tern", "t3", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    let from = jiff::Timestamp::now();
+    stands(&store, ("heron", "h0"), from, 60);
+    let skiff = started(dir, &store);
+    store.remove_presence("0c01", "heron").expect("let go");
+    stands(&store, ("tern", "t1"), from, 1);
+    looks_in(&skiff, 1);
+    store.remove_presence("0c01", "tern").expect("let go");
+    looks_in(&skiff, 2);
+    (skiff, store, from)
+}
+
+/// Two days, in minutes.
+const TWO_DAYS: i64 = 2 * 24 * 60;
+
+// Our council 000148, 8 December 2026: when this node first knew a
+// session gone was made anew from each look's list. One look whose
+// list read short, as where the store can't list what went, and
+// every going of the week was first known gone at the next: settled
+// ten minutes on, within the day again, and told again, since what
+// was told is kept a day. It is kept through a look that lacks it.
+#[tokio::test]
+async fn a_loss_told_is_told_once_though_a_look_two_days_on_read_no_goings() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, _) = carried(dir.path(), ("tern", "t1"));
+    store.remove_presence("0c01", "tern").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 12);
+    assert_eq!(told_lost(&store).len(), 1, "its loss on tern is told");
+    looks_in(&skiff, TWO_DAYS);
+    assert!(looks_at(&skiff, &[], TWO_DAYS + 1).is_empty(), "none read");
+    looks_in(&skiff, TWO_DAYS + 2);
+    looks_in(&skiff, TWO_DAYS + 13);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "and never again: {told:?}");
+}
+
+// The same council: a going was known from when its machine and
+// session first went, whatever time its machine said since. A lane
+// lost, brought back two days on and lost again between two looks
+// was judged by its first going, past the day a loss is told
+// within, and its starter never heard of the second. One its
+// machine says another time of is known gone anew.
+#[tokio::test]
+async fn a_lane_back_and_lost_again_between_two_looks_is_told_of_both() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, from) = carried(dir.path(), ("tern", "t1"));
+    store.remove_presence("0c01", "tern").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 12);
+    assert_eq!(told_lost(&store).len(), 1, "its loss on tern is told");
+    looks_in(&skiff, TWO_DAYS);
+    stands(&store, ("tern", "t1"), from, TWO_DAYS + 1);
+    store.remove_presence("0c01", "tern").expect("let go");
+    looks_in(&skiff, TWO_DAYS + 2);
+    looks_in(&skiff, TWO_DAYS + 13);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 2, "its second loss is told too: {told:?}");
+}
+
+// The same council: a going was forgotten eight days after this node
+// first knew it, by this machine's clock, listed still or not. One
+// look under a clock nine days ahead forgot every going, each was
+// known anew at the next, and the order they were known in was
+// gone: a lane carried from a machine whose clock runs ahead and
+// lost where it landed read as carried on, and was never told.
+#[tokio::test]
+async fn the_order_of_goings_holds_through_a_look_under_a_clock_days_ahead() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, _) = carried_from_heron_ahead(dir.path());
+    looks_in(&skiff, 9 * 24 * 60);
+    looks_in(&skiff, 3);
+    looks_in(&skiff, 14);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its loss on tern is told once: {told:?}");
+    assert!(told[0].contains("on tern, held t1,"), "of tern: {told:?}");
+}
+
+// The same council: so a going is forgotten by the looks since a
+// list last held it, 11,520 of them, eight days at a look a minute,
+// and nothing held either half of that.
+#[tokio::test]
+async fn a_going_is_forgotten_11520_looks_after_a_list_last_held_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, _) = carried_from_heron_ahead(dir.path());
+    let (heron, tern) = from_heron_and_tern(&store);
+    assert!(skiff.lost.before(&tern, &heron), "heron's was known first");
+    let short = [tern.clone()];
+    for _ in 0..11_519 {
+        let _ = looks_at(&skiff, &short, 3);
+    }
+    assert!(skiff.lost.before(&tern, &heron), "kept one look short");
+    let _ = looks_at(&skiff, &short, 3);
+    assert!(
+        !skiff.lost.before(&tern, &heron),
+        "and forgotten at the last"
+    );
+}
+
+// And when a session was first known gone is kept as long, through
+// every look that lacks it, and forgotten with it.
+#[tokio::test]
+async fn when_a_session_was_first_known_gone_is_kept_as_long_as_its_going() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, _) = carried(dir.path(), ("tern", "t1"));
+    store.remove_presence("0c01", "tern").expect("let go");
+    let gone = gone_in(&store);
+    let since = looks_at(&skiff, &gone, 1)[0].1;
+    for _ in 0..11_519 {
+        let _ = looks_at(&skiff, &[], 2);
+    }
+    assert_eq!(
+        looks_at(&skiff, &gone, 3)[0].1,
+        since,
+        "kept one look short"
+    );
+    for _ in 0..11_520 {
+        let _ = looks_at(&skiff, &[], 4);
+    }
+    assert!(
+        looks_at(&skiff, &gone, 5)[0].1 > since,
+        "and known anew past it"
+    );
+}
