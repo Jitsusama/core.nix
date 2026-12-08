@@ -137,7 +137,11 @@ pub(super) struct Page {
 /// One quest's record, as the worker socket says it, and the
 /// document asked for of it, if one was: sent whole, or kept and
 /// why. Where another machine answered it, `from` is that machine,
-/// by the name the link that answered knows it by.
+/// by the name the link that answered knows it by. Where that is a
+/// view read of a machine's copy ([`view_or_copy`]), `asked` is the
+/// machine this node hangs from, which gave no answer, and `asOf`
+/// when the copy's record says the newest of its documents changed
+/// there ([`as_of`]); neither is said of anything else.
 #[derive(Debug, Serialize)]
 pub(super) struct One {
     record: Value,
@@ -145,6 +149,10 @@ pub(super) struct One {
     document: Option<Document>,
     #[serde(skip_serializing_if = "Option::is_none")]
     from: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    asked: Option<String>,
+    #[serde(rename = "asOf", skip_serializing_if = "Option::is_none")]
+    as_of: Option<String>,
 }
 
 impl One {
@@ -155,6 +163,8 @@ impl One {
             record: Value::Null,
             document,
             from,
+            asked: None,
+            as_of: None,
         }
     }
 }
@@ -210,6 +220,19 @@ const NOR_BESIDE: &str = "; and none of the machines beside it that its record s
 /// The most letters of why a machine beside answered nothing that a
 /// refusal says, since that machine wrote them.
 const WHY_SAID: usize = 200;
+
+/// What a view's refusal says after why the machine a node hangs
+/// from said nothing, ahead of the one machine a line here says
+/// keeps copies of the quests shared with it and why it answered no
+/// view ([`view_or_copy`]).
+const NOR_COPY: &str = "; nor did the machine a line here says keeps copies of the quests \
+                        shared with it answer one: ";
+
+/// What a view's refusal ends with where more than one machine a
+/// link here reaches is said to keep copies: nothing says which
+/// was meant, so none was asked.
+const COPIES_OF_MANY: &str = "; and more than one machine a link here reaches is said to keep \
+                              copies of the quests shared with it, so none of them was asked";
 
 /// The most machines beside this one asked for a quest no record
 /// names a machine for ([`unnamed`]), the first by name,
@@ -320,6 +343,8 @@ async fn asked<S: Store>(shared: &Shared<S>, asker: Asker, asking: Asking) -> Re
                 record: got.record,
                 document: got.document,
                 from: None,
+                asked: None,
+                as_of: None,
             }))
         }
         (None, Some(_), _) => Err("a document is asked for by its quest and its name".to_owned()),
@@ -353,6 +378,8 @@ async fn viewed<S: Store>(shared: &Shared<S>, by: &str, quest: &str) -> Reply {
         record: got.record,
         document: got.document,
         from: None,
+        asked: None,
+        as_of: None,
     }))
 }
 
@@ -464,7 +491,8 @@ async fn elsewhere<S: Store>(
     let unheld = |why: &str| {
         // Whether any machine beside was asked too, by what [`far`]
         // and [`unnamed`]'s count say only then.
-        let refused = if why.contains(NOR_BESIDE) || why.contains(NOR_PROVEN) {
+        let beside = [NOR_BESIDE, NOR_PROVEN, NOR_COPY];
+        let refused = if beside.iter().any(|nor| why.contains(nor)) {
             format!("asked {lender} and the machines beside it for a quest and none answered it")
         } else {
             format!("asked {lender} for a quest and was refused")
@@ -484,14 +512,35 @@ async fn elsewhere<S: Store>(
         )
     };
     let asked = (quest, document, by.as_str());
-    // A view is asked of the lender alone: a machine beside holds a
-    // copy that may be old and knows only its own sessions.
+    // A view is asked of the lender, and of no machine beside it but
+    // the one a line here says keeps copies of the quests shared
+    // with it, where the lender is asked nothing or says nothing:
+    // any other holds a copy nothing says is kept, and each knows
+    // only its own sessions.
+    let keepers = if viewed {
+        shared.asks.keepers(lender)
+    } else {
+        Vec::new()
+    };
     let (beside, unlooked) = if viewed {
         (Vec::new(), true)
     } else {
         beside(shared, lender, quest, &by).await
     };
-    let read = if beside.is_empty() {
+    let read = if let [keeper] = keepers.as_slice() {
+        view_or_copy(&shared.asks, (lender, keeper), asked, BESIDE_AFTER).await
+    } else if !keepers.is_empty() {
+        // Nothing says which of them was meant, so none is asked;
+        // and the refusal says so only where the lender gave no
+        // answer, which is where one of them would have been asked.
+        let said = shared
+            .asks
+            .hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
+        match views(lender, quest, said.await) {
+            Ok(word) => word,
+            Err(why) => Err(format!("{why}{COPIES_OF_MANY}")),
+        }
+    } else if beside.is_empty() {
         // A record that can't be looked at names none, and nothing
         // then says none was meant.
         let room = async { !unlooked && is_a_room(shared).await };
@@ -510,7 +559,9 @@ async fn elsewhere<S: Store>(
     if viewed && !matches!(read.1.document, Some(Document::Open(_))) {
         return Err(unheld(&format!("{} answered no view of the quest", read.0)));
     }
-    Ok(read_from(shared, &by, (quest, document), read))
+    // Read of a copy where any machine but the lender answered a view.
+    let copied = Some(lender).filter(|lender| viewed && read.0 != *lender);
+    Ok(read_from(shared, &by, (quest, document, copied), read))
 }
 
 /// What the machines beside this one answer for the quest `quest`,
@@ -546,7 +597,7 @@ async fn beside_alone<S: Store>(
     let began = tokio::time::Instant::now();
     let asked = (quest, document, by.as_str());
     match unnamed(&shared.asks, (None, &named), asked, began).await {
-        Ok(read) => Some(Ok(read_from(shared, &by, (quest, document), read))),
+        Ok(read) => Some(Ok(read_from(shared, &by, (quest, document, None), read))),
         Err(none) => {
             none.told(&shared.hyphae, &by);
             if none.asked == 0 {
@@ -568,17 +619,25 @@ async fn beside_alone<S: Store>(
 /// elsewhere, but where a view was asked for: a view is asked of
 /// every quest in turn by a reader that lists what stands open, and
 /// remembered, each would turn out a quest a session read by name.
+/// `asked` is the machine this node hangs from where that said
+/// nothing and the view is of `from`'s copy, which the answer and
+/// the log then say.
 fn read_from<S: Store>(
     shared: &Shared<S>,
     by: &str,
-    (quest, document): (&str, Option<&str>),
+    (quest, document, asked): (&str, Option<&str>, Option<&str>),
     (from, answer): (String, Hypha),
 ) -> Said {
     let viewed = document.and_then(View::named) == Some(View::Open);
-    let read = match document {
-        Some(_) if viewed => format!("read {quest}'s open view from {from}"),
-        Some(_) => format!("read a document of {quest} from {from}"),
-        None => format!("read {from}'s record of {quest}"),
+    let read = match (document, asked) {
+        (Some(_), Some(asked)) if viewed => {
+            format!(
+                "read {quest}'s open view from {from}'s copy of it, {asked} having given no answer"
+            )
+        }
+        (Some(_), _) if viewed => format!("read {quest}'s open view from {from}"),
+        (Some(_), _) => format!("read a document of {quest} from {from}"),
+        (None, _) => format!("read {from}'s record of {quest}"),
     };
     shared.hyphae.told_of(by, &read);
     if !viewed {
@@ -587,10 +646,30 @@ fn read_from<S: Store>(
         shared.hyphae.elsewhere.read(quest, &from, &answer.record);
     }
     Said::Hypha(One {
+        from: Some(from),
+        as_of: asked.map(|_| as_of(&answer.record)),
+        asked: asked.map(str::to_owned),
         record: answer.record,
         document: answer.document,
-        from: Some(from),
     })
+}
+
+/// What a view read of a copy says where the copy's record says no
+/// time it last changed.
+const AS_OF_UNKNOWN: &str = "unknown";
+
+/// When the newest of a quest's documents changed on the machine
+/// whose `record` of it this is, by that record's own word (`heard`,
+/// in milliseconds), as a time; or that it is unknown, where it
+/// says none or nought. The copy is no older than that, and nothing
+/// says how much newer the quest is where it is whole. It is that
+/// machine's word, said as a time and never as its text.
+fn as_of(record: &Value) -> String {
+    let heard = record.get("heard").and_then(Value::as_i64);
+    heard
+        .filter(|heard| *heard > 0)
+        .and_then(|heard| jiff::Timestamp::from_millisecond(heard).ok())
+        .map_or_else(|| AS_OF_UNKNOWN.to_owned(), |at| at.to_string())
 }
 
 /// The machines beside this one that are asked for `quest` too:
@@ -731,6 +810,121 @@ pub(super) async fn far(
         unanswered.unwrap_or_default(),
         beside.join(", ")
     ))
+}
+
+/// What is answered through `asks` for a quest's open view, named
+/// with its asker in `asked` as [`far`] has them, with the machine
+/// that answered; or why none did.
+///
+/// `lender`, the machine a node hangs from, holds the quest whole,
+/// so it is asked first and whatever it says stands, a refusal and
+/// a word to ask again among them ([`views`]). `keeper`, the one
+/// machine a line here says keeps copies of the quests shared with
+/// it, is asked only where `lender` is known to have said nothing
+/// (it was asked nothing, its link went under the ask, or its wait
+/// ran out) or once it has said nothing for `after`; from then the
+/// first of the two to answer is taken, `lender` first where both
+/// have. `keeper` is asked through the link that says the word as
+/// the ask is put and no other ([`Asks::hypha_of_copy`]), and its
+/// answer is taken only where it is a view beside the quest's own
+/// record that says more than that the quest is kept home
+/// ([`copy_of`]); anything else it says ends nothing, and `lender`
+/// is waited on still. Neither is waited on past the one
+/// wait a quest's ask has from when this began; and where neither
+/// answers, the refusal says why `lender` said nothing and why
+/// `keeper` answered none.
+async fn view_or_copy(
+    asks: &Asks,
+    (lender, keeper): (&str, &str),
+    asked: (&str, Option<&str>, &str),
+    after: Duration,
+) -> Result<(String, Hypha), String> {
+    let quest = asked.0;
+    let began = tokio::time::Instant::now();
+    let lender_ask = asks.hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
+    tokio::pin!(lender_ask);
+    // Why the lender said nothing, once it is known that it won't.
+    let mut unanswered = tokio::select! {
+        biased;
+        said = &mut lender_ask => match views(lender, quest, said) {
+            Ok(word) => return word,
+            Err(why) => Some(why),
+        },
+        () = tokio::time::sleep(after) => None,
+    };
+    let left = QUEST_ANSWERED_WITHIN.saturating_sub(began.elapsed());
+    // Of the link that says the word as this is put, and of no link
+    // that took the keeper's name since it was chosen.
+    let keeper_ask = asks.hypha_of_copy((keeper, lender), asked, left);
+    tokio::pin!(keeper_ask);
+    // Why the keeper answered no view, once it has said so.
+    let mut uncopied = None;
+    while unanswered.is_none() || uncopied.is_none() {
+        tokio::select! {
+            biased;
+            said = &mut lender_ask, if unanswered.is_none() => match views(lender, quest, said) {
+                Ok(word) => return word,
+                Err(why) => unanswered = Some(why),
+            },
+            said = &mut keeper_ask, if uncopied.is_none() => {
+                let said = said.map_err(|unsent| unsent.why);
+                let read = said.and_then(|said| answered(keeper, quest, said));
+                match read.map(|read| (copy_of(&read.1), read)) {
+                    Ok((Some(true), read)) => return Ok(read),
+                    // It says only that the quest is kept home, as
+                    // any end not given it is told: no copy of it.
+                    Ok((Some(false), _)) => {
+                        uncopied = Some(format!(
+                            "{keeper} says only that the quest keeps its documents home"
+                        ));
+                    }
+                    Ok((None, _)) => {
+                        uncopied = Some(format!("{keeper} answered no view of the quest"));
+                    }
+                    Err(why) => uncopied = Some(why),
+                }
+            }
+        }
+    }
+    let why: String = (uncopied.unwrap_or_default().chars())
+        .take(WHY_SAID)
+        .collect();
+    Err(format!(
+        "{}{NOR_COPY}{keeper} ({why})",
+        unanswered.unwrap_or_default()
+    ))
+}
+
+/// Whether `answer` is a view of a quest's copy: none where it is
+/// no open view, and no copy where the view says only that the
+/// quest keeps its documents home, which is what an end that was
+/// not given the quest is answered and says nothing of it.
+fn copy_of(answer: &Hypha) -> Option<bool> {
+    match &answer.document {
+        Some(Document::Open(open)) => Some(!open.home),
+        _ => None,
+    }
+}
+
+/// What came of asking `lender`, the machine a node hangs from, for
+/// a quest's open view: its word, an answer or a refusal, which
+/// stands whatever it is; or why it said nothing: its ask wasn't
+/// answered (no link reaches it, its link went, the wait ran out),
+/// or this machine's own link refused for it with that machine
+/// asked nothing ([`asked_nothing`]). Narrower than [`lenders`]: a
+/// word to ask again, and a machine that answers no quest, are that
+/// machine's own words of a quest it holds whole, and no copy is
+/// read over them.
+fn views(
+    lender: &str,
+    quest: &str,
+    said: Result<crate::wire::Reply, Unsent>,
+) -> Result<Result<(String, Hypha), String>, String> {
+    match said {
+        Err(unsent) => Err(unsent.why),
+        Ok(Err(why)) if asked_nothing(&why) => Err(why),
+        Ok(said) => Ok(answered(lender, quest, said)),
+    }
 }
 
 /// How the machines beside this one answered a quest none of them
@@ -1032,5 +1226,7 @@ async fn one<S: Store>(shared: &Shared<S>, held: &str, quest: &str) -> Reply {
         record,
         document: None,
         from: None,
+        asked: None,
+        as_of: None,
     }))
 }

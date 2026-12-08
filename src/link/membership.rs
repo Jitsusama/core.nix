@@ -779,6 +779,88 @@ mod tests {
         );
     }
 
+    // Our council 000027 (F1, F7, F8, F12, F20), 8 December 2026:
+    // nothing held the guard of the word that a machine keeps
+    // copies, nor what its wrapper keeps of the membership beneath
+    // it: `true` outright passed every test. A room's node reads the
+    // word now, for which machine a quest's open view falls to.
+    #[test]
+    fn only_a_key_a_hand_pinned_that_proves_its_far_end_keeps_copies() {
+        let proven = || Proven {
+            by: realm("work", "skiff"),
+            far: "tern".to_owned(),
+        };
+        let keeping = KeepsCopies(proven());
+        assert!(
+            keeping.keeps_copies(),
+            "a hand's key, started with the word"
+        );
+        assert!(!proven().keeps_copies(), "and none that wasn't");
+        assert!(
+            !KeepsCopies(realm("work", "skiff")).keeps_copies(),
+            "none whose far end no key proves"
+        );
+        assert!(
+            !KeepsCopies(FromAWay(proven())).keeps_copies(),
+            "none a way pinned"
+        );
+        let beneath = Proven {
+            by: FromAWay(realm("work", "skiff")),
+            far: "tern".to_owned(),
+        };
+        assert!(
+            !KeepsCopies(beneath).keeps_copies(),
+            "whichever way round the way's pin is wrapped"
+        );
+        assert!(
+            !FromAWay(KeepsCopies(proven())).keeps_copies(),
+            "nor one a way's pin is laid over"
+        );
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let holds = || HeldOff(dir.path().to_owned());
+        assert!(
+            Holding::new(KeepsCopies(proven()), holds()).keeps_copies(),
+            "it shows through what holds a machine off, as a link's end reads it"
+        );
+        assert!(
+            !Holding::new(proven(), holds()).keeps_copies(),
+            "which says it of none that didn't"
+        );
+        // It is the membership beneath it in all else.
+        assert_eq!(keeping.hello(), proven().hello(), "the same hello");
+        assert!(keeping.proves(), "a key proved its far end all the same");
+        assert!(
+            !KeepsCopies(realm("work", "skiff")).proves(),
+            "and it proves nothing its membership doesn't"
+        );
+        assert_eq!(keeping.pinned(), Pinned::ByAHand, "a hand's pin");
+        assert_eq!(
+            KeepsCopies(FromAWay(proven())).pinned(),
+            Pinned::FromAWay,
+            "and a way's where a way pinned it"
+        );
+        for far in ["tern", "kestrel"] {
+            let hello = realm("work", far).hello();
+            assert_eq!(
+                keeping.admit(&hello),
+                proven().admit(&hello),
+                "{far}: it admits whom its membership does"
+            );
+        }
+        assert_eq!(keeping.withdrawn(), proven().withdrawn());
+        let held = Holding::new(realm("work", "skiff"), holds());
+        holds()
+            .hold("tern", 10, Timestamp::now())
+            .expect("tern is held off");
+        assert_eq!(
+            held.admit(&realm("work", "tern").hello()).is_err(),
+            Holding::new(KeepsCopies(realm("work", "skiff")), holds())
+                .admit(&realm("work", "tern").hello())
+                .is_err(),
+            "a machine held off is refused under it as without it"
+        );
+    }
+
     #[test]
     fn a_proven_end_is_admitted_only_as_the_machine_its_key_is() {
         let proven = Proven {

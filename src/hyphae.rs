@@ -572,7 +572,22 @@ fn opened(answer: &Value) -> Result<String, String> {
             _ => format!("the node answered {quest}{read} and nothing of its open view"),
         });
     }
-    let mut drawn = from.map_or_else(String::new, |from| format!("read from {from}\n"));
+    let mut drawn = match (from, answer["asked"].as_str()) {
+        // A copy, read of the one machine that keeps them where the
+        // machine the room hangs from said nothing: said first, so
+        // nobody reads it as the quest whole and as it stands now.
+        (Some(from), Some(asked)) => {
+            let as_of = answer["asOf"].as_str().unwrap_or("unknown");
+            format!(
+                "read from {from}'s copy of it (newest change there: {}), since {} gave no \
+                 answer; who works on it is said only as {from} knows\n",
+                controls_escaped(as_of),
+                controls_escaped(asked)
+            )
+        }
+        (Some(from), None) => format!("read from {from}\n"),
+        (None, _) => String::new(),
+    };
     let _ = writeln!(drawn, "{quest}  {}", word(&record["title"]));
     let said = |field: &&str| {
         Some(format!(
@@ -904,6 +919,34 @@ mod tests {
         assert_eq!(
             shown(&json!({"record": record}), Some("open")).expect_err("no view"),
             "the node answered QEST-A and nothing of its open view"
+        );
+    }
+
+    // The person, 8 December 2026: "we should not be relying on my
+    // laptop". A view read of a copy, the machine its room hangs
+    // from having said nothing, was drawn as any read from another
+    // machine, so nobody saw it was a copy nor how old it might be
+    // (HBZALA's ruling e3d9f27b, its seventh term).
+    #[test]
+    fn a_view_read_of_a_copy_says_whose_it_is_who_gave_no_answer_and_as_of_when() {
+        let record = json!({"id": "QEST-A", "title": "Dives"});
+        let copy = |as_of: Value| {
+            json!({
+                "record": record, "document": {"Open": {}}, "from": "tern",
+                "asked": "osprey\u{1b}", "asOf": as_of,
+            })
+        };
+        assert_eq!(
+            shown(&copy(json!("2026-11-30T00:53:20Z")), Some("open")).expect("a view drawn"),
+            "read from tern's copy of it (newest change there: 2026-11-30T00:53:20Z), since \
+             osprey\\u{1b} gave no answer; who works on it is said only as tern knows\n\
+             QEST-A  Dives\n"
+        );
+        assert_eq!(
+            shown(&copy(Value::Null), Some("open")).expect("a view drawn"),
+            "read from tern's copy of it (newest change there: unknown), since osprey\\u{1b} \
+             gave no answer; who works on it is said only as tern knows\nQEST-A  Dives\n",
+            "a copy that says no time is drawn as of none"
         );
     }
 
