@@ -436,10 +436,14 @@ and says so, since an ask to merge is its writer's word that the change is
 finished; a head refused for anything else stays the draft it was. A draft
 whose own title or body says it isn't to merge is left one and held, so a
 change marked that way isn't landed by an ask that didn't mean it, and so is
-one GitHub shows at another head than the commit asked of. An asker that
-sets `MERGE_NET_LEAVES_DRAFTS`, as lock-follows does, has every draft left
-one: it asks on a timer and is no writer, so turning its pull request to a
-draft still stops its merge (`tools/merge-net/src/ready/draft.rs`).
+one GitHub shows at another head than the commit asked of. One that was
+ready for review and turned back into a draft is left one too, whoever
+asks: that is how a person stops a change, and an ask to merge doesn't undo
+it. The draft is judged again as the yes is said, since its owner may have
+pushed, marked it or turned it back while the head was weighed. An asker
+that sets `MERGE_NET_LEAVES_DRAFTS`, as lock-follows does, has every draft
+left one: it asks on a timer and is no writer
+(`tools/merge-net/src/ready/draft.rs`).
 The head is held too while which pull request it is can't be learnt, or
 while the findings of a change that counts for it, or what was decided of
 them, can't be read, since each may hide one nobody decided, and the
