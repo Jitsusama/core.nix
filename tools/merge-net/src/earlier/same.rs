@@ -8,7 +8,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 use super::{pins, seen};
-use crate::{candidates, candidates_at, git_at, patch_of, ready, short};
+use crate::gits::patch_of;
+use crate::{candidates, candidates_at, git_at, ready, short};
 
 /// How a change from a base to a head, in a repo, is told from others.
 pub type PatchId = fn(&Path, &str, &str) -> Option<String>;
@@ -568,10 +569,14 @@ fn same_or_past_tests(
 /// `terraform_tests` module, so both stay code that a round must read.
 /// Every `mod tests;` in core is built for tests alone. A `tests` folder
 /// that Cargo builds for tests alone counts too, by [`cargo_test`].
+/// Each is named from the repository's top: git reads a pathspec from
+/// the folder it runs in, so asked below the top these left out only
+/// the tests under that folder, and a head past its round by a test
+/// elsewhere was sent for a round the same ask at the top spared it.
 const NOT_TESTS: [&str; 3] = [
-    ":(exclude,glob)**/tests.rs",
-    ":(exclude,glob)**/*.test.ts",
-    ":(exclude,glob)**/test_*.py",
+    ":(top,exclude,glob)**/tests.rs",
+    ":(top,exclude,glob)**/*.test.ts",
+    ":(top,exclude,glob)**/test_*.py",
 ];
 
 /// Whether `path` is a test path by [`NOT_TESTS`]' rules.
@@ -659,7 +664,7 @@ fn untested_patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
     let cargo: Vec<String> = said
         .lines()
         .filter(|path| !is_test(path) && cargo_test(repo, (base, head), path))
-        .map(|path| format!(":(exclude,literal){path}"))
+        .map(|path| format!(":(top,exclude,literal){path}"))
         .collect();
     let mut paths: Vec<&str> = NOT_TESTS.to_vec();
     paths.extend(cargo.iter().map(String::as_str));
