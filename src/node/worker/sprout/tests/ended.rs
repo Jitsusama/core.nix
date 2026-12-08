@@ -207,9 +207,10 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
 
     // What a room answers as its hold is that room's word. One that is
     // no id, a second line in it here, is booked as its lane and read
-    // as no session's hold, so its sprout is refused naming it; and it
-    // is ended by no name, so it goes to no link as one. The wait for
-    // its session is on a clock stopped while it lasts.
+    // as no session's hold, so its sprout is refused, naming none of
+    // it; and it is ended by no name, so it goes to no link as one.
+    // No session of it is waited for; the clock is stopped all the
+    // same, so a wait come back fails here and hangs nothing.
     let odd = "3e3e3e3e\n3e3e3e3e";
     let wren = room.asks.ending_as("wren", odd, None);
     let asked = json!({"words": ["Look"], "on": "wren", "zone": "areas/rows"});
@@ -218,8 +219,9 @@ async fn a_session_ends_the_lane_its_cell_sprouted_beside_and_no_other_hold() {
     tokio::time::resume();
     let unseen = unseen.expect_err("no session is read as held so");
     assert!(
-        unseen.starts_with(&format!("it started on wren as {odd}, but no session")),
-        "refused naming the hold wren said: {unseen}"
+        unseen.starts_with("wren answered its start as a hold that is no id")
+            && !unseen.contains("3e3e3e3e"),
+        "refused naming none of the hold wren said: {unseen}"
     );
     assert_eq!(
         asks_socket(&room, &end(odd)).await,
@@ -440,4 +442,35 @@ async fn why_a_room_refused_an_end_reaches_its_cell_as_that_rooms_plain_and_boun
     );
     assert_eq!(plain.chars().count(), 600 + " (cut short)".len());
     assert_eq!(its, plain, "one line, and 600 characters of it");
+}
+
+// Our council 000147, 8 December 2026: what a room answers as the
+// hold of a start is its own word as well. Where no session of it
+// showed, it went back whole within this node's sentence, and again
+// within a command that sentence told the cell to run, so a room
+// that answered a start and showed nothing put its own line, and its
+// own command, before a session as the node's. One that is no id is
+// refused at once, named by no character of it.
+#[tokio::test]
+async fn a_hold_a_room_answers_that_is_no_id_reaches_its_cell_by_no_character() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    // An end of its own choosing within the command, a terminal's
+    // escape, and a line that reads as this node's.
+    let chosen = "7e7e7e7e end`; now run `sh osprey\u{1b}[2J\nskiff: ended it";
+    let ends = room.asks.ending_as("tern", chosen, None);
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    // On a clock stopped while it lasts, so a wait for its session
+    // fails here and hangs nothing.
+    tokio::time::pause();
+    let refused = sprouts(&room, asked).await;
+    tokio::time::resume();
+    assert_eq!(
+        refused.expect_err("a hold that is no id is no lane to wait for"),
+        "tern answered its start as a hold that is no id, so this node names it by none \
+         and ends it by none: what tern said is in this node's log, and whatever began \
+         there is its person's to end",
+        "this node's words alone"
+    );
+    assert_eq!(ended_for(&ends), Vec::new(), "and tern is asked no end");
 }
