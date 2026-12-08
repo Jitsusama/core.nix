@@ -14,6 +14,26 @@
   ...
 }:
 {
+  # A place tells the launcher only the rows that changed: each row's line
+  # kept while it's the very row, what it is read at each telling, and the
+  # lines of rows that went let go, as modules/quickshell/tests/rows-told.qml
+  # holds launcher/RowsTold.js to rows made up there, in Qt's own engine.
+  the-launcher-is-told-only-the-rows-that-changed =
+    let
+      qt = pkgs.qt6.qtdeclarative;
+    in
+    pkgs.runCommandLocal "the-launcher-is-told-only-the-rows-that-changed" { } ''
+      mkdir launcher
+      cp ${../tests/rows-told.qml} rows-told.qml
+      ${copied [ "launcher/RowsTold.js" ]}
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml rows-told.qml
+      touch $out
+    '';
+
   # The launcher's quests find pi's quests in the harness's two lists, open
   # and ended, as the quests daemon makes their rows from a stand-in for
   # the realm's node, and open pi on one or go to its session

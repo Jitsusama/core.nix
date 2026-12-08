@@ -51,6 +51,7 @@ import "Asking.js" as Asking
 import "HeldWindows.js" as HeldWindows
 import "Member.js" as Member
 import "Numbers.js" as Numbers
+import "RowsTold.js" as RowsTold
 
 Scope {
     id: provider
@@ -404,11 +405,7 @@ Scope {
     function saysEach(rows, held, things, shown) {
         let open = held.length > 0;
         return rows.map(row => {
-            const side = typeof row.counts === "function" ? row.sideWidest ?? "" : row.side ?? "";
-            const own = [row.is ?? "", row.key ?? "", row.name ?? "", row.verb ?? "",
-                side, row.count ?? "", row.note ?? "", row.glyph ?? "",
-                row.depth ?? 0]
-                .join("\u241f");
+            const own = RowsTold.own(row);
             if (!open || row.key !== held[0])
                 return own;
             open = false;
