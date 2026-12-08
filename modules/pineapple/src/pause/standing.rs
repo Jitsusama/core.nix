@@ -236,9 +236,10 @@ pub(super) struct Asked {
 /// Each realm is written into what the stop paused before it is asked,
 /// so a tend cut off part way still has each let go that it may have
 /// refused; one whose node then says it refused nothing is taken out
-/// again, whenever it was written, so a stop or a tend cut off leaves a
-/// refusing realm kept only until the next ask. A resume that comes
-/// first asks that node each minute, which Joel is told.
+/// again at an ask whose record can be written, whenever it was
+/// written, so a stop or a tend cut off leaves a refusing realm kept
+/// only until the next such ask. A resume that comes first asks that
+/// node each minute, which Joel is told.
 ///
 /// The realms are asked a minute after the stop and each minute after,
 /// as a resume is tried again, rather than at each look; a stop kept
@@ -248,22 +249,23 @@ pub(super) struct Asked {
 /// is listed as ever and nothing is asked of starts it couldn't keep,
 /// but the realms it names already are asked refused all the same, as
 /// nothing more need be kept for a resume to let them go: each minute
-/// too, by `minded`, which holds when in place of the record, until a
-/// look whose note takes, which asks at once, as it can keep the
-/// realms those asks left open. Where that note can't be written and
-/// the record names no realm, nothing is listed for or asked, and it
-/// is told at each look. Where when is noted and the realms then
-/// found open can't be, they are listed already and the record's
-/// minute paces the next ask: the realms the record names are asked,
-/// and the rest answered as left open. Answers none while the
-/// record's minute waits; only that the record couldn't be written
-/// while `minded`'s does, or where when can't be noted in a record
-/// naming no realm, so a look that lists for another stop doesn't say
-/// it can be again; or else the
-/// realms mycelium says are refused now and each thing that
-/// couldn't be done, a record that couldn't be written among them and
-/// one whose folder the ask left unsynced, with what it leaves open and
-/// when it is tried again: nothing here fails the look.
+/// too, by `minded`, which holds when in place of the record, or up
+/// to two where a clock stepped back catches up a record noted ahead,
+/// whose own minute then waits; until a look whose note takes, which
+/// asks at once, as it can keep the realms those asks left open.
+/// Where that note can't be written and the record names no realm,
+/// nothing is listed for or asked, and it is told at each look. Where
+/// when is noted and the realms then found open can't be, they are
+/// listed already and the record's minute paces the next ask: those
+/// of them the record names are asked, and the rest answered as left
+/// open. Answers none while the record's minute waits; only that the
+/// record couldn't be written while `minded`'s does, or where when
+/// can't be noted in a record naming no realm, so a look that lists
+/// for another stop doesn't say it can be again; or else the realms
+/// mycelium says are refused now and each thing that couldn't be
+/// done, a record that couldn't be written among them and one whose
+/// folder the ask left unsynced, with what it leaves open and when it
+/// is tried again: nothing here fails the look.
 pub(super) fn hold_starts(
     plan: &Plan,
     state: &Path,
