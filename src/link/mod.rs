@@ -45673,6 +45673,11 @@ mod tests {
         MadeByIt,
         /// As `Given`, and skiff shares [`GIVEN`] itself.
         Shared,
+        /// As `Given`, and skiff shares [`GIVEN`] only as a quest
+        /// above another it shares.
+        SharedAbove,
+        /// As `Given`, and skiff's ledger of [`GIVEN`] can't be read.
+        SharedUnread,
     }
 
     /// How tern is proven to skiff: by the key its link came in by,
@@ -45736,6 +45741,8 @@ mod tests {
         }
         let ledger = match word {
             Word::Shared => Some(json!({"files": {}}).to_string()),
+            Word::SharedAbove => Some(json!({"files": {}, "above": true}).to_string()),
+            Word::SharedUnread => Some("no ledger".to_owned()),
             _ => None,
         };
         if let Some(ledger) = ledger {
@@ -46341,6 +46348,72 @@ mod tests {
                 marks,
                 [(!alike, alike)],
                 "{word:?}: marked as given or as made alike, one of the two"
+            );
+        }
+    }
+
+    // The first run a seat asked of a room its maker had given its
+    // quest, 8 December 2026: the end let it as given, and its node
+    // refused it, «QEST-… isn't one this machine shares, so it runs
+    // nothing … asks for it», since the machine that makes rooms
+    // shares a seat's quest with that seat's room alone. The end
+    // reads what its node reads: given a quest this machine doesn't
+    // share itself, a room the same machine made runs on that, for no
+    // quest, and for the quest only where this machine shares it.
+    #[tokio::test]
+    async fn a_sibling_room_given_a_quest_this_machine_doesnt_share_runs_as_made_alike() {
+        let cases = [
+            (
+                Word::Given,
+                "skiff doesn't share QEST-20261124-GIVEN1 itself",
+            ),
+            (
+                Word::SharedAbove,
+                "skiff doesn't share QEST-20261124-GIVEN1 itself",
+            ),
+            (
+                Word::SharedUnread,
+                "skiff's ledger of QEST-20261124-GIVEN1 can't be read (",
+            ),
+        ];
+        for (word, unshared) in cases {
+            let runs = vec![packed(Some(GIVEN))];
+            let (failed, handed) =
+                runs_asked_by_a_room_saying(word, Reached::ByKey, &[Some("kestrel")], runs).await;
+            assert_eq!(failed, [HANDED], "{word:?}: it goes to the node");
+            let marks: Vec<(bool, bool)> = handed
+                .iter()
+                .map(|run| (run.proven, says_made_alike(run)))
+                .collect();
+            assert_eq!(
+                marks,
+                [(false, true)],
+                "{word:?}: as let on which machine made both rooms, for no quest"
+            );
+            // Where that word fails it goes on as given, as before
+            // there was a second, and the log says why.
+            let before = crate::lines::said().len();
+            let runs = vec![packed(Some(GIVEN))];
+            let (failed, handed) =
+                runs_asked_by_a_room_saying(word, Reached::ByKey, &[Some("osprey")], runs).await;
+            assert_eq!(failed, [HANDED], "{word:?}: it goes to the node");
+            let marks: Vec<(bool, bool)> = handed
+                .iter()
+                .map(|run| (run.proven, says_made_alike(run)))
+                .collect();
+            assert_eq!(marks, [(true, false)], "{word:?}: as given");
+            let why = format!("run: tern was given QEST-20261124-GIVEN1 and {unshared}");
+            let said = crate::lines::said();
+            assert!(
+                said[before..].iter().any(|line| {
+                    line.contains(&why)
+                        && line.contains(
+                            "and it isn't let on which machine made it: tern says another \
+                             machine made it than the one skiff keeps as its own",
+                        )
+                }),
+                "{word:?}: the log says why: {:?}",
+                &said[before..]
             );
         }
     }
