@@ -34,7 +34,8 @@ each for what it keeps:
   any other word or spelling there is read the same way, as is a README whose front matter
   can't be read.
 - A title or line holding something shaped like a secret (a private key, a token by how it
-  opens, a signed web token, an address carrying a password, a password or key assigned) is
+  opens, a signed web token, an address carrying a password, a password or key assigned or
+  given by a flag) is
   counted and its words withheld, so a key pasted into a plan isn't copied to another machine.
   A heading so shaped is left blank, a field so shaped left out, and a document so named
   counted as unread. The shapes are a list, so a secret of no known shape still goes out.
@@ -170,6 +171,17 @@ VALUE = re.compile(r"(?:[^A-Za-z0-9\s]{0,7}\s+)*+\S{8}")
 # short and gives no value itself: a type of short words (password: str | None = ...). A
 # colon is no such place, since a sentence under a name holds one in a link or a time.
 NEXT = re.compile(r"[^:=]{1,32}=")
+# A flag gives a value with no sign at all, after the space that ends it (--password ...,
+# secret set DB_PASSWORD --body ...). The flag's own name counts, and the word before it
+# that only spaces set off, as before an equals. What follows is a value of the same length
+# unless it opens as a flag does, which is the next flag and not this one's value.
+FLAG = re.compile(
+    r"(?<![A-Za-z0-9_-])(?:([A-Za-z0-9_-]{1,64})[ \t]+)?--?([A-Za-z][A-Za-z0-9_-]{0,63})(\s)"
+)
+FLAG_VALUE = re.compile(r"\s*(?!-)\S{8}")
+# Neither escapes nor marks hold a space, so a line holds as many as written as its page
+# shows, in the same order, and a place found in one reading is found in the other by them.
+SPACE = re.compile(r"\s")
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -190,9 +202,11 @@ def secret(words: str) -> bool:
     written in both, so a short password that holds a mark is not shortened under eight.
     """
     shown = unmarked(words)
-    if SECRET.search(words) or SECRET.search(shown) or assigned(words, words):
+    if SECRET.search(words) or SECRET.search(shown):
         return True
-    return shown != words and assigned(shown, words)
+    if assigned(words, words) or flagged(words, words):
+        return True
+    return shown != words and (assigned(shown, words) or flagged(shown, words))
 
 
 def assigned(reading: str, words: str) -> bool:
@@ -227,6 +241,19 @@ def valued(words: str, given: int) -> bool:
         return True
     after = NEXT.match(words, given)
     return bool(after and VALUE.match(words, after.end()))
+
+
+def flagged(reading: str, words: str) -> bool:
+    """Say whether a reading of words names a secret where a flag gives words a value."""
+    written: dict[int, int] = {}
+    for flag in FLAG.finditer(reading):
+        if NAMES.search(flag.group(2)) or NAMES.search(flag.group(1) or ""):
+            spaces = (space.start() for space in SPACE.finditer(words))
+            read = (space.start() for space in SPACE.finditer(reading))
+            written = written or dict(zip(read, spaces, strict=True))
+            if FLAG_VALUE.match(words, written[flag.start(3)]):
+                return True
+    return False
 
 
 def unmarked(words: str) -> str:

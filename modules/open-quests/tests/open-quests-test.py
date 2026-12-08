@@ -328,6 +328,13 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "vault write --name db-password --value=" + "hunter7b" * 2,
         "run print-identity-token --audiences=" + "hunter7c" * 2,
         "deploy --password=" + "hunter7d" * 2,
+        # A flag gives a value after a space as well: of eight characters, under its own
+        # name with two dashes or one, under the word before it, and under a name only the
+        # page shows, where the value is still measured as written.
+        "deploy --token " + "hunter7e",
+        "login -password " + "hunter7f" * 2,
+        "gh secret set DB_PASSWORD --body " + "hunter7g" * 2,
+        "deploy --pass\\_word " + "hunter7" + "*",
         # A sentence under a name that gives a value at an equals no further on than a type.
         "the password: set mode=" + "hunter8w" * 2,
         # A name dotted as a file of settings dots one, and one in underscores for emphasis
@@ -465,6 +472,11 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     plain += ["token usage: dashboards-everywhere", "make the pass faster: currently-slowest"]
     # Two words between a name and an equals that only spaces set off.
     plain += ["set the pass rate limit = " + "opensez" * 2]
+    # After a flag under a name: another flag, a value of seven, and nothing. A name with
+    # no flag after it gives no value by a space, nor does one a word away from a flag.
+    plain += ["deploy --password --verbose-logging", "deploy --password opensez"]
+    plain += ["rotate the token --force", "reset password " + "opensez" * 2]
+    plain += ["set the password for --user " + "opensez" * 2]
     # A name in one run with sixty-four characters after it, which is no word of its own
     # before a colon or an equals.
     plain += ["password" + "a" * 64 + ": " + "opensez" * 2]
