@@ -58,7 +58,8 @@ failed=0
 # is run through with that program's last line; a file `breaks` has
 # its compiler break wherever it is run through such a program, and
 # a file `refuses` has it refused there before anything is built, as
-# one that takes no threads is; a file `broken-in` stops it compiling
+# one that takes no threads is, and a file `falls` has it die there
+# by a signal, as cargo says that; a file `broken-in` stops it compiling
 # wherever the target it names is among those built; a
 # file `aborts` has its tests die by a signal, as cargo says that;
 # asked for colour, it says in colour that it compiled; a
@@ -119,6 +120,13 @@ fi
 if [[ -e broken-in ]] && [[ -z ${targets} || ${targets} == *"$(< broken-in)"* ]]; then
   echo 'error[E0425]: cannot find value `gone` in this scope'
   echo 'error: could not compile `mycelium` (test "old") due to 1 previous error'
+  exit 101
+fi
+if [[ -e falls && -n ${RUSTC_WORKSPACE_WRAPPER:-} ]]; then
+  echo 'error: could not compile `stand-in` (lib test)'
+  echo
+  echo 'Caused by:'
+  echo "  process didn't exit successfully: \`${RUSTC_WORKSPACE_WRAPPER} rustc --crate-name stand_in\` (signal: 11, SIGSEGV: invalid memory reference)"
   exit 101
 fi
 if [[ -e breaks && -n ${RUSTC_WORKSPACE_WRAPPER:-} ]]; then
@@ -3336,6 +3344,61 @@ commit 'fix(src): make it hold'
 kept_run "${work}/tree" older lib-edited
 kept 0 "red: holds" built-for "--lib --test added" \
   "an old test under src a test commit edits has the library's tests built too"
+
+# A compiler that dies by a signal on its threads, where cargo says
+# it couldn't compile a crate, is run once more as it comes too.
+git checkout -q -b falls main
+add_test holds '#[test]'
+touch falls
+commit 'test(src): hold it where the compiler dies by a signal'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+RED_FIRST_THREADS=4 kept_run "${work}/tree" main falls
+kept 0 "red: holds" built-for "--lib"$'\n'"--lib" \
+  "a compiler that dies by a signal on its threads is run once more as it comes, and judged"
+if [[ ${said} != *"the compiler broke building main's code on 4 threads"* ||
+  ${said} != *"RED_FIRST_THREADS=1"* ]]; then
+  echo "FAIL and the run says so, and how to ask for one thread from the start: ${said}" >&2
+  failed=1
+fi
+
+# A file under `src` that is no Rust has every target built as one
+# under `tests` has; a folder's README.md no Rust names is read by
+# no build, so it asks for no target; one Rust takes in whole has
+# every target built.
+git checkout -q -b src-rows-edited older
+add_test holds '#[test]'
+echo 'rows' > src/rows.txt
+commit 'test(src): hold it, with rows the library takes in whole'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older src-rows-edited
+kept 0 "red: holds" built-for "every target" \
+  "a file under src that is no Rust, edited by a test commit, has every target built"
+git checkout -q -b note-edited older
+add_test holds '#[test]'
+mkdir -p src/deep
+echo 'What this folder holds.' > src/deep/README.md
+echo 'What these tests ask.' > tests/README.md
+commit 'test(src): hold it, and say so in the folders it touches'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" older note-edited
+kept 0 "red: holds" built-for "--lib" \
+  "a folder's README.md no Rust names, edited by a test commit, asks for no target"
+git checkout -q -b note-read-base older
+echo 'What this crate holds.' > src/README.md
+echo '#![doc = include_str!("README.md")]' > src/said.rs
+commit 'feat: say what the crate holds, in its own words'
+git checkout -q -b note-read-edited note-read-base
+add_test holds '#[test]'
+echo 'What this crate holds, and more.' > src/README.md
+commit 'test(src): hold it, and say so where the crate reads it'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" note-read-base note-read-edited
+kept 0 "red: holds" built-for "every target" \
+  "a README.md Rust takes in whole, edited by a test commit, has every target built"
 
 # A build folder named from a folder under the top is the one cargo
 # itself would read those words as, asked there.
