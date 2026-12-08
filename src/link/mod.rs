@@ -59096,6 +59096,233 @@ mod tests {
         );
     }
 
+    /// Each finding `store` holds that skiff's node wrote of lines a
+    /// link of its filed.
+    fn filings_told(store: &Memory) -> Vec<Value> {
+        (store.message_ids(0).iter())
+            .filter_map(|id| store.message(id))
+            .filter(|body| body["from"] == json!("mycelium@skiff"))
+            .filter(|body| {
+                let text = body["text"].as_str();
+                text.is_some_and(|text| text.contains(" filed "))
+            })
+            .collect()
+    }
+
+    /// Gull says a line under each of `ids`, signed `from`.
+    async fn gull_says(writing: &mut WriteHalf<DuplexStream>, from: &str, ids: &[String]) {
+        for id in ids {
+            let body = json!({"id": id, "from": from, "to": ["@HERN01"], "text": "a line"});
+            says_pathed(writing, id, json!({"body": body})).await;
+        }
+    }
+
+    /// Waits out skiff's keeps until its log has counted lines filed
+    /// `times` since it held `before` lines.
+    async fn until_counted(before: usize, times: usize) {
+        for _ in 0..600 {
+            if said_past(before, "skiff filed ").len() >= times {
+                return;
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+        panic!("skiff's log didn't count lines filed {times} times in ten minutes");
+    }
+
+    /// Gull says a line of now signed GULL02, and skiff's end has
+    /// kept it: so each frame gull said before it is judged, and a
+    /// keep begun before it has run to its end.
+    async fn past_a_fresh_line(skiff: &Memory, writing: &mut WriteHalf<DuplexStream>, n: usize) {
+        let fresh = recent(0, "GULL02", n);
+        gull_says(writing, "GULL02", std::slice::from_ref(&fresh)).await;
+        until(skiff, |store| store.message(&fresh).is_some()).await;
+    }
+
+    /// When the message `id` says it was sent, as a telling of a
+    /// line filed says a time.
+    fn sent_at(id: &str) -> String {
+        let stamp = id.split('-').next().and_then(|stamp| stamp.parse().ok());
+        let at = jiff::Timestamp::from_millisecond(stamp.expect("an id that opens with a stamp"));
+        format!("{:.3}", at.expect("a time"))
+    }
+
+    // HBZALA's f00977ae, 8 December 2026: a line filed was counted
+    // in this machine's log and nowhere else, so the session that
+    // said it learnt nothing. A hold or a question among a day of
+    // lines read back lay in its folder, and its sayer waited on an
+    // answer nobody owed. Each name such lines were signed with is
+    // told at its own address by the link's next keep: how many
+    // were filed, when the oldest and the newest were sent, and the
+    // newest by its id. One said again is held already and counts
+    // for nothing (HBZALA's f24893f3), and the telling goes over the
+    // link as any line to a session of gull's does.
+    #[tokio::test(start_paused = true)]
+    async fn a_sayer_whose_lines_were_filed_is_told_so_by_the_next_keep() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, mut lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let older = [
+            recent(76 * 60_000, "GULL02", 0),
+            recent(75 * 60_000, "GULL02", 1),
+        ];
+        gull_says(&mut writing, "GULL02", &older).await;
+        gull_says(&mut writing, "GULL02", &older[..1]).await;
+        past_a_fresh_line(&skiff, &mut writing, 2).await;
+        until_counted(before, 1).await;
+        until(&skiff, |store| !filings_told(store).is_empty()).await;
+        let told = filings_told(&skiff);
+        assert_eq!(
+            (told.len(), &told[0]["to"], &told[0]["intent"]),
+            (1, &json!(["@GULL02"]), &json!("finding")),
+            "one finding, to the name they were signed with: {told:?}"
+        );
+        let text = told[0]["text"].as_str().unwrap_or_default();
+        assert!(
+            text.contains("skiff filed 2 of the lines gull sent it signed GULL02")
+                && text.contains(&format!("oldest was sent at {}", sent_at(&older[0])))
+                && text.contains(&format!(
+                    "newest at {}, as {}",
+                    sent_at(&older[1]),
+                    older[1]
+                ))
+                && text.contains("say it again"),
+            "it says how many, when they were sent, the newest by its id, and what to do: {text}"
+        );
+        let id = told[0]["id"].as_str().expect("a finding has an id");
+        let heard = heard_until(&mut lines, |frame| message_of(frame, id)).await;
+        assert!(
+            heard.iter().any(|frame| message_of(frame, id)),
+            "the telling isn't sent to gull, where its session reads it"
+        );
+    }
+
+    // A worker says what it likes, and each telling is a finding
+    // written here, so who is told is judged at the keep, by who
+    // holds the name then: one a session on another machine has
+    // come to hold is told nothing, as a line signed with it is
+    // refused, while the name beside it is told.
+    #[tokio::test(start_paused = true)]
+    async fn a_name_a_session_elsewhere_holds_by_the_keep_is_told_of_no_filed_line() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        says(&mut writing, &[reached_by("lane-3", &["GULL03"])]).await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|one| one.session == "lane-3")
+        })
+        .await;
+        gull_says(&mut writing, "GULL02", &[recent(75 * 60_000, "GULL02", 0)]).await;
+        gull_says(&mut writing, "GULL03", &[recent(75 * 60_000, "GULL03", 1)]).await;
+        past_a_fresh_line(&skiff, &mut writing, 2).await;
+        let desk = json!({"session": "desk-1", "addresses": ["GULL02"]});
+        (skiff.put_presence("desk-1", "osprey", &desk)).expect("a memory store puts");
+        until_counted(before, 1).await;
+        until(&skiff, |store| !filings_told(store).is_empty()).await;
+        let to: Vec<Value> = (filings_told(&skiff).iter())
+            .map(|told| told["to"].clone())
+            .collect();
+        assert_eq!(
+            to,
+            [json!(["@GULL03"])],
+            "the name held elsewhere is told, or the one beside it isn't"
+        );
+    }
+
+    // The bound on what a worker can have written here: a name is
+    // told once while the link stands, and the telling says so. What
+    // the link files of it after is counted in the log as before.
+    #[tokio::test(start_paused = true)]
+    async fn a_name_is_told_of_its_filed_lines_once_while_its_link_stands() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        gull_says(&mut writing, "GULL02", &[recent(75 * 60_000, "GULL02", 0)]).await;
+        until_counted(before, 1).await;
+        until(&skiff, |store| !filings_told(store).is_empty()).await;
+        gull_says(&mut writing, "GULL02", &[recent(76 * 60_000, "GULL02", 1)]).await;
+        until_counted(before, 2).await;
+        past_a_fresh_line(&skiff, &mut writing, 2).await;
+        let told = filings_told(&skiff);
+        let text = told[0]["text"].as_str().unwrap_or_default();
+        assert_eq!(
+            (told.len(), skiff.filed().len()),
+            (1, 2),
+            "the second line filed is told too, or isn't filed: {told:?}"
+        );
+        assert!(
+            text.contains("skiff filed 1 of the lines")
+                && text.contains("you are told of none while it stands"),
+            "the one telling doesn't say it is the only one: {text}"
+        );
+    }
+
+    // And across names: a link tells sixty-four names at most, as
+    // many as it is told stubs of one machine's sessions, and the
+    // name after them is told nothing, its line counted in the log
+    // with the rest.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_tells_sixty_four_names_of_their_filed_lines_and_no_more() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let names: Vec<String> = (0..65).map(|n| format!("GUL{n:03}")).collect();
+        let lanes: Vec<Frame> = (names.iter().enumerate())
+            .map(|(n, name)| reached_by(&format!("lane-{}", 100 + n), &[name]))
+            .collect();
+        says(&mut writing, &lanes).await;
+        until(&skiff, |store| {
+            store
+                .presences()
+                .iter()
+                .any(|one| one.session == "lane-164")
+        })
+        .await;
+        for (n, name) in names.iter().enumerate() {
+            gull_says(&mut writing, name, &[recent(75 * 60_000, name, n)]).await;
+        }
+        past_a_fresh_line(&skiff, &mut writing, 65).await;
+        until_counted(before, 1).await;
+        past_a_fresh_line(&skiff, &mut writing, 66).await;
+        let told = filings_told(&skiff);
+        assert_eq!(
+            (
+                told.len(),
+                told.iter().any(|one| one["to"] == json!(["@GUL064"]))
+            ),
+            (64, false),
+            "each name but the sixty-fifth is told, once"
+        );
+        assert_eq!(
+            said_past(before, "skiff filed 65 of gull's lines").len(),
+            1,
+            "the log counts each line filed, told of or not"
+        );
+    }
+
+    // A link that ends between two keeps tells of what it filed
+    // since the last as it leaves, as its log counts them then, so
+    // the lines a short link brought aren't the ones nobody hears of.
+    #[tokio::test(start_paused = true)]
+    async fn a_link_that_ends_tells_of_what_it_filed_since_its_last_keep() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (end, lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        gull_says(&mut writing, "GULL02", &[recent(75 * 60_000, "GULL02", 0)]).await;
+        past_a_fresh_line(&skiff, &mut writing, 1).await;
+        drop((lines, writing));
+        let _ = end.await;
+        let told = filings_told(&skiff);
+        assert_eq!(
+            told.iter().map(|one| &one["to"]).collect::<Vec<_>>(),
+            [&json!(["@GULL02"])],
+            "the name isn't told as the link ends: {told:?}"
+        );
+    }
+
     // Council 000136 (F3, F7, F8): two pins of what the round found
     // unpinned. The ids tried were each stamped in fewer than
     // thirteen digits, so reading any thirteen digits an id opens
