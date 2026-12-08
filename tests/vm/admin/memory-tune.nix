@@ -1,6 +1,6 @@
 # The machine's administrators set nine of the kernel's memory settings to
-# listed values with no password, and nothing else (modules/memory). The
-# tests are memory-tune-vm-test.py, which pytest runs inside the driver
+# listed values with no password, and nothing else (modules/memory), and
+# an account holding two thousand pipes gets a new one whole. The tests are memory-tune-vm-test.py, which pytest runs inside the driver
 # (tests/lib/vm_pytest.py).
 { self, pkgs }:
 import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
@@ -16,6 +16,8 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       extraGroups = [ "wheel" ];
     };
     users.users.other.isNormalUser = true;
+    # What opens an account's pipes and reads a new one's size.
+    environment.systemPackages = [ pkgs.python3 ];
   };
 
   tests = ./memory-tune-vm-test.py;

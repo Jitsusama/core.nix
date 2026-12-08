@@ -313,7 +313,8 @@ in the first four, and the graphical role the last two:
   write never fails while space is free.
 - **[`memory`][memory]:** swap to zstd-compressed RAM, kill a runaway process
   before the machine thrashes, and write to disk steadily rather than in
-  stalls, so a linking build never freezes the desktop.
+  stalls, so a linking build never freezes the desktop. An account's pipes
+  keep their whole size however many it holds.
 - **[`nix-daemon`][nix-daemon]:** builds run at the idle policy in a slice
   of their own, at a tenth of the weight of the user's programs, so they
   give a core up the moment anything else there wakes, systemd-oomd stops one
