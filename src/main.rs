@@ -9292,7 +9292,10 @@ fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
 /// alone, and after it each hold the session's own account holds in
 /// `realm`, as before; or `only` the one held as that id. A node that
 /// doesn't answer the ask, as one from before it, is said, and what
-/// the account holds itself is listed as it was.
+/// the account holds itself is listed as it was. An id the account
+/// held that has ended says how it ended, as anywhere ([`not_held`]):
+/// only one of which nothing is kept here is said to be another's to
+/// read.
 fn held_roomed(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()> {
     let dir = place::held(realm);
     let own = own_held(worker)
@@ -9307,17 +9310,15 @@ fn held_roomed(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()>
     }
     match hold::held(&dir).into_iter().find(|one| one.id == id) {
         Some(one) => print_line(&one),
-        None => Err(own.map_or_else(
-            || not_held(&dir, id),
-            |own| {
-                io::Error::other(format!(
-                    "{id} isn't read from here: this runs in {}, and a session on a room \
-                     reads the record of its own hold and of what it holds itself; \
-                     `mycelium sessions` says which hold each session there runs in",
-                    own.id
-                ))
-            },
-        )),
+        None => Err(match (own, hold::outcome::read(&dir, id)) {
+            (Some(own), Ok(None)) => io::Error::other(format!(
+                "{id} isn't read from here: this runs in {}, and a session on a room \
+                 reads the record of its own hold and of what it holds itself; \
+                 `mycelium sessions` says which hold each session there runs in",
+                own.id
+            )),
+            _ => not_held(&dir, id),
+        }),
     }
 }
 
