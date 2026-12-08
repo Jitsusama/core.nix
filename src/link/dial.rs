@@ -1118,6 +1118,7 @@ mod tests {
     // one ended from outside or a way in that failed.
     #[tokio::test]
     async fn a_way_in_whose_output_closed_says_how_its_process_ended() {
+        let mut each = Vec::new();
         for (body, how) in [
             ("exit 3\n", "ended with status 3"),
             ("kill -TERM $$\n", "was ended by signal 15"),
@@ -1134,11 +1135,16 @@ mod tests {
 
             drop(connection);
 
-            until_said(&format!(
-                "the process carrying the link to sandbox-1 closed its output and {how}"
-            ))
-            .await;
+            let line =
+                format!("the process carrying the link to sandbox-1 closed its output and {how}");
+            until_said(&line).await;
+            each.push(line);
         }
+        assert_eq!(
+            crate::lines::said(),
+            each,
+            "each end is said once and alone"
+        );
     }
 
     // One that closes its output and runs on is waited on a second and
@@ -1159,11 +1165,10 @@ mod tests {
 
         drop(connection);
 
-        until_said(
-            "the process carrying the link to sandbox-1 closed its output and still ran 1 s \
-             later, so it is stopped",
-        )
-        .await;
+        let line = "the process carrying the link to sandbox-1 closed its output and still ran \
+                    1 s later, so it is stopped";
+        until_said(line).await;
+        assert_eq!(crate::lines::said(), [line], "it is said once and alone");
         let pid = fs::read_to_string(&pid).expect("the program's pid is kept");
         let stopped = tokio::time::timeout(Duration::from_secs(60), until_stopped(pid.trim()));
         assert!(stopped.await.is_ok(), "the program was left running");
@@ -1191,11 +1196,10 @@ mod tests {
 
         drop(connection);
 
-        until_said(
-            "the process carrying the link to sandbox-1 closed its output and ended with \
-             status 3",
-        )
-        .await;
+        let line = "the process carrying the link to sandbox-1 closed its output and ended \
+                    with status 3";
+        until_said(line).await;
+        assert_eq!(crate::lines::said(), [line], "it is said once and alone");
     }
 
     // The same round (F1, F10, F15 and F18): a link learns that its
@@ -1246,6 +1250,26 @@ mod tests {
             "the process carrying the link to kestrel, its output not read to its end, can't \
              be asked how it ended: no child of this one",
         );
+    }
+
+    // The same round asked for each wording pinned with no process
+    // run for it: a status, a signal, and an end with neither, which
+    // a stopped process reads as and no stand-in here could be made
+    // to give.
+    #[test]
+    fn each_way_a_process_ended_is_said_after_its_output_closed() {
+        use std::os::unix::process::ExitStatusExt;
+        for (raw, how) in [
+            (3 << 8, "ended with status 3"),
+            (15, "was ended by signal 15"),
+            (0x137f, "ended, with no status to read"),
+        ] {
+            let status = std::process::ExitStatus::from_raw(raw);
+            assert_eq!(
+                its_end("link to kestrel", true, &how_read(Ok(status))),
+                format!("the process carrying the link to kestrel closed its output and {how}"),
+            );
+        }
     }
 
     // The same round (F34): a link this end ended closed its way
