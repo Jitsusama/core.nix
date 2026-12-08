@@ -2331,6 +2331,158 @@ mod tests {
         );
     }
 
+    /// What a gathering judges of AAAAAA alone as it says each sense
+    /// of `said`, where the look shows its fence or leaves it out.
+    fn looked(said: &[&str], shown: bool) -> BTreeMap<String, Cell> {
+        let sessions = [cell("AAAAAA", "skiff", "idle", said)];
+        let fenced = |shown: bool| -> BTreeMap<String, Kind> {
+            let unfenced = ("aaaaaa".to_owned(), Kind::None);
+            shown.then_some(unfenced).into_iter().collect()
+        };
+        gathered(&sessions, "skiff", &open(), &fenced(shown), &fenced(true))
+    }
+
+    /// A node's sensing whose one cell AAAAAA was told once of the
+    /// change `unit` and then left out by a look, and the node's
+    /// count as that began.
+    fn left_out(unit: &str) -> (Sensing, u64) {
+        let sensing = Sensing::at(None);
+        sensing.opened(&open());
+        sensing.keep(looked(&[unit], true), 1_000);
+        assert_eq!(said_draft(&sensing, unit, "no", 2_000), 1);
+        let count = sensing.tray.seq();
+        sensing.keep(looked(&[unit], false), 3_000);
+        (sensing, count)
+    }
+
+    /// Whether AAAAAA's one record was taken after the count `count`.
+    fn taken_after(sensing: &Sensing, count: u64) -> bool {
+        let read = sensing.tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone);
+        assert_eq!(read.len(), 1, "its one record is read: {read:?}");
+        read[0]["seq"].as_u64().is_some_and(|seq| seq > count)
+    }
+
+    // More pins of what stands: each sense here is newly taken once
+    // the look tells again, as any was before a record could wait
+    // for its sense, since it is no longer the sense the record was
+    // of, or was let go meanwhile.
+    #[test]
+    fn a_sense_said_in_other_words_while_a_look_leaves_its_cell_out_is_newly_taken() {
+        let three = format!("{SKIFF}/3");
+        let (sensing, count) = left_out(&three);
+        sensing.keep(looked(&[&format!("{three} on=draft")], true), 15_000);
+        assert!(
+            taken_after(&sensing, count),
+            "the want's id is the same and its words are not: told afresh, at a new count"
+        );
+    }
+
+    #[test]
+    fn a_sense_let_go_while_a_look_leaves_its_cell_out_is_newly_taken_when_said_again() {
+        let three = format!("{SKIFF}/3");
+        let (sensing, count) = left_out(&three);
+        sensing.keep(looked(&[], true), 15_000);
+        let read = sensing.tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone);
+        assert_eq!(
+            read,
+            [json!(null); 0],
+            "a sense said no longer has no record"
+        );
+        sensing.keep(looked(&[&three], true), 16_000);
+        assert!(
+            taken_after(&sensing, count),
+            "its cell said it no longer and then again: told afresh, at a new count"
+        );
+        let (sensing, count) = left_out(&three);
+        sensing.keep(BTreeMap::new(), 15_000);
+        sensing.keep(looked(&[&three], true), 16_000);
+        assert!(
+            taken_after(&sensing, count),
+            "its cell went and came back: told afresh, at a new count"
+        );
+    }
+
+    #[test]
+    fn a_sense_whose_gatherings_stopped_while_a_look_left_its_cell_out_is_newly_taken() {
+        let three = format!("{SKIFF}/3");
+        let (sensing, count) = left_out(&three);
+        let _ = sensing.stopped("a reading came up short", 4_000);
+        let _ = sensing.stopped("a reading came up short", 4_000 + STOOD_AT_MOST);
+        sensing.keep(looked(&[&three], true), 70_000);
+        assert!(
+            taken_after(&sensing, count),
+            "a node whose gatherings stopped for a minute holds no record: told afresh"
+        );
+    }
+
+    // A record that stands again while another leaves moves neither
+    // the node's count nor how many records it holds, and rests all
+    // the same: a node that starts after takes it up as it stood.
+    #[test]
+    fn a_record_that_stands_again_as_another_leaves_rests_as_it_stands() {
+        let dir = tempfile::tempdir().expect("a folder");
+        let three = format!("{SKIFF}/3");
+        let (_, judged) = two_sensing(&three);
+        let resting = || {
+            let sensing = Sensing::at(None).resting_in(Some(&dir.path().join("receptors")));
+            sensing.opened(&open());
+            sensing
+        };
+        let read = |sensing: &Sensing| sensing.tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone);
+        let sensing = resting();
+        sensing.keep(judged(&["aaaaaa", "bbbbbb"]), 1_000);
+        assert_eq!(said_draft(&sensing, &three, "no", 2_000), 1);
+        sensing.keep(judged(&["bbbbbb"]), 3_000);
+        sensing.tray.rest().expect("it rests");
+        sensing.keep(judged(&["aaaaaa"]), 4_000);
+        let stood = read(&sensing);
+        assert_eq!(stood.len(), 1, "its record is read: {stood:?}");
+        sensing.tray.rest().expect("it rests");
+        let again = resting();
+        again.keep(judged(&["aaaaaa"]), 5_000);
+        assert_eq!(
+            read(&again),
+            stood,
+            "the look told of AAAAAA again as it left BBBBBB out, and the node started after: \
+             AAAAAA's record rested as it stood then"
+        );
+    }
+
+    // A cell that began to wait while the look left it out, after a
+    // count its record is past, is woken as the look tells again: a
+    // record may then be read that it never read.
+    #[tokio::test(start_paused = true)]
+    async fn a_wait_begun_while_a_look_leaves_its_cell_out_is_answered_as_the_look_tells() {
+        use crate::wire::Response;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let mut shared = sensing_node(dir.path());
+        let one = (58, 500);
+        runs_pi(dir.path(), one, "aaaaaa", "HOME=/home/jsama\0");
+        let three = format!("{SKIFF}/3");
+        let store = &shared.store;
+        store.start_here("aaaaaa", presence("AAAAAA", Some(one), &[&three]), true);
+        (shared.client, shared.client_started) = (Some(one.0), Some(one.1));
+        shared.sensing.opened(&open());
+        shared.sensing.keep(looked(&[&three], true), 1_000);
+        assert_eq!(said_draft(&shared.sensing, &three, "no", 2_000), 1);
+        shared.sensing.keep(looked(&[&three], false), 3_000);
+        let waiting = {
+            let shared = shared.clone();
+            tokio::spawn(async move { shared.sensed_within("AAAAAA".to_owned(), 0, 30).await })
+        };
+        settled().await;
+        assert!(
+            !waiting.is_finished(),
+            "while the look leaves its cell out, a wait reads nothing of the sense"
+        );
+        shared.sensing.keep(looked(&[&three], true), 15_000);
+        let answered = tokio::time::timeout(Duration::from_secs(1), waiting).await;
+        let Ok(Ok(Ok(Response::Sensed(told)))) = answered else {
+            panic!("the wait is answered as the look tells again: {answered:?}");
+        };
+        assert_eq!(told[0]["told"][0]["unit"], json!(three));
+    }
+
     // A sense its source can never answer waits on a look as any
     // other the look alone shuts does. Refused at once, when it is
     // refused would tell a cell the look left out what a source it
