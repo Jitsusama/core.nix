@@ -217,6 +217,14 @@ pub struct Hello {
     /// so a room asked to carry back to it carries none.
     #[serde(default)]
     pub homes: bool,
+    /// Whether it takes a worker's word of a session living on a
+    /// machine that worker links itself ([`super::shown`]): kept for
+    /// its node's list alone where that node tells stubs, and let go,
+    /// said once a session, where not. An end older than this says in
+    /// its log each such word it lets go, and a room says one again
+    /// as its session's state moves, so none is told it.
+    #[serde(default)]
+    pub lists: bool,
 }
 
 /// Which machines a node links with.
@@ -505,6 +513,7 @@ impl Membership for Realm {
             seats: true,
             brakes: true,
             homes: true,
+            lists: true,
         }
     }
 

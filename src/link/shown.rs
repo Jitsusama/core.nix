@@ -22,11 +22,20 @@
 //! refused whole, and what is kept is built field by field, with the
 //! machine that told it as [`TOLD_BY`] and when this node heard it as
 //! its `at`, which a stub says none of and a list needs. It stands for
-//! no session this
-//! node holds: one whose id, or an address it says, a presence held
-//! here says, or whose id a record of a session gone says, is refused,
+//! no session this node holds: one is refused whose id a record of a
+//! session gone says, or whose id or an address it says is a name a
+//! presence held here goes by, its id or an address, in either case;
 //! and one held is listed no longer where a session comes to be held
-//! by either, or its machine by a link of this node's own.
+//! by either, or its machine by a link of this node's own. A room's
+//! newest word of a session is the one that stands: where that is
+//! refused, what it said before goes too.
+//!
+//! A room tells such a word only to the end that made it, and only
+//! where that end said it takes one
+//! ([`super::membership::Hello::lists`], [`stubs::beside`]); and the
+//! node says back to a room which of the machines it links the
+//! node's own links reach too, so it is told of no session it hears
+//! of itself.
 //!
 //! It leaves as its teller says it ended, says it links the machine no
 //! longer, or ends its link: no end is noted, and its coming takes
@@ -114,8 +123,8 @@ impl Shown {
     /// holds: each a session no row before it named, on a machine that
     /// isn't `here`, that isn't among those `linked` gives nor tells
     /// `held` of a session in reach itself, and whose id and addresses
-    /// none of `held` goes by. `linked` is asked only where a row is
-    /// kept.
+    /// none of `held` goes by, by its id or an address, in either
+    /// case. `linked` is asked only where a row is kept.
     #[must_use]
     pub fn beside(
         &self,
@@ -133,11 +142,19 @@ impl Shown {
                 .filter(|one| tells_itself(one))
                 .map(|one| one.machine.clone()),
         );
-        let mut named: HashSet<&str> = held.iter().map(|one| &one.id[..]).collect();
-        let goes_by: HashSet<&str> = held.iter().flat_map(addresses_of).collect();
+        // Each name a session held goes by, its id among them, in
+        // upper case: names are matched in either case, and a row
+        // that says no address is listed by its id.
+        let goes_by: HashSet<String> = (held.iter())
+            .flat_map(|one| std::iter::once(&one.id[..]).chain(addresses_of(one)))
+            .map(str::to_ascii_uppercase)
+            .collect();
+        let mut named = HashSet::new();
         let mut beside = Vec::new();
         for (session, row) in told.tellers.values().flat_map(|tells| &tells.rows) {
-            let stands_for = row.addresses.iter().any(|one| goes_by.contains(&one[..]));
+            let stands_for = std::iter::once(session)
+                .chain(&row.addresses)
+                .any(|one| goes_by.contains(&one.to_ascii_uppercase()));
             if row.machine == here || linked.contains(&row.machine) || stands_for {
                 continue;
             }
@@ -291,14 +308,15 @@ pub struct Told {
 /// on another machine, where it says who that session is and nothing
 /// else (`bare`: the frame held no lease, holder or starter beside
 /// it), names a machine the worker said it links, neither end of this
-/// link, that is in this node's `book` and is not `linked` by a link
-/// of this node's own now. Answers why not otherwise, in words that
-/// end a log line that began with who told of which session.
+/// link, that is in this node's `book`. Answers why not otherwise, in
+/// words that end a log line that began with who told of which
+/// session. Nothing here reads what the node holds, so a word in the
+/// wrong shape costs no reading ([`Told::linked_as`],
+/// [`Told::held_as`]).
 pub fn told(
     (session, body, bare): (&str, &Value, bool),
     door: Door<'_>,
     book: impl Fn(&str) -> bool,
-    linked: impl Fn(&str) -> bool,
 ) -> Result<Told, String> {
     let fields = body.as_object().ok_or("in what is no word of a session")?;
     let machine = fields
@@ -345,11 +363,6 @@ pub fn told(
             "as living on {machine}, which this node neither made nor let in"
         ));
     }
-    if linked(machine) {
-        return Err(format!(
-            "as living on {machine}, which says who lives on it over a link of this node's own"
-        ));
-    }
     let mut kept = Map::new();
     kept.insert("session".to_owned(), json!(session));
     kept.insert("addresses".to_owned(), json!(addresses));
@@ -373,16 +386,33 @@ pub fn told(
 }
 
 impl Told {
+    /// Why a link of this node's own says who lives on its machine,
+    /// where `linked` says one reaches it now.
+    #[must_use]
+    pub fn linked_as(&self, linked: impl Fn(&str) -> bool) -> Option<String> {
+        let machine = &self.machine;
+        linked(machine).then(|| {
+            format!(
+                "as living on {machine}, which says who lives on it over a link of this node's own"
+            )
+        })
+    }
+
     /// Why this node holds the session already, where it does: a
-    /// presence among `held` is of its id, or says an address it says,
-    /// or `gone` holds its id.
+    /// presence among `held` is of its id, or `gone` holds its id, or
+    /// a presence held goes by a name it goes by. A session goes by
+    /// its id and by each address it says, in either case
+    /// ([`crate::record::Session::goes_by`]), and one that says no
+    /// address is listed by its id, so each of the two is weighed
+    /// against both.
     #[must_use]
     pub fn held_as(&self, held: &[Presence], gone: &HashSet<String>) -> Option<String> {
+        let mine = || std::iter::once(&self.session).chain(&self.addresses);
         let goes_by = |presence: &Presence| {
             let said = presence.body.get("addresses").and_then(Value::as_array);
-            (said.into_iter().flatten())
-                .filter_map(Value::as_str)
-                .any(|one| self.addresses.iter().any(|mine| mine == one))
+            std::iter::once(&presence.session[..])
+                .chain(said.into_iter().flatten().filter_map(Value::as_str))
+                .any(|one| mine().any(|mine| mine.eq_ignore_ascii_case(one)))
         };
         let machine = &self.machine;
         if held.iter().any(|presence| presence.session == self.session) {

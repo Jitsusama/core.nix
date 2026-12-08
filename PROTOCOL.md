@@ -1097,7 +1097,7 @@ The lines are:
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
-   "brakes", "homes"}}`,
+   "brakes", "homes", "lists"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1184,7 +1184,12 @@ The lines are:
    stands unanswered, and asks no carry back of a worker it would
    start nothing for (`Carry`, below); an end older than it refuses
    that start as each a worker asks, so a room carries none back to
-   it.
+   it. `lists` says it takes a worker's word of a session living on
+   a machine that worker links itself (Stubs, below): kept for its
+   node's list alone where that node tells stubs, and let go, said
+   once a session, where not; an end older than it says in its log
+   each such word it lets go, and a room says one again as its
+   session's state moves, so a room tells it none.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -4799,9 +4804,12 @@ Three seams shape a link:
   addresses it goes by, eight at most, no groups, `relayedFrom`, a
   state and a title, an id or an address 128 bytes at most, and
   nothing beside. One that says a fence, a lease, a holder, a
-  starter or any field else is dropped whole, and so is one of a
-  session the node holds a presence of, by its id or by an address
-  it says, or holds as gone. What is kept is those fields built
+  starter or any field else is dropped whole, a list of no leases
+  being none, and so is one of a session the node holds a presence
+  of, or holds as gone. A session held is weighed by every name it
+  goes by, its id and each address, in either case, against the
+  word's id and each address it says, since a session that says no
+  address is listed by its id. What is kept is those fields built
   again, with `toldBy` naming the worker and `at` the time the node
   heard it, in the node's memory and
   in no store, so nothing that judges a session reads it: no carry
@@ -4810,13 +4818,24 @@ Three seams shape a link:
   back as it comes, and no link is told it. Only the reply to
   `"Shown"` holds it, a request of its own, since a carry, a count
   and a balance read the reply to `"Sessions"`; one is left out
-  there whose id or address a session held goes by, or whose
-  machine the node has come to link itself. It goes as the
-  worker says the session ended, says `links` without its machine,
-  or ends its link. One worker is kept 64 of one machine and 1,024
-  in all, and every worker 4,096, counted apart from the presences
-  and stubs held, so none takes a place of theirs; one dropped is
-  said in the log with why. Where a
+  there whose id or address a session held goes by, weighed the
+  same way, or whose machine the node has come to link itself. It
+  goes as the worker says the session ended, says `links` without
+  its machine, says a word of it that is dropped, or ends its link.
+  One worker is kept 64 of one machine and 1,024 in all, and every
+  worker 4,096, counted apart from the presences and stubs held, so
+  none takes a place of theirs; one dropped is said in the log with
+  why, once a session for as long as the link stands or until a
+  word of it is kept, and unsaid past 1,024 sessions said so. The
+  reply to `"Shown"` is made apart from the node's one thread, as
+  the reply to `"Sessions"` is, and `mycelium shown` prints it. A
+  worker tells such a word to the end that made its machine, where
+  that end's hello said `lists`: a stub with no fence of each
+  session living in reach, by its own machine's word, on a machine
+  the worker links itself that the maker's `links` doesn't name, 64
+  of one machine at most, the first by their ids, the rest counted
+  in its log. It ends one as any session it told, and tells them
+  anew at once as the maker's `links` move. Where a
   machine is told a stub of a session and links that session's own
   machine too, that machine's own word is the one kept, whichever
   came first. It takes the place of a stub that names it, and the
@@ -10137,7 +10156,12 @@ Its `links` names the machines that tell it their sessions themselves
 and are in reach of it now: each whose own word of a living session
 its store holds, but the machine told, 256 at most, in the order of
 their names, left out when there are none. Only a link's end says it,
-and only one whose node tells no stubs, as a worker's doesn't. It says
+and only one whose node tells no stubs, as a worker's doesn't; an end
+of a node that tells stubs says to a worker alone, of the machines
+that worker said it links, each its own links reach too, so the
+worker tells it of no session it hears of itself (Stubs), and names
+no machine the worker didn't, held as named for 20 seconds through a
+drop of the node's own link with one. It says
 its machine again at once as they move, as last measured, since the
 next minute's `Machine` would leave a minute in which the node that
 tells it stubs told it of a machine it links. One that leaves them

@@ -219,6 +219,11 @@ areas sharing one would hide one from a reader:
   is in its book; kept in no store, so judged by nothing, a carry's
   arrival among it; and off the list with its teller's word or link,
   no end noted.
+- `shown_weighed.rs`: how such a word is weighed. Taken as a room's
+  end says it, with a list of no leases; against every name a session
+  held goes by, id or address, in either case; by its room's newest
+  word alone; said once in the log where it is let go; and answered
+  apart from the node's one thread.
 - `says_its_maker.rs`: which machine a node says made its own. The
   one it reads for itself from the record laid as the machine was
   made, whoever works there; none where the record was kept on an

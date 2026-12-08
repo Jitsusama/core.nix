@@ -24652,7 +24652,11 @@ async fn be_present<S: Store>(
 fn read_apart(request: &Request) -> bool {
     matches!(
         request,
-        Request::Machines | Request::Machine | Request::Sessions | Request::Messages { .. }
+        Request::Machines
+            | Request::Machine
+            | Request::Sessions
+            | Request::Shown
+            | Request::Messages { .. }
     )
 }
 
@@ -24793,6 +24797,7 @@ mod tests {
     mod told_ordered;
     // And a session a room tells of the room it links itself.
     mod shown_alone;
+    mod shown_weighed;
     // And which machine a node says made its own.
     mod says_its_maker;
     // And a claim kept while its session is woken.

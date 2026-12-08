@@ -264,6 +264,15 @@ enum Action {
     /// Each is a JSON line, as the node holds it.
     #[command(after_help = "Example:\n  mycelium sessions")]
     Sessions(Lines),
+    /// Prints the sessions rooms told this node of on rooms beside them.
+    ///
+    /// One JSON line, as the node answers it: each session a room this
+    /// node links told it of, living on a room that room links itself
+    /// and this node doesn't, with the room that told of it as
+    /// `toldBy`. None is among `mycelium sessions`, and nothing is
+    /// sent, started or carried by one: they are for a list alone.
+    #[command(after_help = "Example:\n  mycelium shown")]
+    Shown(Lines),
     /// Prints the questions and holds the mesh waits on.
     ///
     /// Each question of the last two hours still waiting on a peer it
@@ -3932,6 +3941,9 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             carry(&socket, (shares, &timings), carrying, asked)
         }
         Action::Sessions(Lines) => print_read(reads, &Request::Sessions),
+        // The node's own socket: a worker socket answers its named
+        // reads alone, and this is none of them.
+        Action::Shown(Lines) => print_read(&socket, &Request::Shown),
         Action::Unanswered(output) => unanswered(reads, &output),
         Action::Said(Lines) => print_records(&socket, mycelium::words::KIND),
         Action::Health { here, lines: Lines } => health(reads, roomed.is_some(), here, realm),
