@@ -543,8 +543,11 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// by the UTC day its id says, and never where every reader
     /// lists: a line a link brings that is older than any it could
     /// bring. No change is told of it, so nothing that follows a
-    /// message's arrival follows it: its node reads it at no watch's
-    /// word, and no other link sends it on as new. It answers whether
+    /// message's arrival follows it at a watch's word. It is listed
+    /// with its day's all the same ([`Self::message_ids`]), so what
+    /// reads the store whole knows it by what its body says: the
+    /// link that files one writes that into it, no link sends one
+    /// on, and its node wakes nobody for one. It answers whether
     /// it was kept now by the looks a put makes, so one filed and
     /// then put, or put and then filed, is one line. One whose id
     /// says no time names no day and is refused.

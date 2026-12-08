@@ -5977,7 +5977,7 @@ impl<S: Store> End<S> {
         } else {
             let filed = self.brings_none_so_old(id);
             let kept = if filed {
-                self.store.file_message(id, body)
+                self.store.file_message(id, &filed_here(body.clone()))
             } else {
                 self.store.put_message(id, body)
             };
@@ -6015,13 +6015,21 @@ impl<S: Store> End<S> {
     ///
     /// An end that is no worker passes on what other machines'
     /// sessions said, as old as their own links brought it, so
-    /// nothing it sends is judged so; nor is an id that says no
-    /// time.
+    /// nothing it sends is judged so. Nor is an id that says no
+    /// time: one that isn't of the mesh's whole shape, or whose
+    /// stamp is of fewer digits than milliseconds have
+    /// ([`STAMPED_FROM`]), as one stamped in seconds or opening
+    /// with a count is. Read by its first number alone, such an id
+    /// was filed under a day of January 1970, which no tidy lets go
+    /// of (council 000130, F19).
     fn brings_none_so_old(&self, id: &str) -> bool {
         let bound = (self.reach)
             .saturating_sub(millis(HELD_FOR))
             .saturating_sub(store::NOTED_WITHIN);
-        self.hears_a_worker() && store::folders::sent_at(id).is_some_and(|at| at < bound)
+        let sent = store::folders::id_parts(id)
+            .map(|(at, ..)| at)
+            .filter(|at| *at >= STAMPED_FROM);
+        self.hears_a_worker() && sent.is_some_and(|at| at < bound)
     }
 
     /// Says in the log how many of the other end's lines this end
@@ -11657,7 +11665,10 @@ impl<S: Store> End<S> {
             let Some(body) = self.store.message(&id) else {
                 continue;
             };
-            if mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+            // One filed here is told to nobody, so it goes by no
+            // link either, whose reach may be before its stamp.
+            let stays = is_filed(&body);
+            if stays || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
                 self.has.insert(id);
                 continue;
             }
@@ -11953,9 +11964,11 @@ impl<S: Store> End<S> {
     /// how many it is of. The other end keeps each as any line of
     /// this machine's and sends it on where it can be used: a
     /// session the line never reached takes it late, by as long
-    /// ago as it was said: the hour is counted from the link's
-    /// reach, which is itself before now, and a mark may be a day
-    /// old. A
+    /// ago as it was said. Not so one sent over 70 minutes before
+    /// that end's own reach, as most of a reading from a mark a
+    /// day old are: it files each, told to nobody
+    /// ([`Self::brings_none_so_old`]), so such a reading leaves the
+    /// other end holding the lines and wakes no seat there. A
     /// send that fails ends the link, and the next reads on from
     /// the last slice marked.
     async fn read_its_own_back(
@@ -12332,7 +12345,9 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let answered = body.get("re").and_then(Value::as_str).map(str::to_owned);
         // Whatever the other end said of where the word was heard is
-        // struck: that is this machine's own to say.
+        // struck: that is this machine's own to say. So is its word
+        // that the line was filed.
+        let body = unfiled(body);
         let body = if self.hears_a_worker() {
             said_on_worker(body, &self.other)
         } else if self.homed.marks_heard() {
@@ -14016,6 +14031,49 @@ fn heard_from(mut body: Value, machine: &str) -> Value {
         said.insert(HEARD_FROM.to_owned(), Value::String(machine.to_owned()));
     }
     body
+}
+
+/// The key of a message this machine filed: one a link took as sent
+/// further back than that link could bring
+/// ([`End::brings_none_so_old`]), kept in its day's folder and told
+/// to nobody. It is this machine's own word alone, as [`HEARD_FROM`]
+/// is: written by the link as it files the line, and struck from
+/// whatever another end says. The store lists a filed line as any
+/// other of its day, so this is what each reader of the store whole
+/// knows one by: no link sends it ([`End::send_messages`]), and the
+/// node holds it and wakes nobody for it. Until council 000130 (F1,
+/// F9, F17, F23) nothing said so, and a filed line went on by each
+/// other link whose reach was before its stamp, a keep later, and
+/// woke a room's seat at its node's next read of the store whole.
+const FILED: &str = "filed";
+
+/// The lowest stamp an id stamped in milliseconds holds: thirteen
+/// digits, as the store's tidy asks of a name that says a time.
+/// One lower is of September 2001 or before.
+const STAMPED_FROM: i64 = 1_000_000_000_000;
+
+/// The message `body` as this machine files it: saying that it was
+/// filed ([`FILED`]).
+fn filed_here(mut body: Value) -> Value {
+    if let Some(said) = body.as_object_mut() {
+        said.insert(FILED.to_owned(), Value::Bool(true));
+    }
+    body
+}
+
+/// The message `body` saying nothing of having been filed
+/// ([`FILED`]), as one is taken from another end.
+fn unfiled(mut body: Value) -> Value {
+    if let Some(said) = body.as_object_mut() {
+        said.remove(FILED);
+    }
+    body
+}
+
+/// Whether the message `body`, as this machine's store holds it, is
+/// one a link here filed ([`FILED`]).
+pub(crate) fn is_filed(body: &Value) -> bool {
+    body.get(FILED).and_then(Value::as_bool) == Some(true)
 }
 
 /// The message `body` saying nothing of where this machine heard it
