@@ -7975,8 +7975,10 @@ it put none to sleep; while none has room it
 carries nothing. Nor does it carry to a machine a provider's link
 lent, a room included, whose `declared` doesn't say `starts_carried`,
 since a carry there is refused as it is asked (Carrying a Quest);
-where only such machines have room, it says so of the first by name
-and how many more. Sessions that wait anew meanwhile sleep too without
+while one such has room it carries to none of the person's own
+machines either, easing being there to move load into the cloud, and
+says so once, after each session's own reason, in words that name and
+count none. Sessions that wait anew meanwhile sleep too without
 putting the carry off, and once the five minutes are past they sleep
 only where nothing is carried; while it is short of memory, one that
 has never slept is never carried. It carries the smallest log first,
@@ -8024,7 +8026,15 @@ person
 `"driven": true`, and only `false` says not), orchestrating other
 sessions, holding a lease
 or a heavy run, or whose quest runs elsewhere too stays. So does one
-it can't tell any of these of. A session waiting on a secret's release
+it can't tell any of these of, and one parked that neither a holder
+nor a host keeps, since nothing would wake it to be told.
+A session whose presence says
+`"refusesRooms": "WHY"`, a line of its own words for why it would
+refuse a carry to a room, as one holding a tree no room takes, is
+carried nowhere by a look, which says its words and counts no carry
+for it; said in any other shape but `null`, it can't be read, which
+keeps it too. It is still put to sleep as any is.
+A session waiting on a secret's release
 or a password prompt waits inside its turn, so it stays as one in a
 turn. What a session is part
 way through is told only once its presence says `"leases":

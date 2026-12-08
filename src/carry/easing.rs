@@ -21,7 +21,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::chain::Orchestrations;
-use super::ease::{self, Busy, Cell, Choice, Here, History, Moved};
+use super::ease::{self, Busy, Cell, Choice, Here, History, Moved, Rooms};
 use super::kept;
 use super::kept::Kept;
 use crate::balance::{Reading, Watch};
@@ -139,6 +139,7 @@ pub fn cells(here: &str, looked: &Looked) -> Vec<Cell> {
                 lane,
                 busy: busy(session, looked),
                 size: looked.sizes.get(id(session)).copied(),
+                rooms: rooms(session),
             }
         })
         .collect()
@@ -538,6 +539,19 @@ fn on_screen(session: &Session, looked: &Looked) -> Option<bool> {
     }
     let left: Timestamp = screen.get("since")?.as_str()?.parse().ok()?;
     (left <= now).then(|| now.duration_since(left) < UNWATCHED_FOR)
+}
+
+/// What the session's presence says of being carried to a room
+/// (`refusesRooms`): why it would refuse one, in a line of its own
+/// words, as its harness says ahead of any ask of one holding what no
+/// room takes. Saying nothing, or `null`, it is weighed as any session
+/// is; said in any other shape, an empty line too, it can't be read.
+fn rooms(session: &Session) -> Rooms {
+    match session.presence.get("refusesRooms") {
+        None | Some(Value::Null) => Rooms::Unsaid,
+        Some(Value::String(why)) if !why.trim().is_empty() => Rooms::Refused(why.clone()),
+        Some(_) => Rooms::Untold,
+    }
 }
 
 /// What the session is part way through, which can be told only once its
@@ -1055,7 +1069,7 @@ mod tests {
     use crate::balance;
     use crate::balance::Flag;
     use crate::carry::chain;
-    use crate::carry::ease::tests::{NOW, ago, cell, declaring, now, realm, short_realm};
+    use crate::carry::ease::tests::{NOW, a_room, ago, cell, declaring, now, realm, short_realm};
     use crate::placement::Loads;
     use crate::room::{Limit, Pressure, Takes};
 
@@ -2030,6 +2044,157 @@ mod tests {
         );
     }
 
+    /// A session of skiff's parked in no host, a holder keeping it, in a
+    /// quest of its own, that every stop a look makes lets through,
+    /// saying `more` in its presence beside.
+    fn carriable(id: &str, more: &Value) -> Session {
+        let mut presence = json!({
+            "session": id, "state": "parked", "driven": false,
+            "leases": {"background": true},
+        });
+        if let (Value::Object(presence), Value::Object(more)) = (&mut presence, more) {
+            presence.extend(more.clone());
+        }
+        session(
+            id,
+            "skiff",
+            &json!({
+                "state": "ended", "quest": format!("q-{id}"), "held": format!("h-{id}"),
+                "presence": presence,
+            }),
+        )
+    }
+
+    /// Each line skiff's node keeps of its looks at `sessions`, each
+    /// fenced, with skiff past its memory limit and a room, tern, with
+    /// room where a carried session starts, carrying at most `daily` a
+    /// day.
+    fn looks_at(sessions: &[Session], daily: usize) -> Vec<Value> {
+        let fences = sessions
+            .iter()
+            .map(|session| (id(session).to_owned(), Kind::Fence))
+            .collect();
+        let looked = Looked {
+            sessions,
+            fences: &fences,
+            holdings: &[],
+            queued: &BTreeSet::new(),
+            sizes: &BTreeMap::new(),
+            orchestrators: Some(&BTreeSet::new()),
+            boot: None,
+            began: None,
+            now: now(),
+        };
+        let mut machines = short_realm();
+        machines[1] = a_room("tern", 4.6);
+        let mut easing = Easing::after(&[], Vec::new(), daily);
+        looks_in(&machines, &mut easing, &cells("skiff", &looked), &Ok(0))
+    }
+
+    /// The sessions `lines` carry and where, in order.
+    fn carried_to(lines: &[Value]) -> Vec<(&str, &str)> {
+        lines
+            .iter()
+            .filter(|line| line["choice"] == "carry")
+            .map(|line| {
+                (
+                    line["session"].as_str().expect("a session"),
+                    line["to"].as_str().expect("a machine"),
+                )
+            })
+            .collect()
+    }
+
+    // #1663's council (8 December): no test took a session parked in no
+    // host past what its cell says and on through the chooser.
+    #[test]
+    fn a_session_parked_in_no_host_that_no_stop_keeps_is_carried_to_a_room() {
+        let lines = looks_at(&[carriable("s1", &json!({}))], ease::DAILY);
+        assert_eq!(carried_to(&lines), [("s1", "tern")], "{lines:?}");
+        let written_in = carriable("s1", &json!({"driven": true}));
+        let lines = looks_at(&[written_in], ease::DAILY);
+        assert!(
+            carried_to(&lines).is_empty(),
+            "one the person wrote in stays"
+        );
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            json!("S1 is the person's, who has written in it")
+        );
+    }
+
+    // KP0L6A ruled on 8 December, with PPXNM0, whose harness writes it:
+    // a session holding a tree no room takes says so in its presence
+    // ahead of any ask (`refusesRooms`), in the words its refusal would
+    // use, so a look passes it over and its refusal spends none of the
+    // day's carries.
+    #[test]
+    fn a_session_saying_it_would_refuse_a_room_is_asked_to_go_to_none() {
+        let holds = json!({"refusesRooms": "it holds /world/trees/kestrel, which no room takes"});
+        let lines = looks_at(&[carriable("s1", &holds), carriable("s2", &json!({}))], 1);
+        assert_eq!(
+            carried_to(&lines),
+            [("s2", "tern")],
+            "the one saying nothing goes, the day's one carry unspent: {lines:?}"
+        );
+        let lines = looks_at(&[carriable("s1", &holds)], ease::DAILY);
+        assert!(carried_to(&lines).is_empty(), "{lines:?}");
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            json!(
+                "S1 says it would refuse a room: \"it holds /world/trees/kestrel, which no \
+                 room takes\""
+            )
+        );
+    }
+
+    #[test]
+    fn what_a_session_says_of_refusing_rooms_in_no_shape_read_keeps_it() {
+        for unread in [
+            json!(""),
+            json!("  "),
+            json!(7),
+            json!(true),
+            json!({"why": "it holds a tree"}),
+        ] {
+            let said = carriable("s1", &json!({"refusesRooms": unread.clone()}));
+            let lines = looks_at(&[said], ease::DAILY);
+            assert!(carried_to(&lines).is_empty(), "{unread}: {lines:?}");
+            assert_eq!(
+                lines.last().expect("a line")["why"],
+                json!("what S1 says of refusing a room can't be read"),
+                "{unread}"
+            );
+        }
+        let unsaid = carriable("s1", &json!({"refusesRooms": null}));
+        assert_eq!(
+            carried_to(&looks_at(&[unsaid], ease::DAILY)),
+            [("s1", "tern")],
+            "null says nothing, as the key's absence does"
+        );
+    }
+
+    #[test]
+    fn a_session_parked_in_no_host_that_no_holder_keeps_is_carried_nowhere() {
+        let unkept = || {
+            let mut unkept = carriable("s1", &json!({}));
+            unkept.held = None;
+            unkept
+        };
+        let lines = looks_at(&[unkept(), carriable("s2", &json!({}))], 1);
+        assert_eq!(
+            carried_to(&lines),
+            [("s2", "tern")],
+            "the one a holder keeps goes, the day's one carry unspent: {lines:?}"
+        );
+        let lines = looks_at(&[unkept()], ease::DAILY);
+        assert!(carried_to(&lines).is_empty(), "{lines:?}");
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            json!("S1 is parked where no holder or host would wake it")
+        );
+    }
+
     #[test]
     fn the_nodes_record_and_the_quests_each_name_orchestrators() {
         let claim = |quests: &[&str]| chain::Claim {
@@ -2936,6 +3101,57 @@ mod tests {
         assert!(
             !carried(Some(ago(31))),
             "a refusal before it holds no later carry of the session"
+        );
+    }
+
+    // A session told of a carry may answer that it can't go, as one
+    // holding a tree no room takes does. Its carry then stands refused
+    // in the record, so the node tells each look that none is on its
+    // way. The look that chose it still remembers that it did: the
+    // session isn't asked again within the day, another is only once
+    // the cooldown is out, and each counts against the day's carries
+    // whatever became of it.
+    #[test]
+    fn a_session_whose_carry_stands_refused_is_not_asked_again() {
+        let none_on_its_way = |_| Some(Ok(Vec::new()));
+        let asked = |daily: usize| {
+            let mut easing = Easing::after(&[], Vec::new(), daily);
+            let cells = [cell("s1"), cell("s2"), cell("s3")];
+            looks_told(&short_realm(), &mut easing, &cells, &Ok(0), none_on_its_way)
+        };
+        let carried = |lines: &[Value]| -> Vec<(String, Timestamp)> {
+            lines
+                .iter()
+                .filter(|line| line["choice"] == "carry")
+                .map(|line| {
+                    (
+                        line["session"].as_str().expect("a session").to_owned(),
+                        line["at"]
+                            .as_str()
+                            .expect("a time")
+                            .parse()
+                            .expect("a time"),
+                    )
+                })
+                .collect()
+        };
+        let lines = asked(ease::DAILY);
+        let each = carried(&lines);
+        let sessions: BTreeSet<&str> = each.iter().map(|(session, _)| session.as_str()).collect();
+        assert!(each.len() > 1, "more than one is asked: {each:?}");
+        assert_eq!(sessions.len(), each.len(), "none is asked twice: {each:?}");
+        for pair in each.windows(2) {
+            assert!(
+                pair[1].1.duration_since(pair[0].1) >= ease::COOLDOWN,
+                "the next is asked only once the cooldown is out: {each:?}"
+            );
+        }
+        let lines = asked(1);
+        assert_eq!(carried(&lines).len(), 1, "one a day: {lines:?}");
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            json!("it carried 1 sessions within the day, and carries at most 1 a day"),
+            "one refused counts against the day"
         );
     }
 
