@@ -40,6 +40,7 @@ use crate::carry::kept::{Kept, State as CarryState};
 use crate::record::{Session, State};
 
 pub mod lost;
+pub mod relayed;
 
 /// The kind of an ended session's records.
 pub const KIND: &str = "ended";
