@@ -132,9 +132,11 @@ function unvisited(was) {
 // the row he put off being gone (a review round's finding, 2026-12-07).
 // So once the daemon says the ask he put off is put off no longer, the
 // shell asks it to put that ask off again: his own ask, said again, and
-// no word the daemon doesn't know. Only the ask of the very name kept is
-// asked for, so one its session raised anew shows in Agents, which is
-// the place that says what is so.
+// no word the daemon doesn't know. Only the ask of the very name he put
+// off is asked for, and only until he has been to its session: one its
+// session raised anew, and the one standing as he went there and left,
+// which takes the name kept from then, show in Agents, which is the
+// place that says what is so.
 //
 // `was` the asks he put off; `records` the daemon's want records by
 // address; `asked` the names asked for and not yet said put off, by
@@ -146,7 +148,8 @@ function again(was, records, asked) {
     const next = {};
     const ask = [];
     for (const address of Object.keys(was ?? {})) {
-        const known = entryOf(was[address])?.known ?? "";
+        const entry = entryOf(was[address]);
+        const known = entry === null || entry.visited ? "" : entry.known;
         const one = records?.[address];
         const stands = one !== undefined && known !== "" && String(one.known ?? "") === known;
         if (stands && one.putOff !== true) {

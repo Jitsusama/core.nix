@@ -1339,10 +1339,12 @@ ShellRoot {
         stage = "forgetting";
         // As a shell started past the daemon's hour stands: LIVE01's ask
         // held from its file, which this daemon never says is put off,
-        // and nothing asked of it yet. The daemon's next words, of the one
-        // forgotten and then of the last boot's, have it asked once.
+        // and nothing asked of it yet. It is asked of the daemon as it's
+        // held, and its next words, of the one forgotten and then of the
+        // last boot's, ask nothing more.
         Sessions.wantsAgain = {};
-        Sessions.wantsLeave({ LIVE01: Sessions.wantKnown("LIVE01") });
+        Sessions.wantsLeave({ LIVE01: { known: Sessions.wantKnown("LIVE01"), kind: "question",
+            visited: false, at: Date.now() } });
         Sessions.forgetReopen({ id: "s-ferried" });
     }
 
@@ -1359,24 +1361,26 @@ ShellRoot {
         const held = { A: { known: "A ask-1", putOff: true } };
         const left = { A: { known: "A ask-1", kind: "question", visited: false, at: 1 } };
         const named = { A: "A ask-1" };
-        expect("an ask put off that the daemon says isn't is asked of it again, once, "
-            + "one kept as a bare name too",
-            JSON.stringify([asks(left, stands, {}), asks(left, stands, named),
-                asks(named, stands, {})]) === JSON.stringify([
-                '{"ask":[{"address":"A","known":"A ask-1"}],"asked":{"A":"A ask-1"}}',
-                '{"ask":[],"asked":{"A":"A ask-1"}}',
-                '{"ask":[{"address":"A","known":"A ask-1"}],"asked":{"A":"A ask-1"}}']),
-            JSON.stringify([asks(left, stands, {}), asks(left, stands, named),
-                asks(named, stands, {})]));
+        expect("an ask put off that the daemon says isn't is asked of it again, once",
+            JSON.stringify([asks(left, stands, {}), asks(left, stands, named)])
+                === JSON.stringify([
+                    '{"ask":[{"address":"A","known":"A ask-1"}],"asked":{"A":"A ask-1"}}',
+                    '{"ask":[],"asked":{"A":"A ask-1"}}']),
+            JSON.stringify([asks(left, stands, {}), asks(left, stands, named)]));
         // One of its kind raised anew stays out of For You until he has
-        // been to its session, yet is asked of nothing: Agents shows it.
+        // been to its session, yet is asked of nothing, as the one
+        // standing once he has been there is, and one kept as a bare
+        // name, which says no "not been to": Agents shows each.
         const none = '{"ask":[],"asked":{}}';
         const anew = { A: { known: "A ask-2", wants: "question", since: "1970-01-01T00:00:00Z" } };
+        const been = { A: Object.assign({}, left.A, { visited: true }) };
         const quiet = [asks(left, held, named), asks(left, anew, {}),
             asks(left, {}, named), asks({}, stands, named),
-            WantsLeft.isLeft(left, "A", anew.A) ? none : "not held"];
+            WantsLeft.isLeft(left, "A", anew.A) ? none : "not held",
+            asks(been, stands, {}), asks(named, stands, {})];
         expect("one the daemon says is put off, one whose session asks something else or "
-            + "nothing, and one he didn't put off are asked of nothing, and forgotten",
+            + "nothing, one he didn't put off, one raised anew, one whose session he has "
+            + "been to and one kept by name alone are asked of nothing, and forgotten",
             quiet.every(each => each === none), JSON.stringify(quiet));
     }
 
@@ -1419,9 +1423,13 @@ ShellRoot {
         if (addresses() !== "FARAWY NOWIN6 OTHER2 OUTRCH")
             return;
         // The daemon's records moved again while the ask he put off stood,
-        // and by now it has heard whatever each move asked of it.
-        expect("the daemon's records moving again asks nothing more of an ask asked again",
-            notNowAsked.length === 3, JSON.stringify(notNowAsked));
+        // and by now it has heard whatever each move asked of it; and with
+        // that ask let go since, what was asked of the daemon is forgotten,
+        // so the next he puts off there is asked of it anew.
+        expect("the daemon's records moving again asks nothing more of an ask asked again, "
+            + "and one let go is held as asked no longer",
+            notNowAsked.length === 3 && JSON.stringify(Sessions.wantsAgain) === "{}",
+            JSON.stringify([notNowAsked, Sessions.wantsAgain]));
         // Told only that it's working now, it keeps the rest of what the
         // node said of it: running here, now in kitty 600's first window,
         // which nothing named.

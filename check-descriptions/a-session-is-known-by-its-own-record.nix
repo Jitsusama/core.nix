@@ -13,7 +13,8 @@
   asks put off a moment apart are written one at a time, the second following the first
   with no wait on the disk and no write let go unheard, and the next shell starts with both,
   read before anything asks; and an ask he put off that the daemon says is put off no longer
-  is asked of it again by that name, once, and one raised anew under another is not;
+  is asked of it again by that name, once, and one raised anew under another is not, nor
+  one whose session he has been to since;
   and Super+S's thread's key on one running on another machine with no window here opens the
   Portal on it under an app id of its address, raises that window at a second press rather
   than open another, and joins it as any Go To does where no Portal is installed; and a Go
