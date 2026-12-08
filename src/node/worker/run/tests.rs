@@ -4,6 +4,7 @@
 //! counted by the room asked alone, never by the hold that asks.
 
 use std::fs;
+use std::sync::Mutex;
 use std::time::Duration;
 
 use serde_json::{Value, json};
