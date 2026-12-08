@@ -773,13 +773,13 @@ ShellRoot {
         displays.followsOpen = false;
         const yetShut = theLauncher.spans.length;
         theLauncher.open = true;
-        const unfollowed = displays.launcherOpen;
+        const inTurn = displays.launcherOpen || theLauncher.spans.length > yetShut;
         displays.followsOpen = true;
         const asWoken = theLauncher.spans.slice(yetShut).map(span => span.name);
         theLauncher.open = false;
         Expect.expect("one waiting its turn is felt following as it's woken, not as it opens",
-            !unfollowed && JSON.stringify(asWoken) === '["Screens opening","Screens opening"]',
-            `following in the open's turn ${unfollowed}, then ${JSON.stringify(asWoken)}`);
+            !inTurn && JSON.stringify(asWoken) === '["Screens opening","Screens opening"]',
+            `following or working in the open's turn ${inTurn}, then ${JSON.stringify(asWoken)}`);
         Expect.expect("work felt while it's shut is shutting, and gives what the work gives",
             displays.feltOpening(() => 7) === 7
                 && theLauncher.spans[theLauncher.spans.length - 1].name === "Screens shutting",
