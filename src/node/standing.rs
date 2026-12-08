@@ -189,13 +189,14 @@ fn parks(session: &Session, parked: &HashSet<String>, boot: &Boot) -> bool {
 /// A presence's fields a shut launcher reads, which are all of it the
 /// digest holds: who it is and answers to, what it works on and where,
 /// whether it works, and what it wants. Its `state` is held too where
-/// it says `parked`; else it says the same as `busy`. A presence says
-/// much else that moves as its session works, and a harness adds to it
-/// faster than a list of what to leave out is kept: a list of seven
-/// such fields let six newer ones through, so that on 2026-12-08 a
-/// shut launcher on a home of five hundred presences heard 46 lines a
-/// minute, 270 changed records in them, and read nothing of what had
-/// moved. A field named here is one a reader of `told` acts on shut.
+/// it says `parked`; else a shut launcher reads whether it works from
+/// `busy` alone. A presence says much else that moves as its session
+/// works, and a harness adds to it faster than a list of what to leave
+/// out is kept: a list of seven such fields let six newer ones
+/// through, so that on 2026-12-08 a shut launcher on a home of five
+/// hundred presences heard 46 lines a minute, 270 changed records in
+/// them, and read nothing of what had moved. A field named here is one
+/// a reader of `told` acts on shut.
 const READ_SHUT: [&str; 20] = [
     "addresses",
     "busy",
@@ -228,10 +229,11 @@ const SHOWN_OF_RECORD: [&str; 6] = ["at", "doing", "events", "landings", "since"
 /// A digest of a session record's `fields` holding only what a shut
 /// launcher reads, so a change whose records carry no new digest tells
 /// it nothing it reads. Of its presence that is [`READ_SHUT`] alone;
-/// of its own fields, all but [`SHOWN_OF_RECORD`]. Its `state` tells
-/// only whether it
-/// runs, since its presence's `busy` tells whether it works or listens,
-/// and `standing` tells the rest. Said as hex, since a reader in JavaScript loses a
+/// of its own fields, all but [`SHOWN_OF_RECORD`]. The record's `key`,
+/// `kind`, `heard` and this digest are laid on it after, so they lie
+/// outside it. Its `state` tells only whether it runs, since its
+/// presence's `busy` tells whether it works or listens, and `standing`
+/// tells the rest. Said as hex, since a reader in JavaScript loses a
 /// number's last digits past 2^53.
 pub fn told(fields: &Value) -> String {
     let mut kept = fields.clone();
