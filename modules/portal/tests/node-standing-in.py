@@ -38,6 +38,9 @@ CELLS = [
     ("STEWRD", "The Steward Keeps What Waits on Joel", "quiet"),
     ("OLDONE", "An Old Room Nobody Has Opened Since Spring", "dormant"),
 ]
+# What the cell that needs Joel asks him, in a line, as its record says it
+# for as long as it needs him.
+ASKS = "Which room does it run in?"
 # What opens a session's key, before its cell's address.
 SESSION = "session:id-"
 # How long the cell that needs Joel has waited on him, which its row in the
@@ -66,6 +69,7 @@ def cells(*, needing: bool) -> list[dict[str, str]]:
             "title": f"\u03c0 - {name} - core.nix",
             "id": f"id-{address}",
             "standing": standing if needing or standing != NEEDS else "moving",
+            "asks": ASKS if needing and standing == NEEDS else "",
         }
         for address, name, standing in CELLS
     ]
