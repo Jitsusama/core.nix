@@ -28,10 +28,11 @@
 //!
 //! A change no live cell here claims reaches a desk, where the person's
 //! table names one for its author ([`Feeder::feed_desks`]): a live cell
-//! of the desk's quest, listed by its README, once while the change
-//! stands, told in fixed words which quest claims it where one does
-//! and lists no live cell here. Its turn is started at most once in
-//! ten minutes, and what is read between is held for the next start.
+//! of the desk's quest, or one parked here that its node can wake,
+//! listed by its README, once while the change stands, told in fixed
+//! words which quest claims it where one does and lists no live cell
+//! here. Its turn is started at most once in ten minutes, and what is
+//! read between is held for the next start.
 //! What a node fed its desks it keeps beside the items, in
 //! `<state>/receptors/<source>.desked` ([`keep_desks`]), for the node
 //! started after it, which so feeds a desk only what is new.
@@ -1029,12 +1030,11 @@ impl Claimant {
         self.realm.as_deref() == Some(realm) && self.names(item)
     }
 
-    /// Whether it is a desk's cell for `quest` in `realm`: running
-    /// here, on that quest, and listed as active by its README, which
-    /// says it is of this realm.
+    /// Whether it is a desk's cell for `quest` in `realm`, running
+    /// here or not: on that quest, and listed as active by its
+    /// README, which says it is of this realm.
     fn sits_at(&self, quest: &str, realm: &str) -> bool {
-        self.live
-            && self.quest == quest
+        self.quest == quest
             && self.realm.as_deref() == Some(realm)
             && self.sessions.contains(&self.session)
     }
@@ -1132,9 +1132,47 @@ pub struct Feeder {
     on_file: Option<Desks>,
     /// Whether the last keeping failed, and was said.
     failed: bool,
+    /// The cells parked on this machine that its node can wake, by
+    /// address, the one to wake first leading, as the node last said
+    /// them: [`Feeder::seated`] says which of them a desk's feeding
+    /// reaches.
+    woken: Vec<String>,
 }
 
 impl Feeder {
+    /// Has the cells at the addresses `parked`, and no others, stand
+    /// in for a desk no cell runs at: each is parked on this machine,
+    /// and the node wakes it for the question that starts its turn.
+    /// Of a desk's several, the one named first is fed.
+    pub fn wakes(&mut self, parked: Vec<String>) {
+        self.woken = parked;
+    }
+
+    /// The cells among `claimants` that a feeding of the desk for
+    /// `quest` in `realm` goes to: each that runs here and
+    /// [`Claimant::sits_at`] it; where none does, the first of those
+    /// parked here that its node can wake and that sits at it, and no
+    /// other, so a desk whose cells all parked has one woken and not
+    /// each. A desk with a cell running wakes none.
+    fn seated<'a>(&self, claimants: &'a [Claimant], quest: &str, realm: &str) -> Vec<&'a Claimant> {
+        let sits = |each: &&Claimant| each.sits_at(quest, realm);
+        let running: Vec<_> = (claimants.iter())
+            .filter(|each| each.live)
+            .filter(sits)
+            .collect();
+        if !running.is_empty() {
+            return running;
+        }
+        (self.woken.iter())
+            .find_map(|parked| {
+                (claimants.iter())
+                    .filter(|each| !each.live && each.address == *parked)
+                    .find(sits)
+            })
+            .into_iter()
+            .collect()
+    }
+
     /// A feeder taking up what the node before this one `kept` of its
     /// desks: each feeding held as fed and each start as made, or
     /// nothing where what it kept isn't known.
@@ -1309,14 +1347,15 @@ impl Feeder {
     /// its reason, by the author its receptor said, one of the desk's,
     /// and by its repository where the desk keeps to some; an item
     /// saying no author is no desk's. Its cells are those of its quest
-    /// that [`Claimant::sits_at`] it, each fed once while the item
+    /// that are [`Feeder::seated`] at it, each fed once while the item
     /// stands, as a claimant is and by the same count, so one fed here
     /// isn't fed again should its quest claim the item later.
     ///
     /// A cell's turn is started at most once in [`QUIET_FOR`], and
     /// nothing is said to it between: what is read meanwhile is held,
     /// neither said nor counted as fed, so none sits unread on a cell
-    /// nothing woke. Where a start is due, everything held for the
+    /// nothing woke; a parked cell's start is what its node wakes it
+    /// for. Where a start is due, everything held for the
     /// cell is said at once, each but the last as an fyi and the last
     /// as the one that starts its turn, so the cell wakes to all of
     /// it. One `say` couldn't say stays held: an fyi for the next
@@ -1388,11 +1427,7 @@ impl Feeder {
             let cells = desks
                 .iter()
                 .filter(|desk| desk.reason() == item.reason() && desk.by(by) && desk.within(&repo))
-                .flat_map(|desk| {
-                    claimants
-                        .iter()
-                        .filter(|each| each.sits_at(desk.quest(), realm))
-                });
+                .flat_map(|desk| self.seated(claimants, desk.quest(), realm));
             for cell in cells {
                 let said = (cell.address.clone(), item.named(), item.reason());
                 let owed = held.entry(cell.address.clone()).or_default();
