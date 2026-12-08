@@ -22416,11 +22416,10 @@ impl<S: Store> Shared<S> {
         marked: Option<bool>,
     ) -> Result<(By, By, Option<String>), String> {
         let ((by, claims, charged), unlisted) = self.judged_noting().await?;
-        if let Some(unlisted) = &unlisted {
+        if let (Some(unlisted), Some(process)) = (&unlisted, self.client) {
             said!(
-                "the asker of a start, process {:?}, is judged {by} and claimed by no \
-                 session: {unlisted}",
-                self.client
+                "the asker of a start, process {process}, is judged {by} and claimed by no \
+                 session: {unlisted}"
             );
         }
         if by != By::Person && self.arrives_home_on_a_links_word(asked, &claims, marked) {
