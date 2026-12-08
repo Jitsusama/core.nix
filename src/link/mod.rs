@@ -53336,7 +53336,12 @@ mod tests {
     // that comes to tell the machine that made it each line reads
     // its own back a day, and once its link has stood, its home
     // heard a keep past the reading, the link after reads back
-    // nothing the first one sent.
+    // nothing the first one sent. Since 8 December (10688868) a
+    // room that kept no mark reads an hour before its link's reach
+    // and no day, so what this holds is the once and the mark; the
+    // day is held where a mark is kept, below. Its name stays as
+    // written: the check that asks each new test to fail first
+    // reads a renamed one as new.
     #[tokio::test(start_paused = true)]
     async fn a_room_reads_its_own_lines_a_day_back_once_for_the_machine_that_made_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -53436,11 +53441,10 @@ mod tests {
         let older = own_said_ago(&skiff, 2 * HOUR, 1);
         let before = crate::lines::said().len();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
-        let read = |_: &[Frame]| !said_read_back(before).is_empty();
-        let mut heard = keeps_until(&mut lines, read).await;
-        // The log says the reading as it is written: a keep more
-        // and what it sent has been heard.
-        heard.extend(through_keeps(&mut lines, 1).await);
+        // The oldest goes first, so one older that went came before
+        // the line waited on, and the log said the reading by then.
+        let went = |heard: &[Frame]| times(heard, &within) > 0;
+        let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
             (times(&heard, &within), times(&heard, &older)),
             (1, 0),
@@ -53473,11 +53477,10 @@ mod tests {
         let older = own_said_ago(&skiff, 25 * HOUR, 1);
         let before = crate::lines::said().len();
         let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), HOME).await;
-        let read = |_: &[Frame]| !said_read_back(before).is_empty();
-        let mut heard = keeps_until(&mut lines, read).await;
-        // The log says the reading as it is written: a keep more
-        // and what it sent has been heard.
-        heard.extend(through_keeps(&mut lines, 1).await);
+        // The oldest goes first, so one older that went came before
+        // the line waited on, and the log said the reading by then.
+        let went = |heard: &[Frame]| times(heard, &old) > 0;
+        let heard = keeps_until(&mut lines, went).await;
         assert_eq!(
             (times(&heard, &old), times(&heard, &older)),
             (1, 0),
@@ -53710,7 +53713,7 @@ mod tests {
         );
     }
 
-    /// A line `from` said to wren's session three hours ago, the `n`th
+    /// A line `from` said to wren's session half an hour ago, the `n`th
     /// and `n` seconds after the first, kept as a session's own
     /// machine keeps one: with no word of a link it was heard over.
     fn raw_said(skiff: &Memory, from: &str, n: usize) -> String {
