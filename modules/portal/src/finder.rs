@@ -139,6 +139,12 @@ pub fn place<'a>(cell: &'a Cell, order: &'a Order) -> Place<'a> {
     )
 }
 
+/// What the preview says in place of a cell's three lines until the
+/// node has said its session, and again once the node gives it no
+/// more: lines that were read are shown as they are now or not at
+/// all, and room left blank would read as a cell that says none.
+const UNSEEN: &str = "its lines aren't read yet";
+
 /// What a row says of a wait that hasn't been read from the node yet,
 /// so a cell that needs him never stands with nothing said of how
 /// long.
@@ -659,7 +665,8 @@ fn list(
 
 /// Draws the chosen cell beside the list or under it: its name, how it
 /// stands and its address, then the three lines it keeps above its
-/// prompt, each where its session says one.
+/// prompt, each where its session says one, or that they aren't read
+/// where the node hasn't said its session.
 fn preview(
     frame: &mut Frame,
     (first, top): (u16, u16),
@@ -687,14 +694,17 @@ fn preview(
     }
     let address = one_line(&cell.address);
     frame.write(at, stands, &address, inks.muted, first + across - at);
-    let said = shows.seen.map(|seen| &seen["presence"]["strip"]);
+    let mut row = top + 3;
+    let Some(said) = shows.seen.map(|seen| &seen["presence"]["strip"]) else {
+        frame.write(first, row, &cut(UNSEEN, room), inks.muted, across);
+        return;
+    };
     // Each line's words start at one column, a gap past the longest of
     // their names.
     let names = LINES.iter().map(|(_, name)| width(name)).max().unwrap_or(0);
     let from = first + u16::try_from(names).unwrap_or(0) + 2;
-    let mut row = top + 3;
     for (field, name) in LINES {
-        let Some(words) = said.and_then(|said| said[field]["text"].as_str()) else {
+        let Some(words) = said[field]["text"].as_str() else {
             continue;
         };
         frame.write(first, row, name, inks.muted, across);

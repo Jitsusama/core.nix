@@ -1,10 +1,12 @@
 //! What the window asks the node while it stays open: one cell's
-//! session, to show beside the finder's list; the words that join it,
-//! to open it in the window's place; and since when each cell that
-//! needs Joel has, which orders them. Each is a round trip to the
-//! node's socket, so they are asked on a thread of their own and answered
-//! to the window as they come, and a key never waits on the node.
+//! session, watched while the finder's choice rests on it, to show
+//! beside the list; the words that join it, to open it in the window's
+//! place; and since when each cell that needs Joel has, which orders
+//! them. Each waits on the node's socket, so they are asked on threads
+//! of their own and answered to the window as they come, and a key
+//! never waits on the node.
 
+use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread;
 
@@ -13,7 +15,7 @@ use serde_json::Value;
 use terminal_kit::{Exit, Failure};
 
 use crate::cells::{self, Asks, Cell, Waits, Wants};
-use crate::node::{self, Node};
+use crate::node::{self, Node, Watched};
 
 /// The node a window's cells are read from, and how a join asks it.
 #[derive(Clone, Debug)]
@@ -32,6 +34,22 @@ impl Reach {
     /// no such session.
     pub fn session(&self, cell: &Cell) -> Result<Value, Failure> {
         node::session(&self.node, &cell.session)
+    }
+
+    /// A cell's session watched: `answer` hears it as the node first
+    /// says it and at each change, and that the node gave nothing
+    /// where it holds none, won't say it, or isn't there to watch. The
+    /// watch is open until what this gives is dropped.
+    fn look(&self, cell: &Cell, answer: &Arc<Answers>) -> Option<Watched> {
+        let seen = |address: &str, session| Answered::Seen(address.to_owned(), session);
+        let (address, hears) = (cell.address.clone(), Arc::clone(answer));
+        let watched = node::watching(&self.node, &cell.session, move |session| {
+            hears(seen(&address, session));
+        });
+        if watched.is_err() {
+            answer(seen(&cell.address, None));
+        }
+        watched.ok()
     }
 
     /// Since when each of the cells that need Joel has, as the node's
@@ -104,11 +122,13 @@ fn told_apart(session: Result<Value, Failure>) -> Result<Result<Value, Failure>,
     }
 }
 
+/// What hears each answer to the window, from whichever thread has
+/// one.
+type Answers = dyn Fn(Answered) + Send + Sync;
+
 /// One thing the window asks.
 #[derive(Debug)]
 pub enum Asked {
-    /// A cell's session, to look at.
-    Look(Cell),
     /// The words that join a cell.
     Join(Cell),
     /// Since when each of the cells that need Joel has.
@@ -118,8 +138,9 @@ pub enum Asked {
 /// One answer to the window.
 #[derive(Debug)]
 pub enum Answered {
-    /// The session of the cell at an address, or nothing where the node
-    /// gave none.
+    /// The session of the cell at an address as the node says it now,
+    /// said again at each change while the cell is looked at, or
+    /// nothing where the node gave none.
     Seen(String, Option<Value>),
     /// The words that join a cell, or why nothing joins it.
     Words(Box<Cell>, Result<Vec<String>, Failure>),
@@ -128,14 +149,37 @@ pub enum Answered {
     Waited(Wants, Option<Waits>),
 }
 
+/// Starts the thread that watches the session of the cell the
+/// finder's choice rests on, and gives where to send which cell that
+/// is, or that it rests on none. One session is watched at a time:
+/// the watch of a cell is dropped as another is looked at, or none,
+/// and when the window drops what this gives, so a node is never left
+/// holding a watch nobody reads. A cell looked at gives way to one
+/// looked at after it, as what's asked does.
+pub fn looking(
+    reach: Reach,
+    answer: impl Fn(Answered) + Send + Sync + 'static,
+) -> Sender<Option<Cell>> {
+    let answer: Arc<Answers> = Arc::new(answer);
+    let (looked, looks) = mpsc::channel::<Option<Cell>>();
+    thread::spawn(move || {
+        let mut watched = None;
+        while let Some(cell) = newest(&looks) {
+            // The old watch is shut before the new one opens.
+            drop(watched.take());
+            watched = cell.and_then(|cell| reach.look(&cell, &answer));
+        }
+    });
+    looked
+}
+
 /// Starts the thread that asks, and gives where to send what's asked.
-/// Whatever is asked gives way to what's asked after it: only the cell
-/// the choice rests on is shown, and a cell is opened only while no key
-/// has been pressed since it was chosen, which anything asked later
-/// took. So a node that is slow is waited on once, for what's wanted
-/// now. The window starts one for what it asks of a cell and another
-/// for the waits, so neither gives way to the other. The thread ends
-/// when the window drops what this gives.
+/// Whatever is asked gives way to what's asked after it: a cell is
+/// opened only while no key has been pressed since it was chosen,
+/// which anything asked later took. So a node that is slow is waited
+/// on once, for what's wanted now. The window starts one for what it
+/// asks of a cell and another for the waits, so neither gives way to
+/// the other. The thread ends when the window drops what this gives.
 pub fn asking(reach: Reach, answer: impl Fn(Answered) + Send + 'static) -> Sender<Asked> {
     answering(move |asked| answered(&reach, asked), answer)
 }
@@ -156,7 +200,7 @@ fn answering(
 
 /// The next thing to answer: the last of what's waiting; none once
 /// nobody is left to ask.
-fn newest(asks: &Receiver<Asked>) -> Option<Asked> {
+fn newest<Asked>(asks: &Receiver<Asked>) -> Option<Asked> {
     let mut asked = asks.recv().ok()?;
     while let Ok(next) = asks.try_recv() {
         asked = next;
@@ -166,9 +210,6 @@ fn newest(asks: &Receiver<Asked>) -> Option<Asked> {
 
 fn answered(reach: &Reach, asked: Asked) -> Answered {
     match asked {
-        // A session the node can't give is shown as nothing said, which
-        // is what the list beside it already shows.
-        Asked::Look(cell) => Answered::Seen(cell.address.clone(), reach.session(&cell).ok()),
         Asked::Join(cell) => {
             let words = reach.words(&cell);
             Answered::Words(Box::new(cell), words)
@@ -231,14 +272,13 @@ mod tests {
         // The node standing in is slow over the first cell alone: it
         // says when it's asked, and answers once it's let.
         let ask = move |asked: Asked| match asked {
-            Asked::Look(cell) => {
+            Asked::Join(cell) => {
                 if cell.address == "FIRST1" {
                     started.send(()).expect("the test waits");
                     released.recv().expect("the test lets it go");
                 }
-                Answered::Seen(cell.address, None)
+                Answered::Words(Box::new(cell), Ok(vec![]))
             }
-            Asked::Join(cell) => Answered::Words(Box::new(cell), Ok(vec![])),
             Asked::Waits(wants) => Answered::Waited(wants, None),
         };
         let asked = answering(ask, move |answered| {
@@ -249,13 +289,13 @@ mod tests {
             };
             answer.send(said).expect("the test hears");
         });
-        asked.send(Asked::Look(cell("FIRST1"))).expect("it's asked");
+        asked.send(Asked::Join(cell("FIRST1"))).expect("it's asked");
         starts.recv().expect("the first is asked of the node");
         // All of these wait while the node is slow over the first.
         for later in [
-            Asked::Look(cell("PASSED")),
+            Asked::Join(cell("PASSED")),
+            Asked::Waits(Wants::new()),
             Asked::Join(cell("GIVEN1")),
-            Asked::Look(cell("PASSED")),
             Asked::Join(cell("LATEST")),
         ] {
             asked.send(later).expect("it's asked");
@@ -266,7 +306,7 @@ mod tests {
         let said: Vec<String> = answers.iter().collect();
         assert_eq!(
             said,
-            ["seen FIRST1", "words LATEST"],
+            ["words FIRST1", "words LATEST"],
             "a slow node was asked what nobody waits for any more"
         );
     }

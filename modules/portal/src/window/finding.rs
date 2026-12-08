@@ -148,17 +148,22 @@ impl<Out: Write> Window<Out> {
         fits
     }
 
-    /// Keeps the choice on its cell as the node's cells change, and
-    /// asks for that cell's session again where its record moved, since
-    /// what it keeps above its prompt may have moved with it.
+    /// Keeps the choice on its cell as the node's cells change. What
+    /// that cell keeps above its prompt is watched, so its record
+    /// moving asks nothing; only where the cell comes to be another
+    /// session is that one watched in the first's place.
     pub(super) fn found_again(&mut self) {
         if self.sought().is_none() {
             return;
         }
-        let was = self.finding.choice.cell(&self.finding.found).cloned();
+        let session = |finding: &Finding| {
+            let chosen = finding.choice.cell(&finding.found);
+            chosen.map(|cell| cell.session.clone())
+        };
+        let was = session(&self.finding);
         self.find();
         self.finding.choice.settle(&self.finding.found);
-        if was.as_ref() != self.finding.choice.cell(&self.finding.found) {
+        if was != session(&self.finding) {
             self.finding.looked = None;
         }
         self.look();
@@ -175,8 +180,18 @@ impl<Out: Write> Window<Out> {
     /// again asks the node anew and shows nothing as old as the last.
     pub(super) fn settled(&mut self) {
         if self.sought().is_none() {
-            self.finding = Finding::default();
+            self.forgets();
         }
+    }
+
+    /// Forgets what a finder held, and ends the watch of the session
+    /// it looked at: with no list to show it beside, nobody reads it.
+    fn forgets(&mut self) {
+        if self.finding.looked.is_some() {
+            // A thread that has gone watches nothing already.
+            let _ = self.looks.send(None);
+        }
+        self.finding = Finding::default();
     }
 
     /// Whether a key or a paste is nobody's. While a cell is being
@@ -223,8 +238,10 @@ impl<Out: Write> Window<Out> {
         }
     }
 
-    /// Asks the node for the session of the cell the choice rests on,
-    /// once for each cell it comes to rest on.
+    /// Has the session of the cell the choice rests on watched, once
+    /// for each cell it comes to rest on: the watch of the cell it
+    /// rested on before ends as this one begins, and where it rests on
+    /// none no session is watched.
     fn look(&mut self) {
         let chosen = self.finding.choice.cell(&self.finding.found);
         let address = chosen.map(|cell| cell.address.clone());
@@ -232,11 +249,12 @@ impl<Out: Write> Window<Out> {
             return;
         }
         self.finding.looked = address;
-        if let Some(cell) = chosen {
-            // A thread that has gone leaves the preview at what the
-            // list says, which is still true.
-            let _ = self.asks.send(Asked::Look(cell.clone()));
-        }
+        // What was seen was another session's, or this one's before
+        // its watch ended: neither is shown as what it says now.
+        self.finding.seen = None;
+        // A thread that has gone leaves the preview saying the lines
+        // aren't read, which is still true.
+        let _ = self.looks.send(chosen.cloned());
     }
 
     /// Opens the cell the choice rests on: the one already here by
@@ -252,7 +270,7 @@ impl<Out: Write> Window<Out> {
             return;
         };
         let listed = matches!(self.modes.mode, Mode::Listed(_));
-        self.finding = Finding::default();
+        self.forgets();
         if listed && cell.address == self.cell.address {
             self.modes.stand(&[]);
             self.modes.note = None;
