@@ -3274,4 +3274,48 @@ mod tests {
             .expect_err("its own hour is spent");
         assert!(why.contains(&osprey_full()), "its own, whole: {why}");
     }
+
+    // The same council: nothing held that the number they share
+    // counts no start a cell is charged for, so one that counted
+    // every start would have the cells that live here spend the
+    // rooms' hour, the fault of 8 December turned about.
+    #[test]
+    fn starts_cells_are_charged_for_spend_none_of_the_number_the_rest_share() {
+        let (_dir, starts) = book();
+        let cells = ["OSPREY", "KESTREL", "HERON1", "WREN01"];
+        kept_each(&starts, RELAYED_AN_HOUR, |number, at| {
+            agent(cells[number % cells.len()], at)
+        });
+        started(&starts, relayed(Some("gull"), true, NOW + 900), "h");
+        started(&starts, relayed(None, false, NOW + 900), "h");
+    }
+
+    // The same council: which limit a refusal says where two bind at
+    // once was held by no case. It says the one whose room comes
+    // last, and of two that come together the narrower: a machine's
+    // own number before the one all such starts share, and that one
+    // before the node's.
+    #[test]
+    fn of_two_limits_whose_room_comes_together_the_narrower_is_said() {
+        let (_dir, starts) = book();
+        three_rooms_hours(&starts);
+        let why = starts
+            .admit(relayed(Some("wren"), true, NOW + 900))
+            .expect_err("wren's hour and the shared one are spent");
+        assert!(
+            why.contains(&format!(
+                "agents of no known cell relayed from wren started {CELL_AN_HOUR} sessions"
+            )),
+            "its own machine's number is said: {why}"
+        );
+
+        kept_each(&starts, CELL_AN_HOUR, |_, at| agent("OSPREY", at));
+        let why = starts
+            .admit(relayed(Some("gull"), true, NOW + 900))
+            .expect_err("the shared hour and the node's are spent");
+        assert!(
+            why.contains(&format!("at most {RELAYED_AN_HOUR} an hour")),
+            "the number such starts share is said, not the node's: {why}"
+        );
+    }
 }
