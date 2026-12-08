@@ -7944,6 +7944,348 @@ mod tests {
         Some(ids.filter_map(Value::as_str).map(str::to_owned).collect())
     }
 
+    /// The lines said on this thread past its first `before` that
+    /// say a file of what is older is given up.
+    fn given_up_since(before: usize) -> Vec<String> {
+        (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.contains("is taken as none, none of that is judged again"))
+            .collect()
+    }
+
+    // Council 000145, four readers: the sixty keeps a file of what
+    // is older stood shut for were no hour. A link keeps only as
+    // what it holds moves and as it ends, so links that redialled
+    // spent them in minutes, during the very fault they were to
+    // outlast; and a node started again began them anew, so a file
+    // that never opens could stand for good. The hour is the
+    // clock's, from the keep that first found the file shut, and
+    // is kept in a file beside it.
+    #[test]
+    fn a_file_of_what_is_older_stands_shut_an_hour_by_the_clock_through_a_start() {
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let (dir, store) = store();
+        let claims = dir.path().join("claims");
+        let held = BTreeSet::from([kept_sent(&store, KEPT_AT - 2 * MINUTE, 0)]);
+        store
+            .keep_held_as_of("kestrel", &held, 0, KEPT_AT)
+            .expect("what was held back is kept");
+        let older = claims.join("kestrel.heldlong");
+        assert_eq!(
+            fs::read_to_string(&older).ok().as_deref(),
+            Some("[]"),
+            "the store wrote what is older itself"
+        );
+        moded(&older, 0o000);
+        let before = crate::lines::said().len();
+        let read = store.held_back("kestrel", 0);
+        for keep in 0..61 {
+            store
+                .keep_held_as_of("kestrel", &read, 0, KEPT_AT + MINUTE + keep)
+                .unwrap_or_else(|error| panic!("keep {keep} is kept: {error}"));
+        }
+        let said = given_up_since(before);
+        assert!(
+            said.is_empty() && fs::read(&older).is_err(),
+            "sixty-one keeps within the minute gave it up: {said:?}"
+        );
+
+        // The node starts again: another store over the same folders.
+        drop(store);
+        let again = Folders::open(&dir.path().join("mesh"), &claims).expect("the folders open");
+        let read = again.held_back("kestrel", 0);
+        again
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + HOUR)
+            .expect("a keep a minute short of the hour is kept");
+        let said = given_up_since(before);
+        assert!(
+            said.is_empty() && fs::read(&older).is_err(),
+            "it stands a minute short of its hour, through a start: {said:?}"
+        );
+        again
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + MINUTE + HOUR)
+            .expect("the keep at the hour is kept");
+        let said = given_up_since(before);
+        assert_eq!(said.len(), 1, "the keep at its hour gives it up, once");
+        assert_eq!(
+            fs::read_to_string(&older).ok().as_deref(),
+            Some("[]"),
+            "and it is written over, to be read by the next: {said:?}"
+        );
+        assert!(
+            !claims.join("kestrel.heldshut").exists(),
+            "nothing says it is shut any more"
+        );
+    }
+
+    /// The lines said on this thread past its first `before` that
+    /// name the file of when kestrel's was found shut.
+    fn of_the_times_since(before: usize) -> Vec<String> {
+        (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.contains("kestrel.heldshut"))
+            .collect()
+    }
+
+    /// Holds that times which `spoil` leaves in the file beside
+    /// one found shut are taken as none: said once, written over
+    /// with the keep that found them so as the first, and no
+    /// reason for the file to stand longer than an hour from it.
+    /// The file given up is one this store wrote itself, and is
+    /// written over all the same.
+    fn a_time_taken_as_none_begins_at_its_keep(spoil: impl Fn(&Path)) {
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let (dir, store) = store();
+        let claims = dir.path().join("claims");
+        let held = BTreeSet::from([kept_sent(&store, KEPT_AT - 2 * MINUTE, 0)]);
+        store
+            .keep_held_as_of("kestrel", &held, 0, KEPT_AT)
+            .expect("what was held back is kept");
+        let (older, shut) = (
+            claims.join("kestrel.heldlong"),
+            claims.join("kestrel.heldshut"),
+        );
+        moded(&older, 0o000);
+        spoil(&shut);
+        let before = crate::lines::said().len();
+        let read = store.held_back("kestrel", 0);
+        store
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + MINUTE)
+            .expect("the keep that finds no time is kept");
+        let said = of_the_times_since(before);
+        assert_eq!(said.len(), 1, "what says no time is said, once: {said:?}");
+        let times = (fs::read(&shut).ok())
+            .and_then(|text| serde_json::from_slice::<(i64, i64, i64)>(&text).ok());
+        assert_eq!(
+            times,
+            Some((KEPT_AT + MINUTE, KEPT_AT + MINUTE, KEPT_AT + MINUTE)),
+            "the hour begins at the keep that found no time"
+        );
+
+        store
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + HOUR)
+            .expect("a keep a minute short of the hour is kept");
+        assert!(
+            given_up_since(before).is_empty() && of_the_times_since(before).len() == 1,
+            "it stands a minute short of its hour, and the time is said no more"
+        );
+        store
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + MINUTE + HOUR)
+            .expect("the keep at the hour is kept");
+        assert_eq!(
+            given_up_since(before).len(),
+            1,
+            "the keep at its hour gives the file up"
+        );
+        assert_eq!(
+            fs::read_to_string(&older).ok().as_deref(),
+            Some("[]"),
+            "and writes it over, though it wrote the same there before"
+        );
+    }
+
+    // G2E0EI's hold on the file beside the record (8 December): one
+    // there that says no time is taken as none and said, never as
+    // a reason for the file to stand longer than an hour from the
+    // keep that found it so.
+    #[test]
+    fn a_time_first_found_shut_that_says_none_is_said_and_begins_at_that_keep() {
+        a_time_taken_as_none_begins_at_its_keep(|shut| {
+            fs::write(shut, "soon").expect("the time is written as no time");
+        });
+    }
+
+    // Council 000147 (F2, F9): nor is one that says a time yet to
+    // come, which would have the file stand until that time came,
+    // and for good where it is far.
+    #[test]
+    fn a_time_first_found_shut_that_is_yet_to_come_is_said_and_begins_at_that_keep() {
+        a_time_taken_as_none_begins_at_its_keep(|shut| {
+            let far = KEPT_AT + 1000 * HOUR;
+            fs::write(shut, format!("[{far},{far},{far}]")).expect("the times are written");
+        });
+    }
+
+    // Council 000147 (F9): nor is one this account has no leave to
+    // read, which only writing it again mends.
+    #[test]
+    fn a_time_first_found_shut_that_none_may_read_is_said_and_begins_at_that_keep() {
+        a_time_taken_as_none_begins_at_its_keep(|shut| {
+            let (first, last) = (KEPT_AT - 50 * MINUTE, KEPT_AT);
+            fs::write(shut, format!("[{first},{first},{last}]")).expect("the times are written");
+            moded(shut, 0o000);
+        });
+    }
+
+    // Council 000147 (F3, F8, F21): what a file given up leaves.
+    // The hour's is read without it and kept with what the link
+    // holds, none of what was older is judged again, the line says
+    // so in its own words, and a keep after says nothing more.
+    #[test]
+    fn a_file_of_what_is_older_given_up_leaves_its_hour_and_what_the_link_holds() {
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let (dir, store) = store();
+        let claims = dir.path().join("claims");
+        let long_past = kept_sent(&store, KEPT_AT - 180 * MINUTE, 0);
+        let hours = kept_sent(&store, KEPT_AT - 2 * MINUTE, 1);
+        let held = BTreeSet::from([long_past.clone(), hours.clone()]);
+        store
+            .keep_held_as_of("kestrel", &held, 0, KEPT_AT)
+            .expect("what was held back is kept");
+        let older = claims.join("kestrel.heldlong");
+        assert_eq!(
+            fs::read_to_string(&older).ok(),
+            Some(format!("[\"{long_past}\"]")),
+            "what is older than the hour is kept beside it"
+        );
+        drop(store);
+        moded(&older, 0o000);
+        let before = crate::lines::said().len();
+
+        let store = Folders::open(&dir.path().join("mesh"), &claims).expect("the folders open");
+        assert_eq!(
+            store.held_back("kestrel", 0),
+            BTreeSet::from([hours.clone()]),
+            "the hour's is read without what is older"
+        );
+        let since = BTreeSet::from([kept_sent(&store, KEPT_AT, 2)]);
+        store
+            .keep_held_as_of("kestrel", &since, 0, KEPT_AT + MINUTE)
+            .expect("a keep that finds it shut is kept");
+        store
+            .keep_held_as_of("kestrel", &since, 0, KEPT_AT + MINUTE + HOUR)
+            .expect("the keep at the hour is kept");
+        let said = given_up_since(before);
+        assert_eq!(said.len(), 1, "the keep at its hour gives it up, once");
+        assert!(
+            said[0].starts_with(
+                "what was held back from kestrel from before its hour, kept in \
+                 kestrel.heldlong, was found shut by each keep for an hour, none over an \
+                 hour after the one before, or by each for a week, so it is taken as none, \
+                 none of that is judged again, and it is written over: "
+            ),
+            "it says what it gave up and why: {said:?}"
+        );
+        store
+            .keep_held_as_of("kestrel", &since, 0, KEPT_AT + 2 * MINUTE + HOUR)
+            .expect("a keep after is kept");
+        assert_eq!(given_up_since(before).len(), 1, "a keep after says no more");
+
+        drop(store);
+        let again = Folders::open(&dir.path().join("mesh"), &claims).expect("the folders open");
+        let left: BTreeSet<String> = since.union(&BTreeSet::from([hours])).cloned().collect();
+        assert_eq!(
+            again.held_back("kestrel", 0),
+            left,
+            "the hour's and what the link held, and none of what was older"
+        );
+    }
+
+    // Council 000147 (F1, F19): two keeps that find the file shut
+    // over an hour apart, with none between, are no hour of it
+    // shut: a node that wasn't running, or a link whose holds
+    // didn't move, looked at nothing meanwhile, and a want of
+    // descriptors at each of two starts is two that passed. The
+    // later keep is the first again, and the hour runs from it.
+    #[test]
+    fn a_file_found_shut_over_an_hour_after_the_last_keep_found_it_so_stands_anew() {
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let (dir, store) = store();
+        let claims = dir.path().join("claims");
+        let held = BTreeSet::from([kept_sent(&store, KEPT_AT - 2 * MINUTE, 0)]);
+        store
+            .keep_held_as_of("kestrel", &held, 0, KEPT_AT)
+            .expect("what was held back is kept");
+        let older = claims.join("kestrel.heldlong");
+        moded(&older, 0o000);
+        let before = crate::lines::said().len();
+        let read = store.held_back("kestrel", 0);
+        store
+            .keep_held_as_of("kestrel", &read, 0, KEPT_AT + MINUTE)
+            .expect("a keep that finds it shut is kept");
+
+        // The node starts again two hours on, and finds it shut.
+        drop(store);
+        let again = Folders::open(&dir.path().join("mesh"), &claims).expect("the folders open");
+        let read = again.held_back("kestrel", 0);
+        let anew = KEPT_AT + MINUTE + 2 * HOUR;
+        again
+            .keep_held_as_of("kestrel", &read, 0, anew)
+            .expect("a keep two hours on is kept");
+        again
+            .keep_held_as_of("kestrel", &read, 0, anew + HOUR - MINUTE)
+            .expect("a keep a minute short of an hour from it is kept");
+        let said = given_up_since(before);
+        assert!(
+            said.is_empty() && fs::read(&older).is_err(),
+            "none looked for two hours, and it was given up: {said:?}"
+        );
+        assert!(
+            of_the_times_since(before).is_empty(),
+            "an hour that begins anew so is no fault to say"
+        );
+        again
+            .keep_held_as_of("kestrel", &read, 0, anew + HOUR)
+            .expect("the keep an hour from it is kept");
+        assert_eq!(
+            given_up_since(before).len(),
+            1,
+            "an hour of keeps from the later one gives it up"
+        );
+    }
+
+    // Council 000148 (F26, F32, F40): keeps over an hour apart
+    // each begin the hour anew, so a file that never opens, on a
+    // link whose holds move seldom, would stand for good. It
+    // stands a week from the first keep that found it shut, and
+    // is given up then: a link reaches no further back, so by
+    // then it names nothing a keep wouldn't let go.
+    #[test]
+    fn a_file_found_shut_by_keeps_over_an_hour_apart_is_given_up_at_its_week() {
+        const DAY: i64 = 24 * HOUR;
+        if rustix::process::geteuid().is_root() {
+            return;
+        }
+        let (dir, store) = store();
+        let claims = dir.path().join("claims");
+        let held = BTreeSet::from([kept_sent(&store, KEPT_AT - 2 * MINUTE, 0)]);
+        store
+            .keep_held_as_of("kestrel", &held, 0, KEPT_AT)
+            .expect("what was held back is kept");
+        let older = claims.join("kestrel.heldlong");
+        moded(&older, 0o000);
+        let before = crate::lines::said().len();
+        let read = store.held_back("kestrel", 0);
+        let first = KEPT_AT + MINUTE;
+        for days in 0..7 {
+            store
+                .keep_held_as_of("kestrel", &read, 0, first + days * DAY)
+                .unwrap_or_else(|error| panic!("the keep of day {days} is kept: {error}"));
+        }
+        store
+            .keep_held_as_of("kestrel", &read, 0, first + 7 * DAY - MINUTE)
+            .expect("a keep a minute short of the week is kept");
+        let said = given_up_since(before);
+        assert!(
+            said.is_empty() && fs::read(&older).is_err(),
+            "it stands short of its week, each keep the first again: {said:?}"
+        );
+        store
+            .keep_held_as_of("kestrel", &read, 0, first + 7 * DAY)
+            .expect("the keep at the week is kept");
+        assert_eq!(
+            given_up_since(before).len(),
+            1,
+            "a week from the first keep that found it shut gives it up"
+        );
+    }
+
     // KP0L6A (8fd813c2), 8 December 2026, on K205V7's reads of the
     // claims on the machine every room's link ends at (41bac554,
     // 148b30e1): each machine's record of what was held back from
