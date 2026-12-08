@@ -644,3 +644,125 @@ async fn a_done_file_alone_and_a_carry_after_one_refused_each_say_it_left() {
         "a carry ordered after the one it refused is one it may have left by"
     );
 }
+
+// Our round on #1687 (F1, F2, F21, F24): a node holds one presence a
+// session, so once another machine says anything of a session kept
+// as ended here, nothing here says how it stands: parked there to be
+// woken, running there with that machine out of reach, or named by a
+// stub another machine relayed, it passed for ended still. It went
+// on, and is no end here though that machine forgets it later.
+#[tokio::test]
+async fn an_end_is_told_of_no_session_another_machine_says_anything_of() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    for id in ["0e51", "0e52", "0e53"] {
+        session(&store, id, false, 0, &json!({}));
+    }
+    let skiff = started(dir.path(), &store);
+    assert_eq!(ended(&skiff), ["0e51", "0e52", "0e53"], "each ended");
+
+    // One is parked on kestrel, and a stub kestrel relayed names the
+    // next as tern's; the node has heard so but not looked since.
+    let there = |id: &str, more: &Value| {
+        let mut says = json!({"session": id, "addresses": [id.to_ascii_uppercase()],
+                              "groups": [], "busy": false,
+                              "at": jiff::Timestamp::now().to_string()});
+        for (key, value) in more.as_object().into_iter().flatten() {
+            says[key] = value.clone();
+        }
+        says
+    };
+    store.start_elsewhere(
+        "0e51",
+        "kestrel",
+        there("0e51", &json!({"state": "parked"})),
+    );
+    let stub = there("0e52", &json!({"relayedFrom": "kestrel"}));
+    store.start_elsewhere("0e52", "tern", stub);
+    skiff.read_sessions();
+    assert_eq!(ended(&skiff), ["0e53"], "neither is ended as it is asked");
+    looks(&skiff);
+    assert_eq!(ended(&skiff), ["0e53"], "nor once the node looked");
+
+    // Kestrel forgets the one parked there: nothing says it ended.
+    store
+        .remove_presence("0e51", "kestrel")
+        .expect("its presence goes");
+    looks(&skiff);
+    assert_eq!(ended(&skiff), ["0e53"], "it went on, and is no end here");
+}
+
+// The same round (F3, F32): a reading of the presences that came up
+// short says nothing of the sessions it left out, and each may stand
+// as it did. None is told from one, nor noted by one.
+#[tokio::test]
+async fn no_end_is_told_while_the_presences_read_short() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    session(&store, "0e51", false, 0, &json!({}));
+    session(&store, "0e52", false, 0, &json!({}));
+    let skiff = started(dir.path(), &store);
+    assert_eq!(ended(&skiff), ["0e51", "0e52"], "both ended");
+
+    store.refuse_presences(&["0e52"]);
+    skiff.read_sessions();
+    assert!(ended(&skiff).is_empty(), "none as it is asked");
+    session(&store, "0e54", false, 0, &json!({}));
+    looks(&skiff);
+    assert!(ended(&skiff).is_empty(), "nor once the node looked");
+
+    store.refuse_presences(&[]);
+    looks(&skiff);
+    assert_eq!(
+        ended(&skiff),
+        ["0e51", "0e52", "0e54"],
+        "each is once every presence reads"
+    );
+}
+
+// The same round (F4, F23, F36): a record that began later than the
+// node's clock reads, as one whose clock went back does, began then
+// all the same. Moved back to the clock's reading, it would take a
+// session that left before it truly began for one it knows of.
+#[tokio::test]
+async fn a_record_that_began_past_the_clock_notes_none_until_then() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), -1);
+    let store = Memory::default();
+    let skiff = started(dir.path(), &store);
+    session(&store, "0e51", false, 0, &json!({}));
+    looks(&skiff);
+    assert!(
+        ended(&skiff).is_empty(),
+        "one that last spoke before the record began is never noted"
+    );
+}
+
+// HBZALA (20de1259) and the same round (F43): the file is the node
+// account's to write, and a line laid there that says a session
+// ended, of one that last said anything before the file began, says
+// what the record can't know.
+#[tokio::test]
+async fn an_end_the_file_says_of_before_it_began_is_not_kept() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seen = |days: i64| {
+        let at = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(24 * days);
+        at.to_string()
+    };
+    let lines = [
+        json!({"began": seen(2)}),
+        json!({"session": "0e58", "since": seen(1), "at": seen(1), "why": "ended"}),
+        json!({"session": "0e59", "since": seen(5), "at": seen(3), "why": "ended"}),
+    ];
+    let said: String = lines.iter().map(|line| line.to_string() + "\n").collect();
+    fs::write(dir.path().join("ends-work.jsonl"), said).expect("the file");
+    let store = Memory::default();
+    let skiff = started(dir.path(), &store);
+    assert_eq!(
+        ended(&skiff),
+        ["0e58"],
+        "the one from since it began is told, and not the one from before"
+    );
+}
