@@ -76,8 +76,8 @@ others alone. A quest, an orchestration,
 a repository and a machine place nothing: each is a word in a cell's
 drawer. Where the node says only that a cell's orchestrator started it,
 the map never takes that for a making, so Now says of how many cells the
-node names a maker, and apart from those how many only name the cell
-that asked for them and how many only say what they split from. The layout by quest
+node names a maker, and apart from those how many only name a cell as
+having asked for them and how many only say what they split from. The layout by quest
 that came before still answers at `?by=quests`, linked from nowhere, only
 until the page's older tests are carried over to the layout by cells;
 then it goes.

@@ -173,7 +173,7 @@ function askedOf(cells: readonly Fields[]): Map<string, string> {
  * split from. The node says a starter and an asker apart because a cell
  * that starts cells for others is the hand of each and the maker of
  * none, so the map hangs a seat a hub asked for from the hub, where that
- * unseats no other cell (weave.ts). An asking is the asker's word, which
+ * unseats no other cell (weave.ts). An asking is a word a start carried, which
  * the node keeps and proves nothing of, so it is said `asked` and the
  * page says it as that; where the book names the same cell it is said
  * once, as the book's. A cell asked for by a person draws to no cell,

@@ -55,7 +55,7 @@ interface Talk {
 interface Stem {
   readonly from: string;
   readonly by: By;
-  /** Whether a made stem is by the asker's word, not the node's book. */
+  /** Whether a made stem is by a start's word of who asked, not the node's book. */
   readonly asked?: true;
   readonly strength?: number;
   readonly most?: boolean;
@@ -177,25 +177,34 @@ function rootOf(stems: ReadonlyMap<string, Stem>, cell: string): string {
  * changes the stem of the cell it is said of alone and unseats no stem
  * the node's book gave another. The cells hanging from it go where it
  * goes. In the order of the cells' names, so of a ring of askers the
- * same one is refused however they were told.
+ * same one is refused however they were told. A cell hung by its asker
+ * may free a stem refused before it, so both are gone over until a pass
+ * hangs no cell by its asker; each pass before that hangs one more,
+ * which nothing takes back, so this ends.
  */
 function hangMade(stems: Map<string, Stem>, cells: ReadonlySet<string>, made: readonly Made[]) {
   const said = made.filter(
     (each) => !each.split && cells.has(each.cell) && cells.has(each.by) && each.cell !== each.by,
   );
-  for (const { cell, by } of said.filter((each) => !each.asked)) {
-    if (!stems.has(cell) && rootOf(stems, by) !== cell) {
-      stems.set(cell, { from: by, by: "made" });
-    }
-  }
+  const book = said.filter((each) => !each.asked);
   const asked = said
     .filter((each) => each.asked)
     .sort((one, other) => collate(one.cell, other.cell) || collate(one.by, other.by));
   const hung = new Set<string>();
-  for (const { cell, by } of asked) {
-    if (!hung.has(cell) && !under(stems, by, cell)) {
-      stems.set(cell, { from: by, by: "made", asked: true });
-      hung.add(cell);
+  let more = true;
+  while (more) {
+    more = false;
+    for (const { cell, by } of book) {
+      if (!stems.has(cell) && rootOf(stems, by) !== cell) {
+        stems.set(cell, { from: by, by: "made" });
+      }
+    }
+    for (const { cell, by } of asked) {
+      if (!(hung.has(cell) || under(stems, by, cell))) {
+        stems.set(cell, { from: by, by: "made", asked: true });
+        hung.add(cell);
+        more = true;
+      }
     }
   }
 }
