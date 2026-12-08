@@ -477,25 +477,19 @@ mod tests {
 
     #[test]
     fn a_process_that_gives_no_name_is_still_named() {
-        let proc = std::env::temp_dir().join(format!("holders-nameless-{}", std::process::id()));
-        fs::create_dir_all(&proc).unwrap();
+        let proc = crate::camera::tests::scratch("nameless");
         for comm in ["\n", " \n"] {
             fs::write(proc.join("comm"), comm).unwrap();
             fs::write(proc.join("cmdline"), "").unwrap();
             assert_eq!(program(&proc).unwrap(), "?", "a comm of {comm:?}");
         }
-        fs::remove_dir_all(&proc).unwrap();
     }
 
-    /// An empty process folder of the test's own, named by its case, so
-    /// tests that run at once never share one. One a failed run left is
-    /// cleared first.
+    /// An empty process folder of the test's own, named for its case and
+    /// made new, so tests that run at once never share one, whatever
+    /// another case in this program is named. Its walk removes it.
     fn fake_proc(case: &str) -> std::path::PathBuf {
-        let name = format!("holders-{case}-{}", std::process::id());
-        let root = std::env::temp_dir().join(name);
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
-        root
+        crate::camera::tests::own_folder(case)
     }
 
     /// A process named reader in the fake folder, whose descriptor 3 links

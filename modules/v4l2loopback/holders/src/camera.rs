@@ -169,11 +169,29 @@ pub mod tests {
         }
     }
 
+    /// A new, empty folder under the temporary one, named for `name`,
+    /// that no other asker holds: the first of its numbered names that
+    /// nothing has yet. It is only ever made, never cleared first, so
+    /// two cases that ask by one name, as a camera's and a process's
+    /// both did by `nameless`, each get their own, and neither takes
+    /// the other's files away while it reads them.
+    pub fn own_folder(name: &str) -> PathBuf {
+        let temp = std::env::temp_dir();
+        let own = std::process::id();
+        (0_u32..)
+            .find_map(|turn| {
+                let root = temp.join(format!("holders-{name}-{own}-{turn}"));
+                match fs::create_dir(&root) {
+                    Ok(()) => Some(root),
+                    Err(error) if error.kind() == io::ErrorKind::AlreadyExists => None,
+                    Err(error) => panic!("{} couldn't be made: {error}", root.display()),
+                }
+            })
+            .expect("a numbered name no folder holds")
+    }
+
     pub fn scratch(name: &str) -> Scratch {
-        let root = std::env::temp_dir().join(format!("holders-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&root);
-        fs::create_dir_all(&root).unwrap();
-        Scratch(root)
+        Scratch(own_folder(name))
     }
 
     #[test]
