@@ -710,10 +710,11 @@ fn an_ask_only_named_on_past_what_stands_leaves_it_for_its_reader_to_have() {
     );
 }
 
-// Under a read table too, an ask only named does nothing to a
-// record set aside of a unit it may not be shown: it leaves it
-// neither read nor unread, so its cell's own reader, asking on
-// after it, has both.
+// Under a read table too, an ask only named on past a record set
+// aside of a unit it may not be shown does not leave it unread, so
+// its cell's own reader, asking on after it, has both. That such
+// an ask does not confirm it either is held by the pin of what it
+// speaks for, above.
 #[test]
 fn an_ask_only_named_on_past_what_is_set_aside_leaves_a_fenced_units_for_its_reader() {
     let (_dir, _table, tray, sensing) = told_of_tern_and_osprey();
@@ -727,6 +728,6 @@ fn an_ask_only_named_on_past_what_is_set_aside_leaves_a_fenced_units_for_its_rea
     assert_eq!(
         told,
         [json!(null); 0],
-        "the named ask left osprey's as it was shown, so its reader's ask on confirmed both"
+        "the named ask spoke for tern's and left osprey's as shown, which its reader's ask on confirmed"
     );
 }

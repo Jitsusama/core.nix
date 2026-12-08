@@ -34,3 +34,35 @@ fn a_count_earned_by_name_is_no_word_that_its_reader_has_what_that_answer_passed
         "it has tern's, which that answer showed, and not osprey's, which it passed over"
     );
 }
+
+// Pins of what an answer that passes over a record leaves alone.
+// One its cell's reader has stays read; and one the ask is not
+// beneath, which no answer to it would have shown whoever asked,
+// is as it was shown.
+#[test]
+fn an_answer_by_name_that_passes_over_what_its_reader_has_leaves_it_read() {
+    let (dir, _table, tray, _) = told_under_a_table(false);
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+    assert_eq!(shown(&tray, 4).len(), 0, "and its reader asks on");
+    assert_eq!(asked_by_name(&tray, 0).len(), 1, "one named starts over");
+
+    assert_eq!(
+        rests_read(&dir, &tray),
+        [json!(true), json!(true)],
+        "tern's, shown again, and osprey's, passed over, each stay as its reader has them"
+    );
+}
+
+#[test]
+fn an_answer_by_name_from_the_count_of_a_record_it_may_not_show_leaves_it_as_shown() {
+    let (dir, _table, tray, _) = told_under_a_table(false);
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+    assert_eq!(asked_by_name(&tray, 3).len(), 1, "one named, by osprey's");
+    assert_eq!(shown(&tray, 4).len(), 0, "and then its own reader");
+
+    assert_eq!(
+        rests_read(&dir, &tray),
+        [json!(true), json!(true)],
+        "an ask by osprey's count is not from beneath it, so its reader's ask on confirms it"
+    );
+}
