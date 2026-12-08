@@ -443,11 +443,16 @@ fn the_one_reply(home: &Path) -> Value {
 
 /// The one reply a reader keeping to `state` let through.
 fn the_one_reply_in(state: &Path) -> Value {
-    let replies = std::fs::read_to_string(state.join("replies.jsonl"))
-        .expect("the replies let through are kept");
-    assert_eq!(replies.lines().count(), 1, "one reply would have gone out");
-    serde_json::from_str(replies.lines().next().unwrap_or_default())
-        .expect("a reply's line is JSON")
+    let replies =
+        std::fs::read(state.join("replies.jsonl")).expect("the replies let through are kept");
+    let replies = String::from_utf8_lossy(&replies);
+    // A case may have left a torn line in the log, which is no reply.
+    let mut read = replies
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok());
+    let one = read.next().expect("a reply's line is JSON");
+    assert_eq!(read.count(), 0, "one reply would have gone out: {replies}");
+    one
 }
 
 /// Holds that the stand-in was asked only Slack's methods that post
@@ -601,8 +606,12 @@ fn until(stuck: &str, mut done: impl FnMut() -> bool) {
 /// Whether the log at `path` ends on a whole line. A reader makes a log
 /// and then writes its first line, so one that is there may hold none yet.
 fn holds_a_line(path: &Path) -> bool {
-    std::fs::read_to_string(path).is_ok_and(|kept| kept.ends_with('\n'))
+    std::fs::read(path).is_ok_and(|kept| kept.ends_with(b"\n"))
 }
+
+/// The start of a line cut short inside a character, as a torn write
+/// leaves a log: read as text, the log holding it is lost whole.
+const TORN: &[u8] = b"{\"thread\":\"caf\xc3";
 
 /// Waits until the log at `path` ends on a whole line, or fails saying
 /// what never came, as `stuck` says it, and what the log held by then.
@@ -649,6 +658,9 @@ fn until_decided_in(state: &Path, count: usize) {
 fn a_stop_in_a_thread_reaches_its_pull_request_in_shadow_and_is_judged_once() {
     let (origin, asked) = stand_in();
     let home = home();
+    // The replies' log opens on a torn line, so the gate holds the
+    // thread's second stop only if it reads the log past that.
+    std::fs::write(home.join("state/pineapple/replies.jsonl"), TORN).expect("a torn log");
     let mut first = reader(&home, &origin);
     until_decided(&home, 4);
     until_marked_anew(&home, "judged.json");

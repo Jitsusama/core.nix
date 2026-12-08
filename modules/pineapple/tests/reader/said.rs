@@ -11,9 +11,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Value, json};
 
+use super::live::until_a_line_and_a_round;
 use super::{
     PATIENCE, a_stop, answering, decisions, each, home, joel_hears_his_own_alert, joel_resumes,
-    reader, resumed, stand_in, until_a_line, until_decided,
+    reader, resumed, stand_in, until_decided,
 };
 
 #[test]
@@ -131,6 +132,43 @@ fn heard_says_when_slack_was_last_read_while_nothing_is_heard() {
 }
 
 #[test]
+fn heard_lists_what_a_torn_log_still_holds_and_fails_on_one_it_cant_read() {
+    let home = home();
+    let log = home.join("state/pineapple/decisions.jsonl");
+    let heard = || {
+        Command::new(env!("CARGO_BIN_EXE_pineapple-slack"))
+            .arg("heard")
+            .env("XDG_STATE_HOME", home.join("state"))
+            .output()
+            .expect("heard answers")
+    };
+    let decision = json!({"verdict": "stop", "link": "https://example.slack.com/p1"});
+    let mut kept = format!("{decision}\n").into_bytes();
+    kept.extend_from_slice(b"{\"text\":\"caf\xc3");
+    std::fs::write(&log, kept).expect("a log torn inside a character");
+    let said = heard();
+    assert_eq!(
+        (
+            said.status.success(),
+            String::from_utf8_lossy(&said.stdout).as_ref()
+        ),
+        (true, "stop\n  https://example.slack.com/p1\n"),
+        "the decision before the torn line is listed, where the log read as text \
+         couldn't be read at all"
+    );
+    std::fs::remove_file(&log).expect("the log goes");
+    std::fs::create_dir(&log).expect("a folder where the log goes");
+    let said = heard();
+    let why = String::from_utf8_lossy(&said.stderr).into_owned();
+    assert!(
+        !said.status.success() && why.contains("the log can't be read"),
+        "a log that is there and can't be read fails, and isn't told as nothing \
+         heard: {why}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+#[test]
 fn the_switch_holds_replies_back_and_stops_carry_on() {
     let (origin, _) = stand_in();
     let home = home();
@@ -179,9 +217,8 @@ fn an_alert_for_joels_phone_finds_his_own_im_and_in_shadow_sends_nothing() {
     let phoned = home.join("state/pineapple/phoned.jsonl");
     let mut reading = reader(&home, &origin);
     until_decided(&home, 4);
-    until_a_line(&phoned, || "Joel's phone was never written down".to_owned());
     // Another round, to be sure the alert is told only once.
-    thread::sleep(Duration::from_millis(300));
+    until_a_line_and_a_round(&phoned, &asked, "Joel's phone was never written down");
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
 

@@ -283,7 +283,7 @@ fn watch_parking(
     let began = std::time::Instant::now();
     let mut named: Vec<String> = Vec::new();
     loop {
-        for line in pineapple::record::lines(&state().join("parked.jsonl")) {
+        for line in pineapple::record::read(&state().join("parked.jsonl")) {
             let Some(session) = line["session"].as_str() else {
                 continue;
             };

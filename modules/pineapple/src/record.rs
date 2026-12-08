@@ -5,9 +5,11 @@
 //! records takes one marked shadow for a stop; it only says what it would
 //! have refused.
 
+use std::collections::BTreeSet;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use serde_json::{Value, json};
 
@@ -101,26 +103,65 @@ pub fn ledger(text: &str) -> Vec<Sent> {
 /// What the log at `path` holds, read whatever its bytes. A write cut
 /// short inside a character leaves a log that isn't text, and read as
 /// text it would be lost whole, each line with the torn one. What isn't
-/// text reads here as a mark that is no line's JSON, so only the torn
-/// line is passed. A log that isn't there holds nothing.
+/// text reads here as a mark in its place, and each line's end stands,
+/// so the torn line, cut short of its close, is the only one passed. A
+/// whole line holding a byte that isn't text reads with the mark, one
+/// value of it changed. A log that isn't there holds nothing.
 ///
 /// # Errors
 ///
 /// Why a log that is there couldn't be read.
 pub fn text(path: &Path) -> std::io::Result<String> {
     match fs::read(path) {
-        Ok(kept) => Ok(String::from_utf8_lossy(&kept).into_owned()),
+        // A log that is text is kept as read, with no copy made of it.
+        Ok(kept) => Ok(String::from_utf8(kept)
+            .unwrap_or_else(|torn| String::from_utf8_lossy(torn.as_bytes()).into_owned())),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(String::new()),
         Err(error) => Err(error),
     }
 }
 
-/// The lines of the log at `path` that read as JSON, as [`text`] reads
-/// it; a log that can't be read holds none.
+/// The logs that couldn't be read when last read, each said once until
+/// it reads again.
+static UNREAD: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+
+/// What to say of the log at `path` as it was just `read`: that it
+/// couldn't be and what its readers take it for, the first time since
+/// it last read, and nothing after that or of one that read.
+fn unread(path: &Path, read: &std::io::Result<String>) -> Option<String> {
+    let mut unread = UNREAD.lock().unwrap_or_else(PoisonError::into_inner);
+    match read {
+        Ok(_) => {
+            unread.remove(path);
+            None
+        }
+        Err(error) => unread.insert(path.to_owned()).then(|| {
+            format!(
+                "<3>couldn't read {}, so it is taken as holding nothing until it reads: {error}",
+                path.display()
+            )
+        }),
+    }
+}
+
+/// What the log at `path` holds, as [`text`] reads it. One that is
+/// there and can't be read is taken as holding nothing, which is said
+/// on the error output as [`unread`] words it, since each reader then
+/// answers as of an empty log: no reply went out, no alert was told.
 #[must_use]
-pub fn lines(path: &Path) -> Vec<Value> {
-    text(path)
-        .unwrap_or_default()
+pub fn held(path: &Path) -> String {
+    let read = text(path);
+    if let Some(line) = unread(path, &read) {
+        eprintln!("{line}");
+    }
+    read.unwrap_or_default()
+}
+
+/// The lines of the log at `path` that read as JSON, of what it
+/// [`held`].
+#[must_use]
+pub fn read(path: &Path) -> Vec<Value> {
+    held(path)
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect()
@@ -430,7 +471,7 @@ mod tests {
             "the log isn't text, so reading it as text gives none of it"
         );
         assert_eq!(
-            lines(&log),
+            read(&log),
             [json!({"at": 1}), json!({"at": 7})],
             "the lines before and after the torn one are read, and it alone is passed"
         );
@@ -444,11 +485,65 @@ mod tests {
             "",
             "a log that isn't there holds nothing"
         );
-        assert!(
-            text(&folder).is_err(),
-            "what is there and can't be read as a log says so"
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_whole_line_holding_a_byte_that_isnt_text_reads_with_a_mark_in_its_place() {
+        let folder =
+            std::env::temp_dir().join(format!("pineapple-record-marked-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        fs::create_dir_all(&folder).expect("the folder is made");
+        let log = folder.join("decisions.jsonl");
+        let mut kept = b"{\"words\":\"caf".to_vec();
+        kept.push(0xc3);
+        kept.extend_from_slice(b"\"}\n{\"at\":2}\n");
+        fs::write(&log, &kept).expect("the spoiled log");
+        assert_eq!(
+            read(&log),
+            [json!({"words": "caf\u{fffd}"}), json!({"at": 2})],
+            "a line whole but for one byte reads, that byte as the mark, and so does \
+             each line after it"
         );
-        assert_eq!(lines(&folder), [] as [Value; 0], "and holds no lines");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_log_that_cant_be_read_holds_nothing_and_is_said_once_until_it_reads() {
+        let folder =
+            std::env::temp_dir().join(format!("pineapple-record-unread-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        // A folder where the log goes can't be read as one.
+        let log = folder.join("phoned.jsonl");
+        fs::create_dir_all(&log).expect("a folder where the log goes");
+        let failed = text(&log);
+        let why = failed
+            .as_ref()
+            .expect_err("a folder isn't read")
+            .to_string();
+        assert_eq!(
+            (unread(&log, &failed), unread(&log, &failed)),
+            (
+                Some(format!(
+                    "<3>couldn't read {}, so it is taken as holding nothing until it reads: {why}",
+                    log.display()
+                )),
+                None
+            ),
+            "it is said with the log's path and why, and only once while it lasts"
+        );
+        assert_eq!(
+            (held(&log), read(&log)),
+            (String::new(), Vec::new()),
+            "and it is taken as holding nothing"
+        );
+        fs::remove_dir(&log).expect("the folder goes");
+        assert_eq!(
+            (held(&log), unread(&log, &failed).is_some()),
+            (String::new(), true),
+            "a log that isn't there holds nothing and reads, so one that fails after \
+             is said again"
+        );
         let _ = fs::remove_dir_all(&folder);
     }
 

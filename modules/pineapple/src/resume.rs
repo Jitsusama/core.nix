@@ -190,7 +190,7 @@ pub fn resumed_since(folder: &Path, stop: &Value) -> Option<Value> {
         file: PathBuf::new(),
         record: stop.clone(),
     };
-    crate::record::lines(&resumes(folder))
+    crate::record::read(&resumes(folder))
         .into_iter()
         .find(|resume| {
             resume["at"]
@@ -446,6 +446,11 @@ mod tests {
                 .is_empty(),
             "nothing stood to end"
         );
+        // A line cut short inside a character after it, as a torn write
+        // leaves the log, loses only itself.
+        let mut torn = fs::read(resumes(&dir)).expect("the resumes kept");
+        torn.extend_from_slice(b"{\"scope\":\"caf\xc3");
+        fs::write(resumes(&dir), torn).expect("a torn line is left");
         let pr = ["pr:example/shop#12"];
         let before = joels("before", &pr, "1700000040.000000");
         assert_eq!(

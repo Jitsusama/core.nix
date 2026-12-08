@@ -11,8 +11,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde_json::{Value, json};
 
 use super::{
-    PATIENCE, a_stop, answer, answering, decisions, each, home, joel_resumes, reader_with, resumed,
-    the_one_reply, until_a_line, until_decided,
+    PATIENCE, TORN, a_stop, answer, answering, decisions, each, home, joel_resumes, reader_with,
+    resumed, the_one_reply, until_a_line, until_decided,
 };
 
 /// What Slack would answer with the reader let go live: a post taken, and
@@ -83,7 +83,7 @@ fn decoded(text: &str) -> String {
 /// its searches, so four more asked of the stand-in since the line was
 /// there mean one round began and ended after it: what the case waited
 /// for would have happened again by then, were it to.
-fn until_a_line_and_a_round(path: &Path, asked: &Mutex<Vec<String>>, what: &str) {
+pub(super) fn until_a_line_and_a_round(path: &Path, asked: &Mutex<Vec<String>>, what: &str) {
     until_a_line(path, || what.to_owned());
     let searches = || {
         let asked = asked.lock().expect("what was asked");
@@ -164,21 +164,24 @@ fn let_go_live_an_alert_goes_to_joels_own_im_once() {
     let alert = json!({"at": at, "key": "pineapple:slack:C1:1.0", "saying": "stopped",
         "shadow": false, "title": "Someone stopped your agents on quest SAFEQA",
         "words": "pineapple override", "link": "https://example.slack.com/archives/C1/p1"});
-    std::fs::write(
-        home.join("state/pineapple/would-tell.jsonl"),
-        format!("{alert}\n"),
-    )
-    .expect("what the launcher's daemon would tell");
+    // Each log holds a torn line: the alert is found past the one in what
+    // would be told, and told once only if what was told is read past its.
+    let mut would_tell = [TORN, b"\n"].concat();
+    would_tell.extend_from_slice(format!("{alert}\n").as_bytes());
+    std::fs::write(home.join("state/pineapple/would-tell.jsonl"), would_tell)
+        .expect("what the launcher's daemon would tell");
     let phoned = home.join("state/pineapple/phoned.jsonl");
+    std::fs::write(&phoned, TORN).expect("a torn log of what was told");
     let mut reading = reader_with(&home, &origin, &["--live"]);
     until_a_line_and_a_round(&phoned, &asked, "Joel's phone was never told");
     reading.kill().expect("the reader stops");
     reading.wait().expect("the reader is gone");
 
-    let kept = std::fs::read_to_string(&phoned).expect("what Joel's phone was told");
+    let kept = std::fs::read(&phoned).expect("what Joel's phone was told");
+    let kept = String::from_utf8_lossy(&kept);
     let lines: Vec<Value> = kept
         .lines()
-        .map(|line| serde_json::from_str(line).expect("a line is JSON"))
+        .filter_map(|line| serde_json::from_str(line).ok())
         .collect();
     assert_eq!(
         lines

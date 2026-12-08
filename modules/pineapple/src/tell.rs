@@ -76,9 +76,9 @@ pub fn kept(state: &Path) -> Kept {
         .collect();
     Kept {
         stops,
-        decisions: record::lines(&state.join("decisions.jsonl")),
-        acted: record::lines(&state.join("acted.jsonl")),
-        parked: record::lines(&state.join("parked.jsonl")),
+        decisions: record::read(&state.join("decisions.jsonl")),
+        acted: record::read(&state.join("acted.jsonl")),
+        parked: record::read(&state.join("parked.jsonl")),
         unreached,
     }
 }
