@@ -13,7 +13,8 @@ Row {
 
     // Each a key and what it does: [["↵", "unlock"], ["Esc", "clear"]],
     // and the key's colour third where it isn't the text's, as a done
-    // mark wears success, and its word's fourth. A key of several keys
+    // mark wears success, and its word's fourth; anything past them is its
+    // teller's own and never drawn. A key of several keys
     // pressed one after another names them with a space between,
     // "Space ?", and a chord joins its keys by +, "Super+O"; they're set
     // a tie apart, and so is each + (partsOf).
