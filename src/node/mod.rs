@@ -8453,7 +8453,7 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter_map(|one| mesh::session(one, &self.machine))
             .collect();
-        let gone = self.lost.gone_since(gone, sessions, now);
+        let gone = self.lost.gone_since(gone, (sessions, &self.machine), now);
         let mut lanes = lost::here(&ended, sessions, &known, now);
         lanes.extend(lost::elsewhere(&gone, sessions, &known, now));
         let told = (&self.lost.told, now);
@@ -12296,7 +12296,7 @@ impl<S: Store> Shared<S> {
     /// An end its machine took is noted as relayed, so it is no loss
     /// ([`Self::tell_lost`]): the hold asked on the machine asked, by
     /// whatever name that machine answers as. Where it answers with
-    /// another hold neither is noted ([`ended::lost::Lost::end_answered`]):
+    /// another hold neither is noted ([`ended::lost::Telling::end_answered`]):
     /// its word of another hold would else hush that one's loss, and
     /// says nothing of the one asked.
     async fn end_away(

@@ -11405,12 +11405,17 @@ machine after it went, this node's own among them (a lane that moved
 on is no loss where it left, though it ends where it went), and no
 node here relayed an end of its hold in the last two days. Its id
 stands on another machine after it went only by that machine's own
-presence of it whose `at` is later than the `at` it went with: one
-written before shows where it was, and a stub, which says
-`relayedFrom` and no time, is no machine's own word, so a lane seen
-elsewhere only so is held back while it stands there and judged
-once it doesn't. The two times are two machines' clocks, so a move
-on quicker than they differ is not seen as one. The ends
+presence of it whose `at` is later than the `at` it went with. One
+written before shows where it was, so a lane seen elsewhere only so
+is held back while it stands there and judged once it doesn't. A
+stub, which says `relayedFrom`, is no machine's own word, and a
+link keeps it with no time, so it is present as no session and
+holds nothing back: its lane is told as one that stands nowhere is.
+A presence under the node's own machine is that machine's own word
+whatever `relayedFrom` it says. The two times are two machines'
+clocks, so a move on quicker than they differ is not seen as one,
+and a lane that ends where it landed so is told as lost where it
+left. The ends
 a node relays, by a person's or a starter's ask or a cell's end of
 the lane it sprouted beside, are kept in `lost-asked-<realm>.jsonl`
 beside `starts.jsonl`, a line each of `machine`, `held` and `at`,

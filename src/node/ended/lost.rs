@@ -226,17 +226,17 @@ impl Telling {
     /// word written after it went ([`went_on_to`]), went on from
     /// there, which is kept ([`Relayed::went_on`]) and leaves it
     /// out from then on, though that session ends where it went: on
-    /// this node's own machine no store says it went, and until 8
-    /// December 2026 its starter was told it was lost on the machine
-    /// it had left.
+    /// `here`, this node's own machine, no store says it went, and
+    /// until 8 December 2026 its starter was told it was lost on the
+    /// machine it had left.
     pub fn gone_since(
         &self,
         gone: Vec<Session>,
-        sessions: &[Session],
+        (sessions, here): (&[Session], &str),
         now: jiff::Timestamp,
     ) -> Vec<(Session, jiff::Timestamp)> {
         for one in &gone {
-            if !sessions.iter().any(|other| went_on_to(one, other)) {
+            if !sessions.iter().any(|other| went_on_to(one, other, here)) {
                 continue;
             }
             if let Err(error) = self.relayed.went_on((&one.machine, &one.id), &one.at, now) {
@@ -264,14 +264,18 @@ impl Telling {
 /// went, went on to stand on another machine: that machine's own
 /// word of the same session, written after the going. A word from
 /// before it shows where the session was, not where it went, and a
-/// home node's stub is no machine's own word and says no time, so
-/// neither counts: until the mend of 8 December 2026 any presence of
-/// the id under another machine's name did, one parked there long
-/// since or a stub of the lane on the very machine it ended on, and
-/// one look at it kept a real loss from its starter for eight days.
-/// A lane seen elsewhere only so is held back while it stands there,
-/// and judged once it doesn't.
-fn went_on_to(gone: &Session, other: &Session) -> bool {
+/// home node's stub is no machine's own word, so neither counts:
+/// until the mend of 8 December 2026 any presence of the id under
+/// another machine's name did, one parked there long since or a
+/// stub of the lane on the very machine it ended on, and one look
+/// at it kept a real loss from its starter for eight days. A lane
+/// seen elsewhere only by an older word is held back while that
+/// stands there, and judged once it doesn't. A stub holds nothing
+/// back: a link keeps one with no time, so it reads as no session
+/// at all, and its lane is told as any that stands nowhere is; one
+/// with a time is what a store from before links took it away may
+/// still hold, and holds back as an older word does.
+fn went_on_to(gone: &Session, other: &Session, here: &str) -> bool {
     let written_after = || {
         let went = gone.at.parse::<jiff::Timestamp>().ok()?;
         let written = other.at.parse::<jiff::Timestamp>().ok()?;
@@ -279,14 +283,20 @@ fn went_on_to(gone: &Session, other: &Session) -> bool {
     };
     other.id == gone.id
         && other.machine != gone.machine
-        && own_word(other)
+        && own_word(other, here)
         && written_after() == Some(true)
 }
 
 /// Whether `session` is its machine's own word, not a home node's
-/// stub of a session that lives on another.
-fn own_word(session: &Session) -> bool {
-    session.presence.get(RELAYED_FROM).is_none()
+/// stub of a session that lives on another. One under `here`, this
+/// node's own machine, is that machine's own whatever it says
+/// relayed it, as an ask of a secret reads one already: until 8
+/// December 2026 a session that landed here and said
+/// `relayedFrom`, as whatever writes its presence may have it say,
+/// read as a stub, so its move on was never kept and its end here
+/// was told as a loss on the machine it had left.
+fn own_word(session: &Session, here: &str) -> bool {
+    session.machine == here || session.presence.get(RELAYED_FROM).is_none()
 }
 
 /// What this node's book says of a hold: the cells to tell of it, its
@@ -478,7 +488,7 @@ pub fn elsewhere(
     // stub that went says nothing of where its session did, whatever
     // time it says.
     let mut last: HashMap<&str, jiff::Timestamp> = HashMap::new();
-    for (one, _) in gone.iter().filter(|(one, _)| own_word(one)) {
+    for (one, _) in gone.iter().filter(|(one, _)| own_word(one, known.machine)) {
         if let Ok(at) = one.at.parse::<jiff::Timestamp>() {
             let latest = last.entry(one.id.as_str()).or_insert(at);
             *latest = (*latest).max(at);

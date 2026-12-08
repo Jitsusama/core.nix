@@ -289,7 +289,7 @@ async fn an_end_a_cell_asks_of_the_lane_it_sprouted_beside_is_noted_as_relayed()
 // answering by another machine's name had this node keep a pair no
 // going matches, and the lane asked was told as lost.
 #[tokio::test]
-async fn the_end_noted_is_of_the_lane_asked_whatever_its_room_answers() {
+async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_room_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let (room, _given, _book) = skiff_beside_rooms(dir.path());
     let says = ("osprey", "7e7e7e7e");
@@ -331,5 +331,9 @@ async fn an_end_a_room_answers_as_another_hold_is_noted_of_neither() {
     assert!(
         !room.lost.end_relayed("osprey", "0a0a0a0a"),
         "nor the hold its room named"
+    );
+    assert!(
+        !room.lost.end_relayed("tern", "0a0a0a0a") && !room.lost.end_relayed("osprey", "7e7e7e7e"),
+        "nor either crossed with the other's machine"
     );
 }
