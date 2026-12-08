@@ -62754,8 +62754,11 @@ esac
     // link, the start waited its five minutes for a link nothing
     // brings, its provider never asked, and nothing said which asking
     // it had waited on nor how old. The log is told, of a machine
-    // stopped and of one up.
-    #[tokio::test]
+    // stopped and of one up. The age it says is read on a clock that
+    // stands still (our council, 2026-12-08): on one that runs, a
+    // builder's stall between the asking's end and the look at it
+    // said another second than the one these words hold.
+    #[tokio::test(start_paused = true)]
     async fn the_log_is_told_of_an_asking_ridden_once_it_ended_well() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
@@ -62782,6 +62785,105 @@ esac
                 && told("that ended well 0s ago and lets go of it as the machine links"),
             "up, it rides that asking too, and the log says so: {:?}",
             crate::lines::said()
+        );
+    }
+
+    // Our council on the asking ridden (2026-12-08): nothing put an
+    // asking its provider refused beside a machine that reads up, so
+    // that a start rides only one that ended well was held by no test
+    // of its own. It rides none and is answered for at once; beside a
+    // machine stopped still, its provider is asked anew. Nor did
+    // anything ask that the log says of no asking, where none stands,
+    // that one is not yet answered, nor that nothing an asking began
+    // outlives the node's stop. All held; these pin them.
+    #[tokio::test]
+    async fn a_machine_up_beside_an_asking_its_provider_refused_rides_none() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let refused = Some((Err("no".to_owned()), tokio::time::Instant::now()));
+        let (_answers, asked) = watch::channel(refused);
+        (skiff.lock().starting_again).insert("osprey".to_owned(), asked.clone());
+        osprey_links_lacking(&skiff, &[]);
+        let provider = skiff.providers[0].clone();
+        let going = skiff.started_again(&made, provider, "unknown".to_owned());
+        let answered = going.borrow().as_ref().map(|(answer, _)| answer.clone());
+        assert_eq!(
+            answered,
+            Some(Ok(())),
+            "the start is told at once that it was started, and goes on to its link"
+        );
+        assert!(
+            !going.same_channel(&asked)
+                && !dir.path().join("asked").exists()
+                && dials.try_recv().is_err(),
+            "it rides no asking, its provider isn't asked, and nothing is dialled"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_stopped_machine_beside_an_asking_its_provider_refused_is_asked_for_anew() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let refused = Some((Err("no".to_owned()), tokio::time::Instant::now()));
+        let (_answers, asked) = watch::channel(refused);
+        (skiff.lock().starting_again).insert("osprey".to_owned(), asked.clone());
+        let provider = skiff.providers[0].clone();
+        let mut going = skiff.started_again(&made, provider, "unknown".to_owned());
+        let answer = {
+            let answered = tokio::time::timeout(PATIENCE, going.wait_for(Option::is_some))
+                .await
+                .expect("it is answered within the test's patience")
+                .expect("the answer is read");
+            answered.as_ref().map(|(answer, _)| answer.clone())
+        };
+        let dialled = tokio::time::timeout(PATIENCE, dials.recv()).await;
+        assert!(
+            !going.same_channel(&asked)
+                && answer == Some(Ok(()))
+                && dialled.is_ok_and(|dialled| dialled.is_some()),
+            "it rides no asking refused: its provider is asked anew, and the machine dialled"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_log_says_of_no_asking_that_one_is_not_yet_answered() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        osprey_links_lacking(&skiff, &[]);
+        let provider = skiff.providers[0].clone();
+        let _going = skiff.started_again(&made, provider, "unknown".to_owned());
+        assert!(
+            told("isn't asked to start it again for unknown") && !told("not yet answered"),
+            "where no asking stands the log says of none that it is not yet answered: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    #[tokio::test]
+    async fn nothing_an_asking_began_outlives_the_nodes_stop() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let before = tasks();
+        let provider = skiff.providers[0].clone();
+        let mut going = skiff.started_again(&made, provider, "unknown".to_owned());
+        let answered = tokio::time::timeout(PATIENCE, going.wait_for(Option::is_some)).await;
+        assert!(
+            answered.is_ok_and(|answered| answered.is_ok()) && dials.try_recv().is_ok(),
+            "its provider started osprey, and the node's loop is told to dial it"
+        );
+        skiff
+            .stopped
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+        skiff.said.machines.send_modify(|moved| *moved += 1);
+        watched().await;
+        assert_eq!(
+            tasks(),
+            before,
+            "on its first turn once the node stopped, nothing the asking began runs still"
         );
     }
 
