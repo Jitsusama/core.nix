@@ -26,7 +26,10 @@ by its deadline:
   the realm's showed before the turn each last took, and no other; after j
   and Return on the one whose session ended the portal's line says it has
   nothing to join, and the list gone in to again holds the other alone;
-  and `:q` and Return put the finder away;
+  after -, j, j and Return from what he said it lists what every cell says
+  of itself under each cell, and after / and a word the two cells that say
+  it with the line of each that does, which takes the portal asking the
+  node for every session's lines; and `:q` and Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
   box one part answers, and after Return, V and y the clipboard holds that
@@ -133,6 +136,14 @@ NOTHING = "nothing to open: mail@kestrel is a receptor"
 # says he said, which no row has room for and its preview says whole.
 SAID = "what you said to cells"
 SPOKEN = "occupied"
+# What the list a level out says of its search across what every cell says
+# once the choice is on it; a word two of the stand-in node's cells say they
+# do now and no cell is named by; and the end of what one of them does, with
+# how the title counts those two cells and their two lines.
+SEARCH = "what every cell says it landed"
+AGAIN = "again"
+SAYS_IT = "the first pair again"
+FOUR = "4 of "
 # What the outline's row says of the stand-in cell's two boxes, which is
 # how his editor says a closed fold: how many rows, and the first's words.
 # Then a word of the second box's first line, how the finder's title counts
@@ -514,9 +525,10 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     shot(pictures, "14-return")
     to_the_receptors(desk, pictures)
     to_what_he_said(desk, pictures)
+    across_what_cells_say(desk, pictures)
     press(":q")
     press("-k", "Return")
-    held(lambda: not shows(SPOKEN), ":q and Return hadn't put the finder away")
+    held(lambda: not shows(SAYS_IT), ":q and Return hadn't put the finder away")
     held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
 
 
@@ -544,6 +556,27 @@ def to_what_he_said(desk: Desk, pictures: Path) -> None:
     press("-k", "Return")
     held(lambda: shows(SPOKEN), "Return hadn't gone in to what he said, the newest said whole")
     shot(pictures, "17-minus-j-return")
+
+
+def across_what_cells_say(desk: Desk, pictures: Path) -> None:
+    """Come out of what he said, go in to the search and look a word up across the cells."""
+    held, shows = desk.held, desk.shows
+    press(*MINUS)
+    press("jj")
+    held(lambda: shows(SEARCH), "- and j twice hadn't gone on to the search across the cells")
+    press("-k", "Return")
+    held(
+        lambda: shows(ASKS) and shows(SAYS_IT),
+        "Return hadn't gone in to what every cell says, under each cell",
+    )
+    shot(pictures, "17a-minus-j-j-return")
+    press(f"/{AGAIN}")
+    held(
+        lambda: shows(SAYS_IT) and shows(FOUR),
+        "a word typed hadn't kept the two cells that say it, each with its line",
+    )
+    shot(pictures, "17b-slash-a-word")
+    press("-k", "Escape")
 
 
 def back_in(desk: Desk, pictures: Path, left: str) -> None:

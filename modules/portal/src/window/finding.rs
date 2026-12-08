@@ -15,8 +15,9 @@ use crate::cells::{self, Cell, Order, Standing};
 use crate::finder::{self, Choice, Found, Lists, Shows};
 use crate::frame::{Caret, Frame};
 use crate::modes::{Mode, Move, Step};
-use crate::reach::{Answered, Asked};
+use crate::reach::Asked;
 
+mod answers;
 mod levels;
 
 /// What a window holds while its finder floats.
@@ -31,6 +32,12 @@ pub(super) struct Finding {
     /// What was typed at each level out as he went in from it, the
     /// nearest last, which `-` goes out to.
     outer: Vec<String>,
+    /// The node's sessions with the lines each keeps above its
+    /// prompt, as it last listed them to this finder: what a search
+    /// across the cells reads, kept through every level of it. None
+    /// until it has listed them, which isn't that no cell says a
+    /// thing.
+    lines: Option<Vec<Value>>,
     /// The rows that answer what's typed, and how many the list holds
     /// with nothing typed.
     found: Vec<Found>,
@@ -293,6 +300,7 @@ impl<Out: Write> Window<Out> {
         let chosen = self.finding.choice.row(&self.finding.found);
         let cell = match chosen.cloned() {
             Some(Found::Cell(cell)) => cell,
+            Some(Found::Line(line)) => line.cell,
             Some(Found::List(lists, _)) => {
                 self.goes_in(lists, None);
                 return;
@@ -646,59 +654,6 @@ impl<Out: Write> Window<Out> {
             self.opening = None;
             self.modes.stand(&["nothing is left to ask the node"]);
         }
-    }
-
-    /// Takes the node's answer about one cell. How a cell is joined is
-    /// acted on only while the window still waits to open that cell: an
-    /// answer that comes after Joel has pressed another key is of
-    /// something he no longer asks, and changes nothing under him.
-    ///
-    /// # Errors
-    ///
-    /// The window's terminal couldn't be written to.
-    pub(super) fn answered(&mut self, answered: Answered) -> io::Result<()> {
-        match answered {
-            Answered::Seen(id, session) => {
-                if self.finding.looked.as_deref() == Some(&id) {
-                    self.finding.unanswered = session.is_none();
-                    self.finding.seen = session.map(|session| (id, session));
-                }
-            }
-            Answered::Waited(wants, since) => self.waited(wants, since),
-            Answered::Words(cell, words) => {
-                if self.opening.as_deref() != Some(&cell.address) {
-                    return Ok(());
-                }
-                self.opening = None;
-                self.modes.answered(Instant::now());
-                match words {
-                    Ok(words) => self.swap(*cell, &words)?,
-                    Err(failure) => {
-                        // What stopped it and why are the failure's
-                        // own, and a narrow line says the first part
-                        // alone: so where the failure's runs long, as
-                        // one that names a socket does, a short part
-                        // goes before it.
-                        let said = failure.json(false);
-                        let what = said["what"].as_str().unwrap_or_default();
-                        let short = format!("can't open {}", cut(&cell.name, NAMED));
-                        let fits = !what.is_empty() && width(what) <= SHORT;
-                        let parts: Vec<&str> = [
-                            (!fits).then_some(short.as_str()),
-                            Some(what).filter(|what| !what.is_empty()),
-                            said["why"].as_str(),
-                        ]
-                        .into_iter()
-                        .flatten()
-                        .collect();
-                        self.modes.stand(&parts);
-                        self.sees_gone(&cell.address, &failure);
-                        self.pass(&cell.address);
-                    }
-                }
-            }
-        }
-        Ok(())
     }
 
     /// Joins another cell in this one's place. The join left hangs up

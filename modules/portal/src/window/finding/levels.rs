@@ -7,6 +7,7 @@ use std::io::Write;
 use super::super::Window;
 use crate::cells::{self, Cell, Standing};
 use crate::finder::{self, Found, Lists};
+use crate::lines::{self, Under};
 use crate::modes::Step;
 use crate::outline;
 use crate::quests::{self, Quest};
@@ -53,6 +54,27 @@ impl<Out: Write> Window<Out> {
             Lists::Outline | Lists::All => self.joined.outline().0,
             _ => Vec::new(),
         };
+        // What each cell says of itself is as the node last listed
+        // it, under the cells in the order the list of every cell has
+        // them; a quest's name stands for its cells there. Until it
+        // has listed them no cell is a row, one that asks neither:
+        // what the cells ask alone would read as all they say.
+        let said = |typed: &str| {
+            let Some(listed) = &self.finding.lines else {
+                return Vec::new();
+            };
+            let quests = grouped();
+            let quested = |cell: &Cell| {
+                let named = quests.iter().find(|quest| quest.id == cell.quest);
+                named.map(|quest| quest.name.clone()).unwrap_or_default()
+            };
+            let all = lines::among(&ordered(""), listed, &cells::wants(&self.held));
+            lines::answering(all, typed, quested)
+        };
+        let rows = |(cell, lines): Under| {
+            let lines = lines.into_iter().map(Found::Line);
+            std::iter::once(Found::Cell(cell)).chain(lines)
+        };
         let holds = |lists: Lists| match lists {
             Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
             Lists::Changed => all.iter().filter(|cell| changed(cell)).count(),
@@ -62,6 +84,7 @@ impl<Out: Write> Window<Out> {
             Lists::Receptors => sensing().len(),
             Lists::Said => talked().len(),
             Lists::Outline => parted.len(),
+            Lists::Search => said("").into_iter().flat_map(rows).count(),
             Lists::All => Lists::WITHIN.len(),
         };
         let cells = || ordered(typed).into_iter();
@@ -92,6 +115,7 @@ impl<Out: Write> Window<Out> {
                 let answering = parted.iter().filter(answering).cloned();
                 answering.map(Found::Part).collect()
             }
+            Lists::Search => said(typed).into_iter().flat_map(rows).collect(),
         };
         // A quest's name follows its cells, so the title over them
         // does; one whose last cell has gone keeps the name it had.
@@ -127,14 +151,24 @@ impl<Out: Write> Window<Out> {
         let left = quest.map_or_else(|| from.title().to_owned(), |(id, _)| id);
         let mut outer = std::mem::take(&mut self.finding.outer);
         let typed = outer.pop().unwrap_or_default();
-        self.forgets();
-        self.finding.outer = outer;
+        self.leaves(outer);
         self.modes.relisted(typed);
         self.finding.lists = to;
         self.finding.order.clone_from(&self.order);
         self.find();
         let choice = &mut self.finding.choice;
         choice.rest_on(&left, &self.finding.found);
+        self.read_lines();
+    }
+
+    /// Forgets the list he leaves for another level, but what the
+    /// finder keeps through every level: what was typed at each
+    /// level `outer`, and the lines the node last listed it.
+    fn leaves(&mut self, outer: Vec<String>) {
+        let lines = std::mem::take(&mut self.finding.lines);
+        self.forgets();
+        self.finding.outer = outer;
+        self.finding.lines = lines;
     }
 
     /// Goes in to a list from the one that names it, as Return goes
@@ -147,12 +181,12 @@ impl<Out: Write> Window<Out> {
     pub(super) fn goes_in(&mut self, lists: Lists, quest: Option<(String, String)>) {
         let mut outer = std::mem::take(&mut self.finding.outer);
         outer.push(self.sought().unwrap_or_default().to_owned());
-        self.forgets();
-        self.finding.outer = outer;
+        self.leaves(outer);
         self.finding.lists = lists;
         self.finding.quest = quest;
         self.modes.relisted(String::new());
         self.choose(Step::First);
+        self.read_lines();
         if lists == Lists::Outline {
             self.rests_where_he_stands();
         }

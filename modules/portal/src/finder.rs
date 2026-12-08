@@ -26,6 +26,7 @@ use terminal_kit::{Exit, Failure};
 use crate::cells::{self, Cell, Order, Standing, Waits};
 use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::line::{marked, standing_mark};
+use crate::lines::{self, Line};
 use crate::outline::Part;
 use crate::quests::Quest;
 use crate::receptors::Receptor;
@@ -87,12 +88,15 @@ pub enum Lists {
     /// The parts the screen of the cell shown falls into, each a row
     /// to go to it from.
     Outline,
+    /// What every cell says of itself, under each cell: what a word
+    /// typed is looked for across.
+    Search,
 }
 
 impl Lists {
     /// The lists a level in from the one that names them, in the order
     /// it names them.
-    pub const WITHIN: [Self; 7] = [
+    pub const WITHIN: [Self; 8] = [
         Self::Cells,
         Self::Needing,
         Self::Changed,
@@ -100,6 +104,7 @@ impl Lists {
         Self::Receptors,
         Self::Said,
         Self::Outline,
+        Self::Search,
     ];
 
     /// What the float's title calls it, which is its row a level out.
@@ -116,6 +121,7 @@ impl Lists {
             Self::Receptors => "Receptors",
             Self::Said => "Said",
             Self::Outline => "Outline",
+            Self::Search => "Search",
         }
     }
 
@@ -129,7 +135,8 @@ impl Lists {
             | Self::Quests
             | Self::Receptors
             | Self::Said
-            | Self::Outline => Some(Self::All),
+            | Self::Outline
+            | Self::Search => Some(Self::All),
             Self::Quest => Some(Self::Quests),
         }
     }
@@ -146,13 +153,15 @@ impl Lists {
             Self::Receptors => "what takes in from outside, and how much today",
             Self::Said => "what you said to cells from outside them, newest first",
             Self::Outline => "the parts of the screen of the cell shown, its boxes folded",
+            Self::Search => "what every cell says it landed, does, waits on and asks",
         }
     }
 
     /// What the float says where nothing is listed: that nothing
     /// answers what's typed, or that the list is empty with nothing
-    /// typed, where an empty list says something of itself.
-    fn none(self, typed: &str) -> &'static str {
+    /// typed, where an empty list says something of itself. The
+    /// search across what the cells say holds `holds` rows in all.
+    fn none(self, typed: &str, holds: usize) -> &'static str {
         match self {
             Self::Needing if typed.trim().is_empty() => "no cell needs you",
             Self::Quests if typed.trim().is_empty() => "no cell says its quest",
@@ -169,6 +178,11 @@ impl Lists {
             Self::Said => "nothing you said answers that",
             Self::Outline if typed.trim().is_empty() => "the cell shown has written nothing",
             Self::Outline => "no part of its screen answers that",
+            // True as well of a node that hasn't listed them, which
+            // is so said whatever is typed: no line is then known,
+            // and that none answers would say some had been read.
+            Self::Search if holds == 0 => "no cell's lines have come from the node",
+            Self::Search => "no cell says that",
             Self::All => "nothing answers that",
         }
     }
@@ -188,13 +202,17 @@ pub enum Found {
     Said(Talk),
     /// A part of the screen of the cell shown, which Return goes to.
     Part(Part),
+    /// Something a cell says of itself, under that cell's row, which
+    /// opens the cell.
+    Line(Line),
 }
 
 impl Found {
-    /// The cell the row is, where it's one.
+    /// The cell the row is, or is a line of, where it's either.
     pub fn cell(&self) -> Option<&Cell> {
         match self {
             Self::Cell(cell) => Some(cell),
+            Self::Line(line) => Some(&line.cell),
             Self::List(..) | Self::Quest(_) | Self::Receptor(_) | Self::Said(_) | Self::Part(_) => {
                 None
             }
@@ -206,6 +224,13 @@ impl Found {
 /// from every other row of that list.
 pub trait Keyed {
     fn key(&self) -> &str;
+
+    /// Whether the row of `key` stood under this one, as what a cell
+    /// says stands under its cell's row: where a choice falls to as
+    /// its own row goes. No row of a flat list is over another.
+    fn over(&self, _key: &str) -> bool {
+        false
+    }
 }
 
 impl Keyed for Cell {
@@ -223,6 +248,14 @@ impl Keyed for Found {
             Self::Receptor(receptor) => &receptor.name,
             Self::Said(talk) => &talk.key,
             Self::Part(part) => &part.key,
+            Self::Line(line) => &line.key,
+        }
+    }
+
+    fn over(&self, key: &str) -> bool {
+        match self {
+            Self::Cell(cell) => lines::under(key, &cell.address),
+            _ => false,
         }
     }
 }
@@ -241,14 +274,6 @@ pub fn lists(typed: &str, holds: impl Fn(Lists) -> usize) -> Vec<Found> {
         .map(|lists| Found::List(lists, holds(lists)))
         .collect()
 }
-
-/// The three lines a cell keeps above its prompt, as its presence says
-/// them (the harness's `strip`), each by what the preview calls it.
-const LINES: [(&str, &str); 3] = [
-    ("landed", "landed"),
-    ("now", "now"),
-    ("waitingOn", "waits on"),
-];
 
 /// How soon a standing is listed: what needs Joel first, then what's
 /// stuck, so the cells he would go to are the ones under his hand.
@@ -561,13 +586,15 @@ impl Choice {
         self.settle(found);
     }
 
-    /// Keeps the choice on its row where the list changed under it, and
-    /// on the row it stood at where its own has gone.
+    /// Keeps the choice on its row where the list changed under it.
+    /// Where its own has gone it falls to the row that one stood
+    /// under, as a line its cell says no more leaves it on that
+    /// cell and on no other's, and else stays on the row it stood at.
     pub fn settle(&mut self, found: &[impl Keyed]) {
-        let kept = self
-            .key
-            .as_ref()
-            .and_then(|key| found.iter().position(|row| row.key() == key));
+        let kept = self.key.as_ref().and_then(|key| {
+            let own = found.iter().position(|row| row.key() == key);
+            own.or_else(|| found.iter().position(|row| row.over(key)))
+        });
         self.at = kept.unwrap_or_else(|| self.at.min(found.len().saturating_sub(1)));
         self.key = self.keyed(found);
     }
@@ -887,9 +914,11 @@ fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
         },
         // A part is a line of his buffer: its first line, after what
         // Vim says of a closed fold where it's one, and no more.
-        Found::Part(part) => Row {
+        // And a line a cell says is its words, set in under its
+        // cell's row, which says the address they would end in.
+        Found::Part(Part { says, .. }) | Found::Line(Line { says, .. }) => Row {
             standing: None,
-            name: &part.says,
+            name: says,
             hint: String::new(),
             waited: None,
             asks: None,
@@ -919,7 +948,7 @@ fn list(
     inks: &Inks,
 ) {
     if shows.found.is_empty() {
-        let none = shows.lists.none(shows.typed);
+        let none = shows.lists.none(shows.typed, shows.all);
         frame.write(first, top, none, inks.muted, across);
         return;
     }
@@ -940,7 +969,15 @@ fn list(
             // each side, inside the step of shade.
             frame.fill(first - 1, row, across + 2, ground);
         }
-        let said = self::row(found, shows);
+        let mut said = self::row(found, shows);
+        // A line at a page's head stands under no row of its cell's,
+        // which is on the page before: it ends in the address that
+        // row would.
+        if at == from
+            && let Found::Line(line) = found
+        {
+            said.hint.clone_from(&line.cell.address);
+        }
         let mark = said
             .standing
             .map(standing_mark)
@@ -981,7 +1018,13 @@ fn list(
         }
         let kept = if asks.is_some() { brief } else { named };
         let squares = |room: usize| u16::try_from(room).unwrap_or(across);
-        frame.write(at, row, &cut(said.name, kept), name, squares(kept));
+        // A name set in keeps its inset where it's cut, which a cut
+        // at a word would drop: a long line stays under its cell.
+        let words = said.name.trim_start_matches(' ');
+        let inset = said.name.len() - words.len();
+        let within = kept.saturating_sub(inset);
+        let set = at + squares(inset);
+        frame.write(set, row, &cut(words, within), name, squares(within));
         if let Some(asks) = asks {
             let room = named - brief - 2;
             let from = at + squares(brief + 2);
@@ -1006,6 +1049,8 @@ fn preview(
     let room = usize::from(across);
     let cell = match shows.found.get(shows.chosen) {
         Some(Found::Cell(cell)) => cell,
+        // A line is said by its cell, as the cell's own row is.
+        Some(Found::Line(line)) => &line.cell,
         Some(Found::List(lists, _)) => {
             frame.write(first, top, lists.title(), inks.strong, across);
             let holds = cut(lists.holds(), room);
@@ -1061,9 +1106,10 @@ fn preview(
     };
     // Each line's words start at one column, a gap past the longest of
     // their names.
-    let names = LINES.iter().map(|(_, name)| width(name)).max().unwrap_or(0);
+    let names = lines::KEPT.iter().map(|(_, name)| width(name));
+    let names = names.max().unwrap_or(0);
     let from = first + u16::try_from(names).unwrap_or(0) + 2;
-    for (field, name) in LINES {
+    for (field, name) in lines::KEPT {
         let Some(words) = said[field]["text"].as_str() else {
             continue;
         };
@@ -2028,6 +2074,148 @@ mod tests {
         assert_eq!(caret.map(|caret| caret.row), Some(3));
     }
 
+    /// A row of what a cell says, as the search across them lists it.
+    fn line(cell: &Cell, field: &str, says: &str) -> Found {
+        Found::Line(Line {
+            key: format!("{} {field}", cell.address),
+            cell: cell.clone(),
+            says: says.to_owned(),
+        })
+    }
+
+    #[test]
+    fn a_choice_on_a_line_its_cell_says_no_more_falls_to_that_cell_s_row() {
+        let cells = some();
+        let found = [
+            Found::Cell(cells[0].clone()),
+            line(&cells[0], "landed", "  landed    Green"),
+            line(&cells[0], "now", "  now       Reading"),
+            Found::Cell(cells[1].clone()),
+            line(&cells[1], "now", "  now       Mirroring"),
+        ];
+        let mut choice = Choice::default();
+        choice.rest_on("GATE01 now", &found);
+        assert_eq!(choice.at(), 2, "the gate's second line");
+        // The line goes and its cell stays: the row at its place is
+        // another cell's, which the choice doesn't fall to.
+        let left = [&found[..2], &found[3..]].concat();
+        choice.settle(&left);
+        assert_eq!(choice.at(), 0, "off the cell whose line it was");
+        assert_eq!(choice.keyed(&left).as_deref(), Some("GATE01"));
+        // With its cell gone too, it stays on the row it stood at.
+        choice.rest_on("GATE01 now", &found);
+        choice.settle(&found[3..]);
+        assert_eq!(choice.at(), 1, "not the row it stood at");
+    }
+
+    #[test]
+    fn a_line_heading_a_page_names_its_cell_and_a_long_one_stays_set_in_under_it() {
+        let cells = some();
+        let long = "  waits on  Joel, to say which of the rooms it runs in and when it may";
+        // Cut where the list ends, its last word would end a square
+        // past it were the inset not counted.
+        let asks = "  asks      Which of the seven rooms should the mirror build first or last";
+        let found = [
+            Found::Cell(cells[0].clone()),
+            line(&cells[0], "landed", "  landed    Green"),
+            line(&cells[0], "now", "  now       Reading"),
+            line(&cells[0], "waitingOn", "  waits on  A build"),
+            Found::Cell(cells[1].clone()),
+            line(&cells[1], "landed", "  landed    Mirrored"),
+            line(&cells[1], "now", "  now       Mirroring"),
+            line(&cells[1], "waitingOn", long),
+            line(&cells[1], "asks", asks),
+        ];
+        let shows = Shows {
+            lists: Lists::Search,
+            all: 9,
+            chosen: 8,
+            ..resting(&found, None)
+        };
+        // A page is seven rows, so the second starts on the mirror's
+        // third line, its cell's row on the page before.
+        let (rows, _) = drawn(80, 24, &shows);
+        let listed: Vec<&str> = rows[6..8].iter().map(|row| row.trim_end()).collect();
+        let inset = listed[1].len() - listed[1].trim_start().len();
+        let row = |at: usize| &listed[at][inset - 2..];
+        assert!(
+            row(0).starts_with("  waits on  Joel, to say which") && row(0).ends_with("  MIRROR"),
+            "a long line heading a page, set in and named: {:?}",
+            row(0)
+        );
+        assert_eq!(row(0).chars().count(), 60, "it ends past the list");
+        assert!(
+            !row(0).contains("when it may"),
+            "it wasn't cut: {:?}",
+            row(0)
+        );
+        assert_eq!(
+            row(1),
+            "  asks      Which of the seven rooms should the mirror\u{2026}",
+            "the next names it too, or runs past the list"
+        );
+    }
+
+    #[test]
+    fn what_the_cells_say_is_listed_under_each_cell_and_a_line_previews_its_cell() {
+        let cells = some();
+        let found = [
+            Found::Cell(cells[0].clone()),
+            line(&cells[0], "landed", "  landed    The hourly build is green"),
+            line(&cells[0], "now", "  now       Nothing: it waits"),
+            Found::Cell(cells[1].clone()),
+            line(&cells[1], "asks", "  asks      Which rooms first?"),
+        ];
+        let seen = said();
+        let shows = Shows {
+            lists: Lists::Search,
+            all: 5,
+            chosen: 2,
+            ..resting(&found, Some(&seen))
+        };
+        let (rows, _) = drawn(80, 24, &shows);
+        let across = |words: &str, end: &str| {
+            let gap = " ".repeat(60 - words.len() - end.len());
+            format!("{words}{gap}{end}")
+        };
+        // Each cell's row is as the list of every cell has it, and
+        // what it says is under it, set in to where its name starts.
+        let listed: Vec<&str> = rows[6..11].iter().map(|row| row.trim_end()).collect();
+        let inset = listed[0].len() - listed[0].trim_start().len();
+        let row = |at: usize| &listed[at][inset..];
+        assert_eq!(rows[3].trim(), across("Search", "5 of 5"));
+        assert_eq!(row(0), across("~ Gate on a Room", "GATE01"));
+        assert_eq!(row(1), "  landed    The hourly build is green");
+        assert_eq!(row(2), "  now       Nothing: it waits");
+        assert_eq!(row(3), across("W The Mirror Builds", "MIRROR"));
+        assert_eq!(row(4), "  asks      Which rooms first?");
+        // A line is previewed as the cell that says it.
+        let beside: Vec<&str> = rows[14..18].iter().map(|row| row.trim()).collect();
+        let landed = "landed    The hourly build is green";
+        assert_eq!(
+            beside,
+            ["Gate on a Room", "~ moving \u{b7} GATE01", "", landed]
+        );
+        let none = Shows {
+            found: &[],
+            all: 0,
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &none);
+        assert_eq!(rows[6].trim(), "no cell's lines have come from the node");
+        let typed = Shows {
+            typed: "lanes",
+            all: 5,
+            ..none
+        };
+        let (rows, _) = drawn(80, 24, &typed);
+        assert_eq!(rows[6].trim(), "no cell says that");
+        // With no line listed, that none says a word isn't known.
+        let unread = Shows { all: 0, ..typed };
+        let (rows, _) = drawn(80, 24, &unread);
+        assert_eq!(rows[6].trim(), "no cell's lines have come from the node");
+    }
+
     #[test]
     fn the_list_a_level_out_names_each_list_a_level_in_with_how_many_rows_it_holds() {
         let holds = |lists: Lists| match lists {
@@ -2037,6 +2225,7 @@ mod tests {
             Lists::Receptors => 4,
             Lists::Said => 5,
             Lists::Outline => 6,
+            Lists::Search => 9,
             _ => 1012,
         };
         let each = [
@@ -2047,13 +2236,14 @@ mod tests {
             Found::List(Lists::Receptors, 4),
             Found::List(Lists::Said, 5),
             Found::List(Lists::Outline, 6),
+            Found::List(Lists::Search, 9),
         ];
         assert_eq!(lists("", holds), each);
         assert_eq!(lists("NEED  you", holds), each[1..2]);
         assert_eq!(lists("cells lanes", holds), [], "a word no title holds");
         let shows = Shows {
             lists: Lists::All,
-            all: 7,
+            all: 8,
             ..resting(&each, None)
         };
         let (rows, _) = drawn(80, 24, &shows);
@@ -2063,7 +2253,7 @@ mod tests {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
-        assert_eq!(rows[3].trim(), across("Portal", "7 of 7"));
+        assert_eq!(rows[3].trim(), across("Portal", "8 of 8"));
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
         assert_eq!(rows[8].trim(), across("Changed", "7"));
@@ -2076,6 +2266,10 @@ mod tests {
             rows[15].trim(),
             "the cells that wait on you, and what each asks"
         );
+        // A window with room for an eighth row lists the last.
+        let (tall, _) = drawn(80, 30, &shows);
+        let last = tall.iter().any(|row| row.trim() == across("Search", "9"));
+        assert!(last, "the search isn't the last list named: {tall:#?}");
         let none = Shows {
             typed: "lanes",
             found: &[],

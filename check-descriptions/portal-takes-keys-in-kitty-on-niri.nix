@@ -9,7 +9,9 @@
   nothing to join and takes it off that list, to the
   quests its cells work on and to the cells of the first, and to the receptors, where Return
   on one says it has nothing to open, and to what he said, the newest said whole beside
-  the list, lists at g and O the parts of the cell's screen with its boxes one row said as a
+  the list, and to what every cell says of itself under each cell, where a word typed keeps
+  the two cells that say it with the line of each that does, lists at g and O the parts of
+  the cell's screen with its boxes one row said as a
   closed fold, finds the one part that holds a word typed and goes at Return to the line that
   holds it, which V and y put on the clipboard, goes at [ twice to the first line of the fold
   that line is in and at V and ] twice selects on to the first line of the part under it,

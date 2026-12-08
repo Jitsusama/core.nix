@@ -219,6 +219,10 @@ pub struct Window<Out: Write> {
     /// each thing asked gives way to the next, so a cell he looks at
     /// never takes the place of the waits nor they of it.
     reads: Sender<Asked>,
+    /// Where the node is asked what every cell's session keeps above
+    /// its prompt, on a third thread, so neither of the others' asks
+    /// gives way to it nor it to them.
+    gathers: Sender<Asked>,
     /// What places the cells that stand alike, as the node last said:
     /// the turns its cells took and the waits its sessions say.
     order: Order,
@@ -320,7 +324,11 @@ impl<Out: Write> Window<Out> {
             let _ = answers.send(Told::Reach(answered));
         });
         let answers = tell.clone();
-        let reads = reach::asking(opens.reach, move |answered| {
+        let reads = reach::asking(opens.reach.clone(), move |answered| {
+            let _ = answers.send(Told::Reach(answered));
+        });
+        let answers = tell.clone();
+        let gathers = reach::asking(opens.reach, move |answered| {
             let _ = answers.send(Told::Reach(answered));
         });
         let order = Order::of(&opens.held, opens.waits.clone());
@@ -345,6 +353,7 @@ impl<Out: Write> Window<Out> {
             asks,
             looks,
             reads,
+            gathers,
             order,
             waiting,
             clock: cells::now,
@@ -548,6 +557,7 @@ impl<Out: Write> Window<Out> {
                 self.sees();
                 self.read_waits();
                 self.found_again();
+                self.read_lines();
             }
             Told::Node(Heard::Said(answer)) => {
                 self.said.took(&answer);
@@ -1245,6 +1255,8 @@ mod tests {
         looked: Receiver<Option<Cell>>,
         /// The waits it asks the node for, answered the same way.
         read: Receiver<Asked>,
+        /// Each time it asks the node for every cell's lines.
+        gathered: Receiver<Asked>,
     }
 
     fn held(standing: &str) -> Held {
@@ -1315,6 +1327,8 @@ mod tests {
         window.looks = looks;
         let (reads, read) = mpsc::channel();
         window.reads = reads;
+        let (gathers, gathered) = mpsc::channel();
+        window.gathers = gathers;
         window.clock = || NOW;
         Opened {
             window,
@@ -1322,6 +1336,7 @@ mod tests {
             asked,
             looked,
             read,
+            gathered,
         }
     }
 
@@ -1564,8 +1579,15 @@ mod tests {
             let asked = self.asked.try_iter().map(|asked| match asked {
                 Asked::Join(cell) => format!("join {}", cell.address),
                 Asked::Waits(_) => "waits".to_owned(),
+                Asked::Lines => "lines".to_owned(),
             });
             looked.chain(asked).collect()
+        }
+
+        /// How many times the window has asked the node for every
+        /// cell's lines since this was last read.
+        fn gathers(&self) -> usize {
+            self.gathered.try_iter().count()
         }
 
         /// The cells whose waits the window has asked the node for
@@ -1578,6 +1600,7 @@ mod tests {
                     .collect::<Vec<&str>>()
                     .join(" "),
                 Asked::Join(_) => "a cell".to_owned(),
+                Asked::Lines => "every cell's lines".to_owned(),
             };
             self.read.try_iter().map(named).collect()
         }
@@ -1871,7 +1894,7 @@ mod tests {
         opened.type_in("-");
         assert_eq!(opened.asked(), ["look away"]);
         let (titled, needing) = (row(&opened, "Portal  "), row(&opened, "Needs you  "));
-        assert!(titled.ends_with("  7 of 7"), "seven lists: {titled}");
+        assert!(titled.ends_with("  8 of 8"), "eight lists: {titled}");
         assert!(needing.ends_with("  1"), "one needs him: {needing}");
         assert!(
             chosen(&opened).starts_with("Cells  "),
@@ -2177,6 +2200,168 @@ mod tests {
             both.starts_with("W The Mirror Builds  ") && both.ends_with("  2"),
             "the quest lacks a cell, or isn't called what its worst is: {both}"
         );
+    }
+
+    /// Hears the node list its two cells' sessions with the lines
+    /// each keeps, the mirror's now saying `mirror`.
+    fn node_lists(opened: &mut Opened, mirror: &str) {
+        let said = |text: &str| json!({"text": text});
+        let gate = json!({"landed": said("The hourly build is green"),
+            "now": said("Reading the room's log")});
+        let sessions = vec![
+            json!({"key": "session:s1", "presence": {"strip": gate}}),
+            json!({"key": "session:s2", "presence": {"strip": {"now": said(mirror)}}}),
+        ];
+        let heard = Told::Reach(Answered::Lines(Some(sessions)));
+        opened.window.hear(heard).expect("it hears");
+    }
+
+    #[test]
+    fn a_word_is_searched_across_what_every_cell_says_and_read_under_each_cell() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        // The list of every cell reads no lines, however the node's
+        // cells change under it.
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        node_says(&mut opened, &[]);
+        assert_eq!(opened.gathers(), 0, "a list of cells asked for lines");
+        // A level out counts the search's rows, so asks; and what
+        // the node answers is counted without asking again.
+        opened.type_in("-");
+        assert_eq!(opened.gathers(), 1, "going out a level");
+        let unread = opened.starting("Search  ");
+        assert!(unread.ends_with("  0"), "lines not read yet: {unread}");
+        node_lists(&mut opened, "Mirroring the rooms");
+        assert_eq!(opened.gathers(), 0, "an answer was asked for again");
+        let counted = opened.starting("Search  ");
+        assert!(
+            counted.ends_with("  5"),
+            "two cells, three lines: {counted}"
+        );
+        opened.type_in("/search");
+        let went = Instant::now();
+        opened.returns(went);
+        assert_eq!(opened.gathers(), 1, "going in to the search");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  5 of 5"), "every row: {titled}");
+        // A level out and in again keeps what the node listed.
+        opened.type_in("-");
+        let kept = opened.rested_on();
+        assert!(
+            kept.starts_with("Search  ") && kept.ends_with("  5"),
+            "the lines went with the level: {kept}"
+        );
+        opened.returns(went + Duration::from_secs(1));
+        assert_eq!(opened.gathers(), 2, "out a level and in again");
+        // Each cell in the order the list of every cell has them,
+        // and under each what it says.
+        let rows = opened.rows();
+        let first = rows
+            .iter()
+            .position(|row| row.contains("W The Mirror Builds"));
+        let first = first.expect("the cell that needs him is listed");
+        let under: Vec<&str> = rows[first + 1..first + 5]
+            .iter()
+            .map(|row| row.trim())
+            .collect();
+        assert_eq!(under[0], "now       Mirroring the rooms");
+        assert!(under[1].contains("Gate on a Room"), "{under:#?}");
+        assert_eq!(under[2], "landed    The hourly build is green");
+        assert_eq!(under[3], "now       Reading the room's log");
+        // A word typed keeps the lines that hold it, each under its
+        // cell, and j goes down to the line.
+        opened.type_in("/rooms");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  2 of 5"), "one cell says it: {titled}");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.asked();
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "now       Mirroring the rooms");
+        // The line is its cell's, whose session stays watched.
+        assert_eq!(opened.asked(), [""; 0], "a line looked away from its cell");
+        // The node's cells changing under the search asks again, and
+        // what it then lists is found over, the choice on its line; a
+        // node that doesn't say leaves what it last said.
+        node_says(&mut opened, &[]);
+        assert_eq!(opened.gathers(), 1, "the node's cells changed");
+        node_lists(&mut opened, "Mirrors the rooms");
+        assert_eq!(opened.rested_on(), "now       Mirrors the rooms");
+        let silent = Told::Reach(Answered::Lines(None));
+        opened.window.hear(silent).expect("it hears");
+        assert_eq!(opened.rested_on(), "now       Mirrors the rooms");
+        assert_eq!(opened.gathers(), 0, "an answer asked again");
+        // Return on a line opens the cell that says it.
+        opened.asked();
+        opened.returns(went + Duration::from_secs(2));
+        let asked = opened.asked();
+        assert_eq!(asked.last().map(String::as_str), Some("join MIRROR"));
+    }
+
+    #[test]
+    fn a_quest_s_name_searches_its_cells_and_no_lines_are_asked_for_with_no_finder() {
+        let mut opened = opened_in("echo ready; sleep 30", (80, 30));
+        opened.until("ready");
+        // Both cells work on one quest, called what its worst cell is.
+        let works = |cell: &str| json!({"key": format!("cell:{cell}"), "quest": "QEST-ROOMS"});
+        node_says(&mut opened, &[works("GATE01"), works("MIRROR")]);
+        assert_eq!(opened.gathers(), 0, "lines were asked for with no finder");
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-/search");
+        opened.returns(Instant::now());
+        node_lists(&mut opened, "Mirroring the rooms");
+        // The mirror's name is the quest's, so the gate's line that
+        // holds the word is found by it, and the mirror's own aren't.
+        opened.type_in("mirror log");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  2 of 5"), "the gate's line: {titled}");
+        // Each in a quest of its own, the gate goes by the mirror's
+        // name no more.
+        let alone = |cell: &str| json!({"key": format!("cell:{cell}"), "quest": cell});
+        node_says(&mut opened, &[alone("GATE01"), alone("MIRROR")]);
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  0 of 5"), "by another's quest: {titled}");
+        node_says(&mut opened, &[works("GATE01"), works("MIRROR")]);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("j");
+        assert_eq!(opened.rested_on(), "now       Reading the room's log");
+        // Put away, it asks nothing as the node's cells change.
+        opened.gathers();
+        runs(&mut opened, "q");
+        node_says(&mut opened, &[]);
+        assert_eq!(
+            opened.gathers(),
+            0,
+            "lines were asked for by a finder put away"
+        );
+        // And what the node lists late is of a list nobody reads,
+        // though it come between the two keys that float the next:
+        // a finder floated after holds none of it.
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        opened.type_in(" ");
+        node_lists(&mut opened, "Mirroring the rooms");
+        opened.type_in("f");
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-");
+        let unread = opened.starting("Search  ");
+        assert!(
+            unread.ends_with("  0"),
+            "lines as old as the last: {unread}"
+        );
+        // Unlisted, the search says so whatever is typed, and what a
+        // cell asks is no row of it, as if that were all it said.
+        let asks = json!({"key": "cell:MIRROR", "asks": "Which room?"});
+        node_says(&mut opened, &[asks]);
+        opened.type_in("/search");
+        opened.returns(Instant::now());
+        opened.type_in("which");
+        let unlisted = "no cell's lines have come from the node";
+        assert_eq!(opened.starting("no cell"), unlisted);
+        node_lists(&mut opened, "Mirroring the rooms");
+        let titled = opened.starting("Search  ");
+        assert!(titled.ends_with("  2 of 6"), "once listed: {titled}");
     }
 
     #[test]

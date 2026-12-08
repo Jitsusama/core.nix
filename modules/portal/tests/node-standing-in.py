@@ -90,6 +90,13 @@ LANDED = "The hourly build is green"
 NOW = ("Reading what the build said", "Cutting the next build")
 WAITS_ON = "Joel, to say which room it runs in"
 MOVES = 5.0
+# What two sessions say they do now in place of the first of NOW: so a word
+# looked for across what every cell says is said by some and not by others,
+# and by no cell's name.
+DOING = {
+    "ROOMS1": "Linking the rooms, the first pair again",
+    "KEYS02": "Cutting the keys again",
+}
 
 
 def cells(*, needing: bool) -> list[dict[str, object]]:
@@ -167,8 +174,20 @@ def session(address: str, command: list[str]) -> dict[str, object]:
         "held": f"h-{address}",
         "here": True,
         "attach": command,
-        "presence": presence(NOW[0]),
+        "presence": presence(DOING.get(address, NOW[0])),
     }
+
+
+def lines() -> list[dict[str, object]]:
+    """Give each session with the three lines it keeps, as the node lists them cut to those.
+
+    One that has ended keeps none, and is listed by its key alone.
+    """
+    return [
+        {"key": f"{SESSION}{address}", "kind": "session"}
+        | ({} if address == ENDED else {"presence": presence(DOING.get(address, NOW[0]))})
+        for address, _, _, _ in CELLS
+    ]
 
 
 def waits(*, needing: bool) -> list[dict[str, object]]:
@@ -205,7 +224,8 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
             ]
         }
     elif asked.get("ask") == "list" and asked.get("kind") == "session":
-        said |= {"records": waits(needing=needing)}
+        kept = asked.get("fields") == ["presence.strip"]
+        said |= {"records": lines() if kept else waits(needing=needing)}
     else:
         said |= {"error": "not here"}
     return said

@@ -3,7 +3,8 @@
 //! once and heard again, one session got by its id, one of several
 //! cells asked in a row told apart from a node that isn't answering,
 //! since when the cells that need Joel have, read from its sessions,
-//! and one session watched while its cell is looked at and no longer.
+//! what every cell keeps above its prompt, read from them too, and
+//! one session watched while its cell is looked at and no longer.
 
 mod support;
 
@@ -14,6 +15,7 @@ use std::thread;
 use std::time::Duration;
 
 use portal::cells;
+use portal::lines;
 use portal::node::{self, Heard, Named, Node};
 use portal::reach::{self, Reach};
 use serde_json::{Value, json};
@@ -476,6 +478,55 @@ fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
     assert_eq!(failure.code(), Exit::Refused.code(), "{failure:?}");
     let held = node::cells(&node, |_| {}).expect("the stand-in answers");
     assert_eq!(reach::waits(&node, &held), None);
+}
+
+#[test]
+fn what_every_cell_keeps_above_its_prompt_is_read_from_the_node_s_sessions() {
+    let held = json!([
+        gate("moving"),
+        cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
+    ]);
+    // The node is asked for the lines alone, whatever else a session
+    // holds, and one that keeps none is listed by its key.
+    let strip = json!({"now": {"text": "Reading the room's log", "at": 1}});
+    let sessions = json!([
+        {"key": "session:id-GATE01", "held": "h1",
+            "presence": {"strip": strip, "seat": "the first"}},
+        {"key": "session:id-MIRROR", "held": "h2"},
+    ]);
+    let stand_in = start(held, sessions);
+    let node = node_of(&stand_in);
+    let listed = node::lines(&node).expect("the stand-in lists them");
+    let wanted = [
+        json!({"key": "session:id-GATE01", "kind": "session", "presence": {"strip": strip}}),
+        json!({"key": "session:id-MIRROR", "kind": "session"}),
+    ];
+    assert_eq!(listed, wanted, "more of a session than its lines, or less");
+    // What it lists is what each cell says, under the cell.
+    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
+    let under = lines::among(&cells::sessions(&held), &listed, &cells::wants(&held));
+    let said: Vec<(&str, &str)> = under
+        .iter()
+        .flat_map(|(cell, lines)| {
+            lines
+                .iter()
+                .map(|line| (cell.address.as_str(), &*line.says))
+        })
+        .collect();
+    assert_eq!(said, [("GATE01", "  now       Reading the room's log")]);
+    // A node that isn't there, or lists nothing, says no lines: which
+    // isn't every cell saying nothing.
+    let folder = Folder::new();
+    let nowhere = Node {
+        socket: folder.0.join("node.sock"),
+        realm: None,
+    };
+    assert_eq!(node::lines(&nowhere), None, "a node that isn't there");
+    let unlisting = start(
+        json!([gate("moving")]),
+        json!({"key": "session:id-GATE01", "unlisted": true}),
+    );
+    assert_eq!(node::lines(&node_of(&unlisting)), None, "no list at all");
 }
 
 #[test]
