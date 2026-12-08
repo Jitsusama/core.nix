@@ -261,12 +261,13 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     } else {
         ""
     };
+    let ends = pause::ends(&took);
     let last = if left == 0 {
-        format!("{parked} parked here{there}; nothing starts until pineapple resume all\n")
+        format!("{parked} parked here{there}; {ends}\n")
     } else {
         format!(
             "{parked} parked here, {left} still mid-turn after a minute, its writes refused\
-             {there}; nothing starts until pineapple resume all\n"
+             {there}; {ends}\n"
         )
     };
     context.say(&last).map_err(|error| couldnt_write(&error))

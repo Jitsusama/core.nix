@@ -587,6 +587,18 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     cut(line, LINE_MOST)
 }
 
+/// How the last line Joel is told of a stop ends: that nothing starts
+/// until its resume only where each machine in `took` took it whole,
+/// and otherwise that the line before says what it couldn't do.
+#[must_use]
+pub fn ends(took: &[Took]) -> &'static str {
+    if took.iter().all(|one| one.failed.is_empty()) {
+        "nothing starts until pineapple resume all"
+    } else {
+        "what it couldn't do is said above, and the rest holds until pineapple resume all"
+    }
+}
+
 /// The line Joel is told when agents' starts in `realms`, found open
 /// while a stop stands, were refused again.
 #[must_use]

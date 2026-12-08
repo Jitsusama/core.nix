@@ -4,6 +4,8 @@
 //! is asked, so a resume undoes it. By then the stop holds here, with
 //! agents' work frozen, so a record that can't be kept no longer fails
 //! the stop: what it would have named isn't asked, and that is said.
+//! Where there is nothing to name, no other machine or no starts
+//! standing open, nothing is written and so nothing of it can fail.
 
 use std::io;
 
@@ -28,7 +30,7 @@ pub(super) fn asked(
 ) -> Vec<Took> {
     // Kept as asked before each is asked, so a stop cut off part way
     // still has each resumed that it may have reached.
-    let mut asked: Vec<Reached> = reach::others(plan, host, runs, failed)
+    let asked: Vec<Reached> = reach::others(plan, host, runs, failed)
         .into_iter()
         .map(|machine| Reached {
             asked: true,
@@ -36,15 +38,25 @@ pub(super) fn asked(
         })
         .collect();
     paused["machines"] = json!(asked.iter().map(Reached::kept).collect::<Vec<_>>());
-    let unkept = keep(paused).err();
-    if let Some(why) = &unkept {
-        failed.push(format!(
-            "couldn't note which machines it asks, so no other machine was asked to stop: {why}"
-        ));
-        asked.clear();
-        paused["machines"] = json!([]);
+    let mut unkept = if asked.is_empty() {
+        None
+    } else {
+        keep(paused).err()
+    };
+    let noted = refuse(plan, keep, paused, failed, runs);
+    // Nothing asks another machine once this stop is done, where a look
+    // asks the starts again, so a note that failed is tried once more,
+    // unless one of the starts' landed since, which carried it.
+    if unkept.is_some() {
+        unkept = if noted { None } else { keep(paused).err() };
     }
-    refuse(plan, keep, paused, failed, runs);
+    if let Some(why) = unkept {
+        failed.push(format!(
+            "couldn't note which machines it asks, so no other machine was asked to stop, \
+             and none is until a resume and a new stop: {why}"
+        ));
+        return Vec::new();
+    }
     let mut took = Vec::new();
     let mut kept = Vec::new();
     for machine in &asked {
@@ -62,9 +74,7 @@ pub(super) fn asked(
         );
         took.push(one);
     }
-    // Machines that couldn't be kept were asked nothing, so there is
-    // nothing of them to note.
-    if unkept.is_some() {
+    if asked.is_empty() {
         return took;
     }
     paused["machines"] = json!(kept);
@@ -80,32 +90,46 @@ pub(super) fn asked(
 
 /// Refuses agents' starts in each realm where they stand open. Each is
 /// kept in `paused` as refused before it is asked, and those whose node
-/// said it refused nothing are forgotten after.
+/// said it refused nothing are forgotten after. Answers whether the
+/// record was written with the realms asked, and so with all `paused`
+/// held as this was called.
 fn refuse(
     plan: &Plan,
     keep: &dyn Fn(&Value) -> io::Result<()>,
     paused: &mut Value,
     failed: &mut Vec<String>,
     runs: &mut dyn Runs,
-) {
+) -> bool {
     let open = reach::open_starts(plan, runs);
-    paused["starts"] = json!(open.iter().map(|one| &one.0).collect::<Vec<_>>());
+    if open.is_empty() {
+        return false;
+    }
+    let asked = json!(open.iter().map(|one| &one.0).collect::<Vec<_>>());
+    paused["starts"] = asked.clone();
     if let Err(why) = keep(paused) {
-        // A look asks them refused again, a minute on, once it can keep
-        // them.
         failed.push(format!(
-            "couldn't note whose starts it refuses, so agents' starts weren't refused: {why}"
+            "couldn't note whose starts it refuses, so agents' starts weren't refused; a look \
+             refuses those mycelium lists open, once it can note them: {why}"
         ));
         paused["starts"] = json!([]);
-        return;
+        // They weren't asked, so a note of this stop's that lands after
+        // has the next look ask them, and not one a minute on.
+        paused["starts_asked"] = Value::Null;
+        return false;
     }
     let mut unrefused = Vec::new();
     let refused = reach::refuse_starts(plan, runs, &open, &mut unrefused);
     failed.extend(unrefused.into_iter().map(|(_, why)| why));
     paused["starts"] = json!(refused.into_iter().map(|one| one.0).collect::<Vec<_>>());
     if let Err(why) = keep(paused) {
+        // The record in place names each realm asked, and so does every
+        // note of this stop's after, so that what is said here stays
+        // true whichever of them lands.
+        paused["starts"] = asked;
         failed.push(format!(
-            "couldn't note which starts it refused, so a resume lets each it asked start: {why}"
+            "couldn't note which starts it refused, so a resume lets each realm it asked \
+             start, those it said it leaves too: {why}"
         ));
     }
+    true
 }
