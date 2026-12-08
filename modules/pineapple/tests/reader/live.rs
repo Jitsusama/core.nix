@@ -24,6 +24,13 @@ fn live(line: &str, now: u64) -> Value {
     answer(line, now)
 }
 
+/// Sets a line torn inside a character ahead of what the log at `path`
+/// holds, so a reader finds the rest only if it reads on past it.
+pub(super) fn torn_first(path: &Path) {
+    let held = std::fs::read(path).unwrap_or_default();
+    std::fs::write(path, [TORN, b"\n", &held].concat()).expect("a torn line set first");
+}
+
 /// As `live`, but with nothing said in Slack for a search to find.
 fn quiet_live(line: &str, now: u64) -> Value {
     if line.contains("/api/search.messages") {
@@ -166,10 +173,9 @@ fn let_go_live_an_alert_goes_to_joels_own_im_once() {
         "words": "pineapple override", "link": "https://example.slack.com/archives/C1/p1"});
     // Each log holds a torn line: the alert is found past the one in what
     // would be told, and told once only if what was told is read past its.
-    let mut would_tell = [TORN, b"\n"].concat();
-    would_tell.extend_from_slice(format!("{alert}\n").as_bytes());
-    std::fs::write(home.join("state/pineapple/would-tell.jsonl"), would_tell)
-        .expect("what the launcher's daemon would tell");
+    let would_tell = home.join("state/pineapple/would-tell.jsonl");
+    std::fs::write(&would_tell, format!("{alert}\n")).expect("what the daemon would tell");
+    torn_first(&would_tell);
     let phoned = home.join("state/pineapple/phoned.jsonl");
     std::fs::write(&phoned, TORN).expect("a torn log of what was told");
     let mut reading = reader_with(&home, &origin, &["--live"]);
@@ -179,9 +185,11 @@ fn let_go_live_an_alert_goes_to_joels_own_im_once() {
 
     let kept = std::fs::read(&phoned).expect("what Joel's phone was told");
     let kept = String::from_utf8_lossy(&kept);
+    let torn = String::from_utf8_lossy(TORN);
     let lines: Vec<Value> = kept
         .lines()
-        .filter_map(|line| serde_json::from_str(line).ok())
+        .filter(|line| *line != torn)
+        .map(|line| serde_json::from_str(line).expect("a line told is JSON"))
         .collect();
     assert_eq!(
         lines

@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use super::live::until_a_line_and_a_round;
 use super::{
     PATIENCE, a_stop, answering, decisions, each, home, joel_hears_his_own_alert, joel_resumes,
-    reader, resumed, stand_in, until_decided,
+    journal, reader, resumed, stand_in, until_decided,
 };
 
 #[test]
@@ -164,6 +164,28 @@ fn heard_lists_what_a_torn_log_still_holds_and_fails_on_one_it_cant_read() {
         !said.status.success() && why.contains("the log can't be read"),
         "a log that is there and can't be read fails, and isn't told as nothing \
          heard: {why}"
+    );
+    std::fs::remove_dir_all(&home).expect("the case's home goes");
+}
+
+#[test]
+fn a_log_of_replies_that_cant_be_read_is_said_once_however_often_the_gate_reads_it() {
+    let (origin, _) = stand_in();
+    let home = home();
+    std::fs::create_dir(home.join("state/pineapple/replies.jsonl"))
+        .expect("a folder where the log goes");
+    let mut reading = reader(&home, &origin);
+    until_decided(&home, 4);
+    reading.kill().expect("the reader stops");
+    reading.wait().expect("the reader is gone");
+    let journal = journal(&home);
+    assert_eq!(
+        journal
+            .matches("replies.jsonl, so it is taken as holding nothing until it reads: ")
+            .count(),
+        1,
+        "the gate read the log for each of four sayings and let a reply through on \
+         none kept, which the journal says, and says once: {journal}"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }

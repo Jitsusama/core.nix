@@ -5,11 +5,11 @@
 //! records takes one marked shadow for a stop; it only says what it would
 //! have refused.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::fs::{self, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{LazyLock, Mutex, PoisonError};
 
 use serde_json::{Value, json};
 
@@ -105,8 +105,10 @@ pub fn ledger(text: &str) -> Vec<Sent> {
 /// text it would be lost whole, each line with the torn one. What isn't
 /// text reads here as a mark in its place, and each line's end stands,
 /// so the torn line, cut short of its close, is the only one passed. A
-/// whole line holding a byte that isn't text reads with the mark, one
-/// value of it changed. A log that isn't there holds nothing.
+/// whole line holding a byte that isn't text inside a string reads with
+/// the mark there, so where a reader matches on that string it matches
+/// nothing; one holding it outside a string is no JSON, and is passed
+/// as the torn line is. A log that isn't there holds nothing.
 ///
 /// # Errors
 ///
@@ -121,26 +123,49 @@ pub fn text(path: &Path) -> std::io::Result<String> {
     }
 }
 
-/// The logs that couldn't be read when last read, each said once until
-/// it reads again.
-static UNREAD: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+/// The logs that couldn't be read when last read, each with why, said
+/// once for each cause until it reads again.
+static UNREAD: Mutex<BTreeMap<PathBuf, String>> = Mutex::new(BTreeMap::new());
 
-/// What to say of the log at `path` as it was just `read`: that it
-/// couldn't be and what its readers take it for, the first time since
-/// it last read, and nothing after that or of one that read.
-fn unread(path: &Path, read: &std::io::Result<String>) -> Option<String> {
+/// What to say of the log at `path` as it was just `read`, with the
+/// journal's level for it: that it couldn't be and what its readers
+/// take it for, the first time since it last read and again where why
+/// has changed, so the cause last said is the one that lasts; that it
+/// reads again, once it does, so quiet after the first means it still
+/// can't be; and nothing else. Two threads reading one log may each
+/// find it otherwise, and then one of the two is said a read late.
+fn unread(path: &Path, read: &std::io::Result<String>) -> Option<(u8, String)> {
     let mut unread = UNREAD.lock().unwrap_or_else(PoisonError::into_inner);
+    let log = path.display();
     match read {
-        Ok(_) => {
-            unread.remove(path);
-            None
-        }
-        Err(error) => unread.insert(path.to_owned()).then(|| {
-            format!(
-                "<3>couldn't read {}, so it is taken as holding nothing until it reads: {error}",
-                path.display()
-            )
+        Ok(_) => unread.remove(path).map(|_| {
+            let line = format!("{log} reads again, so it is taken as what it holds");
+            (5, line)
         }),
+        Err(error) => {
+            let why = error.to_string();
+            let said = unread.insert(path.to_owned(), why.clone());
+            (said.as_ref() != Some(&why)).then(|| {
+                let taken = "so it is taken as holding nothing until it reads";
+                (3, format!("couldn't read {log}, {taken}: {why}"))
+            })
+        }
+    }
+}
+
+/// Whether this process's error output is the journal's own stream, as
+/// a unit's is.
+static JOURNAL: LazyLock<bool> = LazyLock::new(|| terminal_kit::Environment::here().journal);
+
+/// `line` as the error output takes it: opened with the journal's mark
+/// for `level` where that output is the `journal`'s, and bare where it
+/// is a terminal's or a pipe's, which carry no levels: the command
+/// that watches sessions park reads a log here too.
+fn marked(journal: bool, level: u8, line: &str) -> String {
+    if journal {
+        format!("<{level}>{line}")
+    } else {
+        line.to_owned()
     }
 }
 
@@ -151,8 +176,8 @@ fn unread(path: &Path, read: &std::io::Result<String>) -> Option<String> {
 #[must_use]
 pub fn held(path: &Path) -> String {
     let read = text(path);
-    if let Some(line) = unread(path, &read) {
-        eprintln!("{line}");
+    if let Some((level, line)) = unread(path, &read) {
+        eprintln!("{}", marked(*JOURNAL, level, &line));
     }
     read.unwrap_or_default()
 }
@@ -521,16 +546,35 @@ mod tests {
             .as_ref()
             .expect_err("a folder isn't read")
             .to_string();
+        let said = |log: &Path, why: &str| {
+            let taken = "so it is taken as holding nothing until it reads";
+            Some((
+                3,
+                format!("couldn't read {}, {taken}: {why}", log.display()),
+            ))
+        };
         assert_eq!(
             (unread(&log, &failed), unread(&log, &failed)),
+            (said(&log, &why), None),
+            "it is said with the log's path and why, and only once while it lasts"
+        );
+        let other = folder.join("replies.jsonl");
+        let gone = Err(std::io::Error::other("its disk is gone"));
+        assert_eq!(
             (
-                Some(format!(
-                    "<3>couldn't read {}, so it is taken as holding nothing until it reads: {why}",
-                    log.display()
-                )),
+                unread(&other, &failed),
+                unread(&log, &gone),
+                unread(&log, &gone),
+                unread(&other, &failed)
+            ),
+            (
+                said(&other, &why),
+                said(&log, "its disk is gone"),
+                None,
                 None
             ),
-            "it is said with the log's path and why, and only once while it lasts"
+            "another log that can't be read is said for itself, and one that fails \
+             another way is said again, once"
         );
         assert_eq!(
             (held(&log), read(&log)),
@@ -538,11 +582,33 @@ mod tests {
             "and it is taken as holding nothing"
         );
         fs::remove_dir(&log).expect("the folder goes");
+        let again = format!(
+            "{} reads again, so it is taken as what it holds",
+            log.display()
+        );
         assert_eq!(
-            (held(&log), unread(&log, &failed).is_some()),
-            (String::new(), true),
-            "a log that isn't there holds nothing and reads, so one that fails after \
-             is said again"
+            (
+                unread(&log, &Ok(String::new())),
+                unread(&log, &Ok(String::new())),
+                held(&log),
+                unread(&other, &failed),
+                unread(&log, &failed)
+            ),
+            (
+                Some((5, again)),
+                None,
+                String::new(),
+                None,
+                said(&log, &why)
+            ),
+            "a log that reads again is said so once, and one that isn't there holds \
+             nothing and reads; the other still can't be read and stays said, and \
+             one that fails after it read is said again"
+        );
+        assert_eq!(
+            (marked(true, 3, "couldn't"), marked(false, 3, "couldn't")),
+            ("<3>couldn't".to_owned(), "couldn't".to_owned()),
+            "the journal's mark opens a line only where the error output is the journal's"
         );
         let _ = fs::remove_dir_all(&folder);
     }

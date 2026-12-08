@@ -446,11 +446,14 @@ fn the_one_reply_in(state: &Path) -> Value {
     let replies =
         std::fs::read(state.join("replies.jsonl")).expect("the replies let through are kept");
     let replies = String::from_utf8_lossy(&replies);
-    // A case may have left a torn line in the log, which is no reply.
+    // A case may have left its torn line in the log, which is no reply;
+    // any other line is held to being one.
+    let torn = String::from_utf8_lossy(TORN);
     let mut read = replies
         .lines()
-        .filter_map(|line| serde_json::from_str(line).ok());
-    let one = read.next().expect("a reply's line is JSON");
+        .filter(|line| *line != torn)
+        .map(|line| serde_json::from_str::<Value>(line).expect("a reply's line is JSON"));
+    let one = read.next().expect("a reply was kept");
     assert_eq!(read.count(), 0, "one reply would have gone out: {replies}");
     one
 }

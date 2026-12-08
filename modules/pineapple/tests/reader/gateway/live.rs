@@ -21,6 +21,7 @@ use super::{
     OWN, PATIENCE, an_alert_waits, decisions_in, each, gateway, home, journal, kept_stops, reading,
     said, serving, sign_in, stand_in, tools, until_a_line, until_decided_in,
 };
+use crate::live::torn_first;
 
 mod let_go;
 mod twice;
@@ -223,8 +224,9 @@ fn sent_to_self(called: &super::Called) -> Vec<String> {
 
 /// What Joel's phone was told, line by line.
 fn phoned(home: &Path) -> Vec<Value> {
-    std::fs::read_to_string(home.join("state/pineapple/phoned.jsonl"))
-        .unwrap_or_default()
+    // A case may have set a torn line in the log, which is no line told.
+    let kept = std::fs::read(home.join("state/pineapple/phoned.jsonl")).unwrap_or_default();
+    String::from_utf8_lossy(&kept)
         .lines()
         .filter_map(|line| serde_json::from_str(line).ok())
         .collect()
@@ -500,6 +502,9 @@ fn an_alert_untold_for_its_ten_minutes_is_said_let_go_once() {
         ],
     );
     in_shadow(&home, "shadowed");
+    // Each log opens on a torn line: read as holding nothing, what was
+    // told would be let go too, each round, and what waits never.
+    torn_first(&home.join("state/pineapple/would-tell.jsonl"));
     let kept = |key: &str, sent: Value| {
         json!({
             "at": minutes_ago(3),
@@ -520,6 +525,7 @@ fn an_alert_untold_for_its_ten_minutes_is_said_let_go_once() {
         ),
     )
     .expect("sends that may have gone, and one told");
+    torn_first(&home.join("state/pineapple/phoned.jsonl"));
     live_for_rounds(&home, &url, &called, 12);
     assert!(
         sent_to_self(&called).is_empty(),
