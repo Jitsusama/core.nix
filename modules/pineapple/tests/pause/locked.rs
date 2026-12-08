@@ -1,8 +1,10 @@
 //! What a held pause folder leaves a resume and a new stop-all to do, as
-//! the journal's line for looks passed over says of each.
+//! the journal's line for looks passed over says of each; and what a
+//! lock that can't be opened for writing leaves a look.
 
 use std::fs;
-use std::path::Path;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, mpsc};
 use std::thread;
@@ -10,7 +12,9 @@ use std::time::Duration;
 
 use pineapple::pause::{self, Runs};
 
-use super::{Machine, json, machine, plan, resumed, scratch, tend};
+use super::{
+    FORKS, FROZEN, Machine, asked_with, json, machine, plan, resumed, running, scratch, tend,
+};
 
 /// A machine that counts what it is asked where a case can read it
 /// while another thread has the machine.
@@ -43,6 +47,136 @@ fn held(state: &Path) -> fs::File {
         .expect("the pause folder's lock");
     lock.lock().expect("held");
     lock
+}
+
+/// The pause folder shut to writing, and its lock with it where there
+/// is one, as on a disk gone read-only, until this goes.
+struct Shut(PathBuf);
+
+impl Shut {
+    /// The pause folder under `state` shut; none where its lock opens
+    /// for writing all the same, as for root, so a case has nothing to
+    /// show, and says so as the carrier's shut folder does (held.rs).
+    fn at(state: &Path) -> Option<Shut> {
+        let shut = Shut(state.join("paused"));
+        fs::create_dir_all(&shut.0).expect("the pause folder");
+        shut.modes(0o555, 0o444);
+        let lock = shut.0.join(".lock");
+        if fs::File::options()
+            .create(true)
+            .append(true)
+            .open(lock)
+            .is_ok()
+        {
+            eprintln!(
+                "a shut lock opens for writing here, as for root, so this case shows nothing"
+            );
+            return None;
+        }
+        Some(shut)
+    }
+
+    /// The lock first, as a shut folder still lets its mode be changed.
+    fn modes(&self, folder: u32, lock: u32) {
+        let _ = fs::set_permissions(self.0.join(".lock"), fs::Permissions::from_mode(lock));
+        let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(folder));
+    }
+}
+
+impl Drop for Shut {
+    /// Opened again however the case ends, so a later run can clear it.
+    fn drop(&mut self) {
+        self.modes(0o755, 0o644);
+    }
+}
+
+/// A look at `at`, however it ends.
+fn looked(state: &Path, at: u64, machine: &mut Machine) -> std::io::Result<pause::Tended> {
+    let _held = FORKS
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    pause::tend(&plan(), state, "here", at, machine)
+}
+
+#[test]
+fn a_look_whose_lock_opens_only_for_reading_still_freezes_the_work_its_record_names() {
+    let state = scratch("locked-read-only");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let before = json(&state.join("paused/stop-all-1.json"));
+    here.units
+        .push(running("1dzylj-probe.service", "jobs.slice"));
+    here.asked.clear();
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    let tended = looked(&state, 2, &mut here);
+    let froze = asked_with(&here, "--user freeze");
+    assert!(
+        tended.as_ref().is_ok_and(|tended| !tended.skipped
+            && tended.stood == ["stop-all-1"]
+            && tended
+                .unheld
+                .iter()
+                .any(|one| one.why.contains("Permission denied")))
+            && froze == [format!("systemctl --user freeze -- {FROZEN}")],
+        "a look that can open the lock only for reading goes on: the work its record \
+         names is frozen again, and what it couldn't write, so what started since runs \
+         on, is told: {tended:?} {froze:?}"
+    );
+    assert!(
+        json(&state.join("paused/stop-all-1.json")) == before,
+        "the stand-in holds: nothing was written under the shut folder"
+    );
+    drop(shut);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_lock_opened_for_reading_is_the_lock_a_stop_or_a_resume_holds() {
+    let state = scratch("locked-read-only-held");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let lock = held(&state);
+    here.asked.clear();
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    let passed = looked(&state, 2, &mut here);
+    assert!(
+        passed.as_ref().is_ok_and(|passed| passed.skipped) && here.asked.is_empty(),
+        "a look that can open the lock only for reading is passed over while another \
+         holds it, asking nothing: {passed:?} {:?}",
+        here.asked
+    );
+    lock.unlock().expect("let go");
+    let tended = looked(&state, 3, &mut here);
+    assert!(
+        tended.as_ref().is_ok_and(|tended| !tended.skipped) && !here.asked.is_empty(),
+        "and goes on once it is let go: {tended:?}"
+    );
+    drop(shut);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_look_with_no_lock_and_none_to_be_made_fails_saying_why() {
+    let state = scratch("locked-none-made");
+    let mut here = machine();
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    let tended = looked(&state, 2, &mut here);
+    assert!(
+        tended
+            .as_ref()
+            .is_err_and(|why| why.kind() == std::io::ErrorKind::PermissionDenied)
+            && here.asked.is_empty(),
+        "where no lock was made before and none can be, the look fails with why it \
+         couldn't be made, not with the lock not being there: {tended:?}"
+    );
+    drop(shut);
+    let _ = fs::remove_dir_all(&state);
 }
 
 /// What `asked` answers once `lock` is let go, having been found still

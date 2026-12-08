@@ -578,14 +578,28 @@ fn try_lock(state: &Path) -> io::Result<Option<File>> {
     }
 }
 
+/// The pause folder's lock, made where there is none. Where it can't
+/// be opened for writing, as on a disk gone read-only, it is opened
+/// for reading as it stands, which holds it against the same holders:
+/// a look there goes on to freeze again the work its record names,
+/// which needs nothing written, where it used to fail whole and leave
+/// work the jobs sorter thawed running. What such a look can't write
+/// it tells, as it does of a record that can't be put in place, so
+/// work started since the stop still runs on; and a stop where nothing
+/// can be written still fails at its own record. Where no lock was
+/// made before and none can be, why it couldn't be made is the answer.
 fn lock_file(state: &Path) -> io::Result<File> {
     let folder = state.join(PAUSED);
-    fs::create_dir_all(&folder)?;
-    File::options()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(folder.join(".lock"))
+    let lock = folder.join(".lock");
+    fs::create_dir_all(&folder)
+        .and_then(|()| {
+            File::options()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(&lock)
+        })
+        .or_else(|unwritten| File::open(&lock).map_err(|_| unwritten))
 }
 
 /// Why a stop failed once its own record was kept, and what that leaves:
