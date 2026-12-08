@@ -15,6 +15,10 @@
 //! with every word after the action, so its terminal, signals, answers
 //! and exit are the command's own. resolve.rs reads where a line goes
 //! before the kit does; commands.rs builds the help and answers the rest.
+//!
+//! Tab is answered from that help, up to an action. Past one the words
+//! are the command's, so where the table says the command completes,
+//! omni becomes it there too, asked what the kit's script asked omni.
 
 mod commands;
 mod resolve;
@@ -54,6 +58,12 @@ fn main() -> ExitCode {
         .into_iter()
         .map(|arg| arg.into_string().ok())
         .collect();
+    // Tab past a route to a command that knows its own names is that
+    // command's to answer, asked as omni was.
+    let handed = |args: &Vec<String>| resolve::tab_handed_on(&table, &help, args);
+    if let Some(asked) = args.as_ref().and_then(handed) {
+        return tab_answered_by(&asked);
+    }
     let environment = Environment::here();
     let (plan, spelt) = args.map_or((Plan::Kit, Vec::new()), |args| {
         resolve::plan_typed(&table, &help, &args, &environment)
@@ -85,6 +95,18 @@ fn main() -> ExitCode {
 /// as the kit ends a failure.
 fn handing(ends: &[&str]) -> Help {
     Help::new("omni", commands::ABOUT).hands_words_on(ends)
+}
+
+/// Becomes the command `asked` names to answer Tab. Where it can't
+/// start Tab offers nothing and says nothing, since a word written
+/// past the answer would be drawn across the line being typed, and the
+/// line entered says the command isn't here.
+fn tab_answered_by(asked: &[String]) -> ExitCode {
+    if let Some((program, rest)) = asked.split_first() {
+        // It returns only where the command couldn't start.
+        let _unstarted = Command::new(program).args(rest).exec();
+    }
+    ExitCode::SUCCESS
 }
 
 /// Becomes the command `words` name, returning only when it can't start.

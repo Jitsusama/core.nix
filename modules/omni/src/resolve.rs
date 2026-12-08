@@ -108,6 +108,28 @@ pub fn plan_typed(
     (plan(table, &spelt), spelt)
 }
 
+/// What omni becomes to answer Tab, where `args` is the kit's script
+/// asking about a line past a route to a command that answers that
+/// asking itself (`Table::completes`): the command, asked about the
+/// words the line would run it with. The names after `omni session
+/// go` are the portal's to know, so the portal is asked for them. None
+/// for any other line, which omni's own help answers.
+pub fn tab_handed_on(table: &Table, help: &Help, args: &[String]) -> Option<Vec<String>> {
+    let (before, typed) = terminal_kit::tab_line(args)?;
+    // A person typed the line, wherever the script runs, so a word cut
+    // short goes where it would once the line is entered.
+    let typing = Environment::of([true; 3], &[]);
+    let Plan::Run { words, .. } = plan(table, &spelt(help, before, &typing)) else {
+        return None;
+    };
+    let (program, rest) = words.split_first()?;
+    let asking = terminal_kit::tab_asking(rest, typed);
+    table
+        .completes
+        .contains(program)
+        .then(|| std::iter::once(program.clone()).chain(asking).collect())
+}
+
 /// The line with each word cut short spelt whole, as the kit's walk
 /// reads it at a terminal. The kit takes a word straight after a flag
 /// its help doesn't list for that flag's value, never for a cut, and

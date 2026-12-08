@@ -2,6 +2,7 @@
 # its opening comment says what each kind of check proves.
 {
   lib,
+  onLinux,
   passesClippy,
   pkgs,
   self,
@@ -85,4 +86,27 @@ in
   # right at each level, and a renamed noun or action answers by its old
   # word.
   omni-routes-every-word = pkgs.callPackage ./package.nix { };
+}
+# The portal's tests run on a pseudo-terminal, which the checks'
+# builders, all Linux, have, so it builds for a check only there.
+// onLinux {
+  # omni's tests hold what it becomes on Tab past a route to a command
+  # that completes, and no test of its own runs that command. Here the
+  # omni and the portal built from this tree are joined: asked as the
+  # kit's script asks about `omni mycelium session go -`, omni answers
+  # the portal's own options, which only the portal knows. A table that
+  # says a program completes which doesn't, or an omni that stopped
+  # handing Tab on, offers none of them.
+  omni-hands-tab-to-the-portal =
+    pkgs.runCommandLocal "omni-hands-tab-to-the-portal"
+      {
+        nativeBuildInputs = [
+          (pkgs.callPackage ./package.nix { })
+          (pkgs.callPackage ../portal/package.nix { })
+        ];
+      }
+      ''
+        omni __complete -- mycelium session go - | grep -q '^--hold'
+        touch $out
+      '';
 }
