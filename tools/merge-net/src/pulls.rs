@@ -1,6 +1,6 @@
 //! A change's pull request as GitHub lists it: its number and head, and
-//! whether it's a draft. A draft is its owner's word that it isn't to
-//! land yet, and GitHub merges none, so `ready` refuses one. A review
+//! whether it's a draft. GitHub merges no draft, and what `ready` does
+//! with one is `ready/draft.rs`'s to say. A review
 //! round's findings are kept by the pull request's number
 //! (`earlier/critical.rs`), which `numbered` finds for a commit.
 //!
@@ -127,62 +127,27 @@ fn listed_of(listed: &str) -> Result<Vec<Value>, String> {
     }
 }
 
-/// Why the draft `pull` goes no further toward main.
-fn refused_as_draft(pull: &Pull) -> String {
-    format!(
-        "#{} is a draft, which GitHub won't merge, so merge-net doesn't say it may; mark it \
-         ready for review when its owner means it to land, then ask merge-net ready again",
-        pull.number
-    )
+/// `owner/name` of the repository origin names.
+pub fn origin() -> Result<String, String> {
+    crate::git(&["remote", "get-url", "origin"]).map(|origin| slug_of(&origin))
 }
 
-/// What `ready` says where GitHub couldn't be asked, for `why`, whether
-/// `commit`'s pull request is a draft.
-fn unasked_as_draft(commit: &str, why: &str) -> String {
-    format!(
-        "GitHub couldn't be asked whether {}'s pull request is a draft, so that isn't said \
-         here; GitHub merges no draft all the same: {why}",
-        crate::state::short(commit)
-    )
-}
-
-/// Why `commit`'s change may not merge as a draft, if its pull request
-/// is one; none when it isn't; `Err` with what its writer is told when
-/// GitHub can't say. The pull request is
-/// the one `numbered` reads findings by (`pull_for`): asked by the
-/// tree's `branch` alone, `ready` asked of another change's head said
-/// this branch's draft of it, and from a tree on no branch said none.
-pub fn drafted(branch: &str, commit: &str) -> Result<Option<String>, String> {
-    let asked = crate::git(&["remote", "get-url", "origin"])
-        .and_then(|origin| pull_for(&slug_of(&origin), branch, commit));
-    as_draft(asked, commit)
-}
-
-/// What `drafted` makes of what GitHub was `asked` of `commit`.
-fn as_draft(asked: Asked, commit: &str) -> Result<Option<String>, String> {
-    match asked {
-        Ok(Some(pull)) => match pull.draft {
-            Some(true) => Ok(Some(refused_as_draft(&pull))),
-            Some(false) => Ok(None),
-            // Taken as no draft, it passed one with no word.
-            None => Err(unasked_as_draft(
-                commit,
-                &format!(
-                    "GitHub's answer gave #{} no draft state that reads",
-                    pull.number
-                ),
-            )),
-        },
-        Ok(None) => Ok(None),
-        Err(why) => Err(unasked_as_draft(commit, &why)),
-    }
+/// The repository origin names, and the open pull request `commit` is
+/// of there (`pull_for`), for what `ready` makes of a draft
+/// (`ready/draft.rs`).
+pub fn of_head(branch: &str, commit: &str) -> (String, Asked) {
+    let slug = origin();
+    let asked = slug
+        .clone()
+        .and_then(|slug| pull_for(&slug, branch, commit));
+    (slug.unwrap_or_default(), asked)
 }
 
 /// The repository and number of the open pull request `commit` is of:
 /// what a review round's findings are kept by (`earlier/critical.rs`).
 /// None when there is none; `Err` when GitHub can't say.
 pub fn numbered(branch: &str, commit: &str) -> Result<Option<(String, u64)>, String> {
-    let slug = slug_of(&crate::git(&["remote", "get-url", "origin"])?);
+    let slug = origin()?;
     let pull = pull_for(&slug, branch, commit)?;
     Ok(pull.map(|pull| (slug, pull.number)))
 }
@@ -237,7 +202,7 @@ fn slug_of(url: &str) -> String {
 
 /// What `gh` says, or why it failed, given two minutes, as a stalled
 /// call would otherwise hold `ready` for as long as it stalls.
-fn gh(arguments: &[&str]) -> Result<String, String> {
+pub fn gh(arguments: &[&str]) -> Result<String, String> {
     let ran = Command::new("timeout")
         .arg("120")
         .arg("gh")
@@ -386,10 +351,6 @@ mod tests {
             Some(false),
             "a pull request ready for review was read as a draft"
         );
-        assert!(
-            refused_as_draft(&pull).contains("#5645 is a draft"),
-            "a draft's refusal doesn't say which is a draft"
-        );
     }
 
     #[test]
@@ -482,39 +443,6 @@ mod tests {
             ),
             (Ok(Some(7)), Ok(Some(7))),
             "a pull request whose draft state doesn't read gave no number"
-        );
-    }
-
-    #[test]
-    fn a_draft_is_refused_and_a_failure_to_ask_is_kept_with_why() {
-        let pull = |draft| Pull {
-            number: 7,
-            head: "abc".to_owned(),
-            draft,
-        };
-        assert_eq!(
-            (
-                as_draft(Ok(Some(pull(Some(true)))), "abc").map(|said| said.is_some()),
-                as_draft(Ok(Some(pull(Some(false)))), "abc"),
-                as_draft(Ok(None), "abc"),
-            ),
-            (Ok(true), Ok(None), Ok(None)),
-            "a draft wasn't refused, or one ready for review, or none, was"
-        );
-        let unread = as_draft(Ok(Some(pull(None))), "abc1234");
-        assert!(
-            unread.as_ref().is_err_and(|said| {
-                said.contains("GitHub couldn't be asked whether abc1234's pull request is a draft")
-                    && said.ends_with("GitHub's answer gave #7 no draft state that reads")
-            }),
-            "a draft state that doesn't read passed as no draft, or isn't said: {unread:?}"
-        );
-        let unasked = as_draft(Err("gh api: HTTP 502".to_owned()), "0123456789abcdef")
-            .expect_err("GitHub failing to answer read as an answer");
-        assert!(
-            unasked.contains("couldn't be asked whether 0123456789ab's pull request is a draft")
-                && unasked.ends_with(": gh api: HTTP 502"),
-            "a failure to ask doesn't name the commit, or drops why: {unasked}"
         );
     }
 
