@@ -65,6 +65,14 @@ const FOREBEARS: usize = 64;
 /// Where `ps` is found under the folder a machine's tools are in.
 const PS: &str = "bin/ps";
 
+/// Where `lsof` is found under the folder a machine's tools are in.
+const LSOF: &str = "usr/sbin/lsof";
+
+/// The months, as `ps` names them where it is asked in the C locale.
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
+
 /// What an unattended machine tells of whoever asks: an agent, since no
 /// person works there.
 const UNATTENDED: &str = "a process on a machine no person works on";
@@ -155,10 +163,8 @@ impl Processes {
                 named(&status).map(|(_, parent)| parent)
             }),
             Self::Listed(root) => {
-                let listed = Command::new(root.join(PS))
-                    .args(["-axo", "pid=,ppid=,comm="])
-                    .output()
-                    .ok()
+                let listed = tool(root, PS)
+                    .and_then(|mut ps| ps.args(["-axo", "pid=,ppid=,comm="]).output().ok())
                     .filter(|ran| ran.status.success())
                     .map(|ran| listing(&String::from_utf8_lossy(&ran.stdout)))
                     .unwrap_or_default();
@@ -277,10 +283,8 @@ impl Processes {
                 })
             }
             Self::Listed(root) => {
-                let Some(listed) = Command::new(root.join(PS))
-                    .args(["-axo", "pid=,ppid=,comm="])
-                    .output()
-                    .ok()
+                let Some(listed) = tool(root, PS)
+                    .and_then(|mut ps| ps.args(["-axo", "pid=,ppid=,comm="]).output().ok())
                     .filter(|ran| ran.status.success())
                 else {
                     return Told::Untold;
@@ -305,6 +309,10 @@ pub struct Claim {
     /// When it says that process started, in the kernel's clock ticks
     /// since boot, which tells one process from a later one given its id.
     pub start_ticks: Option<u64>,
+    /// When it says that process started, in milliseconds since 1970,
+    /// which is all a presence says of it where the kernel counts no
+    /// ticks, as on a Mac.
+    pub started_at: Option<i64>,
     /// The pi host it says holds it, by its key, when one does.
     pub host: Option<String>,
 }
@@ -325,6 +333,7 @@ impl Claim {
                 .and_then(Value::as_i64)
                 .and_then(|pid| i32::try_from(pid).ok()),
             start_ticks: field("startTicks").and_then(Value::as_u64),
+            started_at: field("startedAt").and_then(Value::as_i64),
             host: field("host").and_then(Value::as_str).map(str::to_owned),
         })
     }
@@ -339,8 +348,9 @@ impl Claim {
 /// way, its process must hold the session's log in `logs` open, as pi
 /// does for each session it owns. Refused
 /// outright when two claims name one session, as one forged to borrow
-/// another's name would, or where the kernel can't say when a process
-/// started, as on a Mac.
+/// another's name would. Where the machine tells of its processes by
+/// its tools, as a Mac does, whose kernel counts no ticks, a claim is
+/// proved as [`proved_listed`] proves it.
 ///
 /// Like [`session_of`], this fences habit: a session's own process may
 /// write another's presence, with its process's start, and open its log,
@@ -348,20 +358,14 @@ impl Claim {
 ///
 /// # Errors
 ///
-/// When a session is claimed twice, or no claim can be proved here.
+/// When a session is claimed twice, or no claim can be proved here, as
+/// where a Mac's processes can't be listed.
 pub fn proved(
     claims: &[Claim],
     processes: &Processes,
     hosts: &Path,
     logs: &Path,
 ) -> Result<Vec<(String, i32)>, String> {
-    let Processes::Folder(procs) = processes.kernel() else {
-        return Err(
-            "this machine can't say when a process started, so who owns a session can't be \
-             proved and no carry is ordered"
-                .to_owned(),
-        );
-    };
     let mut seen = std::collections::BTreeSet::new();
     if let Some(twice) = claims
         .iter()
@@ -374,6 +378,17 @@ pub fn proved(
         ));
     }
     let logs = fs::canonicalize(logs).unwrap_or_else(|_| logs.to_owned());
+    let procs = match processes.kernel() {
+        Processes::Folder(procs) => procs,
+        Processes::Listed(root) => return proved_listed(claims, root, &logs),
+        Processes::Unattended(_) => {
+            return Err(
+                "this machine can't say when a process started, so who owns a session can't \
+                 be proved and no carry is ordered"
+                    .to_owned(),
+            );
+        }
+    };
     let unhosted = |pid: i32| {
         claims
             .iter()
@@ -1613,13 +1628,149 @@ fn holds_log(procs: &Path, pid: i32, logs: &Path, session: &str) -> bool {
     let named = format!("_{session}.jsonl");
     open.flatten()
         .filter_map(|file| fs::canonicalize(file.path()).ok())
-        .any(|log| {
-            log.parent().and_then(Path::parent) == Some(logs)
-                && log
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .is_some_and(|name| name.ends_with(&named))
+        .any(|log| is_log(&log, logs, &named))
+}
+
+/// Whether `log` is a file in a folder of `logs` whose name ends as
+/// `named` does, as the log pi keeps of a session is.
+fn is_log(log: &Path, logs: &Path, named: &str) -> bool {
+    log.parent().and_then(Path::parent) == Some(logs)
+        && log
+            .file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(|name| name.ends_with(named))
+}
+
+/// The tool at `name` under `root`, the folder a machine's tools are
+/// found under, to be run; none where `root` isn't said from `/`,
+/// since a tool found from wherever the node stands is whatever was
+/// laid there.
+fn tool(root: &Path, name: &str) -> Option<Command> {
+    root.is_absolute().then(|| Command::new(root.join(name)))
+}
+
+/// The owners `claims` prove on a machine that tells of its processes
+/// by the tools under `root`, as a Mac does, whose kernel counts no
+/// ticks: there a presence says when its owner started in
+/// milliseconds since 1970 (`startedAt`), and `ps` tells each
+/// process's start to the second. So a claim counts only where `ps`
+/// lists its process as started in that second and named `pi` whole,
+/// as a pi that runs names itself, where no other session held by no
+/// host claims that process, and where `lsof` names the session's log
+/// in `logs` among the files it holds open. No host's record is read
+/// here, so a claim that names a host proves nothing.
+/// `ps` is asked once for every claim, and `lsof` only of a process
+/// whose claim the listing backs.
+///
+/// This fences habit and no more, as [`proved`] does for a session no
+/// fence holds: any process of the account may name itself `pi`, write
+/// a presence that says its start and hold a log open, so what is
+/// proved is which process keeps pi's habit for a session, never that
+/// no other process of the account stands in for one that isn't
+/// running. A start is told to the second, so a later process given
+/// the same id within it reads as the first. What rests on a session's
+/// fence stays refused here ([`shown_fence`]).
+fn proved_listed(claims: &[Claim], root: &Path, logs: &Path) -> Result<Vec<(String, i32)>, String> {
+    let listed = tool(root, PS)
+        .and_then(|mut ps| {
+            ps.args(["-axo", "pid=,lstart=,comm="])
+                .env("TZ", "UTC")
+                .env("LC_ALL", "C")
+                .output()
+                .ok()
         })
+        .filter(|ran| ran.status.success())
+        .map(|ran| starts(&String::from_utf8_lossy(&ran.stdout)))
+        .ok_or_else(|| {
+            "this machine's processes can't be listed, so who owns a session can't be \
+             proved and no carry is ordered"
+                .to_owned()
+        })?;
+    let alone = |pid: i32| {
+        let its = |claim: &&Claim| claim.host.is_none() && claim.pid == Some(pid);
+        claims.iter().filter(its).count() == 1
+    };
+    Ok(claims
+        .iter()
+        .filter_map(|claim| {
+            let (pid, at) = (claim.pid?, claim.started_at?);
+            let (second, name) = listed.get(&pid)?;
+            let backed = claim.host.is_none()
+                && *second == at.div_euclid(1000)
+                && name == PI
+                && alone(pid)
+                && lists_log(root, pid, logs, &claim.session);
+            backed.then(|| (claim.session.clone(), pid))
+        })
+        .collect())
+}
+
+/// When each process started, in seconds since 1970, and the name it
+/// goes by, by its id, as `ps -axo pid=,lstart=,comm=` lists them
+/// where it is asked in UTC and the C locale: the id, the day of the
+/// week, the month, the day, the time and the year, then the name,
+/// whole, which may hold spaces. A line that reads otherwise tells of
+/// no process.
+fn starts(listed: &str) -> HashMap<i32, (i64, String)> {
+    listed
+        .lines()
+        .filter_map(|line| {
+            let mut rest = line;
+            let mut word = || {
+                let (word, after) = rest.trim_start().split_once(char::is_whitespace)?;
+                rest = after;
+                Some(word)
+            };
+            let pid = word()?.parse().ok()?;
+            let (_, month, day, time, year) = (word()?, word()?, word()?, word()?, word()?);
+            let second = second_of(month, day, time, year)?;
+            Some((pid, (second, rest.trim().to_owned())))
+        })
+        .collect()
+}
+
+/// The second since 1970 that `ps` names by its month, day, time and
+/// year, read as UTC; none where any isn't a date's or a clock's.
+fn second_of(month: &str, day: &str, time: &str, year: &str) -> Option<i64> {
+    let month = MONTHS.iter().position(|name| *name == month)? + 1;
+    let mut clock = time.split(':').map(str::parse::<i8>);
+    let (hour, minute, second) = (
+        clock.next()?.ok()?,
+        clock.next()?.ok()?,
+        clock.next()?.ok()?,
+    );
+    if clock.next().is_some() {
+        return None;
+    }
+    let at = jiff::civil::DateTime::new(
+        year.parse().ok()?,
+        i8::try_from(month).ok()?,
+        day.parse().ok()?,
+        hour,
+        minute,
+        second,
+        0,
+    )
+    .ok()?;
+    let at = at.to_zoned(jiff::tz::TimeZone::UTC).ok()?;
+    Some(at.timestamp().as_second())
+}
+
+/// Whether process `pid` holds open the log pi keeps of `session` in
+/// `logs`, as `lsof -p PID -Fn` under `root` names each file it holds
+/// open, on a line that begins `n`, and ends well ([`holds_log`]).
+fn lists_log(root: &Path, pid: i32, logs: &Path, session: &str) -> bool {
+    let Some(held) = tool(root, LSOF)
+        .and_then(|mut lsof| lsof.args(["-p", &pid.to_string(), "-Fn"]).output().ok())
+        .filter(|ran| ran.status.success())
+    else {
+        return false;
+    };
+    let named = format!("_{session}.jsonl");
+    String::from_utf8_lossy(&held.stdout)
+        .lines()
+        .filter_map(|line| line.strip_prefix('n'))
+        .any(|log| is_log(Path::new(log), logs, &named))
 }
 
 /// When process `pid` started, in clock ticks since boot, as its `stat`
@@ -4022,6 +4173,7 @@ mod tests {
             session: session.to_owned(),
             pid: Some(pid),
             start_ticks: ticks,
+            started_at: None,
             host: host.map(str::to_owned),
         }
     }
@@ -4229,9 +4381,10 @@ mod tests {
         for folder in ["bin", "usr/sbin"] {
             fs::create_dir_all(root.path().join(folder)).expect("its folder");
         }
-        let lines: String = (listed.iter())
+        let lines: Vec<String> = (listed.iter())
             .map(|line| format!("echo '{line}'\n"))
             .collect();
+        let lines = lines.concat();
         crate::stand_in::program(
             &root.path().join("bin/ps"),
             &format!(
@@ -4239,9 +4392,10 @@ mod tests {
                  [ \"$*\" = '-axo pid=,lstart=,comm=' ] || exit 0\n{lines}"
             ),
         );
-        let files: String = (held.iter())
+        let files: Vec<String> = (held.iter())
             .map(|(pid, log)| format!("[ \"$2\" = {pid} ] && echo 'n{}'\n", log.display()))
             .collect();
+        let files = files.concat();
         crate::stand_in::program(
             &root.path().join("usr/sbin/lsof"),
             &format!(
@@ -6474,12 +6628,16 @@ mod tests {
             "pid": 78, "startedAt": 1, "startTicks": 700, "host": "work-background"}});
         assert_eq!(
             Claim::of("s-one", &hosted),
-            Some(claim("s-one", 78, Some(700), Some("work-background")))
+            Some(Claim {
+                started_at: Some(1),
+                ..claim("s-one", 78, Some(700), Some("work-background"))
+            })
         );
         let ownerless = Claim {
             session: "s-one".to_owned(),
             pid: None,
             start_ticks: None,
+            started_at: None,
             host: None,
         };
         assert_eq!(

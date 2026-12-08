@@ -113,8 +113,8 @@ async fn a_process_that_took_an_askers_number_ends_no_hold_as_its_own() {
     assert!(record.exists(), "and the hold stands");
     // Where the node reads no start of any process, as on a Mac, the
     // number is all there is, and the process that has it ends its
-    // hold. A listing reads no stand-in for a process's forebears, so
-    // this process is that hold's own program here.
+    // hold. This listing is the machine's own, which no stand-in
+    // answers for, so this process is that hold's own program here.
     let mut listed = room.clone();
     listed.processes = Arc::new(Processes::Listed("/".into()));
     let keeps = fs::read(&record).expect("the hold's record");
