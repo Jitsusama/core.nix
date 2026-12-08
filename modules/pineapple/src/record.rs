@@ -288,10 +288,11 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 /// and synced there ([`crate::placed`]), so nothing reading the folder
 /// finds one half written, the stop stands for whatever reads the
 /// folder however long the disk takes, and once the sync is done a
-/// power loss doesn't leave it empty. This answers only once both
-/// syncs, the record's and its folder's, are done or have failed, so
-/// what a caller does after waits on the disk. A record already
-/// there that reads is left as it stands,
+/// power loss doesn't leave it empty. Where this keeps the record,
+/// it answers only once both syncs, the record's and its folder's,
+/// are done or have failed, so what a caller does after waits on the
+/// disk. A record already there that reads is left as it stands,
+/// with nothing synced, though another's sync of it may not be done,
 /// since a stop said again is the same stop; what is there and isn't
 /// a record stands for no stop, so the stop said is kept over it. A
 /// stop that may not last holds where none would hold nothing, so one
