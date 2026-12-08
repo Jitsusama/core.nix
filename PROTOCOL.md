@@ -11664,7 +11664,12 @@ kept the file. An answer that names another hold is noted of
 neither hold, since it says nothing of the one asked, and the log
 says both, so either is told if it ends with no end asked. An end
 that went to the link and was answered by nothing is noted as one
-answered is, since it may still end the hold there.
+answered is, since it may still end the hold there. A note holds
+for two days from when it was made, by this machine's clock as a
+going is judged, and is let go sooner where a look sees a session
+running in its hold ten minutes or more after it: an end takes a
+hold within seconds, so that one took nothing, which the log says,
+and the hold's loss after is told as any is.
 A going seen to be a move on is kept there too, for eight days, a
 line of `machine`, `session`, `said` (the `at` of the presence that
 went) and `at`, so a later going from that machine is judged afresh;
@@ -16095,8 +16100,10 @@ never left this node, and
 `<held> may still end on <machine>, since the end went to the link to it:`
 and why, where it went and no answer came. An end that went so is
 noted as one this node relayed, as an end answered is, so its
-starter is told of no loss if the hold ends there after all; one
-lost within two days by another cause is then told to nobody.
+starter is told of no loss if the hold ends there after all. One
+that runs on is seen so ten minutes after and the note let go; a
+hold lost by another cause before a look sees that, or within two
+days where this node sees no session in it, is told to nobody.
 Where that machine answers an end with what is no end, the asker
 is told `<machine> answered the end of <held> with no end`, and
 nothing of what it answered.

@@ -8760,9 +8760,12 @@ impl<S: Store> Shared<S> {
     /// which session is away on one can't be told then, as no end is
     /// ([`Self::ended_records`]), which says why; the goings are taken
     /// in all the same, so the order they are known in holds through
-    /// it ([`ended::lost::Telling::known_gone`]).
+    /// it ([`ended::lost::Telling::known_gone`]), and so is each hold
+    /// that runs on after an end of it this node relayed
+    /// ([`ended::lost::Telling::stood_on`]).
     fn tell_lost(&self, sessions: &[Session], now: jiff::Timestamp) {
         use ended::lost;
+        self.lost.stood_on(sessions, &self.machine, now);
         let gone = self.store.gone();
         let gone: Vec<Session> = gone
             .iter()

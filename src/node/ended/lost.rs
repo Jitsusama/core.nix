@@ -199,9 +199,37 @@ impl Telling {
     }
 
     /// Whether this node, or one before it on this machine, relayed
-    /// an end of the hold `held` on `machine`.
+    /// an end of the hold `held` on `machine` in the last two days,
+    /// by this machine's clock ([`Relayed::relayed`]).
     pub fn end_relayed(&self, machine: &str, held: &str) -> bool {
-        self.relayed.relayed(machine, held)
+        (self.relayed).relayed(machine, held, jiff::Timestamp::now())
+    }
+
+    /// Lets go the end relayed of each hold elsewhere a session of
+    /// `sessions` runs in at `now`, ten minutes or more after it was
+    /// noted ([`Relayed::stood`]), which the log says. Until 8
+    /// December 2026 nothing let one go: an end that took nothing
+    /// hushed the loss of its hold for as long as the note was kept.
+    pub fn stood_on(&self, sessions: &[Session], machine: &str, now: jiff::Timestamp) {
+        let standing = (sessions.iter())
+            .filter(|one| one.machine != machine)
+            .filter(|one| matches!(one.state, State::Busy | State::Idle))
+            .filter_map(|one| Some((one.machine.as_str(), one.held.as_deref()?)));
+        let (stood, written) = self.relayed.stood(standing, now);
+        for (machine, held) in &stood {
+            said!(
+                "{} on {} runs ten minutes after this node relayed an end of it, so it is \
+                 kept as ended on purpose no longer",
+                held.escape_debug(),
+                machine.escape_debug()
+            );
+        }
+        if let Err(error) = written {
+            said!(
+                "the ends this node relayed can't be kept, so this node started again may \
+                 keep as ended on purpose a hold that ran on: {error}"
+            );
+        }
     }
 
     /// When a node on this machine first kept word of lost lanes:

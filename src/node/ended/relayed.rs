@@ -15,6 +15,12 @@ use crate::forage;
 /// started since.
 pub const RELAYED_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(48);
 
+/// How long after an end was noted its hold is seen standing before
+/// the note is let go: ten minutes, as a going settles before it is
+/// told ([`crate::node::ended::lost::SETTLED_AFTER`]), and far past
+/// the grace an end gives a hold ([`crate::hold::end::GRACE`]).
+const STOOD_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
+
 /// How long a going kept as a move on is kept: eight days, past the
 /// week a store keeps what a session last said as it went.
 const WENT_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(192);
@@ -168,13 +174,50 @@ impl Relayed {
     }
 
     /// Whether an end of the hold `held` on `machine` is kept as
-    /// relayed.
+    /// relayed within [`RELAYED_FOR`] of `now`, either side. Until 8
+    /// December 2026 how old one was went unread but as another was
+    /// noted, so on a node that relays few a note outlasted its two
+    /// days, and a hold lost long after was told to nobody.
     #[must_use]
-    pub fn relayed(&self, machine: &str, held: &str) -> bool {
+    pub fn relayed(&self, machine: &str, held: &str, now: jiff::Timestamp) -> bool {
         self.ends
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .contains_key(&(machine.to_owned(), held.to_owned()))
+            .get(&(machine.to_owned(), held.to_owned()))
+            .is_some_and(|at| now.duration_since(*at).abs() <= RELAYED_FOR)
+    }
+
+    /// Lets go the end noted of each of `standing`, the holds
+    /// elsewhere a session runs in at `now` by machine and held id,
+    /// where it was noted [`STOOD_AFTER`] or more before, and writes
+    /// the rest. An end takes its hold within seconds, so one that
+    /// stands that long after was ended by none this node relayed:
+    /// the link dropped it, or its machine refused it too late to be
+    /// heard. It answers those let go, and whether the file took it;
+    /// they are let go for this node's life all the same.
+    pub fn stood<'a>(
+        &self,
+        standing: impl Iterator<Item = (&'a str, &'a str)>,
+        now: jiff::Timestamp,
+    ) -> (Vec<(String, String)>, io::Result<()>) {
+        let mut stood = Vec::new();
+        {
+            let mut ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
+            for (machine, held) in standing {
+                let key = (machine.to_owned(), held.to_owned());
+                let long = |at: &jiff::Timestamp| now.duration_since(*at) >= STOOD_AFTER;
+                if ends.get(&key).is_some_and(long) {
+                    ends.remove(&key);
+                    stood.push(key);
+                }
+            }
+        }
+        let written = if stood.is_empty() {
+            Ok(())
+        } else {
+            self.write()
+        };
+        (stood, written)
     }
 
     /// Notes at `now` that `session`, which last said `said` on
