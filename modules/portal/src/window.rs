@@ -500,6 +500,7 @@ impl<Out: Write> Window<Out> {
                         Does::Send(bytes) => self.joined.write(bytes),
                         Does::Go(motion, times) => self.joined.go(motion, times),
                         Does::Scroll(by) => self.joined.scroll(by),
+                        Does::Fold(fold) => self.folds(fold),
                         Does::Seek(seek) => self.seeks(&seek),
                         Does::Select(span) => self.selects(span, selecting),
                         Does::Yank => self.yanks()?,
@@ -2379,6 +2380,30 @@ mod tests {
         assert_eq!(stands(&opened), past, "past the last part");
         let rows = opened.rows();
         assert!(rows[23].starts_with(" NOR "), "{:?}", rows[23]);
+    }
+
+    #[test]
+    fn z_and_a_fold_s_key_close_and_open_the_boxes_of_the_cell_s_screen_where_they_are() {
+        let mut opened = opened_in(TALKED, (60, 24));
+        opened.until("ready");
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        // Under the last answer he's in no fold, said as Vim says it.
+        opened.type_in("zc");
+        assert_eq!(at_right(&opened.rows()[23]), "No fold found");
+        opened.type_in("zM");
+        let closed = ["+-- 2 lines: $ ls", "It is the key.", "ready"];
+        assert_eq!(opened.rows()[2..5], closed, "every fold closed");
+        // Back two parts he's on the box, which its own keys open,
+        // close again and open with every other.
+        opened.type_in("[[[[zo");
+        let open = [" $ ls", " src", "It is the key."];
+        assert_eq!(opened.rows()[2..5], open, "the fold he's on opened");
+        opened.type_in("za");
+        assert_eq!(opened.rows()[2..5], closed, "the fold he's on turned about");
+        let caret = opened.window.frame().caret.expect("a caret");
+        assert_eq!((caret.column, caret.row), (0, 2), "not on the fold's row");
+        opened.type_in("zR");
+        assert_eq!(opened.rows()[2..5], open, "every fold opened");
     }
 
     #[test]
@@ -5583,8 +5608,10 @@ mod tests {
     #[test]
     fn a_cell_that_asked_for_kitty_s_keys_is_typed_to_in_them() {
         // It asks to be told keys apart, then says the seven bytes it
-        // reads after the escape's own.
-        let script = "printf '\\033[>1u'; printf asked; IFS= read -r -s -n 7 key; \
+        // reads after the escape's own. Its echo is off before it
+        // says it asked: left to the read, a key pressed between the
+        // two was said back by the terminal as well.
+        let script = "stty -echo; printf '\\033[>1u'; printf asked; IFS= read -r -s -n 7 key; \
             printf ' got%s' \"${key#?}\"; sleep 30";
         let mut opened = opened(script);
         opened.until("asked");

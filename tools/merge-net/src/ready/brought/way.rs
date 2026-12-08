@@ -37,6 +37,7 @@ use std::path::{Path, PathBuf};
 use super::Git;
 use crate::ready::merged::{among, conflicting, named};
 use crate::ready::plainly;
+use crate::state::short;
 
 /// What merging origin's main into a tree's head makes, weighed with
 /// nothing in the tree moved.
@@ -253,6 +254,25 @@ pub(super) fn stands_too(files: &[String]) -> String {
          move what is named away or commit it, then ask merge-net ready again, which \
          names any other that stands there, before main is taken in by hand",
         among(files)
+    )
+}
+
+/// What a writer is told, after why `ready` left a tree that isn't at
+/// the commit `asked` of, where merging main into that tree as it
+/// stands would write over `files`. How the head takes main in is
+/// said after it, so this says that main is taken in here only once
+/// an ask names no file: a line names only so many, and the rest
+/// would be lost to a merge made on the files named alone. The ask
+/// is named by the commit asked of, since one of a head that holds
+/// main reads no tree and names nothing.
+pub(super) fn stands_here(files: &[String], asked: &str) -> String {
+    format!(
+        "and a merge of origin's main into this tree as it stands would write over {}, \
+         which isn't committed, without a word where git ignores the file: before main \
+         is taken in here, move what is named away or commit it, then ask merge-net \
+         ready of {} here again, which names any other that stands there",
+        among(files),
+        short(asked)
     )
 }
 

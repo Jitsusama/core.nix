@@ -258,6 +258,35 @@ QtObject {
             if ((landed ?? [])[0] !== at)
                 failures.push(`"${query}" landed at ${quoted(landed)} in "${text}", not at ${at}`);
         }
+        // A mark past ASCII ends a word as ASCII's do, so the word after a
+        // curled quote, a long dash, an inverted mark or a bullet starts
+        // there and is found by its start; with no case each was taken
+        // for a letter, and the word after it began nothing. The curled
+        // apostrophe reads as the straight one. Each is found as the
+        // launcher asks too, its word starts tested first, where a start
+        // left out of them would pass the row over without a word.
+        const afterMark = [["quar", "\u201cQuarterly\u201d plan", 1],
+            ["draft", "Plan\u2014draft", 5], ["hola", "\u00a1Hola!", 1],
+            ["more", "Budget\u2022more", 7], ["done", "2026\u201327\u2026done", 8],
+            ["roll", "Play rock\u2019n\u2019roll", 12], ["s", "Joel\u2019s Settings", 7]];
+        for (const [query, text, at] of afterMark) {
+            const made = Fuzzy.prepare(text);
+            const landed = Fuzzy.match(made, Fuzzy.words(query), true).positions;
+            if ((landed ?? [])[0] !== at)
+                failures.push(`"${query}" landed at ${quoted(landed)} in "${text}", not at ${at}`);
+            if (Fuzzy.match(made, Fuzzy.words(query), false).score < 0)
+                failures.push(`"${query}" missed "${text}" with its word starts tested first`);
+        }
+        // An unseen character is a letter still, so the joiner inside an
+        // emoji starts no word: the half after it is found by nothing,
+        // where a joiner taken for a mark would start one there, scored
+        // under a word after a space, so the miss itself is asked.
+        const unseen = [["b", "a\u200db c"],
+            ["\ud83d\udcbb", "\ud83d\udc69\u200d\ud83d\udcbb coder"],
+            ["width", "zero\u200bwidth"], ["joiner", "word\u2060joiner"]];
+        for (const [query, text] of unseen)
+            if (Fuzzy.match(Fuzzy.prepare(text), Fuzzy.words(query), true).score >= 0)
+                failures.push(`"${query}" started a word after an unseen character in "${text}"`);
 
         // A row found by a word its name doesn't say shows that word after
         // its name, and none its name says already: a word typed that
@@ -279,6 +308,8 @@ QtObject {
         const noted = ["Not now", "not now note notes notebook later"];
         const fenced = ["[Review] ~tern~ {(Wi-Fi)} `box`_",
             "[review] ~tern~ {(wi-fi)} `box`_ reviews terns wifi boxes changes"];
+        const curled = ["\u201cReview\u201d tern", "\u201creview\u201d tern reviews changes"];
+        const dashed = ["Plan\u2014draft now", "plan\u2014draft now drafts later"];
         const long = `a${"!".repeat(20000)}b Review`;
         // Review ends inside what's read of a name and tern one letter past it.
         const edged = `${"a ".repeat(95)}Review tern`;
@@ -341,6 +372,10 @@ QtObject {
             ["reviews", marked, ""], ["terns", marked, ""], ["review", marked, ""],
             ["reviews", fenced, ""], ["terns", fenced, ""], ["wifi", fenced, ""],
             ["boxes", fenced, ""], ["[review] ch", fenced, "changes"],
+            // A mark past ASCII too: a word in curled quotes or after a
+            // long dash is the name's, as its plural is.
+            ["reviews", curled, ""], ["reviews ch", curled, "changes"],
+            ["drafts", dashed, ""], ["draft la", dashed, "later"],
             // A name another program wrote is read no further than a row
             // draws it, however long its run of marks, and its other
             // words no further than a bounded run: a word past either is
@@ -509,7 +544,8 @@ QtObject {
         // says, the cases the daemons' own matcher is held to too
         // (modules/ready-rows/src/fuzzy.rs), so the launcher and a daemon
         // answering its search find and rank alike. A text a query's list
-        // leaves out misses.
+        // leaves out misses. Each is asked as the launcher asks as well,
+        // its letters and word starts tested first, and scores the same.
         const request = new XMLHttpRequest();
         request.open("GET", Qt.resolvedUrl("fuzzy.json"), false);
         request.send();
@@ -525,6 +561,10 @@ QtObject {
                 if (reads !== (said[at] ?? "none"))
                     failures.push(`"${query}" in "${cases.texts[at]}" gave ${reads}, `
                         + `where fuzzy.json says ${said[at] ?? "none"}`);
+                const quick = Fuzzy.match(item, Fuzzy.words(query), false).score;
+                if (quick !== got.score)
+                    failures.push(`"${query}" in "${cases.texts[at]}" scored ${quick} with its`
+                        + ` word starts tested first, and ${got.score} without`);
             });
         }
 
@@ -532,6 +572,7 @@ QtObject {
         for (const failure of failures.concat(slow))
             console.warn(failure);
         const asked = Object.keys(firsts).length + nothing.length + Object.keys(atMost).length + 9
+            + afterMark.length + unseen.length
             + Object.keys(cases.found).length + echoes.length;
         console.warn(failures.length > 0 ? `${failures.length} of ${asked} went wrong`
             : slow.length > 0 ? `${slow.length} of ${asked} too slow in this process`

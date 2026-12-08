@@ -32,8 +32,9 @@ use alacritty_terminal::vi_mode::ViMotion;
 use alacritty_terminal::vte::ansi::{Color as Said, CursorShape, NamedColor, Rgb};
 use crossterm::style::Color;
 
+use crate::folds::{self, Folds, Hidden, Row};
 use crate::frame::{Caret, Frame, Held, Looks, Shape, Square, Style, Under};
-use crate::modes::{Motion, Move, Seek, Span};
+use crate::modes::{Fold, Motion, Move, Seek, Span};
 use crate::outline::{self, Part};
 use crate::pty::Patient;
 use crate::seek::{Found, Place, Seeking};
@@ -93,6 +94,8 @@ pub struct Lit {
     /// The ground under what's selected, each square keeping its own
     /// ink; where the theme names none, the square is turned about.
     pub selected: Color,
+    /// The row a closed fold is said on.
+    pub folded: Style,
 }
 
 impl EventListener for Listener {
@@ -120,6 +123,8 @@ pub struct Joined {
     /// Where the window's own cursor and what's shown were last seen
     /// among the screen's lines, once a key has moved them.
     stood: Mutex<Option<Stood>>,
+    /// The folds of this screen he has closed.
+    folds: Mutex<Folds>,
 }
 
 /// Where the window's own cursor and what's shown stand among the
@@ -292,6 +297,7 @@ impl Joined {
             wanted: AtomicUsize::new(NOWHERE),
             seeking: Mutex::new(Seeking::default()),
             stood: Mutex::new(None),
+            folds: Mutex::new(Folds::default()),
         })
     }
 
@@ -375,8 +381,23 @@ impl Joined {
         };
         self.wanted.store(wanted, Ordering::Relaxed);
         let back = screen.grid().display_offset();
+        // Along its line the cursor goes into a closed fold, which
+        // opens it, as Vim's does.
+        if !upright {
+            self.opens_over(&screen);
+        }
+        // The screen's parts are read once for however many lines are
+        // asked, since reading them is reading every line it keeps.
+        let folded = upright && self.folds().any();
+        let parts = folded.then(|| outline::spans(&screen));
         for _ in 0..times {
             let was = screen.vi_mode_cursor.point;
+            // A closed fold is one line to go up or down from.
+            let closed = parts.as_deref();
+            if let Some((first, last)) = closed.and_then(|parts| self.closed_over(&screen, parts)) {
+                let end = if motion == Motion::Up { first } else { last };
+                screen.vi_mode_cursor.point.line = end;
+            }
             step(&mut screen, motion);
             if screen.vi_mode_cursor.point == was {
                 break;
@@ -384,13 +405,124 @@ impl Joined {
         }
         if upright {
             settle(&mut screen, wanted);
+        } else {
+            // A word's start or end may be in the next fold down.
+            self.opens_over(&screen);
         }
         // The screen's own motions bring the view after each step, and
         // a word or a line's end found here may be on a row it doesn't
         // show: his editor's window looks once, at where they ended.
-        view::bring_from(&mut screen, back);
+        let hidden = self.hidden(&screen);
+        view::bring_from(&mut screen, &hidden, back);
         select::follow(&mut screen);
-        self.left(&screen, owed);
+        self.left(&mut screen, owed);
+    }
+
+    /// The folds he has closed, whatever became of the last to hold
+    /// them.
+    fn folds(&self) -> MutexGuard<'_, Folds> {
+        self.folds.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Closes or opens the fold the window's own cursor is in, or
+    /// every fold, as Vim's keys for a page's folds do, and says
+    /// whether there was a fold to: what a session answered is none.
+    /// The cursor stays on its line, which a fold closed over it shows
+    /// as the fold's row.
+    pub fn fold(&self, fold: Fold) -> bool {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        seat(&mut screen);
+        let parts = outline::spans(&screen);
+        let stands = folds::within(&parts, outline::stands(&screen));
+        let was = self.closed_over(&screen, &parts);
+        let took = self.folds().take(fold, stands);
+        // A closed fold is left from its first line as it opens,
+        // where Vim's cursor is on one, whichever of its lines a key
+        // left this one on.
+        if let Some((first, _)) = was.filter(|_| self.closed_over(&screen, &parts).is_none()) {
+            screen.vi_mode_cursor.point.line = first;
+        }
+        // Rows a fold hid are shown again over the cursor's, or drawn
+        // up from under it, and the view goes after it as his
+        // editor's does once its folds change: not after a cursor
+        // that's the cell's still, which the view isn't his to move
+        // from.
+        if self.moved.load(Ordering::Relaxed) {
+            let hidden = self.hidden(&screen);
+            view::bring(&mut screen, &hidden);
+        }
+        self.left(&mut screen, owed);
+        took
+    }
+
+    /// The first line and the last of the closed fold the window's
+    /// own cursor is in, of the screen's parts, as the screen counts
+    /// its lines.
+    fn closed_over(&self, screen: &Term<Listener>, parts: &[Part]) -> Option<(Line, Line)> {
+        let part = folds::over(parts, &self.folds(), outline::stands(screen))?;
+        let line = |down: usize| Line(screen.topmost_line().0 + i32::try_from(down).unwrap_or(0));
+        Some((line(part.down), line(part.down + part.rows - 1)))
+    }
+
+    /// Opens the closed fold the window's own cursor is in, as Vim
+    /// opens one a search or a move along its line has gone into.
+    fn opens_over(&self, screen: &Term<Listener>) {
+        let mut folds = self.folds();
+        if !folds.any() {
+            return;
+        }
+        let parts = outline::spans(screen);
+        if let Some(part) = folds::over(&parts, &folds, outline::stands(screen)) {
+            folds.take(Fold::Open, Some(part));
+        }
+    }
+
+    /// The lines the closed folds hide while the keys are the
+    /// window's, by which the view's rows are counted as it shows
+    /// them: none while no fold is closed.
+    fn hidden(&self, screen: &Term<Listener>) -> Hidden {
+        let folds = self.folds();
+        if !folds.any() || !screen.mode().contains(TermMode::VI) {
+            return Hidden::default();
+        }
+        folds.hides(&outline::spans(screen))
+    }
+
+    /// Brings the view after a cursor the search or the outline took
+    /// somewhere, from where it showed `back` lines from the newest
+    /// before that and by the rows shown: those two bring it by the
+    /// screen's own lines, which moves it for a line the window
+    /// shows already on a row drawn up from under a closed fold.
+    fn settles(&self, screen: &mut Term<Listener>, back: usize) {
+        if self.folds().any() {
+            let hidden = self.hidden(screen);
+            view::bring_from(screen, &hidden, back);
+        }
+    }
+
+    /// The rows the window shows of the screen: its lines from the
+    /// first in view, each closed fold a row of its own while the
+    /// keys are the window's, and from as many lines over that as
+    /// fill the window where closed folds leave the screen's own
+    /// rows too few. A cell that has the keys is shown the screen as
+    /// it drew it, since its own cursor is on it.
+    fn rows(&self, screen: &Term<Listener>) -> Vec<Row> {
+        let back = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
+        let rows = usize::from(self.size.rows).min(screen.screen_lines());
+        let window = folds::Window {
+            kept: screen.topmost_line().0,
+            first: -back,
+            last: screen.bottommost_line().0,
+            rows,
+        };
+        let folds = self.folds();
+        if folds.any() && screen.mode().contains(TermMode::VI) {
+            let parts = outline::spans(screen);
+            let first = window.kept + view::first(screen, &folds.hides(&parts)) - 1;
+            return folds::shown(&parts, &folds, folds::Window { first, ..window });
+        }
+        (window.first..).take(rows).map(Row::Line).collect()
     }
 
     /// Where he was last seen to stand.
@@ -418,7 +550,14 @@ impl Joined {
     /// unless a cell that cleared the lines he was on still owes
     /// them: the key moved over what the cell has drawn so far, and
     /// he's put back on his lines all the same once they're there.
-    fn left(&self, screen: &Term<Listener>, owed: bool) {
+    fn left(&self, screen: &mut Term<Listener>, owed: bool) {
+        // A search being typed counts its view from the grid's own,
+        // which is left as its keys leave it until it ends.
+        if self.moved.load(Ordering::Relaxed) && !self.seeking().typed() {
+            let follows = Stood::on(screen).last && screen.selection.is_none();
+            let hidden = self.hidden(screen);
+            view::rests(screen, &hidden, follows);
+        }
         let on = Stood::on(screen);
         let mut stood = self.stood();
         *stood = Some(match *stood {
@@ -561,7 +700,7 @@ impl Joined {
         seat(&mut screen);
         self.moved.store(true, Ordering::Relaxed);
         select::begin(&mut screen, span);
-        self.left(&screen, owed);
+        self.left(&mut screen, owed);
     }
 
     /// Puts out the selection, where the screen holds one.
@@ -597,9 +736,10 @@ impl Joined {
         let start = select::start(&screen)?;
         screen.vi_mode_cursor.point.line = start.line;
         settle(&mut screen, start.column.0);
-        view::bring(&mut screen);
+        let hidden = self.hidden(&screen);
+        view::bring(&mut screen, &hidden);
         self.wanted.store(NOWHERE, Ordering::Relaxed);
-        self.left(&screen, owed);
+        self.left(&mut screen, owed);
         Some((text, picked))
     }
 
@@ -625,10 +765,11 @@ impl Joined {
             (_, wanted) => wanted,
         };
         self.wanted.store(wanted, Ordering::Relaxed);
+        let hidden = self.hidden(&screen);
         match by {
-            Move::Lines(lines) => view::lines(&mut screen, lines),
-            Move::Half { back } => view::half(&mut screen, back),
-            Move::Screen { back } => view::page(&mut screen, back),
+            Move::Lines(lines) => view::lines(&mut screen, &hidden, lines),
+            Move::Half { back } => view::half(&mut screen, &hidden, back),
+            Move::Screen { back } => view::page(&mut screen, &hidden, back),
             Move::Top => {
                 screen.scroll_display(Scroll::Top);
                 screen.vi_mode_cursor.point.line = screen.topmost_line();
@@ -644,7 +785,7 @@ impl Joined {
                 screen.vi_motion(ViMotion::FirstOccupied);
                 rest(&mut screen);
             }
-            Move::Put(at) => view::put(&mut screen, at),
+            Move::Put(at) => view::put(&mut screen, &hidden, at),
         }
         // On the line it was on the cursor is left where it is, even
         // past the line's last letter, where the cell's own may be.
@@ -652,7 +793,7 @@ impl Joined {
             settle(&mut screen, wanted);
         }
         select::follow(&mut screen);
-        self.left(&screen, owed);
+        self.left(&mut screen, owed);
     }
 
     /// The parts the cell's screen falls into, with all that scrolled
@@ -670,9 +811,11 @@ impl Joined {
         let owed = self.hold(&mut screen, Instant::now());
         self.moved.store(true, Ordering::Relaxed);
         self.wanted.store(NOWHERE, Ordering::Relaxed);
+        let back = screen.grid().display_offset();
         outline::go(&mut screen, row);
+        self.settles(&mut screen, back);
         select::follow(&mut screen);
-        self.left(&screen, owed);
+        self.left(&mut screen, owed);
     }
 
     /// Takes the window's own cursor from part to part of the screen,
@@ -686,9 +829,11 @@ impl Joined {
         self.wanted.store(NOWHERE, Ordering::Relaxed);
         seat(&mut screen);
         let row = outline::along(&screen, back, times);
+        let back = screen.grid().display_offset();
         outline::go(&mut screen, row);
+        self.settles(&mut screen, back);
         select::follow(&mut screen);
-        self.left(&screen, owed);
+        self.left(&mut screen, owed);
     }
 
     /// The screen's search as it stands, whatever became of the last
@@ -710,6 +855,7 @@ impl Joined {
             self.moved.store(true, Ordering::Relaxed);
             self.wanted.store(NOWHERE, Ordering::Relaxed);
         }
+        let from = seeking.from(&screen);
         let found = match seek {
             Seek::Tries { said, back } => {
                 seeking.tries(&mut screen, said, *back, owed);
@@ -737,9 +883,14 @@ impl Joined {
         // Where he's left is said to the screen with the search read
         // anew, which this hold of it would keep waiting.
         drop(seeking);
+        // What's found in a closed fold opens it, as Vim's search does.
+        if matches!(found, Some(Found::At(_))) {
+            self.opens_over(&screen);
+            self.settles(&mut screen, from);
+        }
         // A search over a selection takes its end to what's found.
         select::follow(&mut screen);
-        self.left(&screen, owed);
+        self.left(&mut screen, owed);
         found
     }
 
@@ -763,17 +914,38 @@ impl Joined {
     /// underline, and takes the colours of a match.
     pub fn light(&self, frame: &mut Frame, lit: &Lit) {
         let screen = self.screen.lock();
-        let found = self.seeking().lights(&screen);
+        let rows = self.rows(&screen);
+        // Closed folds draw lines up from under the screen's own view,
+        // or down from over it on its newest, and what's found on
+        // those is lit as well.
+        let view = i32::try_from(screen.screen_lines()).unwrap_or(i32::MAX);
         let back = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
+        let ends = |row: &Row| match row {
+            Row::Line(line) => (*line, *line),
+            Row::Closed { from, to, .. } => (*from, *to),
+        };
+        let over = rows.first().map_or(0, |row| -back - ends(row).0);
+        let under = rows.last().map_or(0, |row| ends(row).1 + 1 + back - view);
+        let found = self.seeking().lights(&screen, over.max(under).max(0));
         let stands = screen.mode().contains(TermMode::VI);
         let cursor = screen.vi_mode_cursor.point;
-        self.light_selected(&screen, frame, lit.selected, back);
+        self.light_selected(&screen, frame, lit.selected, &rows);
+        // A closed fold's row is said in the one style from edge to
+        // edge, as his editor's is.
+        let closed = |(_, row): &(u16, &Row)| matches!(row, Row::Closed { .. });
+        for (row, _) in (0..self.size.rows).zip(&rows).filter(closed) {
+            for column in 0..self.size.columns {
+                let mut square = frame.get(column, row).clone();
+                square.style = lit.folded;
+                frame.set(column, row, square);
+            }
+        }
         for matched in found {
             let on_it = stands && matched.contains(&cursor);
             let style = if on_it { lit.current } else { lit.found };
             let mut point = *matched.start();
             loop {
-                if let Some((column, row)) = self.shown_at(point, back) {
+                if let Some((column, row)) = self.shown_at(point, &rows) {
                     let mut square = frame.get(column, row).clone();
                     square.style = Style {
                         under: square.style.under,
@@ -798,7 +970,13 @@ impl Joined {
     /// go and one square on, for the line's end, as his editor lights
     /// one: the screen would hold every blank square to the window's
     /// edge selected.
-    fn light_selected(&self, screen: &Term<Listener>, frame: &mut Frame, ground: Color, back: i32) {
+    fn light_selected(
+        &self,
+        screen: &Term<Listener>,
+        frame: &mut Frame,
+        ground: Color,
+        rows: &[Row],
+    ) {
         let Some(range) = screen
             .selection
             .as_ref()
@@ -806,8 +984,10 @@ impl Joined {
         else {
             return;
         };
-        for row in 0..self.size.rows {
-            let line = Line(i32::from(row).saturating_sub(back));
+        for (row, shown) in (0..self.size.rows).zip(rows) {
+            // A closed fold's lines aren't shown to be lit.
+            let Row::Line(line) = shown else { continue };
+            let line = Line(*line);
             let ends = screen.grid()[line].line_length().0;
             for column in 0..self
                 .size
@@ -828,17 +1008,22 @@ impl Joined {
         }
     }
 
-    /// Where a square of the screen is in the window, the view `back`
-    /// lines up what scrolled off; nowhere, for one out of view.
-    fn shown_at(&self, point: Point, back: i32) -> Option<(u16, u16)> {
-        let row = u16::try_from(point.line.0.saturating_add(back)).ok()?;
+    /// Where a square of the screen is in the window, by the rows it
+    /// shows; nowhere, for one out of view or in a closed fold.
+    fn shown_at(&self, point: Point, rows: &[Row]) -> Option<(u16, u16)> {
+        let row = rows
+            .iter()
+            .position(|row| *row == Row::Line(point.line.0))?;
+        let row = u16::try_from(row).ok()?;
         let column = u16::try_from(point.column.0).ok()?;
         (row < self.size.rows && column < self.size.columns).then_some((column, row))
     }
 
-    /// How many lines back what's shown is scrolled.
+    /// How many rows back from the cell's newest what's shown is,
+    /// a closed fold one row.
     pub fn back(&self) -> usize {
-        self.screen.lock().grid().display_offset()
+        let screen = self.screen.lock();
+        view::back(&screen, &self.hidden(&screen))
     }
 
     /// Whether the cell's screen holds anything to read: a square with
@@ -913,11 +1098,24 @@ impl Joined {
         // what's drawn now, so he's kept on his lines in it too.
         self.hold(&mut screen, Instant::now());
         seat(&mut screen);
+        let rows = self.rows(&screen);
         let content = screen.renderable_content();
-        let back = i32::try_from(content.display_offset).unwrap_or(i32::MAX);
-        for square in content.display_iter {
-            if let Some((column, row)) = self.shown_at(square.point, back) {
-                frame.set(column, row, drawn(square.cell, content.colors));
+        let columns = self
+            .size
+            .columns
+            .min(u16::try_from(screen.columns()).unwrap_or(u16::MAX));
+        for (row, shown) in (0..self.size.rows).zip(&rows) {
+            match shown {
+                Row::Line(line) => {
+                    let squares = &screen.grid()[Line(*line)];
+                    for column in 0..columns {
+                        let square = &squares[Column(usize::from(column))];
+                        frame.set(column, row, drawn(square, content.colors));
+                    }
+                }
+                Row::Closed { says, .. } => {
+                    frame.write(0, row, says, Style::default(), self.size.columns);
+                }
             }
         }
         // The window's own cursor is Normal's: a block that holds
@@ -930,7 +1128,15 @@ impl Joined {
             CursorShape::Underline => Shape::Line,
             CursorShape::Beam => Shape::Bar,
         };
-        let (column, row) = self.shown_at(content.cursor.point, back)?;
+        // On a closed fold it stands at the row's start, as Vim's does.
+        let at = content.cursor.point;
+        let row = rows.iter().position(|row| row.holds(at.line.0))?;
+        let within = matches!(rows[row], Row::Line(_));
+        let column = if within { at.column.0 } else { 0 };
+        let (column, row) = (u16::try_from(column).ok()?, u16::try_from(row).ok()?);
+        if row >= self.size.rows || column >= self.size.columns {
+            return None;
+        }
         Some(Caret {
             column,
             row,
@@ -2514,6 +2720,7 @@ mod tests {
             found: Style::inked(Color::Black).on(Color::DarkYellow),
             current: Style::inked(Color::Black).on(Color::DarkRed),
             selected: Color::DarkBlue,
+            folded: Style::inked(Color::DarkGrey),
         }
     }
 
@@ -3028,6 +3235,396 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert_eq!((joined.selects(), selected(&joined)), (false, vec![]));
+    }
+
+    /// What a shell prints of an answer, two boxes a blank row apart,
+    /// an answer and a box.
+    const BOXED: &str = "one\\n\\033[48;5;236m$ ran this\\033[m\\n\\n\
+                         \\033[48;5;236mand this\\033[m\\ntwo\\n\
+                         \\033[48;5;236m$ last\\033[m";
+
+    /// A cell that draws those, joined with the keys the window's and
+    /// its cursor on the first box.
+    fn on_the_first_box() -> Joined {
+        let (joined, _, _) = shown(&format!("printf '{BOXED}'; sleep 30"), "$ last");
+        joined.stand(true);
+        joined.scroll(Move::Top);
+        joined.go(Motion::Down, 1);
+        joined
+    }
+
+    /// What each row of the cell's screen reads now.
+    fn read(joined: &Joined) -> Vec<String> {
+        (0..SIZE.rows).map(|at| row(joined, at)).collect()
+    }
+
+    /// What the first box reads closed, as Vim says a closed fold.
+    const CLOSED: &str = "+-- 3 lines: $ ran this";
+
+    /// What the last box reads closed.
+    const LAST: &str = "+-- 1 line: $ last";
+
+    /// A cell that runs a script drawing those boxes, joined once it
+    /// has drawn a word with the keys the window's and every fold
+    /// closed.
+    fn every_fold_closed(script: &str, drawn: &str) -> Joined {
+        let (joined, _, _) = shown(script, drawn);
+        joined.stand(true);
+        assert!(joined.fold(Fold::CloseAll), "every fold wasn't closed");
+        joined
+    }
+
+    #[test]
+    fn a_closed_fold_is_one_row_in_place_which_j_and_k_go_over_as_one_line() {
+        let joined = on_the_first_box();
+        assert!(joined.fold(Fold::Close), "a box was no fold to close");
+        assert_eq!(read(&joined), ["one", CLOSED, "two", "$ last", "", ""]);
+        assert_eq!(stood(&joined), ((0, 1), CLOSED.into()));
+        // Its row is said in the fold's own style, edge to edge.
+        let mut frame = Frame::new(SIZE.columns, SIZE.rows);
+        joined.draw(&mut frame);
+        joined.light(&mut frame, &lights());
+        let styled = |row: u16| (frame.get(0, row).style, frame.get(39, row).style);
+        assert_eq!(styled(1), (lights().folded, lights().folded));
+        assert_ne!(styled(2).0, lights().folded, "an answer is said as a fold");
+        joined.go(Motion::Down, 1);
+        assert_eq!(stood(&joined), ((0, 2), "two".into()));
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined), ((0, 1), CLOSED.into()));
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined), ((0, 0), "one".into()));
+        joined.go(Motion::Down, 3);
+        assert_eq!(stood(&joined), ((0, 3), "$ last".into()));
+        // The cell is shown its screen as it drew it while the keys
+        // are its own, and the fold again once they're the window's.
+        joined.stand(false);
+        assert_eq!(read(&joined)[1..4], ["$ ran this", "", "and this"]);
+        joined.stand(true);
+        assert_eq!(read(&joined)[1..3], [CLOSED, "two"]);
+    }
+
+    #[test]
+    fn a_fold_opens_by_its_key_and_where_the_cursor_goes_into_it() {
+        let joined = on_the_first_box();
+        let open = ["one", "$ ran this", "", "and this", "two", "$ last"];
+        let shut = ["one", CLOSED, "two", "+-- 1 line: $ last", "", ""];
+        assert!(joined.fold(Fold::CloseAll), "every fold wasn't closed");
+        assert_eq!(read(&joined), shut);
+        assert!(joined.fold(Fold::OpenAll), "every fold wasn't opened");
+        assert_eq!(read(&joined), open);
+        // Turned about it closes, and opens again.
+        assert!(joined.fold(Fold::Toggle), "a box was no fold to turn about");
+        assert_eq!(read(&joined)[1], CLOSED);
+        assert!(
+            joined.fold(Fold::Toggle),
+            "a closed fold was none to turn about"
+        );
+        assert_eq!(read(&joined), open);
+        // Along its line the cursor goes into the fold, which opens.
+        joined.fold(Fold::CloseAll);
+        joined.go(Motion::Right, 1);
+        assert_eq!(read(&joined)[..4], ["one", "$ ran this", "", "and this"]);
+        assert_eq!(
+            read(&joined)[5],
+            "+-- 1 line: $ last",
+            "the other fold opened"
+        );
+        // So does what a search finds in one.
+        joined.fold(Fold::CloseAll);
+        joined.go(Motion::Up, 1);
+        let sought = Seek::Keeps {
+            said: "and".to_owned(),
+            back: false,
+        };
+        assert_eq!(joined.seek(&sought), Some(Found::At(None)));
+        assert_eq!(stood(&joined), ((0, 3), "and this".into()));
+        // What the cell answered is no fold.
+        joined.go(Motion::Down, 1);
+        for fold in [Fold::Close, Fold::Open, Fold::Toggle] {
+            assert!(!joined.fold(fold), "{fold:?} found a fold in an answer");
+        }
+        // A word on from the answer is in the last fold, which opens.
+        joined.fold(Fold::CloseAll);
+        joined.go(Motion::WordOn, 1);
+        assert_eq!(stood(&joined), ((0, 3), "$ last".into()));
+    }
+
+    #[test]
+    fn folds_are_closed_gone_over_and_lit_under_with_lines_scrolled_off_the_screen() {
+        // Four lines are over the six the screen shows, and two of
+        // those fill the rows the closed folds leave.
+        let script = format!("printf 'a\\nb\\nc\\nd\\n{BOXED}'; sleep 30");
+        let joined = every_fold_closed(&script, "$ last");
+        let last = LAST;
+        let newest = ["c", "d", "one", CLOSED, "two", last];
+        assert_eq!(read(&joined), newest, "on the newest");
+        // He's in the last fold: up is the answer, then the fold over
+        // it, then the answer over that.
+        let mut up = Vec::new();
+        for _ in 0..3 {
+            joined.go(Motion::Up, 1);
+            up.push(stood(&joined).1);
+        }
+        assert_eq!(up, ["two", CLOSED, "one"]);
+        // Which is the row its margin is kept by, with the fold one
+        // row under it: by the screen's own lines it's on the edge.
+        assert_eq!(joined.back(), 0, "the view went after him");
+        let sought = Seek::Keeps {
+            said: "two".to_owned(),
+            back: false,
+        };
+        assert_eq!(joined.seek(&sought), Some(Found::At(None)));
+        joined.scroll(Move::Top);
+        let oldest = ["a", "b", "c", "d", "one", CLOSED];
+        assert_eq!(read(&joined), oldest, "from the oldest");
+        // A line on, the fold's row has a line under it that the
+        // screen's own view ends over, and what the search found on
+        // it is lit there.
+        joined.scroll(Move::Lines(-1));
+        let on = ["b", "c", "d", "one", CLOSED, "two"];
+        assert_eq!(read(&joined), on, "a line on");
+        let found = [(0, 5), (1, 5), (2, 5)];
+        assert_eq!(lit(&joined).0, found, "a match drawn up isn't lit");
+        // And a line more is the newest, where the screen stays.
+        joined.scroll(Move::Lines(-1));
+        assert_eq!(read(&joined), newest, "two lines on");
+        assert_eq!(joined.back(), 0, "the screen isn't on its newest");
+    }
+
+    #[test]
+    fn the_view_keeps_its_margin_by_rows_after_a_jump_to_a_line_under_a_closed_fold() {
+        type Jump<'a> = &'a dyn Fn(&Joined);
+        // Six lines are under the boxes, and the screen shows six.
+        let script = format!("printf '{BOXED}\\np\\nq\\nr\\ns\\nt\\nu'; sleep 30");
+        let joined = every_fold_closed(&script, "u");
+        // By the screen's own lines the answer under the first fold
+        // is past the middle of a view from the oldest, which would
+        // go a line on after it: by its rows it's the third, and the
+        // view stays.
+        let oldest = ["one", CLOSED, "two", LAST, "p", "q"];
+        let sought = Seek::Keeps {
+            said: "two".to_owned(),
+            back: false,
+        };
+        let jumps: [(&str, Jump); 4] = [
+            ("a search", &|joined| drop(joined.seek(&sought))),
+            ("]]", &|joined| joined.part(false, 2)),
+            ("the outline's row", &|joined| joined.goes_to(4)),
+            ("a yank", &|joined| {
+                joined.go(Motion::Down, 2);
+                joined.select(Span::Lines);
+                joined.go(Motion::Down, 4);
+                assert_eq!(row(joined, 0), "p", "going down left the view");
+                assert!(joined.yanked().is_some(), "nothing was copied");
+            }),
+        ];
+        for (what, jump) in jumps {
+            joined.scroll(Move::Top);
+            jump(&joined);
+            let rows = (read(&joined), stood(&joined));
+            let wanted = (oldest.map(String::from).to_vec(), ((0, 2), "two".into()));
+            assert_eq!(rows, wanted, "after {what}");
+        }
+        // The last box is on a row shown already, the last line of
+        // the screen's own view: a jump to it opens it at a search,
+        // and leaves the view as it was before the search was typed,
+        // which moved it as it found the word.
+        let said = || "last".to_owned();
+        let typed = Seek::Tries {
+            said: said(),
+            back: false,
+        };
+        let under = Seek::Keeps {
+            said: said(),
+            back: false,
+        };
+        let near: [(&str, Jump); 3] = [
+            ("a search", &|joined| {
+                joined.seek(&typed);
+                joined.seek(&under);
+            }),
+            ("]]", &|joined| joined.part(false, 3)),
+            ("the outline's row", &|joined| joined.goes_to(5)),
+        ];
+        let opened = ["one", CLOSED, "two", "$ last", "p", "q"].map(String::from);
+        for (what, jump) in near {
+            joined.scroll(Move::Top);
+            jump(&joined);
+            let rows = (read(&joined), stood(&joined).1);
+            assert_eq!(
+                rows,
+                (opened.to_vec(), "$ last".into()),
+                "to a row shown, {what}"
+            );
+        }
+        // While the keys are the cell's no fold is shown, and the
+        // view is moved by the screen's own lines.
+        joined.scroll(Move::Bottom);
+        joined.stand(false);
+        joined.scroll(Move::Lines(3));
+        let bare = ["and this", "two", "$ last", "p", "q", "r"];
+        assert_eq!(read(&joined), bare, "with the keys the cell's");
+    }
+
+    #[test]
+    fn a_window_on_the_newest_with_folds_closed_goes_on_with_the_cell_only_as_he_follows_it() {
+        // The cell's own cursor is a line over its last, as a
+        // session's is over its status line, and no key has moved
+        // the window's: the cell is followed.
+        let script = format!(
+            "stty -echo; printf 'a\\nb\\nc\\nd\\n{BOXED}\\n\\033[A'; read -r go; \
+             printf '\\n\\nmore'; sleep 30"
+        );
+        let joined = every_fold_closed(&script, "$ last");
+        told_until(&joined, "more");
+        let followed = ["one", CLOSED, "two", LAST, "", "more"];
+        assert_eq!(read(&joined), followed, "with the cursor the cell's");
+        // A selection is of lines being read, and holds them from
+        // the last line too.
+        let script = format!(
+            "stty -echo; printf 'a\\nb\\nc\\nd\\n{BOXED}'; read -r go; printf '\\nmore'; sleep 30"
+        );
+        let joined = every_fold_closed(&script, "$ last");
+        joined.go(Motion::Down, 1);
+        joined.select(Span::Lines);
+        let held = read(&joined);
+        assert_eq!(held[0], "c", "the rows the folds left weren't filled");
+        told_until(&joined, "more");
+        joined.keep(Instant::now());
+        assert_eq!(read(&joined), held, "with a selection");
+        // A fold key that closes nothing more leaves him on the last
+        // line of a closed fold of two, and following from it.
+        let script = "stty -echo; printf 'a\\nb\\nc\\nd\\ne\\n\\033[48;5;236m$ x\\033[m\\n\
+                      \\033[48;5;236m$ y\\033[m'; read -r go; printf '\\nm\\nn\\nmore'; sleep 30";
+        let joined = every_fold_closed(script, "$ y");
+        joined.go(Motion::Down, 1);
+        joined.fold(Fold::Close);
+        told_until(&joined, "more");
+        joined.keep(Instant::now());
+        let newest = ["d", "e", "+-- 2 lines: $ x", "m", "n", "more"];
+        assert_eq!(read(&joined), newest, "from a closed fold's last line");
+        // And a fold key moves no view from under a cursor that's
+        // the cell's, which is on its screen's first row here with
+        // lines scrolled off over it.
+        let script = "stty -echo; i=1; while [ $i -le 30 ]; do echo line $i; i=$((i+1)); done; \
+                      printf '\\033[Hup'; sleep 30";
+        let (joined, _, _) = shown(script, "up");
+        joined.stand(true);
+        let was = read(&joined);
+        joined.fold(Fold::CloseAll);
+        assert_eq!(read(&joined), was, "a fold key moved the view");
+    }
+
+    #[test]
+    fn a_view_he_reads_with_folds_closed_stays_on_its_rows_while_the_cell_goes_on() {
+        let script = format!(
+            "stty -echo; printf 'a\\nb\\n{BOXED}'; read -r go; printf '\\nmore'; \
+             read -r go; printf '\\nyet'; read -r go; printf '\\nend'; sleep 30"
+        );
+        let joined = every_fold_closed(&script, "$ last");
+        let all = ["a", "b", "one", CLOSED, "two", LAST];
+        assert_eq!(read(&joined), all, "every row the cell drew");
+        // Up on the first line, which the screen's own view of its
+        // newest ends under, he's held on the rows shown.
+        joined.go(Motion::Up, 5);
+        let first = ((0, 0), "a".to_owned());
+        assert_eq!(stood(&joined), first, "up five rows");
+        told_until(&joined, "more");
+        joined.keep(Instant::now());
+        let held = (all.map(String::from).to_vec(), first, 1);
+        assert_eq!((read(&joined), stood(&joined), joined.back()), held);
+        // A search typed from a row drawn up from under the screen's
+        // own view, and given up, leaves him on it.
+        joined.go(Motion::Down, 5);
+        let was = stood(&joined);
+        assert_eq!(was.1, LAST, "down five rows");
+        let typed = Seek::Tries {
+            said: String::new(),
+            back: false,
+        };
+        joined.seek(&typed);
+        joined.seek(&Seek::Drops);
+        assert_eq!(stood(&joined), was, "a search given up moved him");
+        told_until(&joined, "yet");
+        joined.keep(Instant::now());
+        let under = ["b", "one", CLOSED, "two", LAST, "more"];
+        assert_eq!(
+            (read(&joined), joined.back()),
+            (under.map(String::from).to_vec(), 1)
+        );
+        // From the last line the cell is followed again.
+        joined.go(Motion::Down, 5);
+        assert_eq!((stood(&joined).1.as_str(), joined.back()), ("yet", 0));
+        told_until(&joined, "end");
+        joined.keep(Instant::now());
+        let newest = [CLOSED, "two", LAST, "more", "yet", "end"];
+        assert_eq!(read(&joined), newest, "followed");
+        assert_eq!(stood(&joined).1, "end", "the cursor wasn't taken along");
+    }
+
+    #[test]
+    fn a_search_given_up_with_folds_closed_leaves_the_view_it_was_typed_over() {
+        let script = format!(
+            "stty -echo; i=1; while [ $i -le 20 ]; do echo line $i; i=$((i+1)); done; \
+             printf '{BOXED}'; sleep 30"
+        );
+        let joined = every_fold_closed(&script, "$ last");
+        joined.go(Motion::Up, 12);
+        let was = (read(&joined), stood(&joined));
+        assert_eq!(was.1.1, "line 12", "up twelve rows");
+        // What's typed is shown where it's found, under a fold that
+        // leaves the window rows to fill from over the screen's own
+        // view, and the search counts its way back from that view.
+        let typed = Seek::Tries {
+            said: "two".to_owned(),
+            back: false,
+        };
+        joined.seek(&typed);
+        assert!(
+            read(&joined).contains(&"two".to_owned()),
+            "what's found isn't shown"
+        );
+        joined.seek(&Seek::Drops);
+        assert_eq!((read(&joined), stood(&joined)), was, "given up");
+    }
+
+    #[test]
+    fn a_window_on_the_newest_is_filled_from_over_it_with_folds_closed_and_follows_on() {
+        let script = format!(
+            "stty -echo; printf 'a\\nb\\nc\\nw\\n{BOXED}'; read -r go; printf '\\nmore'; sleep 30"
+        );
+        let joined = every_fold_closed(&script, "$ last");
+        let newest = ["c", "w", "one", CLOSED, "two", LAST];
+        assert_eq!(read(&joined), newest, "on the newest");
+        assert_eq!(joined.back(), 0, "the screen left its newest");
+        // What the cell says next is followed as it was.
+        joined.write(b"\n".to_vec());
+        awaits(&joined, "the cell's next word", |joined| {
+            row(joined, 5) == "more"
+        });
+        joined.stand(true);
+        let followed = ["w", "one", CLOSED, "two", LAST, "more"];
+        assert_eq!(read(&joined), followed, "a line later");
+        assert_eq!(stood(&joined), ((4, 5), "more".into()));
+        // What's found on a row drawn from over the screen's own is
+        // lit: the one he's on, and the other.
+        let sought = Seek::Keeps {
+            said: "w".to_owned(),
+            back: true,
+        };
+        assert_eq!(joined.seek(&sought), Some(Found::At(None)));
+        assert_eq!(stood(&joined), ((1, 3), "two".into()));
+        let lights = (vec![(0, 0)], vec![(1, 3)]);
+        assert_eq!(lit(&joined), lights, "a match drawn down isn't lit");
+        // With the folds open his row isn't left at the screen's
+        // edge: the view goes after it as after any jump.
+        joined.go(Motion::Up, 1);
+        assert_eq!(stood(&joined).1, CLOSED, "up from the answer");
+        assert!(joined.fold(Fold::OpenAll), "no fold was opened");
+        let open = ["w", "one", "$ ran this", "", "and this", "two"];
+        assert_eq!(read(&joined), open, "with every fold open");
+        let ((_, row), reads) = stood(&joined);
+        assert_eq!((row, reads.as_str()), (2, "$ ran this"), "where he is");
     }
 
     #[test]

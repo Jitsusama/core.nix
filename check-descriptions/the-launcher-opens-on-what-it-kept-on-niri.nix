@@ -20,6 +20,7 @@
   before its rows are wanted, and is found, and Return on a home row whose source still
   waits has that source follow before the step reads it, as the catalogue asked from outside
   then has each follow before it's wanted, a word typed and let go before, a place entered
-  from outside has each follow by the entering's own word, and a click on a row has each
-  follow by the card's
+  from outside has each follow by the entering's own word, a click on a row has each
+  follow by the card's and steps into the row's place, and a walk a source begins by itself
+  has each follow by the walk's
 ''

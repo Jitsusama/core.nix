@@ -101,7 +101,7 @@ use crate::state::short;
 
 mod way;
 
-use way::{clear, in_the_way, stands_too, weighed};
+use way::{clear, in_the_way, stands_here, stands_too, weighed};
 
 /// Git as this asks it, in the asking tree.
 type Git<'a> = dyn Fn(&[&str]) -> Result<String, String> + 'a;
@@ -288,10 +288,14 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
 /// file it ignores without a word, by hand as here. So what stands in
 /// the way of merging main into the tree's own `head`, which is the
 /// merge its writer would make there, is read from the tree's top all
-/// the same, and said after why, as the last thing said: they move or
-/// commit it and ask again, since a line names only so many files. A
-/// way that can't be read is said after why as that, and main is
-/// still theirs to take in.
+/// the same, and said after why. In a tree at the commit asked of it
+/// is the last thing said: they move or commit it and ask again,
+/// since a line names only so many files. A tree at another commit
+/// may have nothing to do with the head, as a clone an ask is made
+/// from, so there it is said, with the same word to ask again before
+/// main is taken in there, and how the head takes main in is said
+/// still. A way that can't be read is said after why as that, and
+/// main is still theirs to take in.
 fn left(asked: &Asked, head: &str, why: Option<String>) -> Brought {
     let Some(why) = why else {
         return Brought::Left(None);
@@ -305,9 +309,11 @@ fn left(asked: &Asked, head: &str, why: Option<String>) -> Brought {
     });
     match stands {
         Ok(way) if way.is_empty() => Brought::Left(Some(why)),
-        Ok(way) => Brought::Stuck(format!("{why}; {}", stands_too(&way))),
+        Ok(way) if head == asked.commit => Brought::Stuck(format!("{why}; {}", stands_too(&way))),
+        Ok(way) => Brought::Left(Some(format!("{why}; {}", stands_here(&way, asked.commit)))),
         Err(unread) => Brought::Left(Some(format!(
-            "{why}; {unread}, so whether a merge by hand writes over a file here isn't known"
+            "{why}; {}, so whether a merge by hand writes over a file here isn't known",
+            plainly(&unread)
         ))),
     }
 }
@@ -355,6 +361,10 @@ fn heeded(option: &str) -> bool {
 /// The strategies git names for the plain merge of two heads.
 const PLAIN: [&str; 2] = ["ort", "recursive"];
 
+/// Every strategy git itself knows by name: a list that names any
+/// other, or leaves a name empty, is one git makes no merge by.
+const KNOWN: [&str; 6] = ["ort", "recursive", "resolve", "octopus", "ours", "subtree"];
+
 /// The merge options by which a branch says itself whether a merge
 /// may fast-forward, which git heeds over the tree's own setting.
 const FORWARDS: [&str; 2] = ["--ff", "--no-ff"];
@@ -370,7 +380,8 @@ const FORWARDS: [&str; 2] = ["--ff", "--no-ff"];
 /// others ask for another merge than the plain one, by the strategy
 /// the tree names first for a merge of two heads, which git tries
 /// first and keeps where it merges with no clash, as the one made
-/// here does, or by a merge option of the branch's, or
+/// here does, though it makes no merge by a list that names a
+/// strategy it doesn't know; or by a merge option of the branch's, or
 /// for a check or a stop before it lands: the move heeds none of
 /// them, so what its writer set would be passed over without a word.
 fn set_otherwise(git: &Git, branch: &str) -> Option<String> {
@@ -401,9 +412,16 @@ fn set_otherwise(git: &Git, branch: &str) -> Option<String> {
         }
         Err(why) => return unread(&why),
     }
-    let set = |key: &str| git(&["config", "--default", "", "--get", key]);
+    // A strategy list set to nothing is one git makes no merge by, so
+    // one not set at all is read as the plain one, apart from it.
+    let set = |key: &str, unset: &str| git(&["config", "--default", unset, "--get", key]);
     let key = format!("branch.{branch}.mergeoptions");
-    let (options, forward, strategy) = match (set(&key), set("merge.ff"), set("pull.twohead")) {
+    let read = (
+        set(&key, ""),
+        set("merge.ff", ""),
+        set("pull.twohead", PLAIN[0]),
+    );
+    let (options, forward, strategy) = match read {
         (Ok(options), Ok(forward), Ok(strategy)) => (options, forward, strategy),
         (Err(why), _, _) | (_, Err(why), _) | (_, _, Err(why)) => return unread(&why),
     };
@@ -418,13 +436,22 @@ fn set_otherwise(git: &Git, branch: &str) -> Option<String> {
                 .to_owned(),
         );
     }
-    let first = strategy.split_whitespace().next();
-    if first.is_some_and(|first| !PLAIN.contains(&first)) {
+    // Git cuts the list at each single space, and dies on a name it
+    // doesn't know, an empty one between two spaces among them.
+    let names: Vec<&str> = strategy.split(' ').collect();
+    let plain = names.first().is_some_and(|first| PLAIN.contains(first))
+        && names.iter().all(|name| KNOWN.contains(name));
+    if !plain {
+        let list = if strategy.is_empty() {
+            "nothing".to_owned()
+        } else {
+            plainly(&strategy)
+        };
         return Some(format!(
             "merge-net takes origin's main in itself only by the plain merge, and this \
-             tree names another strategy first for a merge of two heads (pull.twohead \
-             is {}), which the merge made here wouldn't heed",
-            plainly(&strategy)
+             tree's strategies for a merge of two heads (pull.twohead is {list}) name \
+             another first, or one git doesn't know, which the merge made here wouldn't \
+             heed"
         ));
     }
     let other: Vec<&str> = options
@@ -686,10 +713,20 @@ fn undone(git: &Git, commit: &str, why: &Unmade) -> Brought {
 
 /// What a writer is told once origin's main, `main`, was taken in on
 /// `branch` as `new`, with what `runs` says of the run started there,
-/// or nothing where that run is left to them.
+/// or nothing where that run is left to them. A run seen going is
+/// waited for by an ask made from this folder (`turn.rs`), so only one
+/// left to the writer is to have passed before they ask (council
+/// 000060, F31). What `runs` says may be of no run: a manager that
+/// gave no answer was sent no start. So the line promises a wait only
+/// for a run that goes (000063, F57).
 fn taken(main: &str, branch: &str, new: &str, runs: Option<&str>) -> String {
     let new = short(new);
     let branch = plainly(branch);
+    let asks = if runs.is_some() {
+        ", which waits for a run of merge-net's own seen going at it from this folder"
+    } else {
+        " once its run has passed"
+    };
     let runs = runs.map_or_else(
         || {
             format!(
@@ -701,9 +738,9 @@ fn taken(main: &str, branch: &str, new: &str, runs: Option<&str>) -> String {
     );
     format!(
         "merge-net took origin's main, {}, in here itself, as {new} on {branch}, a merge \
-         that isn't pushed: push {branch}, and ask merge-net ready of {new} once its run \
-         has passed; each VM test merge-net needs names runs at {new} too, in another \
-         tree or here once that run has ended; {runs}",
+         that isn't pushed: push {branch}, and ask merge-net ready of {new}{asks}; each \
+         VM test merge-net needs names runs at {new} too, in another tree or here once \
+         that run has ended; {runs}",
         short(main)
     )
 }
