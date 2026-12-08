@@ -100,6 +100,8 @@ fn unkept(written: &Written) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::{Path, PathBuf};
     use std::sync::mpsc;
     use std::thread;
     use std::time::Duration;
@@ -533,6 +535,111 @@ mod tests {
         assert!(
             !why.contains("sk-pasted"),
             "it never says the words found: {why}"
+        );
+    }
+
+    /// A lender over `lend.json` in `folder`, its cuts in `state`
+    /// there: the file, the cuts' folder and the lender.
+    fn lender_in(folder: &Path) -> (PathBuf, PathBuf, Lender) {
+        let file = folder.join("lend.json");
+        let cuts = folder.join("state");
+        fs::create_dir(&cuts).expect("the cuts' folder");
+        let lender = Lender::new(
+            file.clone(),
+            vec![0, 65534, rustix::process::getuid().as_raw()],
+            cuts.clone(),
+            Some(folder.to_owned()),
+        );
+        (file, cuts, lender)
+    }
+
+    // The key's place is joined after a budget not kept or a lend said
+    // twice alone, and the tests held it on that side only: said ahead
+    // of the cuts, or joined after them, it would have passed each.
+    #[test]
+    fn a_key_said_twice_is_said_neither_before_nor_beside_the_cuts() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let (file, cuts, lender) = lender_in(folder.path());
+        let lend = taken();
+        fs::write(
+            &file,
+            format!(
+                "{{\"vms\": [], \"vms\": {}, \"budgets\": {}}}",
+                lend["vms"], lend["budgets"]
+            ),
+        )
+        .expect("the lend is written");
+        let why = || {
+            let health = lender.health();
+            assert_eq!(health["state"], "refused");
+            health["why"].as_str().expect("why").to_owned()
+        };
+        assert!(
+            why().starts_with("its file says a key twice at line 1, column 17, "),
+            "with no machine cut, the key said twice is said"
+        );
+        cut(&cuts, &Cut::All).expect("all are cut");
+        assert_eq!(
+            why(),
+            "every machine is cut off from it",
+            "what stops every machine is said alone"
+        );
+        fs::write(cuts.join("cuts.json"), "\"sk-pasted-key\"").expect("the cuts are broken");
+        let unread = why();
+        assert!(
+            unread.starts_with("its cuts can't be read, so it lends nothing: ")
+                && !unread.contains("a key twice"),
+            "cuts that can't be read are said alone too: {unread}"
+        );
+    }
+
+    // Health reads each lend that reads once more, every key said once
+    // only, and takes any fault of that reading for a key said twice:
+    // so that reading must take whatever JSON a lend may hold, and the
+    // lends written here held strings, whole numbers, lists and
+    // objects alone.
+    #[test]
+    fn a_lend_of_every_kind_of_json_it_may_hold_reads_answering() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let (file, _, lender) = lender_in(folder.path());
+        fs::write(
+            &file,
+            r#"{
+  "vms": [{"prefix": "agents-", "budget": "models", "also": [],
+           "requests_a_day": 3, "usd_a_day": 12.5, "hands": null}],
+  "budgets": {"models": {
+    "upstream": "relay/agents.sock", "host": "models.ex\u0061mple",
+    "paths": ["/v1/messages"], "auth_header": "authorization",
+    "key": ["/bin/sh", "-c", "printf 'Bearer lent-key\\n'"],
+    "prices": {"a-model": {"input": 3e0, "output": 1.5E+1, "cache_write": null,
+                           "cache_read": -0, "most_output": 1000}},
+    "spend_watch": "proxy"
+  }}
+}"#,
+        )
+        .expect("the lend is written");
+        let health = lender.health();
+        assert_eq!(health["state"], "answering", "{health}");
+    }
+
+    // Health reads the file's text itself, where it went by the read
+    // an ask makes: that it holds the file to its seal as an ask does
+    // had no test.
+    #[test]
+    fn a_lend_others_may_write_is_refused_by_health_as_by_an_ask() {
+        let folder = tempfile::tempdir().expect("a folder");
+        let (file, _, lender) = lender_in(folder.path());
+        fs::write(&file, taken().to_string()).expect("the lend is written");
+        assert_eq!(state(&lender), "answering", "sealed, it is taken");
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o666))
+            .expect("the lend is opened to others");
+        let health = lender.health();
+        let why = health["why"].as_str().expect("why");
+        assert!(
+            health["state"] == "refused"
+                && why.starts_with("its file isn't taken: ")
+                && why.ends_with("may be written by others than its owner"),
+            "a file others may write is not read: {health}"
         );
     }
 }
