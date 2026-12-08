@@ -17,27 +17,49 @@ fn a_record_placed_to_wait_is_in_place_unsynced_until_its_sync_is_asked() {
         "a record placed to wait takes its place, over the one there too, with no sync \
          asked, so none to fail or warn of: {placed:?} {at_place:?} {warned:?}"
     );
-    let ((), warned, at_sync) = placing(None, || sync(&path));
+    let (failed, warned, _) = placing(Some(Refused::Both), || whys(sync(&path)));
+    let refused = ["a record that won't sync", "a folder that won't sync"].map(str::to_owned);
     assert_eq!(
-        (at_sync, warned),
-        (whole_syncs(&second, "s1.json", "s1.json"), Vec::new()),
-        "and its sync, asked after, syncs it whole in its place and then its folder, \
+        (failed, warned),
+        (refused.map(Some), Vec::new()),
+        "its sync, asked after and refused, answers why each of the two failed, and \
+         says nothing itself"
+    );
+    let (failed, warned, at_sync) = placing(None, || whys(sync(&path)));
+    assert_eq!(
+        (at_sync, warned, failed),
+        (
+            whole_syncs(&second, "s1.json", "s1.json"),
+            Vec::new(),
+            [None, None]
+        ),
+        "and one that isn't refused syncs it whole in its place and then its folder, \
          with nothing left beside it"
     );
     let _ = fs::remove_dir_all(&folder);
 }
 
+/// Why each sync [`sync`] answered as failed did, as it says it.
+fn whys(failed: [Option<io::Error>; 2]) -> [Option<String>; 2] {
+    failed.map(|why| why.map(|why| why.to_string()))
+}
+
 #[test]
-fn a_sync_asked_of_a_record_that_isnt_there_says_so_and_syncs_its_folder() {
+fn a_sync_asked_of_a_record_that_isnt_there_answers_so_and_syncs_its_folder() {
     let folder = scratch("waits-gone");
     let path = folder.join("s1.json");
-    let ((), warned, synced) = placing(None, || sync(&path));
+    let (failed, warned, synced) = placing(None, || whys(sync(&path)));
+    let [record, its_folder] = failed;
     assert!(
         synced == vec![Synced::Folder(Vec::new())]
-            && warned.len() == 1
-            && warned[0].contains("may not last, as it couldn't be synced"),
-        "a record gone by the time its sync is asked is said as one that may not last, \
-         and its folder is synced all the same: {warned:?} {synced:?}"
+            && warned.is_empty()
+            && record
+                .as_ref()
+                .is_some_and(|why| why.contains("No such file"))
+            && its_folder.is_none(),
+        "a record gone by the time its sync is asked is answered as one whose own \
+         sync failed, with that it isn't there as why, and its folder is synced all \
+         the same: {record:?} {its_folder:?} {warned:?} {synced:?}"
     );
     let _ = fs::remove_dir_all(&folder);
 }
@@ -107,9 +129,11 @@ fn plan() -> Plan {
 /// refused its sync: how it answered, each thing it asked of the
 /// machine and how many syncs had been asked by then, how many had
 /// been as it said what it stopped here and how long the record of
-/// what it pauses was then, each warning said, and what it synced.
+/// what it pauses was then, each warning said, what it synced, and
+/// each sync its answer says this machine couldn't make.
 struct Stopped {
     ended: Result<usize, String>,
+    unsynced: Vec<String>,
     asked: Vec<(&'static str, usize)>,
     told: Option<(usize, u64)>,
     warned: Vec<String>,
@@ -122,7 +146,7 @@ fn stopped(state: &Path, refused: Option<Refused>) -> Stopped {
 
 /// As [`stopped`], on `machine`.
 fn stopped_on(mut machine: Machine, state: &Path, refused: Option<Refused>) -> Stopped {
-    let mut told = None;
+    let (mut told, mut unsynced) = (None, Vec::new());
     let paused = state.join("paused/stop-all-1.json");
     let (ended, warned, synced) = placing(refused, || {
         let mut here = |_: &[String]| {
@@ -138,11 +162,17 @@ fn stopped_on(mut machine: Machine, state: &Path, refused: Option<Refused>) -> S
             &mut machine,
             &mut here,
         )
-        .map(|took| took.len())
+        .map(|took| {
+            let here = took.first().map_or(&[][..], |here| &here.failed[..]);
+            let synced = |line: &&String| line.starts_with("couldn't sync");
+            unsynced = here.iter().filter(synced).cloned().collect();
+            took.len()
+        })
         .map_err(|why| why.to_string())
     });
     Stopped {
         ended,
+        unsynced,
         asked: machine.asked,
         told,
         warned,
@@ -167,14 +197,18 @@ fn paused_syncs(long: u64) -> [Synced; 2] {
     [record, folder(&[".lock", "stop-all-1.json"])]
 }
 
-/// Whether each of `later` is a sync of what the stop pauses written
-/// whole beside its place, or of its folder with nothing left beside
-/// it, as a note made once the stop is done is synced.
-fn synced_beside(later: &[Synced]) -> bool {
-    later.iter().all(|synced| match synced {
-        Synced::Record(name, long) => name == "stop-all-1.new" && *long > 0,
-        Synced::Folder(_) => *synced == folder(&[".lock", "stop-all-1.json"]),
-    })
+/// Whether `later` is the syncs of one note after another, and of
+/// one at least, each as a note made once the stop is done is
+/// synced: what the stop pauses written whole beside its place, and
+/// then, once it has taken that, its folder with nothing left beside
+/// it.
+fn notes_synced(later: &[Synced]) -> bool {
+    let its_folder = folder(&[".lock", "stop-all-1.json"]);
+    !later.is_empty()
+        && later.chunks(2).all(|note| {
+            matches!(note, [Synced::Record(name, long), beside]
+                if name == "stop-all-1.new" && *long > 0 && *beside == its_folder)
+        })
 }
 
 #[test]
@@ -198,7 +232,7 @@ fn a_stop_on_everything_freezes_and_says_so_before_anything_is_synced() {
             && !before.contains(&"mycelium")
             && stop.told.is_some_and(|(synced, _)| synced == 0),
         "agents' timers are stopped and their work frozen, and that is said, with \
-         nothing synced yet, so none of it waits on the disk: {:?} {:?} {:?}",
+         no sync asked yet, so none of it waits on one: {:?} {:?} {:?}",
         stop.ended,
         stop.asked,
         stop.told
@@ -228,37 +262,40 @@ fn a_stop_on_everything_freezes_and_says_so_before_anything_is_synced() {
         stop.asked
     );
     assert!(
-        !later.is_empty() && synced_beside(later),
-        "while what it notes of other machines after that is synced before it takes \
-         its place, as it was: {later:?}"
+        notes_synced(later),
+        "while each thing it notes of other machines after that is synced before it \
+         takes its place, and its folder once it has, as it was: {later:?}"
     );
-    assert_eq!(stop.warned, Vec::<String>::new(), "with nothing to warn of");
+    assert_eq!(
+        (stop.warned, stop.unsynced),
+        (Vec::<String>::new(), Vec::new()),
+        "with nothing to warn of, and no sync said as one it couldn't make"
+    );
     let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
 fn a_stop_on_everything_that_cant_be_synced_holds_all_the_same_and_says_so() {
     let state = scratch("stop-all-unsynced");
-    let warns = |folder: &str, what: &str, why: &str| {
-        format!(
-            "a record put in place at {} may not last, as {what} couldn't be synced: {why}",
-            state.join(folder).join("stop-all-1.json").display()
-        )
-    };
+    let couldnt =
+        |what: &str, why: &str| format!("couldn't sync {what}, so it may not last: {why}");
     let (record, its_folder) = ("a record that won't sync", "a folder that won't sync");
     let stop = stopped(&state, Some(Refused::Folders));
     assert_eq!(
-        (stop.ended.as_ref().ok(), stop.warned),
+        (stop.ended.as_ref().ok(), stop.unsynced, stop.warned),
         (
             Some(&2),
             vec![
-                warns("stops", "its folder", its_folder),
-                warns("paused", "its folder", its_folder),
-            ]
+                couldnt("the folder of the stop's record", its_folder),
+                couldnt("the folder of what it pauses", its_folder),
+            ],
+            Vec::new()
         ),
         "a stop whose folders can't be synced is said all the same, here and of the \
-         other machine, each failure said as a warning that the record may not last: \
-         {:?}",
+         other machine, and its answer says, as steps this machine couldn't take, \
+         each sync that failed of the two records it put in place ahead of its \
+         freeze, with nothing on the error output; what it notes after is in place \
+         with its folder's failure unsaid, as it was: {:?}",
         stop.ended
     );
     assert!(
@@ -270,18 +307,19 @@ fn a_stop_on_everything_that_cant_be_synced_holds_all_the_same_and_says_so() {
     let _ = fs::remove_dir_all(&state);
     let stop = stopped(&state, Some(Refused::Both));
     assert_eq!(
-        (stop.ended.as_ref().ok(), stop.warned),
+        (stop.ended.as_ref().ok(), stop.unsynced, stop.warned),
         (
             Some(&1),
             vec![
-                warns("stops", "it", record),
-                warns("stops", "its folder", its_folder),
-                warns("paused", "it", record),
-                warns("paused", "its folder", its_folder),
-            ]
+                couldnt("the stop's record", record),
+                couldnt("the folder of the stop's record", its_folder),
+                couldnt("what it pauses", record),
+                couldnt("the folder of what it pauses", its_folder),
+            ],
+            Vec::new()
         ),
         "and one whose records can't be synced either holds here all the same, each \
-         sync asked and each failure a warning; no other machine is asked, as none \
+         sync asked and each failure in its answer; no other machine is asked, as none \
          ever was where what it asks of them can't be synced as it is noted: {:?}",
         stop.ended
     );
@@ -314,9 +352,9 @@ fn a_stop_on_everything_syncs_no_record_of_the_stop_it_found_already_kept() {
         stop.ended
     );
     assert!(
-        synced_beside(later) && stop.asked.contains(&("mycelium", 2)),
+        notes_synced(later) && stop.asked.contains(&("mycelium", 2)),
         "so nothing of the stops folder is synced at all, before mycelium is asked \
-         or after: {later:?} {:?}",
+         or after, where only what it notes is: {later:?} {:?}",
         stop.asked
     );
     assert_eq!(
@@ -349,6 +387,22 @@ fn a_stop_on_everything_that_cant_write_what_it_pauses_syncs_what_it_did_place()
          {:?} {:?}",
         stop.ended,
         stop.synced
+    );
+    let _ = fs::remove_dir_all(&state);
+    fs::create_dir_all(in_the_way(&state)).expect("a folder in the record's way");
+    let stop = stopped(&state, Some(Refused::Folders));
+    assert_eq!(
+        (stop.ended.is_err(), stop.warned),
+        (
+            true,
+            vec![
+                "couldn't sync the folder of the stop's record, so it may not last: a \
+                 folder that won't sync"
+                    .to_owned()
+            ]
+        ),
+        "and where that sync fails it is said on the error output, the answer being \
+         why the stop failed"
     );
     let _ = fs::remove_dir_all(&state);
 

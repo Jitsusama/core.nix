@@ -323,10 +323,11 @@ pub(crate) fn keep_unsynced(folder: &Path, name: &str, record: &Value) -> std::i
 }
 
 /// Syncs the record [`keep_unsynced`] kept under `name`, and then its
-/// folder. A sync that fails is said on the error output, as [`keep`]
-/// says one, and the stop is kept all the same.
-pub(crate) fn sync(folder: &Path, name: &str) {
-    crate::placed::sync(&folder.join(format!("{}.json", file_name(name))));
+/// folder. It answers why each sync that failed did, the record's
+/// own and then its folder's, for whoever asked to say; the stop is
+/// kept all the same.
+pub(crate) fn sync(folder: &Path, name: &str) -> [Option<std::io::Error>; 2] {
+    crate::placed::sync(&folder.join(format!("{}.json", file_name(name))))
 }
 
 /// Keeps `record` under `name` as [`keep`] does, synced or not as

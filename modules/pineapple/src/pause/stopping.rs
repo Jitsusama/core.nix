@@ -21,9 +21,9 @@ use crate::record;
 /// it reaches, under the state folder `state`: its record, then what it
 /// pauses, written down before any of it is done. Both are put in
 /// place with nothing synced, so the stop and the freeze wait on no
-/// disk, which is slowest when agents write hardest; a power loss
-/// until they are synced may leave either unreadable, and it thaws
-/// what was frozen besides. Agents' timers and work here are
+/// sync, which a disk answers slowest when agents write hardest; a
+/// power loss until they are synced may leave either unreadable, and
+/// it thaws what was frozen besides. Agents' timers and work here are
 /// stopped and frozen first, ahead of all it asks of
 /// mycelium ([`beyond`]), whose node may answer nothing for each ask's
 /// whole wait; so a systemd slow to answer holds those asks back by its
@@ -36,20 +36,24 @@ use crate::record;
 /// and a resume; and it is to ask the pause for nothing that takes the
 /// folder, as a resume does, which would wait on this stop for good.
 /// It isn't called where the stop fails, which is before anything here
-/// is stopped. Once it has answered, the stop's record and what it
-/// pauses are synced, each with its folder, ahead of anything asked of
-/// mycelium, whose holds outlast a power loss; a sync that fails is
-/// said on the error output, as a stop's that a reader keeps is, and
-/// the stop holds all the same.
+/// is stopped. Once it has answered, the stop's record, where this
+/// stop kept it, and what it pauses are synced, each with its folder,
+/// ahead of anything asked of mycelium, whose holds outlast a power
+/// loss; a sync that fails is a step this machine couldn't take,
+/// said in the answer with the rest and not to `here`, and the stop
+/// holds all the same. A stop cut off before then, as by whoever said it once `here` has
+/// answered, leaves both to be written back whenever the kernel does
+/// that itself.
 ///
 /// # Errors
 ///
 /// Why the record or what it pauses here couldn't be written, with
 /// nothing stopped or frozen yet, and what stands all the same where
 /// the stop's own record was kept ([`stood`]), which is synced before
-/// that is answered, with what it pauses where that was in place; the
-/// steps after are taken whether or not each succeeds, and each one
-/// that fails is said in the answer.
+/// that is answered where this stop kept it, with what it pauses
+/// where that was in place, a sync that fails then being said on
+/// the error output; the steps after are taken whether or not each
+/// succeeds, and each one that fails is said in the answer.
 pub fn stop_told(
     plan: &Plan,
     state: &Path,
@@ -68,13 +72,18 @@ pub fn stop_told(
     // and that said, or as it fails with nothing to freeze. The stop's
     // record where this stop kept it, since one already there is
     // whoever kept it's to sync; and what it pauses, once `paused`.
+    // Each way out of here once a record is in place is to ask it,
+    // and to say each sync it answers as having failed.
     let sync = |paused: bool| {
+        let mut unsynced = Vec::new();
         if kept {
-            record::sync(&stops, id);
+            unsynced.extend(couldnt_sync("the stop's record", record::sync(&stops, id)));
         }
         if paused {
-            placed::sync(&paused_file(state, id));
+            let paused = placed::sync(&paused_file(state, id));
+            unsynced.extend(couldnt_sync("what it pauses", paused));
         }
+        unsynced
     };
     let mut paused = json!({
         "id": id,
@@ -92,7 +101,9 @@ pub fn stop_told(
     // cut off here leaves a record that doesn't read as having.
     paused[standing::UNLISTED] = json!(["timers", "work"]);
     place_unsynced(state, id, &paused).map_err(|error| {
-        sync(false);
+        for line in sync(false) {
+            placed::warned(&line);
+        }
         stood(&error, false)
     })?;
     let mut failed = Vec::new();
@@ -110,7 +121,9 @@ pub fn stop_told(
     // Written down, then done at once, with nothing asked of mycelium
     // between: each ask of it may wait its whole limit.
     place_unsynced(state, id, &paused).map_err(|error| {
-        sync(true);
+        for line in sync(true) {
+            placed::warned(&line);
+        }
         stood(&error, true)
     })?;
     if !timers.is_empty() {
@@ -127,7 +140,7 @@ pub fn stop_told(
         failed.push(couldnt(&format!("freeze {}", named(&running)), &why));
     }
     here(&failed);
-    sync(true);
+    failed.extend(sync(true));
     let keep = |paused: &Value| write_paused(state, id, paused);
     let others = beyond::asked(plan, host, &said, &keep, &mut paused, &mut failed, runs);
     let mut took = vec![Took {
@@ -139,6 +152,21 @@ pub fn stop_told(
     }];
     took.extend(others);
     Ok(took)
+}
+
+/// Each sync of `what` that failed, its own and then its folder's as
+/// `failed` has why, as a step the stop couldn't take: `what` is in
+/// place all the same, and may not last.
+fn couldnt_sync(what: &str, failed: [Option<io::Error>; 2]) -> Vec<String> {
+    let whose = [what.to_owned(), format!("the folder of {what}")];
+    whose
+        .into_iter()
+        .zip(failed)
+        .filter_map(|(what, why)| {
+            let asked = format!("sync {what}, so it may not last");
+            Some(couldnt(&asked, &why?.to_string()))
+        })
+        .collect()
 }
 
 /// Puts `paused` in place as the record of what the stop `id` pauses
