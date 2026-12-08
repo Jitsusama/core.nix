@@ -262,8 +262,7 @@ LEAVING = timedelta(minutes=2)
 # A builder that never ends and says a line over and over, as a build does, so its caller
 # leaves a daemon mid-answer. One that said a line and then nothing ended its door the same.
 BUILD = (
-    "while :; do echo begun; i=0; while :; do i=$((i+1)); "
-    "case $i in 9999) break;; esac; done; done"
+    "while :; do echo begun; i=0; while :; do i=$((i+1)); case $i in 9999) break;; esac; done; done"
 )
 
 
@@ -276,7 +275,7 @@ def test_a_caller_gone_mid_build_ends_its_door_unit_clean(lending: BaseMachine) 
     lending.wait_for_unit("nix-offload-standing.socket")
     units = "journalctl -o cat -u 'nix-offload-standing@*'"
     since = journal_cursor(lending.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
-    log = "/tmp/left"
+    log = lending.succeed("runuser -u someone -- mktemp").strip()
     expression = (
         'derivation { name = "left-" + builtins.toString builtins.currentTime; '
         'system = builtins.currentSystem; builder = "/bin/sh"; '
