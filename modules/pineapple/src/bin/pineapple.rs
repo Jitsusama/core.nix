@@ -16,10 +16,12 @@
 //! `pineapple stop all` is Joel's own stop on everything, for a time no
 //! agent may run, as through a demo, and is refused under pi too. Beside
 //! the stop's record it pauses what the machine's pause plan names
-//! (src/pause.rs), here and on the machines named, says so in one line,
-//! then names each session as it parks, for a minute, and any still
-//! mid-turn after it. Resuming it, by `pineapple resume all` or the
-//! launcher's Resume, undoes what it paused.
+//! (src/pause), here and on the machines named: it says as soon as
+//! agents' timers and work here are held, ahead of what it asks of
+//! mycelium, then says all of it in one line, then names each session
+//! as it parks, for a minute, and any still mid-turn after it. Resuming
+//! it, by `pineapple resume all` or the launcher's Resume, undoes what
+//! it paused.
 //!
 //! `pineapple serve` is that daemon, as its service runs it: it serves
 //! the stops, alerts and resume requests as Needs You's rows on its
@@ -222,8 +224,9 @@ fn now() -> u64 {
         })
 }
 
-/// Joel's stop on everything: its record and what it pauses, said in one
-/// line, then each session named as it parks, for a minute at most.
+/// Joel's stop on everything: a line as soon as it holds here, where it
+/// goes on to ask mycelium, then its record and what it pauses, said in
+/// one line, then each session named as it parks, for a minute at most.
 fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     if let Some(why) = under_pi() {
         return Err(Failure::new(Exit::Refused, "only Joel stops every agent")
@@ -241,9 +244,18 @@ fn stop_all(context: &terminal_kit::Context) -> Result<(), Failure> {
     let at = now();
     let id = pause::id(at);
     let mut runs = pause::System { limit: STEP };
-    let took = pause::stop(&plan, &state(), &id, &host(), at, &mut runs).map_err(|error| {
-        Failure::new(Exit::Failed, pause::unwritten(&state(), &id)).because(error.to_string())
-    })?;
+    // A line not written to a closed terminal is no reason to leave the
+    // rest of the stop unasked.
+    let mut here = |failed: &[String]| {
+        if let Some(line) = pause::here_first(&plan, &host(), failed) {
+            let _ = context.say(&line);
+        }
+    };
+    let took = pause::stop_told(&plan, &state(), &id, &host(), at, &mut runs, &mut here).map_err(
+        |error| {
+            Failure::new(Exit::Failed, pause::unwritten(&state(), &id)).because(error.to_string())
+        },
+    )?;
     let sessions = pause::sessions(&plan, &pause::recorded(&took), &mut runs);
     context
         .say(&format!("{}\n", pause::said("stopping", &took, sessions)))

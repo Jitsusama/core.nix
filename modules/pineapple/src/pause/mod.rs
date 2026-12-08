@@ -41,9 +41,9 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 pub use cgroup::agents_cgroup;
-pub use last::{ends, last, unwritten};
+pub use last::{ends, here_first, last, unwritten};
 pub use reach::{script, session_ids, sessions};
-pub use stopping::stop;
+pub use stopping::{stop, stop_told};
 pub use system::{Runs, System, unstarted};
 pub use tending::Tending;
 pub use words::{LINE_MOST, SAID_MOST, one_line};

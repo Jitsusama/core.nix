@@ -17,7 +17,9 @@ use crate::record;
 /// work here are stopped and frozen first, ahead of all it asks of
 /// mycelium ([`beyond`]), whose node may answer nothing for each ask's
 /// whole wait; so a systemd slow to answer holds those asks back by its
-/// own waits instead.
+/// own waits instead. Between the two `here` is called, once, with each
+/// step this machine couldn't take: Joel's terminal says then that his
+/// agents here are held, rather than after the last node's wait.
 ///
 /// # Errors
 ///
@@ -26,13 +28,14 @@ use crate::record;
 /// the stop's own record was kept ([`stood`]); the steps after are
 /// taken whether or not each succeeds, and each one that fails is said
 /// in the answer.
-pub fn stop(
+pub fn stop_told(
     plan: &Plan,
     state: &Path,
     id: &str,
     host: &str,
     at: u64,
     runs: &mut dyn Runs,
+    here: &mut dyn FnMut(&[String]),
 ) -> io::Result<Vec<Took>> {
     let _held = lock(state)?;
     let said = super::record(id, host, at);
@@ -81,6 +84,7 @@ pub fn stop(
     if let Some((running, why)) = units::settle(plan, runs, "freeze", &work) {
         failed.push(couldnt(&format!("freeze {}", named(&running)), &why));
     }
+    here(&failed);
     let keep = |paused: &Value| write_paused(state, id, paused);
     let others = beyond::asked(plan, host, &said, &keep, &mut paused, &mut failed, runs);
     let mut took = vec![Took {
@@ -92,6 +96,22 @@ pub fn stop(
     }];
     took.extend(others);
     Ok(took)
+}
+
+/// Says the stop as [`stop_told`] does, telling nothing as it goes.
+///
+/// # Errors
+///
+/// As [`stop_told`] fails.
+pub fn stop(
+    plan: &Plan,
+    state: &Path,
+    id: &str,
+    host: &str,
+    at: u64,
+    runs: &mut dyn Runs,
+) -> io::Result<Vec<Took>> {
+    stop_told(plan, state, id, host, at, runs, &mut |_| ())
 }
 
 /// Agents' timers and work as a stop lists them, and which of the two
