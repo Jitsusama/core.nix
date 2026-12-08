@@ -10505,7 +10505,8 @@ one machine for each such start: the log says `waits beside the start
 it linked for`. It holds nothing back for good: the start goes on
 as any does, to a make where it may cost, once the room no longer
 says it lacks the thing, its machine stopped or left, another
-machine would take the start, or the room's time is out, and a
+machine would take the start, counted there as the wait ends so one
+place takes one such start, or the room's time is out, and a
 refusal after a wait that ran out says so, `it waited beside the
 start MACHINE linked for, whose room was given 900s to be handed
 delta and wasn't seen to be`. A start that may not cost waits the

@@ -2462,6 +2462,18 @@ enum Waited {
     Away(Away),
 }
 
+/// What a start goes on with once its wait beside the start a room
+/// linked for is over ([`Shared::waits_beside`]).
+enum WaitedBeside {
+    /// Nothing: it didn't wait, or it is placed as the realm stands.
+    AsItStands,
+    /// The place another machine gave it, counted as its wait ended,
+    /// and when it was weighed.
+    Taken((placement::Decision, jiff::Timestamp)),
+    /// What a refusal after says of a wait that ran out.
+    RanOut(String),
+}
+
 /// Where a machine went as a start waited for its room to be fed, that
 /// no feed reaches it there.
 #[derive(Clone, Copy)]
@@ -17665,12 +17677,19 @@ impl<S: Store> Shared<S> {
     ) -> Reply {
         self.awaits_redial((&asked, at), fence, screen).await;
         let beside = if reopens {
-            None
+            WaitedBeside::AsItStands
         } else {
             self.waits_beside(&asked, fence, screen).await
         };
-        let answered = (self.placed_as_it_stands((asked, at), fence, screen, reopens)).await;
-        match beside {
+        let (taken, waited) = match beside {
+            WaitedBeside::AsItStands => (None, None),
+            WaitedBeside::Taken(taken) => (Some(taken), None),
+            WaitedBeside::RanOut(waited) => (None, Some(waited)),
+        };
+        let answered = self
+            .placed_as_it_stands((asked, at), fence, screen, (reopens, taken))
+            .await;
+        match waited {
             Some(waited) => answered.map_err(|why| format!("{why}; {waited}")),
             None => answered,
         }
@@ -17678,18 +17697,22 @@ impl<S: Store> Shared<S> {
 
     /// [`Self::placed`] once what it waits for first is over: `asked`
     /// started where placement chooses as the realm stands now, or on
-    /// a machine started again or made for it.
+    /// a machine started again or made for it. Where its wait beside
+    /// ended on a place another machine gave it, `taken` is that
+    /// placement, counted already, and it is weighed no more.
     async fn placed_as_it_stands(
         &self,
         (asked, at): (Start, i64),
         fence: Option<crate::declared::Kind>,
         screen: Screen,
-        reopens: bool,
+        (reopens, taken): (bool, Option<(placement::Decision, jiff::Timestamp)>),
     ) -> Reply {
         let admits = self.admits().await;
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
-        let (decision, weighed) =
-            self.decided(&placed_as(&asked), Counts::Always, fence, screen, &admits);
+        let (decision, weighed) = match taken {
+            Some(taken) => taken,
+            None => self.decided(&placed_as(&asked), Counts::Always, fence, screen, &admits),
+        };
         // A start naming its machine is pinned there, past room or not.
         let names = |need: &Need| matches!(need, Need::Machine(_));
         let past_room = !reopens
@@ -18787,18 +18810,19 @@ impl<S: Store> Shared<S> {
     /// weighed again each time the realm's machines move, or the time
     /// is out, the start goes on as any does, to a make where it may
     /// cost. A start that may not cost waits the same, since the room
-    /// is the one place it has. Answers what a refusal after says of
-    /// a wait that ran out, and nothing otherwise. The log is told as
-    /// the wait begins and ends.
+    /// is the one place it has. Answers what the start goes on with:
+    /// the place another machine gave it, counted as the wait ended;
+    /// what a refusal after says of a wait that ran out; else
+    /// nothing. The log is told as the wait begins and ends.
     async fn waits_beside(
         &self,
         asked: &Start,
         fence: Option<crate::declared::Kind>,
         screen: Screen,
-    ) -> Option<String> {
+    ) -> WaitedBeside {
         let now = tokio::time::Instant::now();
         if !(self.lock().feeding.values()).any(|one| one.until > now) {
-            return None;
+            return WaitedBeside::AsItStands;
         }
         let admits = self.admits().await;
         let work = placed_as(asked);
@@ -18809,10 +18833,10 @@ impl<S: Store> Shared<S> {
         let (Placement::Pending { misses } | Placement::Refused { misses }) =
             &record.decision.placement
         else {
-            return None;
+            return WaitedBeside::AsItStands;
         };
         let now = tokio::time::Instant::now();
-        let (machine, lacked, given, left) = {
+        let room = {
             let inner = self.lock();
             record.machines.iter().find_map(|one| {
                 let fed = inner.feeding.get(&one.name)?;
@@ -18822,7 +18846,10 @@ impl<S: Store> Shared<S> {
                     let given = fed.given.as_secs();
                     (one.name.clone(), lacks.join(" and "), given, left)
                 })
-            })?
+            })
+        };
+        let Some((machine, lacked, given, left)) = room else {
+            return WaitedBeside::AsItStands;
         };
         let program = (asked.command.first())
             .map_or("", String::as_str)
@@ -18838,7 +18865,15 @@ impl<S: Store> Shared<S> {
         let who = "the start that waits beside the one it linked for";
         // Weighed again as the realm's machines move, so a machine
         // that comes to take the start ends the wait: the room it
-        // waits on is one place among those it may go.
+        // waits on is one place among those it may go. A look that
+        // counts nothing finds the place, so a wait is written to no
+        // log as the realm moves; who asks is then read anew, as the
+        // start's own weighing reads it, and the place is counted in
+        // the turn that weighs it, so one place takes one of the
+        // starts beside and the rest wait on. Counted only once the
+        // wait was over, every start beside left for the one place,
+        // and all but one went on to a make with the room's time
+        // still running.
         let elsewhere = async {
             loop {
                 if moved.changed().await.is_err() {
@@ -18846,8 +18881,13 @@ impl<S: Store> Shared<S> {
                     return std::future::pending().await;
                 }
                 let (record, _) = self.weigh(&work, Counts::Never, (fence, screen, &admits), &[]);
-                if let Placement::Placed { machine: on, .. } = record.decision.placement {
-                    break on;
+                if !matches!(record.decision.placement, Placement::Placed { .. }) {
+                    continue;
+                }
+                let admits = self.admits().await;
+                let taken = self.decided(&work, Counts::Always, fence, screen, &admits);
+                if let Placement::Placed { machine: on, .. } = &taken.0.placement {
+                    break (on.clone(), taken);
                 }
             }
         };
@@ -18858,7 +18898,7 @@ impl<S: Store> Shared<S> {
             waited = self.until_fed(&work, &machine, (&lacked, who), left, &mut changed) => {
                 Ok(waited)
             }
-            on = elsewhere => Err(on),
+            taken = elsewhere => Err(taken),
         };
         let after = began.elapsed().as_secs_f64();
         match waited {
@@ -18868,7 +18908,7 @@ impl<S: Store> Shared<S> {
                      {lacked}, {after:.0}s on, so the start of {program} that waited \
                      beside the one it linked for is placed"
                 );
-                None
+                WaitedBeside::AsItStands
             }
             Ok(Some(Waited::Away(away))) => {
                 said!(
@@ -18877,15 +18917,15 @@ impl<S: Store> Shared<S> {
                      waited beside the one it linked for is placed as it stands",
                     away.said()
                 );
-                None
+                WaitedBeside::AsItStands
             }
-            Err(on) => {
+            Err((on, taken)) => {
                 said!(
                     "{on} would take the start of {program} {after:.0}s into its wait \
                      beside the start {machine} linked for, so it waits no longer for \
                      that room to be handed {lacked}"
                 );
-                None
+                WaitedBeside::Taken(taken)
             }
             Ok(None) => {
                 said!(
@@ -18893,7 +18933,7 @@ impl<S: Store> Shared<S> {
                      of its {given}s, so the start of {program} that waited beside the \
                      one it linked for goes on as it stands"
                 );
-                Some(format!(
+                WaitedBeside::RanOut(format!(
                     "it waited beside the start {machine} linked for, whose room was \
                      given {given}s to be handed {lacked} and wasn't seen to be"
                 ))
