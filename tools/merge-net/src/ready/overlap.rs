@@ -287,13 +287,14 @@ fn parted(repo: &Path, ours: &str, theirs: &str, gone: bool) -> Option<Vec<Strin
 
 /// The head [`weighs_here`] is asked of: `commit`, `behind` main or on
 /// it, whose change passed at `checked`, a pass main's moves in
-/// `shared` left stale, and whose `needs` was `heard` so.
+/// `shared` left stale, and whose `needs` is `heard` so: asked only
+/// where the VM tests are, last, since hearing it may ask `needs`.
 pub struct Here<'a> {
     pub commit: &'a str,
     pub checked: &'a str,
     pub main: &'a str,
     pub shared: &'a [String],
-    pub heard: Option<&'a Heard>,
+    pub heard: &'a dyn Fn() -> Option<Heard>,
     pub behind: bool,
     pub on_main: &'a dyn Fn(&str) -> bool,
 }
@@ -324,7 +325,7 @@ pub fn weighs_here(asked: &Here) -> Result<(Vec<String>, usize), Uncarried> {
     // Nix evaluates the VM tests twice to say it, so `weighs` asks
     // after them last, of a head nothing cheaper refuses.
     let carried = |named: &Named| super::carried::carries(commit, main, named);
-    let owes = || super::carried::owes_vm(heard, behind, &carried);
+    let owes = || super::carried::owes_vm(heard().as_ref(), behind, &carried);
     let added = |file: &str| super::added::added((checked, commit), main, file);
     let with_added = |named: Vec<String>| super::added::with_added(named, shared, &added);
     weighs(&Asked {

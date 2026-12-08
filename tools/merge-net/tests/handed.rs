@@ -47,14 +47,13 @@ fn git(folder: &Path, arguments: &[&str]) {
     assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
 }
 
-/// What `ready HEAD` says and ends with in `tree`, with the stand-in
-/// nix of `folder` first on the path, watching `watched`, and told the
-/// ask was handed to it where `handed`.
-fn ready(folder: &Path, tree: &Path, watched: &Path, handed: bool) -> Output {
+/// merge-net in `tree`, with the stand-ins of `folder` first on the
+/// path, watching `watched`, and told neither that the ask was handed
+/// to it nor that `ready` asks.
+fn merge_net(folder: &Path, tree: &Path, watched: &Path) -> Command {
     let path = std::env::var("PATH").expect("a path");
     let mut asked = Command::new(env!("CARGO_BIN_EXE_merge-net"));
     asked
-        .args(["ready", "HEAD"])
         .current_dir(tree)
         .env("NO_COLOR", "1")
         .env("PATH", format!("{}:{path}", folder.join("bin").display()))
@@ -67,12 +66,32 @@ fn ready(folder: &Path, tree: &Path, watched: &Path, handed: bool) -> Output {
         .env("MERGE_NET_STATE", folder.join("state"))
         .env("MERGE_NET_REPOSITORY", watched)
         .env_remove("MERGE_NET_HANDED")
+        .env_remove("MERGE_NET_ASKED_BY_READY")
         .stdin(Stdio::null());
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
         asked.env_remove(name);
     }
+    asked
+}
+
+/// What `ready HEAD` says and ends with in `tree`, as [`merge_net`]
+/// runs it, and told the ask was handed to it where `handed`.
+fn ready(folder: &Path, tree: &Path, watched: &Path, handed: bool) -> Output {
+    let mut asked = merge_net(folder, tree, watched);
+    asked.args(["ready", "HEAD"]);
     if handed {
         asked.env("MERGE_NET_HANDED", "1");
+    }
+    asked.output().expect("merge-net ran")
+}
+
+/// What `needs` says and ends with in `tree`, as [`merge_net`] runs
+/// it, and told that `ready` asks where `told`.
+fn needs(folder: &Path, tree: &Path, watched: &Path, told: bool) -> Output {
+    let mut asked = merge_net(folder, tree, watched);
+    asked.arg("needs");
+    if told {
+        asked.env("MERGE_NET_ASKED_BY_READY", "1");
     }
     asked.output().expect("merge-net ran")
 }
@@ -309,9 +328,11 @@ fn a_head_that_changes_no_file_comes_to_its_own_steps_and_brings_no_branch() {
             "{what}: {lines:?}"
         );
     };
+    // The first of its own steps that speaks: no needs line is kept for
+    // it, which ready asks of this program itself (`ready/own/asks.rs`).
     let (ungated, unasked) = (
         "no changed-checks run that built what it named passed",
-        "merge-net needs wasn't asked at",
+        "so ready asks needs of it now",
     );
 
     git(&tree, &["commit", "-q", "--allow-empty", "-m", "nothing"]);
@@ -327,6 +348,12 @@ fn a_head_that_changes_no_file_comes_to_its_own_steps_and_brings_no_branch() {
         ungated,
         unasked,
     );
+    // The needs asked is this program's own, which answers and is said.
+    asked(
+        "what this program's needs answered wasn't said, or it was told to ask needs",
+        "run merge-net needs there",
+        "needs: no: nothing here needs its VM tests before merging",
+    );
 
     git(&tree, &["checkout", "-q", "-b", "theirs", "HEAD~1"]);
     fs::write(tree.join("t"), "theirs\n").expect("their file");
@@ -339,6 +366,64 @@ fn a_head_that_changes_no_file_comes_to_its_own_steps_and_brings_no_branch() {
         "a branch merged and kept none of isn't refused for that",
         unasked,
         "commits whose changes main lacks",
+    );
+    let _ = fs::remove_dir_all(&folder);
+}
+
+#[test]
+fn a_needs_told_ready_asks_keeps_who_asked_and_starts_no_evaluation() {
+    // The round on this change: the unit cases hold each end with a
+    // constant, so the program as built could ignore what it is told.
+    let _turn = ONE
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let folder = std::env::temp_dir().join(format!("merge-net-told-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    let (origin, tree) = (folder.join("origin"), folder.join("tree"));
+    fs::create_dir_all(&origin).expect("the origin's folder");
+    fs::write(origin.join("w"), "main's\n").expect("main's file");
+    git(&origin, &["init", "-q", "-b", "main"]);
+    git(&origin, &["add", "."]);
+    git(&origin, &["commit", "-qm", "main"]);
+    git(&folder, &["clone", "-q", "origin", "tree"]);
+    let kept = || {
+        // None kept yet reads as no lines.
+        let lines = fs::read_to_string(folder.join("state/needs.jsonl")).unwrap_or_default();
+        lines.lines().map(str::to_owned).collect::<Vec<_>>()
+    };
+
+    // A change no area names: answered without an evaluation either
+    // way, and the line kept says who asked.
+    fs::write(tree.join("t"), "theirs\n").expect("the change's file");
+    git(&tree, &["add", "."]);
+    git(&tree, &["commit", "-qm", "theirs"]);
+    for (told, key) in [(false, "\"ready\":false"), (true, "\"ready\":true")] {
+        let ran = needs(&folder, &tree, &origin, told);
+        let lines = kept();
+        assert!(
+            ran.status.success() && lines.last().is_some_and(|line| line.contains(key)),
+            "a needs told that ready asks ({told}) didn't keep a line with {key}: {lines:?}, \
+             {ran:?}"
+        );
+    }
+
+    // A change in an area that names VM tests, with no passed run
+    // kept: by hand it would evaluate; told that ready asks, it ends
+    // saying it never does, and keeps nothing.
+    fs::create_dir_all(tree.join("modules/nix-offload")).expect("the area's folder");
+    fs::write(tree.join("modules/nix-offload/x"), "theirs\n").expect("the area's file");
+    git(&tree, &["add", "."]);
+    git(&tree, &["commit", "-qm", "the area"]);
+    let before = kept().len();
+    let ran = needs(&folder, &tree, &origin, true);
+    assert!(
+        !ran.status.success() && said(&ran).iter().any(|line| line.contains("never starts")),
+        "a needs told that ready asks didn't end saying it starts no evaluation: {ran:?}"
+    );
+    assert_eq!(
+        kept().len(),
+        before,
+        "a needs that couldn't answer kept a line all the same"
     );
     let _ = fs::remove_dir_all(&folder);
 }

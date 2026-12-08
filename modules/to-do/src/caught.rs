@@ -1,7 +1,8 @@
 //! What the receptors caught and still keep: the outside things that ask
-//! something of Joel, each told to the shell as a record, so For You
-//! finds a review asked of him, as he types for it, without a session
-//! relaying it: no row is put at its top level by its kind alone.
+//! something of Joel, each told to the shell as a record, so the
+//! launcher finds a review asked of him, as he types for it, without
+//! a session relaying it. For You is given none of them: no row is
+//! put at its top level by its kind alone.
 //!
 //! A mycelium receptor keeps what it read in a file of its own in the
 //! receptors' folder, `<source>.items.json`, written whole under a
