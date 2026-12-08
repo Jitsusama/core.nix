@@ -11676,7 +11676,10 @@ held on the node's own machine is judged by what its holder kept as `<id>.ended`
 for, a program that exited 0 and a hold that never started its program
 are told to nobody. Its line says how it ended, `exited <code>` or
 `was killed by signal <signal>`, never its `tail`. Its session is the
-one the node last saw running in that hold, else the one of its
+one the node last saw running in that hold as its own, by the process
+or wake file its presence names, or, where it saw none so, the one it
+last saw say it is joined there, as a hosted session says; of two
+seen as its own, the one listed last; else the one of its
 machine whose presence names the outcome's `pid` as its `owner.pid`;
 where neither names one the line says `its session isn't known here`,
 and such an end from before the node began is not told at all, since
@@ -20190,7 +20193,10 @@ link reaching that machine (`End` above), never by SSH. The person's
 own login ends any. A session ends one only on the machine where both
 run, once that node's record of orchestrations proves it orchestrates
 the held session's quest, as an ordered carry is proved; a presence
-naming its orchestrator proves nothing. A session no open quest's
+naming its orchestrator proves nothing. The held session is the one
+whose presence names the hold's process or its wake file: where
+more than one of this machine's does, one that ended among them,
+the asker must be proved of each. A session no open quest's
 record holds is judged by the record of quests that ended, served as
 `ended-quest` (`records` `quests`, `key` `id`), whose one quest
 holding it in `sessions` names its `orchestrator` by address: the asker
