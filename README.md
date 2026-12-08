@@ -201,3 +201,12 @@ listing the four that need him by their waits, each said ("3 d",
 round, the line counting each one's place. From that same check run
 once by hand with four of the stand-in's cells needing him. Its own
 README has the table.
+
+## preview-watch-1
+
+Core's branch `jitsusama/portal-preview-watches-the-session` at
+ff24bc5108b2 (pull request 8796): the portal's finder in the
+account's kitty on niri, its preview saying what the chosen cell does
+now, and then, no key pressed, what the node says it does next. From
+the kept check as it stands at that commit, run once; nothing was
+changed by hand. Its own README has the table and the keys.
