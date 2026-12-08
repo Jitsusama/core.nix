@@ -6,6 +6,8 @@ use std::process::Command;
 
 use super::*;
 
+mod parted;
+
 fn named(whole: &[&str], subtests: &[&str]) -> Named {
     let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
     Named {
@@ -96,6 +98,7 @@ fn nix_is_asked_each_tests_derivation_at_the_commit_in_one_evaluation() {
             "git+file:///a tree?rev=c1#checks.x86_64-linux",
             "--apply",
             "checks: map (name: checks.${name}.drvPath) [ \"vm-a\" \"vm-b\" ]",
+            "--no-eval-cache",
         ],
         "what nix is asked for the VM tests' derivations isn't what reads them"
     );
@@ -733,50 +736,5 @@ fn a_vm_test_stands_before_the_merge_unless_needs_was_heard_to_name_none() {
         owes_vm(Some(&one), true, &|_| Err(unsaid.clone())),
         Err(unsaid.clone()),
         "a nix that said nothing of a named VM test was read as saying it is owed or not"
-    );
-}
-
-// On 8 December nix took 488 seconds to say 32 VM tests, under one
-// limit of 300 whatever their count, so no ask of them could end.
-#[test]
-fn many_tests_are_asked_in_parts_at_once_each_given_longer_the_more_it_holds() {
-    // A nix that names each test's derivation by the commit asked of,
-    // and fails where its ask holds another count of tests than those
-    // it is told to take, or its limit isn't that count's.
-    let script = r#"names=$(printf '%s' "$5" | sed 's/.*\[ //; s/ \]//; s/"//g')
-set -- "$3" $names
-commit=${1#*rev=}; commit=${commit%%#*}; shift
-case " $SIZES " in *" $# "*) ;; *) exit 1;; esac
-[ "$WITHIN" = $((300 + 30 * $#)) ] || exit 1
-out=; for name in "$@"; do out="$out,\"/nix/store/$commit-$name.drv\""; done
-echo "[${out#,}]""#;
-    let nix = |sizes: &'static str| {
-        move |within: &str| {
-            let mut shell = Command::new("sh");
-            shell.args(["-c", script, "nix"]);
-            shell.env("SIZES", sizes).env("WITHIN", within);
-            shell
-        }
-    };
-    // Five go as four and one, no part smaller than four where more
-    // are left; seventeen go in four parts, five to each but the last.
-    for (count, sizes) in [(5, "4 1"), (17, "5 2"), (2, "2")] {
-        let names: Vec<String> = (0..count).map(|n| format!("vm-{n:02}")).collect();
-        let tests: Vec<&str> = names.iter().map(String::as_str).collect();
-        let at = |rev: &str| -> Vec<String> {
-            let drv = |test: &&str| format!("/nix/store/{rev}-{test}.drv");
-            tests.iter().map(drv).collect()
-        };
-        assert_eq!(
-            at_both(&nix(sizes), "/a", ("h", "m"), &tests),
-            Ok((at("h"), at("m"))),
-            "{count} tests weren't said in their order at each commit, in parts of \
-             {sizes}, each given its own limit"
-        );
-    }
-    assert_eq!(
-        [within(2), within(32)],
-        ["360", "1260"],
-        "the seconds nix has don't grow with the tests asked of"
     );
 }
