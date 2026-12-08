@@ -745,10 +745,10 @@ fn many_tests_are_asked_in_parts_at_once_each_given_longer_the_more_it_holds() {
     // it is told to take, or its limit isn't that count's.
     let script = r#"names=$(printf '%s' "$5" | sed 's/.*\[ //; s/ \]//; s/"//g')
 set -- "$3" $names
-rev=${1#*rev=}; rev=${rev%%#*}; shift
+commit=${1#*rev=}; commit=${commit%%#*}; shift
 case " $SIZES " in *" $# "*) ;; *) exit 1;; esac
 [ "$WITHIN" = $((300 + 30 * $#)) ] || exit 1
-out=; for name in "$@"; do out="$out,\"/nix/store/$rev-$name.drv\""; done
+out=; for name in "$@"; do out="$out,\"/nix/store/$commit-$name.drv\""; done
 echo "[${out#,}]""#;
     let nix = |sizes: &'static str| {
         move |within: &str| {
