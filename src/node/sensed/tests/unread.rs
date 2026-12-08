@@ -422,6 +422,30 @@ fn tern_open_to_every_cell() -> (tempfile::TempDir, Open) {
     (dir, open)
 }
 
+/// A tray that rests, under a table it read, whose one cell senses
+/// a change of tern's, told at the count 3 that it opened, and one
+/// of osprey's, told so at 4; with its folder, its table's, and
+/// what the cell says.
+fn told_of_tern_and_osprey() -> (
+    tempfile::TempDir,
+    tempfile::TempDir,
+    Tray,
+    BTreeMap<String, Cell>,
+) {
+    let (dir, tray) = resting_tray();
+    let (table, open) = tern_open_to_every_cell();
+    tray.opened(&open);
+    let osprey = format!("{OSPREY}/13");
+    let said = [format!("{TERN}/12 on=state"), format!("{osprey} on=state")];
+    let sensing = cells(&[("aaaaaa", cell("AAAAAA", &[&said[0], &said[1]]))]);
+    tray.stand(&sensing, 1_000);
+    found(&tray, &[line(12, json!({"state": "open"}))], 2);
+    let moved = json!({"unit": osprey, "fields": {"state": "open"}});
+    found(&tray, &[moved], 3);
+    assert_eq!(tray.seq(), 4, "two senses taken and two moves");
+    (dir, table, tray, sensing)
+}
+
 // An ask by a count at or past a record's was its reader's word
 // that it has it, whatever the asker could be shown: one proved
 // only by name, asking on past a record its cell's own reader was
@@ -466,16 +490,7 @@ fn an_ask_only_named_is_no_word_that_a_cells_own_reader_has_what_is_set_aside() 
 
 #[test]
 fn an_ask_only_named_is_a_word_of_the_records_every_cell_may_read_and_no_other() {
-    let (dir, tray) = resting_tray();
-    let (_table, open) = tern_open_to_every_cell();
-    tray.opened(&open);
-    let osprey = format!("{OSPREY}/13");
-    let said = [format!("{TERN}/12 on=state"), format!("{osprey} on=state")];
-    let sensing = cell("AAAAAA", &[&said[0], &said[1]]);
-    tray.stand(&cells(&[("aaaaaa", sensing)]), 1_000);
-    found(&tray, &[line(12, json!({"state": "open"}))], 2);
-    let moved = json!({"unit": osprey, "fields": {"state": "open"}});
-    found(&tray, &[moved], 3);
+    let (dir, _table, tray, _) = told_of_tern_and_osprey();
     assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
     assert_eq!(
         asked_by_name(&tray, 0).len(),
@@ -541,6 +556,7 @@ fn an_ask_by_a_count_past_the_nodes_own_leaves_a_record_set_aside_unread_again()
 
     tray.stand_asked(&second, &first_asked(), 4_000);
     assert_eq!(shown(&tray, 9).len(), 1, "one past the node's count");
+    assert_eq!(shown(&tray, 4).len(), 0, "its reader asks on");
     tray.stand(&both, 5_000);
     let told = shown(&tray, 4);
     assert_eq!(
@@ -568,4 +584,92 @@ fn an_ask_only_named_from_beneath_leaves_a_record_set_aside_unread_again() {
         "an ask from beneath, whoever made it, tells it once more: {told:?}"
     );
     assert_eq!(told[0]["want"], json!("sense@1"));
+}
+
+// Pins of what an ask only named says on past a record. Under a
+// table its node read it speaks for a record set aside of a unit
+// open to every cell and for no other, as it does of those that
+// stand; it speaks for a refusal, which it is shown; and on past a
+// record it may not be shown it does nothing, so the cell's own
+// reader, asking on after it, still has what it was shown.
+#[test]
+fn an_ask_only_named_on_past_what_is_set_aside_speaks_for_what_every_cell_may_read() {
+    let (_dir, _table, tray, sensing) = told_of_tern_and_osprey();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    let neither = cells(&[("aaaaaa", cell("AAAAAA", &[]))]);
+    let wants = ["sense@1", "sense@2"].map(|want| ("aaaaaa".to_owned(), want.to_owned()));
+    tray.stand_asked(&neither, &BTreeSet::from(wants), 4_000);
+    assert_eq!(asked_by_name(&tray, 4).len(), 0, "one named asks on");
+    tray.stand(&sensing, 5_000);
+    let told = shown(&tray, 4);
+    assert_eq!(
+        told.len(),
+        1,
+        "it has tern's, which it may be shown, and says nothing of osprey's: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@2"));
+}
+
+#[test]
+fn an_ask_only_named_on_past_a_refusal_is_a_word_that_its_reader_has_it() {
+    let (dir, tray) = resting_tray();
+    let refused = Refused {
+        id: "sense@1".to_owned(),
+        why: "no row of the table opens it".to_owned(),
+        named: Some("it is not taken".to_owned()),
+    };
+    let cell = Cell {
+        address: "AAAAAA".to_owned(),
+        taken: Vec::new(),
+        refused: vec![refused],
+        unshown: Vec::new(),
+    };
+    tray.stand(&cells(&[("aaaaaa", cell)]), 1_000);
+    assert_eq!(shown(&tray, 0).len(), 1, "an answer shows its cell why");
+    assert_eq!(
+        asked_by_name(&tray, 0).len(),
+        1,
+        "and one named, in its words"
+    );
+    assert_eq!(asked_by_name(&tray, 1).len(), 0, "which asks on");
+
+    assert_eq!(
+        resting(&dir, &tray)[0]["read"],
+        json!(true),
+        "every asker is shown a refusal, so any ask on past it speaks for it"
+    );
+}
+
+#[test]
+fn an_ask_only_named_on_past_what_is_set_aside_leaves_it_for_its_reader_to_have() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    assert_eq!(asked_by_name(&tray, 4).len(), 0, "one named asks on");
+    assert_eq!(shown(&tray, 4).len(), 0, "and then its own reader");
+    tray.stand(&both, 5_000);
+    assert_eq!(
+        first_at(&tray),
+        json!(3),
+        "the named ask did nothing to it, so its reader's ask on confirmed it"
+    );
+}
+
+#[test]
+fn an_ask_only_named_on_past_what_stands_leaves_it_for_its_reader_to_have() {
+    let (dir, tray) = told_of_both();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+    assert_eq!(asked_by_name(&tray, 4).len(), 0, "one named asks on");
+    assert_eq!(shown(&tray, 4).len(), 0, "and then its own reader");
+
+    let read = resting(&dir, &tray);
+    let read: Vec<&Value> = read.iter().map(|record| &record["read"]).collect();
+    assert_eq!(
+        read,
+        [&json!(true), &json!(true)],
+        "the named ask did nothing to them, so its reader's ask on confirmed both"
+    );
 }

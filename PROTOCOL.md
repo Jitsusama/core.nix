@@ -18658,10 +18658,13 @@ read as one after nought. An ask by a count at or past a record's
 is its reader's word only where its asker may be shown the record:
 one from a session told only by the name its process gives confirms
 none of a sense of a unit not open to every cell, and still speaks
-for a refusal, which every asker is shown. From beneath, such an
-ask too leaves a record set aside unread again, which costs a
-telling and never loses one. The person's read of a cell marks
-nothing. Where a change
+for a refusal, which every asker is shown, one only named in the
+words kept for a reader not known to be its cell. A cell's own
+reader is told only by that name while its host holds a second
+session, and its ask on past such a record then confirms nothing
+of it, which costs a telling. From beneath, such an ask too leaves
+a record set aside unread again, which costs a telling and never
+loses one. The person's read of a cell marks nothing. Where a change
 beneath the sense moved meanwhile, held by another cell's sense or by
 a room, or the sense was refused first, said no longer or said in
 other words, or the gatherings stopped for a minute, it is newly
