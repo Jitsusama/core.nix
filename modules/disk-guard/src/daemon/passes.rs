@@ -4,6 +4,7 @@
 use super::deletes::Spacing;
 use super::keeps_now::KeptNow;
 use super::relist::row_after;
+use super::spacing::{in_a_row, spacing_ended};
 use super::status::{LastPass, Passing, Status};
 use super::{Aim, Guard, Rest, Watched, aim};
 use crate::band::{Band, Thresholds};
@@ -83,36 +84,6 @@ pub(super) fn emptied_rest(
     })
 }
 
-/// How many times its own length a whole survey waits before the next,
-/// while no disk is worse than filling, and the longest that wait may be.
-/// On 27 November surveys reading 15 GB apiece walked for 32 of 50 minutes,
-/// each for a reach that ended waiting or an upkeep that freed nothing,
-/// and kept the disk busy beside everything Joel ran. Spaced three times
-/// their walk, at most half an hour, seven from 05:58 to 09:26 still read
-/// 136 GB, walking 15 to 30 minutes each, and none freed more than 1.3 GB.
-/// The walk's length stands for what it read, so a survey slowed by a busy
-/// disk waits the longer for it and one that read little waits little. A
-/// filling disk has a tenth of its room or more, and a worse band, or a
-/// forecast of one, waits for none.
-pub(super) const SURVEY_SPACING: f64 = 12.0;
-
-/// The longest a survey waits for the one before, however long it walked.
-pub(super) const SURVEY_SPACING_LONGEST: f64 = 3.0 * 3600.0;
-
-/// The shortest walk that spaces the next survey at all: one shorter read
-/// too little to be worth a wait, and twelve times it is within the minute
-/// a guard looks again anyway.
-pub(super) const SURVEY_SPACED_FROM: f64 = 5.0;
-
-/// How long after a whole survey that walked `seconds` the next waits, as
-/// `SURVEY_SPACING` says.
-pub(super) fn survey_spacing(seconds: f64) -> f64 {
-    if seconds < SURVEY_SPACED_FROM {
-        return 0.0;
-    }
-    (SURVEY_SPACING * seconds).min(SURVEY_SPACING_LONGEST)
-}
-
 /// Keeps in `memory` the emptied rest `watched` has just been given, its
 /// end on the wall clock from `at`, its length and its band, or forgets one when it
 /// has none, so a restart rests the disk for what's left and no longer.
@@ -165,33 +136,6 @@ pub(super) fn healthy_ends_rest(watched: &mut Watched, memory: &mut Memory) -> b
     let forgot_for = memory.emptied_for.remove(&watched.path).is_some();
     let forgot_band = memory.emptied_bands.remove(&watched.path).is_some();
     memory.emptied.remove(&watched.path).is_some() || forgot_for || forgot_band
-}
-
-/// When the spacing after the whole survey `surveyed`, its end on the
-/// wall clock and its walk's length, ended, on `tick`'s monotonic clock:
-/// none while it lasts, where the survey walked too little to space any,
-/// or where it is dated after `tick`, as a clock set back leaves it, which
-/// spaces nothing.
-pub(super) fn spacing_ended(surveyed: Option<(f64, f64)>, tick: &Tick) -> Option<f64> {
-    let (ended, seconds) = surveyed?;
-    let spacing = survey_spacing(seconds);
-    let since = tick.wall - ended - spacing;
-    (spacing > 0.0 && tick.wall >= ended && since >= 0.0).then_some(tick.monotonic - since)
-}
-
-/// Whether a pass begun at `now` follows in a row the one whose rest ended
-/// at `rested`: within `longest` of when it could first go, which is the
-/// rest's end, or the end of the survey's spacing that `held` it past
-/// that. All on the monotonic clock.
-///
-/// On 8 December a filling disk's surveys walked about five minutes
-/// each, so each spaced the next an hour off, four times the quarter hour
-/// a pass may follow its rest by. Counted from the rest's end alone no
-/// pass followed in a row, no rest waited for what ripens, and 17 surveys
-/// an hour apart read 170 GB to free 7.
-pub(super) fn in_a_row(rested: f64, held: Option<f64>, now: f64, longest: f64) -> bool {
-    let could_go = held.map_or(rested, |held| held.max(rested));
-    now - could_go <= longest
 }
 
 /// Whether a pass due as `decision` on a disk in `band` goes past a
@@ -366,41 +310,6 @@ impl Guard {
         })
     }
 
-    /// Puts off, at `now`, every pass `due` that walks every source while
-    /// the last whole survey's spacing lasts, unless a disk is worse than
-    /// filling, or forecast to be within a pass, whose pass walks for them
-    /// all: a forecast's pass starts early so it's done before the band
-    /// arrives, which a wait would undo. Nor does any wait while one due
-    /// holds spent builds no pass has judged. Each is due again at the next
-    /// step. The spacing is kept across restarts, as a switch restarts the
-    /// guard, and a wall clock set back ends it.
-    pub(super) fn space_surveys(&self, now: f64, due: &mut Vec<(u64, Decision, Thresholds)>) {
-        let Some((ended, seconds)) = self.memory.surveyed else {
-            return;
-        };
-        if !(0.0..survey_spacing(seconds)).contains(&(now - ended)) {
-            return;
-        }
-        // Builds an owner left go within a minute, however soon after the
-        // last survey, so a pass due on a disk holding them unjudged goes,
-        // and the survey it brings serves every disk due beside it; only
-        // upkeep that's merely due again waits.
-        if due
-            .iter()
-            .any(|(device, ..)| self.spent_on.contains(device))
-        {
-            return;
-        }
-        let pressing = due.iter().any(|&(device, decision, _)| {
-            self.watched
-                .get(&device)
-                .is_some_and(|watched| pressed(decision, watched.band))
-        });
-        if !pressing {
-            due.retain(|&(_, decision, _)| decision == Decision::Collect);
-        }
-    }
-
     /// Whether what's freed on the watched filesystem `on` is freed on
     /// `device` too, as an image's builds are on the disk it's a file on.
     pub(super) fn backs(&self, device: u64, on: u64) -> bool {
@@ -478,6 +387,35 @@ impl Guard {
         Ok((scan, offers, walked))
     }
 
+    /// What the passes `due` are offered: Nix's garbage alone where each
+    /// only collects, and else one whole survey, with what its walk took.
+    fn offers_due(
+        &mut self,
+        tick: &Tick,
+        due: &[(u64, Decision, Thresholds)],
+    ) -> io::Result<(Scan, Vec<Offer>, Option<Walked>)> {
+        // Garbage alone needs no survey, which walks every source.
+        if due
+            .iter()
+            .all(|(_, decision, _)| *decision == Decision::Collect)
+        {
+            let me = std::process::id();
+            let scan = Scan::new(&self.processes, Path::new("/proc/locks"), me, FRESH);
+            return Ok((scan, self.garbage_offers(tick), None));
+        }
+        // A survey can walk for most of an hour before any judging, so
+        // the first disk it's for is told as at work from its start.
+        let first = due.iter().find_map(|&(device, decision, _)| {
+            let watched = self.watched.get(&device)?;
+            (decision != Decision::Collect).then(|| (watched.path.clone(), aim(decision, None)))
+        });
+        if let Some((path, aimed)) = first {
+            self.tell_passing(tick, &path, aimed.band, aimed.why);
+        }
+        let (scan, offers, walked) = self.survey_whole(tick)?;
+        Ok((scan, offers, Some(walked)))
+    }
+
     /// Surveys once and runs each filesystem's pass over what lies on it.
     pub(super) fn passes(
         &mut self,
@@ -488,27 +426,7 @@ impl Guard {
         // Read before this step's survey replaces it: the spacing that
         // held these passes off until now, if one did.
         let spaced_until = spacing_ended(self.memory.surveyed, tick);
-        // Garbage alone needs no survey, which walks every source.
-        let (mut scan, offers, surveyed) = if due
-            .iter()
-            .all(|(_, decision, _)| *decision == Decision::Collect)
-        {
-            let me = std::process::id();
-            let scan = Scan::new(&self.processes, Path::new("/proc/locks"), me, FRESH);
-            (scan, self.garbage_offers(tick), None)
-        } else {
-            // A survey can walk for most of an hour before any judging, so
-            // the first disk it's for is told as at work from its start.
-            let first = due.iter().find_map(|&(device, decision, _)| {
-                let watched = self.watched.get(&device)?;
-                (decision != Decision::Collect).then(|| (watched.path.clone(), aim(decision, None)))
-            });
-            if let Some((path, aimed)) = first {
-                self.tell_passing(tick, &path, aimed.band, aimed.why);
-            }
-            let (scan, offers, walked) = self.survey_whole(tick)?;
-            (scan, offers, Some(walked))
-        };
+        let (mut scan, offers, surveyed) = self.offers_due(tick, due)?;
         for &(device, decision, thresholds) in due {
             if !self.watched.contains_key(&device) {
                 continue;

@@ -1215,10 +1215,12 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/asked.rs`     | the clears asked for, and the collects run for them      |
 | `src/daemon/deletes.rs`   | how a pass spaces Nix's deletes, and their rest after it |
 | `src/daemon/hearing.rs`   | marking builds for fanotify, and what says a path is in use |
+| `src/daemon/holds.rs`     | the writers' hold, by a mark or by a call an account hears |
 | `src/daemon/keeps_now.rs` | the keeps judged again as a pass takes each thing        |
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/runaways.rs`  | who holds a disk, and freezing a runaway until there is room |
+| `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
 | `src/daemon/surveying.rs` | walking a disk's sources for offers, and learning from a pass |

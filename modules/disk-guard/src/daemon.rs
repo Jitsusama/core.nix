@@ -5,6 +5,7 @@
 mod asked;
 mod deletes;
 mod hearing;
+mod holds;
 mod keeps_now;
 mod nix_garbage;
 mod passes;
@@ -12,6 +13,7 @@ mod put_off;
 mod relist;
 mod revived;
 mod runaways;
+mod spacing;
 mod status;
 mod steps;
 mod surveying;
@@ -545,21 +547,6 @@ pub(crate) fn held_off(held: bool, band: Band) -> bool {
     held && band < Band::NearlyFull
 }
 
-/// Whether a call is on, given what the accounts' files say now, at the
-/// monotonic time `now`, and when one was `last` heard on: one heard on
-/// goes on through [`crate::calls::UNSURE`] of no file saying anything,
-/// and ends at once when one says none is on. Answers with when a call
-/// was last heard on, for the next look.
-fn call_goes_on(heard: &crate::calls::Heard, last: Option<f64>, now: f64) -> Option<f64> {
-    match heard {
-        crate::calls::Heard::On(_) => Some(now),
-        crate::calls::Heard::Off => None,
-        crate::calls::Heard::Nothing => {
-            last.filter(|at| (0.0..crate::calls::UNSURE).contains(&(now - at)))
-        }
-    }
-}
-
 /// How a pass ended, in the journal's words.
 fn ending(end: &End) -> String {
     match end {
@@ -581,10 +568,10 @@ fn ending(end: &End) -> String {
 mod tests {
     use super::deletes::ends_waiting;
     use super::nix_garbage::min_free_again;
-    use super::passes::{in_a_row, pressed, spacing_ended, survey_spacing};
+    use super::passes::pressed;
     use super::revived::{GaveUp, held_at, judged, revived_hold};
     use super::surveying::upkept_after;
-    use super::{Band, Decision, Goal, Walked, Why, aim, call_goes_on};
+    use super::{Band, Decision, Goal, Walked, Why, aim};
     use crate::collected::Deletes;
     use crate::pass::End;
     use std::collections::BTreeMap;
@@ -625,93 +612,6 @@ mod tests {
         }
         let reached = ends_waiting(&End::Reached, ask, rested, &none);
         assert!(!reached, "an ask that reached its room waits");
-    }
-
-    #[test]
-    fn a_survey_shorter_than_five_seconds_spaces_nothing() {
-        let spaced: Vec<f64> = [4.9, 5.0, 600.0, 1800.0]
-            .into_iter()
-            .map(survey_spacing)
-            .collect();
-        assert_eq!(
-            spaced,
-            [0.0, 60.0, 7200.0, 10800.0],
-            "a survey was spaced other than not at all under five seconds, then twelve \
-             times its walk up to three hours"
-        );
-    }
-
-    #[test]
-    fn a_pass_follows_in_a_row_from_when_the_spacing_let_it_go() {
-        // A rest that ended at 1,000 s, with a quarter hour to follow it
-        // in, and a spacing that ended at 4,600 s or not at all.
-        let follows = |held: Option<f64>, now: f64| in_a_row(1000.0, held, now, 900.0);
-        assert!(
-            follows(None, 1900.0) && !follows(None, 1901.0),
-            "a pass nothing held off didn't count from its rest's end"
-        );
-        assert!(
-            follows(Some(4600.0), 5500.0) && !follows(Some(4600.0), 5501.0),
-            "a pass the spacing held off didn't count from the spacing's end"
-        );
-        assert!(
-            !follows(Some(400.0), 1901.0),
-            "a spacing that ended before the rest moved when the pass could go"
-        );
-    }
-
-    #[test]
-    fn a_spacing_has_ended_only_once_its_survey_is_behind_the_clock_by_it() {
-        let tick = |wall: f64| crate::clock::Tick {
-            wall,
-            monotonic: 50_000.0,
-            suspended: 0.0,
-            boot: String::new(),
-        };
-        // A walk of 300 s that ended at 10,000 s spaces until 13,600 s.
-        let surveyed = Some((10_000.0, 300.0));
-        let ended: Vec<Option<f64>> = [9000.0, 13_599.0, 13_600.0, 13_700.0]
-            .into_iter()
-            .map(|wall| spacing_ended(surveyed, &tick(wall)))
-            .collect();
-        assert_eq!(
-            ended,
-            [None, None, Some(50_000.0), Some(49_900.0)],
-            "a spacing ended other than twelve walks after a survey behind the clock"
-        );
-        assert_eq!(
-            spacing_ended(Some((10_000.0, 4.0)), &tick(13_700.0)),
-            None,
-            "a survey too short to space any held a pass off"
-        );
-        assert_eq!(spacing_ended(None, &tick(13_700.0)), None);
-    }
-
-    #[test]
-    fn a_call_goes_on_a_minute_through_silence_and_ends_at_a_word() {
-        use crate::calls::Heard;
-        let on = Heard::On(std::path::PathBuf::from("/run/user/1000/calls-heard"));
-        assert_eq!(call_goes_on(&on, None, 100.0), Some(100.0));
-        assert_eq!(
-            call_goes_on(&Heard::Nothing, Some(100.0), 159.0),
-            Some(100.0),
-            "a call ended the moment its account said nothing"
-        );
-        assert_eq!(
-            call_goes_on(&Heard::Nothing, Some(100.0), 160.0),
-            None,
-            "a call went on past a minute of nothing said"
-        );
-        assert_eq!(
-            call_goes_on(&Heard::Off, Some(100.0), 101.0),
-            None,
-            "a call went on though its account said it ended"
-        );
-        assert_eq!(
-            call_goes_on(&Heard::Nothing, None, 100.0),
-            None,
-            "silence began a call"
-        );
     }
 
     #[test]

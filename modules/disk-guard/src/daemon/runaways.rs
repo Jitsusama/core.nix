@@ -4,7 +4,7 @@
 use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::steps::save_memory;
 use super::surveying::{pinned_trees, spent_trees};
-use super::{Guard, WRITING_WINDOW, Watched, call_goes_on, held_off};
+use super::{Guard, WRITING_WINDOW, Watched, held_off};
 use crate::band::Band;
 use crate::clock::Tick;
 use crate::config::Source;
@@ -627,43 +627,6 @@ impl Guard {
             outcome,
         };
         journaled(&mut self.journal, &line);
-    }
-
-    /// Notes whether a writers' hold stands, and says so in the log as one
-    /// begins and ends: a mark another program leaves while the disk's
-    /// writes must wait for what Joel is using, of which only the presence
-    /// counts, or a call an account's calls-heard says is on, at the
-    /// monotonic time `now`.
-    pub(super) fn heed_holds(&mut self, now: f64) {
-        let mark = self
-            .config
-            .writer_holds
-            .iter()
-            .find(|mark| fs::symlink_metadata(mark).is_ok());
-        let heard = self
-            .config
-            .calls_heard
-            .as_ref()
-            .map_or(crate::calls::Heard::Nothing, |runtimes| {
-                crate::calls::heard(runtimes, std::time::SystemTime::now())
-            });
-        self.call_heard = call_goes_on(&heard, self.call_heard, now);
-        let held = mark.is_some() || self.call_heard.is_some();
-        if held != self.writers_held {
-            let holds = "so no pass, listing, collection, measure or marks start short of \
-                         nearly full";
-            match (mark, heard) {
-                (Some(mark), _) => say!("disk-guard: {} stands, {holds}", mark.display()),
-                (None, crate::calls::Heard::On(file)) => {
-                    say!(
-                        "disk-guard: a call is on, as {} says, {holds}",
-                        file.display()
-                    );
-                }
-                _ => say!("disk-guard: the writers' hold is over"),
-            }
-        }
-        self.writers_held = held;
     }
 
     /// The worst band any watched disk was last measured in, which a
