@@ -1562,6 +1562,24 @@ fn unparked(session: &Session, held: &[hold::Held]) -> Option<&'static str> {
     })
 }
 
+/// `session` as a carry names and tells it: with no hold where its
+/// presence says it is hosted. No holder's word holds a hosted session
+/// ([`mesh::held_by`]), so what the node saw hold one is a join its own
+/// presence names ([`mesh::joined_by`]): there for a window to show it
+/// in, and never a hold a carry may wake, or keep in its line for a
+/// look to let go. One parked in a host is woken by its host, which
+/// watches the inbox the carry is told into.
+fn unjoined(session: &Session) -> Session {
+    let hosted = session
+        .presence
+        .get("hosted")
+        .is_some_and(serde_json::Value::is_object);
+    Session {
+        held: session.held.clone().filter(|_| !hosted),
+        ..session.clone()
+    }
+}
+
 /// Those of `sessions` whose presence says parked in no host, which
 /// only a holder here keeps.
 fn parked_in_no_host(sessions: &[&Session]) -> Vec<Session> {
@@ -14975,8 +14993,11 @@ impl<S: Store> Shared<S> {
             "fence": kind,
         });
         // Its hold here where no person works, which its session marks
-        // parked as it leaves ([`Self::let_go_carried`]).
-        let held = target
+        // parked as it leaves ([`Self::let_go_carried`]); never a join
+        // it names of itself, which is no hold of its own to wake as
+        // it is told, nor to let go once it has gone.
+        let told = unjoined(target);
+        let held = told
             .held
             .as_ref()
             .filter(|_| self.processes.is_unattended());
@@ -14988,7 +15009,7 @@ impl<S: Store> Shared<S> {
             .map_err(|error| format!("the carry couldn't be kept, so it isn't ordered: {error}"))?;
         self.said.sessions_said();
         self.tell_carries();
-        self.steer_here(&steer, std::slice::from_ref(target))
+        self.steer_here(&steer, std::slice::from_ref(&told))
     }
 
     /// Carries the session a look `chosen` to ease this machine, under
