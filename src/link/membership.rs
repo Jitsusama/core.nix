@@ -679,6 +679,20 @@ mod tests {
             far: "kestrel".to_owned(),
         });
         assert_eq!(above.pinned(), Pinned::FromAWay, "and above it");
+        // Council 000025 (F15), 8 December 2026: and through what
+        // holds a machine off, which a link's end reads it through.
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let held = |by| Holding::new(by, HeldOff(dir.path().to_owned()));
+        assert_eq!(
+            held(FromAWay(realm("work", "skiff"))).pinned(),
+            Pinned::FromAWay,
+            "and beneath what holds a machine off"
+        );
+        assert_eq!(
+            Holding::new(realm("work", "skiff"), HeldOff(dir.path().to_owned())).pinned(),
+            Pinned::ByAHand,
+            "which says a hand's, unsaid, where no way's pin is said"
+        );
     }
 
     #[test]

@@ -50927,6 +50927,21 @@ mod tests {
     // dialled in by no key held every arrival back.
     #[tokio::test(start_paused = true)]
     async fn what_a_keyed_maker_told_stands_whatever_an_unkeyed_end_says_under_its_name() {
+        what_a_keyed_maker_told_stands_whatever_is_said_by(LetInBy::Unkeyed).await;
+    }
+
+    // Council 000025 (F8, F12, F20), 8 December 2026: an end a key
+    // pinned from a way passed on let in is held to the same, at
+    // each of the four: its opening, a frame bearing the maker's
+    // mark, what it tells in the maker's place and that it has none.
+    #[tokio::test(start_paused = true)]
+    async fn what_a_keyed_maker_told_stands_whatever_a_ways_key_says_under_its_name() {
+        what_a_keyed_maker_told_stands_whatever_is_said_by(LetInBy::AWaysPin).await;
+    }
+
+    /// Holds that what kestrel told skiff by its pinned key stands
+    /// whatever an end let in by `by` says under kestrel's name.
+    async fn what_a_keyed_maker_told_stands_whatever_is_said_by(by: LetInBy) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let skiff = Memory::default();
         let makers = told_to_skiff(jiff::SignedDuration::from_mins(5));
@@ -50947,9 +50962,9 @@ mod tests {
         // Kestrel's link ends: while it stood, no end but one a hand's
         // pin let in would have taken its name.
         hangs_up((kestrels_reading, kestrel, kestrels)).await;
-        // Then an end says kestrel's name by no such key, and tells
-        // nothing, a carry under the maker's mark, another carry in
-        // its place and that it has none.
+        // Then an end says kestrel's name by no key a hand pinned,
+        // and tells nothing, a carry under the maker's mark, another
+        // carry in its place and that it has none.
         let legs = [
             ("gull", None),
             ("heron", Some(vec![makers])),
@@ -50959,7 +50974,7 @@ mod tests {
         for (living, told) in legs {
             let unkeyed = ("kestrel", living);
             let (_reading, mut far, _) =
-                says_it_made_skiff_let_in(&skiff, dir.path(), unkeyed, false).await;
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), unkeyed, by).await;
             let mut frames: Vec<Frame> = (told.clone().into_iter())
                 .map(|carries| Frame::Carries { carries })
                 .collect();
@@ -50972,7 +50987,107 @@ mod tests {
             assert_eq!(
                 skiff.told_carries().get("kestrel"),
                 Some(&kept),
-                "told {told:?}: what kestrel told by its key stands"
+                "{by:?} told {told:?}: what kestrel told by its key stands"
+            );
+        }
+    }
+
+    // Council 000025 (F4, F7), 8 December 2026: what an end no key a
+    // hand pinned let in told under a name is its own, with no
+    // maker's mark, and the hold on the maker's word keeps none of
+    // it: what its next link tells takes its place. An end a way's
+    // key let in, saying its way in releases this machine, has it
+    // let go as that link opens, before it tells anything; one no
+    // key let in at all, whatever the record names, has it stand
+    // until it tells again.
+    #[tokio::test(start_paused = true)]
+    async fn what_an_end_no_hands_pin_proved_told_gives_way_to_what_its_next_link_tells() {
+        for (by, let_go_as_it_opens) in [(LetInBy::Unkeyed, false), (LetInBy::AWaysPin, true)] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            let mut plain = told_to_skiff(jiff::SignedDuration::from_mins(5));
+            plain.as_object_mut().expect("a line").remove("maker");
+            let mut another = plain.clone();
+            another["from"] = json!("wren");
+            let said = ("kestrel", "walgit");
+            let (_first_reading, mut first, _) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, by).await;
+            let carries = vec![plain.clone()];
+            says(&mut first, &[Frame::Carries { carries }]).await;
+            let kept = vec![plain];
+            until(&skiff, |store| {
+                store.told_carries().get("kestrel") == Some(&kept)
+            })
+            .await;
+            // Its next link opens, and has told nothing yet.
+            let said = ("kestrel", "merlin");
+            let (_next_reading, mut next, _) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, by).await;
+            says(&mut next, &[present("merlin")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "merlin")
+            })
+            .await;
+            assert_eq!(
+                !skiff.told_carries().contains_key("kestrel"),
+                let_go_as_it_opens,
+                "{by:?}: what it told before, as its next link stands"
+            );
+            let carries = vec![another.clone()];
+            says(&mut next, &[Frame::Carries { carries }]).await;
+            let kept = vec![another];
+            until(&skiff, |store| {
+                store.told_carries().get("kestrel") == Some(&kept)
+            })
+            .await;
+        }
+    }
+
+    // The same council (F3, F9, F17): where what is kept under the
+    // maker's name can't be read, the look for the maker's mark is
+    // no look, so an end no key a hand pinned let in neither lets it
+    // go nor puts over it.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_no_hands_pin_proved_puts_nothing_over_what_cant_be_read() {
+        for by in [LetInBy::Unkeyed, LetInBy::AWaysPin] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            let makers = told_to_skiff(jiff::SignedDuration::from_mins(5));
+            let mut plain = makers.clone();
+            plain.as_object_mut().expect("a line").remove("maker");
+            let mut another = plain.clone();
+            another["from"] = json!("wren");
+            let (kestrels_reading, mut kestrel, kestrels) =
+                says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+            let carries = vec![plain];
+            says(&mut kestrel, &[Frame::Carries { carries }]).await;
+            let kept = vec![makers];
+            until(&skiff, |store| {
+                store.told_carries().get("kestrel") == Some(&kept)
+            })
+            .await;
+            // Kestrel's link ends, so such an end may take its name.
+            hangs_up((kestrels_reading, kestrel, kestrels)).await;
+            skiff.fail_told_reads_of("kestrel", true);
+            let failed = skiff.told_reads_failed();
+            let said = ("kestrel", "merlin");
+            let (_reading, mut far, _) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, by).await;
+            let carries = vec![another];
+            says(&mut far, &[Frame::Carries { carries }, present("merlin")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "merlin")
+            })
+            .await;
+            assert!(
+                skiff.told_reads_failed() > failed,
+                "{by:?}: a read of what kestrel told failed"
+            );
+            skiff.fail_told_reads_of("kestrel", false);
+            assert_eq!(
+                skiff.told_carries().get("kestrel"),
+                Some(&kept),
+                "{by:?}: what kestrel told by its key stands unread"
             );
         }
     }
