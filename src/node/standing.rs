@@ -587,7 +587,7 @@ mod tests {
             assert_eq!(moved, first, "nor does it read {name}");
         }
         let listens = told_with(&said, "state", json!("listening"));
-        assert_eq!(listens, first, "its state says what busy says");
+        assert_eq!(listens, first, "its state is read only where parked");
     }
 
     #[test]
@@ -640,5 +640,36 @@ mod tests {
             moved[name] = json!("another");
             assert_ne!(told(&moved), first, "but it reads {name}");
         }
+    }
+
+    // The council that read the list, 8 December 2026: no test began
+    // from a parked presence, the one whose `state` the digest holds.
+    #[test]
+    fn the_digest_of_a_parked_presence_moves_as_it_wakes_and_with_nothing_unread() {
+        let said = json!({"session": "s-one", "busy": false, "state": "parked"});
+        let first = told_of(&said);
+        for name in ["changed", "signsSince", "waits", "step", "usage"] {
+            let moved = told_with(&said, name, json!("2026-12-08T18:00:00Z"));
+            assert_eq!(moved, first, "parked, it reads no {name} either");
+        }
+        let woken = told_with(&said, "state", json!("listening"));
+        assert_ne!(woken, first, "one that wakes is told");
+        let titled = told_with(&said, "title", json!("another"));
+        assert_ne!(titled, first, "and parked it moves with what is read");
+    }
+
+    // The same council: the fence its node saw a session in is a
+    // record's own, laid from no presence, and no test held that the
+    // digest moves with it.
+    #[test]
+    fn the_digest_moves_with_the_fence_a_session_was_seen_in() {
+        let fields = json!({"id": "s-one", "state": "busy", "standing": "running",
+                            "presence": {"session": "s-one", "busy": true}});
+        let mut fenced = fields.clone();
+        fenced["fence_shown"] = json!("fence");
+        assert_ne!(told(&fenced), told(&fields), "one seen fenced is told");
+        let mut stricter = fields.clone();
+        stricter["fence_shown"] = json!("strict");
+        assert_ne!(told(&stricter), told(&fenced), "and which fence it is");
     }
 }

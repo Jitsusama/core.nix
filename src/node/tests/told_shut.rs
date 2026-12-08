@@ -1,0 +1,110 @@
+//! What a shut launcher's watch hears through a running node of a
+//! session whose presence moves: nothing while it moves only what a
+//! harness says as the session works, and one line, holding the
+//! session as it stands, once it moves a field the launcher reads
+//! shut. And what the node itself says of a session, laid on its
+//! record from no presence, moves what a shut launcher is told by.
+
+use super::*;
+
+/// What the session `id` says on kestrel, titled `title`, written
+/// `second` seconds into these ten, each field a harness moves as a
+/// session works saying `moving`.
+fn working(id: &str, title: &str, moving: &str, second: i64) -> Value {
+    let at = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(10 - second);
+    json!({
+        "session": id, "addresses": [id.to_uppercase()], "groups": [],
+        "busy": true, "state": "working", "title": title,
+        "at": at.to_string(),
+        "changed": moving, "signsSince": moving, "waits": [moving],
+        "trees": [moving], "events": [{"what": moving}],
+        "strip": {"now": moving},
+    })
+}
+
+// 8 December 2026: a shut launcher on a home of five hundred
+// presences heard 46 lines a minute and read nothing of what had
+// moved, since a harness had come to say six fields its digest held.
+// The digest's own tests move each on a record made by hand, and the
+// watch's own move a step alone; this moves the six, and when each
+// was written, as a harness does, through a node, on a watch asked as
+// the shell asks one. A watch of every change beside it says when the
+// node has judged the work, so the shut one is known to have been
+// sent nothing of it.
+#[tokio::test]
+async fn a_shut_launchers_watch_hears_nothing_of_what_a_session_says_as_it_works() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let socket = dir.path().join("skiff").join("work.sock");
+    let store = Memory::default();
+    let (_stop, _node) = alone(&store, "skiff", &socket);
+    let mut shut = Speaking::greeted(&socket).await;
+    let put = |id: &str, title: &str, moving: &str, second: i64| {
+        store
+            .put_presence(id, "kestrel", &working(id, title, moving, second))
+            .expect("the presence is kept");
+    };
+    shut.ask(json!({"id": 4, "ask": "watch", "kind": "session", "when": ["told"]}))
+        .await;
+    let stood = shut.next().await;
+    assert_eq!(stood["records"], json!([]), "no session runs yet");
+    let mut open = watching_sessions(&socket).await;
+    put("there", "one", "first", 1);
+    shut.next().await;
+    put("beside", "other", "first", 2);
+    shut.next().await;
+
+    // Both work on, and the node judges it: an open launcher is sent
+    // each.
+    put("beside", "other", "second", 3);
+    put("there", "one", "second", 4);
+    changed_to(&mut open, &["session:there", "session:beside"], |one| {
+        one["presence"]["changed"] == "second"
+    })
+    .await;
+
+    // One of them is then titled anew.
+    put("there", "two", "third", 5);
+    let retitled = shut.next().await;
+    let changed = retitled["changed"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice);
+    assert_eq!(
+        changed.len(),
+        1,
+        "the one retitled is sent alone, the other's work held back: {retitled}"
+    );
+    assert_eq!(
+        (
+            &changed[0]["key"],
+            &changed[0]["presence"]["title"],
+            &changed[0]["presence"]["changed"]
+        ),
+        (&json!("session:there"), &json!("two"), &json!("third")),
+        "and no line came of its own work before its title moved: {retitled}"
+    );
+}
+
+// The fence a node saw a session in is its record's own word, laid
+// on from no presence. The digest is made once it is laid, so a shut
+// launcher is told of a session first seen fenced, and of no other.
+#[tokio::test]
+async fn a_session_first_seen_in_a_fence_is_told_to_a_shut_launcher() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let present = [
+        ("s-kelp", "KELP01", json!({}), true),
+        ("s-tern", "TERN01", json!({}), true),
+    ];
+    let (mut shared, _store) = skiff_woven(dir.path(), &present);
+    shared.fences = Arc::new(fences::Seen::at(dir.path().join("fences.json")));
+    let told = |session: &str| {
+        let sessions = daemon::Holds::records(&shared, "session").expect("the sessions");
+        sessions[&format!("session:{session}")].value()["told"].clone()
+    };
+    let before = (told("s-kelp"), told("s-tern"));
+    assert!(before.0.is_string(), "a session's record says its digest");
+
+    let seen = [("s-kelp".to_owned(), crate::declared::Kind::Fence)];
+    assert!(shared.fences.raise(&seen.into()), "it was seen fenced");
+    assert_ne!(told("s-kelp"), before.0, "the one seen fenced is told");
+    assert_eq!(told("s-tern"), before.1, "and the other is not");
+}

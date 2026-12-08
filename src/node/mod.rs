@@ -24290,6 +24290,8 @@ mod tests {
     mod shared_once;
     // And that a judgement makes again only the sessions that moved.
     mod moved_alone;
+    // And what a shut launcher's watch hears of a session that works.
+    mod told_shut;
     // And every session a node saw end for good, kept past its life.
     mod every_end;
     // And what that record can't know, held where a fault lived.
