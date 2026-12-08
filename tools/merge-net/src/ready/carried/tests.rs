@@ -210,7 +210,7 @@ fn only_a_nix_that_said_nothing_is_given_on_as_that() {
     let unsaid = Uncarried {
         why: "nix was stopped: ask again".to_owned(),
         again: true,
-        quiet: false,
+        cause: Cause::Unsaid,
     };
     let moved = Uncarried::owed("main reached vm-a".to_owned());
     assert_eq!(
@@ -577,7 +577,7 @@ fn only_a_nix_that_said_nothing_ends_the_ask_on_asking_again() {
     let unsaid = Uncarried {
         why: "nix was stopped: ask again".to_owned(),
         again: true,
-        quiet: false,
+        cause: Cause::Unsaid,
     };
     assert_eq!(
         (
@@ -593,17 +593,48 @@ fn only_a_nix_that_said_nothing_ends_the_ask_on_asking_again() {
 // merge; one that asks nothing of the writer isn't, and ends no ask.
 #[test]
 fn a_reason_that_asks_nothing_of_the_writer_is_not_said() {
-    let owed = Uncarried::owed("a manifest moved".to_owned());
-    let quiet = Uncarried::quietly("this machine builds none of its own".to_owned());
+    let owed = Cause::Manifest.turns("a manifest moved".to_owned());
     assert_eq!(
         owed.said().as_deref(),
         Some("what main moved isn't weighed at the merge, as a manifest moved"),
         "a reason that is the change's wasn't said as the head was turned from the merge"
     );
+    for cause in Cause::ALL {
+        let turned = cause.turns("why".to_owned());
+        let machines = matches!(cause, Cause::BuildsNone | Cause::NoNames);
+        assert_eq!(
+            (turned.said().is_none(), turned.ends_the_ask()),
+            (machines, false),
+            "{}: a reason that is the machine's was said, one that is the change's \
+             wasn't, or either ended the ask",
+            cause.name()
+        );
+    }
+}
+
+// A run again keeps the cause's name, and each is counted by it: two
+// that shared a name would count as one, and a name with anything but
+// small letters and dashes in it reads as more than a name.
+#[test]
+fn each_cause_is_kept_under_a_plain_name_of_its_own() {
+    let names: Vec<&str> = Cause::ALL.iter().map(|cause| cause.name()).collect();
+    let plain = |name: &&str| {
+        !name.is_empty()
+            && name
+                .chars()
+                .all(|letter| letter.is_ascii_lowercase() || letter == '-')
+    };
+    assert!(
+        names.iter().all(plain),
+        "a cause's name is more than small letters and dashes: {names:?}"
+    );
+    let mut apart = names.clone();
+    apart.sort_unstable();
+    apart.dedup();
     assert_eq!(
-        (quiet.said(), quiet.ends_the_ask()),
-        (None, false),
-        "a reason that is the machine's was said, or ended the ask"
+        apart.len(),
+        names.len(),
+        "two causes are kept under one name: {names:?}"
     );
 }
 
@@ -695,7 +726,7 @@ fn a_vm_test_stands_before_the_merge_unless_needs_was_heard_to_name_none() {
     let unsaid = Uncarried {
         why: "nix was stopped".to_owned(),
         again: true,
-        quiet: false,
+        cause: Cause::Unsaid,
     };
     let one = heard(Some(named(&["vm-a"], &[])));
     assert_eq!(

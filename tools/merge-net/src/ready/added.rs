@@ -207,9 +207,8 @@ mod tests {
              nix wasn't asked once, of the nix file"
         );
         let unsaid = Uncarried {
-            why: "nix was stopped: ask again".to_owned(),
             again: true,
-            quiet: false,
+            ..Uncarried::owed("nix was stopped: ask again".to_owned())
         };
         assert_eq!(
             with_added(named, &wired, &|_| Err(unsaid.clone())),

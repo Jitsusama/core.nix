@@ -3,7 +3,8 @@
 # their fenced commands' scopes, mycelium to carry their
 # mesh to his other machines, the portal that opens any one of their cells
 # in his terminal, the sweep that keeps what each ended session
-# leaves, the to-do daemon that clears what the agents ask of him by itself,
+# leaves, the hourly list of what every open quest leaves open, where a
+# folder is named for it, the to-do daemon that clears what the agents ask of him by itself,
 # and the ErgoDox he plugs into each one.
 { homeModules }:
 {
@@ -19,6 +20,7 @@
     homeModules.model-relay
     homeModules.mycelium
     homeModules.necromass
+    homeModules.open-quests
     homeModules.portal
     homeModules.to-do
     homeModules.ergodox
