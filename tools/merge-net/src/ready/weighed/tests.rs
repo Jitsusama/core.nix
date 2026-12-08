@@ -100,25 +100,24 @@ fn a_path_either_took_away_reaches_the_file_naming_it_and_only_moves_since_the_w
 }
 
 #[test]
-fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_crate_holds() {
+fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_a_lock_and_the_flake() {
     let (repo, main, head) = reaching("reached");
     // What main moves after the weighing's, and what of it reaches
     // the change.
-    let moves: [(&[&str], &[&str]); 17] = [
+    let moves: [(&[&str], &[&str]); 18] = [
         (&["c/src/lib.rs"], &[]),
         // The crate whose folder holds the list holds its own code.
         (&["tools/merge-net/src/x.rs"], &[]),
         (&["docs/a.md"], &[]),
-        (&["notes.txt"], &["notes.txt"]),
-        (&["scripts/x.sh"], &["scripts/x.sh"]),
-        (&["c/checks.nix"], &["c/checks.nix"]),
-        (&["c/home.NIX"], &["c/home.NIX"]),
-        (&["c/Cargo.lock"], &["c/Cargo.lock"]),
-        // A list file of main's own is in no crate, that one either.
-        (
-            &["tools/merge-net/quarantine/vm-y.json"],
-            &["tools/merge-net/quarantine/vm-y.json"],
-        ),
+        // What no crate holds, and a nix file, leave a pass standing.
+        (&["notes.txt"], &[]),
+        (&["scripts/x.sh"], &[]),
+        (&["c/checks.nix"], &[]),
+        (&["modules/clippy/clippy.nix"], &[]),
+        (&["c/flake.nix"], &[]),
+        (&["c/Cargo.LOCK"], &["c/Cargo.LOCK"]),
+        // A list file of main's own judges nothing the change moved.
+        (&["tools/merge-net/quarantine/vm-y.json"], &[]),
         (&["a/src/lib.rs"], &["a/src/lib.rs"]),
         (&["docs/both.md"], &["docs/both.md"]),
         (&["a/src/other.rs"], &["a/src/other.rs"]),
@@ -128,10 +127,7 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
             &["tools/merge-net/quarantine/vm-x.json"],
         ),
         (&["flake.lock"], &["flake.lock"]),
-        (
-            &["modules/clippy/clippy.nix"],
-            &["modules/clippy/clippy.nix"],
-        ),
+        (&["flake.nix"], &["flake.nix"]),
         (
             &["b/src/lib.rs", "c/src/lib.rs", "flake.lock"],
             &["b/src/lib.rs", "flake.lock"],
@@ -155,8 +151,8 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
     assert_eq!(
         came, reaches,
         "what main moved since doesn't reach the change by the files both moved, the \
-         crates beside its own, what judges its list file, each nix file and lock, and \
-         each file no crate holds but Markdown, each once, or something else does"
+         crates beside its own, what judges its list file, each lock and the flake's \
+         own file, each once, or something else does"
     );
     assert!(
         unrelated.is_err_and(|why| why.contains("doesn't come after")),

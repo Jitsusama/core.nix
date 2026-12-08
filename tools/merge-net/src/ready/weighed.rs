@@ -17,22 +17,30 @@
 //! since moved a file the change moved, one naming a path either took
 //! away, one in a crate the change's crates are in, read or are read
 //! by, or what judges a list file one of them moved. It is asked one
-//! thing more, since what it stands in for is nix deciding by each
-//! check's derivation: whether main moved a nix file or a lock, or a
-//! file no crate holds, Markdown apart. Nix reads those for checks
-//! no crate's reach names: a module's nix file sits in its crate's
-//! folder and is read by every machine's evaluation. Where main moved none
+//! thing more: whether main moved a lock or the flake's own file,
+//! which every check's derivation is read from. Where main moved none
 //! of these, only the named checks the weighing didn't build are
 //! built, beside those that judge the whole tree.
 //!
-//! What it still trusts is what every pass is trusted for, and no
-//! more: a file of a crate apart from the change's that another
-//! module's check reads through nix, as a list of words or a site's
-//! folder, and Markdown a check reads as data, move on main and leave
-//! it speaking, as they leave a gate's pass standing. The checks
+//! It was asked more than that at first: any nix file, and any file
+//! no crate holds but Markdown, ended its say, since nix may read
+//! those for checks no crate's reach names. That left it speaking
+//! for almost no move of main's. Later on 8 December one ask built
+//! the same 28 checks three times in 7 min 15 s: main had moved two
+//! check descriptions and a module's nix file, and then five QML
+//! files, and those checks read none of them. A gate's pass stands
+//! through such moves, and a weighing made at a later main than that
+//! pass is no weaker than it.
+//!
+//! So what it trusts is what every pass is trusted for, and no more:
+//! a file outside the crates beside the change's, a nix file among
+//! them, that another module's check reads through nix, a file no
+//! crate holds, and Markdown a check reads as data, move on main and
+//! leave it speaking, as they leave a gate's pass standing. A check
+//! main has added since the weighing isn't built either. The checks
 //! that judge the whole tree are built at every merge, and the net
-//! checks main after each. A list file main quarantines a test by is
-//! in no crate, so it ends a weighing's say, which costs a build.
+//! checks main after each, telling whoever merged since its last
+//! pass.
 //!
 //! The first take of this compared the files that left the pass stale
 //! at the two mains, and asked git of them by name from the folder
@@ -41,9 +49,10 @@
 //! check main added since as built, and let main move again what
 //! judges a list file the change added.
 //!
-//! The names kept are those asked for. One the merge lacked was
-//! passed over (`merged.rs`), and comes back only by a nix file
-//! moving, which ends the weighing's say.
+//! The names kept are those asked for, so a weighing whose merge
+//! lacked one of them (`merged.rs`) is not kept: the check comes back
+//! by a nix file moving, which no longer ends a weighing's say, and
+//! nothing would have built it over main's moves.
 //!
 //! Whether a VM test's pass carries to the merge is still asked at
 //! each main (`carried.rs`): what builds a machine is wider than a
@@ -162,8 +171,8 @@ fn forget_old(folder: &Path, now: u64) {
 
 /// The files main moved from `from` to `main`, in the repository
 /// `repo` is in, that reach `commit`'s change as a pass made at `from`
-/// is judged by, each once; with them each nix file and lock, and
-/// each file no crate holds but Markdown. An error where git doesn't
+/// is judged by, each once; with them each lock and the flake's own
+/// file. An error where git doesn't
 /// say, as of a `from` that `main` doesn't come after, or of crates
 /// it couldn't read.
 ///
@@ -198,18 +207,11 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Ve
     // Crates git couldn't read are no tree without crates.
     let crates = Crates::read(repo, commit)?;
     let judged = quarantine_list::judged_anew(&files, &since).cloned();
-    // A file is in a crate where it is beside itself.
-    let in_no_crate = |file: &String| {
-        let alone = std::slice::from_ref(file);
-        crates.beside(alone, alone).is_empty()
-    };
-    // What nix reads is wider than a crate's files: a nix file or a
-    // lock anywhere may reach any check, and so may a file no crate
-    // holds, since no crate says which checks read it.
+    // Every check's derivation is read from the flake's own file and
+    // its lock, and a crate's from its lock: no crate's reach says so.
     let unheld = since.iter().filter(|file| {
         let kind = Path::new(file).extension();
-        let is = |named: &str| kind.is_some_and(|kind| kind.eq_ignore_ascii_case(named));
-        is("nix") || is("lock") || (!is("md") && in_no_crate(file))
+        file.as_str() == "flake.nix" || kind.is_some_and(|kind| kind.eq_ignore_ascii_case("lock"))
     });
     let more = crates.beside(&files, &since).into_iter();
     for file in more.chain(judged).chain(unheld.cloned()) {
@@ -321,6 +323,12 @@ fn merges_by(
     let answer = weigh(named, said);
     IN_HAND.set(None);
     answer
+}
+
+/// Keep nothing of the weighing this thread's ask has in hand: its
+/// merge lacked a check asked for.
+pub fn keeps_none() {
+    IN_HAND.set(None);
 }
 
 /// Keep that the checks `built` passed at what `commit` lands on

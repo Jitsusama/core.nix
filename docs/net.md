@@ -91,8 +91,8 @@ taken in.
 
 A weighing that passes is kept with the checks it built, and for a
 day it is a pass made at its main: at a later main that has since moved
-nothing that reaches the change, as any pass is judged, nor a nix file, a
-lock or a file no crate holds but Markdown, those checks aren't built again,
+nothing that reaches the change, as any pass is judged, nor a lock or the
+flake's own file, those checks aren't built again,
 only the ones that
 judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`).
