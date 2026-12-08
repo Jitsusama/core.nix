@@ -25,6 +25,15 @@
 //! of these, only the named checks the weighing didn't build are
 //! built, beside those that judge the whole tree.
 //!
+//! What it still trusts is what every pass is trusted for, and no
+//! more: a file of a crate apart from the change's that another
+//! module's check reads through nix, as a list of words or a site's
+//! folder, and Markdown a check reads as data, move on main and leave
+//! it speaking, as they leave a gate's pass standing. The six checks
+//! that judge the whole tree are built at every merge, and the net
+//! checks main after each. A list file main quarantines a test by is
+//! in no crate, so it ends a weighing's say, which costs a build.
+//!
 //! The first take of this compared the files that left the pass stale
 //! at the two mains, and asked git of them by name from the folder
 //! `ready` was asked in. Its round, read after it merged, found it
@@ -122,7 +131,7 @@ fn kept(root: &Path, commit: &str) -> Option<Weighing> {
 }
 
 /// Keep `weighing` as `commit`'s under `root`, whole, and forget those
-/// kept longer than [`KEPT_FOR`].
+/// dated more than [`KEPT_FOR`] from it, either way.
 fn keep(root: &Path, commit: &str, weighing: &Weighing) -> Result<(), String> {
     let Some(file) = file(root, commit) else {
         return Ok(());
@@ -138,8 +147,9 @@ fn keep(root: &Path, commit: &str, weighing: &Weighing) -> Result<(), String> {
     Ok(())
 }
 
-/// Remove each weighing in `folder` kept more than [`KEPT_FOR`] before
-/// `now`. A file that holds no time is left: another ask may be
+/// Remove each weighing in `folder` dated more than [`KEPT_FOR`] from
+/// `now`, before or after: a keeper whose own clock is a day out
+/// forgets the rest, which costs their builds again. A file that holds no time is left: another ask may be
 /// writing it.
 fn forget_old(folder: &Path, now: u64) {
     super::carried::forget(folder, &|kept| {

@@ -224,6 +224,12 @@ head=\$(git rev-parse HEAD)
 echo "merge-net \$* on \$(git rev-parse --abbrev-ref HEAD) at \$head" >>$here/net-said
 case \$1 in
 ready)
+  # Asked with no word to leave a draft one, the real one would mark
+  # a pull request someone turned to a draft ready again.
+  if [ -z "\${MERGE_NET_LEAVES_DRAFTS-}" ]; then
+    echo "not ready: asked with no word to leave a draft one"
+    exit 1
+  fi
   owed=\$(jq -r '.tests[]' $here/needs-names)
   passed=true
   [ ! -e $here/ready-refuses ] || passed=false

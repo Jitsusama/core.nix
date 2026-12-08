@@ -19,14 +19,14 @@
 //! nothing of the commits it brings, as before.
 
 use std::path::Path;
-use std::process::{Command, ExitCode};
+use std::process::ExitCode;
 
 use crate::state::{State, short};
 
 /// What git says, run with `arguments` in the repository at `folder`,
 /// or why it said nothing.
 fn git_at(folder: &Path, arguments: &[&str]) -> Result<String, String> {
-    let ran = Command::new("git")
+    let ran = crate::gits::git()
         .arg("-C")
         .arg(folder)
         .args(arguments)
