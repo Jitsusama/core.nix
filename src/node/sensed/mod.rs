@@ -42,7 +42,10 @@
 //! gives no count sooner than it did. That holds only where no
 //! unit beneath the sense moved since the record rested and the
 //! record waited no longer than ten minutes ([`again`]); any other is
-//! newly taken and told afresh how things stand. Each unit held takes
+//! newly taken and told afresh how things stand. A sense lowered
+//! while its node still judges its cell to want it, as while a look
+//! leaves the cell out, keeps its record too, set aside and read by
+//! nobody, and at no count more ([`aside`]). Each unit held takes
 //! the count too
 //! as it moves, the one its record moved at or the next where no
 //! record took the move, and rests with it, so which of the units
@@ -183,6 +186,9 @@ struct Held {
     /// What rested of the records a node before this one held, each
     /// until its sense is said again or it has waited long enough.
     again: again::Again,
+    /// The records set aside, each until its sense is taken again
+    /// or is wanted no longer.
+    aside: aside::Aside,
     /// What each room this node tells last asked of, kept a while
     /// past its ask and never put to rest.
     rooms: rooms::Rooms,
@@ -307,6 +313,23 @@ impl Tray {
     /// [`SAID_WITHIN`], which is judged here too so it goes where
     /// every receptor has stopped.
     pub(super) fn stand(&self, cells: &BTreeMap<String, Cell>, now: i64) -> Option<String> {
+        self.stand_asked(cells, &BTreeSet::new(), now)
+    }
+
+    /// As [`Self::stand`], where the gathering judged its cells to
+    /// want each sense of `asked`, by its session and its want's id,
+    /// though `cells` may not hold it: one that waits on a look that
+    /// tells its cell's fence, or on room to be said. The record of
+    /// such a sense is set aside, not let go, and read by nobody; it
+    /// stands again as it stood, at its count and as no word to a
+    /// cell that read it, once the sense is taken again, unless a
+    /// unit beneath it moved meanwhile ([`aside`]).
+    pub(super) fn stand_asked(
+        &self,
+        cells: &BTreeMap<String, Cell>,
+        asked: &BTreeSet<(String, String)>,
+        now: i64,
+    ) -> Option<String> {
         let at = at(now);
         let mut held = self.lock();
         let Held {
@@ -315,6 +338,7 @@ impl Tray {
             unjudged,
             records,
             again,
+            aside,
             unrested,
             ..
         } = &mut *held;
@@ -333,8 +357,17 @@ impl Tray {
                     record.cell == cell.address
                         && record.stands == Stands::Taken(wanted.sense.clone())
                 });
-                if !stands {
-                    let (cell, sense) = (&cell.address, &wanted.sense);
+                let (cell, sense) = (&cell.address, &wanted.sense);
+                if let Some(stood) = (!stands)
+                    .then(|| aside.taken(&key, cell, sense, units))
+                    .flatten()
+                {
+                    // It moves no count, so it is said to rest and
+                    // wakes the cells that wait: one may wait after
+                    // a count this record is past.
+                    records.insert(key.clone(), stood);
+                    (held_anew, *unrested) = (true, true);
+                } else if !stands {
                     let stood = again.taken(&key, |rested| {
                         let stood = || Record::taken_again(cell, sense, units, rested, *seq);
                         judged(sense).then(stood).flatten()
@@ -366,6 +399,7 @@ impl Tray {
                 standing.insert(key);
             }
         }
+        aside.keep(records, &standing, asked, *seq);
         records.retain(|key, _| standing.contains(key));
         // The count rests too, so a node that starts again counts on,
         // and a record that went rests no longer.
@@ -376,6 +410,13 @@ impl Tray {
             self.told.send_modify(|told| *told += 1);
         }
         line
+    }
+
+    /// Lets go of each record set aside, as [`Self::stand`] does of a
+    /// node no cell of which says a sense: for one that held no sense
+    /// as its gatherings stopped, and so has none to lower.
+    pub(super) fn aside_let_go(&self) {
+        self.lock().aside = aside::Aside::default();
     }
 
     /// Takes `lines`, what a receptor of `source` said its units hold
@@ -726,6 +767,7 @@ fn holds(standing: &[store::Presence], machine: &str, session: Option<&str>, cel
 }
 
 mod again;
+mod aside;
 mod lanes;
 mod record;
 mod rest;

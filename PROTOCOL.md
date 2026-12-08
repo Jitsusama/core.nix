@@ -18301,7 +18301,16 @@ judged again each second, and refused in those words only once the
 look has left its cell out for half a minute, and stays refused while
 it does, whatever the clock does. Its cell is told nothing of the
 wait: a sense that waits is in nothing the cell reads, until it is
-there taken or refused. The log says once whose fence the look didn't
+there taken or refused. What the cell was told of a sense so lowered
+waits too, set aside and read by nobody, and stands again as it stood
+and at its count once the sense is taken again, so a look's silence
+is no word to a cell that read it: one that waits is woken to look,
+as by a node's start, and reads what it has not read. Where a change
+beneath the sense moved meanwhile, held by another cell's sense or by
+a room, or the sense was refused first, said no longer or said in
+other words, or the gatherings stopped for a minute, it is newly
+taken and told afresh how things stand. The log says once whose fence
+the look didn't
 tell, how many of its senses wait and how many seconds of the wait are
 left as it says so, counted up to a whole one: as the wait begins or,
 where a line has no room then or a cell waits on that room, once one
