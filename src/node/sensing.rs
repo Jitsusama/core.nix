@@ -2199,6 +2199,34 @@ mod tests {
         (sensing, judged)
     }
 
+    // A look leaves a session out for some seconds each time it loads
+    // again. Its senses were lowered and their records let go, so
+    // each was newly taken as the look told again: a record at a new
+    // count, word to a cell that waits, of nothing that moved.
+    #[test]
+    fn a_sense_lowered_while_a_look_leaves_its_cell_out_keeps_its_record_as_it_stood() {
+        let three = format!("{SKIFF}/3");
+        let (sensing, judged) = two_sensing(&three);
+        sensing.keep(judged(&["aaaaaa"]), 1_000);
+        assert_eq!(said_draft(&sensing, &three, "no", 2_000), 1);
+        let read = || sensing.tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone);
+        let (stood, count) = (read(), sensing.tray.seq());
+        assert_eq!(stood.len(), 1, "its record is read: {stood:?}");
+        sensing.keep(judged(&[]), 3_000);
+        assert_eq!(
+            read(),
+            [json!(null); 0],
+            "while the look leaves its cell out, the cell reads nothing of the sense"
+        );
+        sensing.keep(judged(&["aaaaaa"]), 15_000);
+        assert_eq!(
+            (read(), sensing.tray.seq()),
+            (stood, count),
+            "the look tells twelve seconds on: the record stands as it stood, at its count, \
+             and the node has counted nothing"
+        );
+    }
+
     // Pins of what stands. A move a receptor says while the look
     // leaves a cell out is kept from that cell by nothing: where
     // only its own sense held the unit the line is kept by none, and
