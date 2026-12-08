@@ -9,6 +9,7 @@ use disk_guard::clock::Tick;
 use disk_guard::keeps::{keep, unkeep};
 use serde_json::Value;
 use std::fs;
+use std::path::PathBuf;
 
 /// A command several keeps hold says how many and the first by name,
 /// so letting one go isn't thought to free it; and a kept folder's
@@ -81,6 +82,23 @@ fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
     );
 }
 
+/// A nearly full home whose `gc` command runs in `link`, a link to the
+/// folder `cache`, which holds `inner`, with a folder `other` beside
+/// them for the link to be turned to: the config, the cache as it
+/// resolves, and the link.
+fn run_through_a_link(home: &Home) -> (disk_guard::config::Config, PathBuf, PathBuf) {
+    let cache = home.root.join("cache");
+    fs::create_dir_all(cache.join("inner")).unwrap();
+    fs::create_dir_all(home.root.join("other")).unwrap();
+    let cache = cache.canonicalize().unwrap();
+    let link = home.root.join("link");
+    std::os::unix::fs::symlink(&cache, &link).unwrap();
+    let mut config = nearly_full(home);
+    let source = band_run(&home.root.join("ran"), &link, false);
+    config.sources.insert("gc".to_owned(), source);
+    (config, cache, link)
+}
+
 /// The status judges a keep's hold again when the keeps or the
 /// memory's reasons change, and not at each making: it is made three
 /// times a step, and reading the keeps and resolving their folders
@@ -96,17 +114,7 @@ fn a_command_several_keeps_hold_says_how_many_and_keeps_to_one_line() {
 #[test]
 fn the_status_judges_a_keeps_hold_as_keeps_change_at_a_survey_and_a_minute_on() {
     let home = Home::new();
-    let cache = home.root.join("cache");
-    fs::create_dir_all(cache.join("inner")).unwrap();
-    fs::create_dir_all(home.root.join("other")).unwrap();
-    let cache = cache.canonicalize().unwrap();
-    let link = home.root.join("link");
-    std::os::unix::fs::symlink(&cache, &link).unwrap();
-    let mut config = nearly_full(&home);
-    let marker = home.root.join("ran");
-    config
-        .sources
-        .insert("gc".to_owned(), band_run(&marker, &link, false));
+    let (config, cache, link) = run_through_a_link(&home);
     let state = home.root.join("state");
     let kept = cache.join("inner");
     let start = wall().floor();
@@ -488,19 +496,11 @@ struct Surveyed {
 /// `beside` at its survey. The survey comes an hour or more on from
 /// the first step, where the producer ran: one that never ran has
 /// noted nothing of what it watches, so no look hears it.
-fn unjudged_through_a_survey(beside: Beside) -> (std::path::PathBuf, Surveyed) {
+fn unjudged_through_a_survey(beside: Beside) -> (PathBuf, Surveyed) {
     use disk_guard::config::Source;
     use disk_guard::units::Span;
     let home = Home::new();
-    let cache = home.root.join("cache");
-    fs::create_dir_all(cache.join("inner")).unwrap();
-    fs::create_dir_all(home.root.join("other")).unwrap();
-    let cache = cache.canonicalize().unwrap();
-    let link = home.root.join("link");
-    std::os::unix::fs::symlink(&cache, &link).unwrap();
-    let mut config = nearly_full(&home);
-    let source = band_run(&home.root.join("ran"), &link, false);
-    config.sources.insert("gc".to_owned(), source);
+    let (mut config, cache, link) = run_through_a_link(&home);
     // A producer beside it, heard once what it watches says something.
     let stamp = home.root.join("stamp");
     fs::write(&stamp, "").unwrap();
