@@ -138,7 +138,17 @@ Scope {
             const what = provider.launcherOpen ? "opening" : "shutting";
             provider.launcher.feltSpan(`${provider.settings.name} ${what}`, launcherTurn.from);
         }
+        provider.launcherFollowed();
     }
+    // Told once it has followed the launcher's open or its shutting and
+    // that span is said, for what a source does of its own as the launcher
+    // opens (a read, a look, a file loaded again): done from here, through
+    // feltOpening, one waiting its turn to wake does it in its slice, as
+    // what's bound to `launcherOpen` is, where done on the launcher's own
+    // open it ran in the turn every opening waits on. The launcher's own
+    // open stays what a source hears shutting by, since one that never
+    // followed an opening must still let go of what that opening set.
+    signal launcherFollowed
     Component.onCompleted: launcherOpenChanged.connect(provider.launcherTurned)
     // Whether the launcher is open and this source has followed it there,
     // for a binding that needs something else to hold beside it (a step

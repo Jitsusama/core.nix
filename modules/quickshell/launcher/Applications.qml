@@ -1519,12 +1519,17 @@ Provider {
     // change one forgot to say lasts no longer than the opening it came in.
     onHookingChanged: startsAgain()
     onDeclaredChanged: startsAgain()
+    onLauncherFollowed: {
+        if (provider.launcherOpen)
+            provider.feltOpening(() => provider.startsAgain());
+    }
     Connections {
         target: provider.launcher
         ignoreUnknownSignals: true
 
         function onOpenChanged() {
-            provider.feltOpening(() => provider.startsAgain());
+            if (!provider.launcher.open)
+                provider.feltOpening(() => provider.startsAgain());
         }
 
         function onCataloguingChanged() {

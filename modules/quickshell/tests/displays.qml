@@ -768,8 +768,8 @@ ShellRoot {
                 && theLauncher.spans[shutFrom].name === "Screens shutting"
                 && openedHeard.length === 2 && openedHeard[1].noted === shutFrom,
             `${JSON.stringify(openedHeard)} ${JSON.stringify(theLauncher.spans)}`);
-        // Waiting its turn, its following is felt by its name as it's woken,
-        // not in the open's turn, where only its own handler's work still is.
+        // Waiting its turn, its following and then its own handler's work are
+        // felt by its name as it's woken, neither in the open's turn.
         displays.followsOpen = false;
         theLauncher.open = true;
         const inTurn = theLauncher.spans.length;
@@ -778,7 +778,7 @@ ShellRoot {
         const asWoken = theLauncher.spans.slice(inTurn).map(span => span.name);
         theLauncher.open = false;
         Expect.expect("one waiting its turn is felt following as it's woken, not as it opens",
-            !unfollowed && JSON.stringify(asWoken) === '["Screens opening"]',
+            !unfollowed && JSON.stringify(asWoken) === '["Screens opening","Screens opening"]',
             `following in the open's turn ${unfollowed}, then ${JSON.stringify(asWoken)}`);
         Expect.expect("work felt while it's shut is shutting, and gives what the work gives",
             displays.feltOpening(() => 7) === 7

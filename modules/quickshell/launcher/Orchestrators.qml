@@ -186,14 +186,9 @@ Provider {
 
     // Read again as the launcher opens too, since a file that wasn't there
     // when the shell started can't be watched until it's read.
-    Connections {
-        target: provider.launcher
-        ignoreUnknownSignals: true
-
-        function onOpenChanged() {
-            if (provider.launcher.open)
-                provider.feltOpening(() => orchestrators.reload());
-        }
+    onLauncherFollowed: {
+        if (provider.launcherOpen)
+            provider.feltOpening(() => orchestrators.reload());
     }
 
     FileView {

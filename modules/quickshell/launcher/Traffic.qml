@@ -613,13 +613,9 @@ Provider {
     readonly property bool shown: launcher !== null && openHere() && launcher.held.length === 0
         && launcher.answer?.live === provider
 
-    Connections {
-        target: provider.launcher
-
-        function onOpenChanged() {
-            if (provider.launcher.open)
-                provider.feltOpening(() => provider.look());
-        }
+    onLauncherFollowed: {
+        if (provider.launcherOpen)
+            provider.feltOpening(() => provider.look());
     }
 
     // Loaded again each second while the launcher's open, so an answer
