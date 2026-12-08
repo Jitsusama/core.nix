@@ -21625,6 +21625,8 @@ mod tests {
     mod seated;
     // And a run a room beside asks of a room no person works on.
     mod runs_beside;
+    // And one let on the word of which machine made both rooms.
+    mod runs_made_alike;
     // And a start that names a zone where the cut of a tree fails.
     mod treeless;
     // And whom a node tells how a carry it carried on ended.

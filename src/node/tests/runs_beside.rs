@@ -12,24 +12,24 @@ use super::makers::{BESIDE, Keeps, a_room};
 use super::*;
 
 /// The quest skiff shares, which the machine that made it gave it.
-const QUEST: &str = "QEST-20261206-TIDING";
+pub(super) const QUEST: &str = "QEST-20261206-TIDING";
 
 /// Two more rooms beside skiff.
 const OTHERS: [&str; 2] = ["osprey", "kestrel"];
 
 /// What every run asked from another machine was refused with here
 /// before a room beside's was taken, and any other still is.
-const NOTHING: &str = "runs nothing asked from another machine but the one its link's end says \
+pub(super) const NOTHING: &str = "runs nothing asked from another machine but the one its link's end says \
                        made it, and what that end let of a room beside it";
 
 /// A run that goes on until it is stopped.
-const GOES_ON: &str = "exec sleep 600";
+pub(super) const GOES_ON: &str = "exec sleep 600";
 
 /// Skiff, a room no person works on that keeps tern as the machine
 /// that made it, its asker a link's end, sharing [`QUEST`] as a room
 /// given it does, with tern and no room beside, which no exchange
 /// writes into a ledger, and keeping a scratch for it under `dir`.
-fn a_room_sharing(dir: &Path) -> Shared<Memory> {
+pub(super) fn a_room_sharing(dir: &Path) -> Shared<Memory> {
     a_room_sharing_where(dir, false)
 }
 
@@ -46,7 +46,7 @@ fn a_room_sharing_where(dir: &Path, attended: bool) -> Shared<Memory> {
 /// What `link` hands back of `asked` once it takes it: a place is
 /// given back as its run's process is gone, which is a moment after
 /// its asker hears how it ended.
-async fn taken(link: &Shared<Memory>, asked: Run) -> mpsc::Receiver<Ran> {
+pub(super) async fn taken(link: &Shared<Memory>, asked: Run) -> mpsc::Receiver<Ran> {
     let taking = async {
         loop {
             if let Ok((_, said)) = link.run(asked.clone()).await {
@@ -98,7 +98,7 @@ async fn gone(kept: &Path) {
 
 /// A run of `script` on skiff as its link's end hands on one that
 /// `room`, a room beside it, asked for [`QUEST`].
-fn handed_on(room: &str, script: &str) -> Run {
+pub(super) fn handed_on(room: &str, script: &str) -> Run {
     Run {
         folder: None,
         by: Some(By::Agent(crate::declared::Kind::Strict)),
@@ -110,7 +110,7 @@ fn handed_on(room: &str, script: &str) -> Run {
 }
 
 /// What a run said on its output, and how it ended.
-async fn heard(mut said: mpsc::Receiver<Ran>) -> (Vec<u8>, Ran) {
+pub(super) async fn heard(mut said: mpsc::Receiver<Ran>) -> (Vec<u8>, Ran) {
     let mut out = Vec::new();
     loop {
         let ran = tokio::time::timeout(PATIENCE, said.recv()).await;
@@ -124,7 +124,7 @@ async fn heard(mut said: mpsc::Receiver<Ran>) -> (Vec<u8>, Ran) {
 }
 
 /// Why `link` runs nothing of `asked`.
-async fn refused(link: &Shared<Memory>, asked: Run) -> String {
+pub(super) async fn refused(link: &Shared<Memory>, asked: Run) -> String {
     match link.run(asked).await {
         Ok((machine, _)) => panic!("it ran on {machine}"),
         Err(why) => why,

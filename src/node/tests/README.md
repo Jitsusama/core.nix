@@ -95,6 +95,12 @@ module of its `tests` that shares its helpers:
   says too much or runs too long. Its quest counts on the word of the link's
   end, where the room shares it itself. The room says in its own facts
   how many go for each room beside and how many it has taken.
+- `runs_made_alike.rs`: a run a room beside asks naming a quest it was
+  given no part in, let by the link's
+  end on the word of which machine made both rooms. It is taken where
+  the node reads its own maker for itself, never marked as given too,
+  begun in a scratch kept for the asking room alone and nowhere else,
+  for no quest, and counted with those let as given, in the same eight.
 - `lent.rs`: a carry to a machine a provider's link lent that says a
   carried session starts there. Its arrival is weighed as any other
   and the node's own carry to it goes on, where one that says nothing
