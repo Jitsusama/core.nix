@@ -21015,6 +21015,8 @@ mod tests {
     // this file further, nor do those of what a link is handed, nor
     // those of a lend handed here that no link reaches its lender for.
     mod apart;
+    // And what a node does as its machine's own addresses move.
+    mod addresses_moved;
     // Kept apart for the same reason: a seat carried from a room
     // beside to a machine that keeps which one made it.
     mod beside;
