@@ -425,13 +425,15 @@ impl Asks {
     /// this machine, so a machine this one dials would choose a command
     /// run here. Only whether it said any is read: a start it says
     /// nothing joins, as a gate's has no hold, is joined by nothing.
-    /// None either where the hold is no id a holder gives, letters and
-    /// digits alone, which could name words of its own in the command,
-    /// or where no realm was said, as by a test's asks.
+    /// None either where the hold is no id a holder could have
+    /// ([`crate::hold::is_an_id`]), the one rule the tree judges an id
+    /// by, since such a hold could name words of its own in the
+    /// command; the node that counts the start refuses it and says so
+    /// on its log. And none where no realm was said, as by a test's
+    /// asks.
     fn joined_from_here(&self, there: &There, machine: &str, started: &Started) -> Vec<String> {
         let held = started.held.as_str();
-        let an_id =
-            (1..=64).contains(&held.len()) && held.bytes().all(|byte| byte.is_ascii_alphanumeric());
+        let an_id = crate::hold::is_an_id(held);
         let realm = self.lock().realm.clone();
         match realm {
             Some(realm) if an_id && !started.attach.is_empty() => {
@@ -1649,6 +1651,75 @@ mod tests {
                 );
             }
         }
+    }
+
+    // Council 000156 (8 December): the test above asks with no realm,
+    // so each answer is empty before the way to run words on kestrel is
+    // read, and its SSH arm holds nothing. With the node's realm said,
+    // a start kestrel answers over SSH is joined by this node's words
+    // whole: the join in its realm by the hold's id, served as a join
+    // that names kestrel, carrying the SSH that runs the same words
+    // there. Kestrel's own words, a well-formed join of another hold
+    // in another realm, are in none of it.
+    #[tokio::test]
+    async fn a_start_answered_over_ssh_is_joined_by_this_nodes_words_whole() {
+        let start = Start {
+            title: None,
+            owner: None,
+            work: wanting_gcloud(),
+            folder: None,
+            strict: false,
+            command: vec!["true".to_owned()],
+            may_cost: false,
+            carries: false,
+            once: None,
+            zone: None,
+            made_by: None,
+        };
+        let asks = Asks::in_realm("work");
+        let (mut asked, _reaching) = asks.reach("kestrel", asks.way("kestrel"));
+        let (reply, ()) = tokio::join!(asks.ask("kestrel", start), async {
+            let Ask { answer, .. } = asked.recv().await.expect("kestrel is asked");
+            let another = ["mycelium", "--realm", "elsewhere", "attach", "ffff"];
+            let _ = answer.send(Ok(Response::Started(Started {
+                machine: "kestrel".to_owned(),
+                held: "5e55".to_owned(),
+                folder: PathBuf::new(),
+                attach: another.iter().copied().map(str::to_owned).collect(),
+            })));
+        });
+        let Ok(Ok(Response::Started(started))) = reply else {
+            panic!("kestrel's start is answered: {reply:?}");
+        };
+        let served = [
+            "mycelium", "--realm", "work", "attach", "--on", "kestrel", "5e55", "--",
+        ];
+        let there = [
+            "--", "kestrel", "mycelium", "--realm", "work", "attach", "5e55",
+        ];
+        assert!(
+            started.attach.starts_with(&served.map(str::to_owned)),
+            "it is joined from here by this node's words: {:?}",
+            started.attach
+        );
+        assert_eq!(
+            started.attach.get(served.len()).map(String::as_str),
+            Some("ssh"),
+            "which carry the SSH that reaches kestrel"
+        );
+        assert!(
+            started.attach.ends_with(&there.map(str::to_owned)),
+            "and run the same join on kestrel: {:?}",
+            started.attach
+        );
+        assert!(
+            !started
+                .attach
+                .iter()
+                .any(|word| word == "ffff" || word == "elsewhere"),
+            "none of kestrel's own words is among them: {:?}",
+            started.attach
+        );
     }
 
     #[tokio::test(start_paused = true)]
