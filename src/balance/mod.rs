@@ -2127,4 +2127,37 @@ mod tests {
             "kestrel's processor is the quieter, and more of its memory is used"
         );
     }
+
+    // Our council on the sentence of a move with nowhere to go
+    // (8 December 2026): every case of it wrote what would move by
+    // hand, so none showed the sentence and the target reading one
+    // answer of a realm as it is read.
+    #[test]
+    fn the_sentence_of_a_move_reads_the_reading_its_target_was_named_from() {
+        let drawn = |age: i64| {
+            let realm = [
+                machine("osprey", 12, 48, 41, 86.0, 40),
+                machine("kestrel", 16, 64, 40, 4.6, age),
+            ];
+            let sessions = [waiting("C", "osprey", "22:50")];
+            let reading = read(&realm, &sessions, now());
+            let shown = said(&reading, "work", crate::swarm::WHOLE, false);
+            (would_move(&reading, "osprey"), shown)
+        };
+        let (would, shown) = drawn(STALE_SECONDS + 1);
+        assert_eq!(would, json!({"session": "C"}));
+        assert!(
+            shown.contains(
+                "would move: C, idle on osprey, but it would go to no machine with room: \
+                 kestrel says no fresh facts\n"
+            ),
+            "{shown}"
+        );
+        let (would, shown) = drawn(20);
+        assert_eq!(would, json!({"session": "C", "to": "kestrel"}));
+        assert!(
+            shown.contains("would move: C, idle on osprey, to kestrel, which has room;"),
+            "{shown}"
+        );
+    }
 }
