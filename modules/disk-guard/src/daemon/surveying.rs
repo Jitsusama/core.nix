@@ -3,7 +3,7 @@
 
 use super::revived::{GaveUp, judged};
 use super::{Guard, Why};
-use crate::band::Thresholds;
+use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
 use crate::config::{Config, Source};
 use crate::disk_reads::{Walk, Walked};
@@ -291,6 +291,16 @@ pub(super) fn upkept_after(
     Some((if again { retry } else { wall }, again))
 }
 
+/// What a survey told to stop answers. A walk a stop cut short found
+/// only part of what's there, and a checkout it never reached would look
+/// gone, so nothing is taken.
+fn stopped() -> io::Error {
+    io::Error::new(
+        io::ErrorKind::Interrupted,
+        "told to stop during the survey, so it takes nothing",
+    )
+}
+
 /// What a whole survey offered, as the holders' check reads it: each
 /// offer's path, its size, and whether a pass would clear it now.
 fn offered(offers: &[Offer]) -> crate::holders::Offers {
@@ -369,7 +379,7 @@ impl Guard {
             scan.unheard().map(str::to_owned),
         );
         let boot = crate::sys::boot(Path::new("/proc/stat"))?;
-        let uses = self.uses_now();
+        let (uses, pressed) = (self.uses_now(), self.worst_band() >= Band::NearlyFull);
         let (predicates, answers) = (&self.predicates, &mut self.answers);
         // A tree a finished quest cut is finished with it, whatever its
         // branch says: its builds were the quest's. So is one nobody holds
@@ -439,6 +449,7 @@ impl Guard {
             // the sources or one a stop ended later, so all are kept; but
             // one walked within `only`, which keeps none.
             marks: &mut self.marks,
+            pressed,
             stop: &*self.stop,
         };
         let mut offers = survey(part.unwrap_or(&self.config), &mut world);
@@ -458,13 +469,8 @@ impl Guard {
             self.snapshot_spends = snapshot_spends(&offers, &kept, &snapshots, tick.wall);
         }
         self.sizes = sizes;
-        // A walk a stop cut short found only part of what's there, and a
-        // checkout it never reached would look gone, so nothing is taken.
         if (self.stop)() {
-            return Err(io::Error::new(
-                io::ErrorKind::Interrupted,
-                "told to stop during the survey, so it takes nothing",
-            ));
+            return Err(stopped());
         }
         self.unoffered = unoffered;
         self.hold_kept(&mut offers)?;

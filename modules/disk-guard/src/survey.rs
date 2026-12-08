@@ -295,6 +295,10 @@ pub struct World<'a> {
     /// folder straight under it, kept for the marks a daemon places
     /// hourly, so they walk only what changed.
     pub marks: &'a mut crate::marks::Marks,
+    /// Whether a disk is nearly full or worse, so the walks spare a
+    /// folder an hour and no longer: a build no walk has found is one
+    /// the pass such a disk needs can't take.
+    pub pressed: bool,
     /// Whether the daemon has been told to stop, asked as the survey walks,
     /// so a stop never waits on a walk. A stopped survey offers nothing
     /// more, and what it offered is acted on by nobody.

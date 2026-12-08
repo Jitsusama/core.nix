@@ -10,7 +10,7 @@ use crate::survey::{BOOT, config, find, now, real, src};
 use disk_guard::activity::Process;
 use disk_guard::clock::Awake;
 use disk_guard::config::Config;
-use disk_guard::marks::{Marks, WALK_AGAIN_AFTER};
+use disk_guard::marks::{Marks, WALK_AGAIN_AFTER, WALK_AGAIN_LATEST, WALK_AGAIN_PRESSED};
 use disk_guard::replaced::Uses;
 use disk_guard::sizes::{SETTLED, Sizes};
 use disk_guard::survey::{LedgerNotes, Offer, Reads, World, survey};
@@ -23,14 +23,15 @@ type Says<'a> = &'a dyn Fn(&Path) -> bool;
 
 /// As `surveyed_asking`, keeping its walks in `marks` and going on from
 /// those kept there, as a daemon's surveys do, with how many folders
-/// straight under a root its walks went no further into.
+/// straight under a root its walks went no further into; `pressed` as a
+/// survey is while a disk is nearly full or worse.
 pub fn surveyed_marking(
     config: &Config,
     processes: &[Process],
     (finished, pinned): (Says, Says),
     (ran, uses): (&BTreeMap<String, f64>, &Uses),
     (at, sizes, awake, stop, only): (f64, Sizes, &Awake, &dyn Fn() -> bool, Option<&[PathBuf]>),
-    marks: &mut Marks,
+    (marks, pressed): (&mut Marks, bool),
 ) -> (
     Vec<Offer>,
     usize,
@@ -67,6 +68,7 @@ pub fn surveyed_marking(
         reads: Reads::default(),
         only,
         marks,
+        pressed,
         stop,
     };
     let mut found = survey(config, &mut world);
@@ -84,6 +86,15 @@ pub fn surveyed_marking(
 /// What a survey at `at` offers, going on from the walks kept in `marks`
 /// and keeping its own there, and how many folders its walks spared.
 pub fn offers_marking(config: &Config, at: f64, marks: &mut Marks) -> (Vec<Offer>, usize) {
+    offers_pressed(config, at, (marks, false))
+}
+
+/// As `offers_marking`, for a disk nearly full or worse where `pressed`.
+fn offers_pressed(
+    config: &Config,
+    at: f64,
+    (marks, pressed): (&mut Marks, bool),
+) -> (Vec<Offer>, usize) {
     let none = BTreeMap::new();
     let (found, .., spared) = surveyed_marking(
         config,
@@ -91,7 +102,7 @@ pub fn offers_marking(config: &Config, at: f64, marks: &mut Marks) -> (Vec<Offer
         (&|_| false, &|_| false),
         (&none, &Uses::default()),
         (at, Sizes::default(), &Awake::default(), &|| false, None),
-        marks,
+        (marks, pressed),
     );
     (found, spared)
 }
@@ -260,6 +271,195 @@ fn folders_kept_a_day_are_walked_again_a_tenth_at_each_walk() {
     );
 }
 
+#[test]
+fn a_nearly_full_disk_s_survey_finds_a_build_made_deep_in_an_idle_folder_within_the_hour() {
+    // A build made three levels down moves no stamp. On a disk short of
+    // room it is what a pass must find: spared a day, the pass would end
+    // with nothing left to take while the build filled the disk.
+    let (_home, roots) = roots();
+    let app = checkout(&roots, "app", "crates/kinds/deep");
+    settle();
+    let config = builds_under(&roots);
+    let (mut marks, at) = (Marks::default(), now());
+    offers_marking(&config, at, &mut marks);
+    let target = built(&app.join("crates/kinds/deep/target"));
+    settle();
+    let (calm, spared) = offers_marking(&config, at + WALK_AGAIN_PRESSED, &mut marks);
+    assert!(
+        spared == 1 && !offered_under(&calm, &target),
+        "the folder wasn't spared, so this shows nothing: {calm:?}"
+    );
+    let (soon, spared) = offers_pressed(&config, at + 1.0, (&mut marks, true));
+    assert_eq!(
+        (spared, offered_under(&soon, &target)),
+        (1, false),
+        "a nearly full disk's survey walked a folder again within its hour"
+    );
+    let (pressed, spared) = offers_pressed(&config, at + WALK_AGAIN_PRESSED, (&mut marks, true));
+    assert_eq!(
+        spared, 0,
+        "a nearly full disk's survey spared a folder walked an hour ago"
+    );
+    find(&pressed, &target);
+}
+
+#[test]
+fn a_folder_kept_a_day_and_ten_hours_is_walked_again_whatever_its_root_s_tenth() {
+    // A Mac has no hourly marks: its surveys, six hours apart, would
+    // take a tenth each and leave the last waiting two days more.
+    let (_home, roots) = roots();
+    for n in 0..20 {
+        built(&checkout(&roots, &format!("app-{n}"), ".").join("target"));
+    }
+    settle();
+    let config = builds_under(&roots);
+    let (mut marks, at) = (Marks::default(), now());
+    offers_marking(&config, at, &mut marks);
+    let spared: Vec<usize> = [WALK_AGAIN_LATEST - 1.0, WALK_AGAIN_LATEST + 1.0]
+        .into_iter()
+        .map(|after| offers_marking(&config, at + after, &mut marks).1)
+        .collect();
+    assert_eq!(
+        spared,
+        [18, 2],
+        "folders weren't walked two of twenty short of a day and ten hours, and \
+         every one left past it"
+    );
+    assert_eq!(
+        (WALK_AGAIN_AFTER, WALK_AGAIN_LATEST, WALK_AGAIN_PRESSED),
+        (86_400.0, 122_400.0, 3600.0),
+        "a walk is kept other than a day, a day and ten hours at most, and an hour \
+         on a disk nearly full"
+    );
+}
+
+#[test]
+fn the_folders_walked_again_for_their_age_are_the_oldest_and_only_from_a_day() {
+    let (_home, roots) = roots();
+    let old = checkout(&roots, "old", "crates/kinds/deep");
+    settle();
+    let config = builds_under(&roots);
+    let (mut marks, at) = (Marks::default(), now());
+    offers_marking(&config, at, &mut marks);
+    // Walked an hour after the first, as one cut then is.
+    let new = checkout(&roots, "new", "crates/kinds/deep");
+    settle();
+    offers_marking(&config, at + 3600.0, &mut marks);
+    // A build made deep in each, which only a walk of its folder finds.
+    let in_old = built(&old.join("crates/kinds/deep/target"));
+    let in_new = built(&new.join("crates/kinds/deep/target"));
+    settle();
+    let mut offered = |after: f64| {
+        let (offers, _) = offers_marking(&config, at + after, &mut marks);
+        (
+            offered_under(&offers, &in_old),
+            offered_under(&offers, &in_new),
+        )
+    };
+    assert_eq!(
+        offered(86_399.0),
+        (false, false),
+        "a folder was walked again short of a day"
+    );
+    // Both a day old by now, and one of the two a walk's share.
+    assert_eq!(
+        offered(90_000.0),
+        (true, false),
+        "the walk went into other than the older of two folders a day old"
+    );
+    assert_eq!(
+        offered(90_001.0),
+        (true, true),
+        "the next walk didn't go into the folder left waiting its turn"
+    );
+}
+
+#[test]
+fn an_install_whose_lock_is_gone_from_deep_in_a_spared_folder_is_offered_no_more() {
+    let (_home, roots) = roots();
+    let app = checkout(&roots, "app", "crates/kinds/deep");
+    let deep = app.join("crates/kinds/deep");
+    file(&deep.join("package.json"), "{}");
+    file(&deep.join("package-lock.json"), "{}");
+    let modules = dir(&deep.join("node_modules/left-pad"));
+    settle();
+    let config = builds_under(&roots);
+    let (mut marks, at) = (Marks::default(), now());
+    let (first, _) = offers_marking(&config, at, &mut marks);
+    find(&first, modules.parent().unwrap());
+    // Nothing says any longer what the modules were installed from.
+    fs::remove_file(deep.join("package-lock.json")).unwrap();
+    settle();
+    let (again, spared) = offers_marking(&config, at, &mut marks);
+    assert_eq!(spared, 1, "the folder wasn't spared, so this shows nothing");
+    assert!(
+        !offered_under(&again, &app),
+        "an install no walk would take for one was offered: {again:?}"
+    );
+}
+
+#[test]
+fn a_folder_a_walk_could_not_list_all_of_is_kept_by_none_and_walked_again() {
+    use std::os::unix::fs::PermissionsExt;
+    // Root reads whatever the mode says, so this shows nothing as root.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    let (_home, roots) = roots();
+    let app = checkout(&roots, "app", "crates/kinds/deep");
+    let deep = app.join("crates/kinds/deep");
+    let target = built(&deep.join("target"));
+    let closed = |mode: u32| {
+        fs::set_permissions(&deep, fs::Permissions::from_mode(mode)).unwrap();
+    };
+    closed(0o000);
+    settle();
+    let config = builds_under(&roots);
+    let (mut marks, at) = (Marks::default(), now());
+    let (first, _) = offers_marking(&config, at, &mut marks);
+    closed(0o755);
+    assert!(
+        !offered_under(&first, &app),
+        "the walk read past a folder it couldn't list: {first:?}"
+    );
+    // A change of mode moves a folder three levels down, and no stamp.
+    settle();
+    let (again, spared) = offers_marking(&config, at + 1.0, &mut marks);
+    assert_eq!(
+        spared, 0,
+        "a folder whose walk couldn't list all of it was kept as walked whole"
+    );
+    find(&again, &target);
+}
+
+#[test]
+fn a_walk_kept_by_an_older_guard_without_its_installs_is_walked_once_more() {
+    let (_home, roots) = roots();
+    built(&checkout(&roots, "app", ".").join("target"));
+    settle();
+    let config = builds_under(&roots);
+    let (mut marks, at) = (Marks::default(), now());
+    offers_marking(&config, at, &mut marks);
+    // As a guard from before the surveys spared folders saved it.
+    let mut saved = serde_json::to_value(&marks).unwrap();
+    for kept in saved["trees"].as_array_mut().unwrap() {
+        kept.as_object_mut().unwrap().remove("installs");
+    }
+    let mut marks: Marks = serde_json::from_value(saved).unwrap();
+    let spared: Vec<usize> = [1.0, 2.0]
+        .into_iter()
+        .map(|after| offers_marking(&config, at + after, &mut marks).1)
+        .collect();
+    assert_eq!(
+        spared,
+        [0, 1],
+        "a folder kept without its installs wasn't walked once more and then spared"
+    );
+    // One dated ahead of now, as a clock set back leaves it, is walked.
+    let (_, spared) = offers_marking(&config, at - 10.0, &mut marks);
+    assert_eq!(spared, 0, "a walk dated after now was taken as kept");
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn a_survey_that_walked_a_root_says_in_the_journal_what_it_spared() {
@@ -279,4 +479,36 @@ fn a_survey_that_walked_a_root_says_in_the_journal_what_it_spared() {
         (&serde_json::json!(1), &serde_json::json!(0)),
         "a first survey of one root said other than one walk sparing none"
     );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_daemon_s_survey_spares_a_folder_an_hour_and_no_longer_once_its_disk_is_nearly_full() {
+    for (nearly_full, spared) in [(false, 1), (true, 0)] {
+        let home = Home::new();
+        let (mut config, _) = home.replaced_build("100%");
+        if nearly_full {
+            config.bands.nearly_full = disk_guard::units::Size::Percent(100.0);
+        }
+        settle();
+        let mut guard = home.guard(config);
+        let begun = crate::daemon::wall();
+        guard.step(&tick(), &CALM).unwrap();
+        // Two hours on, past any rest and the hour a walk stands for.
+        guard
+            .step(&crate::surveying::after(begun, 7200.0), &CALM)
+            .unwrap();
+        let surveys: Vec<_> = home
+            .journal()
+            .into_iter()
+            .filter(|line| line["event"] == "survey")
+            .map(|line| line["spared"].clone())
+            .collect();
+        assert_eq!(
+            surveys,
+            [serde_json::json!(0), serde_json::json!(spared)],
+            "a disk{} nearly full had its second survey spare other than {spared} folder",
+            if nearly_full { "" } else { " short of" }
+        );
+    }
 }

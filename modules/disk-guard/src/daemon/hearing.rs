@@ -215,7 +215,9 @@ impl Guard {
                             (&root, *depth),
                             self.home.as_deref(),
                             &crate::commands::stop_waiting,
-                            (stamp, tick.wall),
+                            // The marks take nothing, so they spare
+                            // as ever on a disk a survey walks whole for.
+                            (stamp, tick.wall, false),
                         )
                         .unwrap_or_default();
                     spared += rewalked.spared;

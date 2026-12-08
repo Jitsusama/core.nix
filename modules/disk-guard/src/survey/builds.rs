@@ -12,6 +12,7 @@ use crate::replaced::Uses;
 use crate::trees;
 use crate::units::Size;
 use std::collections::BTreeMap;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 /// The roots a survey has walked for targets and installs, by root and
@@ -71,7 +72,7 @@ fn walk(root: &Path, depth: Option<u32>, world: &mut World) -> Option<Vec<discov
             root,
             depth.map(|depth| depth as usize),
             world.home,
-            world.stop,
+            (world.stop, &mut Vec::new()),
             &mut |tree| !enclosed && spared(tree),
         )
         .ok();
@@ -81,12 +82,22 @@ fn walk(root: &Path, depth: Option<u32>, world: &mut World) -> Option<Vec<discov
     let stamp = crate::sizes::stamp(root);
     let rewalked = world
         .marks
-        .walk((root, depth), world.home, world.stop, (stamp, world.now))
+        .walk(
+            (root, depth),
+            world.home,
+            world.stop,
+            (stamp, world.now, world.pressed),
+        )
         .ok()?;
     world.spared += rewalked.spared;
     let mut found = rewalked.found;
+    // The walk names the root as it lies, every link resolved, and what
+    // it kept beneath it so.
+    let root = fs::canonicalize(root).ok()?;
     let kept = rewalked.kept.into_iter();
-    found.extend(kept.filter_map(|(path, kind)| discover::found_again(&path, kind, world.home)));
+    found.extend(
+        kept.filter_map(|(path, kind)| discover::found_again(&root, &path, kind, world.home)),
+    );
     Some(found)
 }
 

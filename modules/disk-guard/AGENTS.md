@@ -693,16 +693,30 @@ or launchd, and [`home.nix`][2] the account's.
   surveys go on from each other's walks: what a spared folder held, its
   targets and its installs, is offered only where a walk would find it
   still, each asked again as the walk asks (a folder that is a target
-  or an install yet, on the root's filesystem, reached through no
-  link), since a stamp reads two levels down and a walk goes deeper; a
-  target's checkout is read afresh. On 8 December the marks spared all
+  or an install yet, reached through no link, with every folder from
+  the root down on its parent's filesystem or a subvolume a walk goes
+  into, so a mount made over one since offers nothing), since a stamp
+  reads two levels down and a walk goes deeper; a target's checkout is
+  read afresh. A folder a walk couldn't list all of, three levels down
+  or anywhere, leaves its tree kept by no walk, and its root walked
+  again at the marks' next hour, so what lies past a failed read is
+  looked for again rather than taken as nothing for a day. On 8 December the marks spared all
   but the 23 trees at work, while 17 surveys still walked about 1,700
   trees each, reading 170 GB. A folder kept a day is walked again
   though its stamp holds, a tenth of those kept under its root a walk
   at most, oldest first, as a tenth of the sizes are: every folder a
-  survey walked turns a day old together. It was six hours while each
+  survey walked turns a day old together. One kept a day and ten hours
+  is walked whatever share that makes: the hourly marks take their
+  tenth an hour, so on Linux none grows that old, while a Mac has no
+  marks and its surveys six hours apart would leave the last tenth two
+  days more. It was six hours while each
   survey walked them all anyway; walked for their age alone, that would
-  be four walks of everything a day. A walk that spared any
+  be four walks of everything a day. A survey while a disk is nearly
+  full or worse spares a folder only an hour from its last walk, as
+  the marks walked every tree hourly before any was spared: a build
+  no walk has found is one the pass such a disk needs can't take, and
+  the survey of the pass that goes as a disk turns nearly full in a
+  hold finds it itself, where the marks' own walk waits a step. A walk that spared any
   is dated by the oldest walk it reused, so the marks go on walking
   the root while a folder in it waits its turn. A work tree cut or taken moves its
   root's stamp each hour, and on 29 and 30 November each hourly walk of
@@ -715,7 +729,8 @@ or launchd, and [`home.nix`][2] the account's.
   written only when it changed, and a walk whose paths aren't text,
   which JSON can't hold, is left out and walked again. A
   target made deeper than the stamp reads, as a crate's own target three
-  levels into a work tree is, waits for its folder's walk a day on, its
+  levels into a work tree is, waits for its folder's walk, a day to a
+  day and ten hours on, or an hour where a disk is nearly full, its
   builds keeping the hour meanwhile and no survey offering it. On 27 November three
   hourly marking walks read about 12.7 GB each, the roots a survey had
   just walked. `src/marks.rs` holds it.

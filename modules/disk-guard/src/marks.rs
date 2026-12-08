@@ -12,9 +12,10 @@
 //! down. A checkout made in a root, or a target made at a checkout's top,
 //! moves it. A target made deeper than the stamp reads, as a crate's own
 //! target three levels below a work tree is, is missed until the walk
-//! kept is a day old. That fails safe: a build whose folders aren't marked
-//! keeps the hour, as one in a folder that couldn't be marked does, and
-//! one no survey finds is offered by none.
+//! kept is a day old and its turn comes, 34 hours at most, or an hour
+//! where a disk is nearly full. That fails safe: a build whose folders
+//! aren't marked keeps the hour, as one in a folder that couldn't be
+//! marked does, and one no survey finds is offered by none.
 //!
 //! What's kept is saved in the state folder's [`FILE`], so a guard started
 //! again marks at once from what the last one walked, and walks only the
@@ -33,10 +34,10 @@ pub const FILE: &str = "marks.json";
 
 /// How old a walk may grow, in wall seconds, before its root or folder is
 /// walked again though its stamp holds, so a target made deeper than the
-/// stamp reads is found within about a day. Six hours until 8 December,
-/// when every survey still walked every folder; with the surveys sparing
-/// them too, each folder's age alone brings its walk, and at six hours
-/// that was four walks of everything a day.
+/// stamp reads is found a day on, once its folder's turn comes. Six hours
+/// until 8 December, when every survey still walked every folder; with
+/// the surveys sparing them too, each folder's age alone brings its walk,
+/// and at six hours that was four walks of everything a day.
 pub const WALK_AGAIN_AFTER: f64 = 24.0 * 3_600.0;
 
 /// Of the folders kept straight under a root, one in this many at most is
@@ -45,6 +46,20 @@ pub const WALK_AGAIN_AFTER: f64 = 24.0 * 3_600.0;
 /// old together, and walked again together they would read as much as
 /// surveys did before any was spared.
 pub const WALK_AGAIN_SHARE: usize = 10;
+
+/// How old a folder's walk may grow at the most, in wall seconds: one
+/// this old is walked again whatever share of its root that makes. The
+/// hourly marks take a tenth an hour, so on Linux none grows older than
+/// a day and ten hours anyway; a Mac has no marks, and its surveys six
+/// hours apart would leave the last tenth waiting two days more.
+pub const WALK_AGAIN_LATEST: f64 = WALK_AGAIN_AFTER + 10.0 * 3_600.0;
+
+/// How old a folder's walk may grow, in wall seconds, in a survey for a
+/// disk that is nearly full or worse, where a build no walk has found is
+/// one the pass can't take: the hour the marks walked every tree at
+/// before any was spared, so such a disk's surveys read what they did
+/// then at most.
+pub const WALK_AGAIN_PRESSED: f64 = 3_600.0;
 
 /// What a daemon's walks go on from: when its marks last came, in wall
 /// seconds, and what each root's last walk found, by a survey or by the
@@ -105,14 +120,18 @@ impl Marks {
     /// into the folders straight under it that changed: one whose own
     /// stamp holds since a walk kept what it held gives that unread,
     /// unless its walk is [`WALK_AGAIN_AFTER`] old and among the one in
-    /// [`WALK_AGAIN_SHARE`] this walk goes into again for their age. A
-    /// root of work trees moves whenever one is cut or taken, while most
-    /// trees in it lie idle.
+    /// [`WALK_AGAIN_SHARE`] this walk goes into again for their age, or
+    /// [`WALK_AGAIN_LATEST`] old, or, when `pressed`, as a survey for a
+    /// disk nearly full or worse is, [`WALK_AGAIN_PRESSED`] old. A root
+    /// of work trees moves whenever one is cut or taken, while most trees
+    /// in it lie idle.
     ///
     /// What it found is kept for the next walk, a survey's or the marks',
     /// and the root's targets are dated by the oldest walk reused, so the
     /// marks go on walking a root while a folder in it waits its turn. A
-    /// walk `stop` cut short found only part, so it keeps nothing.
+    /// walk `stop` cut short found only part, so it keeps nothing; nor is
+    /// anything kept for a folder the walk couldn't list all of, whose
+    /// builds beyond what it read the next walk must look for again.
     ///
     /// # Errors
     ///
@@ -122,7 +141,7 @@ impl Marks {
         (root, depth): (&Path, Option<u32>),
         home: Option<&Path>,
         stop: &dyn Fn() -> bool,
-        (stamp, now): (f64, f64),
+        (stamp, now, pressed): (f64, f64, bool),
     ) -> io::Result<Rewalked> {
         let below = depth.map(|depth| depth.saturating_sub(1));
         let due = self.trees.due_under((root, below), now);
@@ -131,11 +150,12 @@ impl Marks {
         let mut standing = BTreeSet::new();
         let mut walked = Vec::new();
         let mut oldest = now;
+        let mut unread = Vec::new();
         let found = discover::walk_sparing(
             root,
             depth.map(|depth| depth as usize),
             home,
-            stop,
+            (stop, &mut unread),
             &mut |tree| {
                 standing.insert(tree.to_owned());
                 // Read before the walk goes in, as the root's is, so a
@@ -144,7 +164,8 @@ impl Marks {
                 let stamp = crate::sizes::stamp(tree);
                 let held = kept
                     .held((tree, below), stamp, now)
-                    .filter(|_| !due.contains(tree));
+                    .filter(|_| !due.contains(tree))
+                    .filter(|held| !pressed || now - held.at < WALK_AGAIN_PRESSED);
                 let Some(held) = held else {
                     walked.push((tree.to_owned(), stamp));
                     return false;
@@ -157,6 +178,10 @@ impl Marks {
             },
         )?;
         for (tree, stamp) in &walked {
+            if unread.iter().any(|dir| dir.starts_with(tree)) {
+                self.trees.0.remove(&(tree.clone(), below));
+                continue;
+            }
             let held = |kind: Kind| {
                 found
                     .iter()
@@ -178,6 +203,9 @@ impl Marks {
             kept: spared,
             spared: standing.len() - walked.len(),
         };
+        // A root with a folder left unread matches no stamp, so the marks
+        // walk it again at their next hour for what that folder holds.
+        let stamp = if unread.is_empty() { stamp } else { f64::NAN };
         self.targets
             .keep_paths((root, depth), (stamp, oldest), rewalked.targets());
         Ok(rewalked)
@@ -332,7 +360,8 @@ impl Targets {
     /// The folders kept straight under `root`, walked to `depth`, that a
     /// walk at `now` goes into again for their age: those walked
     /// [`WALK_AGAIN_AFTER`] ago or longer, oldest first, one in
-    /// [`WALK_AGAIN_SHARE`] of those kept there at most.
+    /// [`WALK_AGAIN_SHARE`] of those kept there at most, and with them
+    /// every one walked [`WALK_AGAIN_LATEST`] ago or longer.
     fn due_under(&self, (root, depth): (&Path, Option<u32>), now: f64) -> BTreeSet<PathBuf> {
         let under: Vec<(&PathBuf, f64)> = self
             .0
@@ -347,8 +376,9 @@ impl Targets {
             .collect();
         old.sort_by(|(_, one), (_, other)| one.total_cmp(other));
         old.into_iter()
-            .take(most)
-            .map(|(path, _)| path.clone())
+            .enumerate()
+            .filter(|(nth, (_, at))| *nth < most || now - at >= WALK_AGAIN_LATEST)
+            .map(|(_, (path, _))| path.clone())
             .collect()
     }
 }

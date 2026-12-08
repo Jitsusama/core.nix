@@ -217,7 +217,7 @@ pub fn surveyed_asking(
         (finished, pinned),
         (ran, uses),
         (at, sizes, awake, stop, only),
-        &mut marks,
+        (&mut marks, false),
     );
     (found, walked, sizes, notes, unoffered)
 }
