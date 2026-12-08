@@ -17051,16 +17051,17 @@ kind tells it as this is asked, `since` as its record says. `{"is":
 machine's session, one that left with no start marked, one that ended
 before the record began or less than ten minutes ago, and any session
 ended here while the node can't read all the `end` kind needs, or which
-sessions are parked.
+sessions are parked, or that a mark of a park names.
 
 What stands here is answered before what the record keeps, so a session
 that came back runs or is parked. Whoever purges what was held in a
 session's name reads this and keeps the claim on `unknown` and on
 `carried` alike: a wrong `ended` is the one answer it must never give,
 and `carried` says only that another machine started the session, whose
-own node says how it stands from then on; it is answered even while the
-node can't read all the `end` kind needs. The answer names no address,
-title or quest, and an ask of more ids is refused in words.
+own node says how it stands from then on; one the record keeps so may be
+answered so while the node can't read all the `end` kind needs. The
+answer names no address, title or quest, and an ask of more ids is
+refused in words.
 
 The `unanswered` kind holds what waits on the mesh, keyed by the
 message's id, as `mesh_read unanswered` and the hold leases judge it:

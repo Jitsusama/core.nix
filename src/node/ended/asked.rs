@@ -18,7 +18,8 @@
 //! machine's session, one that left with no start marked, one that
 //! ended before the record began or is yet to settle, and every
 //! session ended here while the park markers can't be read, one the
-//! node holds a presence of or none.
+//! node holds a presence of or none, and one a mark of a park names
+//! that the node holds no presence of.
 
 use std::collections::BTreeMap;
 
@@ -89,9 +90,14 @@ impl<S: Store> Shared<S> {
             }
             match self.ends.kept_of(id, now, ENDS_SETTLE, &still) {
                 // A room's node keeps no presence of a seat whose
-                // hold is over, so nothing above asked whether the
-                // parks could be read.
-                Some(Stood::Ended(_)) if parked.is_none() => Stands::Unknown,
+                // hold is over, so nothing above asked the parks of
+                // it: none is ended while they can't be read, nor
+                // one a mark names, which a holder may wake.
+                Some(Stood::Ended(_))
+                    if parked.as_ref().is_none_or(|parked| parked.contains(id)) =>
+                {
+                    Stands::Unknown
+                }
                 Some(Stood::Ended(since)) => Stands::Ended {
                     since: since.to_string(),
                 },
