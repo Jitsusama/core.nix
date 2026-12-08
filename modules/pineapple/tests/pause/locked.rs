@@ -12,11 +12,13 @@ use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Duration;
 
-use pineapple::pause::{self, Runs, Tending, Took};
+use pineapple::pause::{self, Runs, Took};
 
 use super::{
     FORKS, FROZEN, Machine, asked_with, json, machine, plan, resumed, running, scratch, tend,
 };
+
+mod minded;
 
 /// A machine that counts what it is asked where a case can read it
 /// while another thread has the machine.
@@ -472,131 +474,6 @@ fn each_of_two_resumed_stops_is_undone_though_neither_mark_can_be_written() {
         here.asked
     );
     drop(shut);
-    let _ = fs::remove_dir_all(&state);
-}
-
-/// A look at `at` by a daemon that minds `tending` from look to look:
-/// the lines it journals, and how often it asked for agents' timers
-/// started, for work thawed, and for anything at all.
-fn minded(
-    tending: &mut Tending,
-    state: &Path,
-    at: u64,
-    here: &mut Machine,
-) -> (Vec<String>, [usize; 3]) {
-    let _held = FORKS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
-    here.asked.clear();
-    let lines = tending.tend(&plan(), state, "here", at, here);
-    let asks = [
-        asked_with(here, "--user start -- cadence").len(),
-        asked_with(here, "--user thaw").len(),
-        here.asked.len(),
-    ];
-    (lines, asks)
-}
-
-#[test]
-fn a_daemon_undoes_once_what_it_cant_mark_undone_and_marks_it_once_it_can() {
-    let state = scratch("locked-read-only-minded");
-    let mut here = machine();
-    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
-    resumed(&state, 5);
-    let Some(shut) = Shut::at(&state) else {
-        return;
-    };
-    let paused = state.join("paused/stop-all-1.json");
-    let mut tending = Tending::default();
-    let (first, undoing) = minded(&mut tending, &state, 6, &mut here);
-    let (_, inside) = minded(&mut tending, &state, 7, &mut here);
-    let (_, again) = minded(&mut tending, &state, 6 + 60_000, &mut here);
-    drop(shut);
-    let (_, waiting) = minded(&mut tending, &state, 7 + 60_000, &mut here);
-    let waited = json(&paused)["undone"].is_null();
-    let (last, marking) = minded(&mut tending, &state, 6 + 120_000, &mut here);
-    let record = json(&paused);
-    let unwritten = "couldn't write down what was undone";
-    assert!(
-        first.iter().any(|line| line.contains(unwritten))
-            && undoing[1] == 1
-            && [inside, again, waiting, marking] == [[0; 3]; 4]
-            && waited
-            && record["undone"] == 6
-            && record["retry_at"].is_null()
-            && !last.is_empty()
-            && !last.iter().any(|line| line.contains("couldn't")),
-        "a daemon whose undo couldn't be marked says so and asks nothing more of the \
-         machine: a minute on it tries the mark alone, and a minute after that, \
-         the folder writing again, writes that all was undone when it was, and \
-         says the resume is done: {first:?} {undoing:?} {inside:?} {again:?} \
-         {waiting:?} {marking:?} {last:?} {record}"
-    );
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn what_an_undo_left_unwritten_is_all_a_daemon_tries_again_each_minute() {
-    let state = scratch("locked-read-only-left");
-    let mut here = machine();
-    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
-    resumed(&state, 5);
-    here.refusing = Some("start -- cadence");
-    let Some(shut) = Shut::at(&state) else {
-        return;
-    };
-    let mut tending = Tending::default();
-    let mut asks = |at: u64, here: &mut Machine| minded(&mut tending, &state, at, here).1;
-    let first = asks(100_000, &mut here);
-    // The clock steps back, so what is minded is ahead of it.
-    let back = asks(50, &mut here);
-    let inside = asks(51, &mut here);
-    here.refusing = None;
-    let due = asks(50 + 60_000, &mut here);
-    let after = asks(50 + 120_000, &mut here);
-    assert!(
-        first[..2] == [1, 1]
-            && back[..2] == [1, 0]
-            && inside == [0; 3]
-            && due[..2] == [1, 0]
-            && after == [0; 3],
-        "the work is thawed once and never again, though the record still names it: \
-         only the timers that wouldn't start are tried again, at once where the \
-         clock has stepped back behind the last try and each minute otherwise, and \
-         once they start nothing more is asked: {first:?} {back:?} {inside:?} \
-         {due:?} {after:?}"
-    );
-    drop(shut);
-    let _ = fs::remove_dir_all(&state);
-}
-
-#[test]
-fn a_record_written_since_an_undo_went_unmarked_is_taken_as_it_stands() {
-    let state = scratch("locked-read-only-since");
-    let mut here = machine();
-    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
-    resumed(&state, 5);
-    let Some(shut) = Shut::at(&state) else {
-        return;
-    };
-    let mut tending = Tending::default();
-    let (_, first) = minded(&mut tending, &state, 6, &mut here);
-    drop(shut);
-    // A resume typed undoes it again from the record, which it can
-    // write now, and the timers, stopped since, won't start.
-    here.timers.clear();
-    here.refusing = Some("start -- cadence");
-    pause::settle(&plan(), &state, "here", 7, &mut here).expect("settles");
-    here.refusing = None;
-    let (_, due) = minded(&mut tending, &state, 7 + 60_000, &mut here);
-    let record = json(&state.join("paused/stop-all-1.json"));
-    assert!(
-        first[..2] == [1, 1] && due[..2] == [1, 0] && record["undone"] == 7 + 60_000,
-        "the daemon held that all was undone at its own look, but the record a \
-         resume typed has written since says timers are left, so it starts them \
-         and marks the stop undone then, not when it first was: {first:?} {due:?} \
-         {record}"
-    );
     let _ = fs::remove_dir_all(&state);
 }
 

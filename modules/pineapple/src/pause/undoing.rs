@@ -27,7 +27,7 @@ pub(super) fn undo(
 ) -> Vec<Took> {
     let mut took = steps(plan, state, paused, host, at, runs);
     if let Err(why) = write_paused(state, &id_of(paused), paused) {
-        took[0].failed.push(unwritten(&why.to_string()));
+        took[0].failed.push(mark_unwritten(&why.to_string()));
     }
     took
 }
@@ -40,9 +40,10 @@ pub(super) fn undo(
 /// minute, and so is the writing. It stands only while the record
 /// still reads as that undo read it: one written since, as by a resume
 /// typed or by the daemon once it can, is taken as it is, and what
-/// was held of it stays, unread, while the daemon runs. Kept in
-/// memory only: a restart undoes what the record still says once
-/// more.
+/// was held of it stays, unread, while the daemon runs. Nor does it
+/// stand once a look finds the stop standing, which holds again what
+/// it names and writes nothing where it can't. Kept in memory only: a
+/// restart undoes what the record still says once more.
 #[derive(Default)]
 pub(super) struct Unmarked(BTreeMap<String, Left>);
 
@@ -61,7 +62,8 @@ impl Unmarked {
     /// `paused` where that couldn't be written: nothing more than the
     /// writing where it undid everything. Answers none while that
     /// undo's minute waits; one minded ahead of a clock since stepped
-    /// back doesn't wait.
+    /// back doesn't wait here, though a look still waits for a retry
+    /// the record itself names.
     pub(super) fn undo(
         &mut self,
         plan: &Plan,
@@ -85,7 +87,7 @@ impl Unmarked {
             vec![here(host, Vec::new())]
         };
         if let Err(why) = write_paused(state, &id, paused) {
-            took[0].failed.push(unwritten(&why.to_string()));
+            took[0].failed.push(mark_unwritten(&why.to_string()));
             let left = Left {
                 read,
                 unwritten: paused.clone(),
@@ -94,6 +96,14 @@ impl Unmarked {
             self.0.insert(id, left);
         }
         Some(took)
+    }
+
+    /// Forgets what was minded of the stop `id`, found standing: what
+    /// it holds again is owed an undo whole, whatever was undone at a
+    /// look that took it for resumed, as one that couldn't read the
+    /// stop's own record does.
+    pub(super) fn forget(&mut self, id: &str) {
+        self.0.remove(id);
     }
 }
 
@@ -115,7 +125,7 @@ fn here(host: &str, failed: Vec<String>) -> Took {
 }
 
 /// That a record of what was undone couldn't be written, and `why`.
-fn unwritten(why: &str) -> String {
+fn mark_unwritten(why: &str) -> String {
     couldnt("write down what was undone", why)
 }
 
