@@ -552,7 +552,8 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
             // What main moved is weighed here, at the merge, where that
             // weighs what a run at a head that took main in would
             // (`ready/overlap.rs`); else the head takes main in, as it
-            // did, and is told why.
+            // did, and is told why where that is the change's
+            // (`Uncarried::said`).
             let passes = [commit, checked.as_str()];
             let heard = || ready::own::heard_at(commit, main, &passes, &files);
             let here = ready::overlap::Here {

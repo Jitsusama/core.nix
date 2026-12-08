@@ -73,16 +73,22 @@ only the ones that
 judge the whole tree and any the weighing didn't build
 (`tools/merge-net/src/ready/weighed.rs`). A head whose pass went stale takes
 main in and is gated again
-instead, and is told why, where the machine
-doesn't build its own checks (`nix-offload/builds-itself`) or kept no
-pass of its own, where a gate goes in the tree asked from or a run
-`ready` started at the head goes on or didn't pass, where `needs`
-wasn't heard or named a VM test that nix didn't answer for, or one
-the merge builds otherwise than the head does whose pass at the head
-doesn't stand, where
-main has moved a `Cargo.toml` or `Cargo.lock` since the pass, where the
-change took a path away, which a file main moved may name, or where the
-run named a check nix can't be handed. Where a nix file is among those
+instead. It is told why as it is turned from the merge, but for two
+causes that ask nothing of its writer and aren't said: the machine
+doesn't build its own checks (`nix-offload/builds-itself`), which is
+met before any other, so on such a machine none is said; or it kept no
+pass of its own with the names of what it built. What `ready` says
+after either is as it was. The others are said, in the order they are
+met: a gate goes in the tree asked from, or a run `ready` started at
+the head goes on, didn't pass or can't be asked after; git didn't say
+what main moved; main has moved a `Cargo.toml` or `Cargo.lock` since
+the pass, or the change took a path away, which a file main moved may
+name, so the head's run names a check no pass named; the run named a
+check nix can't be handed, or no one check; `needs` wasn't heard or
+named a VM test that nix didn't answer for, or one the merge builds
+otherwise than the head does whose pass at the head doesn't stand, so
+no machine switches onto a main whose VM test never ran as merged.
+Where a nix file is among those
 main moved that left the pass stale, `ready` asks nix for the names of
 the checks at the commit that passed and at what the head lands as, and
 builds each the merge has that the pass lacked too, wherever main made
