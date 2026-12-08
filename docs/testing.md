@@ -651,7 +651,7 @@ A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in
 `~/.local/state/net/settling` until done, so a restarted net takes them up
-again. A test whose newest pass took twenty minutes or more runs behind its
+again. A test whose newest pass took fifteen minutes or more runs behind its
 round the same way: the round ends on its other tests and says which go on
 behind it, and what such a test comes to is settled as the round's own are, a
 failure by a search and a flake by a list handed on in its place. Up to three

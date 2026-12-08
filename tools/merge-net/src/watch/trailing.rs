@@ -42,9 +42,13 @@ use super::{
 use crate::state::{State, now, short};
 
 /// How long a test's newest pass took, in seconds, from which it runs
-/// behind its round: twenty minutes. A round's other tests are done in
-/// ten to fifteen, so a shorter one costs the round little.
-pub const FROM: u64 = 20 * 60;
+/// behind its round: fifteen minutes. It was twenty until 8 December,
+/// when vm-desktop-looks, at 1165 s, kept the round at 953f2a19 going
+/// six minutes past its next longest test, 795 s, and a merge waited
+/// 38 minutes to be judged. Eight tests of that round's 117 took ten to
+/// fourteen minutes; with three behind a round at once, a figure that
+/// took those in would end their runs later than the round did.
+pub const FROM: u64 = 15 * 60;
 
 /// How many tests run behind their rounds at once, over the count a
 /// round runs at: each is a run its round would have made, so the
