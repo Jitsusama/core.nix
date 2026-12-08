@@ -161,6 +161,26 @@ pub fn holding(parts: &[Part], row: usize) -> Option<&Part> {
     parts.iter().take_while(|part| part.down <= row).last()
 }
 
+/// The row Vim's `]]` goes to from where the window's own cursor
+/// stands, or its `[[`, as many down from the first the screen keeps:
+/// the first line of the next part that begins under the cursor, or
+/// of the last that begins over it, which is the part it's in until
+/// it's on that line. `times` is how many parts on. Past the last
+/// part it's the last row the screen keeps and past the first the
+/// first, where Vim goes to its page's ends.
+pub fn along<T>(screen: &Term<T>, back: bool, times: u32) -> usize {
+    let stands = stands(screen);
+    let starts = of(screen).into_iter().map(|part| part.row(""));
+    let on = usize::try_from(times.saturating_sub(1)).unwrap_or(usize::MAX);
+    if back {
+        let over: Vec<usize> = starts.take_while(|start| *start < stands).collect();
+        return over.into_iter().rev().nth(on).unwrap_or(0);
+    }
+    let last = screen.bottommost_line().0 - screen.topmost_line().0;
+    let under = starts.skip_while(|start| *start <= stands).nth(on);
+    under.unwrap_or_else(|| usize::try_from(last).unwrap_or(0))
+}
+
 /// Takes the window's own cursor to a row, as many down from the
 /// first the screen keeps, and to the first letter on it; a row past
 /// the last is the last. The view goes with it: the row is the first
@@ -391,5 +411,53 @@ mod tests {
             Some("+-- 1 line: two"),
             "a row under the last part"
         );
+    }
+
+    #[test]
+    fn a_part_on_is_the_next_that_begins_under_the_cursor_and_back_the_last_over_it() {
+        // Its parts begin at rows 0, 3 and 8, the last row it keeps.
+        let mut screen = screen(&talked());
+        let mut from = |row: usize, back: bool, times: u32| {
+            go(&mut screen, row);
+            along(&screen, back, times)
+        };
+        assert_eq!(from(0, false, 1), 3, "on from the first part's start");
+        assert_eq!(from(2, false, 1), 3, "on from within the first part");
+        assert_eq!(from(3, false, 1), 8, "on from the fold's start");
+        assert_eq!(from(0, false, 2), 8, "two parts on");
+        assert_eq!(from(5, true, 1), 3, "back from within the fold");
+        assert_eq!(from(3, true, 1), 0, "back from the fold's start");
+        assert_eq!(from(8, true, 2), 0, "two parts back");
+        assert_eq!(from(0, true, 1), 0, "back from the first row");
+        assert_eq!(from(8, true, 9), 0, "more parts back than there are");
+    }
+
+    #[test]
+    fn past_the_last_part_is_the_last_row_the_screen_keeps() {
+        // One part on four rows of a screen of six: its last row is
+        // the sixth, which holds nothing, and is where `G` goes.
+        let mut screen = screen("one\r\n\r\ntwo\r\nthree");
+        go(&mut screen, 0);
+        assert_eq!(along(&screen, false, 1), 5, "on from the one part");
+        assert_eq!(along(&screen, false, 7), 5, "however many parts on");
+        go(&mut screen, 5);
+        assert_eq!(along(&screen, false, 1), 5, "on from the last row");
+        assert_eq!(along(&screen, true, 1), 0, "back to the part's start");
+    }
+
+    #[test]
+    fn a_box_that_begins_with_a_row_of_no_words_is_gone_to_at_its_first_line() {
+        let rows = [
+            "Hi.".to_owned(),
+            boxed(""),
+            boxed(" $ ls"),
+            "Bye.".to_owned(),
+        ];
+        let mut screen = screen(&rows.join("\r\n"));
+        go(&mut screen, 0);
+        assert_eq!(along(&screen, false, 1), 2, "the row that holds its words");
+        go(&mut screen, 2);
+        assert_eq!(along(&screen, false, 1), 3, "on from the box's first line");
+        assert_eq!(along(&screen, true, 1), 0, "back over the box's blank row");
     }
 }

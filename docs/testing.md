@@ -494,7 +494,8 @@ name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
 no such line; one whose change git can't read; and
-one changing merge-net's `pins.rs` or `same.rs`, which judge this. It
+one changing merge-net's `pins.rs`, `same.rs` or `gits.rs`, which judge
+this. It
 passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is
@@ -509,7 +510,10 @@ for a round again. A rebase
 needs no run of its own when that run passed at an earlier commit of the
 same change, by git's patch id of a diff without context lines, so an
 edit of main's beside the change leaves it the same, and main has since
-moved none of its files. A head that changes no file, as a merge whose tree
+moved none of its files. The id only finds that commit: its pass is
+carried where the commit, brought onto the main the head was cut from,
+makes the head's own tree, so an amend that moves its lines within a file,
+which the id can't see, is run again. A head that changes no file, as a merge whose tree
 is its merge base's, has no patch id: it passes by its own run, which builds
 nothing, where merging it makes main's own tree and no commit it brings
 holds what main lacks: one that merged a branch and kept none of it is

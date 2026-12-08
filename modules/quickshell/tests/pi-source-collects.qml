@@ -3,8 +3,8 @@ import "PiSource.js" as Pi
 
 // pi's sessions, as many and as large as Joel's, each changing its step in
 // turn, each change told as the node tells it and sorted as PiSource.qml
-// does, the launcher shut for half of them and showing them for the rest,
-// and each taken lived again as Sessions.qml does. It counts only what's
+// does, half of them moving a step alone and the rest what the shell
+// reads, and each taken lived again as Sessions.qml does. It counts only what's
 // taken and lived again itself: the check runs it
 // with QV4's collector reporting each collection, and holds their number
 // well under one a change. Told as text, Joel's 117 sessions' 280,000
@@ -76,18 +76,20 @@ Item {
         onTriggered: {
             // A change arrives as the node's text, parsed and laid over
             // what's held, as Daemon.qml does. A step moving alone carries
-            // no new digest of what's read shut.
+            // no new digest of what the shell reads; the second half's
+            // each carry one, as a session turning to listen does.
             const key = `session:s-${root.changed % root.sessions}`;
-            const said = JSON.parse(JSON.stringify({ presence: Object.assign({},
-                root.held[key].presence, { step: `step ${root.changed}` }) }));
+            const read = root.changed >= root.changes / 2;
+            const said = JSON.parse(JSON.stringify(Object.assign({ presence: Object.assign({},
+                root.held[key].presence, { step: `step ${root.changed}` }) },
+                read ? { told: `digest ${root.changed}` } : {})));
             const answer = { id: 1, changed: [Object.assign({ key }, said)] };
             const held = Object.assign({}, root.held);
             held[key] = Object.assign({}, root.held[key], said);
             root.held = held;
-            // The launcher shows them for the second half, so each change
-            // is taken there, and lived again as Sessions.qml does.
-            const shown = root.changed >= root.changes / 2;
-            if (shown || Pi.movesShut(answer)) {
+            // Each of the second half is taken, and lived again as
+            // Sessions.qml does.
+            if (Pi.movesRead(answer)) {
                 root.taken += 1;
                 root.sorting = Pi.sorted(held);
                 root.relive();
@@ -98,7 +100,7 @@ Item {
             stop();
             if (root.taken !== root.changes / 2 || root.relived !== root.taken) {
                 console.log(`FAIL ${root.taken} changes were taken and ${root.relived} `
-                    + `lived again, where only the ${root.changes / 2} shown should be`);
+                    + `lived again, where only the ${root.changes / 2} read should be`);
                 Qt.exit(1);
                 return;
             }

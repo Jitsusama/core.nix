@@ -3,6 +3,10 @@
   stand-in mycelium: one that keeps who put each change up whole passes, for a login and for an
   address; one that keeps none, an address's host or name alone, a letter more at either end, or
   another letter where a dot stands, fails naming the item; one that refuses an address's item
-  or keeps another state than was said fails naming the saying; only a failed address's line
-  says where else to look; and a table that asks nothing fails saying so
+  or keeps another state than was said, another of the three counts than the table's, or no
+  file, a source's second saying among them, fails naming the saying; only a failed address's
+  line says where else to look; a table that asks nothing fails saying so; and each saying's
+  home, state and runtime go under the folder the script was given, holding nothing a saying
+  before it left, with none of the script's work left there once it passed, failed, was asked
+  nothing or was given no table
 ''

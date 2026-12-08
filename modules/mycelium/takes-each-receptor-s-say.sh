@@ -31,6 +31,7 @@ set -euo pipefail
 mycelium=$1
 table=$2
 work=$(mktemp -d)
+readonly work
 trap 'rm -rf "${work}"' EXIT
 asked=0
 failed=

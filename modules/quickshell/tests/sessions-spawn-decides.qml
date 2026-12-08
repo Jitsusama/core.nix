@@ -497,8 +497,8 @@ ShellRoot {
     }
 
     // s-ran's record as the node tells it, its pi held in kitty 600's
-    // window 9, its told moved as a new session's is, so a shut launcher
-    // takes it.
+    // window 9, its told moved as a new session's is, so the shell takes
+    // it.
     function ranHere() {
         const terminal = { driverId: "kitty", kind: "kitty-window", hostId: "here",
             value: "9", scope: "unix:@kitty-600" };

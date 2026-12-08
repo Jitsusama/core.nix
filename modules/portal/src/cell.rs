@@ -666,6 +666,22 @@ impl Joined {
         self.left(&screen, owed);
     }
 
+    /// Takes the window's own cursor from part to part of the screen,
+    /// the view with it, as his editor's `]]` and `[[` go from heading
+    /// to heading of a page: `times` parts on, or back. The parts are
+    /// read as the key is pressed, since none is kept between keys.
+    pub fn part(&self, back: bool, times: u32) {
+        let mut screen = self.screen.lock();
+        let owed = self.hold(&mut screen, Instant::now());
+        self.moved.store(true, Ordering::Relaxed);
+        self.wanted.store(NOWHERE, Ordering::Relaxed);
+        seat(&mut screen);
+        let row = outline::along(&screen, back, times);
+        outline::go(&mut screen, row);
+        select::follow(&mut screen);
+        self.left(&screen, owed);
+    }
+
     /// The screen's search as it stands, whatever became of the last
     /// to hold it: a search holds nothing half done between its steps.
     fn seeking(&self) -> MutexGuard<'_, Seeking> {
@@ -2854,6 +2870,21 @@ mod tests {
         joined.select(Span::Letters);
         joined.stand(false);
         assert_eq!(joined.picked(), None, "it outlived the cursor it's made by");
+    }
+
+    #[test]
+    fn a_selection_follows_the_cursor_from_part_to_part() {
+        // Three parts, a row each but the last: an answer, a box and
+        // an answer of two rows.
+        let script = "printf 'one\\n\\033[48;5;236m $ ls \\033[m\\ntwo\\nthree'; sleep 30";
+        let (joined, _, _) = shown(script, "three");
+        joined.stand(true);
+        joined.scroll(Move::Top);
+        joined.select(Span::Lines);
+        joined.part(false, 2);
+        assert_eq!(joined.picked(), Some(Picked::Lines(3)), "]] left its end");
+        joined.part(true, 1);
+        assert_eq!(joined.picked(), Some(Picked::Lines(2)), "[[ left its end");
     }
 
     #[test]

@@ -7,8 +7,9 @@
 // here or elsewhere, parked or closed, and passed over when it says
 // nothing or has no address. Each is said as the contract's record, with
 // OpenTelemetry's gen_ai names and pi's own under `pi.`, leaving out what
-// pi didn't say. With the launcher shut, a change whose records carry no
-// new digest of what's read shut moves nothing. It exits 0 once every
+// pi didn't say, and its step, what it used and cost, which the shell is
+// never told of. A change whose records carry no new digest of what the
+// shell reads moves nothing. It exits 0 once every
 // case holds, and otherwise 1, saying which didn't.
 import QtQuick
 import "PiSource.js" as Pi
@@ -39,7 +40,7 @@ QtObject {
         const at = "2026-11-08T01:00:00Z";
         return {
             "session:s-busy": { state: "busy", standing: "running", here: true, at,
-                window: { id: 7 }, presence: presence("s-busy", "A001", { busy: true,
+                window: { id: 7 }, presence: presence("s-busy", "A001", { busy: true, since: at,
                     questInfo: { id: "QEST-1", title: "Lights", short: "AAA111", status: "active" },
                     orchestratedBy: "P9R1KI",
                     stepDetail: { kind: "tool", name: "bash", detail: "nix fmt", since: at },
@@ -128,17 +129,16 @@ QtObject {
             busy.key === "session:s-busy" && busy["gen_ai.agent.name"] === "pi"
                 && busy.address === "A001" && busy.machine === "skiff" && busy.here === true,
             JSON.stringify(busy));
-        expect("its step, usage and cost are pi's, by OpenTelemetry's names",
-            busy.step.name === "bash" && busy.usage["gen_ai.request.model"] === "claude"
-                && busy.usage.last["gen_ai.usage.input_tokens"] === 2
-                && busy["cost.usd"].today === 1.25, JSON.stringify(busy));
+        expect("its step, what it used, its cost and since when aren't said, though pi says them",
+            !("step" in busy) && !("usage" in busy) && !("cost.usd" in busy)
+                && !("since" in busy), JSON.stringify(busy));
         expect("what only pi has is under pi's name",
             busy["pi.quest"].short === "AAA111" && busy["pi.orchestratedBy"] === "P9R1KI"
                 && busy.title === "Lights", JSON.stringify(busy));
         const said = of("s-away");
         expect("what pi didn't say is left out, never guessed",
-            !("title" in said) && !("step" in said) && !("usage" in said)
-                && !("cost.usd" in said) && !("pi.quest" in said) && said.machine === "lantern",
+            !("title" in said) && !("pi.quest" in said) && !("wants" in said)
+                && said.machine === "lantern",
             JSON.stringify(said));
 
         // A change the node tells of re-places only the sessions it names:
@@ -151,7 +151,7 @@ QtObject {
         const first = Pi.resorted(now, kept, Object.keys(now));
         const firstRecords = Pi.sessions(first, "skiff", made);
         now["session:s-busy"] = Object.assign({}, now["session:s-busy"], {
-            presence: presence("s-busy", "A001", { stepDetail: { kind: "tool", name: "edit" } }) });
+            presence: presence("s-busy", "A001", { busy: false }) });
         delete now["session:s-done"];
         now["session:s-new"] = { state: "idle", standing: "running", here: true,
             at: "2026-11-08T01:00:00Z", presence: presence("s-new", "A010") };
@@ -173,7 +173,7 @@ QtObject {
         expect("a session the change didn't name keeps its record",
             remade.length === 0, remade.join(" "));
         expect("a session it named is said anew, and one gone is let go",
-            record(againRecords, "s-busy").step.name === "edit"
+            record(againRecords, "s-busy").state === "listening"
                 && record(againRecords, "s-new") !== undefined
                 && !("s-done" in made), JSON.stringify(Object.keys(made)));
         // Parsed, since a literal's `__proto__` sets what it inherits rather than a key.
@@ -209,19 +209,20 @@ QtObject {
         expect("one gone is let go", !("s-away" in copies), JSON.stringify(Object.keys(copies)));
 
         // What the node tells as a session works on: a step moving alone
-        // carries no new digest of what's read shut, and anything more does.
+        // carries no new digest of what the shell reads, and anything more
+        // does.
         const stepped = { id: 2, changed: [{ key: "session:s-busy", step: "edit",
             presence: { step: "edit" } }] };
-        expect("with the launcher shut, a change carrying no new digest moves nothing",
-            !Pi.movesShut(stepped), JSON.stringify(stepped));
+        expect("a change carrying no new digest moves nothing",
+            !Pi.movesRead(stepped), JSON.stringify(stepped));
         const wanting = { id: 2, changed: [{ key: "session:s-busy", told: "00ab",
             presence: { wants: [{ kind: "question" }] } }] };
-        expect("one carrying a new digest moves what a shut launcher reads",
-            Pi.movesShut(wanting), JSON.stringify(wanting));
+        expect("one carrying a new digest moves what the shell reads",
+            Pi.movesRead(wanting), JSON.stringify(wanting));
         expect("as one gone does",
-            Pi.movesShut({ id: 2, changed: [], gone: ["session:s-done"] }), "it moved nothing");
+            Pi.movesRead({ id: 2, changed: [], gone: ["session:s-done"] }), "it moved nothing");
         expect("and a whole answer",
-            Pi.movesShut({ id: "all", records: [] }), "it moved nothing");
+            Pi.movesRead({ id: "all", records: [] }), "it moved nothing");
 
         // What Sessions.qml keeps each list by, said as JSON would say it.
         const pairs = [[{ a: 1, b: [1, { c: "x" }] }, { b: [1, { c: "x" }], a: 1 }, true],

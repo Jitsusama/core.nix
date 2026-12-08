@@ -11,19 +11,28 @@
 # naming the saying and how it ended, and says where else to look. One
 # that keeps another state than was said, or other counts than the
 # table gives every line, fails naming the saying and showing what was
-# kept, and one that keeps no file fails saying so. The two-line cases
-# run in both orders, so what a line that passed leaves behind is held
-# off the line after it. A table of no line fails, saying it asked
-# nothing. However a run ends, it leaves none of its own work in the
-# temporary folder it was given. The stand-in can't
-# show whether the locked mycelium parts a say where the script does:
-# the rows in checks.nix passing on the lock show that.
+# kept, each of the three counts apart, and one that keeps no file
+# fails saying so. The cases of two sources run in both orders, so
+# what a line that passed leaves behind is held off the line after
+# it, and one source said twice, where the second saying is kept in no
+# file, fails saying so, so the files a line that passed kept aren't
+# read as the next line's. A table of no line fails, saying it asked
+# nothing, and one that isn't there fails without the script saying
+# so, by no exit it names. Every saying is run with its home, state
+# and runtime folders under the temporary folder the script was
+# given, each holding nothing a saying before it left, and at each end
+# made here, a pass, a failure, a table of no line and one that isn't
+# there, the script leaves none of its own work in that folder. The
+# stand-in can't show whether the locked mycelium parts a say where
+# the script does: the rows in checks.nix passing on the lock show
+# that.
 #
 #   tests/takes-each-receptor-s-say.sh TAKES-EACH-RECEPTOR-S-SAY
 set -euo pipefail
 
 script=$1
 work=$(mktemp -d)
+readonly work
 trap 'rm -rf "${work}"' EXIT
 # Each thing found wrong, so one run says them all.
 wrong=()
@@ -32,9 +41,15 @@ wrong=()
 # among its words, and keeps of who put the change up what KEEPS says:
 # `refuses` ends 64 on an address's item and keeps a login whole,
 # `no-login` keeps an address whole and no login, `restates` keeps
-# each author whole under another state than was said, `recounts`
-# under other counts than the table's, and `forgets` keeps each
-# author whole and no file of the state said.
+# each author whole under another state than was said,
+# `recounts-hour`, `recounts-today` and `recounts-addressed` each
+# under another count of that name than the table's, `forgets` keeps
+# each author whole and no file of the state said, and
+# `forgets-later` keeps a change numbered 1 whole and no file at all
+# of any other. It writes where each saying's home, state and
+# runtime were to go on a line of the file SEEN names, leaves a file
+# of its own in each of the three, and ends 65 where one is there
+# already, as a saying before it would have left it.
 printf '#!%s\n' "${BASH}" >"${work}/mycelium"
 cat >>"${work}/mycelium" <<'EOF_STAND_IN'
 set -euo pipefail
@@ -50,7 +65,15 @@ while [ $# -gt 0 ]; do
 done
 author=${item#*@}
 keeps=${KEEPS}
-hour=1
+hour=1 today=2 addressed=0
+for given in "${HOME}" "${XDG_STATE_HOME}" "${XDG_RUNTIME_DIR}"; do
+  echo "${given}" >>"${SEEN}"
+  if [ -e "${given}/stood-in" ]; then
+    echo "${given} holds what a saying before this one left" >&2
+    exit 65
+  fi
+  : >"${given}/stood-in"
+done
 case ${KEEPS}:${author} in
   refuses:*@*)
     echo "an item's author is a login" >&2
@@ -62,18 +85,33 @@ case ${KEEPS}:${author} in
     keeps=whole
     state=quiet
     ;;
-  recounts:*)
+  recounts-hour:*)
     keeps=whole
     hour=3
     ;;
+  recounts-today:*)
+    keeps=whole
+    today=3
+    ;;
+  recounts-addressed:*)
+    keeps=whole
+    addressed=3
+    ;;
   forgets:*) keeps=whole ;;
+  forgets-later:*)
+    keeps=whole
+    case ${item} in
+      *'#1@'*) ;;
+      *) exit 0 ;;
+    esac
+    ;;
   *) ;;
 esac
 kept=${XDG_STATE_HOME}/mycelium/receptors
 mkdir -p "${kept}"
 if [ "${KEEPS}" != forgets ]; then
-  printf '{"state":"%s","counts":{"hour":%s,"today":2,"addressed":0}}\n' "${state}" "${hour}" \
-    >"${kept}/${source}.json"
+  printf '{"state":"%s","counts":{"hour":%s,"today":%s,"addressed":%s}}\n' \
+    "${state}" "${hour}" "${today}" "${addressed}" >"${kept}/${source}.json"
 fi
 case ${keeps} in
   whole) by=${author} ;;
@@ -109,18 +147,30 @@ line github reading "${login}" >"${work}/logins"
   line reviews reading "${address}"
   line github reading "${login}"
 } >"${work}/turned"
+# One source said twice, of two changes by the one login.
+second='someone/thing#2@Some-one7'
+{
+  line github reading "${login}"
+  line github reading "${second}"
+} >"${work}/twice"
 elsewhere='how this script reads who wrote it'
 
 # Runs the script on the table named, the stand-in keeping what is
 # named, and keeps what it said and how it ended. The script's own
-# work goes under this test's, which must hold none of it once the
-# script ends, however it ended.
+# work goes under this test's: each saying's home, state and runtime
+# must have gone there, and it must hold none of it once the script
+# ends, however it ended.
 runs() {
   ended=0
-  said=$(KEEPS=$1 TMPDIR=${work}/given "${BASH}" "${script}" "${work}/mycelium" "${work}/$2" 2>&1) ||
-    ended=$?
-  left=$(find "${work}/given" -mindepth 1 -maxdepth 1 | wc -l)
-  [[ ${left} == 0 ]] || wrong+=("run on $2 keeping $1, the script left ${left} of its own behind")
+  : >"${work}/seen"
+  said=$(KEEPS=$1 SEEN=${work}/seen TMPDIR=${work}/given \
+    "${BASH}" "${script}" "${work}/mycelium" "${work}/$2" 2>&1) || ended=$?
+  while read -r went; do
+    [[ ${went} == "${work}/given/"* ]] ||
+      wrong+=("run on $2 keeping $1, a saying's folder was ${went}, outside what was given")
+  done <"${work}/seen"
+  left=$(find "${work}/given" -mindepth 1 -maxdepth 1)
+  [[ -z ${left} ]] || wrong+=("run on $2 keeping $1, the script left its own behind: ${left}")
   rm -rf "${work}/given"
   mkdir "${work}/given"
 }
@@ -128,6 +178,10 @@ mkdir "${work}/given"
 
 runs whole both
 [[ ${ended} == 0 ]] || wrong+=("a mycelium that keeps each author whole failed: ${said}")
+folders=$(wc -l <"${work}/seen")
+were=$(cat "${work}/seen")
+[[ ${folders} -eq 6 ]] ||
+  wrong+=("of two sayings, the stand-in wasn't run twice, with three folders each: ${were}")
 
 for keeps in none host name longer later dotless; do
   runs "${keeps}" both
@@ -185,12 +239,14 @@ runs restates logins
 [[ ${said} == *'"state":"quiet"'* ]] ||
   wrong+=("what was kept in place of the state said isn't shown: ${said}")
 
-runs recounts logins
-[[ ${ended} != 0 ]] || wrong+=("a mycelium that keeps other counts than the table's passed")
-[[ ${said} == *"took a receptor's saying and kept another:"*"--item ${login}"* ]] ||
-  wrong+=("a saying kept under other counts isn't named: ${said}")
-[[ ${said} == *'"state":"reading","counts":{"hour":3,'* ]] ||
-  wrong+=("what was kept in place of the counts isn't shown: ${said}")
+for count in hour today addressed; do
+  runs "recounts-${count}" logins
+  [[ ${ended} != 0 ]] || wrong+=("a mycelium that keeps another ${count} than the table's passed")
+  [[ ${said} == *"took a receptor's saying and kept another:"*"--item ${login}"* ]] ||
+    wrong+=("a saying kept under another ${count} isn't named: ${said}")
+  [[ ${said} == *'"state":"reading","counts":{'*"\"${count}\":3"* ]] ||
+    wrong+=("what was kept in place of the ${count} isn't shown: ${said}")
+done
 
 runs forgets logins
 [[ ${ended} != 0 ]] || wrong+=("a mycelium that keeps no file of the state said passed")
@@ -199,11 +255,31 @@ runs forgets logins
 [[ ${said} == *"it kept no "*"/state/mycelium/receptors/github.json"* ]] ||
   wrong+=("that no file was kept isn't said: ${said}")
 
+# The first saying's files would stand in for the second's, of the
+# same source, state and login, were they still there.
+runs forgets-later twice
+[[ ${ended} != 0 ]] || wrong+=("a second saying of a source, kept in no file, passed")
+[[ ${said} == *"took a receptor's saying and kept another:"*"--item ${second}"* ]] ||
+  wrong+=("a second saying of a source, kept in no file, isn't named: ${said}")
+[[ ${said} == *"it kept no "*"/state/mycelium/receptors/github.json"* ]] ||
+  wrong+=("that no file was kept of a source's second saying isn't said: ${said}")
+[[ ${said} != *"--item ${login}"* ]] ||
+  wrong+=("a source's first saying, kept whole, was told as failed: ${said}")
+
+runs whole twice
+[[ ${ended} == 0 ]] || wrong+=("a mycelium that keeps a source's two sayings whole failed: ${said}")
+
 : >"${work}/empty"
 runs whole empty
 [[ ${ended} != 0 ]] || wrong+=("a table that asks nothing passed")
 [[ ${said} == *"no receptor's saying was given"* ]] ||
   wrong+=("a table that asks nothing failed for another reason: ${said}")
+
+# No exit of the script's own names this end: the shell ends it.
+runs whole missing
+[[ ${ended} != 0 ]] || wrong+=("a table that isn't there passed")
+[[ ${said} != *"no receptor's saying was given"* && ${said} != *"Move core's mycelium lock"* ]] ||
+  wrong+=("a table that isn't there ended by an exit the script names: ${said}")
 
 if [[ ${#wrong[@]} -gt 0 ]]; then
   printf 'FAIL: %s\n' "${wrong[@]}" >&2
