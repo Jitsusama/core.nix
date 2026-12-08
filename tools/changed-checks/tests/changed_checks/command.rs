@@ -310,6 +310,79 @@ fn only_a_base_kept_ahead_asks_to_wait_for_its_turn_where_it_runs() {
 }
 
 #[test]
+fn a_run_that_builds_where_the_machine_builds_for_itself_waits_behind_the_kept() {
+    // 8 December: a gate that met four held turns on a machine that
+    // builds for itself ended 75, and the script that asked for it read
+    // no words, so each was asked again by hand. A run that builds asks
+    // to wait behind the kept; one that only names what it would build
+    // doesn't, since needs and the net's comparison read it in a minute.
+    let stand_in = StandIn::elsewhere("gate-waits");
+    stand_in.checks("base", BASE);
+    fs::create_dir_all(stand_in.path("repo")).expect("the repository");
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
+    let waits = || fs::read_to_string(stand_in.path("changed-waits")).expect("it was sent");
+    // Council 000046, F5: an older nix-offload reads the value as not
+    // waiting, so beside one the run was told it waits and was turned
+    // away. It is asked only of one that says it takes it.
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert_eq!(
+        waits(),
+        "\n",
+        "a run asked to wait behind of a nix-offload that doesn't say it takes that"
+    );
+    assert!(
+        !said.contains("which it waits for"),
+        "a run an older nix-offload turns away was told it waits: {said}"
+    );
+    fs::write(stand_in.path("takes-waits-behind"), "").expect("written");
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert_eq!(waits(), "after\n", "a run that builds didn't ask to wait");
+    assert!(
+        said.contains("which it waits for where every turn is held")
+            && said.contains("NIX_OFFLOAD_WAITS_HERE=0 has it turned away"),
+        "a run that waits wasn't told so, or how to decline: {said}"
+    );
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--name-only"]);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert_eq!(waits(), "\n", "a run that builds nothing asked to wait");
+    assert!(
+        !said.contains("which it waits for"),
+        "a run that builds nothing was told it waits: {said}"
+    );
+    // F20: a gate's own value reaches what the gate starts; a run among
+    // those that builds nothing doesn't wait an hour behind for it.
+    let inherited = [("NIX_OFFLOAD_WAITS_HERE", "after")];
+    let ran = stand_in.run_told(&["--system", "x86_64-linux", "--name-only"], &inherited);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        waits(),
+        "\n",
+        "a run that builds nothing kept the wait behind of the gate that started it"
+    );
+    let ran = stand_in.run_told(&["--system", "x86_64-linux"], &inherited);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        waits(),
+        "after\n",
+        "a run that builds lost the wait it was given"
+    );
+    let declined = [("NIX_OFFLOAD_WAITS_HERE", "0")];
+    let ran = stand_in.run_told(&["--system", "x86_64-linux"], &declined);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(waits(), "0\n", "what its asker set wasn't left as set");
+    fs::remove_file(stand_in.path("takes-builds-itself")).expect("removed");
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(waits(), "\n", "a run sent to a lent builder asked to wait");
+}
+
+#[test]
 fn keeping_main_here_is_asked_for_in_its_help_and_ends_as_it_does_elsewhere() {
     // On 5 December a machine that builds for itself kept no head of main,
     // since keep-main kept only where runs are sent and it lends no builder.
