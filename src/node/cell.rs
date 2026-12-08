@@ -75,6 +75,21 @@ pub(super) fn records_of(made: &mut Made) -> BTreeMap<String, daemon::Record> {
     of_cells(std::mem::take(&mut made.mycelium.cells), &made.heard)
 }
 
+/// Says each of the cells' records `cells` heard when `heard` says
+/// its cell was, as a making of the same would ([`of_cells`]): one
+/// heard then already is left the very record it was.
+pub(super) fn heard_again(
+    cells: &mut BTreeMap<String, daemon::Record>,
+    heard: &HashMap<String, i64>,
+) {
+    let kind = daemon::key(KIND, "");
+    for (key, record) in cells {
+        let name = key.strip_prefix(&kind).unwrap_or(key);
+        let latest = heard.get(name).copied().unwrap_or_default();
+        network::heard_at(record, latest);
+    }
+}
+
 /// Each of `cells` but a builder's as its record, by key, heard when
 /// `heard` says its own record was.
 fn of_cells(

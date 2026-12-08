@@ -231,7 +231,10 @@ areas sharing one would hide one from a reader:
   none of it. What is shared stands through a message kept or a
   weaving moved, and ends at a session's word, a quest's, a carry
   noted, a cell arrived or a park marker laid or lifted; one that
-  read a time that can't be read ends at any word.
+  read a time that can't be read ends at any word. A presence
+  written again that says the same to the networks makes no other
+  model: its records are said heard again, as a making would say
+  them.
 - `unnamed.rs`: a machine no way in names any more. One a way once
   named, that no way the node keeps names, no link reached this run,
   the book holds no make of and names no room, and no session is kept
