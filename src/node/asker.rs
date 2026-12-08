@@ -718,6 +718,8 @@ pub fn above_held(
     };
     let held = holds.as_ref().map(|holds| held_on_line(root, pid, holds));
     if said.is_empty() {
+        let fenced = held.ok().and_then(Result::ok).flatten();
+        said.extend(fenced.filter(|kind| *kind > Kind::None).map(Some));
         return said;
     }
     match held {
@@ -736,7 +738,7 @@ pub fn started_now(processes: &Processes) -> Option<HashMap<i32, String>> {
     let Processes::Listed(root) = processes.kernel() else {
         return None;
     };
-    starts_listed(root).filter(|_| false)
+    starts_listed(root)
 }
 
 /// When process `pid` started, as [`started_now`] tells it of each:
@@ -757,6 +759,9 @@ pub fn started_as(processes: &Processes, pid: i32) -> Option<String> {
 ///
 /// Where the line leaves a doubt, as [`held_fence`] says of each.
 fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<Kind>, String> {
+    if holds.is_empty() {
+        return Ok(None);
+    }
     let unlisted = || "this machine's processes can't be listed by number".to_owned();
     let first = parents_listed(root).ok_or_else(unlisted)?;
     let line = line_listed(&first, pid)?;
@@ -771,7 +776,21 @@ fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<K
     if on_line.peek().is_none() {
         return Ok(None);
     }
-    Ok(on_line.map(|hold| hold.fence).max())
+    let starts = starts_listed(root)
+        .ok_or_else(|| "this machine's processes can't be listed with their starts".to_owned())?;
+    let mut strictest = None;
+    for hold in on_line {
+        let Some(started) = starts.get(&hold.holder) else {
+            return Err(format!(
+                "process {} isn't in the listing of starts",
+                hold.holder
+            ));
+        };
+        if *started == hold.started {
+            strictest = strictest.max(Some(hold.fence));
+        }
+    }
+    Ok(strictest)
 }
 
 /// When each process started, by its id, as `ps -axo pid=,lstart=`

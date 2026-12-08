@@ -7015,8 +7015,11 @@ fn kept_fence(
     declared: Option<DeclaredFence>,
     command: &[String],
 ) -> crate::declared::Kind {
-    let _ = (declared, sets_itself(command));
-    judged.unwrap_or(crate::declared::Kind::None)
+    let declared = declared.map(|declared| declared.kind.into());
+    judged
+        .max(declared)
+        .max(Some(sets_itself(command)))
+        .unwrap_or(crate::declared::Kind::None)
 }
 
 /// The strictest fence `command` names in `PI_SANDBOX` among the

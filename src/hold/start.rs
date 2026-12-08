@@ -412,8 +412,7 @@ impl Starter {
         // Read before the wait below is started, so the id is still
         // this holder's own.
         let holds = said.as_deref().map(str::trim) == Ok("held");
-        let own = None.filter(|_: &Read| holds && matches!(self.scope, Scope::None));
-        let _ = reads;
+        let own = (holds && matches!(self.scope, Scope::None)).then(|| reads(holder.id()));
         // One a node holds is watched for an end as it starts, off the
         // answer's path.
         let watched = (login && said.as_deref().map(str::trim) == Ok("held"))
