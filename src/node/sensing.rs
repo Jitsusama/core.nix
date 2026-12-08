@@ -4081,9 +4081,15 @@ mod tests {
             panic!("the cell reads its senses: {read:?}");
         };
         let after = records[0]["seq"].as_u64().expect("a count");
-        shared.sensing.tray.rest().expect("it rests");
-        assert!(
-            !shared.sensing.tray.unrested(),
+        let rests_read = || {
+            shared.sensing.tray.rest().expect("it rests");
+            let rested = fs::read(dir.path().join("receptors/sensed.json")).expect("read");
+            let rested: Value = serde_json::from_slice(&rested).expect("an object");
+            rested["records"][0]["read"].clone()
+        };
+        assert_eq!(
+            rests_read(),
+            json!(false),
             "what rests holds the record as one shown and not yet read"
         );
         let waiting = {
@@ -4092,9 +4098,10 @@ mod tests {
         };
         settled().await;
         assert!(!waiting.is_finished(), "nothing moved past its count");
-        assert!(
-            shared.sensing.tray.unrested(),
-            "the wait's look as it came marked the record read, which is yet to rest"
+        assert_eq!(
+            rests_read(),
+            json!(true),
+            "the wait's look as it came marked the record read, which then rests so"
         );
         waiting.abort();
     }
