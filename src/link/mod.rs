@@ -56346,6 +56346,94 @@ mod tests {
         );
     }
 
+    // Council 000130 (F1, F9, F17, F23), 8 December 2026: a filed
+    // line was told by no watch, yet it lay in its day's folder as
+    // any message does, so each other link of this end whose reach
+    // was before its stamp listed it at its next catch-up and sent
+    // it on as new. A line this end filed says so as it is kept,
+    // and no link sends one that does.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_filed_here_is_sent_on_by_no_links_catch_up() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        // This link reaches two hours back, past each line's stamp.
+        let marked = jiff::Timestamp::now().as_millisecond() - 2 * 60 * 60_000;
+        skiff.mark_linked("gull", marked).expect("a link marked");
+        let to_gull =
+            |id: &str| json!({"id": id, "from": "HERN01", "to": ["@GULL02"], "text": "a line"});
+        let filed = recent(75 * 60_000, "HERN01", 0);
+        let mut body = to_gull(&filed);
+        body["filed"] = json!(true);
+        assert!(
+            matches!(skiff.file_message(&filed, &body), Ok(true)),
+            "it is filed"
+        );
+        let put = recent(74 * 60_000, "HERN01", 1);
+        skiff.send_here(&put, to_gull(&put));
+        let (_end, mut lines, _writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let mut heard = heard_until(&mut lines, |frame| message_of(frame, &put)).await;
+        // A keep on, each line since this link's reach is listed again.
+        tokio::time::advance(KEEP_EVERY).await;
+        let last = recent(0, "HERN01", 2);
+        skiff.send_here(&last, to_gull(&last));
+        heard.extend(heard_until(&mut lines, |frame| message_of(frame, &last)).await);
+        assert!(
+            !heard.iter().any(|frame| message_of(frame, &filed)),
+            "a line filed here was sent on: {heard:?}"
+        );
+    }
+
+    // The same round: what says a line was filed is this end's own
+    // word, written as it files one, so a worker that says it of a
+    // line of its own has it struck as the line is kept, and that
+    // line goes on as any other.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_this_end_files_says_so_and_no_far_end_says_it_of_its_own() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let said =
+            |id: &str| json!({"id": id, "from": "GULL02", "to": ["@HERN01"], "text": "a line"});
+        let older = recent(75 * 60_000, "GULL02", 0);
+        let fresh = recent(0, "GULL02", 1);
+        let mut forged = said(&fresh);
+        forged["filed"] = json!(true);
+        says_pathed(&mut writing, &older, json!({"body": said(&older)})).await;
+        says_pathed(&mut writing, &fresh, json!({"body": forged})).await;
+        until(&skiff, |store| store.message(&fresh).is_some()).await;
+        let kept = |id: &str| skiff.message(id).expect("it is kept")["filed"].clone();
+        assert_eq!(
+            (kept(&older), kept(&fresh)),
+            (json!(true), Value::Null),
+            "the one filed says so, and the worker's own word of it is struck"
+        );
+    }
+
+    // Council 000130 (F19): a line's age was read off whatever number
+    // its id opened with, so an id stamped in seconds, or one that
+    // merely opens with a count, was filed under January 1970, where
+    // no tidy reads a name it lets go by. Only an id of the mesh's
+    // whole shape, stamped in milliseconds, says when it was sent.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_whose_id_is_stamped_in_no_milliseconds_is_put_as_any_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let seconds = jiff::Timestamp::now().as_second();
+        let odd = [format!("{seconds}-GULL02-12-ab"), "7-GULL02".to_owned()];
+        let fresh = recent(0, "GULL02", 1);
+        for id in odd.iter().chain([&fresh]) {
+            let body = json!({"id": id, "from": "GULL02", "to": ["@HERN01"], "text": "a line"});
+            says_pathed(&mut writing, id, json!({"body": body})).await;
+        }
+        until(&skiff, |store| store.message(&fresh).is_some()).await;
+        assert_eq!(
+            (skiff.filed(), odd.map(|id| skiff.message(&id).is_some())),
+            (vec![], [true, true]),
+            "each is put, and none is filed by a number that is no time"
+        );
+    }
+
     // Our round on this change (council 000043): what was taken on a
     // worker's word was said only at a keep, so a link that ended
     // within its minute, as one that flaps does, took the word and
