@@ -228,9 +228,11 @@ source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
 rules main has left. An older merge-net builds main's with nix itself,
 asks it `needs` where the commit asked of is the one checked out, and
-hands it the ask, ending on its yes or no; where nix can't build it, or the
-merge-net handed the ask is older too, it refuses and gives the `nix
-build` that builds main's, and the one handed the ask says last to ask again.
+hands it the ask, ending on its yes or no; where nix can't build it, it
+refuses and gives the `nix build` that builds main's. A merge-net handed
+the ask that is older too, as where main moved merge-net while the head
+was weighed, hands it on the same way, four times in one ask at the most,
+and the last one handed it refuses and says last to ask again.
 
 ## The Checks That Judge the Whole Tree
 

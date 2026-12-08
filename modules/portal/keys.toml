@@ -288,7 +288,10 @@ group = "scrolling/placing"
 
 # The boxes a session draws what it was told and what its tools did in
 # are the folds of its screen, each run of them one, as the outline
-# lists them. Closed, a fold is the one row his editor shows a closed
+# lists them, and each box of a run of more than one a fold within
+# it, as his editor nests folds: closing closes the box the cursor is
+# in and, from that box's closed row, its run, and opening opens the
+# run onto its boxes as they were. Closed, a fold is the one row his editor shows a closed
 # fold as and the rows under it come up to it, so what the session
 # answered is read without what it ran between. Every fold closed or
 # opened holds for the boxes yet to be drawn, as his editor's fold

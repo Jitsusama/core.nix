@@ -58,8 +58,8 @@ const GRACE: Duration = Duration::from_secs(5);
 pub const UNSURE: usize = 3;
 
 /// The file in Joel's runtime folder that names this run's process while
-/// its media flows, so jobs-sorter brakes builds and jobs for it as for a
-/// call of his, though its door holds and paces nothing for it
+/// its media flows, so jobs-sorter brakes builds, jobs and agents for it
+/// as for a call of his, though its door holds and paces nothing for it
 /// (modules/slices/jobs-sorter's src/calls.rs, `--test-call`).
 /// The figures are then what his calls see of the machine: PipeWire hears
 /// no microphone in this call, since both Chromiums use their own fakes.
@@ -83,8 +83,8 @@ impl Held {
             .and_then(|()| fs::rename(&new, &file));
         if let Err(error) = written {
             eprintln!(
-                "call-under-load: couldn't write {}, so builds and jobs aren't braked for this \
-                 call: {error}",
+                "call-under-load: couldn't write {}, so builds, jobs and agents aren't braked \
+                 for this call: {error}",
                 file.display()
             );
         }
