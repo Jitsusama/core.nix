@@ -39140,4 +39140,110 @@ mod tests {
              back, so its carry's wait for that ends too"
         );
     }
+
+    /// Gives `worker` [`QUEST`] to write for a carry out of `places`
+    /// ([`Places::give_to_write_for_a_carry`]), answering whether the
+    /// gift is the carry's own.
+    fn carry_gives(places: &Places, worker: &str) -> bool {
+        // Main marks no gift as a carry's own: this tells nothing yet.
+        let _ = (places, worker);
+        false
+    }
+
+    /// Whether a carry out of `places` took back the gift it made
+    /// `worker` ([`Places::take_back_a_carrys_gift`]).
+    fn carry_takes_back(places: &Places, worker: &str) -> bool {
+        // Main takes no gift back: this tells nothing yet.
+        let _ = (places, worker);
+        false
+    }
+
+    /// Says the gift a carry out of `places` made wren stands
+    /// ([`Places::carrys_gift_stands`]).
+    fn carry_shared(places: &Places) {
+        // Main says no gift stands: this tells nothing yet.
+        let _ = places;
+    }
+
+    // KP0L6A's abb0a17b (8 December 2026): a carry whose share failed
+    // left the worker it went to given the quest to write until a
+    // person took it back by hand; the mark it wrote was a person's
+    // own, so nothing could tell it was the carry's to take back.
+    #[test]
+    fn a_carrys_own_gift_to_write_is_its_own_to_take_back() {
+        let (skiff, _tern) = given_to_tern();
+        let places = &skiff.places;
+        assert!(
+            carry_gives(places, "wren"),
+            "given nothing of it before, the gift is the carry's own"
+        );
+        assert!(
+            places.given_to_write("wren", QUEST) && places.given_by_a_person("wren", QUEST),
+            "and is served as any gift to write is"
+        );
+        assert!(
+            carry_gives(places, "wren"),
+            "a carry made again takes it up as its own"
+        );
+        assert!(
+            carry_takes_back(places, "wren"),
+            "its share failing, the carry takes it back"
+        );
+        assert!(!places.given("wren", QUEST), "so wren is given nothing");
+        assert_eq!(
+            places.taken_back("wren", QUEST).expect("it reads"),
+            None,
+            "by no person's word that the quest was taken back"
+        );
+        assert!(
+            !carry_takes_back(places, "wren"),
+            "and there is none to take back twice"
+        );
+
+        assert!(
+            !carry_gives(places, "tern"),
+            "a gift that stood before a carry is none of its own"
+        );
+        assert!(
+            places.given_to_write("tern", QUEST),
+            "though it is given to write, as a carry gives it"
+        );
+        assert!(
+            !carry_takes_back(places, "tern") && places.given("tern", QUEST),
+            "and it stays as the carry's share fails"
+        );
+    }
+
+    /// What says, of `places`, that a carry's gift to wren stands.
+    type Stands = fn(&Places);
+
+    #[test]
+    fn a_carrys_gift_said_to_stand_or_given_by_hand_is_taken_back_no_more() {
+        let stands: [(&str, Stands); 4] = [
+            ("the carry shared the quest", carry_shared),
+            ("a person gave it to write", |places| {
+                places.give_to_write("wren", QUEST).expect("given to write");
+            }),
+            ("a person gave it a seat", |places| {
+                places.give_a_seat("wren", QUEST).expect("given a seat");
+            }),
+            ("a person shared the quest with it again", |places| {
+                places.offer_to("wren", QUEST, &[]).expect("shared again");
+            }),
+        ];
+        for (how, said) in stands {
+            let (skiff, _tern) = given_to_tern();
+            let places = &skiff.places;
+            assert!(carry_gives(places, "wren"), "the carry's own, before {how}");
+            said(places);
+            assert!(
+                !carry_takes_back(places, "wren"),
+                "once {how}, it is no carry's to take back"
+            );
+            assert!(
+                places.given_to_write("wren", QUEST),
+                "and stands, given to write, once {how}"
+            );
+        }
+    }
 }

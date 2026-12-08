@@ -2595,6 +2595,19 @@ mod tests {
         StartedFirst,
     }
 
+    /// Whose the gift a carry's share makes a worker is, as the
+    /// carry finds it should the share fail.
+    #[derive(Default)]
+    enum Gift {
+        /// The carry's own: the worker was given nothing before.
+        #[default]
+        Own,
+        /// One that stood before the carry, so none of its own.
+        StoodBefore,
+        /// The carry's own, which can't be taken back, with why.
+        Kept(String),
+    }
+
     /// What this machine's node does once the starts there are waited for.
     #[derive(Clone, Copy, Default, PartialEq, Eq)]
     enum Node {
@@ -2759,6 +2772,14 @@ mod tests {
         lent: BTreeMap<String, Lent>,
         /// The workers each share was given to, as it was.
         given: Vec<String>,
+        /// The machine each carry said its gift stands for, with how
+        /// many starts had been asked by then.
+        stood: Vec<(String, usize)>,
+        /// The workers a failed share took the carry's own gift back
+        /// from.
+        taken_back: Vec<String>,
+        /// Whose the gift a share makes the machine it goes to is.
+        gift: Gift,
         started: Vec<Start>,
         /// Every tie the node holds.
         ties: Vec<Value>,
@@ -6792,5 +6813,92 @@ mod tests {
         let said = last_said(&lines);
         assert!(said.contains(&unheld), "it says it couldn't tell: {said}");
         assert_eq!(untold.noted, [unheld], "and so does the log");
+    }
+
+    /// A realm whose carry to tern, a worker lent for carries, finds
+    /// one done file never held.
+    fn realm_owing_a_worker() -> Realm {
+        let mut realm = realm_owing_one();
+        realm.lent = [("tern".to_owned(), Lent::TakesCarries)].into();
+        realm
+    }
+
+    // KP0L6A's abb0a17b (8 December 2026): a carry whose share failed
+    // left the machine it went to given the quest to write until a
+    // person took it back by hand, and a carry made by software has
+    // nobody to.
+    #[test]
+    fn a_carry_whose_share_fails_takes_back_the_gift_it_made() {
+        let mut realm = realm_owing_a_worker();
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        assert_eq!(realm.taken_back, ["tern"], "its own gift is taken back");
+        assert!(realm.stood.is_empty(), "and never said to stand");
+        let said = last_said(&lines);
+        assert!(
+            said.contains(&format!(
+                "each waits in the handover here, and {QUEST} is taken back from tern, \
+                 which this carry gave it to write. Carry again, which goes on from what \
+                 tern holds by then"
+            )),
+            "the failure says so, and that a carry made again goes on: {said}"
+        );
+    }
+
+    #[test]
+    fn a_gift_a_failed_share_cant_take_back_is_said_with_how_a_person_does() {
+        let mut realm = realm_owing_a_worker();
+        realm.gift = Gift::Kept("its gifts are held by another".to_owned());
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        let said = last_said(&lines);
+        assert!(
+            said.contains(&format!(
+                "each waits in the handover here, and {QUEST} stays given to tern to \
+                 write, as this carry gave it, since it couldn't be taken back (its gifts \
+                 are held by another); `mycelium unshare {QUEST} --from tern` takes it \
+                 back. Carry again"
+            )),
+            "what stands is said, with why and how it is taken back: {said}"
+        );
+    }
+
+    // A session started there writes the quest, so the gift stands
+    // from before the first start: a carry that failed later, or one
+    // made again that failed, would else take it from under it.
+    #[test]
+    fn a_carry_that_shares_says_its_gift_stands_before_any_start_is_asked() {
+        let mut realm = realm();
+        realm.lent = [("tern".to_owned(), Lent::TakesCarries)].into();
+        let (done, lines) = carried(&mut realm, "tern");
+        assert!(done.is_ok(), "{lines:?}");
+        assert_eq!(
+            realm.stood,
+            [("tern".to_owned(), 0)],
+            "said once, with no start asked yet"
+        );
+        assert!(!realm.started.is_empty(), "and then its sessions start");
+        assert!(realm.taken_back.is_empty(), "nothing is taken back");
+    }
+
+    // The same word of KP0L6A's: the wait may last half an hour, and
+    // one line followed by nothing reads as a carry that hung.
+    #[test]
+    fn a_carry_waiting_for_done_files_says_so_again_each_minute() {
+        let mut realm = realm_owing_one();
+        // Forty looks, two seconds apart.
+        realm.afresh = 40;
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        let still: Vec<&str> = lines
+            .iter()
+            .filter_map(|line| line["said"].as_str())
+            .filter(|said| said.starts_with("still waiting"))
+            .collect();
+        assert_eq!(
+            still,
+            ["still waiting for tern to say it holds the done file of NAPS02, 60 s"],
+            "once in its eighty seconds, with how long it has waited: {lines:?}"
+        );
     }
 }

@@ -7480,4 +7480,98 @@ mod tests {
             "and none, slept for no look, once whoever carries has stopped"
         );
     }
+
+    /// What `hands` took back of the gift its share made `to`
+    /// ([`super::Hands::gift_back`]).
+    fn gift_back(hands: &mut super::Through, quest: &str, to: &str) -> Result<bool, String> {
+        // Main takes no gift back: this tells nothing yet.
+        let _ = (hands, quest, to);
+        Ok(false)
+    }
+
+    /// Has `hands` say the gift its share made `to` stands
+    /// ([`super::Hands::gift_stands`]).
+    fn gift_stands(hands: &mut super::Through, quest: &str, to: &str) {
+        // Main says no gift stands: this tells nothing yet.
+        let _ = (hands, quest, to);
+    }
+
+    // KP0L6A's abb0a17b (8 December 2026): a carry whose share failed
+    // left the worker it went to given the quest to write until a
+    // person took it back by hand.
+    #[test]
+    fn a_carry_takes_back_the_gift_it_made_and_no_other() {
+        use super::{Hands, Places, Through};
+        use crate::declared::Declared;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261115-HARBOR";
+        fs::create_dir_all(places.record(quest)).expect("a record");
+        fs::write(places.record(quest).join("README.md"), "# Harbor\n").expect("a README");
+        fs::create_dir_all(places.scratch.join(quest).join("handover")).expect("a handover");
+        let tern = facts::Machine {
+            worker: true,
+            declared: Some(Declared {
+                takes_carries: true,
+                ..Declared::default()
+            }),
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+        let machines = vec![facts::measure("skiff", &facts::Sources::nowhere()), tern];
+        let mut hands = Through::new(
+            dir.path().join("work.sock"),
+            places.clone(),
+            quest,
+            Duration::from_secs(1),
+        )
+        .asking(Box::new(move |request| match request {
+            Request::Machines => Ok(Response::Machines(machines.clone())),
+            other => Err(format!("asked {other:?}")),
+        }));
+
+        hands.share(quest, "tern").expect("given");
+        assert!(places.given_to_write("tern", quest), "given for the carry");
+        assert_eq!(
+            gift_back(&mut hands, quest, "tern"),
+            Ok(true),
+            "its share failing, the carry takes back what it gave"
+        );
+        assert!(
+            !places.given("tern", quest),
+            "so tern is given nothing of it"
+        );
+        assert_eq!(
+            places.taken_back("tern", quest).expect("it reads"),
+            None,
+            "by no person's word that it was taken back"
+        );
+
+        hands.share(quest, "tern").expect("given again");
+        gift_stands(&mut hands, quest, "tern");
+        assert_eq!(
+            gift_back(&mut hands, quest, "tern"),
+            Ok(false),
+            "one said to stand, as a session may run there, is taken back no more"
+        );
+        assert!(places.given_to_write("tern", quest), "and stands");
+
+        places.take_back("tern", quest).expect("taken back by hand");
+        places.give("tern", quest).expect("given to read by hand");
+        hands.share(quest, "tern").expect("shared");
+        assert_eq!(
+            gift_back(&mut hands, quest, "tern"),
+            Ok(false),
+            "a gift that stood before the carry is none of its own"
+        );
+        assert!(
+            places.given_to_write("tern", quest),
+            "and stays, given to write as a carry gives it"
+        );
+    }
 }
