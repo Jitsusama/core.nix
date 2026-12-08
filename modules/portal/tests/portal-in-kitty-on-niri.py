@@ -185,6 +185,10 @@ ENDING = ("sh", "-c", '"$@"; echo "$?" > "$0"')
 SHIFT_ESCAPE = ("-M", "shift", "-k", "Escape", "-m", "shift")
 # Ctrl held around f, the key his editor turns a page on by.
 CTRL_F = ("-M", "ctrl", "f", "-m", "ctrl")
+# Ctrl held around e, the key his editor moves its window a line on by.
+CTRL_E = ("-M", "ctrl", "e", "-m", "ctrl")
+# The cell's last line, as the window shows it.
+NEWEST = "~/src/core.nix  opus  41%  38 cents"
 # The lines his editor keeps over and under its cursor, as the view does.
 MARGIN = 4
 
@@ -337,6 +341,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     through_the_outline(desk, pictures)
     from_part_to_part(desk, pictures)
     to_rows_of_the_view(desk, pictures)
+    past_the_end(desk, pictures)
     through_folds(desk, pictures)
     press(" ")
     press("f")
@@ -428,6 +433,32 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
     )
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
     shot(pictures, "25-ctrl-f-capital-v-y")
+
+
+def past_the_end(desk: Desk, pictures: Path) -> None:
+    """Put the cell's last line first, go a line on past it, and fill the window again."""
+    held = desk.held
+
+    def rows() -> list[str]:
+        return [row.strip() for row in screen(desk.listening).splitlines()[:-1]]
+
+    def last_at(row: int) -> bool:
+        """Say whether the cell's last line is on that row, with nothing under it."""
+        shown = rows()
+        return shown[row:] == [NEWEST] + [""] * (len(shown) - row - 1)
+
+    press("G")
+    held(lambda: last_at(len(rows()) - 1), "G hadn't filled the window to the cell's last line")
+    press("zt")
+    held(
+        lambda: last_at(MARGIN),
+        "z and t on the last line hadn't put it first but for his margin, over rows of nothing",
+    )
+    shot(pictures, "25a-capital-g-z-t")
+    press(*CTRL_E)
+    held(lambda: last_at(MARGIN - 1), "Ctrl+E hadn't taken the view a line on past the end")
+    press("zb")
+    held(lambda: last_at(len(rows()) - 1), "z and b hadn't filled the window again")
 
 
 def through_folds(desk: Desk, pictures: Path) -> None:
