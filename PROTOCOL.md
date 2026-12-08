@@ -10157,8 +10157,11 @@ record says it left the realm, which no feed reaches, and the
 refusal says that alone: `osprey was started again, but was stopped
 as its room waited to be handed what it lacks, and is kept as it
 stands`, or that it `left the realm as its room waited to be handed
-what it lacks`. A leaving that came due since the wait last woke is
-seen as its time runs out, and said so too. One stopped so, or at
+what it lacks`. The wait wakes for a leaving as the time the
+machine's record names comes due, and looks once more as its own
+time runs out: a stop, a leaving or a feeding the node was told
+nothing of since the wait last woke ends it as any does, and is said
+so too. One stopped so, or at
 any time after a start that waited on it saw it link, is started
 again for the next start it would take, however lately its provider
 was asked. The node's
@@ -10211,11 +10214,13 @@ and then for the link, and none has it asked again until a start
 that waited on it has seen the machine link, after which one stopped
 is asked for anew; or, where every asker gave up before the link,
 until the time a link is waited for has passed since it ended well.
-A start rides an asking that stands whatever the machine reads as
-by then, and so lets go of it at the link. Where none stands, a
-machine that reads up by the time a start would ask, started for
-another since that start was judged, is asked for by none, and the
-log is told so. The read and the beginning of an asking are two
+A machine that reads up by the time a start would ask, started for
+another since that start was judged, is asked for by none: its
+start rides the asking that ended well, where one stands, and so
+lets go of it at the link; where none does, or one stands not yet
+answered, it is answered for at once and goes on to its link. The
+log is told which, and told of a stopped machine's start that rides
+an asking ended already. The read and the beginning of an asking are two
 steps: a machine that comes up between them is asked for once more,
 its provider refuses, and that start goes on to a make. A machine started
 so that a start then doesn't begin on is not let go for want of that
