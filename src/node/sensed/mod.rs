@@ -563,13 +563,13 @@ impl Tray {
         let read = records
             .range_mut(first..)
             .take_while(|((kept_by, _), _)| kept_by == session)
-            .filter(|(_, record)| record.cell == cell && may(record));
+            .filter(|(_, record)| record.cell == cell);
         // What it is shown is marked so, and is read once it asks on
         // past it, which rests with it: one read stands again at its
         // count, and one unread at the next.
         let shown = read.filter_map(|((_, want), record)| {
-            let shows = record.seq > after;
-            *unrested |= record.asked(after, shows);
+            let (shows, moved) = record.asked_by(after, may(record));
+            *unrested |= moved;
             shows.then(|| record.shown(want, proof))
         });
         shown.collect()

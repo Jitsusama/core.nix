@@ -196,7 +196,7 @@ fn a_refusal_that_rested_unread_is_told_at_the_nodes_next_count() {
 
 /// What AAAAAA's records say after the count `after`, in an answer
 /// its reader may never get: nothing asks on past it.
-fn shown(tray: &Tray, after: u64) -> Vec<Value> {
+pub(super) fn shown(tray: &Tray, after: u64) -> Vec<Value> {
     tray.of("aaaaaa", "AAAAAA", after, Proof::Alone)
 }
 
@@ -399,7 +399,7 @@ fn an_ask_that_may_be_shown_nothing_of_a_record_leaves_it_unread() {
 /// shown of AAAAAA's records after the count `after`: none of a
 /// sense taken of a unit its node's table opens to no cell but
 /// some, and none taken at all where the node has read no table.
-fn asked_by_name(tray: &Tray, after: u64) -> Vec<Value> {
+pub(super) fn asked_by_name(tray: &Tray, after: u64) -> Vec<Value> {
     tray.of("aaaaaa", "AAAAAA", after, Proof::Named)
 }
 
@@ -432,6 +432,20 @@ fn told_of_tern_and_osprey() -> (
     Tray,
     BTreeMap<String, Cell>,
 ) {
+    told_under_a_table(true)
+}
+
+/// Such a tray, whose cell is told of tern's change before
+/// osprey's where `tern_first` and of osprey's at 3 and tern's at 4
+/// where not.
+pub(super) fn told_under_a_table(
+    tern_first: bool,
+) -> (
+    tempfile::TempDir,
+    tempfile::TempDir,
+    Tray,
+    BTreeMap<String, Cell>,
+) {
     let (dir, tray) = resting_tray();
     let (table, open) = tern_open_to_every_cell();
     tray.opened(&open);
@@ -439,9 +453,13 @@ fn told_of_tern_and_osprey() -> (
     let said = [format!("{TERN}/12 on=state"), format!("{osprey} on=state")];
     let sensing = cells(&[("aaaaaa", cell("AAAAAA", &[&said[0], &said[1]]))]);
     tray.stand(&sensing, 1_000);
-    found(&tray, &[line(12, json!({"state": "open"}))], 2);
-    let moved = json!({"unit": osprey, "fields": {"state": "open"}});
-    found(&tray, &[moved], 3);
+    let moves = [
+        line(12, json!({"state": "open"})),
+        json!({"unit": osprey, "fields": {"state": "open"}}),
+    ];
+    let [earlier, later] = if tern_first { [0, 1] } else { [1, 0] };
+    found(&tray, &moves[earlier..=earlier], 2);
+    found(&tray, &moves[later..=later], 3);
     assert_eq!(tray.seq(), 4, "two senses taken and two moves");
     (dir, table, tray, sensing)
 }
@@ -692,10 +710,11 @@ fn an_ask_only_named_on_past_what_stands_leaves_it_for_its_reader_to_have() {
     );
 }
 
-// Under a read table too, an ask only named does nothing to a
-// record set aside of a unit it may not be shown: it leaves it
-// neither read nor unread, so its cell's own reader, asking on
-// after it, has both.
+// Under a read table too, an ask only named on past a record set
+// aside of a unit it may not be shown does not leave it unread, so
+// its cell's own reader, asking on after it, has both. That such
+// an ask does not confirm it either is held by the pin of what it
+// speaks for, above.
 #[test]
 fn an_ask_only_named_on_past_what_is_set_aside_leaves_a_fenced_units_for_its_reader() {
     let (_dir, _table, tray, sensing) = told_of_tern_and_osprey();
@@ -709,6 +728,6 @@ fn an_ask_only_named_on_past_what_is_set_aside_leaves_a_fenced_units_for_its_rea
     assert_eq!(
         told,
         [json!(null); 0],
-        "the named ask left osprey's as it was shown, so its reader's ask on confirmed both"
+        "the named ask spoke for tern's and left osprey's as shown, which its reader's ask on confirmed"
     );
 }

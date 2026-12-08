@@ -143,6 +143,25 @@ impl Record {
         had
     }
 
+    /// Takes in an ask for what moved after the count `after` by
+    /// one that `may` be shown this record or may not: whether its
+    /// answer shows it, and whether what rests of it moved. An
+    /// answer passes over a record its asker may not be shown, and
+    /// the count that answer gives is then no word of it: where the
+    /// ask is from beneath it, one shown before is unread again, as
+    /// one set aside is ([`Self::asked_aside`]), and an ask by a
+    /// count at or past it says nothing of it.
+    pub(super) fn asked_by(&mut self, after: u64, may: bool) -> (bool, bool) {
+        let shows = may && self.seq > after;
+        if may {
+            return (shows, self.asked(after, shows));
+        }
+        if self.seq > after {
+            self.asked_aside(after);
+        }
+        (false, false)
+    }
+
     /// Takes in such an ask while this record is set aside, where no
     /// answer shows it: one shown before is read where the ask is by
     /// a count at or past its own, and unread where it is not, its
