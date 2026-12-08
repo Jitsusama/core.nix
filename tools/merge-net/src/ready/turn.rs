@@ -31,14 +31,17 @@
 //! tree is told by its folder's last name, as the run's unit is named,
 //! so a run from another tree of that name is waited for too, and the
 //! wait's lines name no tree: it is the run at the same head, and its
-//! log, kept by the commit, is the one read (000060, F32).
+//! log, kept by the commit, is the one read (000060, F32). That folder
+//! is named once, as the wait begins: named afresh at each look, a
+//! tree moved while an ask waited read as a run stopped (000063, F59).
 //!
 //! Only the run's log gaining its ending ends a wait as the run's
 //! end. A run that goes no more and whose log has none was stopped,
 //! by a hand or by its machine: the ask says so and ends with no yes,
 //! since weighing on would start that run again under whoever stopped
 //! it (000060, F42). A manager that gives no answer, or refuses one,
-//! says nothing of the run. As the ask begins it is asked [`FIRST`]
+//! says nothing of the run, and nor does a log that is there and
+//! can't be read (000063, F58). As the ask begins it is asked [`FIRST`]
 //! times, since it answers slowest while a run builds, and then the
 //! head is told as before; while the wait is under way it is asked
 //! again at the next look: read as the run's end, the ask would go on
@@ -105,7 +108,7 @@ pub fn wait(short: &str, turn: &Turn) -> Waited {
     (turn.tells)(&format!(
         "merge-net's own run of changed-checks at {short} goes: this ask waits for it to \
          end, {most} minutes at the longest, and answers then; stopping the ask stops no \
-         run, and an ask made from another tree isn't held"
+         run, and an ask made from a tree of another name isn't held"
     ));
     let mut said = Duration::ZERO;
     loop {
@@ -165,12 +168,17 @@ fn begins(turn: &Turn) -> bool {
 /// [`wait`], of the head at `commit`, in the tree asked from, on this
 /// machine, where `held` says whether origin's main holds that head.
 pub fn here(commit: &str, held: &dyn Fn() -> bool) -> Waited {
+    // A folder that can't be named is no tree a run is seen going in:
+    // its head is told as before.
+    let Ok(folder) = std::env::current_dir() else {
+        return Waited::Nothing;
+    };
     let began = Instant::now();
     wait(
         crate::state::short(commit),
         &Turn {
             held,
-            goes: &|| crate::rerun::goes(commit),
+            goes: &|| crate::rerun::goes(&folder, commit),
             rests: &|long| std::thread::sleep(long),
             since: &|| began.elapsed(),
             tells: &|said| eprintln!("merge-net: {said}"),
@@ -207,7 +215,12 @@ mod tests {
                     asks.set(asks.get() + 1);
                     seen(asks.get())
                 },
-                rests: &|_| rests.set(rests.get() + 1),
+                // Council 000063, F65: a wait that rested for no time,
+                // or the wrong one, was seen by no case.
+                rests: &|long| {
+                    assert_eq!(long, EACH, "a rest between two looks wasn't ten seconds");
+                    rests.set(rests.get() + 1);
+                },
                 since: &|| each * rests.get(),
                 tells: &|said| told.borrow_mut().push(said.to_owned()),
             },
@@ -262,6 +275,34 @@ mod tests {
         );
     }
 
+    // Council 000063, F64: with the two asks turned about, every ask
+    // of `ready` fetched main once more and no case failed.
+    #[test]
+    fn main_is_read_only_of_a_head_whose_run_is_seen_going() {
+        for (seen, reads) in [(Seen::Over, 0), (Seen::Gone, 0), (Seen::Going, 1)] {
+            let read = Cell::new(0);
+            let ended = wait(
+                "abc",
+                &Turn {
+                    held: &|| {
+                        read.set(read.get() + 1);
+                        true
+                    },
+                    goes: &|| seen,
+                    rests: &|_| {},
+                    since: &|| Duration::ZERO,
+                    tells: &|_| {},
+                },
+            );
+            assert_eq!(
+                (ended, read.get()),
+                (Waited::Nothing, reads),
+                "a head whose run is {seen:?} had main read for it other than once where \
+                 the run goes, or was made to wait though main holds it"
+            );
+        }
+    }
+
     #[test]
     fn a_run_that_goes_is_waited_for_until_it_ends_and_said_once() {
         let thrice = |ask| if ask <= 3 { Seen::Going } else { Seen::Over };
@@ -274,9 +315,9 @@ mod tests {
         assert!(
             matches!(told.as_slice(), [said] if said.contains("abc")
                 && said.contains("waits for it to end, 45 minutes at the longest")
-                && said.ends_with("an ask made from another tree isn't held")),
-            "the wait wasn't said once, with its head, how long it may be and that \
-             another tree's ask isn't held: {told:?}"
+                && said.ends_with("an ask made from a tree of another name isn't held")),
+            "the wait wasn't said once, with its head, how long it may be and that an \
+             ask from a tree of another name isn't held: {told:?}"
         );
     }
 

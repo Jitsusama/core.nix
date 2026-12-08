@@ -69,10 +69,19 @@ pub fn asked(
 /// such a head is told nothing of it is left to merge, whatever run
 /// goes at it.
 fn held(commit: &str) -> bool {
+    held_with(commit, &mains_head, &|asked| git(asked))
+}
+
+/// [`held`], reading main with `now` and asking git with `git`.
+fn held_with(
+    commit: &str,
+    now: &dyn Fn() -> Result<String, String>,
+    git: &dyn Fn(&[&str]) -> Result<String, String>,
+) -> bool {
     // A main that can't be read holds nothing this can tell of: the
     // head's run is waited for, and the weighing after it says why
     // main can't be read.
-    mains_head().is_ok_and(|main| git(&["merge-base", "--is-ancestor", commit, &main]).is_ok())
+    now().is_ok_and(|main| git(&["merge-base", "--is-ancestor", commit, &main]).is_ok())
 }
 
 /// What `weigh` answers once the head's own run was `waited` for, or
@@ -194,7 +203,7 @@ mod tests {
     // outlasts the wait ends the ask with no yes and nothing weighed,
     // and any other wait goes on to what the weighing answers.
     #[test]
-    fn a_head_is_weighed_after_its_wait_unless_its_run_still_goes() {
+    fn a_head_is_weighed_after_its_wait_unless_its_run_stopped_or_wasnt_seen_to_end() {
         use super::super::turn::Waited;
         for (waited, weighs) in [
             (Waited::Nothing, true),
@@ -211,8 +220,41 @@ mod tests {
             assert_eq!(
                 (answer, weighed.get()),
                 (Ok(yes), weighs),
-                "{waited:?}: a head whose run still goes was weighed or told yes, or one \
-                 whose wait was over wasn't weighed or lost its answer"
+                "{waited:?}: a head whose run stopped or wasn't seen to end was weighed or \
+                 told yes, or one whose wait was over wasn't weighed or lost its answer"
+            );
+        }
+    }
+
+    // Council 000063, F63: turned about, the ancestor test said of
+    // every head that main holds it, which skips the wait, and no
+    // case failed.
+    #[test]
+    fn a_head_is_held_only_where_main_as_read_now_comes_after_it() {
+        for (main, after, holds) in [
+            (Ok("m1"), true, true),
+            (Ok("m1"), false, false),
+            (Err("no remote"), true, false),
+        ] {
+            let asked = RefCell::new(Vec::new());
+            let now = || main.map(str::to_owned).map_err(str::to_owned);
+            let held = held_with("c1", &now, &|words| {
+                asked.borrow_mut().push(words.join(" "));
+                if after {
+                    Ok(String::new())
+                } else {
+                    Err("c1 isn't an ancestor".to_owned())
+                }
+            });
+            let asks = match main {
+                Ok(_) => vec!["merge-base --is-ancestor c1 m1".to_owned()],
+                Err(_) => Vec::new(),
+            };
+            assert_eq!(
+                (held, asked.into_inner()),
+                (holds, asks),
+                "main read as {main:?}: a head was said held where main doesn't come \
+                 after it, or git wasn't asked whether the head is among main's own"
             );
         }
     }

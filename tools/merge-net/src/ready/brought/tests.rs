@@ -130,9 +130,9 @@ fn main_is_taken_in_on_the_branch_of_a_tree_at_the_head_and_its_run_started_ther
             said: format!(
                 "merge-net took origin's main, {}, in here itself, as {new} on head, a \
                  merge that isn't pushed: push head, and ask merge-net ready of {new}, \
-                 which waits for its run to end where it is asked from this tree; each \
-                 VM test merge-net needs names runs at {new} too, in another tree or \
-                 here once that run has ended; its run goes",
+                 which waits for a run of merge-net's own seen going at it from this \
+                 folder; each VM test merge-net needs names runs at {new} too, in \
+                 another tree or here once that run has ended; its run goes",
                 short(&main),
                 new = short(&new)
             ),

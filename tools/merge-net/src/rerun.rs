@@ -347,8 +347,8 @@ pub fn said(done: &Rerun, commit: &str, log: &Path, stop: &str) -> Option<String
             "merge-net started changed-checks at {short} in this tree itself, its words \
              going to {log}, so start no other run here and change nothing in this tree \
              until it ends; it still runs, a quarter hour or more; {quiet}: merge again \
-             from this tree, where the ask waits for the run to end, or from any once it \
-             has passed"
+             from this folder, where the ask waits for the run to end, or from any tree \
+             once it has passed"
         )),
         Rerun::Runs => Some(format!(
             "merge-net's own run of changed-checks at {short} still runs, its words going \
@@ -470,8 +470,14 @@ fn speaks_with(
 fn words(root: &Path, commit: &str) -> Option<String> {
     // A log that isn't there, or can't be read, is of a commit no run
     // was started at from here.
-    let bytes = std::fs::read(log(root, commit)).ok()?;
-    Some(String::from_utf8_lossy(&bytes).into_owned())
+    kept(root, commit).ok()
+}
+
+/// What the log of the run started at `commit` holds, read by the
+/// byte, or why it couldn't be read.
+fn kept(root: &Path, commit: &str) -> std::io::Result<String> {
+    let bytes = std::fs::read(log(root, commit))?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
 /// Whether one of the `gates` goes in the tree at `folder`.
@@ -493,8 +499,9 @@ pub enum Seen {
     /// One was started and its log has no ending, yet none is seen
     /// going there: it was stopped, or goes from another tree.
     Gone,
-    /// The manager that would say gave no answer, or no door to it
-    /// took the ask: nothing is known of the run.
+    /// The manager that would say gave no answer, no door to it took
+    /// the ask, or the run's log is there and couldn't be read:
+    /// nothing is known of the run.
     Unasked,
 }
 
@@ -511,12 +518,14 @@ pub enum Seen {
 /// Every ask of `ready` begins here, so the manager is asked only of
 /// a commit whose log is there and has no ending: a commit `ready`
 /// started no run at has no log, and one whose run ended says how.
+///
+/// The tree is the folder at `folder`, which a wait names once as it
+/// begins: named afresh at each look, a tree moved or removed while
+/// an ask waited read as a run that stopped (council 000063, F59).
 #[must_use]
-pub fn goes(commit: &str) -> Seen {
+pub fn goes(folder: &Path, commit: &str) -> Seen {
     let root = crate::state::State::from_env().root;
-    std::env::current_dir().map_or(Seen::Gone, |here| {
-        goes_with(&root, &here, commit, &Manager::of_the_user())
-    })
+    goes_with(&root, folder, commit, &Manager::of_the_user())
 }
 
 /// As `goes`, of the tree at `folder` and the manager `manager`
@@ -525,15 +534,27 @@ fn goes_with(root: &Path, folder: &Path, commit: &str, manager: &Manager) -> See
     if folder.file_name().is_none() {
         return Seen::Gone;
     }
-    let unended = || words(root, commit).is_some_and(|words| !passed(&words) && !failed(&words));
-    if !unended() {
-        return Seen::Over;
+    // What the log says of its run, with no manager's word of one
+    // going. A log that isn't there is of a commit no run was started
+    // at from here. One that is there and can't be read says nothing:
+    // read as the run's end, one look that failed ended a wait with
+    // no ending seen (council 000063, F58).
+    let unseen = || match kept(root, commit) {
+        Ok(words) if passed(&words) || failed(&words) => Seen::Over,
+        Ok(_) => Seen::Gone,
+        Err(why) if why.kind() == std::io::ErrorKind::NotFound => Seen::Over,
+        Err(_) => Seen::Unasked,
+    };
+    let first = unseen();
+    if first != Seen::Gone {
+        return first;
     }
     match manager.reached(&["show", &unit(folder), SHOWN]) {
         Ok((_, shown)) if going_at(&shown) == Some(commit) => Seen::Going,
-        // A run that ended between the two reads has said how by now.
-        Ok(_) if unended() => Seen::Gone,
-        Ok(_) => Seen::Over,
+        // A run that ended between the two reads has said how by now,
+        // so the log is read again: told by the first read, a run
+        // that had just passed was said to have stopped.
+        Ok(_) => unseen(),
         // Council 000060, F27: a door that refuses one look says no
         // more of the run's end than a manager that gives no answer.
         Err(Failed::Silent(_) | Failed::Refused(_)) => Seen::Unasked,
@@ -600,7 +621,10 @@ fn offer_with(asked: &Asked, manager: &Manager) -> Offered {
         clean,
         ours,
         theirs,
-        failed: ours.is_none() && std::fs::read_to_string(&log).is_ok_and(|words| failed(&words)),
+        // Read by the byte, as every reader of the log reads it: read
+        // as text, a failed run whose words held one byte that is no
+        // UTF-8 was started again at every ask (council 000063, F54).
+        failed: ours.is_none() && words(root, commit).is_some_and(|words| failed(&words)),
     };
     let done = decide(&tree);
     let run = Run {
@@ -1159,6 +1183,18 @@ mod tests {
             }),
             "a change whose own run failed, which nothing runs again, was counted as sent"
         );
+        // Council 000063, F54: read as text, a failed run's log that
+        // held one byte that is no UTF-8 read as no run that failed.
+        assert!(
+            !sent("sent-failed-torn", true, |_, root| {
+                let log = log(root, "c1");
+                std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+                let said = b"a check said \xff\n".as_slice();
+                let torn = [said, ending("c1", Some(1)).as_bytes()].concat();
+                std::fs::write(&log, torn).unwrap();
+            }),
+            "a run that failed, a byte of its log no UTF-8, was started again"
+        );
     }
 
     #[test]
@@ -1323,12 +1359,12 @@ mod tests {
     fn a_run_started_promises_nothing_of_what_else_stands_before_the_merge() {
         for done in [Rerun::Start, Rerun::Restart] {
             let said = said(&done, "c1", Path::new("/logs/c1.log"), "stop it").unwrap_or_default();
-            let waits = "merge again from this tree, where the ask waits for the run to end, \
-                         or from any once it has passed";
+            let waits = "merge again from this folder, where the ask waits for the run to \
+                         end, or from any tree once it has passed";
             assert!(
                 said.ends_with(waits) && !said.contains("nothing more"),
                 "a run started was said to be all that stands before the merge, or its \
-                 writer wasn't told that asking again from the tree waits for it: {said}"
+                 writer wasn't told that asking again from the folder waits for it: {said}"
             );
         }
     }
@@ -1598,6 +1634,60 @@ mod tests {
                  ending, and nothing where it has one: {asked:?}"
             );
         }
+    }
+
+    // Council 000063, F62: the log is read again once the manager has
+    // answered, and no case held that read. Told by the first read, a
+    // run that passed between the two was said to have stopped, and
+    // its ask ended with no yes.
+    #[test]
+    fn a_run_that_ends_while_its_manager_is_asked_is_over_and_not_stopped() {
+        let folder = Path::new("/trees/a-tree");
+        let over = format!("Description={AT}c1\nActiveState=inactive\nMainPID=0\n");
+        for (name, code, seen) in [
+            ("goes-ends", Some(Some(0)), Seen::Over),
+            ("goes-ends-failed", Some(Some(1)), Seen::Over),
+            ("goes-ends-not", None, Seen::Gone),
+        ] {
+            let root = state(name);
+            let log = log(&root, "c1");
+            std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+            std::fs::write(&log, "along the way\n").unwrap();
+            let stand_ins = StandIns::new(&format!("rerun-{name}"), "machine");
+            stand_ins.shows(&over);
+            if let Some(code) = code {
+                stand_ins.ends_as_asked(&log, &ending("c1", code));
+            }
+            let goes = stand_ins.with(nothing, |manager| goes_with(&root, folder, "c1", manager));
+            let _ = std::fs::remove_dir_all(&root);
+            assert_eq!(
+                goes, seen,
+                "{name}: a run whose unit goes no more wasn't told by its log as read \
+                 after the manager answered: over where it gained its ending, stopped \
+                 where it has none"
+            );
+        }
+    }
+
+    // Council 000063, F58: a log that is there and couldn't be read
+    // at one look read as a commit no run was started at, so a wait
+    // ended as the run's end with no ending seen.
+    #[test]
+    fn a_log_that_is_there_and_cant_be_read_says_nothing_of_its_run() {
+        let root = state("goes-unread");
+        // A folder where the log would be is there and reads as no file.
+        std::fs::create_dir_all(log(&root, "c1")).unwrap();
+        let stand_ins = StandIns::new("rerun-goes-unread", "machine");
+        let goes = stand_ins.with(nothing, |manager| {
+            goes_with(&root, Path::new("/trees/a-tree"), "c1", manager)
+        });
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(
+            (goes, stand_ins.asked()),
+            (Seen::Unasked, Vec::new()),
+            "a log that couldn't be read was taken as its run's end, or as a run stopped, \
+             or the manager was asked after a run nothing is known of"
+        );
     }
 
     // Every ask of `ready` begins here, so one of a commit no run was

@@ -127,7 +127,7 @@ ask with no yes. A gate in the tree, a run from another tree and one
 found stopped as the ask begins aren't waited for and are said as
 before: a gate names no head, so waiting for one would hold every ask
 made from its tree. The run an ask starts itself isn't waited for by
-that ask; the next one from that tree waits
+that ask; the next one from that folder waits
 (`tools/merge-net/src/ready/turn.rs`).
 
 Three things end or skip that wait with no weighing of the run. A head
@@ -137,6 +137,7 @@ its log left with no ending, ends the ask with no yes and is said to
 have stopped: weighing on would start it again under whoever stopped
 it. And a manager that says nothing of the run ends no wait: it is
 asked three times as the ask begins, and again at each look after.
+A log that is there and can't be read says nothing of it either.
 
 Where a nix file is among those
 main moved that left the pass stale, `ready` asks nix for the names of
