@@ -93,6 +93,9 @@ areas sharing one would hide one from a reader:
   which no clock says. Its looks are counted, a going is kept
   through a look that read short or told nothing, and a true carry
   never reads as a word from before.
+- `said_held.rs`: what a session says of the hold it is in. A hold
+  only joined is known by the one joined, and an orchestrator
+  proved of each of two sessions found in a hold ends it.
 - `every_end.rs`: every session a node saw end for good. One that
   ended here is kept whatever its quest, as first seen, past the
   node's own life and for thirty days; on a room, the session a hold
