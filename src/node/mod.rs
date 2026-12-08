@@ -1509,6 +1509,60 @@ fn parked_presence(session: &Session) -> bool {
             == Some("parked")
 }
 
+/// Why `session`, whose presence says it is parked in no host, isn't
+/// parked as the holders `held` here tell it, or none where its holder
+/// keeps it parked. Its holder is the one whose wake file its presence
+/// names (`wake`), and only where it names none the one the node saw
+/// hold it: its presence still names the process of the pi that
+/// parked, a number another holder's program may have been given since,
+/// so that says nothing of a park but that the pi is yet to go.
+fn unparked(session: &Session, held: &[hold::Held]) -> Option<&'static str> {
+    let named = session
+        .presence
+        .get("wake")
+        .and_then(serde_json::Value::as_str)
+        .and_then(|wake| Path::new(wake).file_stem())
+        .and_then(std::ffi::OsStr::to_str)
+        .or(session.held.as_deref());
+    let Some(holder) = named.and_then(|id| held.iter().find(|one| one.id == id)) else {
+        return Some("is parked where no holder or host would wake it");
+    };
+    if holder.parked {
+        return None;
+    }
+    let quitting = session
+        .presence
+        .pointer("/owner/pid")
+        .and_then(serde_json::Value::as_u64)
+        == Some(u64::from(holder.pid));
+    Some(if quitting {
+        "is still going to sleep"
+    } else {
+        "has woken since it parked"
+    })
+}
+
+/// Those of `sessions` whose presence says parked in no host, which
+/// only a holder here keeps.
+fn parked_in_no_host(sessions: &[&Session]) -> Vec<Session> {
+    sessions
+        .iter()
+        .filter(|session| parked_presence(session) && session.host.is_none())
+        .map(|session| (*session).clone())
+        .collect()
+}
+
+/// Those of `parks`, sessions parked in no host, that the holders
+/// `held` here don't keep parked ([`unparked`]), by the id each is kept
+/// under.
+fn unparked_among(parks: &[Session], held: &[hold::Held]) -> std::collections::BTreeSet<String> {
+    parks
+        .iter()
+        .filter(|session| unparked(session, held).is_some())
+        .map(|session| session.id.clone())
+        .collect()
+}
+
 /// `session` as a carry knows it, and the one quest among `quests`
 /// whose record holds it ([`ordered::quest_of`]); none where its
 /// presence names no session, or no one record holds it.
@@ -13535,7 +13589,11 @@ impl<S: Store> Shared<S> {
             .map(|quests| quests.into_values().collect());
         let machine = self.machine.clone();
         let node = self.clone();
+        // A park says a session is off the person's screen only while
+        // its holder keeps it.
+        let parks = parked_in_no_host(&here);
         let read = tokio::task::spawn_blocking(move || {
+            let unparked = unparked_among(&parks, &hold::held(&node.held));
             let easing::Records {
                 orchestrators,
                 kept_eases,
@@ -13557,19 +13615,20 @@ impl<S: Store> Shared<S> {
             // Here too, off the node's thread, as it reads the carries and
             // their handovers.
             let on_way = node.easing_on_way(now);
-            let looked = (holdings, queued, sizes, orchestrators);
+            let looked = (holdings, queued, sizes, orchestrators, unparked);
             (looked, holds, kept_eases, on_way, sampler)
         })
         .await;
         let Ok((looked, holds, kept_eases, on_way, sampler)) = read else {
             return (None, easing::Sampler::default());
         };
-        let (holdings, queued, sizes, orchestrators) = looked;
+        let (holdings, queued, sizes, orchestrators, unparked) = looked;
         let looked = easing::Looked {
             sessions: &sessions,
             fences: &fences,
             holdings: &holdings,
             queued: &queued,
+            unparked: &unparked,
             sizes: &sizes,
             orchestrators: orchestrators.as_ref().ok(),
             boot: self.boot.id.as_deref(),
@@ -14749,30 +14808,23 @@ impl<S: Store> Shared<S> {
 
     /// Refuses a carry to ease this machine of `target`, standing here
     /// by `address`, where it is parked in no host and its holder
-    /// doesn't keep it parked now, as its record says: a look chose it
-    /// as off the person's screen by its park, which a key or a focus in
-    /// its window ends at once, its presence saying parked until its pi
-    /// names itself; and one no holder keeps would be told into an inbox
-    /// nothing wakes it to read. One parked in a host is its host's to
-    /// wake, and one running is judged as before.
+    /// doesn't keep it parked now, as its record says ([`unparked`]): a
+    /// look chose it as off the person's screen by its park, which a key
+    /// or a focus in its window ends at once, its presence saying parked
+    /// until its pi names itself; one whose pi is yet to go isn't parked
+    /// yet; and one no holder keeps would be told into an inbox nothing
+    /// wakes it to read. The look asks the same before it chooses, so
+    /// this is for what changed since: it narrows the time a key has to
+    /// land unseen and doesn't close it, since a key between this and
+    /// the telling still goes with the carry. One parked in a host is
+    /// its host's to wake, and one running is judged as before.
     fn kept_parked(&self, target: &Session, address: &str) -> Result<(), String> {
         if !parked_presence(target) || target.host.is_some() {
             return Ok(());
         }
-        let held = hold::held(&self.held);
-        let holder = target
-            .held
-            .as_deref()
-            .and_then(|id| held.iter().find(|one| one.id == id));
-        match holder {
-            Some(one) if one.pid == 0 => Ok(()),
-            Some(_) => Err(format!(
-                "{address} has woken since it parked, so it isn't carried"
-            )),
-            None => Err(format!(
-                "{address} is parked where no holder or host would wake it, so it isn't \
-                 carried"
-            )),
+        match unparked(target, &hold::held(&self.held)) {
+            None => Ok(()),
+            Some(why) => Err(format!("{address} {why}, so it isn't carried")),
         }
     }
 
