@@ -69,6 +69,13 @@ async fn a_session_that_ended_here_is_kept_whatever_its_quest_and_past_the_nodes
     assert_eq!(kept["0e51"]["why"], "ended", "its process went: {kept:?}");
     let since = kept["0e51"]["since"].clone();
     assert!(since.is_string(), "it says since when: {kept:?}");
+    // It counts once it has stood as long as an end settles, from
+    // when it was first seen.
+    let now = jiff::Timestamp::now();
+    let settled = |at| first.ends.ended(at, ended::SETTLED_AFTER).len();
+    assert_eq!(settled(now), 0, "it hasn't settled as it is first seen");
+    let later = now + jiff::SignedDuration::from_mins(11);
+    assert_eq!(settled(later), 1, "and has ten minutes on");
     drop(first);
 
     // A node started again, whose store holds the session no more,

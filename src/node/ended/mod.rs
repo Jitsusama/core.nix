@@ -28,6 +28,9 @@
 //! and orchestrator come from the quests' record alone, the orchestrator
 //! told only where it reads as a mesh address.
 //!
+//! Every session ended for good, whatever its quest, is kept apart,
+//! past the node's own life ([`every`]).
+//!
 //! A lane that ended with no end asked is told another way, to the
 //! cells this node's book says started and own it ([`lost`]): a quest's
 //! orchestrator hears only of a quest served here.
@@ -39,6 +42,7 @@ use serde_json::{Value, json};
 use crate::carry::kept::{Kept, State as CarryState};
 use crate::record::{Session, State};
 
+pub mod every;
 pub mod lost;
 pub mod relayed;
 

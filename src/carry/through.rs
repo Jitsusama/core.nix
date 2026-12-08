@@ -1491,9 +1491,14 @@ const SAID_AHEAD: jiff::SignedDuration = jiff::SignedDuration::from_secs(2);
 /// so a link, a pipe or a folder at its name is no session leaving.
 #[must_use]
 pub fn left(handover: &Path, session: &str, since: jiff::Timestamp) -> bool {
-    let Ok(stands) = plain(&handover.join(format!("{session}{DONE}"))) else {
-        return false;
-    };
+    left_at(handover, session).is_some_and(|at| at >= since)
+}
+
+/// When `session` left for a carry by its done file in `handover`,
+/// as [`left`] reads one; none where no such file stands.
+#[must_use]
+pub fn left_at(handover: &Path, session: &str) -> Option<jiff::Timestamp> {
+    let stands = plain(&handover.join(format!("{session}{DONE}"))).ok()?;
     let changed = stands
         .kind
         .modified()
@@ -1507,7 +1512,28 @@ pub fn left(handover: &Path, session: &str, since: jiff::Timestamp) -> bool {
         .filter(|done| done["session"] == session)
         .and_then(|done| done["at"].as_str()?.parse::<jiff::Timestamp>().ok())
         .filter(|at| at.duration_since(now) <= SAID_AHEAD);
-    said.or(changed).is_some_and(|at| at >= since)
+    said.or(changed)
+}
+
+/// Where `session`'s start on another machine is marked in
+/// `handover` ([`mark_started`]): the machine the mark names, where
+/// it names one, and when it was written. None where no mark stands,
+/// it is no plain file, or it is another session's.
+#[must_use]
+pub fn started_on(handover: &Path, session: &str) -> Option<(Option<String>, jiff::Timestamp)> {
+    if !names_a_mark(session) {
+        return None;
+    }
+    let stands = plain(&handover.join(format!("{session}{STARTED}"))).ok()?;
+    let at = jiff::Timestamp::try_from(stands.kind.modified().ok()?).ok()?;
+    let read = stands.whole().ok()?;
+    let said = std::str::from_utf8(&read).ok()?;
+    let mut lines = said.lines();
+    if lines.next() != Some(session) {
+        return None;
+    }
+    let to = lines.next().filter(|to| !to.is_empty() && !controls(to));
+    Some((to.map(str::to_owned), at))
 }
 
 /// The done files in `handover` not yet started ([`Handed`]), as the
