@@ -5406,6 +5406,9 @@ struct Shared<S> {
     /// Every session this node saw end for good, kept past its life
     /// ([`ended::every`]).
     ends: Arc<ended::every::Ends>,
+    /// Which session each hold here is for, where sessions run as
+    /// another account than this node ([`ended::seats`]).
+    seats: Arc<ended::seats::Seats>,
     /// The harness's job notes the log was told are unread, so it says
     /// each as it is first found so ([`Shared::waiting_here`]).
     notes_unread: Arc<idle::Unreads>,
@@ -7594,6 +7597,10 @@ impl<S: Store> Shared<S> {
             .journal
             .with_file_name(format!("ends-{}.jsonl", hello.realm));
         let ends = Arc::new(ended::every::kept_in(&ends));
+        let seats = runs
+            .journal
+            .with_file_name(format!("seats-{}.jsonl", hello.realm));
+        let seats = Arc::new(ended::seats::kept_in(&seats));
         let (judged, judgements) = mpsc::unbounded_channel();
         let to_read = sharing
             .as_ref()
@@ -7722,6 +7729,7 @@ impl<S: Store> Shared<S> {
             idle_told,
             lost: Arc::new(lost_told),
             ends,
+            seats,
             notes_unread: Arc::default(),
             receptors_at: receptors,
             feeders: Arc::default(),
@@ -8372,6 +8380,131 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// The hold the presence of `one` here is in, by the wake file
+    /// it names: the node's own word of a presence said on its worker
+    /// socket, which keeps none a session said of itself.
+    fn seat_of(one: &Session) -> Option<&str> {
+        let wake = one.presence.get("wake")?.as_str()?;
+        Path::new(wake).file_stem()?.to_str()
+    }
+
+    /// Whether this machine's sessions run as another account than
+    /// this node, so that each presence here is some program's word
+    /// and only a session in its own seat moves the record of every
+    /// end ([`ended::seats`]); where so, having taken in which hold
+    /// each session here is seen in at `now`, of those living and
+    /// those `over`, the sessions it sees out of their seat in a
+    /// hold that lives here, and those it sees running here in no
+    /// hold at all. Seats that can't be written are kept for this
+    /// node's life, which the log says once.
+    fn seated(
+        &self,
+        sessions: &[Session],
+        over: &[hold::outcome::Outcome],
+        now: jiff::Timestamp,
+    ) -> Option<HashSet<String>> {
+        self.launches_as?;
+        let live = hold::held(&self.held);
+        let live: Vec<_> = (live.iter())
+            .map(|one| ended::seats::Hold {
+                id: &one.id,
+                command: &one.command,
+                since: &one.since,
+            })
+            .collect();
+        let over: Vec<&str> = over.iter().map(|one| one.id.as_str()).collect();
+        let sat: Vec<_> = (sessions.iter())
+            .filter(|one| one.machine == self.machine)
+            .filter_map(|one| {
+                Some(ended::seats::Found {
+                    session: &one.id,
+                    hold: Self::seat_of(one)?,
+                    hosted: one
+                        .presence
+                        .get("hosted")
+                        .is_some_and(serde_json::Value::is_object),
+                })
+            })
+            .collect();
+        if let Err(error) = self.seats.look(&sat, &live, &over, now) {
+            let why = format!(
+                "which session each hold here is for can't be kept, so this node started \
+                 again knows of fewer, and notes no end of those it doesn't know: {error}"
+            );
+            if self.unreadable.first(&why) {
+                said!("{why}");
+            }
+        }
+        let astray = (sat.iter())
+            .filter(|one| live.iter().any(|hold| hold.id == one.hold))
+            .filter(|one| !self.seats.sits(one.session, one.hold))
+            .map(|one| one.session.to_owned());
+        let unheld = (sessions.iter())
+            .filter(|one| one.machine == self.machine && Self::seat_of(one).is_none())
+            .filter(|one| matches!(one.state, SessionState::Busy | SessionState::Idle))
+            .map(|one| one.id.clone());
+        Some(astray.chain(unheld).collect())
+    }
+
+    /// Of `living`, the sessions seen out of their seat in a hold
+    /// that lives here or running here in no hold, each that stands
+    /// for the record of every end: all but one kept as having left.
+    /// One that runs here again, in whatever hold or in none, is not
+    /// ended by the hold that was its seat, and one kept as ended is
+    /// forgotten, since a line that says it ended would be told the
+    /// moment its presence went. The hold a presence is in is this
+    /// node's own word, so a held program that says another session
+    /// keeps that one's end back no longer than its own hold lives.
+    /// A line that says a session left stays, since it keeps what is
+    /// held in that session's name whatever a program here says of
+    /// it: such a one is seen gone still, and judged as having left.
+    fn lives_on(&self, living: Option<&HashSet<String>>, now: jiff::Timestamp) -> Vec<String> {
+        let left = |session: &str| {
+            let kept = self.ends.kept_of(session, now, ENDS_SETTLE, &|_, _| false);
+            matches!(kept, Some(ended::every::Stood::Left(_)))
+        };
+        let living = living.into_iter().flatten();
+        living.filter(|one| !left(one)).cloned().collect()
+    }
+
+    /// Whether `one`, a session here, is in the hold that is its seat.
+    fn sits(&self, one: &Session) -> bool {
+        Self::seat_of(one).is_some_and(|hold| self.seats.sits(&one.id, hold))
+    }
+
+    /// The sessions the holds `over` ran, each with when the latest
+    /// of them ended: where sessions have seats, each session whose
+    /// seat the hold is, and else the one last seen running in it.
+    fn ran_in(
+        &self,
+        sessions: &[Session],
+        over: &[hold::outcome::Outcome],
+        seated: bool,
+    ) -> BTreeMap<String, String> {
+        let mut ran: BTreeMap<String, String> = BTreeMap::new();
+        let mut note = |session: String, at: &String| {
+            let latest = ran.entry(session).or_insert_with(|| at.clone());
+            if *latest < *at {
+                latest.clone_from(at);
+            }
+        };
+        if seated {
+            for outcome in over {
+                for session in self.seats.of(&outcome.id) {
+                    note(session, &outcome.at);
+                }
+            }
+        } else {
+            let seen = self.lost.seen_in(sessions, &self.machine, over);
+            for outcome in over {
+                if let Some((session, _)) = seen.get(&outcome.id) {
+                    note(session.clone(), &outcome.at);
+                }
+            }
+        }
+        ran
+    }
+
     /// Notes each session here this node sees ended for good, and
     /// each that left for another machine, in the record of every end
     /// ([`ended::every`]): one whose presence here says its process
@@ -8379,7 +8512,13 @@ impl<S: Store> Shared<S> {
     /// last seen running in a hold here whose holder kept how it
     /// ended, of which a room's node keeps no presence. One that
     /// stands here, running, parked to be woken or waiting its turn,
-    /// is forgotten. Nothing is noted while the carries or the park
+    /// is forgotten. Where sessions run as another account than this
+    /// node, all of that is taken only of a session in its own seat
+    /// ([`Self::seated`]), and a hold's end is the end of each whose
+    /// seat it was, unless the node sees that one in a hold that
+    /// lives here or running in none, which forgets it unless it is
+    /// kept as having left ([`Self::lives_on`]). Nothing is noted
+    /// while the carries or the park
     /// markers can't be read, since which session is away on a carry,
     /// or parked to be woken, can't be told then; the log says which,
     /// once.
@@ -8401,6 +8540,12 @@ impl<S: Store> Shared<S> {
         if self.ends.short() {
             return unread("not every presence here could be read".to_owned());
         }
+        // Which hold each session is for is taken in at every look
+        // that read every presence, whatever else can't be read: a
+        // session is seen as it begins only for so long, and the
+        // first look of all takes what it finds, once.
+        let over = hold::outcome::kept(&self.held);
+        let seated = self.seated(sessions, &over, now);
         let parked = match every::parked(&self.parked, &self.held) {
             Ok(parked) => parked,
             Err(error) => {
@@ -8418,12 +8563,17 @@ impl<S: Store> Shared<S> {
             let here = session.machine == self.machine;
             standing::standing(session, here, &parked, &self.boot)
         };
-        let here = || sessions.iter().filter(|one| one.machine == self.machine);
+        let here = || {
+            (sessions.iter())
+                .filter(|one| one.machine == self.machine)
+                .filter(|one| seated.is_none() || self.sits(one))
+        };
         let mut stand: HashSet<String> = here()
             .filter(|one| matches!(stands(one), Some("running" | "parked")))
             .map(|one| one.id.clone())
             .collect();
         stand.extend(self.lock().turns.waiting().map(str::to_owned));
+        stand.extend(self.lives_on(seated.as_ref(), now));
         let mut gone: Vec<every::Gone> = here()
             .filter(|one| one.state == SessionState::Ended && !stand.contains(&one.id))
             .map(|one| {
@@ -8445,23 +8595,13 @@ impl<S: Store> Shared<S> {
             .collect();
         // A room's node lets a seat's presence go as its hold ends, so
         // what its holder kept of the end names the session there.
-        let over = hold::outcome::kept(&self.held);
-        let ran_in = self.lost.seen_in(sessions, &self.machine, &over);
         // Where two holds that are over ran one session, the later
         // says when it last ran.
-        let mut ran: BTreeMap<&String, &String> = BTreeMap::new();
-        for outcome in &over {
-            let Some((session, _)) = ran_in.get(&outcome.id) else {
-                continue;
-            };
-            let at = ran.entry(session).or_insert(&outcome.at);
-            *at = (*at).max(&outcome.at);
-        }
-        for (session, at) in ran {
-            if !stand.contains(session) && !gone.iter().any(|one| one.session == *session) {
+        for (session, at) in self.ran_in(sessions, &over, seated.is_some()) {
+            if !stand.contains(&session) && !gone.iter().any(|one| one.session == session) {
                 gone.push(every::Gone {
-                    session: session.clone(),
-                    at: at.clone(),
+                    session,
+                    at,
                     why: every::ENDED,
                 });
             }
