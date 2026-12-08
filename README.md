@@ -272,3 +272,12 @@ row, a word typed finds the one part that holds it, and Return goes
 to the line that does. From the kept check as it stands at that
 commit, run once; nothing was changed by hand. Its own README has the
 table and the keys.
+
+## parts-1
+
+Core's branch `jitsusama/parts` at e718464e887f (pull request 8863):
+the portal in the account's kitty on niri, where `[` twice goes back
+to where the part of the shown cell's screen he is in begins, and
+`]` twice on to where the next begins, a selection following. From
+the kept check as it stands at that commit, run once; nothing was
+changed by hand. Its own README has the table and the keys.
