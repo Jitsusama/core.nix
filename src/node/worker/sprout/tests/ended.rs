@@ -298,7 +298,7 @@ async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_room_answers() 
     sprouts(&room, asked).await.expect("it sprouts on tern");
     answers_to(&room, "4UHC5Q");
     let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
-    assert_eq!(ended["Ok"]["Ended"]["machine"], "osprey", "{ended}");
+    assert!(ended["Ok"]["Ended"].is_object(), "{ended}");
     assert!(
         room.lost.end_relayed("tern", "7e7e7e7e"),
         "the lane asked is noted as ended"
@@ -311,8 +311,8 @@ async fn the_end_noted_is_of_the_lane_asked_by_whatever_name_its_room_answers() 
 
 // Our council 000129, 8 December 2026: a room answering the end of
 // a lane with another hold says nothing of the lane asked, which was
-// noted as ended on purpose all the same. Neither is noted, and the
-// cell is answered as the room answered.
+// noted as ended on purpose all the same. Neither is noted. What
+// the cell is answered is held by the cases below.
 #[tokio::test]
 async fn an_end_a_room_answers_as_another_hold_is_noted_of_neither() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -323,7 +323,7 @@ async fn an_end_a_room_answers_as_another_hold_is_noted_of_neither() {
     sprouts(&room, asked).await.expect("it sprouts on tern");
     answers_to(&room, "4UHC5Q");
     let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
-    assert_eq!(ended["Ok"]["Ended"]["held"], "0a0a0a0a", "{ended}");
+    assert!(ended.is_object(), "it is answered: {ended}");
     assert!(
         !room.lost.end_relayed("tern", "7e7e7e7e"),
         "the lane asked is not noted as ended"
@@ -335,5 +335,62 @@ async fn an_end_a_room_answers_as_another_hold_is_noted_of_neither() {
     assert!(
         !room.lost.end_relayed("tern", "0a0a0a0a") && !room.lost.end_relayed("osprey", "7e7e7e7e"),
         "nor either crossed with the other's machine"
+    );
+}
+
+// Our council 000131, 8 December 2026: a cell was answered with its
+// room's own words of the end, the machine and the hold that room
+// named, held to nothing, so text a lent room chose reached a
+// session as this node's answer. A cell is answered of the room and
+// the hold it asked, and the log says the name the room gave where
+// it is another.
+#[tokio::test]
+async fn a_cell_is_answered_of_the_room_and_hold_it_asked_by_whatever_name_the_room_gives() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let says = ("osprey", "7e7e7e7e");
+    let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    answers_to(&room, "4UHC5Q");
+    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    assert_eq!(
+        (
+            &ended["Ok"]["Ended"]["machine"],
+            &ended["Ok"]["Ended"]["held"]
+        ),
+        (&json!("tern"), &json!("7e7e7e7e")),
+        "the room and the hold it asked, not the name tern gave: {ended}"
+    );
+    let logged = crate::lines::said();
+    let named = "tern answered the end of 7e7e7e7e this node asked of it by the name osprey";
+    assert!(
+        logged.iter().any(|line| line.contains(named)),
+        "the log says the name tern gave: {logged:?}"
+    );
+}
+
+// The same council: an answer of another hold went back to the cell
+// as its lane ended, so an agent read success while its lane may
+// have run on, and learnt the id of a hold that was not its own. It
+// is refused in this node's words, which name the hold asked alone.
+#[tokio::test]
+async fn a_cell_whose_room_answers_of_another_hold_is_refused_in_this_nodes_words() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let says = ("osprey", "0a0a0a0a");
+    let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    answers_to(&room, "4UHC5Q");
+    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    let why = ended["Err"].as_str().unwrap_or_default();
+    assert!(
+        why.contains("tern answered the end of 7e7e7e7e as an end of another hold"),
+        "refused, since the lane asked may still run: {ended}"
+    );
+    assert!(
+        !why.contains("0a0a0a0a") && !why.contains("osprey"),
+        "nothing its room named reaches the cell: {why}"
     );
 }
