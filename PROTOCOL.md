@@ -7618,31 +7618,49 @@ session says of itself:
   the machine says a process has one. So a session's fence is told
   there from what the node knew as it started the session's hold,
   never from what a process or the session says: the holder's
-  process, which the node's own start of it told, and the fence the
-  start was judged in, kept in `holders-<realm>.json` beside
-  `carries.jsonl`, in the node's own state. Neither is read from the
+  process, which the node's own start of it told; when that process
+  started, in the words `ps -axo pid=,lstart=` gave of it in UTC
+  and the C locale while the holder was still the node's unwaited
+  child, so its id was no later process's; and the strictest of the
+  fence the start was judged in, the one it declared and the one
+  its command names in `PI_SANDBOX` after a leading `env`. They are
+  kept in `holders-<realm>.json` beside `carries.jsonl`, in the
+  node's own state. A holder whose start couldn't be listed is not
+  kept, and a start that fences itself tighter where the node can't
+  see it, as inside a script of its own, is kept by the node's
+  looser word. None of it is read from the
   folder of holds, which a Mac keeps in its temporary folder, where
   a fenced command of the node's account may write (read on a Mac,
   8 December). That such a command can't write the node's state is
   the harness's profile's to hold: a habit, as the proof above is.
   The session's process, proved as above, has its line of forebears
   read from `ps -axo pid=,ppid=`, ids alone and no name, asked
-  twice, and the two must tell one line. A hold counts where its
-  remembered holder is on that line, and the strictest of those is
-  the fence told. A session on no remembered holder's line is
-  refused, never told unfenced: a pi started in a terminal, a hold
-  a terminal started, one a node started before it kept this. So is
+  twice, and the two must tell one line. A hold counts where the
+  process on that line by its holder's id started when its holder
+  did, word for word as `ps` lists starts now, and the strictest of
+  those is the fence told. A session on no remembered holder's line
+  is refused, never told unfenced: a pi started in a terminal, a
+  hold a terminal started, one a node started before it kept this,
+  or one whose holder ended and left it to the first process. So is
   each doubt: a `ps` that tells nothing, a line that isn't two
   numbers, a process listed twice or not at all, more than 64
-  forebears, two listings that tell two lines. A holder gone whose
-  id another process took can only add a hold to a line, which
-  tightens what is told and loosens nothing. A start asked from
-  below such a hold, where a session claims the asker, is judged no
-  looser than the strictest hold on the asker's line, a doubt there
-  read as strict. Where a Mac's pi lays its own profile round each
-  command, the fence told is the one pi was told to keep, not one
-  that holds pi. A hold is forgotten at the next held start after
-  its holder runs no more. The look kept in `fences.json` and the
+  forebears, two listings that tell two lines, starts that can't be
+  listed as an id and five words each or that leave out a holder
+  the line held. A holder gone whose id a later process took is no
+  hold of that process's line, unless it took the id in the second
+  the holder started in. A start asked from below such a hold,
+  where a session claims the asker, is judged no looser than the
+  strictest hold on the asker's line, a doubt there read as strict.
+  An asker no session claims is judged no looser
+  than a hold on its line started in a fence, since only an agent's
+  start is placed in one; a hold started in none, or a doubt, adds
+  nothing there. A process whose parent ended hangs off the first
+  process, on no holder's line, and is judged by what its session
+  says, or as the person where none claims it. Where a Mac's pi
+  lays its own profile round each command, the fence told is the
+  one pi was told to keep, not one that holds pi. A hold is
+  forgotten at the next held start after no process holds its
+  holder's id and start. The look kept in `fences.json` and the
   word that an asker shows no fence read no hold, and tell nothing
   on a Mac still.
 - Who orchestrates is the node's own record, `orchestrations.json` in

@@ -7001,6 +7001,53 @@ fn held_within(
     launch(kind)
 }
 
+/// The fence a hold started in `judged` is remembered in, for what a
+/// machine that shows no fence tells of its session
+/// ([`asker::held_fence`]): the strictest of `judged`, what the start
+/// `declared`, and what `command` names for itself ([`sets_itself`]).
+/// A start may fence itself tighter than it was judged, as the
+/// person's own start of a strict session does, and its session is
+/// then told no looser fence than it runs in. One that tightens
+/// itself where the node can't see it at the start, as inside a
+/// script of its own, is remembered by the node's looser word.
+fn kept_fence(
+    judged: Option<crate::declared::Kind>,
+    declared: Option<DeclaredFence>,
+    command: &[String],
+) -> crate::declared::Kind {
+    let declared = declared.map(|declared| declared.kind.into());
+    judged
+        .max(declared)
+        .max(Some(sets_itself(command)))
+        .unwrap_or(crate::declared::Kind::None)
+}
+
+/// The strictest fence `command` names in `PI_SANDBOX` among the
+/// variables a leading `env` sets before the program it runs, as a
+/// harness's held spawn names one ([`set_by_a_harness`]): none where
+/// it leads with no `env`, or names none there. Only the words up to
+/// the first that sets no variable are read, so one after an option
+/// of `env` is not.
+fn sets_itself(command: &[String]) -> crate::declared::Kind {
+    use crate::declared::Kind;
+    let [env, set @ ..] = command else {
+        return Kind::None;
+    };
+    if env != "env" && env != "/usr/bin/env" {
+        return Kind::None;
+    }
+    set.iter()
+        .take_while(|word| !word.starts_with('-') && word.contains('='))
+        .filter_map(|word| word.strip_prefix("PI_SANDBOX="))
+        .map(|named| match named {
+            "strict" => Kind::Strict,
+            "fence" => Kind::Fence,
+            _ => Kind::None,
+        })
+        .max()
+        .unwrap_or(Kind::None)
+}
+
 /// What a start, `strict` or not, run in `kind` as [`held_within`] runs
 /// it, needs of the folder it begins in. One within the strict fence's
 /// launcher, which won't let a command write home, must name a folder
@@ -20424,13 +20471,16 @@ impl<S: Store> Shared<S> {
             .vouched
             .as_ref()
             .is_some_and(|vouched| vouched.sprouted_from.is_some());
+        // Kept as it started, for what a Mac tells of its session's
+        // fence: never looser than the start named for itself.
+        let kept_in = kept_fence(fence, asked.work.fence, &asked.command);
         let told = (within, asked.command);
         let (held, holder) = self.holds(starter, folder.clone(), told, exactly).await?;
         // Said beside the hold, so what it reads on the worker socket is
         // judged by the fence this node started it in, never by what its
         // session says of itself ([`worker`]).
         let started_in = fence.unwrap_or(crate::declared::Kind::None);
-        self.remembers_holder(&held, holder, started_in).await;
+        self.remembers_holder(&held, holder, kept_in).await;
         if let Err(error) = hold::say_fenced(&self.held, &held, started_in) {
             said!(
                 "the fence {held} started in couldn't be said beside it, so it reads the realm \
@@ -20446,34 +20496,44 @@ impl<S: Store> Shared<S> {
     }
 
     /// Remembers that this node started hold `held` in fence `fence`
-    /// with the holder `holder`, its own child, where the machine tells
-    /// of its processes by its tools: the fence its session is told to
-    /// run in there ([`asker::held_fence`]). One that can't be kept is
-    /// said, and its session's fence is refused from then on.
+    /// with the holder `holder`, its own child, by its id and when it
+    /// started as read while it was still unwaited ([`Self::holds`]),
+    /// where the machine tells of its processes by its tools: the
+    /// fence its session is told to run in there
+    /// ([`asker::held_fence`]). A holder whose start couldn't be
+    /// listed is not remembered, and one that can't be kept is said;
+    /// either way its session's fence is refused.
     async fn remembers_holder(
         &self,
         held: &str,
-        holder: Option<u32>,
+        holder: Option<(u32, Option<String>)>,
         fence: crate::declared::Kind,
     ) {
-        let Some(holder) = holder.and_then(|holder| i32::try_from(holder).ok()) else {
+        let Some((holder, started)) = holder else {
             return;
         };
         if !matches!(self.processes.kernel(), Processes::Listed(_)) {
             return;
         }
-        let started = asker::HoldStarted {
-            id: held.to_owned(),
-            holder,
-            fence,
+        let kept = match (i32::try_from(holder), started) {
+            (Ok(holder), Some(started)) => {
+                let started = asker::HoldStarted {
+                    id: held.to_owned(),
+                    holder,
+                    started,
+                    fence,
+                };
+                let (holders, processes) = (Arc::clone(&self.holders), self.processes.clone());
+                tokio::task::spawn_blocking(move || holders.remember_among(started, &processes))
+                    .await
+                    .map_err(|error| error.to_string())
+                    .and_then(|kept| kept)
+            }
+            _ => Err(format!(
+                "this machine's processes didn't list when its process {holder} started"
+            )),
         };
-        let (holders, processes) = (Arc::clone(&self.holders), self.processes.clone());
-        let kept =
-            tokio::task::spawn_blocking(move || holders.remember_among(started, &processes)).await;
-        if let Err(error) = kept
-            .map_err(|error| error.to_string())
-            .and_then(|kept| kept)
-        {
+        if let Err(error) = kept {
             said!(
                 "the holder of {held} couldn't be remembered, so the fence its session runs \
                  in can't be told here: {error}"
@@ -20484,7 +20544,9 @@ impl<S: Store> Shared<S> {
     /// Has `starter` hold `command` within `within`, begun in `begins`,
     /// entered `exactly` as it was judged where that is so, and answers
     /// the hold's id and, where the holder is this node's own child, its
-    /// process. It then looks, off the answer's path, for the
+    /// process and when that started, where this machine's tools list
+    /// it ([`asker::started_as`]), read before anything waits for the
+    /// holder. It then looks, off the answer's path, for the
     /// program parking soon after its start ([`says_one_parked_early`]),
     /// unless its command resumes a session: one resuming is recorded
     /// parked while it waits for its turn, and starts by itself, so it
@@ -20495,13 +20557,20 @@ impl<S: Store> Shared<S> {
         begins: PathBuf,
         (within, command): (Vec<String>, Vec<String>),
         exactly: bool,
-    ) -> Result<(String, Option<u32>), String> {
+    ) -> Result<(String, Option<(u32, Option<String>)>), String> {
         let realm = self.realm.clone();
         let resumes = hold::turn::resumed(&command).is_some();
+        let processes = self.processes.clone();
         // Through the login shell, each start of it: the holder has only
         // the node's environment, where a woken `pi` wouldn't be found.
         let (held, holder) = tokio::task::spawn_blocking(move || {
-            starter.start_telling(&realm, &begins, (&within, &command), true, exactly)
+            let reads = |holder: u32| {
+                let since = i32::try_from(holder)
+                    .ok()
+                    .and_then(|holder| asker::started_as(&processes, holder));
+                (holder, since)
+            };
+            starter.start_telling(&realm, &begins, (&within, &command), true, exactly, reads)
         })
         .await
         .map_err(|error| format!("its start stopped: {error}"))?
@@ -57734,21 +57803,27 @@ exec sleep 30 >/dev/null 2>&1
         let (mut link, _) = a_room_opening_nothing(dir.path());
         let kept = dir.path().join("holders-work.json");
         link.holders = Arc::new(fences::Holds::at(kept.clone()));
-        link.remembers_holder("h-linux", Some(41), Kind::Strict)
+        let started = "Tue Dec 8 10:00:00 2026";
+        let holder = |pid: u32| Some((pid, Some(started.to_owned())));
+        link.remembers_holder("h-linux", holder(41), Kind::Strict)
             .await;
         assert!(
             !kept.exists(),
             "a node whose kernel tells of its processes keeps no holder"
         );
         link.processes = Arc::new(Processes::Listed(dir.path().join("no-tools")));
-        link.remembers_holder("h-mac", Some(41), Kind::Strict).await;
+        link.remembers_holder("h-mac", holder(41), Kind::Strict)
+            .await;
         link.remembers_holder("h-scoped", None, Kind::Fence).await;
+        link.remembers_holder("h-unlisted", Some((52, None)), Kind::None)
+            .await;
         let read: Value = serde_json::from_slice(&fs::read(&kept).expect("the holders are kept"))
             .expect("they are JSON");
         assert_eq!(
             read,
-            json!([{"id": "h-mac", "holder": 41, "fence": "strict"}]),
-            "the holder the node's own start told, and none for a hold it didn't tell one of"
+            json!([{"id": "h-mac", "holder": 41, "started": started, "fence": "strict"}]),
+            "the holder the node's own start told, by its id and its start, and none for a \
+             hold it told no holder of or couldn't list the start of"
         );
         fs::write(&kept, "[{").expect("the file is spoiled");
         link.holders = Arc::new(fences::Holds::at(kept));
@@ -57758,6 +57833,58 @@ exec sleep 30 >/dev/null 2>&1
                 .is_err_and(|why| why.contains("the holds this node started can't be told")),
             "holders that can't be read tell no session's fence on a Mac: {told:?}"
         );
+    }
+
+    // Council 000041 (F18, F23; HBZALA 8859f549): a start may fence
+    // itself tighter than the node judged it, and a Mac that told the
+    // node's looser word would let its session be carried to looser
+    // ground.
+    #[test]
+    fn a_hold_is_remembered_in_no_looser_fence_than_its_start_named_for_itself() {
+        use crate::declared::Kind;
+        let words = |said: &[&str]| said.iter().map(|&word| word.to_owned()).collect::<Vec<_>>();
+        let declared = |kind| {
+            Some(DeclaredFence {
+                kind,
+                from: FenceFrom::Spawn,
+            })
+        };
+        let pi = words(&["pi"]);
+        assert_eq!(kept_fence(None, None, &pi), Kind::None);
+        assert_eq!(kept_fence(Some(Kind::Fence), None, &pi), Kind::Fence);
+        assert_eq!(
+            kept_fence(None, declared(FenceKind::Strict), &pi),
+            Kind::Strict,
+            "the person's own start that declares strict runs strict"
+        );
+        assert_eq!(
+            kept_fence(Some(Kind::Strict), declared(FenceKind::Fence), &pi),
+            Kind::Strict,
+            "a declaration lowers nothing"
+        );
+        for (command, named) in [
+            (words(&["env", "PI_SANDBOX=strict", "pi"]), Kind::Strict),
+            (
+                words(&["/usr/bin/env", "QUEST=q", "PI_SANDBOX=fence", "pi"]),
+                Kind::Fence,
+            ),
+            (
+                words(&["env", "PI_SANDBOX=fence", "PI_SANDBOX=strict", "pi"]),
+                Kind::Strict,
+            ),
+            (words(&["env", "PI_SANDBOX=off", "pi"]), Kind::None),
+            (words(&["env", "pi", "PI_SANDBOX=strict"]), Kind::None),
+            (words(&["env", "-i", "PI_SANDBOX=strict", "pi"]), Kind::None),
+            (words(&["pi", "PI_SANDBOX=strict"]), Kind::None),
+            (Vec::new(), Kind::None),
+        ] {
+            assert_eq!(kept_fence(None, None, &command), named, "{command:?}");
+            assert_eq!(
+                kept_fence(Some(Kind::Fence), None, &command),
+                named.max(Kind::Fence),
+                "never looser than it was judged: {command:?}"
+            );
+        }
     }
 
     // Council 000021 (F1, F5): what a fence holding no agent refuses is

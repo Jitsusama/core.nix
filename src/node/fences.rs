@@ -149,12 +149,27 @@ impl Holds {
         }
     }
 
+    /// Remembers `started` as [`Self::remember_as`] does, by what
+    /// `runs` says of each holder.
+    #[cfg(test)]
+    pub fn remember(
+        &self,
+        started: HoldStarted,
+        runs: impl Fn(&HoldStarted) -> bool,
+    ) -> Result<(), String> {
+        self.remember_as(started, || runs)
+    }
+
     /// Remembers `started`, a hold this node has just started, and
-    /// forgets each hold whose holder `runs` says is gone, and any
-    /// kept by the id or the holder's process of `started`, since a
-    /// process whose id the machine gave again ended. A holder taken
-    /// for running that is gone only keeps a hold remembered, which
-    /// tightens what is told of a session and loosens nothing.
+    /// forgets each hold whose holder is gone by what `listed` tells,
+    /// and any kept by the id or the holder's process of `started`,
+    /// since a process whose id the machine gave again ended. A hold
+    /// kept whose holder is gone is no hold of any line, since no
+    /// later process started when its holder did
+    /// ([`asker::held_fence`]). `listed` is asked once the holds are
+    /// this call's alone to change: so no hold another start
+    /// remembers meanwhile is missing from what it saw and forgotten
+    /// for it.
     ///
     /// # Errors
     ///
@@ -162,12 +177,15 @@ impl Holds {
     /// when none is told again until the node starts anew: a hold
     /// forgotten unawares would leave its session told a looser fence
     /// where it runs in two.
-    pub fn remember(&self, started: HoldStarted, runs: impl Fn(i32) -> bool) -> Result<(), String> {
+    fn remember_as<Runs: Fn(&HoldStarted) -> bool>(
+        &self,
+        started: HoldStarted,
+        listed: impl FnOnce() -> Runs,
+    ) -> Result<(), String> {
         let mut held = self.lock();
         let mut holds = (*held).clone()?;
-        holds.retain(|hold| {
-            runs(hold.holder) && hold.holder != started.holder && hold.id != started.id
-        });
+        let runs = listed();
+        holds.retain(|hold| runs(hold) && hold.holder != started.holder && hold.id != started.id);
         holds.push(started);
         *held = keep_holds(&self.file, &holds)
             .map(|()| holds)
@@ -189,23 +207,27 @@ impl Holds {
         self.lock().clone()
     }
 
-    /// Remembers `started` as [`Self::remember`] does, forgetting the
-    /// holds whose holders `processes` lists no more, and none where
-    /// it lists nothing.
+    /// Remembers `started` as [`Self::remember_as`] does, forgetting the
+    /// holds whose holders `processes` lists no more, by their id and
+    /// their start both, and none where it lists nothing. It lists
+    /// them while it holds the holds, so a start beside this one
+    /// waits out one listing.
     ///
     /// # Errors
     ///
-    /// As [`Self::remember`].
+    /// As [`Self::remember_as`].
     pub fn remember_among(
         &self,
         started: HoldStarted,
         processes: &asker::Processes,
     ) -> Result<(), String> {
-        let listed = asker::listed_now(processes);
-        self.remember(started, |holder| {
-            listed
-                .as_ref()
-                .is_none_or(|listed| listed.contains(&holder))
+        self.remember_as(started, || {
+            let starts = asker::started_now(processes);
+            move |hold: &HoldStarted| {
+                starts
+                    .as_ref()
+                    .is_none_or(|starts| starts.get(&hold.holder) == Some(&hold.started))
+            }
         })
     }
 
@@ -292,6 +314,7 @@ mod tests {
         HoldStarted {
             id: id.to_owned(),
             holder,
+            started: "Tue Dec 8 10:00:00 2026".to_owned(),
             fence,
         }
     }
@@ -325,7 +348,7 @@ mod tests {
         }
         let again = hold("h-new", 63, Kind::None);
         assert_eq!(
-            remembered.remember(again.clone(), |holder| holder != 41),
+            remembered.remember(again.clone(), |hold| hold.holder != 41),
             Ok(())
         );
         assert_eq!(
