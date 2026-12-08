@@ -38,7 +38,8 @@ struct Machine {
 
 /// A node of `skiff` in realm `work` over the receptors' folder
 /// `receptors`, holding nothing: a store of its own, and no session.
-/// Its parks are marked in the folder `parked` beside the receptors'.
+/// Its parks are marked in the folder `parked` beside the receptors',
+/// and its holders' folder is `own.held` there.
 fn node_over(receptors: &Path) -> Shared<Memory> {
     let (to_dial, _) = mpsc::unbounded_channel();
     let membership = Realm {
@@ -51,6 +52,7 @@ fn node_over(receptors: &Path) -> Shared<Memory> {
         Given {
             receptors: Some(receptors.to_owned()),
             parked: receptors.with_file_name("parked"),
+            held: receptors.with_file_name("own.held"),
             ..bare("/nowhere/steer".into(), None)
         },
         to_dial,
