@@ -398,6 +398,7 @@ mod tests {
             }
             "close" => return Some((vec![], Mode::Normal)),
             "back" => return Some((vec![], Mode::Listed(typed.to_owned()))),
+            "out" => return Some((vec![Does::Out], Mode::Listed(String::new()))),
             _ => return None,
         };
         Some((vec![Does::Choose(step)], Mode::Listed(typed.to_owned())))

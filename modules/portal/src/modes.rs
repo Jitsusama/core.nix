@@ -191,8 +191,12 @@ pub enum Does {
     Leave,
     /// The finder's choice moves, over what's now typed.
     Choose(Step),
-    /// The cell the finder's choice rests on is opened.
+    /// What the finder's choice rests on is opened: a cell, or a list
+    /// a level in.
     Open,
+    /// The finder's list goes out a level, to the list that names
+    /// each thing it lists.
+    Out,
     /// The cell shown before this one is opened, as an editor goes to
     /// its alternate buffer.
     Back,
@@ -1077,6 +1081,12 @@ impl Modes {
             (_, KeyCode::Char(typing @ ('i' | 'a' | 'I' | 'A' | '/' | '?' | ':'))) if plain => {
                 return self.typed_from_the_list(typing);
             }
+            (_, KeyCode::Char('-')) if plain => {
+                // Out a level, as in his file buffer: what was typed
+                // narrowed the list he leaves, and goes with it.
+                self.relisted();
+                return vec![Does::Out];
+            }
             (_, KeyCode::Enter) => {
                 self.asked = Some((KeyCode::Enter, now, Pressed::Once));
                 return vec![Does::Open];
@@ -1088,6 +1098,13 @@ impl Modes {
             }
         };
         vec![Does::Choose(step)]
+    }
+
+    /// The finder lists something else, a level out or a level in:
+    /// nothing is typed over the new list and the keys are the list's,
+    /// as his file buffer is in Normal once it shows another folder.
+    pub fn relisted(&mut self) {
+        self.mode = Mode::Listed(String::new());
     }
 
     /// A key that begins typing from the finder's list. `i`, `a` and
@@ -2098,6 +2115,26 @@ mod tests {
         let pasted = Event::Paste("jjG\r".to_owned());
         assert_eq!(modes.take(&pasted, TermMode::empty(), Instant::now()), []);
         assert_eq!(modes.mode, Mode::Listed("g".to_owned()), "a paste typed");
+    }
+
+    #[test]
+    fn minus_goes_out_a_level_from_the_finder_s_list_and_is_typed_at_its_prompt() {
+        let mut modes = normal();
+        pressed(&mut modes, &[letter(' '), letter('f')]);
+        // At the prompt it is a character of what he types.
+        pressed(&mut modes, &[letter('g'), letter('-')]);
+        assert_eq!(modes.mode, Mode::Find("g-".to_owned()));
+        pressed(&mut modes, &[key(KeyCode::Esc, NONE)]);
+        assert_eq!(pressed(&mut modes, &[letter('-')]), [Does::Out]);
+        assert_eq!(
+            modes.mode,
+            Mode::Listed(String::new()),
+            "what narrowed the list he left was kept over the one it's in"
+        );
+        // Held with Control it is no key of the list's, as any other.
+        let held = key(KeyCode::Char('-'), CONTROL);
+        assert_eq!(pressed(&mut modes, &[held]), []);
+        assert_eq!(noted(&modes), ["Ctrl+- not here", "i types", ":q closes"]);
     }
 
     #[test]
