@@ -259,29 +259,28 @@ def test_the_agents_door_offers_the_lent_builder_and_never_a_standing_one(
 BEGINNING = timedelta(minutes=3)
 # How long a door's daemon may take to end once its caller has gone.
 LEAVING = timedelta(minutes=2)
-# A builder that never ends: one that says a line and then nothing, so its caller leaves a
-# daemon that waits, and one that says a line over and over, so it leaves one mid-answer.
-BUILDS = {
-    "quiet": "echo begun; while :; do :; done",
-    "loud": "while :; do echo begun; i=0; while :; do i=$((i+1)); "
-    "case $i in 9999) break;; esac; done; done",
-}
+# A builder that never ends and says a line over and over, as a build does, so its caller
+# leaves a daemon mid-answer. One that said a line and then nothing ended its door the same.
+BUILD = (
+    "while :; do echo begun; i=0; while :; do i=$((i+1)); "
+    "case $i in 9999) break;; esac; done; done"
+)
 
 
-@pytest.mark.parametrize("build", ["quiet", "loud"])
-def test_a_caller_gone_mid_build_ends_its_door_unit_clean(lending: BaseMachine, build: str) -> None:
+def test_a_caller_gone_mid_build_ends_its_door_unit_clean(lending: BaseMachine) -> None:
     """A build's caller killed mid-build leaves no door unit said failed.
 
-    The door says it made the end clean, so a daemon that ended clean by itself fails this.
+    The door says, on a line of its own, that it made the end clean, so a daemon that ended
+    clean by itself fails this.
     """
     lending.wait_for_unit("nix-offload-standing.socket")
     units = "journalctl -o cat -u 'nix-offload-standing@*'"
     since = journal_cursor(lending.succeed("journalctl --sync; journalctl -n 0 --show-cursor"))
-    log = f"/tmp/left-{build}"
+    log = "/tmp/left"
     expression = (
-        f'derivation {{ name = "left-{build}-" + builtins.toString builtins.currentTime; '
+        'derivation { name = "left-" + builtins.toString builtins.currentTime; '
         'system = builtins.currentSystem; builder = "/bin/sh"; '
-        f'args = [ "-c" "{BUILDS[build]}" ]; }}'
+        f'args = [ "-c" "{BUILD}" ]; }}'
     )
     as_lender(
         lending,
@@ -297,7 +296,10 @@ def test_a_caller_gone_mid_build_ends_its_door_unit_clean(lending: BaseMachine, 
     ended = lending.succeed(f"journalctl --sync; {units} --after-cursor={shlex.quote(since)}")
     assert "Failed with result" not in ended, f"a door's unit failed for a leaving: {ended}"
     assert "Deactivated successfully" in ended, f"no door's unit ended clean: {ended}"
-    assert "once its caller had left" in ended, f"no door said it made a leaving clean: {ended}"
+    judged = [line for line in ended.splitlines() if line.startswith("nix-offload: this door's")]
+    assert any("with its caller gone, a clean end of its unit" in line for line in judged), (
+        f"no door said, on a line of its own, that it made a leaving clean: {ended}"
+    )
 
 
 def test_no_other_account_opens_the_standing_door(

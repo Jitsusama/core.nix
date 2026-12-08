@@ -8,6 +8,7 @@
   and each door's command, as a machine with the daemon's module runs it, ends 0 for a caller
   that leaves before a word, having passed on what its daemon said, where its daemon alone
   ends otherwise, and ends otherwise too when given a flag its daemon doesn't know; a door
-  whose daemon ends 1 with its caller still there fails, and its daemon gets the names the
-  door was given but those nix-offload sets for its own ssh
+  whose daemon ends 1 with its caller still there fails, each door saying on a line of its
+  own how it judged that end, and its daemon gets the names the door was given but those
+  nix-offload sets for its own ssh
 ''
