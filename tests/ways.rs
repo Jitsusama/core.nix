@@ -671,8 +671,8 @@ fn a_sibling_passes_on_no_way_to_the_machine_that_made_this_one() {
     );
     let log = far.ended();
     assert!(
-        log.contains("it is a way to skiff, the machine that made this one"),
-        "its log says nothing of the way let go: {log}"
+        !log.contains("skiff"),
+        "its log names the machine whose way it let go: {log}"
     );
 }
 
@@ -785,8 +785,8 @@ fn a_sibling_passes_on_no_way_to_its_maker_in_other_letters() {
     );
     let log = far.ended();
     assert!(
-        log.contains("it is a way to Skiff, the machine that made this one"),
-        "its log says nothing of the way let go: {log}"
+        !log.to_lowercase().contains("skiff"),
+        "its log names the machine whose way it let go: {log}"
     );
 }
 
@@ -827,5 +827,112 @@ fn a_record_of_the_maker_that_names_no_machine_keeps_no_way_passed_on() {
     assert!(
         !ways.join("tern").exists(),
         "a way is kept passed on while the record names no machine"
+    );
+}
+
+// Which machine the record names is no secret where the record was
+// laid as the machine was made: the node says it as `made_by` of its
+// machine to every end that takes facts, one weighed against the
+// record too, so two rooms one machine made can tell each other. No
+// line's silence about the name is to be read as keeping it there:
+// what is kept from such an end is a record kept on an end's first
+// word, which the node says to none (the council on ac9aac95, F7, 7
+// December 2026).
+#[test]
+fn an_end_weighed_against_a_laid_record_hears_which_machine_made_this_one() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, _ways) = kestrel(home);
+    fs::write(home.join("s").join("mycelium").join("made-by"), "skiff\n")
+        .expect("the record laid as it was made");
+    // osprey says it made kestrel, against what the record names.
+    let far = linked(home, "osprey", true);
+    let by = Instant::now() + PATIENCE;
+    let said = loop {
+        let frame = far.next(by);
+        if frame["Machine"]["declared"].is_object() {
+            break frame;
+        }
+    };
+    assert_eq!(
+        said["Machine"]["made_by"],
+        json!("skiff"),
+        "its machine as its node measured it says which machine made it: {said}"
+    );
+}
+
+// HBZALA, 7 December 2026: a way passed on under the name of the
+// machine that made this one was refused in a line of its own, ahead
+// of every other, and an end's lines go to the log of the machine that
+// dialled it. So any end that could pass a way, one that had said none
+// of its own too, read which machine the record holds by the names it
+// tried. Such an end reads of that name what it reads of any.
+#[test]
+fn a_way_under_the_makers_name_reads_as_any_from_an_end_that_said_none_of_its_own() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    let minute = SignedDuration::from_mins(1);
+    far.say(&saying(&[
+        (way("skiff", "192.0.2.66"), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    let log = far.ended();
+    for name in ["skiff", "tern"] {
+        let as_any = format!(
+            "it is a way to {name}, and one passed on is kept only from the machine that made \
+             this one or from one that has said its own way over its own link"
+        );
+        assert!(
+            log.contains(&as_any),
+            "its way to {name} is refused in other words than any name reads: {log}"
+        );
+        assert!(!ways.join(name).exists(), "a way to {name} is kept");
+    }
+}
+
+// The same of an end whose own way is held: where the maker said its
+// own way, one that differs is refused as any that differs from the
+// one held, and the maker's stands.
+#[test]
+fn a_way_that_differs_from_the_makers_own_is_refused_as_any_that_differs() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    a_worker(home);
+    let (_node, ways) = kestrel(home);
+    let mut maker = linked(home, "skiff", true);
+    assert_eq!(maker.ways(), [way("kestrel", "10.0.0.7")]);
+    let minute = SignedDuration::from_mins(1);
+    maker.say(&saying(&[(way("skiff", "10.0.0.1"), minute)]));
+    let own = ("skiff".to_owned(), way("skiff", "10.0.0.1"));
+    assert_eq!(kept(home, &ways.join("skiff")), own, "its own word");
+    let mut far = linked(home, "osprey", false);
+    far.declares_as_it_does("osprey");
+
+    far.say(&saying(&[
+        (way("osprey", "192.0.2.8"), minute),
+        (way("skiff", "192.0.2.66"), minute),
+        (way("tern", "192.0.2.10"), minute),
+    ]));
+
+    // Kept in the order said, so the one before it was judged.
+    assert_eq!(
+        kept(home, &ways.join("tern")),
+        ("osprey".to_owned(), way("tern", "192.0.2.10")),
+        "a way a sibling passed on after its own is kept"
+    );
+    assert_eq!(kept(home, &ways.join("skiff")), own, "the maker's stands");
+    let log = far.ended();
+    assert!(
+        log.contains("its way to skiff differs from the one held, heard from skiff"),
+        "it is refused in other words than any that differs: {log}"
     );
 }
