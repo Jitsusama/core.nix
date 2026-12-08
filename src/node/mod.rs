@@ -65267,6 +65267,45 @@ esac
         );
     }
 
+    // The security register's row on the change above, 8 December
+    // 2026: a session parked here to wake was noted still, where a
+    // room beside's word is held to one running or parked. By what
+    // the node lists for a carry asked back, a session it lets
+    // arrive is one its record holds on the other machine, so one
+    // parked here is none an honest carry brings.
+    #[tokio::test]
+    async fn an_unproven_carry_takes_no_cell_from_a_session_parked_here() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, store, handover) = skiff_with_terns_handover(dir.path());
+        leaves_harbours_cell(&handover, "HARBOR", None);
+        harbour_presents(&store, "parked", false);
+        shared.read_sessions();
+        let mut asker = shared.clone();
+        asker.client = i32::try_from(std::process::id()).ok();
+        let before = crate::lines::said().len();
+        asker
+            .relayed("tern", carried_from_tern(HARBOURS))
+            .await
+            .expect("its start is the carry's to judge");
+        harbour_presents(&store, "working", true);
+        shared.read_sessions();
+        assert_eq!(
+            stands(&shared),
+            "STAND1",
+            "one parked here as its carry is asked keeps what it stands as once it wakes"
+        );
+        let said = crate::lines::said();
+        let unnoted = "\"s-harbour\" carried from \"tern\" wouldn't be noted: it stands here";
+        assert_eq!(
+            said[before..]
+                .iter()
+                .filter(|line| line.contains(unnoted))
+                .count(),
+            1,
+            "and the log says once that it isn't noted: {said:?}"
+        );
+    }
+
     #[tokio::test]
     async fn each_minute_lets_go_of_a_machine_made_whose_time_is_up() {
         let dir = tempfile::tempdir().expect("a temporary folder");

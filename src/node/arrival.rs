@@ -1015,6 +1015,49 @@ mod tests {
         );
     }
 
+    // Council 000111, 8 December 2026: the line for a cell that
+    // stands as none said another session "here" went by it, of one
+    // that may live on any machine, and nothing said the later
+    // moment the cell came to stand, or stood no longer.
+    #[test]
+    fn a_cell_that_stands_as_none_is_said_so_and_said_again_each_time_that_moves() {
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        left(scratch.path(), "tern", "s-harbour", &harbour());
+        let arrivals = Arrivals::default();
+        arrivals.carried("s-harbour", from("tern"));
+        let mut sessions = [
+            session("s-harbour", "stand1", "skiff"),
+            session("s-real", "harbor", "tern"),
+        ];
+        let told = |words: &str| {
+            let said = crate::lines::said();
+            said.iter().filter(|line| line.contains(words)).count()
+        };
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW);
+        assert_eq!(
+            told(
+                "brought the cell \"HARBOR\", which a file in its handover names: another live \
+                  session goes by it, or two brought it, so it stands as none for now"
+            ),
+            1,
+            "a live session on another machine goes by it, and the log says so"
+        );
+        let stands = "session \"s-harbour\", carried here, now stands as the cell \"HARBOR\"";
+        let no_longer = "session \"s-harbour\", carried here, no longer stands as the cell";
+        sessions[1].state = State::Ended;
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW + 60_000);
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW + 120_000);
+        assert_eq!(told(stands), 1, "once that one ends it stands, said once");
+        sessions[1].state = State::Busy;
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW + 180_000);
+        arrivals.read(scratch.path(), "skiff", &sessions, NOW + 240_000);
+        assert_eq!(
+            (told(no_longer), told(stands)),
+            (1, 1),
+            "and once one goes by it again it stands as none, said once"
+        );
+    }
+
     #[test]
     fn an_arrived_session_stands_as_its_cell_and_its_address_names_it() {
         let scratch = tempfile::tempdir().expect("a scratch folder");
