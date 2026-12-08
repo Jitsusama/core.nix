@@ -10416,7 +10416,9 @@ impl<S: Store> End<S> {
     /// it doesn't where the record names another ([`weighed`]), and
     /// the far end of a line this node dialled as one no key proved;
     /// any other machine a key proved carries as before, with no such
-    /// word, a sibling whose word stands among them. A record
+    /// word, a sibling whose word stands among them. A carry back to
+    /// the machine that made this one is refused before the node is
+    /// asked anything ([`Self::starts_nowhere_back`]). A record
     /// of the maker that can't be read, or that names none, vouches
     /// for none. Where none is kept as a link opens, the first end
     /// a key proved to say it made this machine is kept, a room
@@ -10436,6 +10438,8 @@ impl<S: Store> End<S> {
                  sessions for it",
                 self.other, self.here
             ))
+        } else if let Some(why) = self.starts_nowhere_back(&quest, &to) {
+            Err(why)
         } else {
             self.node
                 .clone()
@@ -10473,6 +10477,41 @@ impl<S: Store> End<S> {
             // A link that dropped meanwhile has nobody to answer.
             let _ = answering.send((ask, reply));
         });
+    }
+
+    /// Why a carry of `quest`'s sessions to `to`, asked for the
+    /// person, is refused before this machine's node is asked
+    /// anything, if it is: this machine declares itself a worker, or
+    /// has yet to say what it declares, and `to` is the other end,
+    /// the machine kept as having made this one, which a key a hand
+    /// pinned proved ([`Self::vouches_for_its_maker`]). That machine
+    /// hears a room it made as a worker by its way in, and its end
+    /// starts nothing a worker asks but a gate
+    /// ([`Self::refused_of_worker`]): each session told to carry
+    /// would end here, its start there be refused, and it would run
+    /// nowhere, its files in the handover (KP0L6A's 517e9fc5, 8
+    /// December 2026). So none is told, and the refusal says each
+    /// runs on. The machine is named as this link holds it, never as
+    /// the ask says it.
+    ///
+    /// This end can't tell how the other reached it, so a machine
+    /// made for the person that declares itself a worker is refused
+    /// as a room is, though that machine's end would start its
+    /// sessions. One that declares itself no worker is refused
+    /// nothing here, and neither is a carry to any other machine, nor
+    /// one asked by an end this one doesn't vouch for: each is judged
+    /// as before.
+    fn starts_nowhere_back(&self, quest: &str, to: &str) -> Option<String> {
+        let (here, made) = (&self.here, &self.other);
+        let room = !matches!(self.homed.here, Here::Unjudged | Here::Lasting);
+        (room && to == made && self.vouches_for_its_maker()).then(|| {
+            format!(
+                "{here} carries none of {quest}'s sessions back to {made}, the machine that \
+                 made it: {made} starts nothing a worker asks but a gate, so where it hears \
+                 {here} as one each session would end on {here} and start nowhere. None was \
+                 told to carry, and each runs on where it is"
+            )
+        })
     }
 
     /// Ends the session held here as `held` for good, as the other end

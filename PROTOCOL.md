@@ -2377,7 +2377,14 @@ The lines are:
     false. The other end takes it only if its membership proved which
     machine asked and `checked` is true, then runs the carry's steps
     against its own node's socket, as `mycelium carry` does; otherwise
-    it refuses, saying why. No time limits the answer, since a carry
+    it refuses, saying why. An end whose machine declares itself a
+    worker, or has yet to say what it declares, refuses one that
+    names the asking machine as `to` where that is the machine kept
+    as having made its own (`made-by`, A Shared Quest), before its
+    node is asked anything: that machine's end starts nothing a
+    worker asks but a gate, so each session would end on the room
+    and start nowhere. No session is told, and the refusal says each
+    runs on. No time limits the answer, since a carry
     waits minutes for its sessions to end.
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
