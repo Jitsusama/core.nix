@@ -518,7 +518,7 @@ async fn a_session_is_brought_back_only_as_who_asked_its_carry_may_start_it() {
 #[tokio::test]
 async fn a_session_comes_back_in_no_looser_a_fence_than_its_carry_was_told_in() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let (mut skiff, session, _began) = carried_on(dir.path(), "WCJQSG");
     runs_commands(&mut skiff, dir.path());
     declares_agent_fence(&skiff.declared, |_| {});
     assert_eq!(
@@ -542,7 +542,12 @@ async fn a_session_comes_back_in_no_looser_a_fence_than_its_carry_was_told_in() 
         Some(FenceKind::Fence),
         "told fenced, its start declares that fence, though the person asked its carry"
     );
-    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
+    let failing = carry_fails(
+        &skiff,
+        (&session, newest_began(&skiff)),
+        "WCJQSG",
+        ("push", "it failed"),
+    );
     tokio::pin!(failing);
     let given = holder_given(dir.path(), &mut failing).await;
     let mut let_go = LetGo::default();
@@ -694,6 +699,13 @@ fn rests(
         )
         .expect("its start is marked");
     }
+}
+
+/// When the newest carry skiff keeps was ordered, which is when the
+/// node began to carry it on.
+fn newest_began(skiff: &Shared<Memory>) -> jiff::Timestamp {
+    let carries = kept::read(&skiff.carries, jiff::Timestamp::MIN).expect("they read");
+    carries.first().expect("a carry is kept").at
 }
 
 /// Has HARBOR's session leave again for the carry skiff keeps newest:
@@ -882,7 +894,7 @@ async fn a_session_seen_elsewhere_as_the_node_waits_is_started_by_nobody_and_its
 #[tokio::test]
 async fn an_agent_shown_unfenced_brings_a_fenced_session_back_in_its_fence() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let (mut skiff, session, _began) = carried_on(dir.path(), "WCJQSG");
     runs_commands(&mut skiff, dir.path());
     declares_agent_fence(&skiff.declared, |_| {});
     skiff.vouched = Some(Arc::new(Vouched {
@@ -892,7 +904,12 @@ async fn an_agent_shown_unfenced_brings_a_fenced_session_back_in_its_fence() {
         sprouted_from: None,
     }));
     told_again(&skiff, &json!({"fence": "fence"}));
-    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
+    let failing = carry_fails(
+        &skiff,
+        (&session, newest_began(&skiff)),
+        "WCJQSG",
+        ("push", "it failed"),
+    );
     let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
     assert!(
         given.iter().any(|word| word == "--within")
@@ -909,7 +926,7 @@ async fn an_agent_shown_unfenced_brings_a_fenced_session_back_in_its_fence() {
 #[tokio::test]
 async fn a_session_comes_back_in_the_fence_it_ran_in_here_whatever_its_arrival_declares() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (mut skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    let (mut skiff, session, _began) = carried_on(dir.path(), "WCJQSG");
     runs_commands(&mut skiff, dir.path());
     declares_agent_fence(&skiff.declared, |_| {});
     told_again(&skiff, &json!({"fence": "strict", "ran": "fence"}));
@@ -924,7 +941,12 @@ async fn a_session_comes_back_in_the_fence_it_ran_in_here_whatever_its_arrival_d
         None,
         "and none for one that ran unfenced, bound where no person works"
     );
-    let failing = carry_fails(&skiff, (&session, began), "WCJQSG", ("push", "it failed"));
+    let failing = carry_fails(
+        &skiff,
+        (&session, newest_began(&skiff)),
+        "WCJQSG",
+        ("push", "it failed"),
+    );
     let (given, _let_go) = given_and_held(dir.path(), Box::pin(failing)).await;
     assert!(
         !given.iter().any(|word| word == "--within"),
@@ -1125,5 +1147,31 @@ async fn a_failure_is_kept_against_the_carry_that_failed_and_not_one_ordered_sin
     let told = told_orderer(&skiff);
     let words = "HARBOR doesn't run again here, on skiff: its newest carry from here isn't \
                  kept as failed, so it may be on its way yet.";
+    assert!(told.contains(words), "{words}: {told}");
+}
+
+// A record there but unreadable was told as no record: the node "keeps
+// no carry of it", where the truth is it couldn't read what it keeps
+// (a reader's row on the change of 8 December 2026).
+#[tokio::test]
+async fn a_record_of_carries_that_cant_be_read_is_told_as_that_and_starts_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, session, began) = carried_on(dir.path(), "WCJQSG");
+    fs::remove_file(&skiff.carries).expect("its record goes");
+    fs::create_dir(&skiff.carries).expect("a folder stands where it was");
+    tokio::time::timeout(
+        PATIENCE,
+        carry_fails(&skiff, (&session, began), "WCJQSG", ("share", "it failed")),
+    )
+    .await
+    .expect("it ends, nothing to wait for");
+    assert!(
+        !dir.path().join("given").exists(),
+        "no holder is given anything to start"
+    );
+    assert_eq!(word_left(&skiff, "s-harbour"), None, "and no word is left");
+    let told = told_orderer(&skiff);
+    let words = "HARBOR doesn't run again here, on skiff: this node's record of its carries \
+                 couldn't be read, so whether one of it is on its way can't be told: ";
     assert!(told.contains(words), "{words}: {told}");
 }
