@@ -101,18 +101,18 @@ function resorted(held, kept, heard) {
     return sorting;
 }
 
-// Whether a change the node told (Daemon.qml's `told`) moves anything a
-// shut launcher reads: a session new, gone, or carrying a new digest of
-// what's read shut (the node's `told`, which leaves out a session's step,
-// usage, times, and working against listening). A whole answer always
-// does. With the launcher shut, each change of a session's step had cost
-// the shell's main thread 20 to 370 ms of sorting and binding that
-// nothing on screen read; of Joel's 113 sessions' changes in 30 s on
-// 2026-11-09, 21 of 26 moved nothing else.
+// Whether a change the node told (Daemon.qml's `told`) moves anything
+// the shell reads: a session new, gone, or carrying a new digest of what
+// it reads (the node's `told`, which leaves out a session's step, what it
+// used and its times, shown only on rows the agents daemon makes). A
+// whole answer always does. Each change of a session's step had cost the
+// shell's main thread 20 to 370 ms of sorting and binding that nothing
+// on screen read; of Joel's 113 sessions' changes in 30 s on 2026-11-09,
+// 21 of 26 moved nothing else.
 // Its lists are read by length and index, since one passed through a QML
 // signal, as Daemon.qml's `told` passes it, is a list Array.isArray
 // doesn't take for an array.
-function movesShut(answer) {
+function movesRead(answer) {
     const changed = answer?.changed;
     if ((answer?.gone?.length ?? 0) > 0 || answer?.records !== undefined) {
         return true;
@@ -186,10 +186,6 @@ function said(from, names) {
     return kept;
 }
 
-// The OpenTelemetry gen_ai names pi's usage carries, kept as pi says them.
-const USAGE = ["gen_ai.request.model", "gen_ai.response.model", "gen_ai.provider.name", "last",
-    "today", "context", "turns"];
-
 // How a session stands, in the contract's words: working, listening or
 // needs while it runs, unreachable while its machine can't be, parked or
 // closed.
@@ -207,12 +203,12 @@ function standing(one, how) {
 }
 
 // One session as the contract's record. `how` is live, parked or closed,
-// and `machine` this machine's name.
+// and `machine` this machine's name. Its step, what it used, what it
+// cost and since when aren't said: the shell isn't told of them
+// (PiSource.qml's watch), and the agents daemon serves them on its rows.
 function record(one, how, machine) {
     const { presence } = one;
     const id = String(presence.session ?? one.file);
-    const usage = presence.usage ?? null;
-    const cost = usage?.["pi.cost.usd"] ?? null;
     const quest = presence.questInfo ?? null;
     const kept = {
         key: `session:${id}`,
@@ -223,14 +219,9 @@ function record(one, how, machine) {
         here: one.here ?? true,
         state: standing(one, how)
     };
-    const step = presence.stepDetail ?? null;
     return Object.assign(kept,
         said({ title: quest?.title, folder: presence.cwd, repo: presence.repo,
-            since: presence.since, wants: presence.wants }, ["title", "folder", "repo", "since",
-            "wants"]),
-        step ? { step: said(step, ["kind", "name", "detail", "since"]) } : {},
-        usage ? { usage: said(usage, USAGE) } : {},
-        cost ? { "cost.usd": cost } : {},
+            wants: presence.wants }, ["title", "folder", "repo", "wants"]),
         quest ? { "pi.quest": said(quest, ["id", "title", "short", "status", "kind"]) } : {},
         said({ "pi.orchestratedBy": presence.orchestratedBy, "pi.held": one.held },
             ["pi.orchestratedBy", "pi.held"]));

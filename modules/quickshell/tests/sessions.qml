@@ -1506,14 +1506,15 @@ ShellRoot {
         expect("of a kitty's several windows, one unnamed by kitty's own list",
             unseen.window.id === 20, unseen.window.id);
         // Then it rests, as a session's own work moves it, its window
-        // the same, with the launcher showing it, since a shut one holds
-        // a turn between working and listening back (PiSource.js).
+        // the same: a turn between working and listening moves what the
+        // node tells of it, so the change carries a new digest
+        // (PiSource.js).
         stage = "resting";
         retoldBefore = Object.assign({}, retold);
-        PiSource.showing = true;
         tell({
             changed: [{
                 key: "session:s-NOWIN6",
+                told: "0000000000000003",
                 presence: { session: "s-NOWIN6", addresses: ["NOWIN6"], busy: false,
                     terminal: root.terminal("unix:@kitty-600", "1") }
             }]
@@ -1523,18 +1524,17 @@ ShellRoot {
     // Only a running session moved, so what reads the parked and the
     // closed isn't told they did.
     function resting() {
-        if (find("NOWIN6")?.presence.busy !== false || !whens.includes(null))
+        if (find("NOWIN6")?.presence.busy !== false)
             return;
-        // Shut, it watched only what moves a session's `told`, and shown,
-        // it asked again under the same watch for every change.
-        expect("a shut launcher's watch asks for what it reads, a shown one's for all",
-            JSON.stringify(whens[0]) === '["told"]' && rewatched,
+        // It watches only what moves a session's `told`, and never asks
+        // again for the rest, which nothing of the shell's shows.
+        expect("its watch asks only for what the shell reads, and is asked once",
+            whens.length === 1 && JSON.stringify(whens[0]) === '["told"]' && !rewatched,
             `${JSON.stringify(whens)}, asked again under its id: ${rewatched}`);
         expect("a running session moving alone tells no parked or closed one",
             retold.parked === retoldBefore.parked && retold.closed === retoldBefore.closed,
             `parked told ${retold.parked - retoldBefore.parked}, closed `
             + `${retold.closed - retoldBefore.closed}`);
-        PiSource.showing = false;
         // niri opening OTHER2's window anew, by the app id its record names,
         // is told by the windows daemon, and the session's window follows.
         const windows = Niri.windows;
@@ -1578,15 +1578,26 @@ ShellRoot {
             focused: false })] });
         expect("a window retitled makes no session's window again", root.windowsMade === made,
             `made ${root.windowsMade - made} times`);
+        // A session's step moving alone, which a node that holds none
+        // back still sends, is heard and sorted into nothing; the change
+        // after it, moving what the node tells of one, is taken.
+        sortsBefore = Object.assign({}, PiSource.sorts);
+        tell({ changed: [{ key: "session:s-NOWIN6", step: "edit",
+            presence: Object.assign({}, find("NOWIN6").presence, { step: "edit" }) }] });
         stage = "ended";
         tell({ changed: [{ key: "session:s-OTHER2", state: "ended", standing: "closed",
             told: "0000000000000002" }] });
     }
+    property var sortsBefore: null
 
     // One the node says has ended goes, though its record stays.
     function ended() {
         if (addresses() !== "FARAWY NOWIN6 OUTRCH")
             return;
+        const sorts = [PiSource.sorts.heard - sortsBefore.heard,
+            PiSource.sorts.taken - sortsBefore.taken];
+        expect("a change moving only a session's step is heard and not taken, the next is",
+            sorts[0] === 2 && sorts[1] === 1, `heard ${sorts[0]}, taken ${sorts[1]}`);
         stage = "lost";
         node.active = false;
         root.answering.connected = false;
@@ -3682,9 +3693,10 @@ ShellRoot {
                         && ask.keys === undefined) {
                         root.whens = root.whens.concat([ask.when ?? null]);
                         if (root.answering === asked && ask.id === root.watchId) {
-                            // Asked again under its id, as the launcher
-                            // showing or shutting asks: the watch keeps on,
-                            // and sends what it held back, here nothing.
+                            // Asked again under its id, which nothing
+                            // does now: the shell once asked so as the
+                            // launcher showed a session, for all the node
+                            // had held back.
                             root.rewatched = true;
                             Qt.callLater(root.check);
                             return;

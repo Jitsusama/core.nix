@@ -437,20 +437,16 @@ QtObject {
             + "stillComing startedStillComing cameAfterAll startedCameAfterAll")
             failures.push(`the whys said plainly: "${plainWhys}"`);
 
-        // Past 80% of its window its row says how full, in whole percent,
-        // and nothing under it or where the record says no context.
-        const figureWords = { full: "{share}% full", contextOf: "{used} of {limit}",
-            turnTook: "{took} \u00b7 {out} out", firstToken: "{took} first token",
-            tokensOf: "{sent} in \u00b7 {out} out", cacheRead: "{share}% read" };
-        const fills = [[842, 1000, "84% full"], [799, 1000, ""], [null, 200000, ""],
-            [5, 0, ""]].map(([used, limit, want]) => {
-            const got = SessionRow.full({ context: { used, limit } }, figureWords);
-            return got === want ? "" : `${used} of ${limit}: "${got}", not "${want}"`;
-        }).filter(one => one !== "");
-        if (SessionRow.full(undefined, figureWords) !== "")
-            fills.push("one with no usage said it was full");
-        for (const fill of fills)
-            failures.push(`how full: ${fill}`);
+        // A row says how full its session is by the item its side keeps
+        // longest, the daemon's rows and the shell's alike; one that says
+        // only how it stands and what it spent says none.
+        const fills = JSON.stringify([
+            SessionRow.saysFull(SessionRow.side("working", "$4.20", "84% full")),
+            SessionRow.saysFull([{ said: "84% full", keep: 5 }, { said: "parked", keep: 4 }]),
+            SessionRow.saysFull(SessionRow.side("working", "$4.20", "")),
+            SessionRow.saysFull([]), SessionRow.saysFull(undefined)]);
+        if (fills !== "[true,true,false,false,false]")
+            failures.push(`how full a row says it is, by its side: ${fills}`);
         // Landed's row says at its right how many landed today, never
         // how many are to read, which For You alone counts.
         const standing = { today: "{count} today", none: "none today" };

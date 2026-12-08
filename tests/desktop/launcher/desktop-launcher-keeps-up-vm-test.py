@@ -418,19 +418,25 @@ def stepped(desktop: Desktop) -> int:
     )
 
 
-def test_a_shut_launcher_takes_no_step_only_it_shows(desktop: Desktop) -> None:
-    """With the launcher shut, sessions moving only their steps wake the shell not at all.
+def unheard(desktop: Desktop, where: str) -> None:
+    """Hold that the shell sorts pi's sessions no more while the node moves their steps on."""
+    before, at = sorts(desktop), stepped(desktop)
+    retry(lambda _: stepped(desktop) >= at + STEPS, REACHING)
+    after = sorts(desktop)
+    assert after == before, (
+        f"{where}, the shell sorted pi's sessions as the node moved {stepped(desktop) - at}"
+        f" steps and nothing else: {before} then {after}"
+    )
 
-    Joel's 113 sessions changed 26 times in 30 s, 21 of them only in their step and usage, and
-    each cost his closed shell's main thread 20 to 370 ms (2026-11-09); of the rest, a quarter
-    of all his changes turned only between working and listening, at about 50 ms each
-    (2026-11-10). Skipping their sorting still parsed each change, and none of 56 a minute
-    moved what a shut launcher reads (2026-11-11), so the shell asks the node to send a change
-    only as that moves. Turning between working and listening moves it, since the shut foot
-    counts those working (mycelium #201), so these sessions keep theirs. Opened into Agents, it
-    takes them; opened onto On or home, which show no session's step, it doesn't, since that
-    catch-up cost Joel's openings 44 to 90 ms (2026-11-15). It runs before the arrows, which want
-    them taken.
+
+def test_the_shell_takes_no_change_moving_only_a_sessions_step(desktop: Desktop) -> None:
+    """Sessions moving only their steps wake the shell not at all, the launcher shut or open.
+
+    Joel's 113 sessions changed 26 times in 30 s, 21 of them only in step and usage, each
+    costing his shut shell's main thread 20 to 370 ms (2026-11-09), so the shell asks the node
+    for a change only as what it reads moves. Working turning to listening moves that (mycelium
+    #201), so these sessions keep theirs. Opened into Agents it once asked for all the node held
+    back, 15 to 53 ms of his openings (2026-12-07), for steps only the agents daemon's rows show.
     """
     machine = desktop.machine
     machine.wait_until_fails(desktop.in_session(LAUNCHER_OPEN), timeout=timedelta(seconds=10))
@@ -441,21 +447,14 @@ def test_a_shut_launcher_takes_no_step_only_it_shows(desktop: Desktop) -> None:
         # all written before the first step, and the node tells of them within a second or two
         # (mycelium's PROTOCOL.md).
         retry(lambda _: stepped(desktop) >= STEPS, REACHING)
-        before = sorts(desktop)
-        at = stepped(desktop)
-        retry(lambda _: stepped(desktop) >= at + STEPS, REACHING)
-        after = sorts(desktop)
-        assert after["heard"] == before["heard"], (
-            f"the shut launcher heard {after['heard'] - before['heard']} changes while the node"
-            f" moved {stepped(desktop) - at} steps, which moved only steps and standing"
-        )
+        unheard(desktop, "shut")
         desktop.as_account("qs ipc call launcher toggle")
         try:
             desktop.launcher_ready()
             desktop.down_to("Agents")
             desktop.step_in()
             desktop.launcher_until(lambda shown: len(shown["held"]) == 1)
-            retry(lambda _: sorts(desktop)["taken"] > after["taken"], REACHING)
+            unheard(desktop, "open inside Agents")
         finally:
             desktop.close_launcher()
     finally:

@@ -257,31 +257,20 @@ function hue(stands, warns) {
 // $4.20", and is kept longest, since it's why the row asks for a look;
 // beside it how the session stands outlasts the money, which gives way
 // first, since the drawer and Today say the spend (VKCF3Z, 2026-11-07).
+const KEPT_LONGEST = 5;
 function side(doing, spent, filled) {
     const tier = filled ?? "";
     const [stands, costs] = tier !== "" ? [4, 3] : [3, 4];
-    return [{ said: tier, keep: 5 }, { said: doing, keep: stands }, { said: spent, keep: costs }]
-        .filter(item => item.said !== "");
+    return [{ said: tier, keep: KEPT_LONGEST }, { said: doing, keep: stands },
+        { said: spent, keep: costs }].filter(item => item.said !== "");
 }
 
-// How full a session's context is, as a whole percent of its window, from
-// its record's `usage.context` ({ used, limit }), the harness's count of
-// what the next turn sends; 0 where it isn't said. Past FULL_AT it's tier 2
-// on its row (the design's figures, 2026-11-06): a compaction is near, and
-// each turn sends most of a window.
-const FULL_AT = 80;
-const PERCENT = 100;
-function fullness(usage) {
-    const used = Number(usage?.context?.used ?? 0);
-    const limit = Number(usage?.context?.limit ?? 0);
-    return limit > 0 && used > 0 ? Math.floor(used / limit * PERCENT) : 0;
-}
-
-// What its row says of how full it is, in the vocabulary's words, only past
-// FULL_AT; "" below it.
-function full(usage, said) {
-    const share = fullness(usage);
-    return share >= FULL_AT ? String(said.full ?? "").replace("{share}", share) : "";
+// Whether a row's side says how full its session is: it holds the item
+// kept longest, as the agents daemon's rows keep it too
+// (modules/agents/src/figures.rs's side). Read from the row, since the
+// shell isn't told what a session used (PiSource.qml).
+function saysFull(items) {
+    return (items ?? []).some(item => item.keep === KEPT_LONGEST);
 }
 
 // When a closed session ended, at its right: "closed 23:41" today, and
