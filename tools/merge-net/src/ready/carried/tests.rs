@@ -6,6 +6,8 @@ use std::process::Command;
 
 use super::*;
 
+mod parted;
+
 fn named(whole: &[&str], subtests: &[&str]) -> Named {
     let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
     Named {
@@ -15,8 +17,8 @@ fn named(whole: &[&str], subtests: &[&str]) -> Named {
 }
 
 /// A nix that runs `script` in its place.
-fn stand_in(script: &str) -> impl Fn() -> Command {
-    move || {
+fn stand_in(script: &str) -> impl Fn(&str) -> Command + Sync {
+    move |_| {
         let mut shell = Command::new("sh");
         shell.args(["-c", script, "nix"]);
         shell
@@ -96,6 +98,7 @@ fn nix_is_asked_each_tests_derivation_at_the_commit_in_one_evaluation() {
             "git+file:///a tree?rev=c1#checks.x86_64-linux",
             "--apply",
             "checks: map (name: checks.${name}.drvPath) [ \"vm-a\" \"vm-b\" ]",
+            "--no-eval-cache",
         ],
         "what nix is asked for the VM tests' derivations isn't what reads them"
     );
@@ -132,7 +135,7 @@ fn what_nix_doesnt_say_plainly_carries_nothing() {
             "stopped",
             "exit 124",
             two,
-            "stopped, not done within 300 seconds, which says nothing of them: ask \
+            "stopped, not done within 360 seconds, which says nothing of them: ask \
              merge-net ready again, or take origin's main in and pass each VM test at \
              that head, which asks nix nothing",
         ),
@@ -196,7 +199,7 @@ fn what_nix_doesnt_say_plainly_carries_nothing() {
             "{name}: whether the ask is made again was misread"
         );
     }
-    let unstarted = drvs(&|| Command::new("/no/such/timeout"), "/a", "c1", two);
+    let unstarted = drvs(&|_| Command::new("/no/such/timeout"), "/a", "c1", two);
     assert!(
         unstarted
             .as_ref()

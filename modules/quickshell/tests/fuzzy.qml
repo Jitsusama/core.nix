@@ -287,6 +287,13 @@ QtObject {
         for (const [query, text] of unseen)
             if (Fuzzy.match(Fuzzy.prepare(text), Fuzzy.words(query), true).score >= 0)
                 failures.push(`"${query}" started a word after an unseen character in "${text}"`);
+        // A hyphen or an apostrophe past ASCII is typed as a keyboard's:
+        // these are the words Provider.qml's thing closes up among a
+        // row's keywords, so a name written with one gains what one
+        // written in ASCII does.
+        const alike = Fuzzy.words("Join a Wi\u2011Fi e\u2010mail What\u2019s").join(" ");
+        if (alike !== "join a wi-fi e-mail what's")
+            failures.push(`a hyphen and an apostrophe past ASCII were typed as "${alike}"`);
 
         // A row found by a word its name doesn't say shows that word after
         // its name, and none its name says already: a word typed that
@@ -310,6 +317,7 @@ QtObject {
             "[review] ~tern~ {(wi-fi)} `box`_ reviews terns wifi boxes changes"];
         const curled = ["\u201cReview\u201d tern", "\u201creview\u201d tern reviews changes"];
         const dashed = ["Plan\u2014draft now", "plan\u2014draft now drafts later"];
+        const unbroken = ["Join a Wi\u2011Fi network", "join a wi\u2011fi network wifi wireless"];
         const long = `a${"!".repeat(20000)}b Review`;
         // Review ends inside what's read of a name and tern one letter past it.
         const edged = `${"a ".repeat(95)}Review tern`;
@@ -376,6 +384,14 @@ QtObject {
             // long dash is the name's, as its plural is.
             ["reviews", curled, ""], ["reviews ch", curled, "changes"],
             ["drafts", dashed, ""], ["draft la", dashed, "later"],
+            // A hyphen past ASCII closes up as ASCII's does, and a word
+            // of the row's own is said as the row writes it, its hyphen
+            // or apostrophe past ASCII kept, also where a letter's lower
+            // case is two and the text is made from its codes.
+            ["wifi", unbroken, ""],
+            ["mail", ["Thunderbird", "thunderbird e\u2010mail"], "e\u2010mail"],
+            ["what's", ["News", "news what\u2019s new"], "what\u2019s"],
+            ["what", ["Writer", "\u0130stanbul writer what\u2019s"], "what\u2019s"],
             // A name another program wrote is read no further than a row
             // draws it, however long its run of marks, and its other
             // words no further than a bounded run: a word past either is
@@ -572,7 +588,7 @@ QtObject {
         for (const failure of failures.concat(slow))
             console.warn(failure);
         const asked = Object.keys(firsts).length + nothing.length + Object.keys(atMost).length + 9
-            + afterMark.length + unseen.length
+            + afterMark.length + unseen.length + 1
             + Object.keys(cases.found).length + echoes.length;
         console.warn(failures.length > 0 ? `${failures.length} of ${asked} went wrong`
             : slow.length > 0 ? `${slow.length} of ${asked} too slow in this process`

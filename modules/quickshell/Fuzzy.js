@@ -137,6 +137,35 @@ function begins(mask, ws) {
 // A letter or a digit, either side of a hyphen that joins a word.
 const JOINED = /[a-z0-9\u00c0-\u024f]/i;
 const HYPHEN = 45;
+const APOSTROPHE = 39;
+
+// A hyphen or an apostrophe past ASCII, read as the one a keyboard
+// types: U+2010, Unicode's own hyphen, U+2011, the one that never breaks
+// a line, which is how a page writes Wi-Fi, and U+2019, the curled
+// apostrophe a writing tool makes of the straight one. Each is ASCII's
+// in a text made ready and in the words typed, so "wifi" and "wi-fi"
+// find a Wi-Fi written with either hyphen and "what's" a What's written
+// curled, where each was a mark of its own, the word after it found and
+// the word across it missed. One for one, so the letters' places stand.
+// The daemons' matcher reads the same (modules/ready-rows/src/fuzzy.rs).
+// twinOf alone says which ASCII one each is, so the list is kept once.
+const ALIKE = /[\u2010\u2011\u2019]/g;
+function twinOf(code) {
+    if (code === 0x2010 || code === 0x2011) return HYPHEN;
+    return code === 0x2019 ? APOSTROPHE : 0;
+}
+function twinned(text) {
+    return text.replace(ALIKE, one => String.fromCharCode(twinOf(one.charCodeAt(0))));
+}
+
+// A word of a text made ready, as its text writes it: each hyphen or
+// apostrophe past ASCII put back where the word, read at `at`, has
+// ASCII's. The word shown after a row's name is drawn so, or a row's own
+// "what's", written curled, would be shown with a typewriter's.
+function untwinned(item, at, word) {
+    return word.replace(/['-]/g, (one, i) =>
+        twinOf(item.text.charCodeAt(at + i)) > 0 ? item.text[at + i] : one);
+}
 
 // What kindOf and lower case say of each ASCII character, worked out once,
 // so making a text ready makes no string for each of its letters. Those,
@@ -186,17 +215,24 @@ function prepare(text) {
     let mask = 0;
     let first = 0;
     let before = white;
+    let alike = false;
     for (let j = 0; j < n; j++) {
         const code = source.charCodeAt(j);
         const kind = code < ASCII ? asciiKinds[code] : kindOf(source[j]);
         bonus[j] = bonusFor(before, kind);
         before = kind;
-        codes[j] = code < ASCII ? asciiLower[code] : lowerOf(source[j]);
+        if (code < ASCII) {
+            codes[j] = asciiLower[code];
+        } else {
+            const twin = twinOf(code);
+            alike = alike || twin > 0;
+            codes[j] = twin || lowerOf(source[j]);
+        }
         mask |= bitOf(codes[j]);
         if (bonus[j] > 0) first |= bitOf(codes[j]);
     }
     const lower = source.toLowerCase();
-    const folded = lower.length === n ? lower : textOf(codes);
+    const folded = lower.length !== n ? textOf(codes) : alike ? twinned(lower) : lower;
     return Object.assign({ text: source, folded: folded, bonus: bonus, mask: mask,
         starts: first }, closedUp(source, folded, bonus));
 }
@@ -308,10 +344,10 @@ function worth(bonus, at, m, whole) {
 // Whether the letter at `at` follows an apostrophe inside a word, as the
 // s of "what's" and the ll of "you'll" do: those letters are the word's
 // own, so they're never a word typed whole, though they can still be
-// found by, as "roll" finds "rock'n'roll".
+// found by, as "roll" finds "rock'n'roll". The text is an item's made
+// ready, where a curled apostrophe is the straight one already.
 function broken(text, at) {
-    const c = text[at - 1];
-    return (c === "'" || c === "\u2019") && at > 1 && kindOf(text[at - 2]) > delimiter;
+    return text[at - 1] === "'" && at > 1 && kindOf(text[at - 2]) > delimiter;
 }
 
 // The best place one word of a query (already in lower case) starts a word
@@ -366,9 +402,10 @@ function plainly(typed) {
     return String(typed).trim().toLowerCase().replace(/\s+/g, " ").replace(/\s*\?$/, "");
 }
 
-// The words of a query, in lower case.
+// The words of a query, in lower case, a hyphen or an apostrophe past
+// ASCII as a keyboard's (twinOf), as a text made ready has them.
 function words(query) {
-    return String(query).toLowerCase().split(/\s+/).filter(w => w.length > 0);
+    return twinned(String(query).toLowerCase()).split(/\s+/).filter(w => w.length > 0);
 }
 
 // The word that found a thing by what else it's called ("sleep" for
@@ -436,11 +473,12 @@ function saidAs(typed, name, keywords) {
     }).filter(inOwn => inOwn.includes(true));
     if (lands.length === 0)
         return "";
+    const written = one => untwinned(row, one.at, one.word);
     for (let at = 0; at + lands.length <= own.length; at++) {
         if (lands.every((inOwn, i) => inOwn[at + i]))
-            return own.slice(at, at + lands.length).map(one => one.word).join(" ");
+            return own.slice(at, at + lands.length).map(written).join(" ");
     }
-    return own[lands[0].indexOf(true)].word;
+    return written(own[lands[0].indexOf(true)]);
 }
 
 // What match answers for an item that doesn't match, shared so a miss

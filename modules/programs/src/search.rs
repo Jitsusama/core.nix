@@ -187,5 +187,10 @@ mod tests {
             "Wi-Fi Radio wifi  ",
             "a hyphened word closed up, and the shell's join of two empty fields"
         );
+        assert_eq!(
+            called("Wi\u{2011}Fi Radio", None, None),
+            "Wi\u{2011}Fi Radio wifi  ",
+            "a word written with the hyphen that never breaks a line closed up too"
+        );
     }
 }

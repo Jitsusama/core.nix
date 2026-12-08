@@ -23,11 +23,13 @@
 //! comes too late for a machine that switched, so none stands this
 //! way.
 //!
-//! The derivations are asked of nix in one evaluation a commit, each
-//! stopped at five minutes as the builds at the merge are at theirs
-//! (`merged.rs`). Whatever nix doesn't say plainly carries nothing, and
-//! a nix that was stopped, killed or never ran says to ask again, since
-//! it says nothing of the tests.
+//! The derivations are asked of nix at the head and at the merge at
+//! once, each commit's tests in up to four parts where they are many,
+//! no more nix at once than the machine's cores and free memory have
+//! room for (`merged/parts.rs`), and each part stopped at a limit that
+//! grows with the tests it holds ([`within`]). Whatever nix doesn't
+//! say plainly carries nothing, and a nix that was stopped, killed or
+//! never ran says to ask again, since it says nothing of the tests.
 //!
 //! Only the tests `needs` named are asked of: those the change moved
 //! from its own base. One that main has since made read the change is
@@ -36,9 +38,11 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::Output;
+use std::process::{Command, Output};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Mutex, PoisonError};
 
-use super::merged::{Nix, STOPPED, UNRUN, lands_as, stopped_within};
+use super::merged::{Nix, STOPPED, UNRUN, lands_as, parts, stopped_within};
 use crate::SYSTEM;
 use crate::gated::{Heard, Named};
 use crate::state::short;
@@ -234,10 +238,10 @@ fn carried(commit: &str, said: Result<Option<String>, Uncarried>) -> Result<bool
 /// holds or nix didn't say.
 fn at_the_merge(commit: &str, main: &str, named: &Named) -> Result<Option<String>, Uncarried> {
     let top = crate::git(&["rev-parse", "--show-toplevel"]).map_err(Uncarried::owed)?;
-    let nix = || stopped_within(WITHIN);
     let kept = (crate::state::State::from_env().root, crate::state::now());
     let weighed = (kept.0.as_path(), kept.1);
-    at_the_merge_by(&nix, (Path::new("."), &top), (commit, main), named, weighed)
+    let at = (Path::new("."), top.as_str());
+    at_the_merge_by(&stopped_within, at, (commit, main), named, weighed)
 }
 
 /// When `ready` first weighed the pace test's pass at `commit`, a head
@@ -406,18 +410,149 @@ fn stands(
     }
 }
 
-/// How long nix may take to say a commit's derivations, in seconds. On
-/// 7 December it took 8 for two VM tests, and the net's own evaluations
-/// take about 16, so one past five minutes waits on something that
-/// isn't coming.
-const WITHIN: &str = "300";
+/// How long nix may take to say a commit's derivations whatever their
+/// count, in seconds, and how long more for each VM test asked of
+/// ([`within`]). On 7 December it took 8 for two VM tests, and the
+/// net's own evaluations take about 16, so five minutes was the whole
+/// limit. On 8 December a change to files nearly every desktop test
+/// is built from had 32 named: asked by hand, nix took 488 seconds to
+/// say them, on 96 cores at a load of 37 to 64, about 15 a test. Under
+/// the one limit each ask was stopped at 300, asking again ended the
+/// same, and the change's passes went stale behind main while it ran
+/// them again at a new head. Twice what a test took under that load
+/// is allowed for each.
+const WITHIN: usize = 300;
+const EACH: usize = 30;
+
+/// The longest nix may take whatever it is asked of, in seconds: an
+/// hour, as the builds at the merge have at the most. The count comes
+/// from the head's own `needs`, and a wait with no end is no answer.
+const AT_MOST: usize = 60 * 60;
+
+/// How many seconds nix may take to say the derivations of `tests` VM
+/// tests, as it is told.
+fn within(tests: usize) -> String {
+    let grown = EACH.saturating_mul(tests).saturating_add(WITHIN);
+    grown.min(AT_MOST).to_string()
+}
+
+/// At most this many nix say a commit's VM tests, each a part of them,
+/// and no part holds fewer than `AT_LEAST` tests where there are that
+/// many. Nix evaluates on one core, so the 32 tests of 8 December,
+/// eight to a nix, are said in about the time eight take; and main
+/// moves about once in six minutes, so an answer that takes eight is
+/// of a main already gone.
+const PARTS: usize = 4;
+const AT_LEAST: usize = 4;
+
+/// The parts `tests` are asked in, in their order: as many as hold
+/// [`AT_LEAST`] each, [`PARTS`] at the most, and none more than one
+/// test larger than another, so no nix is started for a test or two
+/// left over.
+fn cut<'a, 'b>(tests: &'a [&'b str]) -> Vec<&'a [&'b str]> {
+    let count = (tests.len() / AT_LEAST).clamp(1, PARTS);
+    let (each, more) = (tests.len() / count, tests.len() % count);
+    let mut left = tests;
+    let part = |at: usize| {
+        let (part, rest) = left.split_at(each + usize::from(at < more));
+        left = rest;
+        part
+    };
+    (0..count).map(part).collect()
+}
+
+/// Makes the command that runs nix, told how many seconds it may
+/// take; by a thread for each part of the tests at each commit.
+type Timed<'a> = &'a (dyn Fn(&str) -> Command + Sync);
+
+/// The derivation of each of `tests`, in their order, at the head and
+/// at what it lands as, `revs`, in the checkout at `top`: both asked
+/// at once, each in parts where the tests are many ([`cut`]), since
+/// one says nothing of the other and each part has its own limit. No
+/// more than `at_once` nix run together, the thread that asked being
+/// one, so every part is asked though the machine starts no other. An
+/// evaluation of VM tests holds gigabytes, and on 8 December a council
+/// found eight started whatever memory was free, in a room whose seats
+/// share one limit.
+///
+/// Once a part fails no part not yet begun is asked. Of those that
+/// failed, one nix refused plainly is told before one that was
+/// stopped, since asking again mends only the second.
+fn at_both(
+    nix: Timed,
+    top: &str,
+    revs: (&str, &str),
+    tests: &[&str],
+    at_once: usize,
+) -> Result<(Vec<String>, Vec<String>), Uncarried> {
+    let cuts = cut(tests);
+    let both = [revs.0, revs.1].into_iter();
+    let asks: Vec<(&str, &[&str])> = both
+        .flat_map(|rev| cuts.iter().map(move |part| (rev, *part)))
+        .collect();
+    eprintln!(
+        "merge-net: nix is asked in {} parts, {} at once at the most, each stopped where it \
+         isn't done within {} seconds",
+        asks.len(),
+        at_once.clamp(1, asks.len()),
+        within(cuts[0].len())
+    );
+    let (next, failed) = (AtomicUsize::new(0), AtomicBool::new(false));
+    let said = Mutex::new(Vec::new());
+    // Asks the next part no thread has taken, until none is left or
+    // one failed.
+    let work = || {
+        while !failed.load(Ordering::Relaxed) {
+            let at = next.fetch_add(1, Ordering::Relaxed);
+            let Some((rev, part)) = asks.get(at) else {
+                break;
+            };
+            let answer = drvs(nix, top, rev, part);
+            failed.fetch_or(answer.is_err(), Ordering::Relaxed);
+            said.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .push((at, answer));
+        }
+    };
+    std::thread::scope(|scope| {
+        for _ in 1..asks.len().min(at_once) {
+            // A thread the machine won't start asks nothing: those
+            // begun ask the parts, or the one that asked.
+            let begun = std::thread::Builder::new().spawn_scoped(scope, work);
+            if begun.is_err() {
+                break;
+            }
+        }
+        work();
+    });
+    let mut said = said.into_inner().unwrap_or_else(PoisonError::into_inner);
+    said.sort_by_key(|(at, _)| *at);
+    let (mut whole, mut unsaid) = ((Vec::new(), Vec::new()), None::<Uncarried>);
+    for (at, answer) in said {
+        match answer {
+            Ok(drvs) if at < cuts.len() => whole.0.extend(drvs),
+            Ok(drvs) => whole.1.extend(drvs),
+            Err(why) => {
+                if unsaid
+                    .as_ref()
+                    .is_none_or(|first| first.again && !why.again)
+                {
+                    unsaid = Some(why);
+                }
+            }
+        }
+    }
+    // A part is left unasked only after another failed, so with no
+    // failure each test has its answer at each commit.
+    unsaid.map_or(Ok(whole), Err)
+}
 
 /// As [`at_the_merge`], of the repository `at.0`, whose checkout `nix`
 /// reads at `at.1`, for the commit `of.0` and the main `of.1`, its
 /// first weighing kept under the state folder `weighed.0` and asked
 /// now at `weighed.1`, in seconds since the epoch.
 fn at_the_merge_by(
-    nix: Nix,
+    nix: Timed,
     at: (&Path, &str),
     of: (&str, &str),
     named: &Named,
@@ -426,8 +561,9 @@ fn at_the_merge_by(
     let ((repo, top), (commit, main), (root, now)) = (at, of, weighed);
     let lands = lands_as(repo, main, commit).map_err(Uncarried::owed)?;
     let tests = tests(named);
-    let drvs_at = |rev: &str| drvs(nix, top, rev, &tests);
-    let moved = moved(&tests, &drvs_at(commit)?, &drvs_at(&lands)?);
+    let at_once = parts::at_once().0;
+    let (at_head, at_merge) = at_both(nix, top, (commit, &lands), &tests, at_once)?;
+    let moved = moved(&tests, &at_head, &at_merge);
     if moved.is_empty() {
         return Ok(None);
     }
@@ -470,7 +606,10 @@ fn tests(named: &Named) -> Vec<&str> {
 }
 
 /// What nix is given to say the derivation of each of `tests`, in their
-/// order, at `rev`, a commit of the checkout at `top`.
+/// order, at `rev`, a commit of the checkout at `top`: past its
+/// evaluation cache, which keeps nothing of what `--apply` says, and
+/// whose database changed-checks found busy under two evaluations of
+/// one commit at once (`tools/changed-checks/src/evaluating.rs`).
 fn drv_args(top: &str, rev: &str, tests: &[&str]) -> Vec<String> {
     let names: Vec<String> = tests.iter().map(|test| format!("\"{test}\"")).collect();
     vec![
@@ -482,13 +621,15 @@ fn drv_args(top: &str, rev: &str, tests: &[&str]) -> Vec<String> {
             "checks: map (name: checks.${{name}}.drvPath) [ {} ]",
             names.join(" ")
         ),
+        "--no-eval-cache".to_owned(),
     ]
 }
 
 /// The derivation of each of `tests` at `rev`, in their order, as `nix`
 /// says them. A name nix wouldn't read as one is refused unasked, since
-/// each is written into what nix evaluates.
-fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, Uncarried> {
+/// each is written into what nix evaluates. Nix has longer the more
+/// tests it is asked of ([`within`]).
+fn drvs(nix: Timed, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, Uncarried> {
     let plain = |name: &str| {
         let letters = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
         !name.is_empty() && name.chars().all(letters)
@@ -504,7 +645,9 @@ fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, U
             short(rev)
         )
     };
-    let said = listed(nix, &drv_args(top, rev, tests), (WITHIN, OR), &unsaid)?;
+    let within = within(tests.len());
+    let timed = || nix(&within);
+    let said = listed(&timed, &drv_args(top, rev, tests), (&within, OR), &unsaid)?;
     let stored = |drv: &String| {
         let path = Path::new(drv);
         path.starts_with("/nix/store") && path.extension().is_some_and(|kind| kind == "drv")

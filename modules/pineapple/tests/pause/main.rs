@@ -41,6 +41,7 @@ mod stood;
 mod synced;
 mod systemd;
 mod told;
+mod unnoted;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
