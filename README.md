@@ -367,3 +367,12 @@ the one box its word is in and leaves the box beside it closed,
 the run. From the kept check as it stands at that commit, run
 once. Its own README has the table, the keys and what the run
 doesn't show.
+
+## bare-rows-1
+
+Core's branch `jitsusama/portal-bare-rows` at 92acb77dd31c: a
+cell's window goes past its end as Neovim's does. `G` then `zt`
+puts the cell's last line fifth in view with bare rows under it,
+Ctrl+E goes a line further and `zb` fills the window again. From
+the kept check as it stands at that commit, run once. Its own
+README has the table, the keys and what the run doesn't show.
