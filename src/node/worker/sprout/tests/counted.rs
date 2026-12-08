@@ -86,3 +86,46 @@ async fn a_room_counts_a_lane_from_beside_it_toward_that_rooms_relays_alone() {
         "naming the room whose relays they were: {refused}"
     );
 }
+
+// HBZALA, 8 December 2026: a link's end that asks over a link no key
+// proved names a room nothing vouches for, and an asker that is no
+// link's end could say a key proved its own relay, so neither start
+// gets a number of its own: each is counted with the agents no cell
+// is charged for, and booked as no proven relay.
+#[tokio::test]
+async fn a_relay_unproven_or_asked_by_no_links_end_counts_with_the_rest() {
+    let start = sent_to_tern().await;
+    for (proven, ends_a_link) in [(false, true), (true, false)] {
+        let far = tempfile::tempdir().expect("a temporary folder");
+        hour_spent(far.path(), &json!({}));
+        let (mut tern, _given, _cut) = a_room(far.path(), "tern");
+        if !ends_a_link {
+            // When its asker started can't be read, so it speaks as
+            // no link's end.
+            tern.client_started = None;
+        }
+        // It names a folder, so held strict it may still begin.
+        let folder = far.path().join("worker").join("src");
+        fs::create_dir_all(&folder).expect("a folder of the sessions'");
+        let named = Start {
+            folder: Some(folder),
+            ..start.clone()
+        };
+        let refused = tern
+            .relayed_over("skiff", named, proven)
+            .await
+            .expect_err("the shared hour is spent");
+        assert!(
+            refused.contains(&format!(
+                "agents of no known cell started {CELL_AN_HOUR} sessions"
+            )),
+            "proven {proven}, a link's end {ends_a_link}, counted with the rest: {refused}"
+        );
+        let line = newest_booked(far.path());
+        assert_eq!(
+            (&line["relayed_from"], &line["relay_proven"]),
+            (&json!("skiff"), &Value::Null),
+            "and booked as no relay a key proved: {line}"
+        );
+    }
+}

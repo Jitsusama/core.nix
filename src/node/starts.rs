@@ -3066,4 +3066,55 @@ mod tests {
             "a fifth machine's relay is held by the node's number: {why}"
         );
     }
+
+    // HBZALA, 8 December 2026: where the asker is no link's end an
+    // agent chose the machine its relay names, so a name alone buys no
+    // hour, nor does a line that says a key proved a relay from no
+    // machine, as one laid by hand might.
+    #[test]
+    fn a_machine_named_buys_no_hour_where_no_key_proved_the_relay() {
+        let (_dir, starts) = book();
+        kept_each(&starts, CELL_AN_HOUR, |number, at| {
+            relayed(Some(&format!("kite{number}")), false, at)
+        });
+        for (from, proven) in [(Some("gull"), false), (None, true), (None, false)] {
+            let why = starts
+                .admit(relayed(from, proven, NOW + 500))
+                .expect_err("the shared hour is spent");
+            assert!(
+                why.contains(&format!(
+                    "agents of no known cell started {CELL_AN_HOUR} sessions"
+                )),
+                "{from:?}, proven {proven}, counts with the rest: {why}"
+            );
+        }
+        let (_dir, starts) = book();
+        kept_each(&starts, CELL_AN_HOUR, |_, at| relayed(None, true, at));
+        starts
+            .admit(relayed(Some("gull"), false, NOW + 500))
+            .expect_err("lines that name no machine spent the shared hour");
+    }
+
+    // A cell's number is the cell's, whatever machines relayed its
+    // starts: were each machine's counted apart, a cell would have
+    // its number over again for every room it asked through.
+    #[test]
+    fn a_cells_number_is_one_whatever_machines_relayed_its_starts() {
+        let (_dir, starts) = book();
+        let of_cell = |from: &str, at: i64| Kept {
+            started_by: Some("OAR001".to_owned()),
+            ..relayed(Some(from), true, at)
+        };
+        let machines = ["wren", "tern"];
+        kept_each(&starts, CELL_AN_HOUR, |number, at| {
+            of_cell(machines[number % machines.len()], at)
+        });
+        let why = starts
+            .admit(of_cell("gull", NOW + 500))
+            .expect_err("the cell's hour is spent");
+        assert!(
+            why.contains(&format!("OAR001 started {CELL_AN_HOUR} sessions")),
+            "a third machine's relay is the same cell's: {why}"
+        );
+    }
 }
