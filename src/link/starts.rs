@@ -297,11 +297,12 @@ struct Links {
     /// `by_machine` is the last to take those, which the end of a
     /// link another process runs may be.
     kept: HashMap<String, usize>,
-    /// The link the node keeps in its own process to each machine,
-    /// the last such to reach it ([`Asks::keep`]): where a word is
-    /// asked of the machine ([`Asks::word`]), whichever link has
-    /// taken the node's other asks of it since.
-    own: HashMap<String, (u64, mpsc::UnboundedSender<Ask>)>,
+    /// The links the node keeps in its own process to each machine
+    /// ([`Asks::keep`]), in the order they reached it: a word is
+    /// asked of the machine over the last still standing
+    /// ([`Asks::word`]), whichever link has taken the node's other
+    /// asks of it since.
+    own: HashMap<String, Vec<(u64, mpsc::UnboundedSender<Ask>)>>,
     /// When the last link the node kept in its own process to each
     /// machine went ([`Keeping`]), for those that went within
     /// [`LINKED_STAYS`] of the last to go: the rest are let go as
@@ -522,7 +523,8 @@ impl Asks {
     /// what can't say when it frames it; the second holds the
     /// answer, or ends where the link let the ask go unanswered.
     /// The ask goes over the link the node keeps in its own process
-    /// to `machine` ([`Self::keep`]), though another has taken the
+    /// to `machine` ([`Self::keep`]), the last still standing where
+    /// it keeps more than one, though another has taken the
     /// node's other asks of it since: the path asked after is that
     /// link's own, and a link `machine` dialled runs in another
     /// process, which can't say when it writes. Where the node
@@ -876,7 +878,7 @@ impl Asks {
         word: bool,
     ) -> Option<(u64, mpsc::UnboundedSender<Ask>)> {
         let links = self.lock();
-        let own = links.own.get(machine).filter(|_| word).cloned();
+        let own = (links.own.get(machine).filter(|_| word)).and_then(|own| own.last().cloned());
         own.or_else(|| {
             (links.by_machine.get(machine)).map(|reaches| (reaches.link, reaches.asks.clone()))
         })
@@ -983,47 +985,61 @@ impl Asks {
         machine: &str,
         there: There,
     ) -> (mpsc::UnboundedReceiver<Ask>, Reaching) {
+        let (link, asked) = self.taken(machine, there, false);
+        (asked, self.reaching(machine, link))
+    }
+
+    /// Takes the asks of `machine` as [`Self::reach`] does, for a
+    /// link the node keeps to it in its own process, and counts
+    /// that link, until what this answers is dropped: both in one
+    /// step, so the machine is at no moment reached and uncounted.
+    /// A link another process carries to the node is never counted,
+    /// so it makes `machine` none the node keeps a link to, and its
+    /// going ends none. A word is asked of `machine` over this link
+    /// from then ([`Self::word`]), while it is the last kept that
+    /// stands, so its asks stay open though another link takes the
+    /// node's others.
+    pub(super) fn keep(
+        &self,
+        machine: &str,
+        there: There,
+    ) -> (mpsc::UnboundedReceiver<Ask>, Reaching, Keeping) {
+        let (link, asked) = self.taken(machine, there, true);
+        let keeping = Keeping {
+            asks: self.clone(),
+            machine: machine.to_owned(),
+            link: Some(link),
+        };
+        (asked, self.reaching(machine, link), keeping)
+    }
+
+    /// Takes the asks of `machine` for a link new now, which it
+    /// numbers, and where `kept` counts it as one the node keeps and
+    /// may ask for a word: all under one lock.
+    fn taken(
+        &self,
+        machine: &str,
+        there: There,
+        kept: bool,
+    ) -> (u64, mpsc::UnboundedReceiver<Ask>) {
         let (asks, asked) = mpsc::unbounded_channel();
         let mut links = self.lock();
         let link = links.next;
         links.next += 1;
+        if kept {
+            let own = links.own.entry(machine.to_owned()).or_default();
+            own.push((link, asks.clone()));
+            *links.kept.entry(machine.to_owned()).or_default() += 1;
+        }
         links
             .by_machine
             .insert(machine.to_owned(), Reaches { link, asks, there });
-        let reaching = Reaching {
-            asks: self.clone(),
-            machine: machine.to_owned(),
-            link,
-        };
-        (asked, reaching)
+        (link, asked)
     }
 
-    /// Counts a link the node keeps in its own process to `machine`,
-    /// until what this answers is dropped. A link another process
-    /// carries to the node is never counted, so it makes `machine`
-    /// none the node keeps a link to, and its going ends none. The
-    /// link that reached `machine` last is taken as the one kept,
-    /// as it is where this follows its reach in one step, and a
-    /// word is asked of `machine` over it from then
-    /// ([`Self::word`]), so its asks stay open though another link
-    /// takes the node's others.
-    pub(super) fn keep(&self, machine: &str) -> Keeping {
-        let mut links = self.lock();
-        let own =
-            (links.by_machine.get(machine)).map(|reaches| (reaches.link, reaches.asks.clone()));
-        let link = own.as_ref().map(|(link, _)| *link);
-        if let Some(own) = own {
-            links.own.insert(machine.to_owned(), own);
-        }
-        drop(links);
-        self.count(machine, link)
-    }
-
-    /// Counts a link to `machine` as [`Self::keep`] does, a word
-    /// asked over the link `link` where it names one.
-    fn count(&self, machine: &str, link: Option<u64>) -> Keeping {
-        *self.lock().kept.entry(machine.to_owned()).or_default() += 1;
-        Keeping {
+    /// What holds the link numbered `link` as reaching `machine`.
+    fn reaching(&self, machine: &str, link: u64) -> Reaching {
+        Reaching {
             asks: self.clone(),
             machine: machine.to_owned(),
             link,
@@ -1064,7 +1080,12 @@ impl Asks {
         let there: There = Arc::new(|_: &str, words: &[String]| words.to_vec());
         let (mut asked, reaching) = self.reach(machine, there);
         // Counted and no more, so it goes once another takes its asks.
-        let kept = self.count(machine, None);
+        *self.lock().kept.entry(machine.to_owned()).or_default() += 1;
+        let kept = Keeping {
+            asks: self.clone(),
+            machine: machine.to_owned(),
+            link: None,
+        };
         let (took, taken) = oneshot::channel();
         let machine = machine.to_owned();
         tokio::spawn(async move {
@@ -1117,16 +1138,18 @@ impl Drop for Reaching {
 pub(super) struct Keeping {
     asks: Asks,
     machine: String,
-    /// The link a word is asked over for it, where it reached one.
+    /// The link it counts, where a word may be asked over it.
     link: Option<u64>,
 }
 
 impl Drop for Keeping {
     fn drop(&mut self) {
         let mut links = self.asks.lock();
-        let own = links.own.get(&self.machine).map(|(link, _)| *link);
-        if own.is_some() && own == self.link {
-            links.own.remove(&self.machine);
+        if let Some(own) = links.own.get_mut(&self.machine) {
+            own.retain(|(link, _)| Some(*link) != self.link);
+            if own.is_empty() {
+                links.own.remove(&self.machine);
+            }
         }
         if let Some(kept) = links.kept.get_mut(&self.machine) {
             *kept = kept.saturating_sub(1);

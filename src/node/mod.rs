@@ -3498,9 +3498,11 @@ impl Hurried {
     /// node started off the network has every way so, its waits
     /// grown to ten minutes, and must not leave its machines that
     /// long once its network comes. So under a flap that goes on,
-    /// one whose waits have grown to ten minutes is dialled about
-    /// six times in ten minutes, where its waits alone dial it
-    /// once.
+    /// one whose waits have grown to ten minutes is dialled six
+    /// times in ten minutes where the moves come seconds apart,
+    /// and nine where they come some three minutes apart and each
+    /// hurry has its waits of a minute and two in full, where its
+    /// waits alone dial it once.
     ///
     /// A way whose dial starts a provider's program still
     /// takes its turn ([`taking_a_turn`]), so a move starts no more

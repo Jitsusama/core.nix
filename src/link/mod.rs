@@ -3062,11 +3062,9 @@ async fn asked_of(
     };
     match &starting.asking {
         Some(Asking::Kept(asks, there)) => {
-            let (asked, reaching) = asks.reach(machine, there.clone());
-            // Counted in one step with the reach, nothing awaited
-            // between them: what the reach puts out goes only after,
-            // so the machine is at no moment reached and uncounted.
-            let kept = asks.keep(machine);
+            // Reached and counted in one step, so the machine is at
+            // no moment reached and uncounted.
+            let (asked, reaching, kept) = asks.keep(machine, there.clone());
             let handing = hands::to_node(starting.node.clone(), machine, handed);
             (Some(asked), Some(Box::new((reaching, kept, handing))))
         }
@@ -44069,7 +44067,7 @@ mod tests {
     /// process, until what this answers is dropped.
     fn kept_link(asks: &starts::Asks, room: &str) -> impl Sized + use<> {
         let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
-        (asks.reach(room, there), asks.keep(room))
+        asks.keep(room, there)
     }
 
     /// A runtime with one thread to block on, kept however long a
@@ -59965,6 +59963,46 @@ mod tests {
         })
         .await;
         assert_eq!(crossed, Ok(()), "and tern is asked");
+    }
+
+    // Both pins of a real link's signal asked over the only link
+    // there was, so they passed with nothing keeping the link's own
+    // asks: that a node's own link is asked, though another took its
+    // machine's asks, was held by a stand-in alone.
+    #[tokio::test]
+    async fn a_word_goes_over_the_link_a_node_keeps_though_another_took_its_asks() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let placed = |connection| Connection {
+            way: Some("lender tern".to_owned()),
+            ..dialled_by_a_program(connection)
+        };
+        let (mut lines, _far, asks) =
+            skiff_a_room_asking_tern(&dir.path().join("room"), placed).await;
+        let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
+        let (mut carried, _carrying) = asks.reach("tern", there);
+        let (written, _answered) = asks.word("tern").expect("a link reaches tern");
+        let told = tokio::time::timeout(PATIENCE, written).await;
+        assert_eq!(
+            told,
+            Ok(Ok(())),
+            "the link skiff keeps says the ask is written"
+        );
+        assert!(
+            carried.try_recv().is_err(),
+            "and the link that took tern's other asks is asked for no word"
+        );
+        let crossed = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let frame: Value =
+                    serde_json::from_str(&line.expect("skiff says on")).expect("a frame");
+                if frame.pointer("/Stood/ask").is_some() {
+                    return;
+                }
+            }
+        })
+        .await;
+        assert_eq!(crossed, Ok(()), "and tern is asked over it");
     }
 
     #[tokio::test]

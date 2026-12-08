@@ -2151,14 +2151,14 @@ The lines are:
    ask said before it. A far node held more than ten seconds behind
    its own work answers too late, and its living link is ended and
    dialled again. The ask goes over the link the node keeps to that
-   machine itself, the last to reach it where it keeps two, though
+   machine itself, the last still standing where it keeps two, though
    a link that machine dialled carries the node's other asks of it.
    A link it may not ask so, or whose end knows no `Stood`, or
    that is not yet up, stands as it did, as does one the other
    machine dialled; one asked and not judged says so in its node's
-   log, once until it is judged again, as `the link to M is not
-   judged at this move of this machine's own addresses, and ends
-   only as any link does: WHY`.
+   log, once for each reason until it is judged again, as `the link
+   to M is not judged at this move of this machine's own addresses,
+   and ends only as any link does: WHY`.
 8. `{"Start": {"ask", "start"}}`: start a session held on the other
    end's machine, as a `"Start"` request says it. The other end hands it
    to its own node's socket as `{"Relayed": {"from", "start",
@@ -10188,8 +10188,10 @@ way is dialled two seconds after its last dial failed, or the moment
 the move is seen where that is later, and a move seen while that dial
 still hung counts. A move to no address ends no wait. A move
 hurries one way three times in ten minutes and no more, so under an
-address that flaps on a way that came up before is dialled eighteen
-times in ten minutes where its waits alone make ten: the node's
+address that flaps on, its moves seconds apart, a way that came up
+before is dialled eighteen times in ten minutes where its waits
+alone make ten, and about twenty-four where the moves come some
+three minutes apart and each hurry has its waits in full: the node's
 error output says when a way has spent its three, once in ten
 minutes, as `the link over W was dialled early 3 times in 600s as
 this machine's own addresses moved, and is dialled early at no move
@@ -10199,10 +10201,12 @@ shortens nothing and spends none. A way whose every dial since the
 node started closed or said nothing before its hello is dialled once
 at a move that hurries it, and then waits what it had, or a minute
 where that is longer, doubling again from there, where any other
-starts its waits over: so a node started off the network dials its
-machines again a minute, three and seven after its network comes,
-and under such a flap a machine that is gone, its waits grown to ten
-minutes, is dialled about six times in ten minutes. The
+starts its waits over: so a node started off the network, its waits
+grown past a minute, dials its machines again a minute, three and
+seven after the last move that hurries it as its network comes, and
+a machine that is gone, its waits grown to ten minutes, is dialled
+six times in ten minutes by moves seconds apart and nine by moves
+some three minutes apart, where its waits alone dial it once. The
 node's error output says which program's start waited and whether the
 link came back, and when `"PlaceToStart"` answered a machine its
 placement kept as missed. A machine out of reach longer is judged at
