@@ -449,6 +449,10 @@ fn a_pain_with_a_misses_line_is_named_by_that_lines_time_whole() {
         said.contains("--miss AT --none \"why\", AT being its time whole, as said here"),
         "the finding didn't say which time --miss takes: {said}"
     );
+    assert!(
+        said.contains("say --same OTHER in place of --none, OTHER being that miss's time"),
+        "the finding didn't say how one hurt said twice is asked once: {said}"
+    );
 }
 
 #[test]

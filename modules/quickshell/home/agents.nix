@@ -28,6 +28,7 @@
   "Viewers.js"
   "WaitingOnYou.qml"
   "Waiting.js"
+  "WantsLeft.js"
   "launcher/SessionRow.js"
   "launcher/Landed.js"
   "launcher/ReopenTally.js"

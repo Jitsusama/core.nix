@@ -218,6 +218,12 @@ Singleton {
         return Waiting.identity(item);
     }
 
+    // What an item says to him, which one he took out is back by saying
+    // anew (Waiting.js's said).
+    function said(item) {
+        return Waiting.said(item);
+    }
+
     // The session an item is from, running or parked (Waiting.js), or null.
     function session(item) {
         return Waiting.sessionOf(item, known())?.session ?? null;

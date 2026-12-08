@@ -3087,6 +3087,8 @@ ShellRoot {
         everyAskHasAWayOut(forYou, toDo);
         rowsHoldingRowsGoOut(forYou, toDo, lookAt);
         clearedSessionStaysOut(forYou, lookAt);
+        putOffSessionIsSeen();
+        changedThingsShowAgain(toDo, lookAt);
         latelyRowGoesOut(toDo);
         reopenRowGoesOut(toDo);
         doneKept(toDo);
@@ -3755,7 +3757,8 @@ ShellRoot {
                 === JSON.stringify([["Yes, push it", "recommended", false],
                     ["Not yet", "", false], ["Deal With It", "", true],
                     ["In Your Own Words", "", false],
-                    ["Go To", "Session E", false], ["Put It Off", "until it asks again", true]]),
+                    ["Go To", "Session E", false],
+                    ["Put It Off", "until it asks something new", true]]),
             JSON.stringify(inside.map(one => [one.name, one.side, one.gap])));
         expect("an answer copies its words and its drawer leads with what it means",
             inside[0].copies === "Yes, push it"
@@ -4096,11 +4099,13 @@ ShellRoot {
             { asks: false }));
         now.lookTexts = { "a.json": two["a.json"], "r.json": toRead };
         now.lookAnswers = { a: { label: "Keep It", at: 1, taken: true } };
-        const listedOf = [now.toLookAtCount, (now.heldListed()["look:"] ?? []).slice().sort()];
+        const bare = name => name.split(" ~")[0];
+        const listedOf = [now.toLookAtCount, (now.heldListed()["look:"] ?? []).map(bare).sort(),
+            (now.heldListed()["look:"] ?? []).every(name => name.includes(" ~"))];
         now.lookAnswers = {};
         expect("a look only to read, and one answered whose file still waits, are listed "
-            + "for the let-go",
-            JSON.stringify(listedOf) === "[0,[\"look:a\",\"look:r\"]]",
+            + "for the let-go, each by its id and a stamp of what it says",
+            JSON.stringify(listedOf) === "[0,[\"look:a\",\"look:r\"],true]",
             JSON.stringify(listedOf));
         // A look ends the same with one of Lately's rows out too, whose
         // let-go reads what the notices hold after it.
@@ -4117,14 +4122,16 @@ ShellRoot {
         // The to-dos are listed only where the node's watch was answered
         // whole and serves one: the node says no word of having read.
         WaitingOnYou.asked = [toDo("Sign In")];
-        const listedTo = [now.heldListed()["item:"] ?? null];
+        const itemsListed = () => now.heldListed()["item:"]?.map(bare) ?? null;
+        const listedTo = [itemsListed()];
         WaitingOnYou.heardNow = true;
-        listedTo.push(now.heldListed()["item:"] ?? null);
+        listedTo.push(itemsListed());
+        listedTo.push(now.heldListed()["item:"].every(name => name.includes(" ~")));
         WaitingOnYou.asked = [];
-        listedTo.push(now.heldListed()["item:"] ?? null);
+        listedTo.push(itemsListed());
         expect("the to-dos are listed for the let-go only on a whole read of theirs that "
-            + "serves one",
-            JSON.stringify(listedTo) === "[null,[\"item:Sign In\"],null]",
+            + "serves one, each by who it is and a stamp of what it says",
+            JSON.stringify(listedTo) === "[null,[\"item:Sign In\"],true,null]",
             JSON.stringify(listedTo));
         WaitingOnYou.heardNow = false;
         WaitingOnYou.asked = [];
@@ -4136,6 +4143,118 @@ ShellRoot {
         now.lookTexts = {};
         WaitingOnYou.now = [];
         Sessions.wanting = [];
+    }
+
+    // A thing he took out with its row is back once it says something
+    // else: a row he takes out stays gone until the thing itself changes
+    // in a way that matters (Joel, 2026-12-06), and a look pointed at
+    // again with other words keeps its id and its time, as a to-do said
+    // anew keeps its own, so held to the id alone it stayed out whatever
+    // it then said. Saying what it did again, it's out again: that is
+    // what he cleared. A record kept before names said what their things
+    // say keeps each out whatever it says, and takes what it says at the
+    // first whole read of its source, a change after that being one. At
+    // each step For You's counts and the tray's say one number.
+    function changedThingsShowAgain(toDo, lookAt) {
+        const top = key => now.waiting.verbs().find(row => row.key === key) ?? null;
+        const clear = row => row.operands().find(act => act.act === "ending");
+        const toLook = "on:waitingOnYou:kind:look";
+        const says = () => [now.toDoCount, now.toLookAtCount, ForYouHolds.count];
+        const texts = { "a.json": lookAt("a", "Read A"), "b.json": lookAt("b", "Read B") };
+        const reworded = title => Object.assign({}, texts, { "a.json": lookAt("a", title) });
+        now.givenLeaves({});
+        now.lookTexts = texts;
+        const looked = [says()];
+        clear(top(toLook)).run();
+        looked.push(says());
+        now.lookTexts = reworded("Read A Again");
+        looked.push(says().concat([top(toLook)?.verbs().length ?? 0]));
+        now.lookTexts = texts;
+        looked.push(says());
+        expect("a look taken out is back alone once it says something else under its id, "
+            + "and out again saying what it did",
+            JSON.stringify(looked) === "[[0,2,2],[0,0,0],[0,1,1,1],[0,0,0]]",
+            JSON.stringify(looked));
+        // A to-do a session left, taken out with Agents beside its ask,
+        // is back alone once it says something else, the ask out still.
+        const asking = { address: "STAMPA", title: "Session A", presence: { session: "s-stamp",
+            addresses: [], wants: { kind: "question", since: "2026-12-06T07:00:00Z",
+                said: "Which?" } } };
+        const sessionsWere = WaitingOnYou.sessionOf;
+        now.givenLeaves({});
+        now.lookTexts = {};
+        Sessions.wanting = [asking];
+        WaitingOnYou.sessionOf = { "Sign In": asking };
+        WaitingOnYou.now = [toDo("Sign In")];
+        const done = [says()];
+        clear(top("on:waitingOnYou:kind:agent")).run();
+        done.push(says());
+        WaitingOnYou.now = [Object.assign(toDo("Sign In"), { why: "Before Friday." })];
+        done.push(says());
+        WaitingOnYou.now = [toDo("Sign In")];
+        done.push(says());
+        expect("a to-do taken out with Agents is back alone once it says something else, "
+            + "and out again saying what it did",
+            JSON.stringify(done) === "[[2,0,2],[0,0,0],[1,0,1],[0,0,0]]", JSON.stringify(done));
+        // One kept before names were stamped, which the daemon found
+        // ready though its owner wrote that it isn't: For You weighs a
+        // copy saying ready, its source lists the owner's record, and
+        // the two name it alike, so it stays out at the first whole read
+        // and is back only once it says something else.
+        const agents = "on:waitingOnYou:kind:agent";
+        const [askedWas, heardWas] = [WaitingOnYou.asked, WaitingOnYou.heardNow];
+        Sessions.wanting = [];
+        now.givenLeaves({ [agents]: JSON.stringify(["item:Sign In"]) });
+        WaitingOnYou.now = [Object.assign(toDo("Sign In"), { ready: true })];
+        WaitingOnYou.asked = [Object.assign(toDo("Sign In"), { ready: false })];
+        const found = [says()];
+        WaitingOnYou.heardNow = true;
+        now.heldLetGo();
+        const itemNames = JSON.parse(now.givenGone[agents] ?? "[]");
+        found.push(says().concat([itemNames.length, itemNames.every(
+            name => name.includes(" ~"))]));
+        WaitingOnYou.now = [Object.assign(toDo("Sign In"), { ready: true,
+            why: "Before Friday." })];
+        found.push(says());
+        expect("a to-do kept out before names said what it says, found ready where its "
+            + "owner wrote it isn't, stays out at the first whole read of the to-dos and "
+            + "is back once it says something else",
+            JSON.stringify(found) === "[[0,0,0],[0,0,0,1,true],[1,0,1]]", JSON.stringify(found));
+        WaitingOnYou.asked = askedWas;
+        WaitingOnYou.heardNow = heardWas;
+        now.heldAbsent = {};
+        now.givenLeaves({});
+        WaitingOnYou.now = [];
+        WaitingOnYou.sessionOf = sessionsWere;
+        Sessions.wanting = [];
+        // A record kept before names were stamped: each look out whatever
+        // it says, until its source is read whole.
+        const stream = now.lookStream;
+        const [toldBefore, sourcesBefore] = [stream.answeredThisWatch, stream.sources];
+        stream.answeredThisWatch = false;
+        now.givenLeaves({ [toLook]: JSON.stringify(["look:a", "look:b"]) });
+        now.lookTexts = texts;
+        const kept = [says()];
+        now.lookTexts = reworded("Read A Again");
+        now.heldLetGo();
+        kept.push(says());
+        stream.answeredThisWatch = true;
+        stream.sources = { looks: "answering" };
+        now.heldLetGo();
+        const names = JSON.parse(now.givenGone[toLook] ?? "[]");
+        kept.push(says().concat([names.length, names.every(name => name.includes(" ~"))]));
+        now.lookTexts = reworded("Read A Thrice");
+        kept.push(says());
+        expect("a look kept out before names said what it says stays out whatever it "
+            + "says, takes what it says at the first whole read of the looks, and is "
+            + "back once it says something else after",
+            JSON.stringify(kept) === "[[0,0,0],[0,0,0],[0,0,0,2,true],[0,1,1]]",
+            JSON.stringify(kept));
+        stream.answeredThisWatch = toldBefore;
+        stream.sources = sourcesBefore;
+        now.heldAbsent = {};
+        now.givenLeaves({});
+        now.lookTexts = {};
     }
 
     // A session whose ask Agents held as he took it out stays out however
@@ -4155,6 +4274,58 @@ ShellRoot {
     // window two sessions share say nothing; an ask raised after the keys
     // left its window is none he saw. The counts say the same with For
     // You's rows unasked. The keys are followed by the case's own clock.
+    // A session whose ask he put off is told he was there as the keys
+    // leave its own window having stayed, with until when, as one he
+    // cleared from Agents is; and putting it off from that window begins
+    // the stay again, so the window he put it off from counts only if he
+    // stays on after.
+    function putOffSessionIsSeen() {
+        const clockWas = now.keysClock;
+        let clock = Date.parse("2026-12-07T15:00:00Z");
+        now.keysClock = () => clock;
+        const keys = (window, seconds) => {
+            Niri.focused = window;
+            clock += seconds * 1000;
+        };
+        Sessions.running = [{ address: "SEENA", window: { id: 17 } },
+            { address: "SEENB", window: { id: 18 } }];
+        Sessions.wantsUnvisited = ["SEENA"];
+        Sessions.seen = [];
+        keys(17, 60);
+        const leftAt = clock;
+        keys(15, 1);
+        const stayed = Sessions.seen;
+        // A crossing, a window of a session with none put off, and none
+        // put off at all tell nothing.
+        keys(17, 1);
+        keys(18, 60);
+        keys(15, 1);
+        Sessions.wantsUnvisited = [];
+        keys(17, 60);
+        keys(15, 1);
+        const others = Sessions.seen.length;
+        // Put off from its own window, the stay begins again.
+        Sessions.wantsUnvisited = ["SEENA"];
+        keys(17, 60);
+        now.wantPutOff("seena", "SEENA question@1");
+        keys(15, 1);
+        const putOffThere = Sessions.seen.length;
+        keys(17, 60);
+        now.wantPutOff("seenb", "SEENB question@1");
+        keys(15, 1);
+        expect("a session whose ask he put off is told he was there as the keys leave its "
+            + "window having stayed, and not from a stay begun again as he put it off there",
+            JSON.stringify([stayed, others, putOffThere, Sessions.seen.length])
+                === JSON.stringify([[["SEENA", leftAt]], 1, 1, 2]),
+            JSON.stringify([stayed, leftAt, others, putOffThere, Sessions.seen]));
+        now.keysClock = clockWas;
+        Sessions.running = [];
+        Sessions.wantsUnvisited = [];
+        Sessions.seen = [];
+        Sessions.putOffAsked = [];
+        Niri.focused = null;
+    }
+
     function clearedSessionStaysOut(forYou, lookAt) {
         const asks = (address, since) => ({ address: address, title: `Session ${address}`,
             presence: { session: `s-${address}`, addresses: [], wants: { kind: "question",

@@ -46,7 +46,7 @@
 //! excused run, is read from those same files, so the budget that ages
 //! logs out reads them beside the code that writes them.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -515,27 +515,48 @@ impl State {
         append(&self.root.join("results.jsonl"), &line)
     }
 
-    /// How many seconds each check's newest pass took, by check.
+    /// How many seconds each check takes, by check: the middle of its
+    /// newest [`NEWEST`] passes, by how long they took, and the longer
+    /// middle of an even count, leaving out each pass that took under
+    /// a third of the longest of its newest [`AMONG`]. A pass says how
+    /// long the net waited for it, which is little where a builder
+    /// already held the check or the run joined a build part way, and
+    /// more than the check takes where builders were busy.
+    ///
+    /// On 8 December vm-desktop-keeps-pace, 24 minutes long, was run
+    /// again at a head it had passed at and took 5 s; read by its
+    /// newest pass alone, it began last in the next round and that
+    /// round stood 22 minutes for it. The round ran under a load of
+    /// 168, and fourteen tests passed in fifteen minutes or more that
+    /// take ten: the longest of a test's passes would have kept that
+    /// figure for each until five passes on.
     pub fn lasted(&self) -> HashMap<String, u64> {
         // A failure may end early, an excused one too, and a stall at its
         // limit, so only a run that passed says how long a check takes.
         let mut lines = self.results();
-        let lasted = lines
+        let mut newest: HashMap<String, VecDeque<u64>> = HashMap::new();
+        let passes = lines
             .by_ref()
             .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
-            .filter(|line| line["passed"] == true && line["code"] == 0)
-            .filter_map(|line| {
-                Some((
-                    line["check"].as_str()?.to_owned(),
-                    line["seconds"].as_u64()?,
-                ))
-            })
-            .collect();
-        if lines.failed() {
-            HashMap::new()
-        } else {
-            lasted
+            .filter(|line| line["passed"] == true && line["code"] == 0);
+        for line in passes {
+            let (Some(check), Some(seconds)) = (line["check"].as_str(), line["seconds"].as_u64())
+            else {
+                continue;
+            };
+            let of = newest.entry(check.to_owned()).or_default();
+            if of.len() == AMONG {
+                of.pop_front();
+            }
+            of.push_back(seconds);
         }
+        if lines.failed() {
+            return HashMap::new();
+        }
+        newest
+            .into_iter()
+            .map(|(check, of)| (check, middle(&of)))
+            .collect()
     }
 
     /// The hold a broken merge put on switching, if one stands.
@@ -805,6 +826,50 @@ const LOGS_READ: Duration = Duration::from_hours(24);
 /// quarantined whole and broken outright, every run of it excused, can't
 /// keep them all. On 30 November the net held 16 such logs, 8.7 MB.
 const EXCUSED_KEPT: usize = 3;
+
+/// How many of a check's newest passes say how long it takes, by the
+/// middle of them (`State::lasted`): five, so that two passes slowed
+/// by busy builders change nothing, and a check that came to take
+/// more or less reads so at its third such pass.
+pub const NEWEST: usize = 5;
+
+/// How many of a check's newest passes its longest is taken from, to
+/// tell the passes a builder already held by (`SHARE`). A search
+/// writes two passes for each merge it tries that left its test as it
+/// was, twenty-four where it tries twelve, so fewer would hold nothing
+/// else after one search. A pass far over what its check takes is
+/// forgotten once as many are newer; until then every pass under its
+/// share is left out, and the check reads as long as that one.
+const AMONG: usize = 50;
+
+/// A pass that took under one part in so many of its check's longest
+/// says nothing of how long the check takes: a third. On 8 December
+/// the passes a builder already held took 5 s of a test's 1450, and
+/// one that waits two minutes for a builder is as far under. The
+/// load of 168 that day made fifteen minutes of ten and 2135 s of
+/// 1525, not twice, so a slow pass leaves the true ones in. No count of
+/// seconds tells these apart: most checks take seconds, and the quick
+/// look begins its longest first by this figure too. A check that
+/// came to take under a third of what it did reads as it did for
+/// `AMONG` passes more: it begins early and may run behind a round,
+/// where the other way a round stands for it.
+const SHARE: u64 = 3;
+
+/// The middle of the newest [`NEWEST`] of one check's `passes`, oldest
+/// first, that took its share of the longest of them or more: the
+/// longer middle of an even count.
+fn middle(passes: &VecDeque<u64>) -> u64 {
+    let longest = passes.iter().copied().max().unwrap_or(0);
+    let mut real: Vec<u64> = passes
+        .iter()
+        .rev()
+        .copied()
+        .filter(|seconds| seconds.saturating_mul(SHARE) >= longest)
+        .take(NEWEST)
+        .collect();
+    real.sort_unstable();
+    real.get(real.len() / 2).copied().unwrap_or(longest)
+}
 
 /// How many bytes of runs' logs are kept, the newest first. Three days
 /// of logs grew to 14 GiB by 17 November on a disk 83% full, 13 GiB of

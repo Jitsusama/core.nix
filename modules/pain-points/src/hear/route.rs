@@ -545,7 +545,9 @@ pub fn finding_held(
         said.push_str(
             " If it was no hurt, say why with pain-points test --miss AT --none \"why\", AT \
              being its time whole, as said here; that closes it, and Joel reads the why \
-             on cadence's card.",
+             on cadence's card. If it is one hurt with a miss he said before, say --same \
+             OTHER in place of --none, OTHER being that miss's time: the one is asked of \
+             you once.",
         );
     }
     if pains.iter().any(|pain| !stall(pain) && pain.void) {

@@ -89,6 +89,11 @@ function forgotten(notices, held) {
     return [letGo(sayings, notices, notice => notice?.id), letGo(wordings, held, placeOf)];
 }
 
+// How many sayings and how many wordings are kept, letting none go.
+function kept() {
+    return [sayings.size, wordings.size];
+}
+
 // The messages held by who said them, since a notice is only ever of one
 // its sender said.
 function bySender(held) {
@@ -128,18 +133,20 @@ function couldBe(notice, by) {
 // its place, nor any while none held was read in Slack. The daemon lets
 // every message go when it stops answering and holds 400 anew after.
 function readInSlack(notices, all) {
+    // Let go at every reading, one with nothing of Slack's unread too, or
+    // what is kept would stand until the next unread one came.
+    const held = (all ?? []).filter(Unreads.listable);
+    forgotten(notices ?? [], held);
     const unread = (notices ?? []).filter(
         notice => notice?.read !== true && Unreads.isSlacks(notice));
     if (unread.length === 0) {
         return [];
     }
-    const held = (all ?? []).filter(Unreads.listable);
-    forgotten(notices, held);
     if (!held.some(one => one.done?.how === "readInSlack")) {
         return [];
     }
     const by = bySender(held);
-    const keyOf = one => `${one.channel}:${one.ts}`;
+    const keyOf = placeOf;
     const alone = [];
     for (const notice of unread) {
         const could = couldBe(notice, by);

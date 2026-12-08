@@ -1,4 +1,6 @@
-//! A folder of one test's own, gone once the test ends.
+//! What the crate's cases share: a folder of one test's own, gone once
+//! the test ends, and a wait for what another thread or program does,
+//! paced to the host (`a_while`, `within`, `soon`).
 //!
 //! The tests run with `$TMPDIR` set to a quest's scratch, which stays until
 //! the quest ends, so a folder a test left behind stayed for weeks: on 7
@@ -8,6 +10,39 @@
 
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+/// How long a busy host is allowed for what takes an idle one a
+/// moment: a thread or a process to start and do one thing, or one
+/// killed to be gone. Ten seconds, stretched by the host's pace: a
+/// fixed second failed the keeps' case twice on 8 December, and a
+/// fixed minute would hold a broken case, and each mutant a case
+/// catches, a minute. A case waits it out only where it fails.
+pub fn a_while() -> Duration {
+    test_pace::Timed::start().allowed(Duration::from_secs(10))
+}
+
+/// Whether `came` within `limit`, asked every five milliseconds, and
+/// once more after the limit has passed: a thread kept from running
+/// past the limit still sees what came meanwhile.
+pub fn within(limit: Duration, came: impl Fn() -> bool) -> bool {
+    let began = Instant::now();
+    loop {
+        if came() {
+            return true;
+        }
+        if began.elapsed() >= limit {
+            return false;
+        }
+        // Polls: what a case waits for has no event to wait on.
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Whether `came` within a while.
+pub fn soon(came: impl Fn() -> bool) -> bool {
+    within(a_while(), came)
+}
 
 pub struct Scratch(PathBuf);
 
@@ -44,6 +79,64 @@ impl Drop for Scratch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    #[test]
+    fn what_never_comes_is_waited_for_to_the_limit_in_five_asks_at_most() {
+        let asks = Cell::new(0);
+        let began = Instant::now();
+        let came = within(Duration::from_millis(20), || {
+            asks.set(asks.get() + 1);
+            false
+        });
+        // A sleep lasts at least what it is asked, so the fifth ask
+        // comes twenty milliseconds in or later, on any host: more
+        // asks mean the wait went past its limit, or didn't sleep.
+        // No fewest is held: a thread kept off the processor for the
+        // whole limit is rightly asked once. Nor is the time waited,
+        // which load stretches: a wait that sleeps too long between
+        // its asks passes here.
+        assert!(
+            !came && asks.get() <= 5 && began.elapsed() >= Duration::from_millis(20),
+            "what never came was said to have, was given up early, or was asked for \
+             more often than its limit leaves time for: asked {} times",
+            asks.get()
+        );
+    }
+
+    #[test]
+    fn what_comes_at_the_third_ask_is_seen_then() {
+        // True from the third ask on, so a wait that passed over it
+        // fails at the fourth, not at the limit.
+        let asks = Cell::new(0);
+        let came = within(a_while(), || {
+            asks.set(asks.get() + 1);
+            asks.get() >= 3
+        });
+        assert_eq!(
+            (came, asks.get()),
+            (true, 3),
+            "what came at the third ask wasn't seen, or was asked for again"
+        );
+    }
+
+    #[test]
+    fn what_has_come_is_seen_however_short_the_limit() {
+        assert!(
+            within(Duration::ZERO, || true),
+            "a limit already passed gave up what had come without asking"
+        );
+        let asks = Cell::new(0);
+        let came = within(Duration::ZERO, || {
+            asks.set(asks.get() + 1);
+            false
+        });
+        assert_eq!(
+            (came, asks.get()),
+            (false, 1),
+            "a limit already passed was waited past, or what never came was said to have"
+        );
+    }
 
     #[test]
     fn a_scratch_folder_goes_when_its_test_ends() {

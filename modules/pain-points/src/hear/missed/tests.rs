@@ -45,7 +45,8 @@ fn folder(name: &str) -> std::path::PathBuf {
     dir
 }
 
-fn read(path: &Path) -> Vec<Value> {
+/// Each line of the ledger at `path`, read.
+pub(super) fn read(path: &Path) -> Vec<Value> {
     fs::read_to_string(path)
         .expect("the ledger")
         .lines()

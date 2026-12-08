@@ -899,6 +899,16 @@ impl History {
         History { db }
     }
 
+    /// How many rows this history's connection has written since it
+    /// opened, for tests of what a store leaves unwritten. A row replaced
+    /// counts once.
+    #[cfg(test)]
+    pub fn written(&self) -> i64 {
+        self.db
+            .query_row("SELECT total_changes()", [], |row| row.get(0))
+            .expect("the count of rows written")
+    }
+
     fn connect(path: &Path) -> Result<History, String> {
         History::connected(path, true).map_err(sql)
     }

@@ -95,6 +95,39 @@ fn where_a_cell_is_named_tab_offers_each_cell_the_node_holds() {
         .send(json!({"holds": [now]}))
         .expect("the stand-in hears");
     offers(&[], &["--socket", socket, ""], "OLDONE\tAn Old Room\n");
+    // Tab reads the cells and goes: none of these asked the node to
+    // watch a session, which only a finder left open has a use for.
+    let (asked, _) = stand_in.watches();
+    assert_eq!(asked, 0, "Tab asked the node to watch a session");
+}
+
+#[test]
+fn of_the_cells_that_need_him_tab_offers_first_the_one_that_has_waited_longest() {
+    let wants = |address: &str, since: &str| {
+        json!({"key": format!("session:id-{address}"),
+            "wants": {"kind": "question", "since": since, "said": "Which?"}})
+    };
+    let stand_in = start(
+        json!([
+            cell("GATE01", "π - Gate on a Room - core.nix", "needs-you"),
+            cell("MIRROR", "π - The Mirror Builds - core.nix", "needs-you"),
+            cell("KEYS02", "π - Keys for Rooms - core.nix", "needs-you"),
+            cell("LANES1", "π - Lanes Are Woven - core.nix", "needs-you"),
+            cell("OLDONE", "π - An Old Room - core.nix", "moving"),
+        ]),
+        json!([
+            wants("GATE01", "2026-12-08T10:00:00Z"),
+            wants("MIRROR", "2026-12-08T09:30:00.250Z"),
+            wants("KEYS02", "2026-12-08T08:00:00Z"),
+            // A session that says no time is offered after those that do.
+            {"key": "session:id-LANES1", "wants": {"kind": "question"}},
+        ]),
+    );
+    let socket = stand_in.socket.to_str().expect("a path in words");
+    // By name the gate would be first and the mirror last.
+    let cells = "KEYS02\tKeys for Rooms\nMIRROR\tThe Mirror Builds\nGATE01\tGate on a Room\n\
+        LANES1\tLanes Are Woven\nOLDONE\tAn Old Room\n";
+    offers(&[], &["--socket", socket, ""], cells);
 }
 
 #[test]

@@ -42,6 +42,103 @@ QtObject {
         }
     }
 
+    // A thing he took out with its row is the same thing while it says
+    // what it did: its name ends with a stamp of that, so one rewritten
+    // under its id, never absent, is one that wasn't there (Joel,
+    // 2026-12-06: a row he takes out stays gone until the thing itself
+    // changes in a way that matters). A name kept before names were
+    // stamped stands for its thing whatever it says, until a whole read
+    // of its source gives it the stamp its thing has then.
+    function stampsHold(expect) {
+        const look = { id: "a", kind: "page", target: "https://example.com", title: "Read A",
+            why: "Because.", ask: "", state: "waiting", at: "2026-12-07T10:00:00Z" };
+        const saying = more => Asks.lookNamed(Object.assign({}, look, more));
+        const named = saying({});
+        expect("a look is named by its id and a stamp of what it says",
+            [Asks.unstamped(named), Asks.isStamped(named), Asks.isStamped("look:a"),
+                named === saying({}), Asks.unstamped("look:a")],
+            ["look:a", true, false, true, "look:a"]);
+        expect("a look's words, what it asks back, what follows and what it points at each "
+            + "change its name; being opened, answered or pointed at again as it was "
+            + "changes nothing",
+            [{ title: "Read A Again" }, { why: "Since." }, { ask: "Which?" },
+                { choices: [{ value: "Keep It" }] }, { target: "https://example.org" },
+                { kind: "pr" }, { happened: "It landed." }, { matters: "It was slow." },
+                { act: "Try It" }, { wants: { words: true } }, { ifNothing: "I merge at five." },
+                { state: "opened" }, { openedAt: "2026-12-07T11:00:00Z" },
+                { at: "2026-12-07T12:00:00Z" }, { session: "s-b" }]
+                .map(more => saying(more) === named),
+            [false, false, false, false, false, false, false, false, false, false, false, true,
+                true, true, true]);
+        expect("a session's ask shown as a look is named by its ask alone",
+            Asks.lookNamed({ id: "want:A:approval", title: "Approve" }),
+            "look:want:A:approval");
+        const notice = { id: 4, at: 100, raisedAt: 100, body: "Plug in." };
+        expect("a notice raised again is named anew, one said again in place the same",
+            [Asks.noticeNamed(Object.assign({}, notice, { raisedAt: 200 })),
+                Asks.noticeNamed(Object.assign({}, notice, { body: "Plugged." }))]
+                .map(now => now === Asks.noticeNamed(notice))
+                .concat([Asks.unstamped(Asks.noticeNamed(notice))]),
+            [false, true, "notice:4"]);
+        // The stamp is made once a thing, its words asked for no more
+        // while whoever holds it gives the same record.
+        let worded = 0;
+        const words = thing => {
+            worded += 1;
+            return thing.title;
+        };
+        const [thing, copy] = [{ title: "Sign In" }, { title: "Sign In" }];
+        const stamped = [Asks.named("item:q:1", thing, words),
+            Asks.named("item:q:1", thing, words),
+            Asks.named("item:q:1", copy, words),
+            Asks.named("item:q:1", thing, words),
+            Asks.named("item:q:1", copy, words),
+            Asks.named("item:q:1", { title: "Sign In Again" }, words)];
+        expect("a thing's stamp is made once a record, two records of it named turn about "
+            + "each made once, and is the same for the same words",
+            [worded, stamped[0] === stamped[1], stamped[0] === stamped[2],
+                stamped[0] === stamped[4], stamped[0] === stamped[5]],
+            [3, true, true, true, false]);
+        // What was there as he took a row out: the thing saying what it
+        // did, or any saying of it where its name was kept unstamped.
+        const [was, anew] = [named, saying({ title: "Read A Again" })];
+        const there = Asks.thereIn([was, "look:b", "want:A:question:1"]);
+        expect("a thing is there by what it says, one kept unstamped whatever it says",
+            [there(was), there(anew), there(Asks.lookNamed({ id: "b", title: "B" })),
+                there("look:b"), there("look:c"), there("want:A:question:1")],
+            [true, false, true, true, false, true]);
+        // Said anew and cleared again, a thing is kept once, by its new
+        // name; a link asks for it whatever it says.
+        const toLook = "on:waitingOnYou:kind:look";
+        const first = Gone.heldTaken({}, toLook, [was, "look:b"]);
+        const second = Gone.heldTaken(first, toLook, [anew, "look:b"]);
+        expect("a thing said anew and taken out again takes the place of what was kept "
+            + "of it, and a link puts it back whatever it says",
+            [Gone.heldThen(second, toLook), Gone.heldThen(Gone.heldBack(second, toLook,
+                "look:a"), toLook), Gone.heldOut(first, toLook, [anew, "look:b"]),
+                Gone.heldOut(second, toLook, [anew, was])],
+            [["look:b", anew], ["look:b"], ["look:b"], [anew]]);
+        expect("and u after that d gives back what was kept before it",
+            Gone.heldUntaken(second, toLook, first[toLook], second[toLook]), first);
+        // A whole read gives each name kept unstamped the stamp its thing
+        // is listed with, ending nothing; from then a change to it is one.
+        // A name kept with another stamp than its thing has now is kept
+        // while its thing is listed, and ends as any once it isn't.
+        const old = Gone.heldTaken({}, toLook, ["look:a", "look:b", "look:want:A:approval"]);
+        const listing = { "look:": [anew, "look:want:A:approval"] };
+        const read = Gone.heldEnded(old, listing, {}, 1000);
+        const reread = Gone.heldEnded(read.gone, listing, read.absent, 2000);
+        const turned = Gone.heldEnded(first, listing, {}, 1000);
+        const ended = Gone.heldEnded(first, { "look:": [] }, { [was]: 0, "look:b": 0 }, 30_000);
+        expect("a whole read stamps the names kept unstamped as their things are listed, "
+            + "once; a name of another stamp stands while its thing is listed",
+            [Gone.heldThen(read.gone, toLook), read.absent, reread.gone === read.gone,
+                Gone.heldOut(read.gone, toLook, [was]), turned.gone === first, turned.absent,
+                toLook in ended.gone],
+            [[anew, "look:b", "look:want:A:approval"], { "look:b": 1000 }, true, [], true,
+                { "look:b": 1000 }, false]);
+    }
+
     function run() {
         const failures = [];
         const expect = (what, got, wanted) => {
@@ -1592,6 +1689,7 @@ QtObject {
             bandsNamed(Gone.shown(heldBands, { "item:Sign In": true, "look:y": true })),
             ["item:Say Yes", "want:A:question:1", "want:A:question:1 item:Say Yes", "look:x", "",
                 "", 0]);
+        stampsHold(expect);
 
         if (failures.length > 0) {
             for (const failure of failures)

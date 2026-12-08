@@ -230,6 +230,23 @@ impl Running {
         }
     }
 
+    /// Waits until the node standing in counts `open` watches of a
+    /// session, answering what the portal asks of its terminal
+    /// meanwhile.
+    fn watches(&self, open: usize, what: &str) {
+        let started = Timed::start();
+        while self.node.watches().1 != open {
+            assert!(
+                started.within(PATIENCE),
+                "{what}: it {}",
+                started.said(PATIENCE)
+            );
+            if let Some(Said::PtyWrite(answer)) = self.hears(Duration::from_millis(50)) {
+                self.terminal.write(answer.into_bytes());
+            }
+        }
+    }
+
     /// Waits until the portal asks of its terminal what `asks` knows,
     /// answering what it asks meanwhile as a terminal does.
     fn until_said(&self, what: &str, asks: impl Fn(&Said) -> bool) {
@@ -559,13 +576,28 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
             .any(|row| row.trim_start().starts_with("Cells "))
     });
     running.type_in("mirror");
-    // The node is asked for the session of the cell the choice rests
-    // on, and what it says is shown under the list.
+    // The node is asked to watch the session of the cell the choice
+    // rests on, and what it says is shown under the list.
     let rows = running.until("the chosen cell's own line", |rows| {
         rows.iter()
             .any(|row| row.trim() == "now       Polishing the glass")
     });
     assert_eq!(rows[0], "ready", "the cell doesn't show over the float");
+    // One session is watched, whatever cells the choice rested on as
+    // he typed. It moves on under the finder, and the preview with
+    // it, no key pressed.
+    running.watches(1, "the cells typed past are watched still");
+    let strip = json!({"strip": {"now": {"text": "The glass is clear"}}});
+    let change = json!({"changed": [{"key": "session:id-MIRROR", "presence": strip}]});
+    running
+        .node
+        .say
+        .send(json!({ "tells": change }))
+        .expect("the stand-in hears");
+    let rows = running.until("the line the session says now", |rows| {
+        rows.iter()
+            .any(|row| row.trim() == "now       The glass is clear")
+    });
     assert!(
         !names_normal(&rows[23]) && !rows[23].contains("Shift+Esc"),
         "the line names a mode under the finder, or a chord that is the finder's: {:?}",
@@ -575,6 +607,8 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     running.until("the cell chosen, in the window", |rows| {
         rows[0] == "the mirror"
     });
+    // With the finder gone the node is left no session to watch.
+    running.watches(0, "a session is watched with no finder");
     // The keys are the new cell's, and its join's end is the window's,
     // said of the cell it was showing and not the one it was run on.
     running.type_in("glass");
@@ -683,6 +717,40 @@ fn with_no_cell_named_and_none_that_needs_him_the_finder_floats_over_the_first_j
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the cell chosen, in the window", |rows| {
         rows[0] == "the gate"
+    });
+}
+
+#[test]
+fn with_no_cell_named_it_opens_on_the_cell_that_has_waited_on_him_longest() {
+    let turned = |address: &str, title: &str, at: &str| {
+        let mut said = cell(address, title, "needs-you");
+        said["usage"] = json!({ "last_turn": at });
+        said
+    };
+    // By name the gate would be first, and by the turn each took last
+    // too; the mirror has waited on him the longer.
+    let cells = json!([
+        turned(
+            "GATE01",
+            "π - Gate on a Room - core.nix",
+            "2026-12-08T11:00:00Z"
+        ),
+        turned(
+            "MIRROR",
+            "π - The Mirror Builds - world",
+            "2026-12-08T10:00:00Z"
+        ),
+    ]);
+    let mut sessions = two_sessions_and_one_gone();
+    sessions[0]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:30:00Z"});
+    sessions[1]["wants"] = json!({"kind": "question", "since": "2026-12-08T09:29:59.900Z"});
+    let running = asked(&[], cells, sessions, None);
+    // The line counts it first of the two, in the order next goes by,
+    // and the waits were read before the window opened: it says none
+    // is unread.
+    running.until("the cell that has waited longest", |rows| {
+        rows[0] == "the mirror"
+            && rows[23].ends_with("  \u{25cf} 1 of 2 need you \u{b7} Alt+n next")
     });
 }
 

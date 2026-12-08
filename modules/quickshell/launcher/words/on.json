@@ -385,7 +385,7 @@
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
         "anHour": "for an hour",
-        "untilAnew": "until it asks again",
+        "untilAnew": "until it asks something new",
         "recommended": "recommended",
         "answered": "answered {label}",
         "nobody": "nobody's watching this",
