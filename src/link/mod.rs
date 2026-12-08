@@ -21837,9 +21837,9 @@ mod tests {
         assert!(
             said.len() == 1
                 && said[0].ends_with(
-                    "kestrel isn't told of 7 sessions living elsewhere, each counted once a \
-                     link: 3 as osprey already has 64 told, 2 as 256 are told in all, 1 as \
-                     gull already has 64 told, and 1 for 1 other cause"
+                    "kestrel isn't told of 6 sessions living elsewhere, each counted once a \
+                     link: 3 as osprey already has 64 told, 1 as gull already has 64 told, 1 \
+                     as heron already has 64 told, and 1 for 1 other cause"
                 ),
             "the three causes of the most are named and the rest counted: {said:?}"
         );
