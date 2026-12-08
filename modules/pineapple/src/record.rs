@@ -175,18 +175,26 @@ fn marked(journal: bool, level: u8, line: &str) -> String {
 /// answers as of an empty log: no reply went out, no alert was told.
 #[must_use]
 pub fn held(path: &Path) -> String {
+    held_to(path, *JOURNAL, &mut std::io::stderr())
+}
+
+/// [`held`], saying what it says on the error output `to`, which is
+/// the `journal`'s or isn't.
+fn held_to(path: &Path, journal: bool, to: &mut dyn Write) -> String {
     let read = text(path);
     if let Some((level, line)) = unread(path, &read) {
-        say(&mut std::io::stderr(), &marked(*JOURNAL, level, &line));
+        say(to, &marked(journal, level, &line));
     }
     read.unwrap_or_default()
 }
 
-/// Writes `line` to the error output `to`. One that can't be written
-/// there is let go, since the command that watches sessions park goes
-/// on past a terminal since closed, and reads a log as it does.
+/// Writes `line` and its end to the error output `to` in one write,
+/// so nothing another process says there lands between the two. One
+/// that can't be written there is let go, since the command that
+/// watches sessions park goes on past a terminal since closed, and
+/// reads a log as it does.
 fn say(to: &mut dyn Write, line: &str) {
-    let _ = writeln!(to, "{line}");
+    let _ = to.write_all(format!("{line}\n").as_bytes());
 }
 
 /// The lines of the log at `path` that read as JSON, of what it
@@ -596,8 +604,9 @@ mod tests {
             "another log that can't be read is said for itself, and one that fails \
              another way is said again, once"
         );
+        let mut journal = Counted(0, Vec::new());
         assert_eq!(
-            (held(&log), read(&log)),
+            (held_to(&log, true, &mut journal), read(&log)),
             (String::new(), Vec::new()),
             "and it is taken as holding nothing"
         );
@@ -608,7 +617,7 @@ mod tests {
         );
         assert_eq!(
             (
-                held(&log),
+                held_to(&log, true, &mut journal),
                 unread(&log, &Ok(String::new())),
                 unread(&other, &failed),
                 unread(&log, &failed),
@@ -620,7 +629,7 @@ mod tests {
                 None,
                 None,
                 said(&log, &why),
-                Some((5, again)),
+                Some((5, again.clone())),
                 None
             ),
             "a log that isn't there holds nothing and reads, which its reader has \
@@ -632,12 +641,25 @@ mod tests {
             ("<3>couldn't".to_owned(), "couldn't".to_owned()),
             "the journal's mark opens a line only where the error output is the journal's"
         );
-        let mut written = Vec::new();
-        say(&mut written, "couldn't");
-        say(&mut Shut, "couldn't");
+        let taken = "so it is taken as holding nothing until it reads";
         assert_eq!(
-            written, b"couldn't\n",
-            "a line is written whole, and one a shut output refuses is let go"
+            (journal.0, String::from_utf8_lossy(&journal.1).into_owned()),
+            (
+                2,
+                format!(
+                    "<3>couldn't read {}, {taken}: {why}\n<5>{again}\n",
+                    log.display()
+                )
+            ),
+            "a reader's error output is given each line once, in one write, under its level"
+        );
+        assert_eq!(
+            (
+                held_to(&other, false, &mut Shut),
+                unread(&other, &Ok(String::new()))
+            ),
+            (String::new(), None),
+            "a line a shut output refuses is let go, and counts as said"
         );
         let _ = fs::remove_dir_all(&folder);
     }

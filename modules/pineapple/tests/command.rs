@@ -189,6 +189,13 @@ fn pause_plan(state: &Path) -> PathBuf {
 }
 
 fn stop_all(state: &Path, args: &[&str], pi_says: bool) -> Output {
+    stopping(state, args, pi_says)
+        .output()
+        .expect("pineapple runs")
+}
+
+/// The command [`stop_all`] runs, for a case to hand an output of its own.
+fn stopping(state: &Path, args: &[&str], pi_says: bool) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
     command
         .args(args)
@@ -200,7 +207,7 @@ fn stop_all(state: &Path, args: &[&str], pi_says: bool) -> Output {
     if pi_says {
         command.env("PI_SESSION_ID", "a-session");
     }
-    command.output().expect("pineapple runs")
+    command
 }
 
 /// Whether this process runs where the command refuses, by the rule the
@@ -316,7 +323,30 @@ fn a_log_a_stop_cant_read_is_said_bare_where_its_error_output_is_no_journal() {
             && lines.len() == 1
             && lines[0].starts_with("couldn't read "),
         "the stop is made and says none parked, and the log of what parked is said \
-         once with no journal's mark, since what it says goes to a pipe here: {said:?}"
+         in one line with no journal's mark, since what it says goes to a pipe here: \
+         {said:?}"
+    );
+}
+
+#[test]
+fn a_log_a_stop_cant_read_ends_no_stop_whose_error_output_is_shut() {
+    let state = scratch("stop-unread-shut");
+    fs::create_dir(state.join("pineapple/parked.jsonl")).expect("a folder for a log");
+    // A pipe nobody reads refuses each write, as a terminal since closed does.
+    let (reads, writes) = std::io::pipe().expect("a pipe");
+    drop(reads);
+    let said = stopping(&state, &["stop", "all"], false)
+        .stderr(writes)
+        .output()
+        .expect("pineapple runs");
+    if std::env::var_os("PI_SESSION_ID").is_some() || in_agents_cgroup("a stop's shut output") {
+        assert_eq!(said.status.code(), Some(77), "refused for agents: {said:?}");
+        return;
+    }
+    assert!(
+        said.status.success() && String::from_utf8_lossy(&said.stdout).contains("0 parked here"),
+        "the stop is made and says none parked, though the log of what parked can't be \
+         read and saying so is refused: {said:?}"
     );
 }
 
