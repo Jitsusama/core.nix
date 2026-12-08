@@ -80,8 +80,9 @@ pub(super) fn lane_on(
     lane_saying(store, (id, address), (machine, held), minutes, &json!({}));
 }
 
-/// As [`lane_on`], its presence saying `more` besides.
-fn lane_saying(
+/// As [`lane_on`], its presence saying `more` besides, its time
+/// among it where the case names one.
+pub(super) fn lane_saying(
     store: &Memory,
     (id, address): (&str, &str),
     (machine, held): (&str, &str),
@@ -583,7 +584,12 @@ async fn lanes_past_the_twentieth_are_told_at_the_next_look() {
     skiff.tell_idle();
     let told = told_lost(&store);
     assert_eq!(told.len(), 2, "the rest at the next look, once: {told:?}");
-    assert_eq!(listed(&told[1]), 3, "the three it didn't list: {told:?}");
+    // Found, not taken by its place: two findings sent within a
+    // millisecond list in the order of the rest of their ids.
+    assert!(
+        told.iter().any(|one| listed(one) == 3),
+        "the three it didn't list: {told:?}"
+    );
     let both = told.join("\n");
     for held in &holds {
         assert_eq!(

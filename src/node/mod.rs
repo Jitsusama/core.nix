@@ -8533,7 +8533,7 @@ impl<S: Store> Shared<S> {
             .iter()
             .filter_map(|one| mesh::session(one, &self.machine))
             .collect();
-        let gone = self.lost.gone_since(gone, (sessions, &self.machine), now);
+        let gone = self.lost.gone_since(gone, sessions, &self.machine, now);
         let mut lanes = lost::here(&ended, sessions, &known, now);
         lanes.extend(lost::elsewhere(&gone, sessions, &known, now));
         let told = (&self.lost.told, now);
