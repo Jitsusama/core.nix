@@ -1002,6 +1002,52 @@ struct Refusal {
     at: jiff::Timestamp,
 }
 
+/// Asks the node at `socket` to carry `quest` to `to`, the machine
+/// that node runs on, in the person's one act, as a launcher asks it
+/// over the daemon interface ([`crate::daemon`]): the node finds the
+/// one machine the quest's sessions run on and has it carried from
+/// there, asking that machine back over its link where it is another.
+/// This is what `mycelium carry` does where it is typed on the
+/// machine it names: a carry's steps run where the sessions are, so
+/// run here they found none of a quest whose sessions run on a room.
+/// The node takes the ask only from the person's own login, so an
+/// agent's process that types it is refused there as at the
+/// launcher's door. Answers where its sessions went, as the node
+/// says it, and waits for as long as the node takes to answer.
+///
+/// # Errors
+///
+/// When the node can't be reached or hangs up before it answers, or
+/// refuses, in the node's own words.
+pub fn asked_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
+    use std::io::{BufRead, BufReader, Write};
+    let unanswered = |error: io::Error| format!("the node didn't answer: {error}");
+    let mut node = std::os::unix::net::UnixStream::connect(socket).map_err(unanswered)?;
+    let carry = serde_json::json!({"id": 1, "ask": "carry", "quest": quest, "to": to});
+    for ask in [serde_json::json!({"id": 0, "ask": "hello"}), carry] {
+        writeln!(node, "{ask}").map_err(unanswered)?;
+    }
+    for line in BufReader::new(node).lines() {
+        let line = line.map_err(unanswered)?;
+        // The hello's answer, and whatever else isn't the carry's.
+        let Ok(answer) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        if answer.get("id").and_then(Value::as_u64) != Some(1) {
+            continue;
+        }
+        if let Some(carried) = answer.get("carried") {
+            return Ok(carried.clone());
+        }
+        let refused = answer.pointer("/error/message").and_then(Value::as_str);
+        return Err(refused.map_or_else(
+            || format!("the node answered the carry with {answer}, not where its sessions went"),
+            str::to_owned,
+        ));
+    }
+    Err("the node hung up before it answered the carry".to_owned())
+}
+
 /// Carries `quest` from `here` to `to` as the person asks, through the
 /// node at `socket` with the quest's share in `shares`, answering the
 /// carry's last line, where each session went. It waits as `mycelium
@@ -6458,8 +6504,7 @@ mod tests {
     /// What a carry of `quest` typed on machine `to`, to `to`, is
     /// answered by the node at `socket`.
     fn typed_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
-        let _ = (socket, quest, to);
-        Err("a carry typed to its own machine asks the node nothing yet".to_owned())
+        super::asked_back(socket, quest, to)
     }
 
     /// A stand-in for a node at `socket`: it takes one client, hears

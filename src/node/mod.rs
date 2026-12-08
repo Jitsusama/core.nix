@@ -27758,8 +27758,7 @@ esac
     /// What a carry of `quest` typed on machine `to`, to `to`, is
     /// answered by the node at `socket`.
     fn typed_back(socket: &Path, quest: &str, to: &str) -> Result<Value, String> {
-        let _ = (socket, quest, to);
-        Err("a carry typed to its own machine asks the node nothing yet".to_owned())
+        through::asked_back(socket, quest, to)
     }
 
     // KP0L6A's a4e80d38, 8 December 2026: `mycelium carry QUEST --to`
@@ -35055,7 +35054,10 @@ esac
 
         // By hand: with a refusal at find read as no session there
         // wherever the carry was asked to, this leg fails.
-        let there = refused("tern", "QEST-20261115-HARBOR is on tern already");
+        let there = refused(
+            "tern",
+            "QEST-20261115-HARBOR's sessions run on tern already, so there's nothing to carry",
+        );
         assert!(
             !asked_nowhere(&there, QUEST, ("tern", "tern"))
                 && asked_nowhere(&refused("osprey", "no"), QUEST, ("tern", "osprey")),

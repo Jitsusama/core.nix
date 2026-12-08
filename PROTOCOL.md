@@ -6955,8 +6955,16 @@ laptop to another. The harness does what only it knows; the node puts it
 in order and says each step:
 
 1. `find`: the quest's sessions on this machine that can carry their own
-   work, those running and those parked this boot. A machine not in reach,
-   or this one, is refused. So is one to a worker (The Link) whose
+   work, those running and those parked this boot. A machine not in reach
+   is refused. So is this one, saying where the quest's sessions run:
+   here already, with nothing to carry; on one other machine, which
+   the person's own carry to this machine asks back; on several,
+   named; or nowhere. That carry, `mycelium carry QEST-... --to` the
+   machine it is typed on with no `--why`, runs no step there: it
+   asks that machine's node the one-act `carry` a launcher asks (The
+   Daemon Interface), prints one `find` line saying so and then the
+   node's answer, and is refused an agent's process as that ask is.
+   So is one to a worker (The Link) whose
    `declared` doesn't say `takes_carries`, as `tern is a worker that
    doesn't declare it takes carries, so nothing is carried there (a
    worker is lent by a provider's link, reaches aquifer, or leaves
