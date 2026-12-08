@@ -1946,11 +1946,24 @@ mod tests {
             "{:?}",
             rows[23]
         );
+        // With nothing typed over the quests, - from the second one's
+        // cells comes out onto the second row, not the first.
+        opened.returns(went + Duration::from_secs(4));
+        opened.type_in("j");
+        opened.returns(went + Duration::from_secs(6));
+        opened.type_in("-");
+        let left = opened.rested_on();
+        assert!(
+            left.starts_with("Gate on a Room  "),
+            "the choice isn't on the quest he came out of: {left}"
+        );
+        let titled = opened.starting("Quests  ");
+        assert!(titled.ends_with("  2 of 2"), "both quests: {titled}");
         // A quest's cells follow the node: one that takes up another
         // quest leaves the list, which says so in its own words, and
         // out a level its quest has gone with its last cell.
-        opened.returns(went + Duration::from_secs(4));
-        opened.returns(went + Duration::from_secs(6));
+        opened.type_in("k");
+        opened.returns(went + Duration::from_secs(8));
         let within = opened.rested_on();
         assert!(within.ends_with("  MIRROR"), "the first quest's: {within}");
         works(&mut opened, "MIRROR", "QEST-GATE");
