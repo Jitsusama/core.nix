@@ -53980,7 +53980,7 @@ mod tests {
         assert!(
             said.starts_with(
                 "skiff asks tern to carry none of QEST-20261124-SKIFF1's sessions back to it: \
-                 skiff made tern for the person and"
+                 skiff made tern for the person and declares itself a worker, so"
             ) && said.ends_with("None was told to carry, and each runs on where it is"),
             "it says why, and that each session runs on: {said}"
         );
@@ -53999,21 +53999,56 @@ mod tests {
             heard: Heard::Made,
             ..Back::ASKED
         };
-        let mut link = skiff_linked_back(made).await;
+        let heard = carry_heard_back(made).await;
+        assert!(
+            matches!(heard.last(), Some(Frame::Carry { to, checked: true, .. }) if to == "skiff"),
+            "tern is asked the carry back: {heard:?}"
+        );
+    }
+
+    /// What tern hears up to the carry back skiff's node asks as
+    /// `back` says, asked again while skiff answers that it has yet
+    /// to say what it declares, for [`PATIENCE`] at most in all, so
+    /// a refusal that never lifts fails and hangs nothing.
+    async fn carry_heard_back(back: Back<'_>) -> Vec<Frame> {
+        let mut link = skiff_linked_back(back).await;
         let a_carry = |frame: &Frame| matches!(frame, Frame::Carry { .. });
-        let heard = loop {
-            let mut asking = asks_the_carry(&link.asks, made).expect("a carry to ask");
-            tokio::select! {
-                heard = heard_until(&mut link.lines, &a_carry) => break heard,
-                refused = &mut asking => {
-                    assert!(
-                        matches!(&refused, Ok(Ok(Err(why))) if why.contains("has yet to say")),
-                        "refused only while skiff has yet to say what it declares: {refused:?}"
-                    );
-                    tokio::time::sleep(Duration::from_millis(10)).await;
+        let asked = async {
+            loop {
+                let mut asking = asks_the_carry(&link.asks, back).expect("a carry to ask");
+                tokio::select! {
+                    heard = heard_until(&mut link.lines, &a_carry) => break heard,
+                    refused = &mut asking => {
+                        assert!(
+                            matches!(&refused, Ok(Ok(Err(why))) if why.contains("has yet to say")),
+                            "refused only while skiff has yet to say what it declares: \
+                             {refused:?}"
+                        );
+                        tokio::time::sleep(Duration::from_millis(10)).await;
+                    }
                 }
             }
         };
+        tokio::time::timeout(PATIENCE, asked)
+            .await
+            .expect("skiff says what it declares and asks the carry back in time")
+    }
+
+    // Council 000111, 8 December 2026: only an end that hears a
+    // worker by its way in raises an arrival to the agent fence, so
+    // what its node says of that fence refuses a carry back only
+    // there. Nothing held that: with the refusal said to every end,
+    // each carry back to a person's machine whose agent fence runs
+    // no command, from a room it made for the person, was refused
+    // for a fence its arrival is never put in, and every test passed.
+    #[tokio::test]
+    async fn a_maker_that_hears_no_worker_asks_the_carry_back_whatever_its_agent_fence_starts() {
+        let made = Back {
+            heard: Heard::Made,
+            unfenced: Some("skiff's agent fence runs no command"),
+            ..Back::ASKED
+        };
+        let heard = carry_heard_back(made).await;
         assert!(
             matches!(heard.last(), Some(Frame::Carry { to, checked: true, .. }) if to == "skiff"),
             "tern is asked the carry back: {heard:?}"
