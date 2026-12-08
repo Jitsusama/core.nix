@@ -87,6 +87,7 @@ impl Guard {
             listing_ended: listing.as_ref().and_then(Listing::ended),
             listing_failed: false,
             writers_held: false,
+            call_heard: None,
             room_awaited: None,
             reached_short: BTreeMap::new(),
             upkeep_judged: None,
@@ -234,8 +235,9 @@ impl Guard {
         if let Some(disks) = &mut self.disks {
             disks.observe(tick);
         }
+        // Before the marks, which a hold keeps from walking.
+        self.heed_holds(tick.monotonic);
         self.mark(tick);
-        self.heed_holds();
         self.read_min_free(tick.wall);
         self.heartbeat();
         self.heard_garbage(tick.wall);
@@ -286,6 +288,17 @@ impl Guard {
                 matches!(decision, Decision::Reach(_)) && spoken_for(self.hearing.as_ref(), device);
             let waits = held_off(self.writers_held, watched.band);
             if decision != Decision::Rest && !resting && !driven && !waits {
+                if self.writers_held {
+                    let full = match watched.band {
+                        Band::CriticallyFull => "critically",
+                        _ => "nearly",
+                    };
+                    say!(
+                        "disk-guard: {} is {full} full, so its pass goes though the writers' \
+                         hold stands",
+                        watched.path.display()
+                    );
+                }
                 due.push((device, decision, thresholds));
             }
         }

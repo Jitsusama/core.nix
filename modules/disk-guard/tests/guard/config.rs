@@ -432,6 +432,14 @@ fn refusals_say_why() {
             "/run/user/../hold is not a plain absolute path",
         ),
         (
+            with(
+                USER,
+                r#""notify": true"#,
+                r#""notify": true, "calls_heard": "run/user""#,
+            ),
+            "run/user is not a plain absolute path",
+        ),
+        (
             with(USER, r#""/home/u/src""#, r#""/home/u/../src""#),
             "absolute",
         ),

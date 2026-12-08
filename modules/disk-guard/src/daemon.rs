@@ -229,10 +229,14 @@ pub struct Guard {
     /// Whether the last listing failed, which rests however full the store:
     /// it freed nothing, and the locked one held Nix's lock all along.
     listing_failed: bool,
-    /// Whether a writers' hold's mark stood when the step began: no pass,
-    /// listing or collection starts short of nearly full while one does.
+    /// Whether a writers' hold stood when the step began, by a mark or
+    /// by a call: no pass, listing, collection, measure of what holds the
+    /// disks or hourly marks starts short of nearly full while one does.
     /// Not `held_ended`, a process that held store paths having ended.
     writers_held: bool,
+    /// When an account's calls-heard last said a call is on, on the
+    /// monotonic clock, so one that says nothing for a moment ends none.
+    call_heard: Option<f64>,
     /// Since when a listing that's due has waited for the machine to have
     /// room.
     room_awaited: Option<f64>,
@@ -541,6 +545,21 @@ pub(crate) fn held_off(held: bool, band: Band) -> bool {
     held && band < Band::NearlyFull
 }
 
+/// Whether a call is on, given what the accounts' files say now, at the
+/// monotonic time `now`, and when one was `last` heard on: one heard on
+/// goes on through [`crate::calls::UNSURE`] of no file saying anything,
+/// and ends at once when one says none is on. Answers with when a call
+/// was last heard on, for the next look.
+fn call_goes_on(heard: &crate::calls::Heard, last: Option<f64>, now: f64) -> Option<f64> {
+    match heard {
+        crate::calls::Heard::On(_) => Some(now),
+        crate::calls::Heard::Off => None,
+        crate::calls::Heard::Nothing => {
+            last.filter(|at| (0.0..crate::calls::UNSURE).contains(&(now - at)))
+        }
+    }
+}
+
 /// How a pass ended, in the journal's words.
 fn ending(end: &End) -> String {
     match end {
@@ -565,7 +584,7 @@ mod tests {
     use super::passes::{in_a_row, pressed, spacing_ended, survey_spacing};
     use super::revived::{GaveUp, held_at, judged, revived_hold};
     use super::surveying::upkept_after;
-    use super::{Band, Decision, Goal, Walked, Why, aim};
+    use super::{Band, Decision, Goal, Walked, Why, aim, call_goes_on};
     use crate::collected::Deletes;
     use crate::pass::End;
     use std::collections::BTreeMap;
@@ -666,6 +685,33 @@ mod tests {
             "a survey too short to space any held a pass off"
         );
         assert_eq!(spacing_ended(None, &tick(13_700.0)), None);
+    }
+
+    #[test]
+    fn a_call_goes_on_a_minute_through_silence_and_ends_at_a_word() {
+        use crate::calls::Heard;
+        let on = Heard::On(std::path::PathBuf::from("/run/user/1000/calls-heard"));
+        assert_eq!(call_goes_on(&on, None, 100.0), Some(100.0));
+        assert_eq!(
+            call_goes_on(&Heard::Nothing, Some(100.0), 159.0),
+            Some(100.0),
+            "a call ended the moment its account said nothing"
+        );
+        assert_eq!(
+            call_goes_on(&Heard::Nothing, Some(100.0), 160.0),
+            None,
+            "a call went on past a minute of nothing said"
+        );
+        assert_eq!(
+            call_goes_on(&Heard::Off, Some(100.0), 101.0),
+            None,
+            "a call went on though its account said it ended"
+        );
+        assert_eq!(
+            call_goes_on(&Heard::Nothing, None, 100.0),
+            None,
+            "silence began a call"
+        );
     }
 
     #[test]

@@ -3,7 +3,7 @@
 //! hours old. On 27 November three hourly marking walks read about 12.7 GB
 //! each, walking the roots the survey had just walked.
 
-use crate::daemon::{CALM, Home, tick, walks, wall};
+use crate::daemon::{CALM, Home, calls_heard, tick, walks, wall};
 use crate::opens::watch;
 use disk_guard::clock::Tick;
 use disk_guard::daemon::Guard;
@@ -302,6 +302,52 @@ fn a_target_made_in_a_changed_root_is_walked_and_marked_at_the_next_marks() {
     assert!(
         hears_build(&guard, &other),
         "the target made in the changed root went unmarked: {:?}",
+        guard.hears()
+    );
+}
+
+#[test]
+fn a_call_stops_the_hourly_marks_until_it_ends_but_never_a_guard_s_first() {
+    // On 8 December two of the hourly marks walked 2 GB each inside calls
+    // of Joel's. A guard's first still come, since it judges no build it
+    // doesn't hear.
+    let watch = watch();
+    let home = Home::new();
+    let (mut config, _) = home.replaced_build("0%");
+    // Past the time a stamp must settle for, so the walk keeps one.
+    std::thread::sleep(std::time::Duration::from_secs_f64(2.0 * SETTLED));
+    let runtimes = home.root.join("run-user");
+    calls_heard(&runtimes, "on", 0);
+    config.calls_heard = Some(runtimes.clone());
+    let mut guard = home.guard(config);
+    guard.listen(Arc::new(watch));
+    guard.step(&tick(), &CALM).unwrap();
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        walked.len(),
+        1,
+        "a guard's first marks waited on a call: {walked:?}"
+    );
+    let other = home.replaced_crate("other");
+    calls_heard(&runtimes, "on", 0);
+    guard.step(&after(3601.0), &CALM).unwrap();
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        walked.len(),
+        1,
+        "the hourly marks walked while a call was on: {walked:?}"
+    );
+    calls_heard(&runtimes, "off", 0);
+    guard.step(&after(3606.0), &CALM).unwrap();
+    let walked = walks(&home, "marks");
+    assert_eq!(
+        walked.len(),
+        2,
+        "the marks a call held didn't come at the step after it ended: {walked:?}"
+    );
+    assert!(
+        hears_build(&guard, &other),
+        "the target made during the call went unmarked: {:?}",
         guard.hears()
     );
 }

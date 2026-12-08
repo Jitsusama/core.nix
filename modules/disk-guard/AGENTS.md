@@ -1123,13 +1123,28 @@ or launchd, and [`home.nix`][2] the account's.
   did on 24 November while Chrome stalled for seconds at a time. While any
   of them exists, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
-  news keeps for the hold's end, since each writes the disk for minutes. A
+  news keeps for the hold's end, since each writes the disk for minutes.
+  Nor does it begin a measure of what holds the disks or its hourly
+  marks, which read it for as long, though a guard's first marks come
+  whatever, as it hears no build's use without them. A call holds as a
+  mark does: `calls_heard` names the folder of the accounts' runtime
+  folders, `/run/user` on Linux by default, in each of which calls-heard
+  (`modules/calls`) keeps `on` or `off` in a file it writes every two
+  seconds, where a machine runs it. A plain file written in the last ten
+  seconds counts, a link is never followed, and a folder the guard can't
+  read says nothing, as another account's is to an account's guard. A
+  call heard on goes on through a minute of nothing said, since
+  calls-heard starts again with PipeWire, and no longer, or a follower
+  that stopped mid-call would hold the disks for good. On 8 December a
+  reach that surveyed ten minutes and a measure that read 23 GB in
+  seventeen both ran inside one call. A
   user daemon's ask to collect is answered as waiting, as the deletes'
   rest is, so its pass waits with the store's garbage rather than counting
   a failure. Only a mark's presence counts, never what it says. A nearly
   full disk is answered as ever, as is a clear Joel asked for, and what is
   already running goes on, a dedupe included. The log says when a hold
-  begins and ends. While it stands, a filling disk's status says its
+  begins and ends, and of each pass that goes though one stands, that its
+  disk is nearly or critically full. While it stands, a filling disk's status says its
   clearing waits, never that it is clearing, unless it has cleared all it
   may or Joel asked for a clear there; the launcher's row says so too.
   A clear is told as at work on the disk its first asked folder lies on
@@ -1137,6 +1152,7 @@ or launchd, and [`home.nix`][2] the account's.
   ends, whether it found anything or failed.
   The system's guard and the account's each read their own config, so a
   machine names its marks in both: core knows no program that leaves one.
+  `src/calls.rs` reads the calls.
   A mark's path must be plain and absolute, since one the guard can't
   find would never hold it, and a mistyped one is refused when the config
   is read.
@@ -1182,6 +1198,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
 | `src/holders.rs`          | what holds each disk, and whose it is                    |
+| `src/calls.rs`            | whether a call is on, as each account's calls-heard says |
 | `src/disk_reads.rs`       | what a walk read from disk, by its thread's count        |
 | `src/disks.rs`            | how hard each disk is written, and how worn              |
 | `src/keeps.rs`            | the folders Joel keeps, and why                          |
