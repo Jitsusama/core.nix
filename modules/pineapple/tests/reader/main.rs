@@ -31,6 +31,7 @@ use std::net::TcpListener;
 use std::ops::{Deref, DerefMut};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -317,17 +318,34 @@ fn joel_hears_his_own_alert(line: &str, now: u64) -> Value {
     json!({"ok": true, "messages": {"matches": matches}})
 }
 
+/// How many homes this run's cases have been given. Each is named by
+/// its turn beside the time: named by the time alone, two asked for in
+/// one instant were one home, and each case then read what the other's
+/// reader had written. The time keeps a later run, given this one's
+/// process number, out of a home this one left.
+static HOMES: AtomicUsize = AtomicUsize::new(0);
+
 /// A home for one case, its sign-in in place as pi keeps it, and the
 /// reader last stopped two hours ago, so it catches up on what it missed.
 fn home() -> PathBuf {
-    let home = std::env::temp_dir().join(format!(
-        "pineapple-reader-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("after the epoch")
-            .as_nanos()
-    ));
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("after the epoch");
+    home_at(now.as_nanos())
+}
+
+/// A home as [`home`] gives one, named as one asked for at `nanos`
+/// past the epoch; what it holds is dated by the clock all the same.
+/// One already there fails the case that asked, by its path, so two
+/// cases given one home are told at once and not by each other's records.
+fn home_at(nanos: u128) -> PathBuf {
+    let home = home_named(nanos, HOMES.fetch_add(1, Ordering::Relaxed));
+    if let Err(why) = std::fs::create_dir(&home) {
+        panic!(
+            "{} can't be made as a home no other case has: {why}",
+            home.display()
+        );
+    }
     let signed_in = home.join("config/agentic-harness/slack");
     std::fs::create_dir_all(&signed_in).expect("a home for the case");
     let account = json!({"token": {
@@ -345,6 +363,76 @@ fn home() -> PathBuf {
     let judged = json!({"since": format!("{}.000000", now - 2 * 3600), "keys": []});
     std::fs::write(state.join("judged.json"), judged.to_string()).expect("the mark written");
     home
+}
+
+/// Where the home given at the turn `turn` and asked for at `nanos` is.
+fn home_named(nanos: u128, turn: usize) -> PathBuf {
+    let process = std::process::id();
+    std::env::temp_dir().join(format!("pineapple-reader-{process}-{nanos}-{turn}"))
+}
+
+#[test]
+fn a_home_already_there_fails_the_case_given_it() {
+    // An instant of this run's own that no case's clock reads, so the
+    // folders put here are in no other case's way, nor an earlier run's
+    // in this one's.
+    let instant = u128::MAX
+        - SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("after the epoch")
+            .as_nanos();
+    // Every turn this case could be given next, were each other case of
+    // the run to ask for homes meanwhile: a whole run asks for a few
+    // hundred at most.
+    let next = HOMES.load(Ordering::Relaxed);
+    let there: Vec<PathBuf> = (next..next + 1024)
+        .map(|turn| home_named(instant, turn))
+        .collect();
+    for home in &there {
+        std::fs::create_dir(home).expect("a folder where a home would be");
+    }
+    let given = std::panic::catch_unwind(|| home_at(instant));
+    for home in &there {
+        let _ = std::fs::remove_dir_all(home);
+    }
+    let why = given.expect_err("a home that is already there is never handed out as a case's own");
+    let why = why.downcast_ref::<String>().cloned().unwrap_or_default();
+    let (home, reason) = why
+        .split_once(" can't be made as a home no other case has: ")
+        .unwrap_or_default();
+    let named = there.iter().any(|one| one.to_string_lossy() == home);
+    assert!(
+        named && !reason.is_empty(),
+        "and the case given it fails naming the home and why it can't be its own: {why}"
+    );
+}
+
+#[test]
+fn two_cases_asking_in_one_instant_are_each_given_a_home_of_their_own() {
+    // One instant of this run's own, so a home an earlier run left is
+    // never met.
+    let instant = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("after the epoch")
+        .as_nanos();
+    let given: Vec<PathBuf> = thread::scope(|scope| {
+        let asking: Vec<_> = (0..4)
+            .map(|_| scope.spawn(|| [home_at(instant), home_at(instant)]))
+            .collect();
+        // One given a home another has fails as it is made.
+        let each = asking.into_iter().map(|one| {
+            one.join()
+                .expect("each case asking in one instant is given a home no other has")
+        });
+        each.flatten().collect()
+    });
+    assert!(
+        given.iter().all(|home| home.is_dir()),
+        "and each home given is there, made for the one given it: {given:?}"
+    );
+    for home in given {
+        let _ = std::fs::remove_dir_all(home);
+    }
 }
 
 /// One field of each decision, in the order they were written.

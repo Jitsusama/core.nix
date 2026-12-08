@@ -37,6 +37,7 @@ use crate::running;
 use crate::state::{Ran, State, now, short};
 use crate::subtests;
 
+mod built;
 mod settling;
 mod trailing;
 mod unwatched;
@@ -534,8 +535,9 @@ fn run_once(
 ) -> Option<Ran> {
     let log = state.log(commit, check, u32::try_from(run).unwrap_or(0));
     let mut sends = 0;
-    let (code, took) = loop {
+    let (code, took, wrote_from) = loop {
         let began = std::time::Instant::now();
+        let wrote_from = built::length(&log);
         let code = world.build(commit, check, &log);
         // A run stopped because nothing needs it now is no outcome, and no
         // stall: the test ran fine as far as it went.
@@ -551,7 +553,7 @@ fn run_once(
             return None;
         }
         if code != Some(UNSENT) {
-            break (code, began.elapsed().as_secs());
+            break (code, began.elapsed().as_secs(), wrote_from);
         }
         sends += 1;
         if sends >= SENDS {
@@ -566,7 +568,19 @@ fn run_once(
         Some(_) => Ran::Failed,
         None => Ran::Stalled,
     };
-    if let Err(why) = state.record(commit, check, ran, code, &log, took) {
+    // A pass that built nothing says nothing of how long its check
+    // runs (`built.rs`), and is said, so that words nix changes show
+    // in the net's log the day they do.
+    let kept = if code == Some(0) && built::nothing(&log, wrote_from, took) {
+        state.say(&format!(
+            "{check} passed at {} having built nothing, so it says nothing of how long it runs",
+            short(commit)
+        ));
+        state.record_unbuilt(commit, check, &log, took)
+    } else {
+        state.record(commit, check, ran, code, &log, took)
+    };
+    if let Err(why) = kept {
         state.say(&why);
     }
     Some(ran)
@@ -6004,14 +6018,16 @@ mod tests {
         // 1165 s and the next longest test 795 s. From twenty minutes
         // the round waited for the first; from ten the second and seven
         // like it would go behind a round, where four run at once.
-        // Passes a builder already held make the first no shorter:
-        // that day vm-desktop-keeps-pace passed in 5 s so, ran in the
-        // next round as its shortest test, began last, and the round
-        // stood 22 minutes for it alone.
+        // Passes that built nothing make the first no shorter: that
+        // day vm-desktop-keeps-pace passed in 5 s so, ran in the next
+        // round as its shortest test, began last, and the round stood
+        // 22 minutes for it alone.
         let state = state("trails-eighth");
         lasting(&state, "vm-long", 1165);
-        lasting(&state, "vm-long", 5);
-        lasting(&state, "vm-long", 5);
+        let log = state.log("s", "vm-long", 1);
+        for _ in 0..crate::state::NEWEST {
+            state.record_unbuilt("s", "vm-long", &log, 5).unwrap();
+        }
         lasting(&state, "vm-a", 795);
         let world = long_at("h");
         let settler = Settler::new(&world, &state);
@@ -6363,6 +6379,105 @@ mod tests {
         );
     }
 
+    /// Whether vm-a is said to run any while after a round ran it
+    /// once, where that run wrote `said` to its log after what an
+    /// earlier run that built it left there, what the round came to,
+    /// and what the net's log says.
+    fn lasted_after_a_run_that_says(name: &str, said: &'static str) -> (bool, Round, String) {
+        use std::io::Write;
+        let state = state(name);
+        let log = state.log("h", "vm-a", 1);
+        std::fs::create_dir_all(log.parent().unwrap()).unwrap();
+        std::fs::write(&log, "building '/nix/store/abc-vm-test-run-a.drv'...\n").unwrap();
+        let world = Stand {
+            head: "h".into(),
+            merges: names("h"),
+            changed: changed("vm-a"),
+            as_it_builds: Some(Box::new(move || {
+                let mut log = std::fs::OpenOptions::new().append(true).open(&log).unwrap();
+                log.write_all(said.as_bytes()).unwrap();
+            })),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        let round = round_beside(&world, &state, "s", &settler).unwrap();
+        let lasted = state.lasted().contains_key("vm-a");
+        (lasted, round, self::said(&state))
+    }
+
+    #[test]
+    fn a_run_that_built_nothing_passes_and_says_nothing_of_how_long_its_test_runs() {
+        let built = lasted_after_a_run_that_says(
+            "lasted-built",
+            "building '/nix/store/abc-vm-test-run-a.drv'...\n",
+        );
+        let unbuilt = lasted_after_a_run_that_says(
+            "lasted-unbuilt",
+            "nix-offload: checks.x86_64-linux.vm-a passed at h already, so it isn't built again\n",
+        );
+        let passed = || Round::Passed("h".into());
+        let line = "vm-a passed at h having built nothing, so it says nothing of how long it runs";
+        assert_eq!(
+            (built.0, built.1, built.2.contains(line)),
+            (true, passed(), false),
+            "a run that built its test wasn't counted in how long it runs, wasn't a pass, \
+             or was said to have built nothing"
+        );
+        assert_eq!(
+            (unbuilt.0, unbuilt.1, unbuilt.2.contains(line)),
+            (false, passed(), true),
+            "a run that built nothing was counted in how long its test runs, wasn't a \
+             pass, or wasn't said in the net's log: {}",
+            unbuilt.2
+        );
+    }
+
+    #[test]
+    fn a_round_beside_more_kept_runs_than_go_at_once_says_how_many() {
+        // A net handed more kept runs than the bound, as by a build
+        // without it, gives a further long test no place, and its line
+        // says how far over the runs are.
+        let state = state("trails-over");
+        let kept = longs(&state, trailing::AT_ONCE + 1);
+        for test in &kept {
+            let job = Job::Trail {
+                base: "s".into(),
+                head: "g".into(),
+                test: test.clone(),
+                beside: kept.clone(),
+            };
+            state.keep_settling(test, &job.to_json()).unwrap();
+        }
+        lasting(&state, "vm-further", trailing::FROM);
+        let world = Stand {
+            head: "h".into(),
+            merges: names("g h"),
+            changed: changed("vm-further"),
+            ..Stand::default()
+        };
+        let settler = Settler::new(&world, &state);
+        settler.take_up();
+        let round = round_beside(&world, &state, "g", &settler);
+        let told = said(&state);
+        assert_eq!(
+            (round, world.built()),
+            (
+                Ok(Round::Passed("h".into())),
+                vec![("h".into(), "vm-further".into())]
+            ),
+            "a round beside more kept runs than go at once didn't run its own long test"
+        );
+        assert!(
+            told.contains(
+                "running long with no place behind the round, where 5 tests' runs wait or \
+                 go and 4 go at once, these run in it: vm-further"
+            ),
+            "a round didn't say how many runs wait or go where they are over the bound: \
+             {told}"
+        );
+        settled(&settler);
+    }
+
     #[test]
     fn no_more_run_behind_their_rounds_at_once_than_the_bound() {
         // More runs than go at once are kept where a net that left
@@ -6539,8 +6654,10 @@ mod tests {
                 // way takes none, so the last is free for another.
                 settler.trail(run(&under[0], "j")),
                 settler.trail(run(&rest[0], "h")),
-                settler.trail(run(&rest[1], "h")),
+                // The kept run comes in over the bound, and a test new
+                // here is refused over it as at it.
                 settler.trail(run(&rest[2], "h")),
+                settler.trail(run(&rest[1], "h")),
             ];
             handed.store(true, Ordering::Relaxed);
             settler.close();
@@ -6550,7 +6667,7 @@ mod tests {
             (first, later),
             (
                 vec![true; trailing::AT_ONCE - 1],
-                vec![true, true, false, true]
+                vec![true, true, true, false]
             ),
             "a test was refused a free place behind a round, a run that follows one under \
              way took a place, one more was taken than run there at once, or a test with \
