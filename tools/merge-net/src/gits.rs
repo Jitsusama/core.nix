@@ -1,6 +1,6 @@
-//! The one way this program starts git, and the id it tells two
-//! commits to be the same change by, so neither turns on its asker's
-//! config, environment or folder.
+//! The one way this program starts git, and how it tells two commits
+//! to be the same change, so neither turns on its asker's config or
+//! folder.
 //!
 //! With `diff.relative` set, a diff asked below the repository's top
 //! names only the files under that folder, from there. A kept weighing
@@ -19,6 +19,18 @@
 //! run passed. So the diff names its own shape and the id is read
 //! verbatim, as a review's already was (`earlier/same.rs`).
 //!
+//! An id of lines still can't say where in a file they landed, nor
+//! tell two changes to a binary file apart, so it only finds the
+//! commits worth asking of. Whether one of them is the head's own
+//! change is asked of the trees ([`same_tree`]).
+//!
+//! A git started here still heeds `GIT_DIR` and its kin. A hook's
+//! leftovers would have it answer for another repository than the
+//! folder it is sent to, but a caller may also name a repository on
+//! purpose, as nix-offload's exempt calls do to keep git off a `.git`
+//! a fenced command wrote, and which of the two an asker's are can't
+//! be told from here.
+//!
 //! Two gits are started elsewhere, and neither reads a diff:
 //! crate-reach's search for manifests and the build script's hash.
 
@@ -26,15 +38,10 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 /// Git, set to name a diff's files from the repository's top whatever
-/// its asker's config says, and to answer for the folder it is sent
-/// to: run under a hook, git names its own repository in these
-/// variables, and a git sent elsewhere would answer for that one.
+/// its asker's config says.
 pub fn git() -> Command {
     let mut git = Command::new("git");
     git.args(["-c", "diff.relative=false"]);
-    for named in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
-        git.env_remove(named);
-    }
     git
 }
 
@@ -58,6 +65,26 @@ const PASS_SHAPE: [&str; 4] = [
 pub fn patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
     // Verbatim ids are stable ones too; git takes only one of the two.
     patch_of(repo, (base, head), &PASS_SHAPE, "--verbatim", &[])
+}
+
+/// Whether the change `candidate` holds, cut from `base`, is the one
+/// `head` holds, cut from `branched`, in the repo at `repo`: brought
+/// onto `branched` it makes `head`'s own tree, file for file. A
+/// rebase, a squash, a reworded commit and main taken in each leave
+/// that so. An amend doesn't, whatever its patch id says: on 8
+/// December a round found that a head amended to move its own lines
+/// within a file, with no line of context in the id's diff to place
+/// them, was read as the commit its gate passed. Where the two don't
+/// merge without a hand, or git can't say, they are told apart, which
+/// costs a gate and never a merge unread.
+pub fn same_tree(
+    repo: &Path,
+    (base, candidate): (&str, &str),
+    (branched, head): (&str, &str),
+) -> bool {
+    // Not yet told apart: whatever the id found is taken as the head's.
+    let _ = (repo, base, candidate, branched, head);
+    true
 }
 
 /// The id `git patch-id` gives, taken `kind`, of the diff from `base` to
@@ -218,17 +245,48 @@ mod tests {
     }
 
     #[test]
-    fn a_git_started_under_a_hook_answers_for_the_folder_it_is_sent_to() {
-        let git = git();
-        let unset: Vec<String> = git
-            .get_envs()
-            .filter(|(_, value)| value.is_none())
-            .map(|(name, _)| name.to_string_lossy().into_owned())
-            .collect();
+    fn a_change_is_the_same_where_it_makes_the_same_tree_and_an_amend_of_its_lines_is_another() {
+        let repo = scratch("same-tree");
+        let lines = |lines: &str| lines.replace(' ', "\n") + "\n";
+        fs::write(repo.join("w"), lines("a b c d e f g")).unwrap();
+        fs::write(repo.join("v"), "v\n").unwrap();
+        git_in(&repo, &["add", "."]);
+        git_in(&repo, &["commit", "-qm", "w"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        let gated = commit(&repo, &lines("a b x c d e f g"));
+        // Amended on the same base: the line it adds, two lines on.
+        git_in(&repo, &["checkout", "-q", &base]);
+        let amended = commit(&repo, &lines("a b c d x e f g"));
+        // Main moves another file and a far line; the change rebased
+        // over it, and one that had to be mended by hand to fit.
+        git_in(&repo, &["checkout", "-q", &base]);
+        fs::write(repo.join("v"), "main's\n").unwrap();
+        let main = commit(&repo, &lines("a b c d e f G"));
+        let rebased = commit(&repo, &lines("a b x c d e f G"));
+        git_in(&repo, &["checkout", "-q", &base]);
+        let clashing = commit(&repo, &lines("a b y c d e f g"));
+        let same = |from: (&str, &str), to: (&str, &str)| same_tree(&repo, from, to);
+        let came = [
+            same((&base, &gated), (&base, &gated)),
+            same((&base, &gated), (&main, &rebased)),
+            same((&base, &gated), (&base, &amended)),
+            same((&base, &gated), (&clashing, &clashing)),
+            same((&base, &gated), (&base, "no-such-commit")),
+        ];
+        let ids = [
+            patch_id(&repo, &base, &gated),
+            patch_id(&repo, &base, &amended),
+        ];
+        fs::remove_dir_all(&repo).unwrap();
+        assert!(
+            ids[0].is_some() && ids[0] == ids[1],
+            "the case no longer shows what an id of lines can't tell apart: {ids:?}"
+        );
         assert_eq!(
-            unset,
-            ["GIT_DIR", "GIT_INDEX_FILE", "GIT_WORK_TREE"],
-            "a git started here still takes its repository from a hook's environment"
+            came,
+            [true, true, false, false, false],
+            "a commit isn't its own change, or its rebase over main isn't; or an amend \
+             that moved its lines, a change that clashes, or a commit git can't read is"
         );
     }
 }

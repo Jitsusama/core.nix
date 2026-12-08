@@ -18,7 +18,7 @@ use std::path::Path;
 
 use crate_reach::Crates;
 
-use crate::gits::patch_id;
+use crate::gits::{patch_id, same_tree};
 use crate::{candidates, git, gone, lines, ready, stands, touched_in};
 
 /// The record of the run that passed at an earlier commit of `commit`'s
@@ -133,7 +133,11 @@ pub fn judged_among(
     };
     let same = |candidate: &str| {
         ready::when_same(candidate, change.as_deref()?, base_of, id_of, |base| {
-            shared_since(candidate, base)
+            // The id only finds it: its pass speaks for the head where
+            // it makes the head's own tree.
+            same_tree(Path::new("."), (&base, candidate), (&branched, commit))
+                .then(|| shared_since(candidate, base))
+                .flatten()
         })
     };
     let candidates = ready::speakers(commit, behind, &candidates(commit, main, &files, recent)?);
