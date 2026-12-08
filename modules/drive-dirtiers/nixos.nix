@@ -16,6 +16,8 @@
 # anywhere. The unit takes nothing from whoever starts it, its script and
 # its trace are fixed and in the store, it has no network and no home to
 # read, and it ends by itself. While it isn't running, nothing is traced.
+# A count that fails leaves the file of the last that didn't, which says
+# when it was laid, so its reader tells an old count by that.
 { lib, pkgs, ... }:
 let
   # What the unit runs, as root (dirtiers-as-root.sh).
@@ -34,6 +36,10 @@ in
 {
   systemd.services.drive-dirtiers = {
     description = "Count who dirties the pages the drive writes";
+    # Whoever may start it can't keep a tracer running the hour through:
+    # six counts are eighteen of its minutes, and a start past them fails.
+    startLimitIntervalSec = 3600;
+    startLimitBurst = 6;
     environment = {
       DIRTIED = "${./dirtied.bt}";
       LAY = lib.getExe lay;
@@ -54,6 +60,9 @@ in
       # neither a network nor anyone's home.
       PrivateNetwork = true;
       ProtectHome = true;
+      # The tracer and the walks of a cgroup tree as deep and as long of
+      # name as its accounts care to make it, held to what one count needs.
+      MemoryMax = "2G";
     };
   };
 

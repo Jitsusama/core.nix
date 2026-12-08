@@ -24,8 +24,9 @@ onLinux {
 
   # A machine Joel writes code on counts who dirties its drive's pages for
   # three minutes each hour, away from the hour's start, as a unit that
-  # ends by itself with no network and no home to read, and an account in
-  # wheel may start that one unit and do nothing else to it.
+  # ends by itself with no network and no home to read, under a bound on
+  # its memory and on how often it starts, and an account in wheel may
+  # start that one unit and do nothing else to it.
   drive-dirtiers-count-three-minutes-an-hour =
     let
       inherit (workstation.config.systemd) services timers;
@@ -33,15 +34,27 @@ onLinux {
       rules = workstation.config.security.polkit.extraConfig;
     in
     holds "drive-dirtiers-count-three-minutes-an-hour"
-      "A workstation doesn't count who dirties its drive's pages for three minutes an hour away from the hour's start, counts with a network or a home to read, or doesn't let wheel start the count and only start it."
+      "A workstation doesn't count who dirties its drive's pages for three minutes an hour away from the hour's start, counts with a network or a home to read or with no bound on its memory or its starts, or doesn't let wheel start the count and only start it."
       (
         count.environment.SPAN == "180"
         && count.serviceConfig.Type == "oneshot"
         && count.serviceConfig.PrivateNetwork
         && count.serviceConfig.ProtectHome
+        && count.serviceConfig.MemoryMax == "2G"
+        && count.startLimitIntervalSec == 3600
+        && count.startLimitBurst == 6
         && timers.drive-dirtiers.timerConfig.OnCalendar == "*:37"
         && timers.drive-dirtiers.wantedBy == [ "timers.target" ]
-        && lib.hasInfix ''action.lookup("unit") === "drive-dirtiers.service"'' rules
-        && lib.hasInfix ''action.lookup("verb") === "start" &&'' rules
+        # Its own rule, the verb and the unit together, and the one rule
+        # that names the unit: another's rule for a start proves nothing
+        # of this one, and a second naming it could grant more of it.
+        && lib.hasInfix (
+          ''action.lookup("verb") === "start" &&''
+          + "\n    "
+          + ''action.lookup("unit") === "drive-dirtiers.service" &&''
+          + "\n    "
+          + ''subject.isInGroup("wheel")''
+        ) rules
+        && builtins.length (lib.splitString "drive-dirtiers.service" rules) == 2
       );
 }

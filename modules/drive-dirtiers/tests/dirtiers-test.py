@@ -78,7 +78,7 @@ def the_file_names_who_dirtied_most_first(program: str, here: Path) -> None:
     # the marks its line is cut at, and a line that is no count is counted as unread.
     counts = (
         "\n"
-        f"@dirtied[{ids['/']}, kworker/u8:3, x]]: 4\n"
+        f"@dirtied[{ids['/']}, kworker/3, x]]: 4\n"
         f"@dirtied[{agents}, pi]: 300\n"
         "Lost 3 events\n"
         f"@dirtied[{build}, nix-daemon]: 700\n"
@@ -94,7 +94,7 @@ def the_file_names_who_dirtied_most_first(program: str, here: Path) -> None:
         "dirtiers": [
             {"cgroup": "/build.slice", "command": "nix-daemon", "pages": 700},
             {"cgroup": "/user.slice/agents.slice", "command": "pi", "pages": 300},
-            {"cgroup": "/", "command": "kworker/u8:3, x]", "pages": 4},
+            {"cgroup": "/", "command": "kworker/3, x]", "pages": 4},
         ],
         "rest": {"rows": 0, "pages": 0},
         "unread": 1,
@@ -107,6 +107,9 @@ def a_cgroup_that_ended_keeps_its_name_and_one_never_seen_has_none(
     root = here / "cgroup"
     ids = tree(root, "/ended.scope", "/stays.scope")
     before = named(program, root, here / "before")
+    # Made during the count and there at its end: only the walk after it knows its name.
+    (root / "late.scope").mkdir()
+    late = (root / "late.scope").stat().st_ino
     # Ended during the count: only what was named before it knows its name.
     (root / "ended.scope").rmdir()
     # Made and gone inside the count: no walk found either of these ids.
@@ -116,13 +119,43 @@ def a_cgroup_that_ended_keeps_its_name_and_one_never_seen_has_none(
         f"@dirtied[{unseen}, cc1plus]: 20\n"
         f"@dirtied[{unseen + 1}, cc1plus]: 30\n"
         f"@dirtied[{unseen}, ld]: 5\n"
+        f"@dirtied[{late}, rustc]: 7\n"
     )
     held = lay(program, root, before, counts)
     assert held["dirtiers"] == [
         {"cgroup": None, "command": "cc1plus", "pages": 50},
         {"cgroup": "/ended.scope", "command": "cc1plus", "pages": 9},
+        {"cgroup": "/late.scope", "command": "rustc", "pages": 7},
         {"cgroup": None, "command": "ld", "pages": 5},
     ], held
+
+
+def a_name_holding_a_lines_end_charges_no_other_cgroup(program: str, here: Path) -> None:
+    root = here / "cgroup"
+    ids = tree(root, "/fenced.scope", "/system.slice")
+    before = named(program, root, here / "before")
+    fenced, system = ids["/fenced.scope"], ids["/system.slice"]
+    # A process names itself what it likes, a line's end among its fifteen bytes. One so
+    # named that its count prints as a line of another cgroup's, and one so named that its
+    # own count prints larger, are each read as the one count they are, under the name set.
+    another, larger = "a\n@dirtied[1, x", "y]: 99999\n"
+    counts = (
+        f"@dirtied[{fenced}, {another}]: 70\n"
+        f"@dirtied[{fenced}, {larger}]: 5\n"
+        f"@dirtied[{system}, journald]: 20\n"
+    )
+    held = lay(program, root, before, counts)
+    assert held["dirtiers"] == [
+        {"cgroup": "/fenced.scope", "command": another, "pages": 70},
+        {"cgroup": "/system.slice", "command": "journald", "pages": 20},
+        {"cgroup": "/fenced.scope", "command": larger, "pages": 5},
+    ], held
+    assert (held["pages"], held["unread"]) == (95, 0), held
+    # A name longer than the kernel keeps is no count's, so its line is unread beside one
+    # that is a count.
+    long = f"@dirtied[{fenced}, sixteen-letters!]: 3\n@dirtied[{system}, journald]: 2\n"
+    beside = lay(program, root, before, long)
+    assert (beside["pages"], beside["unread"]) == (2, 1), beside
 
 
 def past_the_first_forty_the_rest_are_summed(program: str, here: Path) -> None:
@@ -152,6 +185,9 @@ def what_it_cant_do_fails_and_prints_no_file(program: str, here: Path) -> None:
     counts.write_text("")
     torn = here / "torn"
     torn.write_text("{")
+    # What a tracer that prints some other way leaves: lines, and no count among them.
+    other = here / "other"
+    other.write_text('{"type": "map", "data": {"@dirtied": {"1,pi": 4}}}\n')
     empty = here / "empty"
     empty.write_text("{}")
     wrong = [
@@ -161,6 +197,7 @@ def what_it_cant_do_fails_and_prints_no_file(program: str, here: Path) -> None:
         (USAGE, ["lay", str(root), str(before), str(counts), "0"]),
         (FAILED, ["lay", str(root), str(before), str(here / "no-counts"), str(SECONDS)]),
         (FAILED, ["lay", str(root), str(torn), str(counts), str(SECONDS)]),
+        (FAILED, ["lay", str(root), str(before), str(other), str(SECONDS)]),
         (FAILED, ["lay", str(here / "no-tree"), str(empty), str(counts), str(SECONDS)]),
     ]
     for code, asked in wrong:
@@ -179,6 +216,7 @@ def main() -> None:
         every_cgroup_is_named_by_its_id,
         the_file_names_who_dirtied_most_first,
         a_cgroup_that_ended_keeps_its_name_and_one_never_seen_has_none,
+        a_name_holding_a_lines_end_charges_no_other_cgroup,
         past_the_first_forty_the_rest_are_summed,
         what_it_cant_do_fails_and_prints_no_file,
     ]

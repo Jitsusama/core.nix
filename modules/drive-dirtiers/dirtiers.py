@@ -33,8 +33,12 @@ from pathlib import Path
 from typing import NoReturn
 
 # A count as the tracer prints it when it ends: a cgroup's id, a command's name, its pages.
-# The name is whatever its process set, so it is everything up to the last bracket.
-COUNTED = re.compile(r"^@dirtied\[(\d+), (.*)\]: (\d+)$")
+# The name is whatever its process set, up to the kernel's fifteen bytes of it, a line's end
+# among them: a process named `a`, a line's end and `@dirtied[1, x` would else read as a
+# line of its own, charging its pages to another cgroup. So a count runs from its opening to
+# the furthest `]: N` at a line's end that fifteen characters reach, which is its own: no
+# two counts are so near that one name could span both.
+COUNTED = re.compile(r"^@dirtied\[(\d+), (.{0,15})\]: (\d+)$", re.MULTILINE | re.DOTALL)
 # How many dirtiers the file names, most pages first; the rest are summed.
 NAMED = 40
 # The file's shape, for whoever reads it.
@@ -82,14 +86,16 @@ def named_before(path: Path) -> dict[int, str]:
 
 
 def counted(said: str) -> tuple[list[tuple[int, str, int]], int]:
-    """Read the tracer's counts, and how many of its lines were no count."""
+    """Read the tracer's counts, and how many of its lines were in no count."""
     rows: list[tuple[int, str, int]] = []
-    unread = 0
-    for line in said.splitlines():
-        if found := COUNTED.match(line):
-            rows.append((int(found[1]), found[2], int(found[3])))
-        elif line.strip():
-            unread += 1
+    between: list[str] = []
+    read_to = 0
+    for found in COUNTED.finditer(said):
+        between.append(said[read_to : found.start()])
+        rows.append((int(found[1]), found[2], int(found[3])))
+        read_to = found.end()
+    between.append(said[read_to:])
+    unread = sum(1 for part in between for line in part.splitlines() if line.strip())
     return rows, unread
 
 
@@ -128,6 +134,10 @@ def lay(root: Path, before: Path, counts: Path, seconds: str) -> dict[str, objec
     except OSError as why:
         fail(FAILED, "the tracer's counts couldn't be read", str(why))
     rows, unread = counted(said)
+    # Lines and no count among them is a tracer that printed some other way, not an hour
+    # in which nothing was dirtied: a file of no pages would read as that.
+    if unread and not rows:
+        fail(FAILED, "the tracer's counts didn't read", f"none of its {unread} lines is a count")
     return {
         "v": VERSION,
         "at": datetime.now(UTC).isoformat(timespec="seconds"),
