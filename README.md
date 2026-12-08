@@ -251,3 +251,14 @@ one first, and Return on one, which the line says has nothing to
 open. From the kept check as it stands at that commit, run once;
 nothing was changed by hand. Its own README has the table and the
 keys.
+
+## finder-said-1
+
+Core's branch `jitsusama/finder-said` at 37355839b094 (pull request
+8845): the portal's finder in the account's kitty on niri, gone out a
+level to a list that now names Said too, and in to Said, a row for
+each thing he said to a cell from outside it, the newest first, with
+what became of it, how long ago and the cell it went to, and the
+chosen one's words whole beside the list. From the kept check as it
+stands at that commit, run once; nothing was changed by hand. Its own
+README has the table and the keys.
