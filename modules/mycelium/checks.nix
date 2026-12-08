@@ -9053,10 +9053,20 @@ onLinux {
         # worker can have them read at every line, and by the
         # comment of last_words.rs that read is every machine's
         # week of sessions on disk, on the thread every link
-        # shares. Mycelium's lead says its main mends that after
-        # this lock (#1808 there), which was not read here. Not
-        # read: how long the store keeps a session as gone, a
-        # week by that comment, and how many; and
+        # shares. Which links share that thread where the end
+        # runs in a process SSH started was not read, nor what
+        # such a read shows as: the one log line named here is
+        # the first such line of each name. Mycelium's lead says
+        # its main mends the read at every line after 2e5b12ae
+        # (#1808 there), which was not read here. Not read: how
+        # long the store keeps a session as gone, a
+        # week by that comment, and how many; what writes a
+        # session's names into the store, and so whether a
+        # worker's own word can make a name one that a session
+        # gone from it answered to; where a taken line is
+        # handed on, and so what a node older than the end that
+        # took it does with one, or what stays of a line taken
+        # once the lock is taken back; and
         # src/link/ahead.rs, which the same lock brings, by
         # whose comment a link says once more, behind a
         # presence, a line of its own sessions that went ahead
@@ -9073,8 +9083,8 @@ onLinux {
         # stands at a switch stays the build it was started as
         # until its link drops, either way, and nothing read
         # here ends one at a switch. An end its node keeps takes
-        # it when the node
-        # next starts as a build that holds it. A Mac's node
+        # it when the node next starts as a build that holds it.
+        # A Mac's node
         # does at the switch, which changes its agent's file
         # (`units.nix`). A node on Linux does at its next start,
         # which no switch brings, and it starts as the build its
@@ -9084,7 +9094,15 @@ onLinux {
         # its link drops, and with a node on Linux until it
         # starts as a build without it, and a take that stands
         # decides which build that is: `home.nix` says how to go
-        # back from one.
+        # back from one. So the way back from that lock has
+        # three parts: the switch; on Linux a start of the node
+        # as a build without it, which the switch does not
+        # bring; and, for each dialled end that stood at the
+        # switch, a drop of its link. The machine that dialled
+        # keeps that link standing, and by the key's line a dial
+        # made after the switch runs the build then named. What
+        # drops such a link from this side, and whether a link
+        # made again is dialled afresh, was not read.
         "frame Message"
         "frame Presence"
         "frame Patch"
@@ -9131,9 +9149,11 @@ onLinux {
         # 18b1dd1a or a later lock whose maker's end is older
         # carries none back, and says each session runs on where
         # it is. A maker's end is older until its node starts
-        # again on such a lock, which no switch does for a node
-        # that runs
-        # on Linux (`units.nix`), and nothing here tells the
+        # again as a build of such a lock, which no switch does
+        # for a node that runs on Linux, and which a take that
+        # stands decides in the lock's place (`units.nix`), as
+        # the record over `frame Message` says, and nothing here
+        # tells the
         # person so. Read
         # at 18b1dd1a in `carried_back`, `asks_no_carry_back`
         # and `starts_nowhere_back` of src/link/mod.rs and in the
@@ -9154,7 +9174,7 @@ onLinux {
         # unchanged. That lock was taken for mends of the carry
         # back, in the node and the carry: what they change
         # outside these runs was not read here, so what the
-        # comments say the node does stands at this lock on the
+        # comments say the node does stands at 2e5b12ae on the
         # comments alone, as it did.
         "frame Start"
         "frame Steer"

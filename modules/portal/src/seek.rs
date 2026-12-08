@@ -129,12 +129,16 @@ pub fn placed<T>(screen: &Term<T>, sought: &mut Sought, at: &Match) -> Place {
 }
 
 /// The matches on the rows the screen shows, each whole where a row
-/// shown holds only a part of it, in the order they're read.
-pub fn shown<T>(screen: &Term<T>, sought: &mut Sought) -> Vec<Match> {
+/// shown holds only a part of it, in the order they're read, and
+/// those on `more` lines under them: a window that draws a closed
+/// fold as one row shows that many lines from under the view.
+pub fn shown<T>(screen: &Term<T>, sought: &mut Sought, more: i32) -> Vec<Match> {
     let offset = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
     let rows = i32::try_from(screen.screen_lines()).unwrap_or(i32::MAX);
     let first = Point::new(Line(-offset), Column(0));
-    let last = Point::new(Line(rows - 1 - offset), screen.last_column());
+    let under = (rows - 1 - offset).saturating_add(more);
+    let under = Line(under.min(screen.bottommost_line().0));
+    let last = Point::new(under, screen.last_column());
     // A line the screen wrapped is searched whole, so a match that
     // starts on a row above the first shown is lit where it shows.
     let first = screen.line_search_left(first);
@@ -367,15 +371,16 @@ impl Seeking {
         self.lit = false;
     }
 
-    /// The matches to light on the rows shown: those of what's being
-    /// typed, or of the pattern kept while it's lit.
-    pub fn lights<T>(&mut self, screen: &Term<T>) -> Vec<Match> {
+    /// The matches to light on the rows shown and on `more` lines
+    /// under them: those of what's being typed, or of the pattern
+    /// kept while it's lit.
+    pub fn lights<T>(&mut self, screen: &Term<T>, more: i32) -> Vec<Match> {
         let lit = self.lit;
         let sought = match &mut self.typing {
             Some(typing) => typing.sought.as_mut(),
             None => self.kept.as_mut().filter(|_| lit),
         };
-        sought.map_or_else(Vec::new, |sought| shown(screen, sought))
+        sought.map_or_else(Vec::new, |sought| shown(screen, sought, more))
     }
 
     /// Where the match the cursor stands on is among all, while its
@@ -505,7 +510,10 @@ mod tests {
             (point.line.0, point.column.0, screen.grid().display_offset())
         };
         seeking.tries(&mut screen, "", false, false);
-        assert!(seeking.lights(&screen).is_empty(), "nothing typed was lit");
+        assert!(
+            seeking.lights(&screen, 0).is_empty(),
+            "nothing typed was lit"
+        );
         // Line 1 has one line over it: the view is on the oldest
         // six, as near his margin over it as they let it be.
         seeking.tries(&mut screen, "line 1", false, false);
@@ -514,7 +522,7 @@ mod tests {
             (-3, 0, 4),
             "line 1 wasn't gone to as typed"
         );
-        assert_eq!(seeking.lights(&screen).len(), 1);
+        assert_eq!(seeking.lights(&screen, 0).len(), 1);
         // Each key seeks anew from where the search began.
         seeking.tries(&mut screen, "line 9", false, false);
         assert_eq!(stands(&screen), (5, 0, 0));
@@ -522,7 +530,7 @@ mod tests {
         seeking.drops(&mut screen);
         assert_eq!(stands(&screen), (5, 0, 0), "given up, it stayed");
         assert!(
-            seeking.lights(&screen).is_empty(),
+            seeking.lights(&screen, 0).is_empty(),
             "given up, it stayed lit"
         );
         assert_eq!(seeking.again(&mut screen, false, 1), Found::Unsought);
@@ -624,7 +632,7 @@ mod tests {
         assert_eq!(seeking.keeps(&mut screen, "one", false), Found::At(None));
         assert_eq!(screen.vi_mode_cursor.point, at(1, 4));
         assert_eq!(seeking.place(&screen), Some(Place { nth: 2, of: 3 }));
-        assert_eq!(seeking.lights(&screen).len(), 3);
+        assert_eq!(seeking.lights(&screen, 0).len(), 3);
         assert_eq!(seeking.again(&mut screen, false, 1), Found::At(None));
         assert_eq!(
             seeking.again(&mut screen, false, 1),
@@ -655,7 +663,10 @@ mod tests {
         screen.vi_mode_cursor.point = at(0, 1);
         assert_eq!(seeking.place(&screen), None);
         seeking.unlights();
-        assert!(seeking.lights(&screen).is_empty(), "put out, it stayed lit");
+        assert!(
+            seeking.lights(&screen, 0).is_empty(),
+            "put out, it stayed lit"
+        );
         // Typed as nothing, the last pattern is sought the way asked.
         screen.vi_mode_cursor.point = at(0, 0);
         assert_eq!(
@@ -664,7 +675,7 @@ mod tests {
         );
         assert_eq!(screen.vi_mode_cursor.point, at(2, 0));
         assert_eq!(
-            seeking.lights(&screen).len(),
+            seeking.lights(&screen, 0).len(),
             3,
             "sought again, it wasn't lit"
         );
@@ -694,8 +705,14 @@ mod tests {
                 .map(|matched| matched.start().line.0)
                 .collect()
         };
-        assert_eq!(rows(shown(&screen, &mut sought)), [0, 1, 2, 3, 4, 5]);
+        assert_eq!(rows(shown(&screen, &mut sought, 0)), [0, 1, 2, 3, 4, 5]);
         screen.scroll_display(Scroll::Delta(2));
-        assert_eq!(rows(shown(&screen, &mut sought)), [-2, -1, 0, 1, 2, 3]);
+        assert_eq!(rows(shown(&screen, &mut sought, 0)), [-2, -1, 0, 1, 2, 3]);
+        // A window that shows a line more from under the view, as one
+        // with a fold closed does, has that line's match lit too, and
+        // none from under the last line the screen holds.
+        let under = [-2, -1, 0, 1, 2, 3, 4];
+        assert_eq!(rows(shown(&screen, &mut sought, 1)), under);
+        assert_eq!(rows(shown(&screen, &mut sought, 9)).last(), Some(&5));
     }
 }
