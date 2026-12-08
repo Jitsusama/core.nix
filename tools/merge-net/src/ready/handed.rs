@@ -227,8 +227,14 @@ fn elsewhere(origin: Option<&str>, watched: &str) -> Option<String> {
 /// passed at the commit (`record` holds its lines). Asked elsewhere it
 /// would keep an answer with no names over one that has them, or
 /// evaluate the tree, with no limit, ahead of a refusal `ready` gives
-/// at once.
-fn unasked(commit: &str, checked_out: bool, clean: bool, record: &str) -> Option<String> {
+/// at once. `ready` holds its own asking of `needs` to the same
+/// (`own/asks.rs`).
+pub(super) fn unasked(
+    commit: &str,
+    checked_out: bool,
+    clean: bool,
+    record: &str,
+) -> Option<String> {
     let name = short(commit);
     if !checked_out {
         return Some(format!(

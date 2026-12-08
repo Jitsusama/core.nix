@@ -309,9 +309,11 @@ fn a_head_that_changes_no_file_comes_to_its_own_steps_and_brings_no_branch() {
             "{what}: {lines:?}"
         );
     };
+    // The first of its own steps that speaks: no needs line is kept for
+    // it, which ready asks of this program itself (`ready/own/asks.rs`).
     let (ungated, unasked) = (
         "no changed-checks run that built what it named passed",
-        "merge-net needs wasn't asked at",
+        "so ready asks needs of it now",
     );
 
     git(&tree, &["commit", "-q", "--allow-empty", "-m", "nothing"]);
@@ -326,6 +328,12 @@ fn a_head_that_changes_no_file_comes_to_its_own_steps_and_brings_no_branch() {
         "with its run, it didn't come to its own steps",
         ungated,
         unasked,
+    );
+    // The needs asked is this program's own, which answers and is said.
+    asked(
+        "what this program's needs answered wasn't said, or it was told to ask needs",
+        "run merge-net needs there",
+        "needs: no: nothing here needs its VM tests before merging",
     );
 
     git(&tree, &["checkout", "-q", "-b", "theirs", "HEAD~1"]);

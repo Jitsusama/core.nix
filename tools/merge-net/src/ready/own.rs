@@ -9,6 +9,11 @@
 //! `ready` exits 0, and no case drove it: rewritten on 7 December from
 //! early returns to one conjunction, several one-line faults in it
 //! passed every case.
+//!
+//! Where no `needs` line names what the head runs, `ready` asks `needs`
+//! itself before it refuses (`asks.rs`).
+
+mod asks;
 
 use super::draft::{self, Draft, Lift};
 use super::passes::Tests;
@@ -122,14 +127,21 @@ pub struct At<'a> {
     pub files: &'a [String],
 }
 
-impl Own for At<'_> {
-    fn drafted(&self) -> Result<Draft, String> {
-        let branch =
-            crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-        draft::asked(&branch, self.commit)
-    }
+/// What `needs` answered of `commit`, as its steps hear it
+/// ([`Own::heard`]), for what weighs the head before they are said.
+pub fn heard_at(commit: &str, main: &str, passes: &[&str], files: &[String]) -> Option<Heard> {
+    let at = At {
+        commit,
+        main,
+        passes,
+        files,
+    };
+    at.heard().ok()
+}
 
-    fn heard(&self) -> Result<Heard, String> {
+impl At<'_> {
+    /// What a `needs` line kept here answers of the change.
+    fn kept(&self) -> Result<Heard, String> {
         crate::needs_heard(self.commit, self.main, self.passes, self.files).ok_or_else(|| {
             format!(
                 "merge-net needs wasn't asked at {}, nor at an earlier commit of the same \
@@ -143,6 +155,20 @@ impl Own for At<'_> {
                 short(self.commit)
             )
         })
+    }
+}
+
+impl Own for At<'_> {
+    fn drafted(&self) -> Result<Draft, String> {
+        let branch =
+            crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
+        draft::asked(&branch, self.commit)
+    }
+
+    /// Where no line kept names what the head runs, `needs` is asked of
+    /// it first, once in a run of `ready` (`asks.rs`).
+    fn heard(&self) -> Result<Heard, String> {
+        asks::once(self)
     }
 
     fn each_passed(&self, heard: &Heard) -> Tests {
