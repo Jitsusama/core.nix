@@ -46161,6 +46161,25 @@ mod tests {
         }
     }
 
+    // Only the end that hands a run to its node says which word let
+    // it: what a far end says of that is dropped as the run is heard,
+    // so no room marks its own run as let on which machine made it.
+    #[tokio::test]
+    async fn a_far_ends_word_that_its_run_was_let_as_made_alike_is_dropped_as_heard() {
+        let runs = vec![marked_made_alike(packed(Some(GIVEN)))];
+        let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::ByKey, runs).await;
+        assert_eq!(failed, [HANDED], "it goes to the node");
+        let marks: Vec<(bool, bool)> = handed
+            .iter()
+            .map(|run| (run.proven, says_made_alike(run)))
+            .collect();
+        assert_eq!(
+            marks,
+            [(true, false)],
+            "as given, which its maker's word let, and marked as nothing more"
+        );
+    }
+
     // One word or the other, never both: a node from before the
     // second reads a run marked both as one its maker gave the room a
     // part in, and begins it in the scratch of the quest named. So a
