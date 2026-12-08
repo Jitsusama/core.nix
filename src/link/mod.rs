@@ -51840,15 +51840,28 @@ mod tests {
                "to": "skiff", "left": false, "maker": true})
     }
 
+    /// How skiff's end hears tern, by its way in and by what the two
+    /// machines declare.
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum Heard {
+        /// Tern came in by a key pinned to its name: no worker.
+        Keyed,
+        /// Skiff's node dials tern as it dials a machine it made for
+        /// agents, by a way that releases it and pins its name, and
+        /// that proves none: a worker by its way in.
+        Dialled,
+        /// Skiff's node dials tern so, as a machine it made for the
+        /// person, no worker by its way in, and each machine declares
+        /// itself a worker: a worker by what both declare.
+        Declared,
+    }
+
     /// How skiff's end hears tern where tern asks it the start of a
     /// session carried back ([`start_asked_back`]).
     #[derive(Debug, Clone, Copy)]
     struct Back<'a> {
-        /// Whether tern is a worker of skiff's by its way in: one
-        /// skiff's node dials, as it dials a machine it made, by a way
-        /// that releases it and pins its name, and that proves none.
-        /// Any other came in by a key pinned to its name.
-        worker: bool,
+        /// How skiff's end hears tern.
+        heard: Heard,
         /// Whether a make of skiff's booked that name, where it dials.
         booked: bool,
         /// The workers whose gates skiff answers, as its list names
@@ -51867,7 +51880,7 @@ mod tests {
         /// [`CARRIED`] back to skiff for the person, that carry not
         /// yet answered, and skiff answering no gates.
         const ASKED: Self = Self {
-            worker: true,
+            heard: Heard::Dialled,
             booked: true,
             gates: None,
             carry: Some((CARRIED, "skiff", true)),
@@ -51910,14 +51923,18 @@ mod tests {
         let handed = relays_node(&starting.node);
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
-        let (worker, booked) = (back.worker, back.booked);
+        let (heard, booked) = (back.heard, back.booked);
+        if heard == Heard::Declared {
+            let declared = serde_json::to_vec(&declares(true)).expect("a declaration");
+            std::fs::write(dir.path().join("declared.json"), declared).expect("what it declares");
+        }
         tokio::spawn(async move {
             let end = connection(reading, writing);
             let (store, starting) = (Memory::default(), Some(starting));
-            if worker {
+            if matches!(heard, Heard::Dialled | Heard::Declared) {
                 let named = Arc::new(OnceLock::from("tern".to_owned()));
                 let end = Connection {
-                    worker: true,
+                    worker: heard == Heard::Dialled,
                     releases: true,
                     named: Some(named),
                     booked: booked.then(|| "tern".to_owned()),
@@ -51946,11 +51963,12 @@ mod tests {
             steer: json!({"text": "carry on"}),
             checked: false,
         };
-        says(
-            &mut far,
-            &[Frame::Hello(realm("tern").hello()), have, steer],
-        )
-        .await;
+        let mut opening = vec![Frame::Hello(realm("tern").hello()), have];
+        if heard == Heard::Declared {
+            opening.push(tern_declaring(Some(declares(true))));
+        }
+        opening.push(steer);
+        says(&mut far, &opening).await;
         started_for(&mut lines, &[7]).await;
         BackLink {
             asks,
@@ -52125,7 +52143,7 @@ mod tests {
         let home = arrival("tern", "skiff", "01b2");
         for carry in [None, Back::ASKED.carry] {
             let peer = Back {
-                worker: false,
+                heard: Heard::Keyed,
                 carry,
                 ..Back::ASKED
             };
@@ -52271,7 +52289,7 @@ mod tests {
         };
         let mut link = skiff_linked_back(unbooked).await;
         let asking = link.asks.carry("tern", CARRIED, "skiff", true);
-        let asked = tokio::time::timeout(Duration::from_secs(2), asking).await;
+        let asked = tokio::time::timeout(PATIENCE, asking).await;
         let why = "skiff asks tern to carry none of QEST-20261124-SKIFF1's sessions back to it: \
                    skiff hears tern as a worker whose name no make of its own booked, and starts \
                    nothing such a worker asks but a gate, so each session would end on tern and \
@@ -52296,6 +52314,60 @@ mod tests {
                 .any(|frame| matches!(frame, Frame::Carry { .. })),
             "and tern is asked no carry: {heard:?}"
         );
+    }
+
+    // The council on the landed change (000105), 8 December 2026: a
+    // start is refused as a worker's by what the two machines declare
+    // too, whatever the way in, and the ask read the way in alone. So
+    // a maker that declares itself a worker asked a room it made for
+    // the person the carry, the room lifted its refusal on `homes`,
+    // and each arrival was weighed as a room beside's and refused: a
+    // session ended there and started nowhere.
+    #[tokio::test]
+    async fn a_maker_asks_no_carry_back_of_a_room_it_hears_a_worker_only_by_declaring() {
+        let declaring = Back {
+            heard: Heard::Declared,
+            carry: None,
+            ..Back::ASKED
+        };
+        let link = skiff_linked_back(declaring).await;
+        let asking = link.asks.carry("tern", CARRIED, "skiff", true);
+        let asked = tokio::time::timeout(PATIENCE, asking).await;
+        let why = "skiff asks tern to carry none of QEST-20261124-SKIFF1's sessions back to it: \
+                   skiff made tern for the person and";
+        let ends = "None was told to carry, and each runs on where it is";
+        assert!(
+            matches!(&asked, Ok(Ok(Err(said))) if said.starts_with(why) && said.ends_with(ends)),
+            "skiff's node is answered why at once: {asked:?}"
+        );
+    }
+
+    // The council on the landed change (000105): a start's name joins
+    // it, at this machine's node, to a start asked before under that
+    // name, and nothing held a room to names of its own. So a room,
+    // while a carry back stood, could ask its arrival under a name
+    // another of the person's machines sends, and join or lead that
+    // machine's start.
+    #[tokio::test]
+    async fn a_room_asks_a_start_back_under_no_name_but_its_own() {
+        let refused = "skiff starts nothing for a worker";
+        for name in [
+            None,
+            Some("kestrel-0123456789abcdef"),
+            Some("tern-0123456789abcde"),
+            Some("tern-0123456789abcdefa"),
+            Some("tern-0123456789abcdeg"),
+            Some("tern0123456789abcdef"),
+        ] {
+            let mut home = arrival("tern", "skiff", "01b2");
+            home.once = name.map(str::to_owned);
+            let (reply, handed) = start_asked_back(Back::ASKED, home).await;
+            assert!(
+                matches!(&reply, Err(why) if why.starts_with(refused)),
+                "under {name:?} it is refused as each start of a worker's: {reply:?}"
+            );
+            assert!(handed.is_empty(), "and skiff's node was handed none");
+        }
     }
 
     /// A node at `socket` that answers each start relayed to it as
