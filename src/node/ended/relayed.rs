@@ -27,8 +27,18 @@ const STOOD_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
 /// its machine's link has yet to take away: where this machine
 /// slept, was stopped or had its clock stepped, [`STOOD_AFTER`] is
 /// past by its clock at the first look after, with the going of a
-/// hold truly ended still unheard.
+/// hold truly ended still unheard. That first look after is one of
+/// a new run ([`LOOKS_APART`]).
 const STOOD_LOOKS: u32 = 10;
+
+/// How long after the look before it a look still counts on: two
+/// minutes, twice what lies between two looks of a node that runs.
+/// A look later than that, or one before the last by this machine's
+/// clock, comes after a sleep, a stop or a step of the clock, and
+/// is the look that may read what is there no more: every count
+/// starts again with it. A node whose looks each take longer lets
+/// no note go, and keeps each for [`RELAYED_FOR`].
+const LOOKS_APART: jiff::SignedDuration = jiff::SignedDuration::from_mins(2);
 
 /// How long a going kept as a move on is kept: eight days, past the
 /// week a store keeps what a session last said as it went.
@@ -52,6 +62,9 @@ pub struct Relayed {
     /// of this node's looks running its hold was seen standing
     /// since, which no file keeps.
     ends: Mutex<HashMap<(String, String), (jiff::Timestamp, u32)>>,
+    /// When this node last looked for them standing, which no file
+    /// keeps: a node started again has looked at none.
+    looked: Mutex<Option<jiff::Timestamp>>,
     /// The goings that were a move on, by machine and session: the
     /// `at` of what the session last said there, and when it was
     /// seen standing on another machine after.
@@ -90,6 +103,7 @@ impl Relayed {
         Self {
             first: now,
             ends: Mutex::default(),
+            looked: Mutex::default(),
             went: Mutex::default(),
             kept: file,
         }
@@ -157,6 +171,7 @@ impl Relayed {
         Ok(Self {
             first,
             ends: Mutex::new(ends),
+            looked: Mutex::new(None),
             went: Mutex::new(went),
             kept: Some(file),
         })
@@ -203,7 +218,8 @@ impl Relayed {
     /// runs in at `now` by machine and held id, and lets go the end
     /// noted of each that was noted [`STOOD_AFTER`] or more before
     /// and has stood at this look and each of the [`STOOD_LOOKS`]
-    /// less one before it, and writes the rest. An end takes its
+    /// less one before it, none more than [`LOOKS_APART`] after the
+    /// one before, and writes the rest. An end takes its
     /// hold within seconds, so one that stands that long after was
     /// ended by none this node relayed: the link dropped it, or its
     /// machine refused it too late to be heard. It answers those let
@@ -211,13 +227,22 @@ impl Relayed {
     /// node's life all the same. On 8 December 2026, until this,
     /// one look did it: a presence not yet taken away, read once by
     /// a node that slept through those minutes, let go the note of
-    /// an end that took, and its lane was told as lost.
+    /// an end that took, and its lane was told as lost. Until later
+    /// that day the count ran on through such a sleep, so that look
+    /// could be the tenth.
     pub fn stood<'a>(
         &self,
         standing: impl Iterator<Item = (&'a str, &'a str)>,
         now: jiff::Timestamp,
     ) -> (Vec<(String, String)>, io::Result<()>) {
         let mut stood = Vec::new();
+        let before = (self.looked.lock())
+            .unwrap_or_else(PoisonError::into_inner)
+            .replace(now);
+        let apart = before.is_some_and(|before| {
+            let since = now.duration_since(before);
+            since.is_negative() || since > LOOKS_APART
+        });
         {
             let mut ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
             if ends.is_empty() {
@@ -229,7 +254,7 @@ impl Relayed {
                     *looks = 0;
                     return true;
                 }
-                *looks = looks.saturating_add(1);
+                *looks = if apart { 1 } else { looks.saturating_add(1) };
                 let long = *looks >= STOOD_LOOKS && now.duration_since(*at) >= STOOD_AFTER;
                 if long {
                     stood.push((machine.clone(), held.clone()));
