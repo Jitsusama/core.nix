@@ -560,10 +560,12 @@ fn by_change(commit: &str, main: &str, on_main: &dyn Fn(&str) -> bool) -> Result
                 },
             );
         }
-        ready::Before::Unchecked => eprintln!(
-            "merge-net: {}",
-            ready::passes::ungated(&State::from_env().root, commit)
-        ),
+        ready::Before::Unchecked => {
+            let passes = |said: &str| may_merge(commit, main, &[commit], &files, said);
+            return Ok(ready::unchanged::or_ungated(
+                commit, main, &stands, &files, on_main, &passes,
+            ));
+        }
     }
     Ok(ExitCode::FAILURE)
 }
