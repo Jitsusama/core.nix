@@ -7292,7 +7292,8 @@ Scope {
     // people daemon answers, and only then, never on its other changes:
     // what's typed is searched again, ranked as the key's own search when
     // the answer came fresh, so soon that its first frame hardly showed
-    // without it, and otherwise in place, holding still what's shown.
+    // without it, and otherwise in place, holding still what's shown,
+    // unless what's shown only stood for the answer (standsForItsAnswer).
     // A key held for this source's answer (awaits) is searched once every
     // source it waits on has answered; one that answers after its key was
     // searched without it says so in the journal, with how late.
@@ -7334,13 +7335,22 @@ Scope {
         if (fresh && !holdingRows)
             search(typed);
         else
-            reshow(held.length);
+            reshow(held.length, !holdingRows && standsForItsAnswer() ? "afresh" : false);
+    }
+    // Whether the place held lists, while its answer is asked, only what
+    // stands for it (Provider's standsForItsAnswer). Its answer come late
+    // is then listed in the place's own order, the selection on the first
+    // row unless Joel moved it to one that still stands: kept in place,
+    // what stood for it stayed above it, gone, with the cursor on it.
+    function standsForItsAnswer() {
+        return held.length > 0 && held[held.length - 1].row.from?.standsForItsAnswer === true;
     }
 
     // Given `ordered`, a place's rows take its own order rather than the
     // order they were shown in, as a place still being made does
     // (placesRead); the selection stays on its row either way. Given it
-    // as "afresh", a place caught up with as it opened (Steady.making),
+    // as "afresh", a place caught up with as it opened (Steady.making)
+    // or one whose late answer takes the place of what stood for it,
     // a selection on the first row, or one whose row went, is on the first.
     function reshow(count, ordered) {
         const was = current >= 0 && selected ? pairedId(selected) : "";
