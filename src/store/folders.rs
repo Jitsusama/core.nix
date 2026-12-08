@@ -7318,6 +7318,30 @@ mod tests {
         assert_eq!(marks(), (json!(7), json!(7)), "seen no sooner than it went");
     }
 
+    // A far session's presence taken away behind the store and laid
+    // again is read as it then lies: nothing its machine said of the
+    // one before is read over it.
+    #[test]
+    fn a_far_presence_laid_again_is_read_as_it_lies() {
+        let (_dir, store) = store();
+        let read = || {
+            let all = store.presences();
+            all.first().map(|one| one.body["at"].clone())
+        };
+        for at in ["2026-12-08T11:00:00Z", "2026-12-08T11:01:00Z"] {
+            let says = json!({"session": "there", "at": at});
+            (store.put_presence("there", "kestrel", &says)).expect("its machine's word is kept");
+            assert_eq!(read(), Some(json!(at)), "read as its machine said it");
+        }
+        let file = store.presence().join("there.json");
+        fs::remove_file(&file).expect("taken away");
+        assert_eq!(read(), None, "taken away, it is read as none");
+        let earlier = "2026-12-08T10:00:00Z";
+        let laid = json!({"session": "there", "machine": "kestrel", "at": earlier});
+        fs::write(&file, laid.to_string()).expect("laid again");
+        assert_eq!(read(), Some(json!(earlier)), "laid again, as it lies");
+    }
+
     #[test]
     fn a_stop_puts_away_what_it_saw_and_a_start_sees_afresh() {
         let (_dir, store) = store();
