@@ -283,3 +283,28 @@ async fn an_end_a_cell_asks_of_the_lane_it_sprouted_beside_is_noted_as_relayed()
         "the end tern took is noted, so the cell is told of no loss"
     );
 }
+
+// Our council 000128, 7 December 2026: the end noted was the machine
+// and hold the lane's room answered, not the one asked of it. A room
+// answering with another machine's hold had this node keep that one
+// as ended on purpose, so its loss went untold.
+#[tokio::test]
+async fn the_end_noted_is_of_the_lane_asked_whatever_its_room_answers() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let says = ("osprey", "0a0a0a0a");
+    let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    answers_to(&room, "4UHC5Q");
+    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    assert_eq!(ended["Ok"]["Ended"]["held"], "0a0a0a0a", "{ended}");
+    assert!(
+        room.lost.end_relayed("tern", "7e7e7e7e"),
+        "the lane asked is noted as ended"
+    );
+    assert!(
+        !room.lost.end_relayed("osprey", "0a0a0a0a"),
+        "and the hold its room named is not"
+    );
+}

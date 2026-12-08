@@ -72,6 +72,10 @@ module of its `tests` that shares its helpers:
   the cell that started it and the owner its start named. One held
   here by how its holder kept its program as ending, one elsewhere
   once its machine said it ended and it came back nowhere.
+- `lost_moved.rs`: a lane that is no loss where a node might take
+  it for one. An end is noted of the hold asked, whatever its
+  machine answers, and a lane that went on to stand on another
+  machine, this one among them, is not told where it left.
 - `seated.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the

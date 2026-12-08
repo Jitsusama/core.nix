@@ -38,9 +38,12 @@
 //! node started again tells of none of them. One whose session stands
 //! again is forgotten, and judged afresh should it go again; one
 //! whose session went again later from another machine was carried
-//! on, and is judged there alone. One given up after its link dropped
-//! is not told: nothing said it ended. Nor is one parked, which its
-//! presence's own word says.
+//! on, and is judged there alone. One this node saw standing on
+//! another machine after it went, its own among them, moved on: that
+//! is kept in the same file, so its end where it went, which no store
+//! says of this node's own machine, is no loss where it left. One
+//! given up after its link dropped is not told: nothing said it
+//! ended. Nor is one parked, which its presence's own word says.
 //!
 //! Nothing older than [`LOST_WITHIN`] is told: a lane here by when
 //! its holder let it go, one elsewhere by when this node first knew
@@ -67,14 +70,13 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
-use std::{fs, io};
 
 use serde_json::Value;
 
 use crate::forage;
 use crate::hold::outcome::Outcome;
+pub use crate::node::ended::relayed::{Relayed, relayed_in};
 use crate::node::idle::{self, Notice, Stretch, Told};
 use crate::record::{Session, State};
 
@@ -86,14 +88,6 @@ pub const LOST_WITHIN: jiff::SignedDuration = jiff::SignedDuration::from_hours(2
 /// as ended: ten minutes, as `ended` settles a session's end here,
 /// past a holder starting its program again and a carry landing.
 pub const SETTLED_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
-
-/// How long an end this node relayed is kept: two days, twice as long
-/// as an end may still be told, so none it relayed is told by a node
-/// started since.
-pub const RELAYED_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(48);
-
-/// The most the file of relayed ends is read to, in bytes.
-const RELAYED_MOST: u64 = 8 << 20;
 
 /// The most lanes one notice lists.
 const LISTED_MOST: usize = 20;
@@ -109,177 +103,6 @@ fn plain_id(id: &str) -> bool {
     (1..=ID_MOST).contains(&id.len())
         && id.bytes().all(plain)
         && id.as_bytes()[0].is_ascii_alphanumeric()
-}
-
-/// When a node on this machine first kept word of lost lanes, and the
-/// ends of holds elsewhere this node and those before it relayed
-/// since, by machine and held id with when. Where it names a file
-/// they are kept there past the node's life, a line each after the
-/// line that says `first`: until 7 December 2026 the ends relayed were
-/// kept for a node's life alone, so a node started again told each
-/// starter of every lane it had ended on purpose in the last day, as
-/// ended with no end asked.
-#[derive(Debug)]
-pub struct Relayed {
-    first: jiff::Timestamp,
-    ends: Mutex<HashMap<(String, String), jiff::Timestamp>>,
-    /// Where they are kept.
-    kept: Option<PathBuf>,
-}
-
-/// A line of the file of relayed ends.
-#[derive(serde::Serialize, serde::Deserialize)]
-#[serde(untagged)]
-enum Line {
-    /// When the file was first kept.
-    First { first: jiff::Timestamp },
-    /// An end relayed: the hold, its machine and when.
-    End {
-        machine: String,
-        held: String,
-        at: jiff::Timestamp,
-    },
-}
-
-impl Relayed {
-    /// None relayed, first kept at `now`, and kept in `file` from
-    /// here on where one is named.
-    #[must_use]
-    pub fn since(now: jiff::Timestamp, file: Option<PathBuf>) -> Self {
-        Self {
-            first: now,
-            ends: Mutex::default(),
-            kept: file,
-        }
-    }
-
-    /// What `file` keeps, and kept there from here on. Where nothing
-    /// stands at `file` it is first kept at `now`, and written at
-    /// once, so the node started next reads the same; where the
-    /// folder it would stand in isn't there either it is written
-    /// with the first end noted, and no error. A line that doesn't
-    /// read as one is passed over. It is read where it is a
-    /// plain file of [`RELAYED_MOST`] bytes at most, never through a
-    /// link.
-    ///
-    /// # Errors
-    ///
-    /// Where the file is there and can't be read so or says no
-    /// `first`, or isn't there and can't be written, naming it: its
-    /// caller keeps it as first kept at `now`, which tells of less.
-    pub fn kept_in(file: PathBuf, now: jiff::Timestamp) -> io::Result<Self> {
-        let unread =
-            |file: &Path, why: &str| io::Error::other(format!("{:?} {why}", file.display()));
-        let Some(bytes) = forage::read_at_most(&file, RELAYED_MOST) else {
-            return match fs::symlink_metadata(&file) {
-                Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                    // Where its folder isn't there, neither is the book
-                    // of starts kept in it, so this node knows no cell
-                    // to tell of anything: it is written with the
-                    // first end noted, once the folder is made.
-                    let unmade = file.parent().is_some_and(|folder| {
-                        fs::symlink_metadata(folder)
-                            .is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
-                    });
-                    let kept = Self::since(now, Some(file));
-                    if unmade {
-                        return Ok(kept);
-                    }
-                    kept.write().map(|()| kept)
-                }
-                _ => Err(unread(&file, "is no plain file of eight mebibytes at most")),
-            };
-        };
-        let (mut first, mut ends) = (None, HashMap::new());
-        let lines = bytes
-            .split(|byte| *byte == b'\n')
-            .filter(|line| !line.trim_ascii().is_empty());
-        for line in lines {
-            match serde_json::from_slice::<Line>(line) {
-                Ok(Line::First { first: said }) => first = first.or(Some(said)),
-                Ok(Line::End { machine, held, at }) => {
-                    ends.insert((machine, held), at);
-                }
-                Err(_) => {}
-            }
-        }
-        let first = first.ok_or_else(|| unread(&file, "says no first"))?;
-        Ok(Self {
-            first,
-            ends: Mutex::new(ends),
-            kept: Some(file),
-        })
-    }
-
-    /// When a node on this machine first kept this.
-    #[must_use]
-    pub fn first(&self) -> jiff::Timestamp {
-        self.first
-    }
-
-    /// Notes at `now` an end of the hold `held` on `machine` that
-    /// this node relayed and that machine took, lets go those older
-    /// than [`RELAYED_FOR`], and writes the rest to its file.
-    ///
-    /// # Errors
-    ///
-    /// Where the file can't be written, naming it: the end is kept
-    /// for this node's life all the same.
-    pub fn noted(&self, machine: &str, held: &str, now: jiff::Timestamp) -> io::Result<()> {
-        {
-            let mut ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
-            ends.retain(|_, at| now.duration_since(*at).abs() <= RELAYED_FOR);
-            ends.insert((machine.to_owned(), held.to_owned()), now);
-        }
-        self.write()
-    }
-
-    /// Whether an end of the hold `held` on `machine` is kept as
-    /// relayed.
-    #[must_use]
-    pub fn relayed(&self, machine: &str, held: &str) -> bool {
-        self.ends
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .contains_key(&(machine.to_owned(), held.to_owned()))
-    }
-
-    /// Writes all it keeps to its file, where it names one, whole and
-    /// then in its place ([`crate::carry::settle::put_whole`]).
-    fn write(&self) -> io::Result<()> {
-        let Some(file) = &self.kept else {
-            return Ok(());
-        };
-        let ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
-        let first = Line::First { first: self.first };
-        let ends = ends.iter().map(|((machine, held), at)| Line::End {
-            machine: machine.clone(),
-            held: held.clone(),
-            at: *at,
-        });
-        let mut lines = String::new();
-        for line in std::iter::once(first).chain(ends) {
-            lines.push_str(&serde_json::to_string(&line).map_err(io::Error::other)?);
-            lines.push('\n');
-        }
-        crate::carry::settle::put_whole(file, lines.as_bytes())
-            .map_err(|error| io::Error::other(format!("{:?}: {error}", file.display())))
-    }
-}
-
-/// What `file` keeps of the ends relayed ([`Relayed::kept_in`]), or,
-/// where it can't be read, none, first kept at `now`, which the log
-/// says.
-#[must_use]
-pub fn relayed_in(file: &Path, now: jiff::Timestamp) -> Relayed {
-    Relayed::kept_in(file.to_path_buf(), now).unwrap_or_else(|error| {
-        said!(
-            "the ends of lanes elsewhere this node relayed can't be kept, so it tells of no \
-             lane that ended before now, and one started again may tell of an end asked \
-             through this one: {error}"
-        );
-        Relayed::since(now, Some(file.to_path_buf()))
-    })
 }
 
 /// What a node keeps for telling of lost lanes.
@@ -373,13 +196,39 @@ impl Telling {
     }
 
     /// Each of `gone` that stands nowhere among `sessions`, with when
-    /// this node first knew it gone ([`Noticed::since`]).
+    /// this node first knew it gone ([`Noticed::since`]). One whose
+    /// session stands on another machine than it went from went on
+    /// from there, which is kept ([`Relayed::went_on`]) and leaves it
+    /// out from then on, though that session ends where it went: on
+    /// this node's own machine no store says it went, and until 8
+    /// December 2026 its starter was told it was lost on the machine
+    /// it had left.
     pub fn gone_since(
         &self,
         gone: Vec<Session>,
         sessions: &[Session],
         now: jiff::Timestamp,
     ) -> Vec<(Session, jiff::Timestamp)> {
+        for one in &gone {
+            let moved = sessions
+                .iter()
+                .any(|other| other.id == one.id && other.machine != one.machine);
+            if !moved {
+                continue;
+            }
+            if let Err(error) = self.relayed.went_on((&one.machine, &one.id), &one.at, now) {
+                said!(
+                    "that {} went on from {} can't be kept, so this node started again may \
+                     tell of it as ended there with no end asked: {error}",
+                    one.id.escape_debug(),
+                    one.machine.escape_debug()
+                );
+            }
+        }
+        let gone: Vec<Session> = gone
+            .into_iter()
+            .filter(|one| !self.relayed.moved_on(&one.machine, &one.id, &one.at))
+            .collect();
         let stands = |id: &str| sessions.iter().any(|one| one.id == id);
         self.noticed
             .lock()

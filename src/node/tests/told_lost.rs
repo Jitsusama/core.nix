@@ -6,7 +6,7 @@
 use super::*;
 
 /// The findings of lanes ended with no end asked that `store` holds.
-fn told_lost(store: &Memory) -> Vec<String> {
+pub(super) fn told_lost(store: &Memory) -> Vec<String> {
     store
         .message_ids(0)
         .iter()
@@ -24,7 +24,7 @@ fn listed(text: &str) -> usize {
 
 /// Skiff's book in `dir` saying OAR001 started what is held as `held`
 /// on `machine`, titled and owned as `more` says.
-fn booked(dir: &Path, machine: &str, held: &str, more: &Value) {
+pub(super) fn booked(dir: &Path, machine: &str, held: &str, more: &Value) {
     let at = jiff::Timestamp::now().as_millisecond();
     let mut start = json!({"at": at, "by": {"Agent": "fence"}, "started_by": "OAR001",
                            "machine": machine, "held": held});
@@ -37,7 +37,7 @@ fn booked(dir: &Path, machine: &str, held: &str, more: &Value) {
 }
 
 /// Stands the cell `address` in `store` as running on skiff.
-fn runs_here(store: &Memory, address: &str) {
+pub(super) fn runs_here(store: &Memory, address: &str) {
     let cell = json!({"session": format!("s-{address}"), "addresses": [address], "groups": [],
                       "busy": false, "state": "listening",
                       "at": jiff::Timestamp::now().to_string()});
@@ -71,7 +71,7 @@ fn ended_session(store: &Memory, id: &str, address: &str, pid: u32) {
 /// Stands the session `id`, addressed `address`, on `machine` in
 /// `store`, held there as `held`, its presence last written `minutes`
 /// ago.
-fn lane_on(
+pub(super) fn lane_on(
     store: &Memory,
     (id, address): (&str, &str),
     (machine, held): (&str, &str),
@@ -101,7 +101,7 @@ fn lane_saying(
 /// Skiff's node over `dir`, holding what it holds in `dir`'s held
 /// folder, as one started there judges its sessions and tells of the
 /// idle and the lost among them in its first minute.
-fn started(dir: &Path, store: &Memory) -> Shared<Memory> {
+pub(super) fn started(dir: &Path, store: &Memory) -> Shared<Memory> {
     // A node here first kept word of lost lanes two days ago.
     let kept = dir.join("lost-asked-work.jsonl");
     if !kept.exists() {
@@ -125,7 +125,7 @@ fn taking_first(dir: &Path, store: &Memory) -> Shared<Memory> {
 
 /// Has `skiff` read its sessions and look for lost lanes as it would
 /// `minutes` from now.
-fn looks_in(skiff: &Shared<Memory>, minutes: i64) {
+pub(super) fn looks_in(skiff: &Shared<Memory>, minutes: i64) {
     skiff.read_sessions();
     let sessions = skiff.lock().state.sessions();
     let at = jiff::Timestamp::now() + jiff::SignedDuration::from_mins(minutes);

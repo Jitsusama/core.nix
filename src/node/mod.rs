@@ -11506,15 +11506,8 @@ impl<S: Store> Shared<S> {
                 ending,
             });
         }
-        let ended = self
-            .end_away(held, asker, (asking.as_deref(), tree), &sessions)
-            .await;
-        // An end this node relayed and its machine took is no loss
-        // ([`Self::tell_lost`]).
-        if let Ok(Response::Ended { machine, held, .. }) = &ended {
-            self.lost.relayed_end(machine, held);
-        }
-        ended
+        self.end_away(held, asker, (asking.as_deref(), tree), &sessions)
+            .await
     }
 
     /// Why the end of `held` here, passed from the starter `orphaned`
@@ -11720,11 +11713,16 @@ impl<S: Store> Shared<S> {
     /// by its id in `asking`, that isn't the start's starter by the book
     /// ends it only where that starter has ended and it orchestrated the
     /// starter, saying what of its tree in `tree` ([`Self::orphaned`]).
+    ///
+    /// An end its machine took is noted as relayed, so it is no loss
+    /// ([`Self::tell_lost`]): the hold asked on the machine asked,
+    /// whatever that machine answers, whose word of another hold would
+    /// else hush that one's loss.
     async fn end_away(
         &self,
         held: &str,
         asker: hold::end::Asker,
-        (asking, tree): (Option<&str>, Option<hold::end::Tree>),
+        asking: (Option<&str>, Option<hold::end::Tree>),
         sessions: &[Session],
     ) -> Reply {
         let mut machines: Vec<&str> = sessions
@@ -11747,7 +11745,27 @@ impl<S: Store> Shared<S> {
             machines.push(machine);
             by_book = true;
         }
-        match machines.as_slice() {
+        let ended = self
+            .end_on((&machines, by_book), held, asker, asking, sessions)
+            .await;
+        if let (Ok(Response::Ended { .. }), [machine]) = (&ended, machines.as_slice()) {
+            self.lost.relayed_end(machine, held);
+        }
+        ended
+    }
+
+    /// Asks the one of `machines` that holds `held`, by a presence or
+    /// else `by_book`, to end it for `asker`, as [`Self::end_away`]
+    /// says; none or several is refused.
+    async fn end_on(
+        &self,
+        (machines, by_book): (&[&str], bool),
+        held: &str,
+        asker: hold::end::Asker,
+        (asking, tree): (Option<&str>, Option<hold::end::Tree>),
+        sessions: &[Session],
+    ) -> Reply {
+        match machines {
             [] => Err(format!(
                 "nothing is held as {held} here, nor on any machine in reach"
             )),
@@ -21008,6 +21026,8 @@ mod tests {
     mod told_idle;
     // And a lane lost, told to the cells that started and own it.
     mod told_lost;
+    // And a lane that is no loss: ended as asked, or gone on.
+    mod lost_moved;
     // And a machine that holds this one off for a while.
     mod held_off;
     // Kept apart for the same reason: a machine that keeps which one
