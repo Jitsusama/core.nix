@@ -101,7 +101,9 @@ TOO_LARGE = "it is larger than a record of open work is"
 NOT_WHOLE = "it does not end as a whole record does"
 TOO_EARLY = "it is dated before any record came"
 AHEAD_OF_CLOCK = "it is dated ahead of this machine's clock"
-ENDS_UNREAD = "the next whole record takes its place, and with none to come removing it ends this"
+ENDS_UNREAD = (
+    "said until a whole record is kept in its place, it is removed or the clock passes its date"
+)
 GONE = "it is not there"
 SINCE = " No whole record has come since, so what it says may no longer be so."
 UNSHOWN = "One sent since can't be shown"
