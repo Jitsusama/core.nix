@@ -17,7 +17,8 @@
 //!   emphasis or put in quotes reads as one written plainly. A
 //!   description that only quotes the words is held too, which is the
 //!   safe way to be wrong, and the refusal names the words to take
-//!   out. Three marks (`IN_A_TITLE`) are read in the title alone: a
+//!   out, and whether the title or the description holds them. Three
+//!   marks (`IN_A_TITLE`) are read in the title alone: a
 //!   body says "wip" or "not to land" of other things than itself. A
 //!   body that says so of itself is marked ready all the same, which
 //!   is the trade: the ask is its writer's word.
@@ -26,7 +27,9 @@
 //!   doesn't undo it, whoever asks: a lock-follows installed before it
 //!   learned to say so (below) asks through main's merge-net with no
 //!   word of its own, and is stopped here. Who turned it back isn't
-//!   weighed: lock-follows and its owner may share a login.
+//!   weighed: lock-follows and its owner may share a login. The
+//!   refusal names no command that marks it ready: a session that
+//!   reads it would run one, and undo a person's stop.
 //! - GitHub shows another commit as its head than the one asked of, so
 //!   no pull request is marked ready for a commit it doesn't hold.
 //! - GitHub doesn't say what it is, so none is marked ready unread.
@@ -122,16 +125,24 @@ fn plain(described: &str) -> String {
 
 /// The words of `described`, a pull request's title on its first line
 /// and its body after, that say it isn't to merge, if any do, as whole
-/// words.
-fn held_by(described: &str) -> Option<&'static str> {
+/// words, with which of the two holds them.
+fn held_by(described: &str) -> Option<(&'static str, &'static str)> {
     let spaced = |text: &str| format!(" {} ", plain(text));
     let says = |text: &str, words: &str| text.contains(&format!(" {words} "));
     let whole = spaced(described);
     let title = spaced(described.lines().next().unwrap_or_default());
+    let titled = |words: &&str| says(&title, words);
     NOT_TO_MERGE
         .into_iter()
-        .find(|words| says(&whole, words))
-        .or_else(|| IN_A_TITLE.into_iter().find(|words| says(&title, words)))
+        .chain(IN_A_TITLE)
+        .find(titled)
+        .map(|words| ("title", words))
+        .or_else(|| {
+            NOT_TO_MERGE
+                .into_iter()
+                .find(|words| says(&whole, words))
+                .map(|words| ("description", words))
+        })
 }
 
 /// What GitHub says of a pull request as its draft is judged, from
@@ -173,9 +184,10 @@ fn of(pull: &Pull, asks: &Asks) -> Draft {
     let asked = short(asks.commit);
     let elsewhere = |head: &str| {
         Draft::Held(format!(
-            "#{number} is a draft whose head on GitHub is {}, not {asked}, the commit asked \
-             of, so merge-net leaves it one; once GitHub shows {asked} as its head, {again}",
-            short(head)
+            "#{number} is a draft whose head on GitHub is {head}, not {asked}, the commit \
+             asked of, so merge-net leaves it one; if it was pushed to since, ask merge-net \
+             ready of {head}, and if {asked} is yet to be pushed, push it and {again}",
+            head = short(head)
         ))
     };
     if pull.head != asks.commit {
@@ -205,14 +217,14 @@ fn of(pull: &Pull, asks: &Asks) -> Draft {
     }
     if let Some(turned) = seen.turned {
         return Draft::Held(format!(
-            "#{number} was turned back into a draft {turned}, which stops it until it is \
-             marked ready for review again, so merge-net leaves it one; once it may go, \
-             mark it ready (gh pr ready {number}), then {again}"
+            "#{number} was turned back into a draft {turned}, which is how a person stops \
+             a change, so merge-net leaves it one and an ask to merge doesn't undo that; \
+             once whoever turned it back has marked it ready for review again, {again}"
         ));
     }
     match held_by(&seen.described) {
-        Some(words) => Draft::Held(format!(
-            "#{number} is a draft whose description says \"{words}\", so merge-net leaves it \
+        Some((place, words)) => Draft::Held(format!(
+            "#{number} is a draft whose {place} says \"{words}\", so merge-net leaves it \
              one and doesn't say it may merge; take those words out once it may, then {again}"
         )),
         None => Draft::Lifts(number),
