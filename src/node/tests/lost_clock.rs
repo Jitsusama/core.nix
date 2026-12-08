@@ -110,6 +110,7 @@ async fn the_order_of_goings_holds_through_a_look_that_cannot_read_the_carries()
     let unread = dir.path().join("no-file");
     fs::create_dir_all(&unread).expect("a folder");
     let carries = std::mem::replace(&mut skiff.carries, unread);
+    assert!(skiff.carried_away().is_err(), "the carries read as none");
     looks_in(&skiff, 1);
     // They read again, and the lane is killed on tern.
     skiff.carries = carries;
@@ -350,5 +351,71 @@ async fn when_a_session_was_first_known_gone_is_kept_as_long_as_its_going() {
     assert!(
         looks_at(&skiff, &gone, 5)[0].1 > since,
         "and known anew past it"
+    );
+}
+
+// Our council 000148 again: nothing failed where a going was never
+// known anew, since the case of a lane back where it first left
+// passes with that clause gone. A lane that goes heron, tern, heron,
+// tern and is killed on tern the second time is told only where
+// heron's second going is known from its own look: known from its
+// first, its fresh word reads as written after that going, so as a
+// carry on from tern.
+#[tokio::test]
+async fn a_lane_lost_where_it_landed_a_second_time_is_told_of_that_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, from) = carried_from_heron_ahead(dir.path());
+    // Back on heron, which a look sees, and carried to tern again.
+    stands(&store, ("heron", "h2"), from, 63);
+    looks_in(&skiff, 3);
+    store.remove_presence("0c01", "heron").expect("let go");
+    stands(&store, ("tern", "t3"), from, 4);
+    looks_in(&skiff, 4);
+    // Killed there.
+    store.remove_presence("0c01", "tern").expect("let go");
+    looks_in(&skiff, 5);
+    looks_in(&skiff, 16);
+    looks_in(&skiff, 17);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "its loss on tern is told once: {told:?}");
+    assert!(told[0].contains("on tern, held t3,"), "of t3: {told:?}");
+}
+
+// The same council: nor did a case hold a going whose time reads as
+// none, which is forgotten, so no word is from before it or it from
+// before any.
+#[tokio::test]
+async fn a_going_whose_time_reads_as_none_is_before_nothing() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, _) = carried_from_heron_ahead(dir.path());
+    let (heron, tern) = from_heron_and_tern(&store);
+    assert!(skiff.lost.before(&tern, &heron), "heron's was known first");
+    let mut unread = heron.clone();
+    unread.at = "no time".to_owned();
+    let _ = looks_at(&skiff, &[unread.clone(), tern.clone()], 3);
+    assert!(!skiff.lost.before(&tern, &unread), "a word of no time");
+    assert!(
+        !skiff.lost.before(&tern, &heron),
+        "and its going is forgotten"
+    );
+}
+
+// And a home node's stub of the session, listed after its machine's
+// real going under another time, says nothing of where it went, so
+// the going keeps the look it was known at.
+#[tokio::test]
+async fn a_stub_listed_after_a_going_of_its_machine_moves_no_look() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store, from) = carried_from_heron_ahead(dir.path());
+    let (heron, tern) = from_heron_and_tern(&store);
+    let mut stub = heron.clone();
+    let mut said = (*stub.presence).clone();
+    said["relayedFrom"] = json!("wren");
+    stub.presence = Arc::new(said);
+    stub.at = (from + jiff::SignedDuration::from_mins(90)).to_string();
+    let _ = looks_at(&skiff, &[heron.clone(), tern.clone(), stub], 3);
+    assert!(
+        skiff.lost.before(&tern, &heron),
+        "heron's is known as it was"
     );
 }
