@@ -770,11 +770,19 @@ Scope {
             typedLost = null;
         if (typedReasked !== asked)
             typedReasked = "";
-        if (typedAsking !== asked && !(typing.within === within && typing.words === words)) {
+        const answered = typing.within === within && typing.words === words;
+        if (typedAsking !== asked && !answered) {
             if (!link)
                 return null;
             typedAt = Date.now();
             typedAsk(within, words);
+        } else if (answered && typedAsking !== asked) {
+            // Typed back to words already answered, as a letter and a Backspace are, the ask
+            // for the words typed over is let go: taken, its answer stood as these words',
+            // which were then asked and taken a second time, so a group of Emoji listed gra's
+            // few for gr, the cursor sent to the first, until gr's own came back (a council,
+            // 2026-12-08).
+            typedAsking = "";
         }
         if (typing.within !== within)
             return [];
@@ -804,7 +812,8 @@ Scope {
 
     // What was typed inside a row as the daemon went, asked once more as it comes back. It's
     // still timed from its key (`typedAt`), so its answer says how long after the key it
-    // came, and Emoji keeps its rows in place, as for a search asked again.
+    // came, and Emoji takes it as an answer come late, never as its key's own search, as for
+    // a search asked again.
     function typedReask() {
         const was = typedLost;
         typedLost = null;

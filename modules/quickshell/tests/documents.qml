@@ -326,9 +326,10 @@ ShellRoot {
                 JSON.stringify([borrower.typedAsking, link.asked - awaitedFrom]));
             // Words typed over while asked: their answer tells of no rows
             // changed, so it ends no hold the launcher keeps for the words
-            // typed on, which rests on typedAnswered's order alone; and
-            // typed back to words already answered, those wait on nothing
-            // though the others are still asked.
+            // typed on, which rests on typedAnswered's order alone. Typed
+            // back to words already answered, those wait on nothing and
+            // the ask typed over is let go: taken, its rows stood as the
+            // answered words' own, which were then asked a second time.
             let toldOf = 0;
             const counted = () => {
                 toldOf += 1;
@@ -342,13 +343,20 @@ ShellRoot {
             Expect.expect("an answer to words typed over tells of no rows changed",
                 toldOf === 0 && borrower.typedAsking === `${move}\nsuppers`,
                 JSON.stringify([toldOf, borrower.typedAsking]));
-            Expect.expect("words already answered wait on nothing while others are asked",
+            Expect.expect("typed back to words already answered, they wait on nothing, unasked",
                 !borrower.typedAwaits(move, "dinner") && link.asked === awaitedFrom + 3,
                 link.asked - awaitedFrom);
             link.awaited[suppers]({ id: suppers, keys: [], rows: {} });
-            Expect.expect("and the answer to the words typed on tells of its rows, once",
-                toldOf === 1 && borrower.typedAsking === "",
-                JSON.stringify([toldOf, borrower.typedAsking]));
+            Expect.expect("and the answer to the words typed over is let go, those answered kept",
+                toldOf === 0 && borrower.typing.words === "dinner"
+                    && !borrower.typedAwaits(move, "dinner") && link.asked === awaitedFrom + 3,
+                JSON.stringify([toldOf, borrower.typing.words, link.asked - awaitedFrom]));
+            borrower.typedAwaits(move, "tea");
+            const tea = `find-${link.asked}`;
+            link.awaited[tea]({ id: tea, keys: [], rows: {} });
+            Expect.expect("while an answer to the words typed now tells of its rows, once",
+                toldOf === 1 && borrower.typing.words === "tea" && borrower.typedAsking === "",
+                JSON.stringify([toldOf, borrower.typing.words, borrower.typedAsking]));
             borrower.ended();
             link.wire = null;
             // With no daemon to ask, the link answers at once, with nothing, and
@@ -359,7 +367,7 @@ ShellRoot {
                 !borrower.typedAwaits(move, "lunches"), borrower.typedAsking);
             borrower.searched.disconnect(counted);
             Expect.expect("and weighing them asks nothing and tells of no rows changed",
-                link.asked === awaitedFrom + 3 && toldOf === 0 && borrower.typedAsking === "",
+                link.asked === awaitedFrom + 4 && toldOf === 0 && borrower.typedAsking === "",
                 JSON.stringify([link.asked - awaitedFrom, toldOf, borrower.typedAsking]));
             // One the daemon couldn't answer, gone or not yet there, is
             // asked again once it says hello, since nothing else asks it
