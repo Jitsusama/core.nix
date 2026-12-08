@@ -379,6 +379,15 @@ def a_landed_cell_leaves_everything(machine: Machine) -> None:
             "branch": "jitsusama/necromass",
             "commit": "ba351c8fa26908003dfe275f5adb815830e69581",
         },
+        # The tree whose branch the work tool refused to make was never worked in.
+        "trees": [
+            {
+                "tree": "wt-a",
+                "branch": "jitsusama/necromass",
+                "commit": "ba351c8fa26908003dfe275f5adb815830e69581",
+                "machine": "a-machine",
+            }
+        ],
         "learnt": ["a", "b", "c", "d", "e"],
         "undone": ["x"],
         "title": "Necromass",
@@ -615,6 +624,47 @@ def a_tip_is_of_one_tree(machine: Machine) -> None:
     machine.sweep()
     kept = machine.kept("tip")
     assert kept == {"tip": {"tree": "b", "branch": None, "commit": None}}, kept
+
+
+def every_tree_a_cell_worked_in_or_held_is_named(machine: Machine) -> None:
+    log = machine.log(
+        "ranged",
+        assistant("2026-11-29T20:00:00.000Z", 0.1, call("w1", "work", action="record", tree="a")),
+        result("2026-11-29T20:00:01.000Z", "w1", "▫ Recorded 1 path in a at 1111111.", commit="1"),
+        assistant("2026-11-29T20:01:00.000Z", 0.1, call("w2", "work", action="status", tree="b")),
+        result("2026-11-29T20:01:01.000Z", "w2", "▫ b is clean, on a branch of its own."),
+        # Back in the first, a later call that names no commit leaves the one it made.
+        assistant(
+            "2026-11-29T20:02:00.000Z",
+            0.1,
+            call("w3", "work", action="branch", tree="a", name="of-the-log"),
+        ),
+        result("2026-11-29T20:02:01.000Z", "w3", "▫ a is on of-the-log."),
+    )
+    # Its presence holds the first, of which the log's word outranks it, and one the cell
+    # never worked in.
+    held = [{"key": "a", "branch": "of-the-presence", "commit": "9"}, {"key": "c"}]
+    machine.keep("mesh-workflow/presence", "ranged", {"session": "ranged", "trees": held})
+    machine.keep("quest-workflow/sessions", "ranged", {})
+    # An older line of this end names one the presence has since let go, on another
+    # machine, and says of the second what nothing newer does.
+    older = [
+        {"tree": "b", "branch": "of-the-older", "commit": None, "machine": "a-room"},
+        {"tree": "d", "branch": None, "commit": "4", "machine": "a-room"},
+        {"branch": "of-no-tree"},
+    ]
+    before = {"v": 1, "session": "ranged", "log": str(log), "log_bytes": log.stat().st_size}
+    day = machine.root / f"humus/a-machine/{DAY}.jsonl"
+    day.parent.mkdir(parents=True, exist_ok=True)
+    day.write_text(json.dumps(before | {"trees": older}) + "\n")
+    assert machine.sweep()["wrote"] == 1, "a line an older version wrote wasn't written anew"
+    [newest] = [line for line in machine.humus() if line["v"] != before["v"]]
+    assert newest["trees"] == [
+        {"tree": "a", "branch": "of-the-log", "commit": "1", "machine": "a-machine"},
+        {"tree": "b", "branch": "of-the-older", "commit": None, "machine": "a-room"},
+        {"tree": "c", "branch": None, "commit": None, "machine": "a-machine"},
+        {"tree": "d", "branch": None, "commit": "4", "machine": "a-room"},
+    ], newest
 
 
 def a_forked_cell_counts_only_its_own(machine: Machine) -> None:
@@ -903,6 +953,7 @@ def a_line_written_anew_keeps_what_the_older_held(machine: Machine) -> None:
     tree = {"tree": "a-tree", "branch": "a-branch", "commit": "4444444"}
     held: dict[str, object] = {"cell": "ADDR01", "hypha": QUEST, "landings": ["x#7"]}
     held |= {"ticked": ["PLAN-1#2"], "tip": tree, "title": "What It Was Called"}
+    held |= {"trees": [tree | {"machine": "a-room"}]}
     # It was seen to have ended a day after its log's last entry.
     held |= {"ended": "2026-11-30T20:00:00+00:00"}
     later = of_it | held | {"log_bytes": log.stat().st_size}
@@ -1169,6 +1220,7 @@ def main() -> None:
         a_cell_the_harness_never_knew_says_why_it_cant_tell,
         a_cell_thirty_days_unwritten_dies_back,
         a_tip_is_of_one_tree,
+        every_tree_a_cell_worked_in_or_held_is_named,
         a_forked_cell_counts_only_its_own,
         only_an_ended_cell_leaves_one,
         a_torn_roster_ends_nothing_a_host_owns,

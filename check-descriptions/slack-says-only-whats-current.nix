@@ -11,5 +11,7 @@
   none held was read in Slack; notices and their message said anew at every reading, under
   their own ids and under new ones, are each read through every collection of the records
   before, and a table keeps no more than the records held and a few spare, letting go then
-  of all but what it keeps of those held as they are, the sayings and the wordings both
+  of all but what it keeps of those held as they are, the sayings and the wordings both,
+  at each reading by itself, one with nothing of Slack's unread too, and a message's text
+  is read once a record and anew for a record said anew
 ''
