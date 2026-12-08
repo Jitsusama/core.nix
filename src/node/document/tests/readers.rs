@@ -5,7 +5,7 @@
 //! front matter closes with none through its closing line, what lies
 //! below it is read by no one.
 
-use super::super::{README_READ, kept_home, readme_says_home, text_says_home};
+use super::super::{README_READ, kept_home, lines_taken, readme_says_home, text_says_home};
 use super::{KESTRL, write};
 
 /// A front matter that closes without the mark.
@@ -45,6 +45,17 @@ fn a_line_end_only_some_readers_keep_below_a_closed_front_matter_adds_no_mark() 
             readme.chars().take(60).collect::<String>()
         );
     }
+    // A look takes no line past the one that closes the front matter.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let readme = format!("{PLAIN}{journey}");
+    write(dir.path(), &format!("{KESTRL}/README.md"), &readme);
+    lines_taken();
+    assert!(!kept_home(dir.path(), KESTRL));
+    assert_eq!(
+        lines_taken(),
+        PLAIN.lines().count(),
+        "a front matter of four lines is read in four"
+    );
 }
 
 // Where a wider line end stands in what a reading read, a reader may

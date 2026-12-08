@@ -541,8 +541,7 @@ pub(crate) fn text_says_home(readme: &[u8]) -> bool {
         return false;
     }
     let readme = String::from_utf8_lossy(readme);
-    let lines = readme.split(['\n', '\r']).collect();
-    matches!(front(lines, false), Marked::Said)
+    matches!(front(&readme, written, false).marked, Marked::Said)
 }
 
 /// What the README of a quest on this machine's disk says of the
@@ -712,8 +711,8 @@ fn file_in(folder: &fs::File, name: &str) -> Result<Option<fs::File>, Errno> {
 /// Whether a quest's README, of which `readme` is the beginning, marks
 /// it to keep its documents home: its front matter, found where a
 /// person reading it sees one ([`front`]), blank lines before it or
-/// not, says `documents: home`. The mark is looked for in each line as
-/// it is written and through no reader of YAML, which would pass over
+/// not, says `documents: home`. The mark is looked for in each line,
+/// as it is written and as it is seen, and through no reader of YAML, which would pass over
 /// a key it reads another way than its writer meant: a mark misspelt,
 /// quoted, indented or said on the line after its key is a mark still,
 /// so any word said for `documents`, in any case, keeps them
@@ -752,43 +751,96 @@ enum Marked {
 /// reads as closing the front matter above the mark, and a README
 /// written two bytes a letter each hide no line that says the mark.
 ///
-/// A README is read twice where the two differ: with a line ended as
-/// any writer of one ends it, and with a line ended wherever a reader
-/// of text may end one ([`ENDS`]), since a person may see a front
-/// matter under either. What either reading finds stands, so the
-/// second only adds: a front matter the first saw none of, or a mark.
-/// A reader may keep some of those line ends and not others, so
-/// where a README holds one, neither reading is sure of where its
-/// front matter closes: one neither finds a mark in, a whole line of
-/// which says one, says nothing certain and not none.
+/// A README of text is read first with a line ended as any writer of
+/// one ends it, and no further than the line that closes its front
+/// matter, or than its first line that isn't blank where that opens
+/// none. Where a line end only some readers keep stands in what was
+/// read so, a wider one ([`ENDS`]) or a return with no line fed after
+/// it, a person may see another front matter than that reading did:
+/// it is read again with a line ended at each wider one, and again
+/// with a line ended where one is fed alone, and what any reading
+/// finds stands, so the others only add. A reader may keep some of
+/// those line ends and not others, so none of the readings is sure
+/// where the front matter closes: where none finds a mark, a whole
+/// line that says one says nothing certain and not none.
+///
+/// A front matter that closes with no such line end through its
+/// closing line is read by every such reader as it is here: each
+/// opens it on the same line and closes it no later, so what lies
+/// below it is read by none, whatever line end stands there. One
+/// whose closing line is the last thing read, where the read ran to
+/// its bound, closes nothing: that line may be cut short
+/// ([`Front::within`]).
 fn mark_in(readme: &[u8]) -> Marked {
     let text = !readme.contains(&0);
+    let past = u64::try_from(readme.len()).is_ok_and(|read| read >= README_READ);
     let readme = String::from_utf8_lossy(readme);
-    let wider = readme.contains(ENDS);
-    let whole = |readme: &str| {
-        let whole = |lines: Vec<&str>| says(&lines[..lines.len().saturating_sub(1)], true);
-        whole(readme.split(['\n', '\r']).collect())
-            || (wider && whole(readme.split(ends).collect()))
-    };
     if !text {
         let line = whole(&readme.replace('\0', ""));
         return Marked::Unknown { line };
     }
-    let first = front(readme.split(['\n', '\r']).collect(), true);
-    if !wider {
-        return first;
+    let first = front(&readme, written, true);
+    let odd = lone_return(&readme, first.through) || readme[..first.through].contains(ENDS);
+    let mut marked = first.within(past);
+    if !odd || matches!(marked, Marked::Said) {
+        return marked;
     }
-    match (first, front(readme.split(ends).collect(), true)) {
-        (Marked::Said, _) | (_, Marked::Said) => Marked::Said,
-        (Marked::Unknown { line }, Marked::Unknown { line: other }) => Marked::Unknown {
-            line: line || other,
+    if readme.contains(ENDS) {
+        marked = marked.or(front(&readme, ends, true).within(past));
+    }
+    if lone_return(&readme, readme.len()) {
+        marked = marked.or(front(&readme, fed, true).within(past));
+    }
+    match marked {
+        Marked::Said => Marked::Said,
+        Marked::Unknown { line } => Marked::Unknown {
+            line: line || whole(&readme),
         },
-        (Marked::Unknown { line }, Marked::Unsaid) | (Marked::Unsaid, Marked::Unknown { line }) => {
-            Marked::Unknown { line }
-        }
-        (Marked::Unsaid, Marked::Unsaid) if whole(&readme) => Marked::Unknown { line: true },
-        (Marked::Unsaid, Marked::Unsaid) => Marked::Unsaid,
+        Marked::Unsaid if whole(&readme) => Marked::Unknown { line: true },
+        Marked::Unsaid => Marked::Unsaid,
     }
+}
+
+impl Marked {
+    /// What two readings of one README say between them: a mark
+    /// either finds stands, and where neither finds one, what either
+    /// left uncertain is uncertain, a line that says the mark under
+    /// either saying it.
+    fn or(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Said, _) | (_, Self::Said) => Self::Said,
+            (Self::Unknown { line }, Self::Unknown { line: other }) => Self::Unknown {
+                line: line || other,
+            },
+            (Self::Unknown { line }, Self::Unsaid) | (Self::Unsaid, Self::Unknown { line }) => {
+                Self::Unknown { line }
+            }
+            (Self::Unsaid, Self::Unsaid) => Self::Unsaid,
+        }
+    }
+}
+
+/// Whether a whole line of `text` says a word for `documents`
+/// ([`says`]), its lines ended as a writer ends them or, where it
+/// holds a wider line end ([`ENDS`]), at each of those: the last of
+/// either may be cut short, and says nothing.
+fn whole(text: &str) -> bool {
+    let whole = |lines: Vec<&str>| says(&lines[..lines.len().saturating_sub(1)], true);
+    whole(text.split(written).collect())
+        || (text.contains(ENDS) && whole(text.split(ends).collect()))
+}
+
+/// Whether `text` holds, within its first `through` bytes, a return
+/// with no line fed after it: a line end to a writer of one kind and
+/// none to a reader of another, which draws what follows over the
+/// line.
+fn lone_return(text: &str, through: usize) -> bool {
+    let bytes = text.as_bytes();
+    bytes
+        .iter()
+        .take(through)
+        .enumerate()
+        .any(|(at, byte)| *byte == b'\r' && bytes.get(at + 1) != Some(&b'\n'))
 }
 
 /// Where a reader of text may end a line and a writer of a README
@@ -800,21 +852,84 @@ const ENDS: [char; 8] = [
 
 /// Whether `letter` ends a line to any reader of text ([`ENDS`]).
 fn ends(letter: char) -> bool {
-    matches!(letter, '\n' | '\r') || ENDS.contains(&letter)
+    written(letter) || ENDS.contains(&letter)
+}
+
+/// Whether `letter` ends a line as a writer of a README ends one: a
+/// line fed or a return.
+fn written(letter: char) -> bool {
+    matches!(letter, '\n' | '\r')
+}
+
+/// Whether `letter` is a line fed, the one line end every reader of
+/// text keeps.
+fn fed(letter: char) -> bool {
+    letter == '\n'
+}
+
+/// The lines of a text, each ended where `ends` says, taken one at a
+/// time so a reading stops where it has read enough.
+struct Lines<'a> {
+    /// What is yet to be taken, or none once the last line was.
+    rest: Option<&'a str>,
+    /// Whether a letter ends a line.
+    ends: fn(char) -> bool,
+}
+
+impl Lines<'_> {
+    /// How many bytes of `text`, whose lines these are, were taken.
+    fn taken(&self, text: &str) -> usize {
+        text.len() - self.rest.map_or(0, str::len)
+    }
+}
+
+impl<'a> Iterator for Lines<'a> {
+    type Item = &'a str;
+
+    fn next(&mut self) -> Option<&'a str> {
+        let rest = self.rest?;
+        #[cfg(test)]
+        LINES_TAKEN.with(|taken| taken.set(taken.get() + 1));
+        let Some(at) = rest.find(self.ends) else {
+            self.rest = None;
+            return Some(rest);
+        };
+        let end = rest[at..].chars().next().map_or(0, char::len_utf8);
+        self.rest = Some(&rest[at + end..]);
+        Some(&rest[..at])
+    }
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many lines the readings on this thread took from a text,
+    /// for a test of how far in a README is read.
+    static LINES_TAKEN: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many lines the readings on this thread have taken, and none
+/// from here on, for a test that counts them.
+#[cfg(test)]
+fn lines_taken() -> usize {
+    LINES_TAKEN.with(std::cell::Cell::take)
 }
 
 /// Whether `letter` is one a person reading can't see: a control
-/// other than a tab, what draws as nothing ([`forage::unseen`]), or a
-/// mark of which way the text runs ([`forage::turns_direction`]).
+/// other than a tab, what draws as nothing ([`forage::unseen`]), a
+/// mark of which way the text runs ([`forage::turns_direction`]), or
+/// a braille cell with no dot raised, which draws as a space.
 fn hidden(letter: char) -> bool {
     (letter.is_control() && letter != '\t')
         || forage::unseen(letter)
         || forage::turns_direction(letter)
+        || letter == '\u{2800}'
 }
 
-/// What `lines`, a README's, say of the mark ([`mark_in`]): its front
-/// matter opens at the first line that isn't blank where that line is
-/// `---`. Read as `seen`, each is read with what a person can't see
+/// What `text`, a README's, says of the mark ([`mark_in`]), its
+/// lines ended where `ends` says and taken no further than the one
+/// that closes its front matter ([`Lines`]): its front matter opens
+/// at the first line that isn't blank where that line is `---`. Read
+/// as `seen`, each is read with what a person can't see
 /// taken off it ([`hidden`]) and a line of any spaces is blank, so a
 /// front matter a person sees is one read here: a letter of no width
 /// above or on its opening hides it from no answer, and a mark laid
@@ -822,9 +937,12 @@ fn hidden(letter: char) -> bool {
 /// written, only a mark of byte order is taken off, as every build
 /// reads one ([`text_says_home`]). The line that closes it is read
 /// as written either way, so none closes it that didn't.
-fn front(lines: Vec<&str>, seen: bool) -> Marked {
-    let mut lines = lines.into_iter().peekable();
-    let blank = |line: &&str| {
+fn front(text: &str, ends: fn(char) -> bool, seen: bool) -> Front {
+    let mut lines = Lines {
+        rest: Some(text),
+        ends,
+    };
+    let blank = |line: &str| {
         if seen {
             line.chars()
                 .all(|letter| hidden(letter) || letter.is_whitespace())
@@ -832,30 +950,84 @@ fn front(lines: Vec<&str>, seen: bool) -> Marked {
             line.trim_matches(['\u{feff}', ' ', '\t']).is_empty()
         }
     };
-    while lines.next_if(blank).is_some() {}
-    let opens = |line: &&str| {
+    let opens = |line: &str| {
         if !seen {
             return line.trim_start_matches('\u{feff}').trim_end() == "---";
         }
         let shown: String = line.chars().filter(|letter| !hidden(*letter)).collect();
         shown.trim_end() == "---"
     };
-    if lines.next_if(opens).is_none() {
-        return match lines.peek() {
-            Some(_) => Marked::Unsaid,
-            None => Marked::Unknown { line: false },
+    let Some(first) = lines.by_ref().find(|line| !blank(line)) else {
+        let marked = Marked::Unknown { line: false };
+        return Front::open(marked, text);
+    };
+    if !opens(first) {
+        return Front {
+            marked: Marked::Unsaid,
+            through: lines.taken(text),
+            cut: false,
         };
     }
-    let rest: Vec<&str> = lines.collect();
-    let closes = rest.iter().position(|line| line.trim_end() == "---");
-    let said = says(
-        &rest[..closes.unwrap_or(rest.len().saturating_sub(1))],
-        seen,
-    );
-    match closes {
-        Some(_) if said => Marked::Said,
-        Some(_) => Marked::Unsaid,
-        None => Marked::Unknown { line: said },
+    let mut inside = Vec::new();
+    let closed = lines.by_ref().any(|line| {
+        let closes = line.trim_end() == "---";
+        if !closes {
+            inside.push(line);
+        }
+        closes
+    });
+    if !closed {
+        // The last line read may be cut short.
+        inside.pop();
+        let line = says(&inside, seen);
+        return Front::open(Marked::Unknown { line }, text);
+    }
+    let marked = if says(&inside, seen) {
+        Marked::Said
+    } else {
+        Marked::Unsaid
+    };
+    Front {
+        marked,
+        through: lines.taken(text),
+        cut: lines.rest.is_none(),
+    }
+}
+
+/// What one reading of a README found ([`front`]).
+struct Front {
+    /// What it says of the mark.
+    marked: Marked,
+    /// How many bytes of the README it read to say so: through the
+    /// line that closes the front matter, through the first line
+    /// that isn't blank where that opens none, or all of it.
+    through: usize,
+    /// Whether the line that closed a front matter was the last of
+    /// the text, with no line end after it.
+    cut: bool,
+}
+
+impl Front {
+    /// What a reading of all of `text` found that closed no front
+    /// matter.
+    fn open(marked: Marked, text: &str) -> Self {
+        Self {
+            marked,
+            through: text.len(),
+            cut: false,
+        }
+    }
+
+    /// What it says of the mark where the README was read as far as
+    /// is read, or `past` that: a line that closed its front matter
+    /// as the last thing read may be cut short there and close
+    /// nothing, so a front matter that closed on one with no mark
+    /// says nothing certain and not none.
+    fn within(self, past: bool) -> Marked {
+        match self.marked {
+            Marked::Unsaid if self.cut && past => Marked::Unknown { line: false },
+            marked => marked,
+        }
     }
 }
 
@@ -879,11 +1051,12 @@ fn says(lines: &[&str], seen: bool) -> bool {
     if walk(lines) {
         return true;
     }
-    if !seen || !lines.iter().any(|line| line.contains(hidden)) {
+    let unseen = |letter: char| hidden(letter) || matches!(letter, '\u{2028}' | '\u{2029}');
+    if !seen || !lines.iter().any(|line| line.contains(unseen)) {
         return false;
     }
     let shown =
-        |line: &&str| -> String { line.chars().filter(|letter| !hidden(*letter)).collect() };
+        |line: &&str| -> String { line.chars().filter(|letter| !unseen(*letter)).collect() };
     let shown: Vec<String> = lines.iter().map(shown).collect();
     walk(&shown.iter().map(String::as_str).collect::<Vec<_>>())
 }
