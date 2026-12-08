@@ -408,7 +408,10 @@ fn needs_heard(
     asked.push(commit);
     gated::heard(&asked, &speaks).or_else(|| {
         let records = ready::recent_records();
-        let earlier = earlier::same::same_change(commit, main, files, &records, gits::patch_id);
+        // The id finds them; a `needs` answer is carried, as a pass
+        // is, only to the head's own tree.
+        let mut earlier = earlier::same::same_change(commit, main, files, &records, gits::patch_id);
+        earlier.retain(|passed| gits::carried(Path::new("."), main, passed, commit));
         gated::heard(
             &earlier.iter().map(String::as_str).collect::<Vec<_>>(),
             &speaks,
@@ -604,11 +607,6 @@ fn status() -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The paths renamed or deleted from `base` to `head`, by their old names.
-fn gone(base: &str, head: &str) -> Result<Vec<String>, String> {
-    ready::gone_in(Path::new("."), base, head)
-}
-
 /// The files `to` changes from `from` in the repo at `repo`, renames
 /// apart, so a file moved away is named on both sides and a lock renamed
 /// out of the way is still seen as touched. They're read as git writes
@@ -709,6 +707,16 @@ mod tests {
             .unwrap();
         assert!(ran.status.success(), "git {arguments:?}: {ran:?}");
         String::from_utf8_lossy(&ran.stdout).trim().to_owned()
+    }
+
+    /// An empty repository in a folder of the temporary one named for
+    /// `name`, on main.
+    pub(crate) fn scratch(name: &str) -> PathBuf {
+        let repo = env::temp_dir().join(format!("merge-net-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&repo);
+        fs::create_dir_all(&repo).unwrap();
+        git_in(&repo, &["init", "-q", "-b", "main"]);
+        repo
     }
 
     /// Commits `words` as the file `w` and gives the commit.

@@ -22,7 +22,10 @@
 //! An id of lines still can't say where in a file they landed, nor
 //! tell two changes to a binary file apart, so it only finds the
 //! commits worth asking of. Whether one of them is the head's own
-//! change is asked of the trees ([`same_tree`]).
+//! change is asked of the trees ([`same_tree`]). The merge that asks
+//! them heeds its asker's rename settings, which can cost a pass and
+//! never give one: whatever they are, a pass is carried only to the
+//! very tree that merge makes.
 //!
 //! A git started here still heeds `GIT_DIR` and its kin. A hook's
 //! leftovers would have it answer for another repository than the
@@ -36,6 +39,8 @@
 
 use std::path::Path;
 use std::process::{Command, Stdio};
+
+use crate::state::short;
 
 /// Git, set to name a diff's files from the repository's top whatever
 /// its asker's config says.
@@ -69,29 +74,65 @@ pub fn patch_id(repo: &Path, base: &str, head: &str) -> Option<String> {
 
 /// Whether the change `candidate` holds, cut from `base`, is the one
 /// `head` holds, cut from `branched`, in the repo at `repo`: brought
-/// onto `branched` it makes `head`'s own tree, file for file. A
-/// rebase, a squash, a reworded commit and main taken in each leave
-/// that so. An amend doesn't, whatever its patch id says: on 8
-/// December a round found that a head amended to move its own lines
+/// onto `branched` it makes `head`'s own tree, file for file. A rebase
+/// and main taken in leave that so, as a squash or a reworded commit
+/// does where its subject still finds the commit that passed
+/// (`candidates.rs`). An amend doesn't, whatever its patch id says: on
+/// 8 December a round found that a head amended to move its own lines
 /// within a file, with no line of context in the id's diff to place
 /// them, was read as the commit its gate passed. Where the two don't
-/// merge without a hand, or git can't say, they are told apart, which
-/// costs a gate and never a merge unread.
+/// merge without a hand they are told apart, as they are where git
+/// can't say, which is said: either costs a gate and never a merge
+/// unread. The merge names its base, as `git merge-tree` has taken one
+/// since 2.40: the one the candidate's id was cut from, where git's own
+/// choice would take a head cut from an older main for another change.
 pub fn same_tree(
     repo: &Path,
     (base, candidate): (&str, &str),
     (branched, head): (&str, &str),
 ) -> bool {
+    let unsaid = |why: &str| {
+        eprintln!(
+            "merge-net: git couldn't say whether {} holds the change that passed at {}, so \
+             that pass isn't carried to it: {why}",
+            short(head),
+            short(candidate)
+        );
+        false
+    };
     let from = format!("--merge-base={base}");
-    let lands = crate::git_at(
-        repo,
-        &["merge-tree", "--write-tree", &from, candidate, branched],
-    );
-    let holds = crate::git_at(
+    let merged = git()
+        .arg("-C")
+        .arg(repo)
+        .args(["merge-tree", "--write-tree", &from, candidate, branched])
+        .output();
+    let lands = match merged {
+        Ok(merged) if merged.status.success() => String::from_utf8_lossy(&merged.stdout)
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .to_owned(),
+        // A clash: the tree it wrote holds the markers.
+        Ok(merged) if merged.status.code() == Some(1) => return false,
+        Ok(merged) => return unsaid(String::from_utf8_lossy(&merged.stderr).trim()),
+        Err(error) => return unsaid(&format!("running git: {error}")),
+    };
+    match crate::git_at(
         repo,
         &["rev-parse", "--verify", &format!("{head}^{{tree}}")],
-    );
-    matches!((lands, holds), (Ok(lands), Ok(holds)) if !holds.is_empty() && lands == holds)
+    ) {
+        Ok(holds) => !lands.is_empty() && lands == holds,
+        Err(why) => unsaid(&why),
+    }
+}
+
+/// Whether the pass at `candidate` is carried to `head`, each cut from
+/// its own base on `main`, in the repo at `repo` ([`same_tree`]).
+pub fn carried(repo: &Path, main: &str, candidate: &str, head: &str) -> bool {
+    let base_on = |commit: &str| crate::git_at(repo, &["merge-base", main, commit]).ok();
+    base_on(candidate)
+        .zip(base_on(head))
+        .is_some_and(|(base, branched)| same_tree(repo, (&base, candidate), (&branched, head)))
 }
 
 /// The id `git patch-id` gives, taken `kind`, of the diff from `base` to
@@ -137,20 +178,9 @@ pub fn patch_of(
 #[cfg(test)]
 mod tests {
     use std::fs;
-    use std::path::PathBuf;
 
     use super::*;
-    use crate::tests::{commit, git_in};
-
-    /// An empty repository in a folder of the temporary one named for
-    /// `name`, on main.
-    fn scratch(name: &str) -> PathBuf {
-        let repo = std::env::temp_dir().join(format!("merge-net-{name}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&repo);
-        fs::create_dir_all(&repo).unwrap();
-        git_in(&repo, &["init", "-q", "-b", "main"]);
-        repo
-    }
+    use crate::tests::{commit, git_in, scratch};
 
     #[test]
     fn a_change_has_one_id_wherever_in_the_tree_it_is_asked_of_whatever_diff_relative_says() {
@@ -216,7 +246,10 @@ mod tests {
             patch_id(&repo, &base, &spaced),
         ];
         fs::remove_dir_all(&repo).unwrap();
-        assert!(id.is_some(), "git gave the change no id");
+        assert!(
+            id.is_some() && ids.iter().all(Option::is_some),
+            "git gave a change no id: {id:?}, {ids:?}"
+        );
         assert_eq!(
             id, ids[0],
             "main's edit beside the change leaves it the same change"
@@ -252,6 +285,29 @@ mod tests {
     }
 
     #[test]
+    fn a_change_has_the_id_it_had_whatever_colour_or_outside_diff_its_asker_sets() {
+        let repo = scratch("shaped");
+        fs::write(repo.join("w"), "a\n").unwrap();
+        git_in(&repo, &["add", "w"]);
+        git_in(&repo, &["commit", "-qm", "w"]);
+        let base = git_in(&repo, &["rev-parse", "HEAD"]);
+        let change = commit(&repo, "a\none\n");
+        let plain = patch_id(&repo, &base, &change);
+        git_in(&repo, &["config", "color.ui", "always"]);
+        let coloured = patch_id(&repo, &base, &change);
+        git_in(&repo, &["config", "--unset", "color.ui"]);
+        // An outside diff that prints nothing of the change.
+        git_in(&repo, &["config", "diff.external", "true"]);
+        let outside = patch_id(&repo, &base, &change);
+        fs::remove_dir_all(&repo).unwrap();
+        assert!(
+            plain.is_some() && plain == coloured && plain == outside,
+            "a change's id turns on its asker's colour or outside diff: plainly \
+             {plain:?}, coloured {coloured:?}, through an outside diff {outside:?}"
+        );
+    }
+
+    #[test]
     fn a_change_is_the_same_where_it_makes_the_same_tree_and_an_amend_of_its_lines_is_another() {
         let repo = scratch("same-tree");
         let lines = |lines: &str| lines.replace(' ', "\n") + "\n";
@@ -265,20 +321,37 @@ mod tests {
         git_in(&repo, &["checkout", "-q", &base]);
         let amended = commit(&repo, &lines("a b c d x e f g"));
         // Main moves another file and a far line; the change rebased
-        // over it, and one that had to be mended by hand to fit.
+        // over it, the same with a line more, and main taken in by a
+        // merge.
         git_in(&repo, &["checkout", "-q", &base]);
         fs::write(repo.join("v"), "main's\n").unwrap();
         let main = commit(&repo, &lines("a b c d e f G"));
         let rebased = commit(&repo, &lines("a b x c d e f G"));
+        let edited = commit(&repo, &lines("a b x c d e f G h"));
+        git_in(&repo, &["checkout", "-q", &gated]);
+        git_in(&repo, &["merge", "-q", "--no-ff", "-m", "w", &main]);
+        let taken_in = git_in(&repo, &["rev-parse", "HEAD"]);
+        // A main that adds a line where the change does, and the
+        // change mended by hand to sit on it.
         git_in(&repo, &["checkout", "-q", &base]);
-        let clashing = commit(&repo, &lines("a b y c d e f g"));
+        let clashing = commit(&repo, &lines("a b z c d e f g"));
+        let mended = commit(&repo, &lines("a b z x c d e f g"));
         let same = |from: (&str, &str), to: (&str, &str)| same_tree(&repo, from, to);
         let came = [
             same((&base, &gated), (&base, &gated)),
             same((&base, &gated), (&main, &rebased)),
+            same((&base, &gated), (&main, &taken_in)),
+            // Cut from an older main than the commit that passed.
+            same((&main, &rebased), (&base, &gated)),
             same((&base, &gated), (&base, &amended)),
-            same((&base, &gated), (&clashing, &clashing)),
+            same((&base, &gated), (&main, &edited)),
+            same((&base, &gated), (&clashing, &mended)),
             same((&base, &gated), (&base, "no-such-commit")),
+        ];
+        let carries = [
+            carried(&repo, &main, &gated, &rebased),
+            carried(&repo, &main, &gated, &amended),
+            carried(&repo, "no-such-main", &gated, &rebased),
         ];
         let ids = [
             patch_id(&repo, &base, &gated),
@@ -291,9 +364,17 @@ mod tests {
         );
         assert_eq!(
             came,
-            [true, true, false, false, false],
-            "a commit isn't its own change, or its rebase over main isn't; or an amend \
-             that moved its lines, a change that clashes, or a commit git can't read is"
+            [true, true, true, true, false, false, false, false],
+            "a commit isn't its own change, or its rebase over main, main taken in or \
+             the same cut from an older main isn't; or an amend that moved its lines, \
+             a rebase with a line more, one mended by hand over a clash, or a commit \
+             git can't read is"
+        );
+        assert_eq!(
+            carries,
+            [true, false, false],
+            "a pass isn't carried to a rebase by each one's own base on main, or is \
+             carried to an amend or where git can't give the bases"
         );
     }
 }
