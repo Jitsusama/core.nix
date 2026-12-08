@@ -1216,10 +1216,31 @@ const HOSTS_MOST: usize = 1 << 16;
 pub(super) struct Hosts {
     /// The key of each host that runs.
     pub(super) keys: std::collections::BTreeSet<String>,
-    /// Why the folder couldn't be listed, or the record named for a
-    /// process that runs couldn't be taken, the last such found: a
-    /// host whose key isn't among `keys` may run all the same.
-    pub(super) unread: Option<String>,
+    /// What couldn't be read of them, the last such found: a host
+    /// whose key isn't among `keys` may run all the same.
+    pub(super) unread: Option<Unread>,
+}
+
+/// What couldn't be read of the hosts' records: the folder, which
+/// couldn't be listed, or the record named for a process that runs,
+/// which couldn't be taken.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Unread {
+    /// The record's name, or none where it is the folder that
+    /// couldn't be listed.
+    pub(super) record: Option<String>,
+    /// Why, in words that name no record, so a fault of the folder
+    /// itself reads the same whichever record it was met at.
+    pub(super) why: String,
+}
+
+impl std::fmt::Display for Unread {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match &self.record {
+            Some(record) => write!(f, "{record}: {}", self.why),
+            None => f.write_str(&self.why),
+        }
+    }
 }
 
 /// The pi hosts that run now, after the harness's own rule for one
@@ -1244,7 +1265,10 @@ pub(super) fn hosts_running(hosts: &Path, processes: &Processes) -> Option<Hosts
     };
     let mut found = Hosts::default();
     let Ok(listed) = fs::read_dir(hosts) else {
-        found.unread = Some("the folder can't be listed".to_owned());
+        found.unread = Some(Unread {
+            record: None,
+            why: "the folder can't be listed".to_owned(),
+        });
         return Some(found);
     };
     for entry in listed.take(HOSTS_MOST).filter_map(Result::ok) {
@@ -1259,7 +1283,8 @@ pub(super) fn hosts_running(hosts: &Path, processes: &Processes) -> Option<Hosts
         let record = match host_record(hosts, pid, ticks) {
             Ok(record) => record,
             Err(why) => {
-                found.unread = Some(format!("{pid}-{ticks}.json: {why}"));
+                let record = Some(format!("{pid}-{ticks}.json"));
+                found.unread = Some(Unread { record, why });
                 continue;
             }
         };

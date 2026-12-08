@@ -5391,9 +5391,9 @@ struct Shared<S> {
     receptors_at: Option<PathBuf>,
     /// What each receptor has fed to cells this run.
     feeders: Arc<Mutex<BTreeMap<receptor::Source, feed::Feeder>>>,
-    /// Why the hosts' records couldn't all be read on the last pass
-    /// that passed a desk's cell over for a host that is gone, which
-    /// the log is told once while it stays so.
+    /// Why the hosts' records couldn't all be read, where the last
+    /// pass passed a desk's cell over for a host that is gone and
+    /// they couldn't, which the log is told once while it stays so.
     hosts_unread: Arc<Mutex<Option<String>>>,
     /// Its cells' forages, as last read from the quest store.
     forages: forage::Held,

@@ -161,13 +161,14 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             })
             .collect();
         if at_a_desk.is_empty() {
+            self.tells_of_hosts(None);
             return Vec::new();
         }
         at_a_desk.sort_by(|one, other| other.0.cmp(&one.0).then_with(|| one.1.cmp(&other.1)));
         let (folder, booted, held) = (self.parked.clone(), self.boot.began, self.held.clone());
         let (hosts, processes) = (self.hosts.clone(), self.processes.clone());
         let sat: BTreeSet<String> = at_a_desk.iter().map(|(_, id)| id.clone()).collect();
-        let (marked, asked, unread) = tokio::task::spawn_blocking(move || {
+        let (marked, unread) = tokio::task::spawn_blocking(move || {
             let mut marked = crate::wake::parked(&folder, booted);
             marked.retain(|park| sat.contains(&park.session));
             // The hosts are asked of once a pass, and only for a
@@ -179,15 +180,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             let passed = (marked.iter().filter_map(|park| hosts_key(park, &held)))
                 .any(|key| runs(key) == Some(false));
             marked.retain(|park| may_be_woken(park, &held, runs));
-            let asked = running.is_some();
             let unread = running.and_then(|running| running.unread.filter(|_| passed));
-            (marked, asked, unread)
+            (marked, unread)
         })
         .await
         .unwrap_or_default();
-        if asked {
-            self.tells_of_hosts(unread);
-        }
+        self.tells_of_hosts(unread.as_ref());
         (at_a_desk.iter())
             .filter_map(|(_, session)| marked.iter().find(|park| park.session == *session))
             .cloned()
@@ -197,27 +195,29 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// Tells the log that a desk's cell a host parked was passed
     /// over on a pass where the hosts' records couldn't all be read,
     /// and why: the cell's host may run all the same, and nothing
-    /// else would show that it goes unwoken. `unread` is what a pass
-    /// that asked of the hosts found unread behind a cell it passed
-    /// over, and a pass that didn't ask tells nothing. It is said
-    /// once while it stays so, and again once it was otherwise
-    /// between.
-    fn tells_of_hosts(&self, unread: Option<String>) {
+    /// else would show that it goes unwoken. `unread` is what this
+    /// pass found unread behind a cell it passed over, and none
+    /// where it passed none over so, asked of no host, or read every
+    /// record it had to. It is said once while its why stays the
+    /// same from pass to pass, whichever record it was met at, and
+    /// again after any pass that had none to say.
+    fn tells_of_hosts(&self, unread: Option<&asker::Unread>) {
         let mut told = self
             .hosts_unread
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if *told == unread {
+        let why = unread.map(|unread| unread.why.clone());
+        if *told == why {
             return;
         }
-        if let Some(why) = &unread {
+        if let Some(unread) = unread {
             said!(
                 "mycelium: a desk cell a host parked was passed over as one whose host is gone, \
-                 and of the hosts' records in {}, {why}",
+                 and of the hosts' records in {}, {unread}",
                 self.hosts.display()
             );
         }
-        *told = unread;
+        *told = why;
     }
 
     /// Has the feeder of each of the sources `read` that this node
