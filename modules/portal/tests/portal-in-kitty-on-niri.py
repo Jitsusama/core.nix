@@ -103,7 +103,7 @@ WITHIN = "DRAWER"
 # and what the portal's line says of that receptor at Return.
 RECEPTORS = "what takes in from outside"
 BROUGHT = "5 today, 1 to you"
-NOTHING = "it has nothing to open"
+NOTHING = "nothing to open: mail@kestrel is a receptor"
 # The key of - as wtype names it, since - alone means what it is piped.
 MINUS = ("-k", "minus")
 # The realm the portal is told it's in, by which it finds the node's socket
@@ -312,7 +312,7 @@ def to_the_receptors(desk: Desk, pictures: Path) -> None:
     press("j")
     held(lambda: shows(RECEPTORS), "- twice and j hadn't gone on to the list of receptors")
     press("-k", "Return")
-    held(lambda: shows(BROUGHT), "Return hadn't gone in to the receptors, the failing one first")
+    held(lambda: shows(BROUGHT), "Return hadn't gone in to the receptors")
     shot(pictures, "12-minus-minus-j-return")
     press("-k", "Return")
     held(lambda: shows(NOTHING), "Return on a receptor hadn't said it has nothing to open")

@@ -282,8 +282,10 @@ impl<Out: Write> Window<Out> {
                 return;
             }
             Some(Found::Receptor(receptor)) => {
-                let said = format!("{} is a receptor: it has nothing to open", receptor.name);
-                self.modes.note = Some(vec![said]);
+                // What happened leads, as in each note that names a
+                // cell: a narrow line cuts a note from its end.
+                let named = cut(&receptor.name, NAMED);
+                self.modes.note = Some(vec![format!("nothing to open: {named} is a receptor")]);
                 return;
             }
             None => return,

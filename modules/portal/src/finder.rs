@@ -2088,7 +2088,8 @@ mod tests {
         let (rows, _) = drawn(80, 24, &shows);
         // Each row is marked as a cell that stands so is, and ends in
         // what it brought in today; one with no counts says how it
-        // stands there, with no mark where the node said no state.
+        // stands there. This theme has no mark for one that said no
+        // state; Joel's marks it as a quiet one.
         let across = |words: &str, end: &str| {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")

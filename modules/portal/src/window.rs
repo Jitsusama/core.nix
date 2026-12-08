@@ -2035,10 +2035,19 @@ mod tests {
         );
         let rows = opened.rows();
         assert!(
-            rows[23].ends_with("mail@kestrel is a receptor: it has nothing to open"),
+            rows[23].ends_with("nothing to open: mail@kestrel is a receptor"),
             "{:?}",
             rows[23]
         );
+        // From the find line Return says the same, until his next key.
+        opened.type_in("i");
+        opened.returns(went + Duration::from_secs(4));
+        let said = |opened: &Opened| opened.rows()[23].contains("nothing to open");
+        assert!(said(&opened), "Return from the find line said nothing");
+        opened.type_in("m");
+        assert!(!said(&opened), "the note outlived the next key typed");
+        opened.press(KeyCode::Backspace, KeyModifiers::NONE);
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
         let titled = opened.starting("Receptors  ");
         assert!(
             titled.ends_with("  2 of 2"),

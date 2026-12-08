@@ -13,7 +13,7 @@ use crate::cells::Standing;
 
 /// How a receptor stands, in the node's own words (mycelium's
 /// PROTOCOL.md, Receptors).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum State {
     /// It read nothing for three of its rounds.
     Failing,
@@ -44,6 +44,17 @@ impl State {
             Self::Reading => "reading",
             Self::Quiet => "quiet",
             Self::Unheard => "unheard",
+        }
+    }
+
+    /// Where it comes in the list: what fails, then what is off, then
+    /// the rest together, so a receptor that goes between reading and
+    /// quiet as it works keeps its row.
+    fn rank(self) -> u8 {
+        match self {
+            Self::Failing => 0,
+            Self::Off => 1,
+            Self::Reading | Self::Quiet | Self::Unheard => 2,
         }
     }
 
@@ -131,7 +142,7 @@ fn receptor(record: &Value) -> Option<Receptor> {
 /// what is wrong is at the head of the list as it is among the cells.
 pub fn among<'a>(records: impl Iterator<Item = &'a Value>) -> Vec<Receptor> {
     let mut all: Vec<Receptor> = records.filter_map(receptor).collect();
-    all.sort_by(|one, other| (one.state, &one.name).cmp(&(other.state, &other.name)));
+    all.sort_by(|one, other| (one.state.rank(), &one.name).cmp(&(other.state.rank(), &other.name)));
     all
 }
 
@@ -179,16 +190,17 @@ mod tests {
             [
                 "mail@kestrel",
                 "github@kestrel",
-                "slack@kestrel",
-                "calls@kestrel"
-            ]
+                "calls@kestrel",
+                "slack@kestrel"
+            ],
+            "one that reads came before a quiet one of an earlier name"
         );
-        let slack = &all[2];
+        let slack = &all[3];
         assert_eq!(slack.machine, "kestrel");
         assert_eq!(slack.brought(), "12 today, 3 to you");
         assert_eq!(slack.wanted_by().as_deref(), Some("4 units"));
         assert_eq!(all[0].wanted_by().as_deref(), Some("1 unit"));
-        assert_eq!(all[3].wanted_by().as_deref(), Some("by no cell"));
+        assert_eq!(all[2].wanted_by().as_deref(), Some("by no cell"));
         assert_eq!(all[1].wanted_by(), None, "the node said none wanted");
         assert_eq!(all[0].state.stands(), Standing::Stuck);
         assert_eq!(all[1].state.stands(), Standing::Dormant);
@@ -203,6 +215,17 @@ mod tests {
         assert_eq!(all[0].state, State::Unheard);
         assert_eq!(all[0].counts, None, "a count is missing");
         assert_eq!(all[0].brought(), "unheard");
+    }
+
+    #[test]
+    fn a_receptor_s_name_and_machine_are_one_line_each_whatever_the_node_said() {
+        let all = said(&json!([
+            {"key": "cell:mail", "kind": "cell", "type": "receptor",
+                "name": "ma\u{1b}[31mil@kes\ntrel", "machine": "kes\u{7}trel\r"},
+            {"key": "cell:none", "kind": "cell", "type": "receptor", "name": "\n"},
+        ]));
+        let drawn: Vec<_> = all.iter().map(|one| (&*one.name, &*one.machine)).collect();
+        assert_eq!(drawn, [("ma[31mil@kes trel", "kestrel")]);
     }
 
     #[test]
