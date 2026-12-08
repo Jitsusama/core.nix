@@ -375,9 +375,11 @@ file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
 name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
-no such line; one whose change git can't read; and
-one changing merge-net's `pins.rs`, `same.rs` or `gits.rs`, which judge
-this.
+no such line; one whose change git can't read, or that meets main at
+more than one commit, where what it changes can't be told; and
+one changing a file of merge-net's that judges this: `gits.rs`, or under
+`earlier/` its `critical.rs`, `patch.rs`, `pins.rs`, `same.rs`, `seen.rs`
+or `under.rs`.
 
 It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
@@ -390,6 +392,20 @@ when its diff from the witness below it in that round is the head's
 change against main, as for an upper change rebased once the lower
 landed; a squash or a reworded subject asks
 for a round again.
+
+A head that added commits past one a round read in full isn't that commit's
+patch. Where it would wait for a round, the newest such commit under it
+that a round kept on this machine read counts all the same when each file
+the head's change pins or judges by merges as that round read it: the file
+is at the head as it is at that commit, and was on main under the head as
+it was under that commit. What the head pins was then read, and what else
+it adds merges as any change of ours does, on its green gate with its
+round beside it. A head that took main in and put a lock back as the
+commit read had it waits, since merging it undoes main's move unread; so
+does one that meets main at more than one commit, where which file main
+moved can't be told. A round that left a critical finding nobody decided,
+or whose record can't be read, stands in for nothing, and neither does one
+only a mirror holds, since a mirror carries no findings.
 
 ## The Same Change at Another Commit
 
@@ -487,19 +503,21 @@ The rest run after the merge, on the net: `merge-net watch`, which
 `modules/merge-net` runs as a daemon, follows main and runs each check
 a head changed since the last head it passed, on the builders, twelve at
 once: the checks other than VM tests first, since they take seconds, then
-the VM tests. A machine with less room sets `MERGE_NET_AT_ONCE` in the
-service's environment to another count, from 3 to 24. The count is a
-round's. The quick look beside it runs as many again. Each search for what
-broke a test tries up to the count of merges a step, two runs to a merge,
-and searches that start one after another each keep what they took. A few
-runs more settle beside them, and up to four tests that run long go on
-behind their rounds. So a machine sizing against a limit allows the most
-the net may run at once, which is 24 at three, 44 at six and 92 at
-twelve. The net reads the count as it starts and says it, with that
+the VM tests. A machine with less room, or with more, sets
+`MERGE_NET_AT_ONCE` in the service's environment to another count, from 3
+to 48. The count is a round's. The quick look beside it runs as many
+again. Each search for what broke a test tries up to the count of merges a
+step, 24 at most, two runs to a merge, and searches that start one after
+another each keep what they took. A few runs more settle beside them, and
+up to four tests that run long go on behind their rounds. So a machine
+sizing against a limit allows the most the net may run at once, which is
+24 at three, 44 at six, 92 at twelve, 202 at 24, 218 at 32 and 250 at 48,
+under the 256 callers a sandbox's door to the nix store takes. The net
+reads the count as it starts and says it, with that
 most, in its log, and `merge-net status` says the count after. A count the
 net can't keep doesn't stop it: one under 3 runs three, which is more than
 was said, since a count never means none (the `pause` file below stops a
-net); one over 24 runs 24; what is no number runs three; and a count set
+net); one over 48 runs 48; what is no number runs three; and a count set
 to nothing runs twelve. The log and status say which and why. A switch
 leaves a running net be, so a changed count takes a restart of the unit,
 which loses the runs under way; the round starts again.

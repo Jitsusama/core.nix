@@ -3,6 +3,9 @@
 Each case builds a folder of quests, a README and documents each, runs the program as its
 timer does, and reads the index and the parts it wrote.
 
+Long because its check runs it as one file against the one program, and every case shares
+the same few helpers that lay quests down and read what a pass wrote.
+
 usage: open-quests-test.py OPEN-QUESTS
 """
 
@@ -30,8 +33,16 @@ MOST_READ = 4 * 1024 * 1024
 MOST_BOXES = 5000
 # The documents the costly case turns away: one of too many boxes, one of too many fences.
 UNCOUNTED = 2
+# The lines of the costly case that hold little but places a value may be given, and the
+# plans of them: a name sought afresh in what stands before each place took a minute a plan.
+GIVEN_LINES = 2400
+GIVEN_PLANS = 3
 # The seconds a pass may take here; the timer gives it five minutes.
 LONGEST = 120
+# Each word a token is told by, where it opens one.
+OPENERS = ["sk", "rk", "gh" + "p", "gho", "ghs", "ghu", "ghr", "github" + "_pat", "glpat"]
+OPENERS += ["shpat", "shpss", "shpca", "shppa", "xapp", *[f"xox{of}" for of in "abeprs"]]
+OPENERS += ["ops", "npm", "hf", "tskey", "dop" + "_v1"]
 # The mode of a file the account alone reads.
 ALONE = 0o600
 OPEN = "QEST-20261201-OPENED"
@@ -296,14 +307,58 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "export PRIVATE_" + "KEY=" + "9f8e7d6e" * 3,
         "rotate signing-" + "key: " + "9f8e7d6f" * 3,
         '"private' + 'Key": "' + "9f8e7d70" * 3 + '"',
+        # Each word that makes a key a secret's, joined and spaced, and each name for a password.
+        "the access key: " + "9f8e7d71" * 3,
+        "auth_" + "key=" + "9f8e7d72" * 3,
+        "DB_PASS=" + "hunter8m" * 2,
+        "passwd: " + "hunter8n" * 2,
+        # A name dotted as a file of settings dots one, and one in underscores for emphasis
+        # or with its underscore escaped.
+        "set api." + "key=" + "9f8e7d76" * 3,
+        "_API key_: " + "9f8e7d78" * 3,
+        "Log in. __Password:__ " + "hunter8o" * 2,
+        "export SECRET\\_" + "KEY=" + "9f8e7d79" * 3,
+        "export SECRET\\_" + "KEY\\_BASE=" + "9f8e7d7a" * 3,
+        # Escapes of two kinds, and underscores inside a name that stay as the escapes go.
+        "MY\\_DB__PASS\\_2=" + "hunter8p" * 2,
+        "API\\-" + "KEY=" + "9f8e7d7e" * 3,
+        "push with gh" + "p\\_" + "A1b2C3d5" * 3,
+        # Marks past what the written reading lets through, and a mark set off by a space.
+        "the ``API`` ``key``: " + "9f8e7d7f" * 3,
+        "**Password **: " + "hunter8r" * 2,
+        # Marks, an escape and a quote set off from the value by a space on each side.
+        "**Password: ** " + "hunter8s" * 2,
+        "PASS\\_WORD: ` " + "hunter8t" * 2 + " `",
+        "PASS\\_WORD: \\* " + "hunter8u" * 2,
+        'PASS\\_WORD: " ' + "hunter8v" * 2 + ' "',
+        # A name only the page shows: its colon or equals escaped, quoted, in bold with its
+        # colon, and set off from its equals by a space.
+        "Password\\: " + "hunter8w" * 2,
+        "export SECRET\\_" + "KEY\\=" + "9f8e7d80" * 3,
+        '"SECRET\\_' + 'KEY": "' + "9f8e7d81" * 3 + '"',
+        "**SECRET\\_" + "KEY:** " + "9f8e7d82" * 3,
+        "SECRET\\_" + "KEY = " + "9f8e7d83" * 3,
+        # A name only the page shows, over a value of eight that holds marks of its own.
+        "Log in. __Password:__ aB3*dE`7",
+        "__API__ key: " + "9f8e7d7b" * 3,
+        "_**Password**_: " + "hunter8q" * 2,
+        "the API _key_: " + "9f8e7d7c" * 3,
+        "the **API** **key**: " + "9f8e7d7d" * 3,
+        # Tokens told by how they open, each with no name before it.
+        "the token is eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0" + ".abc",
+        *[f"use {opener}" + joined + "a1B2c3D4" * 4 for opener in OPENERS for joined in "_-"],
+        "maps use AI" + "za" + "a1B2c3D4" * 4,
+        "a session's AS" + "IA" + "A1B2C3D4" * 2,
         # Split by a mark that shows as nothing, which goes out joined.
         "set pass" + "\u200b" + "word: " + "hunter8h" * 2,
         "push with gh" + "\u200d" + "p_" + "A1b2C3d4" * 3,
     ]
     lines = [f"- [ ] {secret}" for secret in secrets]
+    # Words that name no secret: `pass` inside a word, and a key no word makes a secret's.
+    plain = ["a plain secret, to bypass: everything", "the keyboard's home key: everything-else"]
     kept.quest(
         OPEN,
-        readme(OPEN, "Holds a Key", *lines, "- [ ] a plain secret, to bypass: everything"),
+        readme(OPEN, "Holds a Key", *lines, *[f"- [ ] {line}" for line in plain]),
         plans__PLAN_1=plan("build", "## Rotate password=hunter6hunter6", "", "- [ ] 1. Do it"),
     )
     kept.quest(HOME, readme(HOME, "Log in with password: hunter7hunter7", "- [ ] 1. Plain"))
@@ -334,8 +389,10 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     titled = kept.listed()[HOME]
     assert (titled["title"], "title_withheld" in titled) == ("", True)
     items = said["items"]
-    assert [sorted(item) for item in items[:-1]] == [["heading", "line", "withheld"]] * len(secrets)
-    assert items[-1]["text"] == "a plain secret, to bypass: everything"
+    withheld = [sorted(item) for item in items[: len(secrets)]]
+    kept_back = [secret for secret, item in zip(secrets, withheld, strict=True) if "text" in item]
+    assert kept_back == []
+    assert [item["text"] for item in items[len(secrets) :]] == plain
     assert kept.index()["withheld"] == len(secrets) + 1 + 2
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert named.encode() not in written
@@ -354,7 +411,8 @@ def a_long_line_is_cut_and_says_so(kept: Kept) -> None:
 
 
 def a_box_inside_a_fence_is_no_open_line(kept: Kept) -> None:
-    body = ["## Shape", "", "```markdown", "## An Example", "- [ ] an example", "```"]
+    # A fence line with a word after it closes nothing, so the example stays in its block.
+    body = ["## Shape", "", "```markdown", "## An Example", "```sh", "- [ ] an example", "```"]
     # A fence nothing closes hides nothing under it.
     after = ["- [ ] 1. Real", "~~~", "- [ ] 2. Under a stray mark"]
     # A fence closes at its own mark alone, so the stray one above pairs with none of these;
@@ -362,12 +420,15 @@ def a_box_inside_a_fence_is_no_open_line(kept: Kept) -> None:
     after += ["```sh", "- [ ] an example under the stray mark", "```"]
     after += ["````", "```", "- [ ] an example in a block in a block", "```", "````"]
     after += ["```code``` in prose", "- [ ] 3. Under prose"]
+    # Were that prose a fence, the close of the block under it would hide the box between.
+    after += ["```sh", "- [ ] an example in a last block", "```", "- [ ] 4. After a block"]
     kept.quest(OPEN, readme(OPEN, "Shows a Shape", *body, *after))
     assert kept.run().returncode == 0
     assert kept.listed()[OPEN]["documents"][0]["items"] == [
-        {"line": 15, "heading": "Shape", "text": "1. Real"},
-        {"line": 17, "heading": "Shape", "text": "2. Under a stray mark"},
-        {"line": 27, "heading": "Shape", "text": "3. Under prose"},
+        {"line": 16, "heading": "Shape", "text": "1. Real"},
+        {"line": 18, "heading": "Shape", "text": "2. Under a stray mark"},
+        {"line": 28, "heading": "Shape", "text": "3. Under prose"},
+        {"line": 32, "heading": "Shape", "text": "4. After a block"},
     ]
 
 
@@ -383,6 +444,9 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # Each of these once took a pass longer than its hour: a line of one long run of marks,
     # a plan of fences nothing closes, and a plan of nothing but boxes.
     run = "- [ ] 1. " + "a-b_" * 100_000 + " password: " + "hunter9z" * 2
+    # Lines of little but places a value may be given, each of which a name is sought before.
+    worst = "- [ ] " + ("a" * 64 + "=" * 32) * 17
+    given = [*[worst] * GIVEN_LINES, "- [ ] " + "a=" * 812, "- [ ] " + "=" * 1624]
     stray = ["~~~x"] * 50_000
     # Each fence shorter than the last, over a long tail: a search to the end for each, so a
     # document of more of them than a person writes is turned away.
@@ -399,11 +463,15 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
         plans__PLAN_4=plan("build", *falling, "- [ ] 1. Under too many"),
         plans__PLAN_5=plan("build", *few, "- [ ] 1. Under a few"),
         plans__PLAN_6=plan("build", "~~~", *long_fence, "- [ ] in it", "~~~", "- [ ] 1. After it"),
+        **{f"plans__PLAN_{7 + more}": plan("build", *given) for more in range(GIVEN_PLANS)},
     )
     ran = kept.run()
     assert ran.returncode == 0
     quest = kept.listed()[OPEN]
-    said, strays, most, some, fence = quest["documents"]
+    said, strays, most, some, fence, *dense = quest["documents"]
+    # Every one of them is counted as open, and those past a part's room are said unlisted.
+    listed = sum(len(document["items"]) for document in dense)
+    assert listed + quest["unlisted"] == len(given) * GIVEN_PLANS
     assert [item["text"] for item in some["items"]] == ["1. Under a few"]
     assert [item["text"] for item in fence["items"]] == ["1. After it"]
     assert (

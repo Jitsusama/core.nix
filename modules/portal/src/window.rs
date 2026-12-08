@@ -5608,8 +5608,10 @@ mod tests {
     #[test]
     fn a_cell_that_asked_for_kitty_s_keys_is_typed_to_in_them() {
         // It asks to be told keys apart, then says the seven bytes it
-        // reads after the escape's own.
-        let script = "printf '\\033[>1u'; printf asked; IFS= read -r -s -n 7 key; \
+        // reads after the escape's own. Its echo is off before it
+        // says it asked: left to the read, a key pressed between the
+        // two was said back by the terminal as well.
+        let script = "stty -echo; printf '\\033[>1u'; printf asked; IFS= read -r -s -n 7 key; \
             printf ' got%s' \"${key#?}\"; sleep 30";
         let mut opened = opened(script);
         opened.until("asked");

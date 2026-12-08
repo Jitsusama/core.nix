@@ -424,10 +424,19 @@ def through_folds(desk: Desk, pictures: Path) -> None:
     def unfolded() -> bool:
         return shows(WENT) and not shows(FOLDED)
 
+    def first() -> int:
+        """Give the number of the line on the view's first row, or none where it has none."""
+        word = screen(desk.listening).split(maxsplit=1)[:1]
+        return int(word[0]) if word and word[0].isdigit() else 0
+
     press("G")
     held(unfolded, "G hadn't brought the view to the cell's boxes, drawn as it drew them")
+    over = first()
     press("zM")
     held(folded, "z and M hadn't closed the cell's boxes into one row where they are")
+    # The fold's four lines are one row, and the view is on the cell's
+    # newest: the three rows that leaves are filled from over it.
+    held(lambda: first() == over - 3, "the rows a closed fold left weren't filled from over it")
     shot(pictures, "26-capital-g-z-capital-m")
     press(f"/{WITHIN_IT}")
     press("-k", "Return")
