@@ -13,6 +13,15 @@ use super::Shut;
 /// What a step that couldn't write down an undo says.
 const UNWRITTEN: &str = "couldn't write down what was undone";
 
+/// What a whole undo asks: agents' timers started once, their work
+/// thawed once, and four things in all, agents' starts let go and the
+/// other machine asked among them.
+const WHOLE: [usize; 3] = [1, 1, 4];
+
+/// How the line of a try of the mark alone opens: it names this
+/// machine only, having asked nothing of any other.
+const RETRIED: &str = "resuming every session on here; here couldn't write down what was undone";
+
 /// A look at `at` by a daemon that minds `tending` from look to look:
 /// the lines it journals, and how often it asked for agents' timers
 /// started, for work thawed, and for anything at all.
@@ -48,11 +57,13 @@ fn a_daemon_undoes_once_what_it_cant_mark_undone_and_marks_it_once_it_can() {
     let mut tending = Tending::default();
     let (first, undoing) = minded(&mut tending, &state, 6, &mut here);
     let inside = minded(&mut tending, &state, 7, &mut here);
+    let late = minded(&mut tending, &state, 5 + 60_000, &mut here);
     let (retold, again) = minded(&mut tending, &state, 6 + 60_000, &mut here);
+    let held_back = minded(&mut tending, &state, 6 + 120_000, &mut here);
     drop(shut);
-    let waiting = minded(&mut tending, &state, 7 + 60_000, &mut here);
+    let waiting = minded(&mut tending, &state, 7 + 120_000, &mut here);
     let waited = json(&paused)["undone"].is_null();
-    let (last, marking) = minded(&mut tending, &state, 6 + 120_000, &mut here);
+    let (last, marking) = minded(&mut tending, &state, 6 + 180_000, &mut here);
     let record = json(&paused);
     assert!(
         first.len() == 1 && first[0].contains(UNWRITTEN) && undoing[..2] == [1, 1],
@@ -62,15 +73,19 @@ fn a_daemon_undoes_once_what_it_cant_mark_undone_and_marks_it_once_it_can() {
     let quiet = (Vec::new(), [0; 3]);
     assert!(
         inside == quiet
+            && late == quiet
             && again == [0; 3]
             && retold.len() == 1
-            && retold[0].contains(UNWRITTEN)
+            && retold[0].starts_with(RETRIED)
+            && held_back == quiet
             && waiting == quiet
             && waited,
-        "after that it asks nothing more of the machine: inside the minute it says \
-         nothing; a minute on it tries the mark alone and says that it is still \
-         unwritten; and just after, the folder writing again, that try's minute \
-         waits, unsaid: {inside:?} {retold:?} {again:?} {waiting:?}"
+        "after that it asks nothing more of the machine. Until its minute is up, a \
+         millisecond short of it too, it says nothing; then it tries the mark alone \
+         and says so of this machine, the only one it then asks anything of; a \
+         minute on, the same words are held back for their hour; and just after, \
+         the folder writing again, that try's minute waits, unsaid: {inside:?} \
+         {late:?} {retold:?} {again:?} {held_back:?} {waiting:?}"
     );
     assert!(
         marking == [0; 3]
@@ -114,14 +129,19 @@ fn a_daemon_minding_two_stops_undoes_each_once_and_marks_each_once_it_can() {
          its mark is tried: {second:?} {first:?} {marks:?}"
     );
     drop(shut);
-    let written = [asks(6 + 120_000, &mut here), asks(3 + 180_000, &mut here)];
     let undone = |stop: &str| json(&state.join(format!("paused/{stop}.json")))["undone"].clone();
+    let second = asks(6 + 120_000, &mut here);
+    let between = (undone("stop-all-2"), undone("stop-all-1"));
+    let first = asks(3 + 180_000, &mut here);
     assert!(
-        written == [[0; 3]; 2] && undone("stop-all-2") == 6 && undone("stop-all-1") == 3 + 60_000,
+        [second, first] == [[0; 3]; 2]
+            && between.0 == 6
+            && between.1.is_null()
+            && undone("stop-all-1") == 3 + 60_000,
         "and once the folder writes again each is marked undone when it was, at its \
-         own next try, with nothing asked: {written:?} {} {}",
-        undone("stop-all-1"),
-        undone("stop-all-2")
+         own next try and no sooner, with nothing asked: {second:?} {first:?} \
+         {between:?} {}",
+        undone("stop-all-1")
     );
     let _ = fs::remove_dir_all(&state);
 }
@@ -143,20 +163,55 @@ fn what_an_undo_left_unwritten_is_all_a_daemon_tries_again_each_minute() {
     let back = asks(50, &mut here);
     let inside = asks(51, &mut here);
     here.refusing = None;
+    let late = asks(49 + 60_000, &mut here);
     let due = asks(50 + 60_000, &mut here);
     let after = asks(50 + 120_000, &mut here);
     assert!(
         first[..2] == [1, 1]
             && back == [1, 0, 2]
-            && inside == [0; 3]
+            && [inside, late] == [[0; 3]; 2]
             && due == [1, 0, 1]
             && after == [0; 3],
         "the work is thawed once and never again, though the record still names it, \
          and agents' starts and the other machine are asked once: only the timers \
          that wouldn't start are tried again, a refused try looking at what runs, at \
          once where the clock has stepped back behind the last try and each minute \
-         otherwise, and once they start nothing more is asked: {first:?} {back:?} \
-         {inside:?} {due:?} {after:?}"
+         otherwise, a millisecond short of it not yet, and once they start nothing \
+         more is asked: {first:?} {back:?} {inside:?} {late:?} {due:?} {after:?}"
+    );
+    drop(shut);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_clock_stepped_back_still_waits_for_the_retry_a_record_names() {
+    let state = scratch("locked-read-only-stepped");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 5);
+    // Its timers refused, the record says they are tried again a
+    // minute on from a hundred seconds.
+    here.refusing = Some("start -- cadence");
+    pause::settle(&plan(), &state, "here", 100_000, &mut here).expect("settles");
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    let mut tending = Tending::default();
+    let mut asks = |at: u64, here: &mut Machine| minded(&mut tending, &state, at, here).1;
+    let retried = asks(160_000, &mut here);
+    here.refusing = None;
+    // The clock steps back behind both the try minded and the retry
+    // the record names.
+    let back = asks(50, &mut here);
+    let waits = asks(160_000, &mut here);
+    let due = asks(220_000, &mut here);
+    assert!(
+        retried == [1, 0, 2] && [back, waits] == [[0; 3]; 2] && due == [1, 0, 1],
+        "the timers are tried again when the record says, their record unwritten; a \
+         clock stepped back since skips the minute minded and no more, so the retry \
+         the record on disk still names is waited for; once the clock is there again \
+         the minute minded waits as it did, and the timers are tried when it is up: \
+         {retried:?} {back:?} {waits:?} {due:?}"
     );
     drop(shut);
     let _ = fs::remove_dir_all(&state);
@@ -211,14 +266,82 @@ fn what_is_minded_of_a_stop_is_forgotten_once_a_look_finds_it_standing() {
     let (_, mistaken) = minded(&mut tending, &state, 6, &mut here);
     fs::rename(&aside, &kept).expect("and put back");
     let (_, standing) = minded(&mut tending, &state, 7, &mut here);
+    let froze = asked_with(&here, "--user freeze").len();
     resumed(&state, 8);
     let (_, undone) = minded(&mut tending, &state, 6 + 60_000, &mut here);
     assert!(
-        mistaken[1] == 1 && standing[1] == 0 && undone[1] == 1,
+        mistaken[..2] == [1, 1] && standing[..2] == [0, 0] && froze == 1 && undone == WHOLE,
         "a stop undone at a look that couldn't read it stands at the next, which \
-         holds again what its record names; so once Joel resumes it its work is \
-         thawed, whatever was minded of the undo before: {mistaken:?} {standing:?} \
-         {undone:?}"
+         freezes again what its record names; so once Joel resumes it, it is undone \
+         whole, its work thawed and the other machine asked, whatever was minded of \
+         the undo before: {mistaken:?} {standing:?} {froze} {undone:?}"
+    );
+    drop(shut);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_found_standing_forgets_only_what_was_minded_of_itself() {
+    let state = scratch("locked-read-only-stood-beside");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    resumed(&state, 5);
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    let mut tending = Tending::default();
+    let (_, first) = minded(&mut tending, &state, 6, &mut here);
+    drop(shut);
+    pause::stop(&plan(), &state, "stop-all-2", "here", 7, &mut here).expect("stops again");
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    let (_, standing) = minded(&mut tending, &state, 8, &mut here);
+    resumed(&state, 9);
+    let (_, second) = minded(&mut tending, &state, 10, &mut here);
+    let (_, marks) = minded(&mut tending, &state, 6 + 60_000, &mut here);
+    assert!(
+        first == WHOLE && standing[..2] == [0, 0] && second == WHOLE && marks == [0; 3],
+        "a newer stop found standing forgets nothing minded of the older one beside \
+         it, undone and unmarked: once the newer is resumed it alone is undone, and a \
+         minute on from the older's undo only its mark is tried: {first:?} \
+         {standing:?} {second:?} {marks:?}"
+    );
+    drop(shut);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_found_standing_has_its_resume_told_when_it_comes() {
+    let state = scratch("locked-read-only-stood-told");
+    let mut here = machine();
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    // A stop that reached no other machine, so a look that can't read
+    // its record and its resume say the same of it.
+    let paused = state.join("paused/stop-all-1.json");
+    let mut record = json(&paused);
+    record["machines"] = serde_json::json!([]);
+    fs::write(&paused, record.to_string()).expect("the record of what it paused");
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    let (kept, aside) = (
+        state.join("stops/stop-all-1.json"),
+        state.join("stop-all-1.aside"),
+    );
+    fs::rename(&kept, &aside).expect("the stop's record set aside");
+    let mut tending = Tending::default();
+    let (mistaken, _) = minded(&mut tending, &state, 6, &mut here);
+    fs::rename(&aside, &kept).expect("and put back");
+    let (standing, _) = minded(&mut tending, &state, 7, &mut here);
+    resumed(&state, 8);
+    let (told, _) = minded(&mut tending, &state, 6 + 60_000, &mut here);
+    assert!(
+        mistaken.len() == 1 && mistaken[0].starts_with(RETRIED) && told == mistaken,
+        "a look that took a stop for resumed told its undo and the mark unwritten; \
+         found standing since, the stop's resume is told when it comes, in the same \
+         words, not held back as told within the hour: {mistaken:?} {standing:?} \
+         {told:?}"
     );
     drop(shut);
     let _ = fs::remove_dir_all(&state);

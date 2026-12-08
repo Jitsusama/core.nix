@@ -317,9 +317,8 @@ fn tend_minding(
 /// launcher; waiting for a stop or a tend under way to finish. Answers
 /// how each machine took it: a record that couldn't be marked undone is
 /// a step this machine couldn't take, and each stop after it is undone
-/// all the same. Like any step not taken it is no error, so the command
-/// that asks this ends well having said it, and its answer for a
-/// program, which names no step, doesn't.
+/// all the same. Like any step not taken it is no error here: what
+/// asks this says it, or doesn't, as it does any other.
 ///
 /// # Errors
 ///

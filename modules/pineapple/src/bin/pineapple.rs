@@ -490,6 +490,9 @@ fn resume(context: &terminal_kit::Context, scope: &str) -> Result<(), Failure> {
         .map_or_else(String::new, |why| format!("; {why}"));
     // Undone after the records, so what a stop paused is undone even when
     // its record was resumed some other way and its pause left standing.
+    // A step the undo couldn't take, a record it couldn't mark undone
+    // among them, is said below with the rest and fails nothing: the
+    // daemon tries it again. The answer for a program names no step.
     let undone = match plan {
         Some(plan) => {
             let mut runs = pause::System { limit: STEP };

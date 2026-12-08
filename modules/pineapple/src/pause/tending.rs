@@ -256,6 +256,12 @@ impl Tending {
             self.starting = Lasting::default();
         }
         self.stood.clone_from(&tended.stood);
+        // A stop found standing isn't being resumed: what was told of an
+        // undo at a look that took it for resumed goes with what was
+        // minded of that undo, so its resume is told when it comes.
+        for stop in &tended.stood {
+            self.resuming.remove(stop);
+        }
         lines.extend(self.tells_found(tended, at));
         let fails = |what: &str| tended.unheld.iter().any(|one| one.what == what);
         let (mut over, mut beside) = (Vec::new(), Vec::new());
