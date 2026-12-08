@@ -29,13 +29,13 @@ pub mod handed;
 pub mod merged;
 pub mod overlap;
 pub mod own;
+mod partial;
 pub mod passes;
 pub mod stale;
 pub mod stands;
 pub mod turn;
 pub mod unchanged;
 pub mod weighed;
-mod whole;
 
 use std::env;
 use std::fs;

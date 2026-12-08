@@ -46,7 +46,7 @@ fn mains_head() -> Result<String, String> {
     git(&["fetch", "--quiet", "origin", "main"])?;
     let main = git(&["rev-parse", "refs/remotes/origin/main"])?;
     // Nix is handed main to read, and what merges into it.
-    super::whole::fetched(Path::new("."), &main);
+    super::partial::fetched(Path::new("."), &main);
     Ok(main)
 }
 
@@ -62,7 +62,7 @@ pub fn asked(
     weigh: &dyn Fn(&str, &str) -> Result<ExitCode, String>,
 ) -> Result<ExitCode, String> {
     let commit = git(&["rev-parse", "--verify", &format!("{commit}^{{commit}}")])?;
-    super::whole::fetched(Path::new("."), &commit);
+    super::partial::fetched(Path::new("."), &commit);
     after(super::turn::here(&commit, &|| held(&commit)), &|| {
         asked_with(&|main| weigh(&commit, main), &mains_head, &|line| {
             eprintln!("merge-net: {line}");
