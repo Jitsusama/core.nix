@@ -3103,13 +3103,13 @@ async fn linking(
         let (ended, said) = match dialling {
             Ok(mut connection) => {
                 let said = connection.said.take();
-                let starting = Some(starting.clone());
+                let _minding = refusals.moved.minds(&mut connection, &starting);
                 let ended = link::run(
                     store.clone(),
                     &membership,
                     connection,
                     shares.clone(),
-                    starting,
+                    Some(starting.clone()),
                 )
                 .await;
                 (ended, said_why(said).await)
