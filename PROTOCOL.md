@@ -1075,7 +1075,7 @@ The lines are:
    "ends", "ends_starts", "ends_orphans", "lends", "reopens",
    "parks", "plain_runs", "hands", "patches", "takes", "hyphae",
    "senses", "views", "ways", "many", "seats", "stood", "stays",
-   "brakes"}}`,
+   "brakes", "homes"}}`,
    first, from each end. Each end's
    membership admits the other or refuses it, and nothing else crosses
    until it has. `facts` says the end hears and says what a machine is; an end
@@ -1156,7 +1156,13 @@ The lines are:
    that is so of each room a take by name names after its first, which
    the first room's node passes the build on to. The word is the
    end's: its node is what reads the mark, and a node from before the
-   mark behind a newer end holds nothing.
+   mark behind a newer end holds nothing. `homes` says it hands its
+   node the start of a session that a room its machine made carries
+   back to it, while a carry it asked that room itself for the person
+   stands unanswered, and asks no carry back of a worker it would
+   start nothing for (`Carry`, below); an end older than it refuses
+   that start as each a worker asks, so a room carries none back to
+   it.
    `machine` is the name the end's machine goes by, one name for every
    command there: the node's `--machine`, else the system's name up to
    its first dot, which the node records in its folder's `machine` file
@@ -2424,12 +2430,32 @@ The lines are:
     it refuses, saying why. An end whose machine declares itself a
     worker, or has yet to say what it declares, refuses one that
     names the asking machine as `to` where that is the machine kept
-    as having made its own (`made-by`, A Shared Quest), before its
-    node is asked anything: that machine's end starts nothing a
-    worker asks but a gate, so each session would end on the room
-    and start nowhere. No session is told, and the refusal says each
-    runs on. No time limits the answer, since a carry
-    waits minutes for its sessions to end.
+    as having made its own (`made-by`, A Shared Quest) and its hello
+    doesn't say `homes`, before its node is asked anything: that
+    machine's end starts nothing a worker asks but a gate, so each
+    session would end on the room and start nowhere. No session is
+    told, and the refusal says each runs on. An end that says `homes`
+    hands its node the `Start` a worker asks where the start is
+    word for word the arrival of a carry nobody ordered, from that
+    worker, needing this machine by name and saying nothing more,
+    and a `Carry` of its quest to this machine that this end sent
+    that worker `checked`, within the hour, stands unanswered: a
+    carry's steps ask each start before the carry is answered. It
+    sends a worker such a `Carry` only where a make of its own
+    node's booked that worker's name, so its dial held the worker's
+    hello to that name before the machine linked; of any other
+    worker it asks none, answering its node that it would start
+    nothing that came back, so no session is told. Such a dial
+    proves no name as a key does, so the start is handed on unproven
+    and its mark as the person's carry doesn't pass. One that
+    declares no fence is handed on
+    declaring the agent fence, so this machine's node starts it in
+    that fence or not at all, since an agent on the room wrote the
+    handover it reads. Every other start of a worker's stays refused
+    as it was:
+    an agent on a room starts nothing on the machine that made it,
+    and this lets only what the person asked there. No time limits
+    the answer, since a carry waits minutes for its sessions to end.
 17. `{"Carries": {"carries": [carry]}}`: the carries the sending end's
     node ordered or settled within the last day, newest first, after
     its Machine and again whenever they change, so the person sees each
@@ -15844,7 +15870,10 @@ A worker may ask one start of the machine that made it: a merge
 gate, which checks a commit the worker made against its forge's main
 before it is pushed. A node given `--answers-with PROGRAM`, by an
 absolute path, and `--answers-for FILE` answers one; with neither, a
-worker's start is refused as every other is. `FILE` names a worker
+worker's start is refused as every other is. The one other start a
+worker's end is answered is the arrival of a carry this machine
+asked it to make back here for the person (`Carry`, A Link). `FILE`
+names a worker
 on each line and is read again at each ask, so emptying it or taking
 it away stops them all.
 
