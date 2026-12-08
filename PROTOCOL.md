@@ -10328,11 +10328,19 @@ machine's name and only while the node runs, so a machine made under
 a name of its own is always given its time. Two things are not
 waited for. A room whose node links
 before its harness has said anything of what it lacks is taken at
-that word. And only the start a machine was made or woken for waits:
-one asked after the room linked is judged on the room's word as it
-stands, so while a room is unfed a start asked under another name is
-refused it, or has another machine made (one asked again under the
-same name joins the first). One that costs is started only for a
+that word. And the time is given for the start a machine was made or
+woken for. A start asked meanwhile that is placed nowhere, and that
+what the room lacks alone keeps off it, waits beside that one for
+what is left of the room's time, where before it went on to a make,
+one machine for each such start: the log says `waits beside the start
+it linked for`. It is placed once the room no longer says it lacks
+the thing, or as it stands where the machine stopped or left; where
+the time runs out it is refused, `its room was given 900s to be
+handed what it lacks and wasn't seen to be, so no machine is made for
+it`, since a machine made then is fed by the feed that left this room
+unfed. Any other start asked after the room linked is judged on the
+room's word as it stands (one asked again under the same name joins
+the first). One that costs is started only for a
 start that says it `may_cost`. Where none is started the start goes
 on to a make, and a
 refusal then says too why the stopped machine wasn't started: what

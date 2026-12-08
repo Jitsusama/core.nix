@@ -5911,6 +5911,15 @@ struct Inner {
     /// whatever its account, and one made under an old name within the
     /// hour is not.
     unfed: HashMap<String, Unfed>,
+    /// Each machine a start it linked for now waits on to be fed, by
+    /// name, with the time its room was given and when that runs out,
+    /// so a start asked meanwhile that its lack alone keeps off it
+    /// waits beside that one ([`Shared::waits_beside`]) and none is
+    /// made a machine of its own. Taken out by the wait that put it
+    /// there as it ends, and read by none once its time is out, which
+    /// is how one whose start was dropped goes; kept only while the
+    /// node runs.
+    feeding: HashMap<String, (Duration, tokio::time::Instant)>,
     /// How long a room is given to be fed where a test says other than
     /// [`FED_WITHIN`], so one sees the wait run out inside its patience
     /// and the rest never see it run out by a stall; none while the
@@ -17192,6 +17201,9 @@ impl<S: Store> Shared<S> {
         reopens: bool,
     ) -> Reply {
         self.awaits_redial((&asked, at), fence, screen).await;
+        if !reopens && let Some(refused) = self.waits_beside(&asked, fence, screen).await {
+            return Err(refused);
+        }
         let admits = self.admits().await;
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
         let (decision, weighed) =
@@ -17971,9 +17983,10 @@ impl<S: Store> Shared<S> {
     /// would lack and the work doesn't tolerate ([`Self::once_fed`]),
     /// and the refusal says so where that ran out or the machine went
     /// away. Not waited for: a room whose node links before its harness
-    /// has said anything of what it lacks. Only this start waits: one
-    /// asked of the room after it links, while it is unfed, is judged
-    /// on what the room says then, as any start is. `rode` says what
+    /// has said anything of what it lacks. The time is this start's:
+    /// one asked meanwhile that the lack alone keeps off the room
+    /// waits beside it for what is left ([`Self::waits_beside`]), and
+    /// any other is judged on what the room says then. `rode` says what
     /// the refusal says of the machine and, where it was started again,
     /// the asking this start waited on, which is spent once the machine
     /// links ([`Self::spent`]).
@@ -18162,6 +18175,72 @@ impl<S: Store> Shared<S> {
             within.as_secs()
         );
         let began = tokio::time::Instant::now();
+        // Said for a start asked meanwhile to wait beside this one, by
+        // the first to wait where several linked for it together.
+        let until = began + within;
+        let mine = {
+            let mut inner = self.lock();
+            let stands = (inner.feeding.get(machine)).is_some_and(|(_, until)| *until > began);
+            if !stands {
+                inner.feeding.insert(machine.clone(), (within, until));
+            }
+            !stands
+        };
+        let waiter = "the start it linked for";
+        let waited = (self.until_fed(there, machine, (&lacked, waiter), within, changed)).await;
+        if mine {
+            let mut inner = self.lock();
+            if (inner.feeding.get(machine)).is_some_and(|(_, ends)| *ends == until) {
+                inner.feeding.remove(machine);
+            }
+        }
+        let after = began.elapsed().as_secs_f64();
+        match waited {
+            // What the room says now, not that it was handed a thing:
+            // one that stops saying what it lacks reads the same, and
+            // takes the start as a room that says none of it does.
+            Some(Waited::Fed) => {
+                said!(
+                    "{machine}'s room no longer says a session there would lack \
+                     {lacked}, {after:.0}s on, so the start it linked for goes on"
+                );
+                Ok(String::new())
+            }
+            Some(Waited::Away(away)) => {
+                said!(
+                    "{machine} {} {after:.0}s into the wait for its room to be \
+                     handed {lacked}, where no feed reaches it, so the start it linked \
+                     for waits no longer",
+                    away.said()
+                );
+                Err(away)
+            }
+            None => Ok(self.unfed_after(machine, within)),
+        }
+    }
+
+    /// Waits `within` at most for `machine`'s room to say no longer a
+    /// thing a session there would lack that `there` minds, through a
+    /// link that drops or a record that can't be read, neither of
+    /// which says whether the room was fed. Answers how the wait
+    /// ended: fed, or the machine stopped or left, where no feed
+    /// reaches it; nothing where the time ran out with the room
+    /// lacking it still, out of reach or unread. It wakes as the
+    /// node's machines move (`changed`) and as a leaving the record
+    /// names comes due, and looks once more as the time runs out. The
+    /// log is told once where it goes on with no record of the
+    /// machine, naming what waits by `said`, the names lacked and who
+    /// waits.
+    async fn until_fed(
+        &self,
+        there: &Work,
+        machine: &str,
+        said: (&str, &str),
+        within: Duration,
+        changed: &mut watch::Receiver<u64>,
+    ) -> Option<Waited> {
+        let (lacked, waiter) = said;
+        let began = tokio::time::Instant::now();
         // Read of the realm's other machines alone, which this one is
         // never among: each wake would else measure this machine too.
         let seen = || (self.others().into_iter()).find(|one| one.name == *machine);
@@ -18190,7 +18269,7 @@ impl<S: Store> Shared<S> {
                     said!(
                         "{machine}'s record can't be read {:.0}s into the wait for its \
                          room to be handed {lacked}, which says nothing of whether it \
-                         was, so the start it linked for waits on",
+                         was, so {waiter} waits on",
                         began.elapsed().as_secs_f64()
                     );
                 }
@@ -18213,7 +18292,7 @@ impl<S: Store> Shared<S> {
                 }
             }
         };
-        let waited = match tokio::time::timeout(within, ended).await {
+        match tokio::time::timeout(within, ended).await {
             Ok(waited) => Some(waited),
             // Nothing woke the wait for what moved since its last wake
             // with the node told nothing, as a record kept just as the
@@ -18222,29 +18301,101 @@ impl<S: Store> Shared<S> {
             // have, and none is said to have been out of reach, or to
             // have a record that couldn't be read.
             Err(_) => stands(&seen()),
+        }
+    }
+
+    /// Has `asked` wait beside the start a room linked for, where that
+    /// room is in the time it was given to be fed ([`Inner::feeding`])
+    /// and what it says a session there would lack is all that keeps
+    /// `asked` off it, placed nowhere else, as an agent in the fence
+    /// `fence` asks through `screen`. Such a start went on to a make:
+    /// one machine for each, beside a room minutes from being fed,
+    /// with the make budget the one bound. It waits no longer than is
+    /// left of the room's time, and nothing where the start would be
+    /// placed, or where anything else keeps it off the room too, which
+    /// no feed mends. Answers nothing where it didn't wait, or the
+    /// room was fed, or its machine stopped or left, so the start is
+    /// placed as any is; and the refusal where the room's time ran
+    /// out. Refused there, with no machine made: a machine made then
+    /// is fed by the feed that left this room unfed for the whole of
+    /// its time, so each start beside it would make one more room
+    /// lacking the same. The log is told as the wait begins and ends.
+    async fn waits_beside(
+        &self,
+        asked: &Start,
+        fence: Option<crate::declared::Kind>,
+        screen: Screen,
+    ) -> Option<String> {
+        let now = tokio::time::Instant::now();
+        if !(self.lock().feeding.values()).any(|(_, until)| *until > now) {
+            return None;
+        }
+        let admits = self.admits().await;
+        let work = placed_as(asked);
+        // Heard from before the room is judged, so no move is missed.
+        let mut changed = self.said.machines.subscribe();
+        let (record, _) = self.weigh(&work, Counts::Never, (fence, screen, &admits), &[]);
+        let (Placement::Pending { misses } | Placement::Refused { misses }) =
+            &record.decision.placement
+        else {
+            return None;
         };
+        let now = tokio::time::Instant::now();
+        let (machine, lacked, given, left) = {
+            let inner = self.lock();
+            record.machines.iter().find_map(|one| {
+                let (given, until) = *inner.feeding.get(&one.name)?;
+                let left = until.checked_duration_since(now)?;
+                let lacks = one.room.as_ref()?.lacks.as_ref()?;
+                placement::kept_off_by_its_lacks_alone(&work, one, misses)
+                    .then(|| (one.name.clone(), lacks.join(" and "), given.as_secs(), left))
+            })?
+        };
+        let program = (asked.command.first())
+            .map_or("", String::as_str)
+            .escape_debug()
+            .to_string();
+        said!(
+            "a start of {program} is kept off {machine} by what its room says a session \
+             there would lack alone, {lacked}, with {:.0}s left of the {given}s the room \
+             was given to be handed that, so it waits beside the start it linked for",
+            left.as_secs_f64()
+        );
+        let began = tokio::time::Instant::now();
+        let waiter = "the start that waits beside the one it linked for";
+        let waited = (self.until_fed(&work, &machine, (&lacked, waiter), left, &mut changed)).await;
         let after = began.elapsed().as_secs_f64();
         match waited {
-            // What the room says now, not that it was handed a thing:
-            // one that stops saying what it lacks reads the same, and
-            // takes the start as a room that says none of it does.
             Some(Waited::Fed) => {
                 said!(
                     "{machine}'s room no longer says a session there would lack \
-                     {lacked}, {after:.0}s on, so the start it linked for goes on"
+                     {lacked}, {after:.0}s on, so the start of {program} that waited \
+                     beside the one it linked for is placed"
                 );
-                Ok(String::new())
+                None
             }
             Some(Waited::Away(away)) => {
                 said!(
-                    "{machine} {} {after:.0}s into the wait for its room to be \
-                     handed {lacked}, where no feed reaches it, so the start it linked \
-                     for waits no longer",
+                    "{machine} {} {after:.0}s into the wait for its room to be handed \
+                     {lacked}, where no feed reaches it, so the start of {program} that \
+                     waited beside the one it linked for is placed as it stands",
                     away.said()
                 );
-                Err(away)
+                None
             }
-            None => Ok(self.unfed_after(machine, within)),
+            None => {
+                said!(
+                    "{machine}'s room wasn't seen to be handed {lacked} in what was left \
+                     of its {given}s, so the start of {program} that waited beside the \
+                     one it linked for is refused, and no machine is made for it"
+                );
+                Some(format!(
+                    "nowhere: {}; it waited beside the start {machine} linked for, and \
+                     its room was given {given}s to be handed what it lacks and wasn't \
+                     seen to be, so no machine is made for it",
+                    placement::said(misses)
+                ))
+            }
         }
     }
 
