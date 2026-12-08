@@ -35,9 +35,9 @@
 //! unit, the count, the time and the names of the fields that moved;
 //! its cell's address and its sense's words rest only within a digest
 //! of whose it is ([`Record::resting`]). A sense said again by that
-//! cell in those words takes its record up as it stood and moves at
-//! no count, so a node's start tells a cell nothing: one that waits
-//! is woken to look and reads nothing new. The node counts on by one
+//! cell in those words takes its record up as it stood: read by its
+//! cell, at its count, so a node's start tells a cell nothing it
+//! read; unread, at the node's next. The node counts on by one
 //! for each all the same, as for a sense newly taken, so a start
 //! gives no count sooner than it did. That holds only where no
 //! unit beneath the sense moved since the record rested and the
@@ -301,8 +301,8 @@ impl Tray {
     /// is told how things stand; one newly refused says why; one no
     /// longer said goes. One a node before this one held, said again
     /// by the same cell as the same sense, is taken up as it rested
-    /// ([`Record::taken_again`]) and moves at no count, so a node's
-    /// start is no word to a cell, though the node counts on by one
+    /// ([`Record::taken_again`]) and, read by its cell, moves at no
+    /// count, so a start is no word to it, though the node counts on by one
     /// for it as for one newly taken: a file left behind what cells
     /// read then puts the next move no nearer a count already given
     /// than it did before records rested. Answers the line to say
@@ -323,8 +323,9 @@ impl Tray {
     /// tells its cell's fence, or on room to be said. The record of
     /// such a sense is set aside, not let go, and read by nobody; it
     /// stands again as it stood, at its count and as no word to a
-    /// cell that read it, once the sense is taken again, unless a
-    /// unit beneath it moved meanwhile ([`aside`]).
+    /// cell that read it, and at the node's next to one that did
+    /// not, once the sense is taken again, unless a unit beneath it
+    /// moved meanwhile ([`aside`]).
     pub(super) fn stand_asked(
         &self,
         cells: &BTreeMap<String, Cell>,
@@ -363,19 +364,20 @@ impl Tray {
                     .then(|| aside.taken(&key, cell, sense, units))
                     .flatten()
                 {
-                    // It moves no count, so it is said to rest and
-                    // wakes the cells that wait: one may wait after
-                    // a count this record is past.
-                    records.insert(key.clone(), stood);
+                    // Read, it moves no count; either way it is said
+                    // to rest and wakes the cells that wait: one may
+                    // wait after a count this record is past.
+                    *seq += u64::from(!stood.was_read());
+                    records.insert(key.clone(), stood.standing_again(*seq));
                     (held_anew, *unrested) = (true, true);
                 } else if !stands {
                     let stood = again.taken(&key, |rested| {
                         let stood = || Record::taken_again(cell, sense, units, rested, *seq);
                         judged(sense).then(stood).flatten()
                     });
-                    let record =
-                        stood.unwrap_or_else(|| Record::taken(cell, sense, units, *seq + 1, &at));
                     *seq += 1;
+                    let newly = || Record::taken(cell, sense, units, *seq, &at);
+                    let record = stood.map_or_else(newly, |stood| stood.standing_again(*seq));
                     records.insert(key.clone(), record);
                     held_anew = true;
                 }
@@ -391,9 +393,9 @@ impl Tray {
                     let stood = again.taken(&key, |rested| {
                         Record::refused_again(&cell.address, refused, rested, *seq)
                     });
-                    let record =
-                        stood.unwrap_or_else(|| Record::refused(&cell.address, refused, *seq + 1));
                     *seq += 1;
+                    let newly = || Record::refused(&cell.address, refused, *seq);
+                    let record = stood.map_or_else(newly, |stood| stood.standing_again(*seq));
                     records.insert(key.clone(), record);
                     held_anew = true;
                 }
@@ -548,20 +550,21 @@ impl Tray {
         let first = (session.to_owned(), String::new());
         let mut held = self.lock();
         let after = if after > held.seq { 0 } else { after };
-        let Held { records, aside, .. } = &mut *held;
-        let read: Vec<_> = records
-            .range(first..)
+        let Held {
+            records, unrested, ..
+        } = &mut *held;
+        let read = records
+            .range_mut(first..)
             .take_while(|((kept_by, _), _)| kept_by == session)
             .filter(|(_, record)| record.cell == cell && record.seq > after)
-            .filter(|(_, record)| proof == Proof::Alone || any_may(record))
-            .collect();
-        // A reader goes on from the highest count it was shown, so
-        // a record set aside under that count would never be read.
-        if let Some(top) = read.iter().map(|(_, record)| record.seq).max() {
-            aside.passed(session, cell, (after, top));
-        }
-        let shown = |((_, want), record): (&(String, String), &Record)| record.shown(want, proof);
-        read.into_iter().map(shown).collect()
+            .filter(|(_, record)| proof == Proof::Alone || any_may(record));
+        // What it is shown is marked read, which rests with it: one
+        // read stands again at its count, and one unread at the next.
+        let shown = read.map(|((_, want), record)| {
+            *unrested |= record.read_now();
+            record.shown(want, proof)
+        });
+        shown.collect()
     }
 
     /// What the person reads of the cell at `cell`: each record cut for

@@ -2514,8 +2514,8 @@ mod tests {
 
     // Pins of what stands. A cell left out by the look still reads
     // its senses of what is open to every cell. A record set aside
-    // that its cell read, or that is over every count such a read
-    // shows it, stands again as it stood.
+    // that its cell read stands again as it stood; one it had not
+    // read stands again at the node's next count.
     #[test]
     fn a_record_its_cell_read_stands_again_though_the_cell_reads_on_meanwhile() {
         let (sensing, [twelve, three]) = both_sensed();
@@ -2556,8 +2556,9 @@ mod tests {
         sensing.keep(looked(&said, true), 15_000);
         assert_eq!(
             (counts(&sensing, shown[0].1), sensing.tray.seq()),
-            (vec![("sense@1".to_owned(), count)], count),
-            "it reads on from what it was shown, and reads the record that stands again"
+            (vec![("sense@1".to_owned(), count + 1)], count + 1),
+            "it reads on from what it was shown, and reads the record that stands again, \
+             which it had not read: at the node's next count"
         );
     }
 

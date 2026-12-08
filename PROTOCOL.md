@@ -18316,16 +18316,19 @@ it does, whatever the clock does. Its cell is told nothing of the
 wait: a sense that waits is in nothing the cell reads, until it is
 there taken or refused. What the cell was told of a sense so lowered
 waits too, set aside and read by nobody, and stands again as it stood
-and at its count once the sense is taken again, so a look's silence
-is no word to a cell that read it: one that waits is woken to look,
-as by a node's start, and reads what it has not read. Where a change
+once the sense is taken again: at its count where its cell read it,
+so a look's silence is no word to a cell that read it, and at the
+node's next count, told as it was, where it did not, since a cell
+that read on meanwhile, by another of its senses, goes on from the
+highest count it was shown and would never read a record that stood
+again under it. One that waits is woken to look, as by a node's
+start. A record is read once a read of its cell's own session shows
+it, whatever count that read asked after, until it next moves; the
+person's read of a cell marks nothing. Where a change
 beneath the sense moved meanwhile, held by another cell's sense or by
 a room, or the sense was refused first, said no longer or said in
 other words, or the gatherings stopped for a minute, it is newly
-taken and told afresh how things stand. So it is where the cell
-read meanwhile and was shown, by another of its senses, a count
-that is not under the one set aside, which it had not read: it reads
-on from the count it was shown. The log says once whose fence
+taken and told afresh how things stand. The log says once whose fence
 the look didn't
 tell, how many of its senses wait and how many seconds of the wait are
 left as it says so, counted up to a whole one: as the wait begins or,
@@ -18758,12 +18761,18 @@ said to the node clears and which goes only as the file does
 ([The Worker Socket](#the-worker-socket)). A node that starts again
 counts on from it and takes what it holds as known. A sense said
 again by the cell and in the words its record rested under takes that
-record up as it stood: at the count it moved at, told of each unit
+record up as it stood: told of each unit
 when it was and of the fields that moved then, with what the unit
 rests as holding now, so a field that moved with no word to the sense
-shows as it is. It moves at no count, so a node's start tells no
-cell: one that waits is woken to look, and is answered only where
-the record is past the count it waits after. The node itself counts
+shows as it is. Where its cell read it since it last moved (`read`,
+which rests with the record, and is taken as so where a node built
+before this rested it) it stands at the count it moved at. It moves
+at no count then, so a node's start tells no cell what it read: one
+that waits is woken to look, and is answered only where
+the record is past the count it waits after. One its cell had not
+read takes the node's next count, as one set aside does, so a cell
+that read on before the sense was said again reads it. The node
+itself counts
 on by one for each record it takes up, as it does for a sense newly
 taken, so a start gives no count sooner than it did before records
 rested. A record whose digest is
