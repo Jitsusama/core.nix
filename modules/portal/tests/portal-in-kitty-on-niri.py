@@ -140,12 +140,16 @@ SPOKEN = "occupied"
 # once the choice is on it; the row of the newest thing one of the stand-in
 # node's cells says it did; a word two of its cells say they
 # do now and no cell is named by; and the end of what one of them does, with
-# how the title counts those two cells and their two lines.
+# how the title counts those two cells and their two lines. Before the
+# word, a word of the fourth thing that cell did, which is older than the
+# latest it lists, and how the title counts the rows shown of those held.
 SEARCH = "what every cell says it landed"
 LATELY = "merged    Link the Rooms a Pair at a Time  core.nix"
+OLDER = "feat(rooms)"
+LISTED = "32 of 33"
 AGAIN = "again"
 SAYS_IT = "the first pair again"
-FOUR = "4 of "
+FOUR = "4 of 33"
 # What the outline's row says of the stand-in cell's two boxes, which is
 # how his editor says a closed fold: how many rows, and the first's words.
 # Then a word of the second box's first line, how the finder's title counts
@@ -624,6 +628,10 @@ def across_what_cells_say(desk: Desk, pictures: Path) -> None:
     held(
         lambda: shows(ASKS) and shows(SAYS_IT) and shows(LATELY),
         "Return hadn't gone in to what every cell says and did, under each cell",
+    )
+    held(
+        lambda: shows(LISTED) and not shows(OLDER),
+        "an older thing a cell did wasn't held back, and counted, until a word is typed",
     )
     shot(pictures, "17a-minus-j-j-return")
     press(f"/{AGAIN}")

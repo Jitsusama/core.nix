@@ -90,7 +90,10 @@ fn line(cell: &Cell, (field, called): (&str, &str), words: &str) -> Option<Line>
 /// where.
 fn did(cell: &Cell, event: &Value) -> Option<Line> {
     let said = |field: &str| event[field].as_str().unwrap_or_default();
-    let what = said("what");
+    // The node's word is one from outside as the title is, and a
+    // row's name is drawn on its one line.
+    let what = one_line(said("what"));
+    let what = what.trim();
     let called = DID.iter().find(|(word, _)| *word == what);
     let called = called.map_or(what, |(_, called)| *called);
     // A repository is said by its key, as `github:owner/name`.
@@ -274,9 +277,10 @@ mod tests {
         );
     }
 
-    /// A session that says a line and seven things it did, the newest
-    /// first: one doesn't say what it was, one says no title and one
-    /// is by a word the rows have no name for.
+    /// A session that says a line and eight things it did, the newest
+    /// first: one among the latest doesn't say what it was, one says
+    /// no title, one neither a title nor where, and one is by a word
+    /// the rows have no name for, broken over two lines.
     fn did_lately() -> Vec<Value> {
         let did = |what: &str, title: &str, minute: u8| {
             json!({"at": format!("2026-12-08T20:0{minute}:00Z"), "what": what,
@@ -286,12 +290,13 @@ mod tests {
         "presence": {"strip": {"now": {"text": "Reading the room's log"}}},
         "events": [
             did("merge", "Let the Gate Open Once", 9),
+            {"at": "2026-12-08T20:08:30Z", "title": "No word of what it was"},
             did("pr", "Let the Gate Open Once", 8),
+            {"at": "2026-12-08T20:07:30Z", "what": "push"},
             did("push", "jitsusama/gate-opens-once", 7),
-            {"at": "2026-12-08T20:06:30Z", "title": "No word of what it was"},
             did("commit", "fix(gate): open\nonce", 6),
             {"at": "2026-12-08T20:05:00Z", "what": "stage", "where": "QEST-1"},
-            did("weighing-in", "The gate's hinges", 4),
+            did("weighing\nin", "The gate's hinges", 4),
         ]})]
     }
 
@@ -309,8 +314,10 @@ mod tests {
             "  pushed    jitsusama/gate-opens-once  core.nix",
             "  committed fix(gate): open once  core.nix",
             "  moved     QEST-1",
-            "  weighing-in The gate's hinges  core.nix",
+            "  weighing in The gate's hinges  core.nix",
         ];
+        // The latest three are of those that are rows: one left out
+        // takes no row's place.
         assert_eq!(find(""), all[..5], "nothing typed");
         assert_eq!(find("gate01"), all, "the cell by its address");
         assert_eq!(find("hinges"), [all[0], all[7]], "a word of an older one");
