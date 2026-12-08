@@ -568,8 +568,9 @@ impl Carrier {
 /// and renamed into place, so its guard never reads half of one, naming
 /// in `carried_from` the machine whose reader heard it. It and its
 /// folder are synced behind the script once it is in place, as
-/// `stop.sh` syncs its own and for its reasons: waited for by nothing,
-/// and kept all the same, unsaid, where there is no sync or it fails.
+/// `stop.sh` syncs its own, for its reasons and within its limits:
+/// waited for by nothing, and kept all the same, unsaid, where there
+/// is no sync or it fails.
 #[must_use]
 pub fn script(name: &str, record: &Value, from: &str) -> String {
     let mut copy = record.clone();

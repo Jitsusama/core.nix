@@ -40,19 +40,25 @@ resume) [ -e "$d/$file.json" ] || exit 0 ;;
 *) : >"$noted" ;;
 esac
 # The record takes its place at once, so a stop holds however slow the
-# disk is, which is slowest when agents write hardest. As the script
-# ends, however it ends, the record, then its folder and so the marks
-# made in it since, are synced behind it: a power loss once that is
-# done leaves them whole, where one in the moment before may still
-# leave the record empty. The sync is waited for by nothing and holds
-# nothing of the script's open, so what is asked here is answered as
-# soon as it is done. Where there is no sync, or it fails or is ended
-# with the run, the stop is kept all the same and nothing is said: one
-# that may not outlast a power loss holds, and none holds nothing. A
-# sync that takes no file's name syncs every disk.
+# disk is, which is slowest when agents write hardest. A sync of it and
+# its folder is started then and left running, and as the script exits,
+# well or not, one of the folder again, for the marks made in it since:
+# a power loss once they are done leaves record and marks whole, where
+# one before may still leave the record empty. Neither is waited for
+# and neither holds anything of the script's open, so what is asked
+# here is answered as soon as it is done. Where there is no sync, or it
+# fails or is ended with the run, the stop is kept all the same and
+# nothing is said: one that may not outlast a power loss holds, and
+# none holds nothing. A script ended by a signal exits unseen under
+# dash and busybox's sh, and so syncs no mark made since its record's
+# sync began. A sync that takes no file's name syncs every disk, and
+# none syncs the folder a machine's first stop made into the one above
+# it. A shell that can't start one more process may end the script
+# here, as it would where mycelium is asked.
 printf '%s\n' "${record:?}" >"$d/$file.new"
 mv "$d/$file.new" "$d/$file.json"
-trap 'sync "$d/$file.json" "$d" >/dev/null 2>&1 </dev/null &' EXIT
+sync "$d/$file.json" "$d" >/dev/null 2>&1 </dev/null &
+trap 'sync "$d" >/dev/null 2>&1 </dev/null &' EXIT
 
 # The login's name only where id ends well: GNU's and busybox's, where
 # it can't name the login, says its number in the name's place and

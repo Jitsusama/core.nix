@@ -174,7 +174,11 @@ pub(super) fn script_against(
     }
     let mycelium = bin.join("mycelium");
     crate::shell_written::program(&mycelium, FAKE);
-    crate::shell_written::program(&bin.join("sync"), "#!/bin/sh\n");
+    // Written once: a sync the last run left behind it may be starting
+    // this one still, and a file being started can't be written.
+    if !bin.join("sync").exists() {
+        crate::shell_written::program(&bin.join("sync"), "#!/bin/sh\n");
+    }
     let began = test_pace::Timed::start();
     let ran = std::process::Command::new(shell())
         .arg("-c")
