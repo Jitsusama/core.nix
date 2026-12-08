@@ -6,6 +6,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
+use super::copies::asked_a_last_time;
 use super::{Line, State};
 use crate::hour::measures::ruled::clean;
 use crate::mesh::Mesh;
@@ -155,8 +156,9 @@ pub(super) const UNSENT_AT_MOST: usize = 50;
 /// A record that read at this read was let go by it and stays so: put
 /// back, its next spell would be asked of a doubling late. The copies
 /// let go are asked of in a question too, and stay to be asked of at
-/// the next read while any question went unsent: only once none did
-/// has theirs gone, and they are asked of no more.
+/// the next read only while that question itself went unsent: once
+/// it has gone they are asked of no more, whatever other question
+/// went unsent beside it, since its words say it is asked once.
 /// The newest [`UNSENT_AT_MOST`] are kept, each older said on stderr.
 pub(super) fn to_keep(
     before: State,
@@ -179,7 +181,9 @@ pub(super) fn to_keep(
                     Some((record, at))
                 })
                 .collect();
-        } else {
+        }
+        let last = asked_a_last_time(&moved);
+        if !last.is_some_and(|question| unsent.contains(&question)) {
             moved.let_go.clear();
         }
         let told: Vec<Line> = unsent.into_iter().filter(|line| !line.asks).collect();
