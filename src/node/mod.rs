@@ -3165,10 +3165,12 @@ enum Whose {
     /// gone or stopped.
     Made,
     /// The node was given it, so its link ends once what named it no
-    /// longer does. It is dialled again after its provider says it is
-    /// gone, since the node can't let it go, and after it says it is
-    /// stopped once it is named afresh, since dialling it before only
-    /// fails again.
+    /// longer does. After its provider says it is stopped it is dialled
+    /// again once it is named afresh, since dialling it before only
+    /// fails again; so is one a file names after its provider says it
+    /// is gone, while one named for good is dialled again as a link
+    /// that dropped, since nothing would name it afresh and the node
+    /// can't let it go.
     Given(Named),
 }
 
@@ -3352,7 +3354,9 @@ async fn taking_a_turn(
 /// this machine away waits until its refusal is withdrawn instead, logging
 /// it once. A way in saying its machine is gone or stopped ends the link
 /// of one this node made, as [`Whose`] says, since nothing is left to
-/// dial; one the node was given is dialled again. A machine whose
+/// dial; one the node was given is dialled again, once it is named
+/// afresh where that may be, and a node that starts again leaves one
+/// that said so before undialled a while ([`rested_before`]). A machine whose
 /// handover `kept` says keeps it, as a room made for agents while cells
 /// may still come, isn't released as it hands over but dialled again, so
 /// what keeps it lets it go once it has stood empty. A way to a room
@@ -3369,7 +3373,7 @@ async fn linking(
     kept: impl Fn() -> bool,
 ) -> Linked {
     let words = dial.there(&[]);
-    turned_away_before(&*dial, &refusals, &words).await;
+    rested_before(&*dial, &store, (&refusals, &words), whose).await;
     let (mut wait, mut ever_up, mut carrying) = (REDIAL_FIRST, false, None);
     let mut hurried = Hurried::by(&refusals.moved);
     let here = membership.hello().machine;
@@ -3440,9 +3444,9 @@ async fn linking(
         }
         match heeded(&dial.describe(), said, unheard, whose) {
             Heeded::Ends(linked) => return linked,
-            Heeded::Afresh(said) => {
+            Heeded::Afresh(rests) => {
                 carrying = None;
-                stood_aside(&*dial, &store, whose, write, &said).await;
+                rested(&*dial, &store, (&refusals, &words), (whose, write), &rests).await;
                 wait = REDIAL_FIRST;
                 continue;
             }
@@ -3615,7 +3619,7 @@ impl Hurried {
 
 /// Waits, where the way in `dial` dials by `words` turned this machine
 /// away before, until that refusal is withdrawn, saying so first: what
-/// [`linking`] does before its first dial, apart from it for its length.
+/// [`linking`] does before its first dial, by [`rested_before`].
 async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[String]) {
     if refusals.stands(words) {
         said!(
@@ -3625,6 +3629,63 @@ async fn turned_away_before(dial: &impl Dial, refusals: &Refusals, words: &[Stri
         );
         tried_again(dial, refusals, refusals.withdrawn(words).await);
     }
+}
+
+/// Waits, where the way in `dial` dials by `words` said before this
+/// node started that its machine is stopped or gone, a machine `whose`
+/// says the node was given, until what names it names it afresh or
+/// [`refused::looked_after`] has passed, saying so first: what
+/// [`linking`] does before its first dial, once any refusal kept is
+/// withdrawn ([`turned_away_before`]). So a
+/// node that starts dials none of them with the ways that are up, and
+/// each is still dialled once, since it may have been started again
+/// by a hand that left what names it as it was. Meanwhile one said
+/// stopped reads stopped on the words kept, as it did before the node
+/// stopped ([`stood_aside`]).
+async fn rested_before(
+    dial: &impl Dial,
+    store: &impl Store,
+    (refusals, words): (&Refusals, &[String]),
+    whose: &Whose,
+) {
+    turned_away_before(dial, refusals, words).await;
+    let Whose::Given(named) = whose else {
+        return;
+    };
+    let Some(rests) = refusals.rested(words) else {
+        return;
+    };
+    let after = refused::looked_after(words);
+    said!(
+        "{} said before this node started that its machine is {} ({}), so it isn't dialled \
+         until {} or {} seconds on, whichever is first",
+        dial.describe(),
+        rests.word(),
+        rests.said(),
+        named.afresh_by(),
+        after.as_secs()
+    );
+    let aside = stood_aside(dial, store, whose, whose.write(), &rests);
+    let _ = tokio::time::timeout(after, aside).await;
+}
+
+/// Keeps, for a node that starts again, that the way in `dial` dials
+/// by `words` said its machine `rests`, and waits as [`stood_aside`]
+/// does for the machine `whose` says, named by `write`.
+async fn rested(
+    dial: &impl Dial,
+    store: &impl Store,
+    (refusals, words): (&Refusals, &[String]),
+    (whose, write): (&Whose, u64),
+    rests: &refused::Rests,
+) {
+    if let Err(error) = refusals.rest(words, rests) {
+        said!(
+            "what {} said of its machine isn't remembered past this node: {error}",
+            dial.describe()
+        );
+    }
+    stood_aside(dial, store, whose, write, rests).await;
 }
 
 /// Waits while the room beside this one that `dial` reaches carries its
@@ -4061,9 +4122,10 @@ const RELEASED_WITHIN: Duration = if cfg!(test) {
 enum Heeded {
     /// The link ends, as this says.
     Ends(Linked),
-    /// Its machine is stopped, as its way in's line says, so it is dialled
-    /// again at once once what names it names it afresh ([`stood_aside`]).
-    Afresh(String),
+    /// Its machine is stopped or gone, as its way in's line says, so it
+    /// is dialled again at once once what names it names it afresh
+    /// ([`stood_aside`]).
+    Afresh(refused::Rests),
     /// It is dialled again after the wait a dropped link waits.
     Redials,
 }
@@ -4074,7 +4136,9 @@ enum Heeded {
 /// brought no link up says it: once one did, what is said may be the
 /// machine's own, which can't let itself go. One the node was given and
 /// said to be stopped waits until what names it names it afresh, as
-/// [`stood_aside`] says.
+/// [`stood_aside`] says, and so does one a file names that is said to
+/// be gone: it was dialled again every ten minutes for as long as the
+/// file went on naming it.
 fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &Whose) -> Heeded {
     match said {
         Some(refused::Said::Gone(why)) if unheard && matches!(whose, Whose::Made) => {
@@ -4088,9 +4152,16 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
                      until {}",
                     named.afresh_by()
                 );
-                Heeded::Afresh(why)
+                Heeded::Afresh(refused::Rests::Stopped(why))
             }
         },
+        Some(refused::Said::Gone(why)) if unheard && by_a_file(whose) => {
+            said!(
+                "{described} says its machine is gone ({why}), so it isn't dialled again until \
+                 the text of the file that names it changes"
+            );
+            Heeded::Afresh(refused::Rests::Gone(why))
+        }
         Some(refused::Said::Gone(why)) => {
             let because = if unheard {
                 "the node was given it"
@@ -4112,6 +4183,12 @@ fn heeded(described: &str, said: Option<refused::Said>, unheard: bool, whose: &W
         }
         Some(refused::Said::TurnedAway(_) | refused::Said::HeldOff(_)) | None => Heeded::Redials,
     }
+}
+
+/// Whether `whose` says a file names the machine, which may name it
+/// afresh while the node runs.
+fn by_a_file(whose: &Whose) -> bool {
+    matches!(whose, Whose::Given(named) if named.by_a_file())
 }
 
 /// Whether a link `ended` because this end refused the other's hello,
@@ -4200,9 +4277,21 @@ fn said_otherwise(dial: &impl Dial, store: &impl Store) {
 /// since the node started is said by the name kept when one last did
 /// ([`Store::named_over`]), so a restart doesn't read a machine still
 /// stopped as out of reach; one no link over its way ever named reads as
-/// it last did.
-async fn stood_aside(dial: &impl Dial, store: &impl Store, whose: &Whose, write: u64, said: &str) {
+/// it last did. One `said` to be gone only waits, reading as it did.
+async fn stood_aside(
+    dial: &impl Dial,
+    store: &impl Store,
+    whose: &Whose,
+    write: u64,
+    said: &refused::Rests,
+) {
     let Whose::Given(named) = whose else {
+        return;
+    };
+    // One gone is no machine to read stopped: it reads as it did,
+    // out of reach, until what names it takes it out or names it.
+    let refused::Rests::Stopped(said) = said else {
+        named.afresh(write).await;
         return;
     };
     let (at, by) = (jiff::Timestamp::now(), refused::stopped_by(said));

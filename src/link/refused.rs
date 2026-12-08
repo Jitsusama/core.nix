@@ -460,6 +460,55 @@ impl Holds {
     }
 }
 
+/// What a way in last said of a machine the node was given that keeps
+/// it undialled, kept beside the refusals so a node that starts again
+/// needn't dial it to hear the same ([`Refusals::rest`]).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Rests {
+    /// Its provider said it is stopped, in these words.
+    Stopped(String),
+    /// Its provider said it is gone, in these words.
+    Gone(String),
+}
+
+impl Rests {
+    /// The word a record and a log line say it by.
+    #[must_use]
+    pub fn word(&self) -> &'static str {
+        match self {
+            Self::Stopped(_) => "stopped",
+            Self::Gone(_) => "gone",
+        }
+    }
+
+    /// What its provider said.
+    #[must_use]
+    pub fn said(&self) -> &str {
+        match self {
+            Self::Stopped(said) | Self::Gone(said) => said,
+        }
+    }
+}
+
+/// How long a node that starts leaves undialled, at the least, a way
+/// whose machine was said stopped or gone before it stopped
+/// ([`Refusals::rested`]): past the minutes its other ways take to
+/// come up, four programs at a time.
+pub const RESTED_LOOKED_AFTER: Duration = Duration::from_secs(5 * 60);
+
+/// How long a node that starts leaves the way dialled by `words`
+/// undialled where it rested before: [`RESTED_LOOKED_AFTER`] and up to
+/// as long again, by the words, so the ways that rested are dialled
+/// one after another and not together. On 8 December 2026 a node that
+/// started dialled 36 such at once with its living rooms.
+#[must_use]
+pub fn looked_after(words: &[String]) -> Duration {
+    let key = blake3::hash(words.join("\0").as_bytes());
+    let [first, second, ..] = *key.as_bytes();
+    let spread = u64::from(u16::from_be_bytes([first, second])) % RESTED_LOOKED_AFTER.as_secs();
+    RESTED_LOOKED_AFTER + Duration::from_secs(spread)
+}
+
 /// How a node keeps the refusals of its links, and which of its ways in
 /// carries each machine.
 #[derive(Debug, Clone)]
@@ -578,16 +627,71 @@ impl Refusals {
         if let Some(folder) = record.parent() {
             fs::create_dir_all(folder)?;
         }
+        // A machine that turns this one away answered, so nothing
+        // says it rests.
+        self.unrest(words)?;
         fs::write(record, format!("{}\n{why}\n", words.join(" ")))
     }
 
+    /// Remembers that the way in dialled by `words` said its machine
+    /// `rests`, so a node that starts again knows it undialled.
+    ///
+    /// # Errors
+    ///
+    /// When the record can't be written.
+    pub fn rest(&self, words: &[String], rests: &Rests) -> io::Result<()> {
+        let Some(record) = self.resting(words) else {
+            return Ok(());
+        };
+        if let Some(folder) = record.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        fs::write(record, format!("{}\n{}\n", rests.word(), rests.said()))
+    }
+
+    /// What the way in dialled by `words` last said its machine rests
+    /// by, where that is remembered: before this node started, or
+    /// since. A record that can't be read, or says neither word, is
+    /// none, and its way is dialled.
+    #[must_use]
+    pub fn rested(&self, words: &[String]) -> Option<Rests> {
+        let kept = fs::read_to_string(self.resting(words)?).ok()?;
+        let (word, said) = kept.split_once('\n')?;
+        let said = said.trim_end_matches('\n').to_owned();
+        match word {
+            "stopped" => Some(Rests::Stopped(said)),
+            "gone" => Some(Rests::Gone(said)),
+            _ => None,
+        }
+    }
+
+    /// Forgets what the way in dialled by `words` said its machine
+    /// rests by.
+    fn unrest(&self, words: &[String]) -> io::Result<()> {
+        match self.resting(words).map(fs::remove_file) {
+            Some(Err(error)) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+
+    /// Where what the way in dialled by `words` said its machine rests
+    /// by is remembered, if anywhere: beside its refusal's record.
+    fn resting(&self, words: &[String]) -> Option<PathBuf> {
+        let mut record = self.record(words)?.into_os_string();
+        record.push(".rests");
+        Some(PathBuf::from(record))
+    }
+
     /// Forgets any refusal of the link dialled by `words`, as once it has
-    /// been let in, or failed only to reach the other machine.
+    /// been let in, or failed only to reach the other machine, and with
+    /// it what its way in said its machine rests by, which the way's
+    /// next word that it rests keeps again.
     ///
     /// # Errors
     ///
     /// When a record there can't be removed.
     pub fn forget(&self, words: &[String]) -> io::Result<()> {
+        self.unrest(words)?;
         match self.record(words).map(fs::remove_file) {
             Some(Err(error)) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => Ok(()),
