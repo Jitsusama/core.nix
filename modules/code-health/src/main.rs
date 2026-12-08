@@ -25,7 +25,8 @@
 //! terminal, or as `code-health.day/1` under `--json`. It writes
 //! `hour.json` too, each figure held against the target `--target` gives
 //! it, beside the hour before's and its owner (hour.rs), for cadence's
-//! hourly read; as it runs each hour, the day's files say the last hour.
+//! hourly read. Its machine runs it once a day (home.nix); run again in
+//! a day, the day's files say the last run.
 //!
 //!     code-health --repo NAME=CHECKOUT... [--ref NAME=REF]...
 //!         [--under NAME=FOLDER]... [--target NAME/MEASURE=FIGURE]...
