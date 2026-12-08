@@ -851,6 +851,12 @@ impl Held {
 
 impl Store for Memory {
     fn message_ids(&self, since: i64) -> Vec<String> {
+        // Every message here is put through this store, so each ask
+        // names all it holds. The folders keep one listing between
+        // asks while their watch stands, which names what they write
+        // and what the watch tells of as soon, and a file no watch
+        // told of up to half a minute late: nothing lies here that
+        // this store wasn't told of, so it has no such wait.
         self.held()
             .messages
             .keys()

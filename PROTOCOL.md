@@ -1292,7 +1292,13 @@ The lines are:
    lacks, first for each the Have didn't list, then each new one as
    it lands, and each minute any since the link began that it hasn't
    yet sent or heard, which a watch that missed a write would
-   otherwise leave behind for good. Only a worker's end says `path`,
+   otherwise leave behind for good. While a node watches its
+   folders its links share one listing of the messages it holds,
+   which names each the watch tells of and each the node writes,
+   and is read from the disk again half a minute on: so one a
+   watch missed goes within that minute and half of one more, and
+   a node's links list the folder twice a minute between them,
+   however many they are. Only a worker's end says `path`,
    and only of a word of its own machine's session that it sends an
    end that is no worker to it, whole or judged: the machines it links
    itself, sixteen at most, that a session answering an address the
