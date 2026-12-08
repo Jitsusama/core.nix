@@ -17,9 +17,11 @@
 //! A room whose spell was said is said once more when it reads ready
 //! again, to the leads its spell was said to and are sessions still,
 //! who were told to seat nothing more there until it did: who was told
-//! is kept with the spell. A room read ready from facts too old is neither: it
-//! may be back or frozen, so what is held of it stands, where a room
-//! that reads over starts its count again.
+//! is kept with the spell, and the lead of them all, told of three or
+//! more, hears of them again whichever of their leads ended since. A
+//! room read ready from facts too old is neither: it may be back or
+//! frozen, so what is held of it stands, where a room that reads over
+//! starts its count again.
 //!
 //! A room that starts again reads ready with fewer sessions on it:
 //! most come back within minutes, and one that doesn't is a session
@@ -29,7 +31,10 @@
 //! three or more, whether or not the room read not ready again in
 //! between: one that goes on stopping would else never have its lost
 //! said. A room the balance left out for a read or two is held as it
-//! was, and counts as one that read not ready.
+//! was, and counts as one that read not ready until it next reads
+//! ready from facts new enough. A balance that names no room at all,
+//! while rooms are held, is a read that failed and not every room
+//! gone at once: all is held as it was, and nothing is counted.
 //!
 //! Sessions gone from a room that never read not ready are sessions
 //! that ended, however many went together: a lead ends its workers
@@ -51,9 +56,10 @@ use crate::fan_out::{COSTS_THE_LEAD_AT, Line, Look, tail};
 /// line says.
 const STOPPED_AT_MOST: usize = 80;
 
-/// At how many reads running of a room missing from the balance what
-/// was held of it is let go: one that starts again may be left out of
-/// a read or two, and one deleted stays out.
+/// At how many reads of a room missing from the balance, with no read
+/// between that found it ready from facts new enough, what was held
+/// of it is let go: one that starts again may be left out of a read
+/// or two, and one deleted stays out.
 const ABSENT_AT_MOST: u32 = 3;
 
 /// Who sat on a room at the last read that found it ready, and its
@@ -82,7 +88,9 @@ pub struct Sat {
     /// Each session its spell was said to, with those named to it.
     #[serde(default)]
     told: BTreeMap<String, Vec<String>>,
-    /// How many reads running the balance has left it out.
+    /// How many reads the balance has left it out since it last read
+    /// ready from facts new enough: a read that lists it some other
+    /// way keeps one of them, so it still counts as having been out.
     #[serde(default)]
     absent: u32,
     /// Each session that sat there a ready read ago and is a session
@@ -115,7 +123,14 @@ pub fn lines(
     show: bool,
 ) -> Vec<Line> {
     let mut due = Vec::new();
-    for machine in rooms_of(look, machines) {
+    let rooms = rooms_of(look, machines);
+    // No room named while rooms are held is a balance that failed to
+    // read them, not every room gone between two reads: counting it
+    // would say as lost the sessions their leads ended meanwhile.
+    if rooms.is_empty() && !sat.is_empty() {
+        return due;
+    }
+    for machine in rooms {
         if machine.ready {
             // Facts too old say nothing of who sits there now: what
             // was held of it stays as it was.
@@ -149,10 +164,12 @@ pub fn lines(
         due.extend(said(look, machine, spell, &there));
     }
     // A machine gone from the balance takes what was held of it, once
-    // it has been gone ABSENT_AT_MOST reads running.
+    // it has been gone ABSENT_AT_MOST reads. A room read ready just
+    // now is held anew, out for no read; one listed not ready, or
+    // ready from facts too old, was still out before.
     sat.retain(|name, held| {
         if machines.iter().any(|machine| &machine.name == name) {
-            held.absent = 0;
+            held.absent = held.absent.min(1);
             return true;
         }
         held.absent = held.absent.saturating_add(1);
@@ -214,8 +231,9 @@ fn ready_again(look: &Look, machine: &Machine, before: &Sat, show: bool) -> (Sat
 /// The lines a room whose spell was said is said by once it reads
 /// ready again: to each session its spell was said to that is a
 /// session still, of those named to it then, and to the lead of them
-/// all where they were three or more. A spell said before who was told
-/// was kept is said back as it would be said now.
+/// all where they were three or more, whichever of their leads ended
+/// since: it was told to seat nothing more there too. A spell said
+/// before who was told was kept is said back as it would be said now.
 fn back_said(look: &Look, machine: &Machine, before: &Sat) -> Vec<Line> {
     let what = format!(
         "{} (…{}) reads ready again after {} reads not ready, so work may be seated there \
@@ -234,14 +252,13 @@ fn back_said(look: &Look, machine: &Machine, before: &Sat) -> Vec<Line> {
         before
             .told
             .iter()
-            .filter(|(hears, _)| runs(hears.as_str()))
             .map(|(hears, names)| {
                 let names = names.iter().map(String::as_str).collect();
                 (hears.as_str(), names)
             })
             .collect()
     };
-    let (mut due, top) = to_leads(
+    let (ones, top) = to_leads(
         look,
         &heard,
         |names| {
@@ -258,6 +275,11 @@ fn back_said(look: &Look, machine: &Machine, before: &Sat) -> Vec<Line> {
             )
         },
     );
+    // One the spell was said to that ended since is told nothing.
+    let mut due: Vec<Line> = ones
+        .into_iter()
+        .filter(|line| runs(line.to.as_str()))
+        .collect();
     due.extend(top);
     due
 }
@@ -272,7 +294,7 @@ fn lost_said(
 ) -> Vec<Line> {
     let short = format!("…{}", tail(&machine.name));
     let how = match down {
-        0 => "is in the node's balance again after a read that left it out".to_owned(),
+        0 => "is in the node's balance again after being left out of it".to_owned(),
         1 => "reads ready again after one read not ready".to_owned(),
         more => format!("reads ready again after {more} reads not ready"),
     };

@@ -359,11 +359,18 @@ only after a build that ended by itself: one stopped at its limit, ended
 by a signal or never begun says which on the refusal's last line, that
 nothing is known of the checks, and to ask again. A signal nix handles
 itself, as an interrupt, ends it with a failure of its own, which reads as
-a build that ended by itself. A main that fails them
-as well refuses every head behind it until it is mended, and the refusal
-says the fault isn't the head's alone, after what main's build said; a
-main whose build didn't end by itself is said as unknown, never as
-failing. What a build said is quoted with each control character made a
+a build that ended by itself. A check main fails as well is main's own
+red, which holds no head: each is built alone at main to find which fail
+there, a failure read as a check's only where nix says a builder failed, and
+a head merges where the rest pass at what it lands as and each of main's red
+fails there as it does at main, by the end of its log, with main's red named
+and quoted beside its yes (`tools/merge-net/src/ready/merged/red.rs`). Such
+a head isn't weighed for those checks: a fault of its own that leaves the end
+of their log as it was shows only once main is mended. A head that changes
+what main's red says adds to it or mends part of it, and waits for main's
+mend. A main whose build didn't end by itself, that nix failed at for a
+reason of its own, or that fails them together and none alone, is said as
+unknown, never as failing. What a build said is quoted with each control character made a
 space, so an escape a check's log carries reaches no terminal as one;
 other marks, and lines that read as merge-net's own, pass as they are.
 Two heads

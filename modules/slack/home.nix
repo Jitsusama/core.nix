@@ -207,6 +207,7 @@ in
       "quickshell/SlackRows.qml".source = ./SlackRows.qml;
       "quickshell/SlackUnreads.qml".source = ./SlackUnreads.qml;
       "quickshell/SlackUnreads.js".source = ./SlackUnreads.js;
+      "quickshell/SlackReadThere.js".source = ./SlackReadThere.js;
     };
 
     # Slack's daemon tells a busy channel's post from a reply in a thread
