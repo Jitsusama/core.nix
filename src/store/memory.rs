@@ -15,7 +15,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
 
-use super::folders::{safe, sent_since};
+use super::folders::{day_of, safe, sent_at, sent_since};
 use super::{Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
@@ -159,6 +159,8 @@ struct Held {
     /// The sessions whose presence file is given up unread: a reading
     /// leaves each out and stays whole, saying it left one out.
     given_up: BTreeSet<String>,
+    /// The messages filed straight to their day, never told of.
+    filed: BTreeSet<String>,
     /// How many times a message has been read.
     messages_read: usize,
     /// How many times a message was asked to be put, kept or not.
@@ -593,6 +595,12 @@ impl Memory {
         self.held().messages_put
     }
 
+    /// The messages filed straight to their day
+    /// ([`Store::file_message`]), in the order of their ids.
+    pub fn filed(&self) -> Vec<String> {
+        self.held().filed.iter().cloned().collect()
+    }
+
     /// Holds `body` as message `id` without telling anyone, as one a watch
     /// missed.
     pub fn miss(&self, id: &str, body: Value) {
@@ -867,6 +875,27 @@ impl Store for Memory {
         body.as_object_mut().map(|fields| fields.remove("session"));
         held.messages.insert(id.to_owned(), body);
         held.tell(&Change::Message(id.to_owned()));
+        Ok(true)
+    }
+
+    fn file_message(&self, id: &str, body: &Value) -> io::Result<bool> {
+        safe(id)?;
+        if sent_at(id).and_then(day_of).is_none() {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("the message {id:?} says no day to file it under"),
+            ));
+        }
+        let mut held = self.held();
+        if held.messages.contains_key(id) {
+            return Ok(false);
+        }
+        // As the folders keep one: no message says a session. And
+        // none is told of it.
+        let mut body = body.clone();
+        body.as_object_mut().map(|fields| fields.remove("session"));
+        held.messages.insert(id.to_owned(), body);
+        held.filed.insert(id.to_owned());
         Ok(true)
     }
 

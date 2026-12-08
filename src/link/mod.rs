@@ -207,7 +207,10 @@ const HELD_FOR: Duration = Duration::from_secs(60 * 60);
 /// is a question whose use is gone, and a week of a busy machine's
 /// lines is a burst at the one node every room's link ends at. One
 /// that kept no mark reads back [`HELD_FOR`] before its link's
-/// reach and no further ([`Back::Hour`]).
+/// reach and no further ([`Back::Hour`]). The end that hears a
+/// worker keeps what it reads back from further than that before
+/// its own reach, but wakes nobody for it
+/// ([`End::brings_none_so_old`]).
 const READ_BACK: Duration = Duration::from_secs(24 * 60 * 60);
 
 /// How many of those lines a reading sends at once, the oldest
@@ -1779,6 +1782,7 @@ async fn run_paced(
             ..DayRead::default()
         },
         paths: Paths::default(),
+        filed: 0,
         lender: lends_to(starting.as_ref(), worker || releases, name_booked),
         hand: hand_of(starting.as_ref()),
         hyphae: hyphae::Answering::new().reading_views(other.views),
@@ -1969,6 +1973,7 @@ async fn run_paced(
         }
     }
     end.say_paths();
+    end.say_filed();
     let waited = end.leave_waiting();
     let held = end.leave_held();
     let result = end.leave(result);
@@ -4739,6 +4744,9 @@ struct End<S: Store> {
     /// The paths the other end named for its lines since the log
     /// last said so ([`Self::note_path`]).
     paths: Paths,
+    /// How many of the other end's lines were filed since the log
+    /// last said so ([`Self::say_filed`]).
+    filed: usize,
     _claim: Claim,
 }
 
@@ -5619,6 +5627,7 @@ impl<S: Store> End<S> {
     /// within its minute took a worker's word and left no mark of it.
     fn say_what_is_left(&mut self) {
         self.say_paths();
+        self.say_filed();
         if let Some(line) = self.late.owed(&self.other) {
             said!("{line}");
         }
@@ -5937,7 +5946,10 @@ impl<S: Store> End<S> {
     /// reads at its next turn. One held already is answered as held
     /// and never put: a put would lay it, and wake for it, were the
     /// line let go, or moved to its day's folder, between the look
-    /// and the put.
+    /// and the put. One sent before anything this link could bring
+    /// ([`Self::brings_none_so_old`]) is filed in its day's folder
+    /// and is no line this frame kept either: nobody is woken for
+    /// it, and the log counts it ([`Self::say_filed`]).
     async fn hear_message(&mut self, id: &str, body: &Value) -> bool {
         self.has.insert(id.to_owned());
         // Noted before it is kept, so the node, which looks a minute
@@ -5956,19 +5968,71 @@ impl<S: Store> End<S> {
             }
             "only this machine's node speaks under its name, and this machine holds no such line"
         } else {
-            let kept = self.store.put_message(id, body);
+            let filed = self.brings_none_so_old(id);
+            let kept = if filed {
+                self.store.file_message(id, body)
+            } else {
+                self.store.put_message(id, body)
+            };
             // A message carried again, as after a link drops, woke its
             // sessions when it first came.
             let new = matches!(kept, Ok(true));
-            if new {
+            if new && filed {
+                self.filed += 1;
+            } else if new {
                 self.late.kept(id, now());
                 self.wake_parked(id, body).await;
             }
             self.kept(id, kept.map(drop));
-            return new;
+            return new && !filed;
         };
         self.kept(id, Err(io::Error::new(io::ErrorKind::InvalidData, refused)));
         false
+    }
+
+    /// Whether the message `id` says it was sent before anything
+    /// this link could bring: the other end is heard as a worker,
+    /// and the id says it was sent over [`HELD_FOR`] and
+    /// [`store::NOTED_WITHIN`] before this link's reach. A worker
+    /// passes on no word but its own sessions' ([`Homed::passing`]),
+    /// so its link brings what they said since its reach, what it
+    /// held back, an hour at most by when it was sent, and what a
+    /// first reading reads back, as far ([`Back::Hour`]); the ten
+    /// minutes more are for two clocks, and for the two ends' marks
+    /// of when they last heard each other, which each keeps apart.
+    /// One older comes of a reading from a mark kept long before, or
+    /// of a build that read a day back: on 8 December 2026 each room
+    /// that took a build said a day of its lines again, each the
+    /// home didn't hold was kept there as new and sent on, and seats
+    /// woke to answer talk a day old.
+    ///
+    /// An end that is no worker passes on what other machines'
+    /// sessions said, as old as their own links brought it, so
+    /// nothing it sends is judged so; nor is an id that says no
+    /// time.
+    fn brings_none_so_old(&self, id: &str) -> bool {
+        let bound = (self.reach)
+            .saturating_sub(millis(HELD_FOR))
+            .saturating_sub(store::NOTED_WITHIN);
+        self.hears_a_worker() && store::folders::sent_at(id).is_some_and(|at| at < bound)
+    }
+
+    /// Says in the log how many of the other end's lines this end
+    /// filed since it last said so ([`Self::brings_none_so_old`]):
+    /// once a minute, at the keep, and as the link ends, left or
+    /// dropped, as [`Self::say_paths`] says its own.
+    fn say_filed(&mut self) {
+        let filed = std::mem::take(&mut self.filed);
+        if filed > 0 {
+            said!(
+                "{} filed {filed} of {}'s lines, each sent over {} minutes before this link's \
+                 reach, further back than a worker's link brings any: each lies in its day's \
+                 folder, told to nobody",
+                self.here,
+                self.other,
+                millis(HELD_FOR).saturating_add(store::NOTED_WITHIN) / 60_000
+            );
+        }
     }
 
     /// Wakes each session parked on this machine that the message `id`,
@@ -11172,6 +11236,7 @@ impl<S: Store> End<S> {
         self.keep_held_back(false);
         self.say_unkept();
         self.say_paths();
+        self.say_filed();
         // Those said back and counted are said by the clock too, so a
         // burst that stops is dated within its time and a keep.
         if let Some(line) = self.said_again.owed(tokio::time::Instant::now()) {
@@ -56180,6 +56245,57 @@ mod tests {
             }
             assert_eq!(path_said(&heard, &own), Value::Null, "{why}");
         }
+    }
+
+    // KP0L6A (608e4a42), 8 December 2026: rooms that took a build
+    // read a day of their own sessions' lines back to their home,
+    // and each the home didn't hold was kept there as new: told to
+    // its node, sent on to every room that could use it, and seats
+    // woke to answer talk a day old. A worker passes on no word but
+    // its own sessions', so its link brings none sent before its
+    // reach but one held back an hour at most, or read back that
+    // far, with ten minutes for two clocks: one older is filed in
+    // its day's folder, told to nobody, and counted in the log.
+    #[tokio::test(start_paused = true)]
+    async fn a_workers_line_older_than_its_link_could_bring_is_filed_and_told_to_nobody() {
+        let before = crate::lines::said().len();
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        // No link to gull was ever marked, so this one reaches back
+        // to its opening, and brings none sent 70 minutes before.
+        let (end, lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let aged = |minutes: i64, n: usize| {
+            let id = recent(minutes * 60_000, "GULL02", n);
+            let body = json!({"id": id, "from": "GULL02", "to": ["@HERN01"], "text": "a line"});
+            (id, body)
+        };
+        let (older, olders) = aged(75, 0);
+        let (within, withins) = aged(65, 1);
+        let (fresh, freshs) = aged(0, 2);
+        for (id, body) in [(&older, olders), (&within, withins), (&fresh, freshs)] {
+            says_pathed(&mut writing, id, json!({"body": body})).await;
+        }
+        until(&skiff, |store| store.message(&fresh).is_some()).await;
+        assert_eq!(
+            skiff.filed(),
+            std::slice::from_ref(&older),
+            "the one sent before its link could bring it isn't filed, or another is"
+        );
+        let kept = skiff.message(&older).expect("it is kept all the same");
+        assert_eq!(
+            (kept["worker"].as_str(), skiff.message(&within).is_some()),
+            (Some("gull"), true),
+            "it is kept as a worker's word, and the one within the bound is kept"
+        );
+        drop((lines, writing));
+        let _ = end.await;
+        let said = said_past(before, "skiff filed 1 of gull's lines");
+        assert!(
+            said.len() == 1
+                && said[0].contains("sent over 70 minutes before this link's reach")
+                && said[0].contains("told to nobody"),
+            "the log counts what was filed, once: {said:?}"
+        );
     }
 
     // Our round on this change (council 000043): what was taken on a

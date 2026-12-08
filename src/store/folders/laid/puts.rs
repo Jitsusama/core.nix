@@ -1,5 +1,6 @@
 //! A put into the closed `messages/`: what says a message was said
-//! already, and what is written over.
+//! already, and what is written over. And a filing there, straight
+//! into a day's folder.
 
 use std::io;
 
@@ -81,6 +82,62 @@ impl Folders {
         let unread = || self.strict() && folders().any(|folder| folder.loose(file));
         if new || unread() {
             write_in(messages, file, body)?;
+        } else {
+            let bytes = serde_json::to_vec(body).map_err(io::Error::other)?;
+            messages.keep(file, &bytes)?;
+        }
+        self.forgets(id);
+        self.hourly();
+        Ok(new)
+    }
+
+    /// Files `body` as the message `id`, whose file is `file`, in
+    /// the folder `day` of the closed folder `messages`, its day's,
+    /// and says whether it was new, by the looks
+    /// [`Self::put_closed`] makes: not where a copy is kept of it,
+    /// nor where a file of this account's stands under its name at
+    /// the top or in its day's folder, nor where a file there with
+    /// no copy says these very words, which are kept as its copy.
+    /// One that is new is written in its day's folder, made where
+    /// there is none, with its copy. Nothing is written at the top,
+    /// so no file there is written over as a put writes over one:
+    /// whatever stands under the name of a line this old is read
+    /// behind its copy from then on, as any laid over a put is.
+    pub(in crate::store::folders) fn file_closed(
+        &self,
+        messages: &Folder,
+        (id, file): (&str, &str),
+        day: &str,
+        body: &Value,
+    ) -> io::Result<bool> {
+        if Self::copy_of(messages, id, file)?.is_some() {
+            return Ok(false);
+        }
+        let its_day = messages.folder_closed(day).ok();
+        let folders = || std::iter::once(messages).chain(its_day.as_ref());
+        let own = |folder: &Folder| matches!(folder.read(file), Ok(Some(_)));
+        if folders().any(own) {
+            return Ok(false);
+        }
+        // The words a put reads a file there for, a `session` and
+        // where it was heard apart.
+        let words = |mut said: Value| {
+            if let Some(words) = said.as_object_mut() {
+                words.remove("session");
+                words.remove("heardFrom");
+            }
+            said
+        };
+        let put = words(body.clone());
+        let same = |folder: &Folder| {
+            let laid = folder.stands_within(file, LAID_MOST).ok().flatten();
+            let laid = laid.and_then(|laid| serde_json::from_slice::<Value>(&laid).ok());
+            laid.is_some_and(|laid| words(laid) == put)
+        };
+        let new = !folders().any(same);
+        if new {
+            messages.make_folder(day)?;
+            write_in(&messages.folder_closed(day)?, file, body)?;
         } else {
             let bytes = serde_json::to_vec(body).map_err(io::Error::other)?;
             messages.keep(file, &bytes)?;

@@ -15,3 +15,7 @@ What `../laid.rs` keeps apart from itself, each a module of it:
   That end's mark among the claims and each store's look for it, the
   hourly line that the stricter close is off, and a listing less what
   an end from before wrote since.
+- `puts.rs`: a put into the closed folder, what says there that a
+  message was said already and what is written over; and a filing
+  there, straight into a day's folder with its copy, which answers by
+  the same looks and writes nothing at the top.

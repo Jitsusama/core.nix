@@ -1815,6 +1815,35 @@ impl Store for Folders {
         write_in(&messages, &file, body).map(|()| true)
     }
 
+    fn file_message(&self, id: &str, body: &Value) -> io::Result<bool> {
+        let file = format!("{}.json", safe(id)?);
+        let Some(day) = sent_at(id).and_then(day_of) else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                format!("the message {id:?} says no day to file it under"),
+            ));
+        };
+        // As a put leaves it out: no message says a session.
+        let unsaid = (body.get("session").is_some()).then(|| {
+            let mut body = body.clone();
+            body.as_object_mut().map(|fields| fields.remove("session"));
+            body
+        });
+        let body = unsaid.as_ref().unwrap_or(body);
+        let messages = self.folder("messages")?;
+        if messages.closed() {
+            return self.file_closed(&messages, (id, &file), &day, body);
+        }
+        // The looks a put makes: its day's folder, the top, and a
+        // copy kept while the folder was closed.
+        let in_its_day = (messages.folder(&day)).is_ok_and(|day| day.holds(&file));
+        if in_its_day || messages.holds(&file) || self.lingering(&file).is_some() {
+            return Ok(false);
+        }
+        messages.make_folder(&day)?;
+        write_in(&messages.folder(&day)?, &file, body).map(|()| true)
+    }
+
     fn tidy_messages(&self, now: i64) -> io::Result<super::Tidied> {
         // The folder as it stands, closed or not: a tidy moves and lets
         // go by a file's name and age, whoever wrote it, as any account

@@ -38,6 +38,11 @@ of it that shares its helpers:
   message standing once the folder is the account's alone, a copy cut
   short as it was written, and a put whose day's folder can't be
   opened.
+- `filed.rs`: a message filed straight into its day's folder. Where
+  it lies in a folder of the account's alone and in a closed one,
+  that the folders and the memory store answer a filing as they
+  answer a put, that one held already is filed no second time, and
+  that an id that says no time is refused.
 - `reach.rs`: what a laid file may say. Nothing that steers the
   machine, goes to the whole of it, withdraws another's or is a node's
   alone to write, and no more or longer targets than a worker's
