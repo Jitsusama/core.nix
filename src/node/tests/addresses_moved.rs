@@ -617,6 +617,46 @@ async fn a_way_never_reached_waits_a_minute_after_a_hurry_and_doubles_from_there
     );
 }
 
+// A way never reached was held hurried in a wait of 32 seconds and
+// in one of ten minutes, and in none between: a rule that cut only
+// the grown wait to a minute passed every test.
+#[tokio::test(start_paused = true)]
+async fn a_way_never_reached_hurried_in_a_wait_of_four_minutes_waits_a_minute_after() {
+    let began = tokio::time::Instant::now();
+    let mut way = kept(Fails::Unheard);
+    moves_at(&way, began, 300_500).await;
+    tokio::time::sleep_until(began + Duration::from_secs(490)).await;
+    assert_eq!(
+        dialled_at(&mut way, began),
+        [0, 2, 6, 14, 30, 62, 126, 254, 301, 361, 481],
+        "its wait had grown to 256 seconds: the move has it dialled as it is seen, and again \
+         a minute and three after, not left the 256"
+    );
+}
+
+// The one flap held came every eleven seconds. Moves far enough
+// apart give each hurry its waits of a minute and two in full.
+#[tokio::test(start_paused = true)]
+async fn a_way_never_reached_is_dialled_nine_times_in_ten_minutes_by_moves_minutes_apart() {
+    let began = tokio::time::Instant::now();
+    let mut way = kept(Fails::Unheard);
+    // A move each 201 seconds, so none is counted at the instant
+    // a hurry ten minutes before it is that long past.
+    for flap in 0..6 {
+        moves_at(&way, began, 1_100_500 + flap * 201_000).await;
+    }
+    tokio::time::sleep_until(began + Duration::from_secs(2300)).await;
+    assert_eq!(
+        dialled_at(&mut way, began),
+        [
+            0, 2, 6, 14, 30, 62, 126, 254, 510, 1022, 1101, 1161, 1281, 1302, 1362, 1482, 1503,
+            1563, 1683, 1704, 1764, 1884, 1905, 1965, 2085, 2106, 2166, 2286
+        ],
+        "each move is a hurry, three in any ten minutes, and each has it dialled as it is \
+         seen and a minute and three after: nine dials in each ten minutes"
+    );
+}
+
 // The line was said as each third hurry was spent, and under a flap
 // that goes on a hurry comes back and is spent every few minutes: a
 // failed way said it three times in each ten minutes.
