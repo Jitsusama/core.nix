@@ -17,12 +17,14 @@
 //!   emphasis or put in quotes reads as one written plainly. A
 //!   description that only quotes the words is held too, which is the
 //!   safe way to be wrong, and the refusal names the words to take
-//!   out.
+//!   out. The marks of unfinished work (`UNFINISHED`) are read in the
+//!   title alone: a body says "wip" of other things than itself.
 //! - Someone turned it back into a draft after it was ready for
 //!   review. That is how a person stops a change, and an ask to merge
 //!   doesn't undo it, whoever asks: a lock-follows installed before it
 //!   learned to say so (below) asks through main's merge-net with no
-//!   word of its own, and is stopped here.
+//!   word of its own, and is stopped here. Who turned it back isn't
+//!   weighed: lock-follows and its owner may share a login.
 //! - GitHub shows another commit as its head than the one asked of, so
 //!   no pull request is marked ready for a commit it doesn't hold.
 //! - GitHub doesn't say what it is, so none is marked ready unread.
@@ -35,7 +37,9 @@
 //! held one is refused before anything builds, and again as the yes is
 //! said, since a weighing takes minutes and its owner may have pushed,
 //! written "do not merge" or turned it back meanwhile. GitHub's answer
-//! is one read, so its parts are of one moment.
+//! is one read, so its parts are of one moment. Where no pull request
+//! is found at the commit by then, since it was pushed to or closed,
+//! no yes is said either: the ask began as one to merge that draft.
 //!
 //! A fenced asker's `gh` may be refused the call that marks a draft
 //! ready. The yes is then withheld, with why and the step that marks
@@ -54,8 +58,10 @@ pub const LEAVES: &str = "MERGE_NET_LEAVES_DRAFTS";
 /// What `ready` makes of whether a head's pull request is a draft.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Draft {
-    /// None, or no pull request.
+    /// No pull request is found at the commit.
     No,
+    /// A pull request, by its number, that is no draft.
+    Ready(u64),
     /// One, by its number, that this ask marks ready for review as it
     /// says its yes.
     Lifts(u64),
@@ -65,7 +71,7 @@ pub enum Draft {
 
 /// The words that, in a draft's title or body, say it isn't to merge,
 /// as [`plain`] leaves them.
-const NOT_TO_MERGE: [&str; 10] = [
+const NOT_TO_MERGE: [&str; 7] = [
     "do not merge",
     "don't merge",
     "dont merge",
@@ -73,10 +79,13 @@ const NOT_TO_MERGE: [&str; 10] = [
     "not to be merged",
     "do not land",
     "don't land",
-    "not to land",
-    "wip",
-    "work in progress",
 ];
+
+/// The words that, in a draft's title, say it is unfinished, as
+/// [`plain`] leaves them. In a body they are ordinary prose, and a
+/// round on 8 December found them holding drafts that only spoke of
+/// other work.
+const UNFINISHED: [&str; 2] = ["wip", "work in progress"];
 
 /// `described` in lower case, each run of anything but letters, digits
 /// and an apostrophe within a word one space: what a mark reads as
@@ -109,13 +118,18 @@ fn plain(described: &str) -> String {
     spaced.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// The words of `described`, a pull request's title and body, that say
-/// it isn't to merge, if any do, as whole words.
+/// The words of `described`, a pull request's title on its first line
+/// and its body after, that say it isn't to merge, if any do, as whole
+/// words.
 fn held_by(described: &str) -> Option<&'static str> {
-    let described = format!(" {} ", plain(described));
+    let spaced = |text: &str| format!(" {} ", plain(text));
+    let says = |text: &str, words: &str| text.contains(&format!(" {words} "));
+    let whole = spaced(described);
+    let title = spaced(described.lines().next().unwrap_or_default());
     NOT_TO_MERGE
         .into_iter()
-        .find(|words| described.contains(&format!(" {words} ")))
+        .find(|words| says(&whole, words))
+        .or_else(|| UNFINISHED.into_iter().find(|words| says(&title, words)))
 }
 
 /// What GitHub says of a pull request as its draft is judged, from
@@ -169,13 +183,14 @@ fn of(pull: &Pull, asks: &Asks) -> Draft {
         Ok(seen) => seen,
         Err(why) => {
             return Draft::Held(format!(
-                "#{number} is a draft, and GitHub couldn't be asked whether its description \
-                 says it isn't to merge, so it is left one: {why}; {again}"
+                "#{number} is a draft, and GitHub couldn't be asked what it holds, whether \
+                 it was turned back or whether its description says it isn't to merge, so \
+                 it is left one: {why}; {again}"
             ));
         }
     };
     if !seen.draft {
-        return Draft::No;
+        return Draft::Ready(number);
     }
     if seen.head != asks.commit {
         return elsewhere(&seen.head);
@@ -183,8 +198,8 @@ fn of(pull: &Pull, asks: &Asks) -> Draft {
     if let Some(turned) = seen.turned {
         return Draft::Held(format!(
             "#{number} was turned back into a draft {turned}, which stops it until it is \
-             marked ready for review again, so merge-net leaves it one; once whoever turned \
-             it back marks it ready, {again}"
+             marked ready for review again, so merge-net leaves it one; once it may go, \
+             mark it ready (gh pr ready {number}), then {again}"
         ));
     }
     match held_by(&seen.described) {
@@ -197,12 +212,13 @@ fn of(pull: &Pull, asks: &Asks) -> Draft {
 }
 
 /// What `ready` says where GitHub couldn't be asked, for `why`, whether
-/// `commit`'s pull request is a draft.
-fn unasked(commit: &str, why: &str) -> String {
+/// the head's pull request is a draft, as its own steps are read. As
+/// the yes is said the same failure refuses, in other words
+/// ([`Lift::then`]).
+pub fn unasked(why: &str) -> String {
     format!(
-        "GitHub couldn't be asked whether {}'s pull request is a draft, so that isn't said \
-         here; GitHub merges no draft all the same: {why}",
-        short(commit)
+        "GitHub couldn't be asked whether the head's pull request is a draft, so that isn't \
+         said here; GitHub merges no draft all the same: {why}"
     )
 }
 
@@ -236,21 +252,23 @@ fn view(slug: &str, number: u64) -> Result<Vec<String>, String> {
 }
 
 /// What GitHub's `answer` to [`SEEN`] says of the pull request; `Err`
-/// where any part of it is missing, so nothing unread is taken as
-/// said.
+/// where any part of it is missing, a body that is no text among
+/// them, so nothing unread is taken as said. GitHub gives a pull
+/// request with no description an empty body, never none.
 fn seen(answer: &str) -> Result<Seen, String> {
     let answer: Value = serde_json::from_str(answer)
         .map_err(|error| format!("GitHub's answer couldn't be read: {error}"))?;
     let pull = &answer["data"]["repository"]["pullRequest"];
-    let (Some(title), Some(draft), Some(head), Some(turns)) = (
+    let (Some(title), Some(body), Some(draft), Some(head), Some(turns)) = (
         pull["title"].as_str(),
+        pull["body"].as_str(),
         pull["isDraft"].as_bool(),
         pull["headRefOid"].as_str(),
         pull["timelineItems"]["nodes"].as_array(),
     ) else {
         return Err(
-            "GitHub's answer lacked the pull request's title, draft state, head or whether \
-             it was turned back into a draft"
+            "GitHub's answer lacked the pull request's title, body, draft state, head or \
+             whether it was turned back into a draft"
                 .to_owned(),
         );
     };
@@ -262,7 +280,7 @@ fn seen(answer: &str) -> Result<Seen, String> {
         format!("by {who} at {when}")
     });
     Ok(Seen {
-        described: format!("{title}\n{}", pull["body"].as_str().unwrap_or_default()),
+        described: format!("{title}\n{body}"),
         draft,
         head: head.to_owned(),
         turned,
@@ -276,8 +294,8 @@ fn mark<'a>(slug: &'a str, number: &'a str) -> [&'a str; 5] {
 }
 
 /// Whether `commit`'s pull request is a draft, and what this ask makes
-/// of one (`of`); `Err` with what its writer is told when GitHub can't
-/// say whether it is. The pull request is the one a review's findings
+/// of one (`of`); `Err` with why when GitHub can't say whether it is.
+/// The pull request is the one a review's findings
 /// are read by (`pulls::of_head`): asked by the tree's `branch` alone,
 /// `ready` asked of another change's head said this branch's draft of
 /// it, and from a tree on no branch said none.
@@ -300,18 +318,15 @@ fn as_draft(asked: Asked, asks: &Asks) -> Result<Draft, String> {
     match asked {
         Ok(Some(pull)) => match pull.draft {
             Some(true) => Ok(of(&pull, asks)),
-            Some(false) => Ok(Draft::No),
+            Some(false) => Ok(Draft::Ready(pull.number)),
             // Taken as no draft, it passed one with no word.
-            None => Err(unasked(
-                asks.commit,
-                &format!(
-                    "GitHub's answer gave #{} no draft state that reads",
-                    pull.number
-                ),
+            None => Err(format!(
+                "GitHub's answer gave #{} no draft state that reads",
+                pull.number
             )),
         },
         Ok(None) => Ok(Draft::No),
-        Err(why) => Err(unasked(asks.commit, &why)),
+        Err(why) => Err(why),
     }
 }
 
@@ -377,11 +392,19 @@ impl Lift {
         };
         let still = match again() {
             // Marked ready by another hand while this weighed.
-            Ok(Draft::No) => return say(Marked(())),
+            Ok(Draft::Ready(now)) if now == number => return say(Marked(())),
             Ok(Draft::Lifts(now)) if now == number => Ok(()),
-            Ok(Draft::Lifts(now)) => Err(format!(
+            Ok(Draft::Ready(now) | Draft::Lifts(now)) => Err(format!(
                 "the commit asked of was #{number}'s head and is now #{now}'s, so neither \
                  is marked ready; ask merge-net ready again"
+            )),
+            // Read as marked ready, a draft pushed to from the asking
+            // tree while this weighed was told yes, unmarked.
+            Ok(Draft::No) => Err(format!(
+                "#{number} was a draft at the commit asked of, and no pull request is found \
+                 at it now: it was pushed to or closed while this ask weighed, or this tree \
+                 left its branch, so it isn't marked ready and no yes is said; ask merge-net \
+                 ready of the head it has now"
             )),
             Ok(Draft::Held(said)) => Err(said),
             Err(why) => Err(format!(
