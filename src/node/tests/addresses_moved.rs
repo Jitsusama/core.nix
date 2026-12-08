@@ -177,3 +177,19 @@ async fn a_link_whose_path_died_unsaid_is_dialled_again_within_fifteen_seconds_o
          dialled again within fifteen seconds of the move, where it was after {again:?}"
     );
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_link_ended_at_a_move_says_in_the_log_that_its_path_is_taken_as_gone() {
+    let _ = dialled_again_after_a_move(false, Duration::from_secs(120)).await;
+    let said = crate::lines::said();
+    assert!(
+        said.iter().any(|line| {
+            line.starts_with("the link over a provider's way in to wren failed: ")
+                && line.ends_with(
+                    "wren said nothing in the 10s after this machine's own addresses moved, \
+                     though asked for a word, so the path to it is taken as gone",
+                )
+        }),
+        "the link's end is said with its cause, where the log said {said:?}"
+    );
+}

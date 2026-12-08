@@ -283,8 +283,10 @@ mod tests {
     use std::sync::{Mutex, OnceLock};
 
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::sync::mpsc;
 
     use super::*;
+    use crate::link::starts::Ask;
 
     fn at(v4: [u8; 4]) -> Sends {
         Sends {
@@ -402,13 +404,17 @@ mod tests {
         /// How the link's reading ended, once it has, with all it
         /// read first.
         read: tokio::task::JoinHandle<(Vec<u8>, io::Result<usize>)>,
+        /// What skiff's end of the link writes through.
+        writing: Box<dyn tokio::io::AsyncWrite + Unpin + Send>,
         /// What skiff's node asks of wren through this link.
         asks: Asks,
         minding: Option<Minding>,
         _watching: Watching,
     }
 
-    fn minded(named: bool) -> Minded {
+    /// A link as [`Minded`] has it, with what skiff's end reads
+    /// through left for the test to read by.
+    fn linked(named: bool) -> (Minded, Box<dyn tokio::io::AsyncRead + Unpin + Send>) {
         let (near, far) = tokio::io::duplex(64);
         let (reading, writing) = tokio::io::split(near);
         let mut connection = Connection {
@@ -429,20 +435,26 @@ mod tests {
         let sent = move || *said.lock().expect("what it sends from");
         let watching = moved.watch_by(sent, Duration::from_secs(1));
         let minding = moved.minds_by(&mut connection, asks.clone());
-        let mut reading = connection.reading;
-        let read = tokio::spawn(async move {
+        let link = Minded {
+            sends,
+            far,
+            read: tokio::spawn(async { (Vec::new(), Ok(0)) }),
+            writing: connection.writing,
+            asks,
+            minding: Some(minding),
+            _watching: watching,
+        };
+        (link, connection.reading)
+    }
+
+    fn minded(named: bool) -> Minded {
+        let (mut link, mut reading) = linked(named);
+        link.read = tokio::spawn(async move {
             let mut all = Vec::new();
             let ended = reading.read_to_end(&mut all).await;
             (all, ended)
         });
-        Minded {
-            sends,
-            far,
-            read,
-            asks,
-            minding: Some(minding),
-            _watching: watching,
-        }
+        link
     }
 
     impl Minded {
@@ -450,6 +462,17 @@ mod tests {
         async fn moves(&self, after: Duration) {
             *self.sends.lock().expect("what it sends from") = at([192, 0, 2, 5]);
             tokio::time::sleep(after).await;
+        }
+
+        /// Takes the ask of wren as the link's loop would, and writes
+        /// a frame as the loop does for it.
+        async fn frames(&mut self, asked: &mut mpsc::UnboundedReceiver<Ask>) -> Ask {
+            let ask = asked.try_recv().expect("wren is asked for a word");
+            self.writing
+                .write_all(b"an ask\n")
+                .await
+                .expect("the ask is written");
+            ask
         }
 
         /// Whether the link's reading has ended, a moment given it.
@@ -490,6 +513,20 @@ mod tests {
                     .to_owned(),
                 Vec::new()
             )
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_link_asked_and_silent_is_ended_within_a_second_of_its_ten() {
+        let mut link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(2)).await;
+        let _ask = link.frames(&mut asked).await;
+        let ended = tokio::time::timeout(Duration::from_secs(11), &mut link.read).await;
+        assert!(
+            matches!(ended, Ok(Ok((_, Err(_))))),
+            "the ask was written and wren said nothing, so the reading failed within eleven \
+             seconds: {ended:?}"
         );
     }
 
