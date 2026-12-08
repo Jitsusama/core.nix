@@ -340,3 +340,12 @@ rows it shows, so the window is full from line 152 to its foot
 with both boxes one row, where `folds-1` left three bare rows.
 From the kept check as it stands at that commit, run once. Its
 own README has the table, the keys and what the run doesn't show.
+
+## search-cells-1
+
+Core's branch `jitsusama/portal-search-cells` at 661b864cc797:
+the finder's Search list, which holds what every cell says of
+itself under each cell, and a word typed that keeps the two
+cells that say it with the line of each that does. From the kept
+check as it stands at that commit, run once. Its own README has
+the table, the keys and what the run doesn't show.
