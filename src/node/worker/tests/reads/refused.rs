@@ -6,11 +6,11 @@ use std::os::unix::fs::PermissionsExt as _;
 
 use serde_json::json;
 
-use super::stood::{asked, beside, handed_nothing, refused, refused_by, soon, went};
+use super::stood::{asked, beside, refused, refused_by, went};
 use super::{client_of, room, room_below};
 use crate::node::Shared;
 use crate::node::tests::P4343;
-use crate::node::tests::carried::{self, carried, handed, said};
+use crate::node::tests::carried::{carried, handed, said};
 use crate::store::memory::Memory;
 use crate::wire::{Answer, NO_SUCH_ASK};
 
@@ -129,49 +129,6 @@ async fn a_connection_that_opens_with_an_ask_of_a_take_is_said_by_the_line_namin
         ["the worker's session in b0b0d1ce reads how oystercatcher's take went"],
         "one line, and none that names no room: {said:?}"
     );
-}
-
-// Council 20261207T213244523-000002 (F22), 7 December 2026: an ask
-// refused for the four in hand left no line, so a hold that took a
-// room's every place, or one refused for it, showed nowhere.
-#[tokio::test]
-async fn an_ask_refused_for_the_four_in_hand_is_said_on_the_log_by_its_hold_and_room() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let room = room(dir.path(), Some("\"fence\""));
-    let (mut lines, mut writing) = carried(&room, &beside("greenshank")).await;
-    let of_greenshank = json!({"Stood": {"machine": "greenshank"}});
-    let mut first = asked(&room, of_greenshank.clone());
-    assert_eq!(
-        handed(&mut lines, &mut first).await,
-        json!({"ask": 0, "asked": "Stood"}),
-        "greenshank's link is handed the first seat's ask"
-    );
-    let mut behind = Vec::new();
-    for _ in 0..3 {
-        let mut seat = client_of(&room);
-        seat.say(&of_greenshank);
-        let read = handed_nothing(&mut lines, asked(&room, json!("Builders")))
-            .await
-            .expect("the seat's run");
-        assert!(read["Ok"]["Builders"].is_array(), "a read between: {read}");
-        behind.push(seat);
-    }
-    let why = soon(handed_nothing(&mut lines, refused(&room, &of_greenshank))).await;
-    assert!(
-        why.starts_with("4 asks of how greenshank's take went"),
-        "the fifth is refused: {why}"
-    );
-    let told = "the worker's session in 5e551011 is refused how greenshank's take went, 4 \
-                asks of it being in hand";
-    let said = crate::lines::said();
-    assert_eq!(
-        said.iter().filter(|line| *line == told).count(),
-        1,
-        "the refusal is said once, by its hold and the room: {said:?}"
-    );
-    let went = went("greenshank");
-    carried::said(&mut writing, &json!({"ask": 0, "reply": went.clone()})).await;
-    assert_eq!(first.await.expect("the seat's run"), went);
 }
 
 // Council 20261207T213244523-000002 (F22), 7 December 2026: an ask
