@@ -8574,10 +8574,18 @@ impl<S: Store> Shared<S> {
     /// before a node here first kept those is told. None is told
     /// while the carries can't be read, since
     /// which session is away on one can't be told then, as no end is
-    /// ([`Self::ended_records`]), which says why.
+    /// ([`Self::ended_records`]), which says why; the goings are taken
+    /// in all the same, so the order they are known in holds through
+    /// it ([`ended::lost::Telling::known_gone`]).
     fn tell_lost(&self, sessions: &[Session], now: jiff::Timestamp) {
         use ended::lost;
+        let gone = self.store.gone();
+        let gone: Vec<Session> = gone
+            .iter()
+            .filter_map(|one| mesh::session(one, &self.machine))
+            .collect();
         let Ok(away) = self.carried_away() else {
+            self.lost.known_gone(&gone, now);
             return;
         };
         let coming_back = {
@@ -8609,11 +8617,6 @@ impl<S: Store> Shared<S> {
             end_relayed: &|machine, held| self.lost.end_relayed(machine, held),
             before: &|gone, other| self.lost.before(gone, other),
         };
-        let gone = self.store.gone();
-        let gone = gone
-            .iter()
-            .filter_map(|one| mesh::session(one, &self.machine))
-            .collect();
         let gone = self.lost.gone_since(gone, sessions, &self.machine, now);
         let mut lanes = lost::here(&ended, sessions, &known, now);
         lanes.extend(lost::elsewhere(&gone, sessions, &known, now));
