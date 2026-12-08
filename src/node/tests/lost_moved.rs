@@ -273,3 +273,35 @@ async fn a_lane_that_went_on_to_this_machine_and_ended_here_is_no_loss_where_it_
     let told = told_lost(&store);
     assert_eq!(told.len(), 1, "a later loss on tern is told: {told:?}");
 }
+
+// Our council 000131, 8 December 2026: whether a word was its
+// machine's own was read off the word alone, so a session that
+// landed on this machine and said `relayedFrom`, as whatever writes
+// its presence here may have it say, was taken for a stub. Its move
+// on was never kept, and once it ended here its starter was told it
+// was lost on the room it had left, with words to bring it back
+// there. A session under this machine's name is this machine's own
+// word whatever it says relayed it.
+#[tokio::test]
+async fn a_lane_that_landed_here_went_on_whatever_its_word_says_relayed_it() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "m1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0m01", "LANE01"), ("tern", "m1"), 30);
+    let skiff = started(dir.path(), &store);
+    store.remove_presence("0m01", "tern").expect("let go");
+    let here = json!({"session": "0m01", "addresses": ["LANE01"], "groups": [],
+                      "state": "idle", "owner": {"pid": std::process::id()},
+                      "relayedFrom": "tern",
+                      "at": jiff::Timestamp::now().to_string()});
+    store.start_here("0m01", here, true);
+    looks_in(&skiff, 1);
+    assert!(keeps_a_move_on(dir.path()), "it moved on to skiff");
+
+    store.remove_own_presence("0m01").expect("it ends here");
+    looks_in(&skiff, 2);
+    looks_in(&skiff, 14);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 0, "where it left is no loss: {told:?}");
+}
