@@ -2195,6 +2195,19 @@ mod tests {
         );
     }
 
+    // #1678's council (8 December): `false` is what a harness is likeliest
+    // to write to say it would refuse none, and it reads as unreadable.
+    #[test]
+    fn false_said_of_refusing_rooms_cant_be_read_and_keeps_its_session() {
+        let said = carriable("s1", &json!({"refusesRooms": false}));
+        let lines = looks_at(&[said], ease::DAILY);
+        assert!(carried_to(&lines).is_empty(), "{lines:?}");
+        assert_eq!(
+            lines.last().expect("a line")["why"],
+            json!("what S1 says of refusing a room can't be read")
+        );
+    }
+
     #[test]
     fn the_nodes_record_and_the_quests_each_name_orchestrators() {
         let claim = |quests: &[&str]| chain::Claim {

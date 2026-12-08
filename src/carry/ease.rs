@@ -2471,6 +2471,35 @@ pub(super) mod tests {
         );
     }
 
+    // #1678's council (8 December): nothing held either edge of a
+    // session saying it would refuse a room, so the stop could move to
+    // where it also kept a session awake and no test would say.
+    #[test]
+    fn one_that_would_refuse_a_room_still_sleeps_and_goes_to_none_of_the_persons_own() {
+        let refusing = |asleep| Cell {
+            asleep,
+            rooms: Rooms::Refused("it holds a tree".to_owned()),
+            ..cell("s1")
+        };
+        let short = short_realm();
+        assert_eq!(
+            chose(&short, &[refusing(false)], &minutely(&[&short[..]; 11])),
+            sleeps(&["s1"], None),
+            "a sleep moves no tree, so it is put to sleep as any is"
+        );
+        let own = vec![machine("skiff", 86.0), machine("wren", 20.0)];
+        assert_eq!(
+            carries(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
+            Some(("s1", "wren")),
+            "one saying nothing goes to a machine of the person's own"
+        );
+        assert_eq!(
+            why_not(&chose(&own, &[refusing(true)], &hot_for(&own, 11))),
+            "S1 says it would refuse a room: \"it holds a tree\"",
+            "a look carries it nowhere, to none of the person's own either"
+        );
+    }
+
     #[test]
     fn a_session_put_to_sleep_goes_though_its_process_has_ended() {
         let realm = realm();
