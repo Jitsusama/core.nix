@@ -205,7 +205,7 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_move_is_said_once_and_counted_once() {
-        let said = Arc::new(Mutex::new(at([10, 0, 0, 9])));
+        let said = Arc::new(Mutex::new(at([192, 0, 2, 9])));
         let (_watching, mut moves) = watched(&said);
         tokio::time::sleep(Duration::from_secs(5)).await;
         assert_eq!(
@@ -213,13 +213,13 @@ mod tests {
             (0, 0),
             "where the machine stands as the watch starts is no move"
         );
-        *said.lock().expect("what it sends from") = at([10, 0, 0, 5]);
+        *said.lock().expect("what it sends from") = at([192, 0, 2, 5]);
         tokio::time::sleep(Duration::from_secs(5)).await;
         assert_eq!(
             said_moved(),
             [
-                "this machine's own addresses moved: it sends from 10.0.0.5 now, where it sent \
-                 from 10.0.0.9"
+                "this machine's own addresses moved: it sends from 192.0.2.5 now, where it sent \
+                 from 192.0.2.9"
             ],
             "said once, however often it is looked at after"
         );
@@ -229,18 +229,18 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn an_address_lost_and_found_again_is_said_twice_and_counted_once() {
-        let said = Arc::new(Mutex::new(at([10, 0, 0, 9])));
+        let said = Arc::new(Mutex::new(at([192, 0, 2, 9])));
         let (_watching, moves) = watched(&said);
         *said.lock().expect("what it sends from") = Sends::default();
         tokio::time::sleep(Duration::from_secs(2)).await;
-        *said.lock().expect("what it sends from") = at([10, 0, 0, 9]);
+        *said.lock().expect("what it sends from") = at([192, 0, 2, 9]);
         tokio::time::sleep(Duration::from_secs(2)).await;
         assert_eq!(
             said_moved(),
             [
                 "this machine's own addresses moved: it sends from no address now, where it \
-                 sent from 10.0.0.9",
-                "this machine's own addresses moved: it sends from 10.0.0.9 now, where it \
+                 sent from 192.0.2.9",
+                "this machine's own addresses moved: it sends from 192.0.2.9 now, where it \
                  sent from no address",
             ]
         );
@@ -253,29 +253,34 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_watch_dropped_looks_no_more() {
-        let said = Arc::new(Mutex::new(at([10, 0, 0, 9])));
+        let said = Arc::new(Mutex::new(at([192, 0, 2, 9])));
         let (watching, moves) = watched(&said);
         tokio::time::sleep(Duration::from_secs(2)).await;
         drop(watching);
-        *said.lock().expect("what it sends from") = at([10, 0, 0, 5]);
+        *said.lock().expect("what it sends from") = at([192, 0, 2, 5]);
         tokio::time::sleep(Duration::from_secs(5)).await;
         assert_eq!((*moves.borrow(), said_moved().len()), (0, 0));
     }
 
     #[test]
     fn what_a_machine_sends_from_is_said_by_each_kind_it_has() {
-        let v6 = IpAddr::V6(Ipv6Addr::new(0xfd00, 0, 0, 0, 0, 0, 0, 5));
+        let v6 = IpAddr::V6(Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, 5));
         let both = Sends {
             v6: Some(v6),
-            ..at([10, 0, 0, 5])
+            ..at([192, 0, 2, 5])
         };
         let newer = Sends {
             v4: None,
             v6: Some(v6),
         };
         assert_eq!(
-            [both, at([10, 0, 0, 5]), newer, Sends::default()].map(|sends| sends.to_string()),
-            ["10.0.0.5 and fd00::5", "10.0.0.5", "fd00::5", "no address"]
+            [both, at([192, 0, 2, 5]), newer, Sends::default()].map(|sends| sends.to_string()),
+            [
+                "192.0.2.5 and 2001:db8::5",
+                "192.0.2.5",
+                "2001:db8::5",
+                "no address"
+            ]
         );
     }
 
