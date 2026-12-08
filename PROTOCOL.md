@@ -15291,9 +15291,16 @@ refused.
 A sprout begins strict wherever a person's things may be. A room's
 image starts no session strict, a lane's level there being its
 fence, so on a room a sprout begins in the agent fence instead: a
-machine no person works on, whose sessions run as an account of
-their own through a launcher it declares for that fence, and whose
-agent fence opens no forge and no secret. On every other machine it
+machine whose sessions run as an account of their own through a
+launcher it declares for that fence, whose agent fence opens no
+forge and no secret, and which is a room by one of three words,
+each its own. Its node was started as one no person works on. Or
+its node reads for itself the machine that made it, from a record
+laid as it was made, as it reads it to grant that maker's relay.
+Or it declares that its strict fence holds no session of the
+agent's, where a strict lane would be refused every time, so the
+lane begins at the level of its asker's hold instead of nowhere. On
+every other machine it
 is strict, but for a lane begun beside on a machine its maker's
 word names, or its own word of which machine made it, as below. It
 is the agent fence only from a hold the

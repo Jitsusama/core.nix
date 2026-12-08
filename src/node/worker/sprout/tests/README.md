@@ -11,6 +11,12 @@ to an area, each a module of `tests.rs` that shares its helpers:
   The fence a lane on a room declares is pinned here too, beside or
   below its own hold: the agent fence only from a hold the node says
   it started looser than strict, and strict wherever a person works.
+- `below.rs`: the fence a lane below its own hold declares where
+  the node was started as any machine's is. The agent fence where
+  the node reads for itself the machine that made it, or the machine
+  declares that its strict fence holds no session of the agent's;
+  strict, or refused in words, where neither holds, the agent fence
+  opens a secret, or the hold wasn't said looser than strict.
 - `named.rs`: which machine a sprout beside may name. A room is one
   whose own node says no person works there, or one the machine that
   made this one names in the record it keeps here of the machines it
