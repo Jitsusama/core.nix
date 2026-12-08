@@ -1737,6 +1737,21 @@ mod tests {
         );
     }
 
+    // Pinned with it: a wake that names no file, as an empty or a null
+    // one, is read as naming none, so while its pi is yet to go such a
+    // park is its process's holder's and not nobody's.
+    #[test]
+    fn a_parked_session_whose_wake_names_no_file_is_read_as_naming_none() {
+        for wake in [json!(""), Value::Null] {
+            let (presence, here) = parked_by_number(Some(wake.clone()), true);
+            assert_eq!(
+                held_by(&presence, &here).map(|one| one.id.as_str()),
+                Some("5b992038"),
+                "a wake of {wake} names no holder, so its process does"
+            );
+        }
+    }
+
     #[test]
     fn a_hosted_session_is_in_the_window_whose_holder_joins_it() {
         let hosted = |elsewhere: Option<&str>| Presence {
