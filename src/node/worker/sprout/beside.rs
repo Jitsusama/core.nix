@@ -20,6 +20,7 @@ use super::Sprouting;
 use crate::declared::Kind;
 use crate::facts::{Attended, Machine};
 use crate::hold::end::{Asker, Ending};
+use crate::node::ended::Unended;
 use crate::placement::FenceKind;
 use crate::record::{Session, State};
 use crate::share::exchange::Places;
@@ -592,10 +593,11 @@ pub(in crate::node::worker) async fn ended<S: Store>(
 /// the other hold. Why that room refused is its own word as much,
 /// and until the same day went back whole as this node's refusal,
 /// so a room said what it liked to a cell by refusing: it is said
-/// as that room's or the link's to it, after this node's words of
-/// the room and the hold asked, plain and bounded as a refusal
-/// passed on is ([`crate::node::ended::unended`]), the words the
-/// node's own socket answers a session in.
+/// as that room's, after this node's words of the room and the hold
+/// asked, plain and bounded as a refusal passed on is, and what the
+/// link to that room says where no answer came is said as this
+/// node's ([`crate::node::ended::Unended::to_a_session`]), the
+/// words the node's own socket answers a session in.
 async fn end_started<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -626,7 +628,7 @@ async fn end_started<S: Store>(
     };
     said!("{address} in {below} asks {room} to end {held}, whose start it is");
     let by = Asker::Starter(address.clone());
-    match shared.asks.end(&room, held, by).await {
+    match shared.ask_end(&room, held, by).await {
         Ok(Response::Ended {
             machine,
             held: ended,
@@ -646,16 +648,15 @@ async fn end_started<S: Store>(
                 ending,
             })
         }
-        Ok(_) => {
+        // Nothing else is answered as an end ([`Shared::ask_end`]).
+        Ok(_) | Err(Unended::NoEnd) => {
             said!("{room} answered the end of {held} for {address} with no end");
-            Err(format!("{room} answered the end of {held} with no end"))
+            Err(Unended::NoEnd.to_a_session(&room, held))
         }
         Err(why) => {
-            said!(
-                "{room} didn't end {held} for {address}: {}",
-                why.escape_debug()
-            );
-            Err(crate::node::ended::unended(&room, held, &why))
+            let told = why.to_a_session(&room, held);
+            said!("{room} didn't end {held} for {address}: {told}");
+            Err(told)
         }
     }
 }

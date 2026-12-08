@@ -12592,7 +12592,9 @@ impl<S: Store> Shared<S> {
     /// where the answer is of another hold, as a cell at the worker
     /// socket is ([`ended::answered_another`]): until 8 December 2026
     /// it was handed that machine's answer whole, another hold's id
-    /// among it, as this node's word.
+    /// among it, as this node's word. Why nothing ended is said by
+    /// who spoke, that machine or the link to it ([`Self::end_on`]),
+    /// and an answer that is no end reaches nobody ([`Self::ask_end`]).
     async fn end_away(
         &self,
         held: &str,
@@ -12654,11 +12656,41 @@ impl<S: Store> Shared<S> {
         })
     }
 
+    /// Asks `machine` to end the hold `held` for `by` through the link
+    /// reaching it: its answer of an end, or why none came, by who
+    /// said so ([`ended::Unended`]). An answer that is no end is that
+    /// machine's own word and is handed to nobody: until 8 December
+    /// 2026 a session at this node's socket was handed it whole. An
+    /// end that went to the link and was not answered may still end
+    /// there, so it is noted as one this node relayed
+    /// ([`ended::lost::Telling::relayed_end`]): until the same day it
+    /// was noted nowhere, and its starter was told of a loss where the
+    /// hold ended a moment later, as it was asked to.
+    pub(in crate::node) async fn ask_end(
+        &self,
+        machine: &str,
+        held: &str,
+        by: hold::end::Asker,
+    ) -> Result<Response, ended::Unended> {
+        match self.asks.end_told(machine, held, by).await {
+            Ok(Ok(ended @ Response::Ended { .. })) => Ok(ended),
+            Ok(Ok(_)) => Err(ended::Unended::NoEnd),
+            Ok(Err(why)) => Err(ended::Unended::Refused(why)),
+            Err(unsent) => {
+                if unsent.sent {
+                    self.lost.relayed_end(machine, held);
+                }
+                Err(ended::Unended::Unanswered(unsent))
+            }
+        }
+    }
+
     /// Asks the one of `machines` that holds `held`, by a presence or
     /// else `by_book`, to end it for `asker`, as [`Self::end_away`]
-    /// says; none or several is refused. Why that machine refused a
-    /// session's end is said as its own or the link's, plain and
-    /// bounded ([`ended::unended`]); the person hears it as it came.
+    /// says; none or several is refused. Why it ended nothing is said
+    /// to a session in this node's words of who spoke, that machine or
+    /// the link to it ([`ended::Unended::to_a_session`]); the person
+    /// hears it as it came.
     async fn end_on(
         &self,
         (machines, by_book): (&[&str], bool),
@@ -12675,12 +12707,18 @@ impl<S: Store> Shared<S> {
             // the machine answers is said as about where it started it,
             // which may hold it no longer.
             [machine] if by_book && matches!(asker, hold::end::Asker::Person) => {
-                self.asks.end(machine, held, asker).await.map_err(|why| {
-                    format!("{held} was started on {machine}, by this node's book: {why}")
+                self.ask_end(machine, held, asker).await.map_err(|why| {
+                    format!(
+                        "{held} was started on {machine}, by this node's book: {}",
+                        why.for_the_person(machine, held)
+                    )
                 })
             }
             [machine] => match asker {
-                hold::end::Asker::Person => self.asks.end(machine, held, asker).await,
+                hold::end::Asker::Person => {
+                    let ended = self.ask_end(machine, held, asker).await;
+                    ended.map_err(|why| why.for_the_person(machine, held))
+                }
                 // The cell this node's book names as the start's own, as
                 // proved asking here, ends it where it went, and the
                 // machine holding it takes that only where it booked the
@@ -12691,8 +12729,8 @@ impl<S: Store> Shared<S> {
                 {
                     said!("asking {machine} to end {held}, for {address}, whose start it is");
                     let as_starter = hold::end::Asker::Starter(address);
-                    let ended = self.asks.end(machine, held, as_starter).await;
-                    ended.map_err(|why| ended::unended(machine, held, &why))
+                    let ended = self.ask_end(machine, held, as_starter).await;
+                    ended.map_err(|why| why.to_a_session(machine, held))
                 }
                 hold::end::Asker::Session(address) => {
                     let refused = format!(
@@ -12721,8 +12759,8 @@ impl<S: Store> Shared<S> {
                     };
                     said!("asking {machine} to end {held}, for {orphaned}");
                     let ending = hold::end::Asker::Orphaned(orphaned);
-                    let ended = self.asks.end(machine, held, ending).await;
-                    ended.map_err(|why| ended::unended(machine, held, &why))
+                    let ended = self.ask_end(machine, held, ending).await;
+                    ended.map_err(|why| why.to_a_session(machine, held))
                 }
                 hold::end::Asker::Starter(address)
                 | hold::end::Asker::Orphaned(hold::end::Orphaned { ender: address, .. }) => {
@@ -29508,11 +29546,7 @@ esac
         );
         assert_eq!(
             ends_e0d4_saying(&socket, P7002, pushed).await,
-            Err(
-                "e0d4 wasn't ended on tern, as it or the link to it said: no link reaches \
-                 tern now"
-                    .to_owned()
-            ),
+            Err("e0d4 wasn't asked to end on tern: no link reaches tern now".to_owned()),
             "OSPHT4's end goes to tern, over its link"
         );
     }
@@ -39470,9 +39504,9 @@ exec sleep 30 >/dev/null 2>&1
         assert_eq!(
             ended,
             Err(format!(
-                "{} wasn't ended on kestrel, as it or the link to it said: kestrel ends a \
-                 start for its starter only when asked over a link its key proved, which \
-                 this one isn't",
+                "{} wasn't ended on kestrel, which refused in its own words: kestrel ends \
+                 a start for its starter only when asked over a link its key proved, \
+                 which this one isn't",
                 started.held
             )),
             "ASKER1's end of its own start goes to kestrel as its starter's"

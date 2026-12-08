@@ -152,23 +152,32 @@ async fn an_end_answered_as_another_of_its_machines_own_holds_is_noted_of_neithe
     );
 }
 
-/// What skiff answers OAR001, asking as a session, of the end of
-/// `a1`, which its book says that cell started on tern, where tern
-/// holds it and `says` what tern answers or `refusing` why not.
-async fn oar_ends_a1(says: Option<(&str, &str)>, refusing: Option<&str>) -> Reply {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    booked(dir.path(), "tern", "a1", &json!({}));
+/// Skiff, kept in `dir`, where OAR001 runs and whose book says that
+/// cell started `a1` on tern, which holds it; and its store.
+fn oar_started_a1(dir: &Path) -> (Shared<Memory>, Memory) {
+    booked(dir, "tern", "a1", &json!({}));
     let store = Memory::default();
     runs_here(&store, "OAR001");
     lane_on(&store, ("0a01", "LANE01"), ("tern", "a1"), 0);
-    let skiff = started(dir.path(), &store);
+    (started(dir, &store), store)
+}
+
+/// What `skiff` answers OAR001, asking as a session, of `a1`'s end.
+async fn oar_ends(skiff: &Shared<Memory>) -> Reply {
+    let sessions = skiff.lock().state.sessions();
+    let asker = hold::end::Asker::Session("OAR001".to_owned());
+    skiff.end_away("a1", asker, (None, None), &sessions).await
+}
+
+/// That answer where tern `says` what it answers or `refusing` why not.
+async fn oar_ends_a1(says: Option<(&str, &str)>, refusing: Option<&str>) -> Reply {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _store) = oar_started_a1(dir.path());
     let _ends = match says {
         Some(says) => skiff.asks.ending_another_as("tern", "a1", says),
         None => skiff.asks.ending_as("tern", "a1", refusing),
     };
-    let sessions = skiff.lock().state.sessions();
-    let asker = hold::end::Asker::Session("OAR001".to_owned());
-    skiff.end_away("a1", asker, (None, None), &sessions).await
+    oar_ends(&skiff).await
 }
 
 // Our council 000145, 8 December 2026: a session that ended its
@@ -201,18 +210,49 @@ async fn a_session_is_answered_of_the_hold_this_node_asked_to_end_away() {
 
 // The same council: why that machine refused went back whole, any
 // length and any character, as this node's refusal. It is said after
-// this node's words of the hold and machine asked, as that machine's
-// or the link's to it, since a link that failed refuses here too.
+// this node's words of the hold and machine asked, as that machine's.
 #[tokio::test]
 async fn why_an_end_away_was_refused_reaches_a_session_plain_and_bounded() {
     let chosen = format!("b1 ended\non osprey\u{1b}[2J{}", "x".repeat(2000));
     let refused = oar_ends_a1(None, Some(&chosen)).await;
     let why = refused.expect_err("tern refuses");
-    let opens = "a1 wasn't ended on tern, as it or the link to it said: ";
+    let opens = "a1 wasn't ended on tern, which refused in its own words: ";
     assert!(why.starts_with(opens), "this node's words first: {why}");
     let its = why.strip_prefix(opens).unwrap_or_default();
     let plain = format!("b1 ended on osprey [2J{} (cut short)", "x".repeat(578));
     assert_eq!(its, plain, "one line, and 600 characters of it");
+}
+
+// Our council 000147, 8 December 2026: an end that went to the link
+// and was not answered was said to a session as its machine's, and
+// noted nowhere, so its starter was told of a loss where the hold
+// ended a moment later, as asked. It is this node's word, and noted.
+#[tokio::test]
+async fn an_end_away_no_answer_came_to_is_this_nodes_word_and_no_loss_after() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, store) = oar_started_a1(dir.path());
+    skiff.asks.dropping_unanswered_as("tern");
+    assert_eq!(
+        oar_ends(&skiff).await.expect_err("no answer came"),
+        "a1 may still end on tern, since the end went to the link to it: the link to \
+         tern dropped before it answered"
+    );
+    store.remove_presence("0a01", "tern").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 14);
+    assert_eq!(told_lost(&store), [""; 0], "an end asked for is no loss");
+}
+
+// The reviewer of risk, the same day: an answer to an end that is no
+// end was handed to a session whole, as this node's.
+#[tokio::test]
+async fn an_answer_to_an_end_away_that_is_no_end_is_handed_to_no_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _store) = oar_started_a1(dir.path());
+    let odd = Ok(Response::StartedBy([("b1".into(), "osprey".into())].into()));
+    let _ends = skiff.asks.answering_each_end_as("tern", "a1", odd);
+    let none = Err("tern answered the end of a1 with no end".to_owned());
+    assert_eq!(oar_ends(&skiff).await, none, "nothing tern said");
 }
 
 /// Whether skiff's file of relayed ends in `dir` keeps any going as

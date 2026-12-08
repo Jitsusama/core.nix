@@ -271,7 +271,14 @@ impl Asks {
     /// holds each end it was asked. The link stands for as long as
     /// these asks do.
     pub(crate) fn ending_as(&self, machine: &str, held: &str, refusing: Option<&str>) -> Ends {
-        self.ending(machine, held, refusing, None)
+        self.ending(machine, held, refusing.map(|why| Err(why.to_owned())), None)
+    }
+
+    /// As [`Self::ending_as`], its far end answering each end with
+    /// `answer`, whatever kind of answer that is: what a far end
+    /// answers an end with is its own choosing.
+    pub(crate) fn answering_each_end_as(&self, machine: &str, held: &str, answer: Reply) -> Ends {
+        self.ending(machine, held, Some(answer), None)
     }
 
     /// As [`Self::ending_as`] refusing nothing, its far end answering
@@ -288,7 +295,7 @@ impl Asks {
         &self,
         machine: &str,
         held: &str,
-        refusing: Option<&str>,
+        instead: Option<Reply>,
         says: Option<(&str, &str)>,
     ) -> Ends {
         let says = says.map(|(machine, held)| (machine.to_owned(), held.to_owned()));
@@ -296,7 +303,6 @@ impl Asks {
         let (mut asked, reaching) = self.reach(machine, there);
         let ends = Ends::default();
         let (kept, machine, begun) = (ends.clone(), machine.to_owned(), held.to_owned());
-        let refusing = refusing.map(str::to_owned);
         tokio::spawn(async move {
             while let Some(Ask { asked, answer, .. }) = asked.recv().await {
                 let reply = match asked {
@@ -313,14 +319,11 @@ impl Asks {
                             .unwrap_or_else(PoisonError::into_inner)
                             .push((held.clone(), by));
                         let (machine, held) = says.clone().unwrap_or((machine.clone(), held));
-                        match &refusing {
-                            Some(why) => Err(why.clone()),
-                            None => Ok(Response::Ended {
-                                machine,
-                                held,
-                                ending: crate::hold::end::Ending::Gently,
-                            }),
-                        }
+                        instead.clone().unwrap_or(Ok(Response::Ended {
+                            machine,
+                            held,
+                            ending: crate::hold::end::Ending::Gently,
+                        }))
                     }
                     _ => Err("only a start or an end is answered here".to_owned()),
                 };

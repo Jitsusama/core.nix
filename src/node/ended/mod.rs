@@ -40,6 +40,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use serde_json::{Value, json};
 
 use crate::carry::kept::{Kept, State as CarryState};
+use crate::link::starts::Unsent;
 use crate::record::{Session, State};
 
 pub mod asked;
@@ -263,18 +264,64 @@ pub(in crate::node) fn answered_another(machine: &str, held: &str) -> String {
     )
 }
 
-/// What a session is told where the end of the hold `held` this
-/// node asked of `machine` came back refused: this node's words of
-/// the hold and machine it asked, and then `why`, which that machine
-/// chose, or this node's link to it where the end never reached it,
-/// plain and bounded as a refusal passed on is
-/// ([`super::stood::plain`]), so it moves no terminal and is read as
-/// no word of this node's.
-pub(in crate::node) fn unended(machine: &str, held: &str, why: &str) -> String {
-    format!(
-        "{held} wasn't ended on {machine}, as it or the link to it said: {}",
-        super::stood::plain(why)
-    )
+/// Why an end this node asked of another machine ended nothing it
+/// knows of there, by who said so. A refusal and a link's failure
+/// read alike as words, which a machine could write itself, so they
+/// are told apart where the link answers
+/// ([`crate::link::starts::Asks::end_told`]) and never by what they
+/// say.
+#[derive(Debug)]
+pub(in crate::node) enum Unended {
+    /// Its machine refused, in words of its own choosing.
+    Refused(String),
+    /// Its machine answered, and not with an end.
+    NoEnd,
+    /// No answer came, by this node's own link, which says why and
+    /// whether the end went to the link first.
+    Unanswered(Unsent),
+}
+
+impl Unended {
+    /// What the person is told, who asked that machine by name and
+    /// reads its answer as its own: a refusal as it came, and the
+    /// link's word as an end always said it.
+    pub(in crate::node) fn for_the_person(self, machine: &str, held: &str) -> String {
+        match self {
+            Self::Refused(why) => why,
+            Self::NoEnd => no_end(machine, held),
+            Self::Unanswered(unsent) => unsent.of_an_end(),
+        }
+    }
+
+    /// What a session is told of the hold `held` this node asked
+    /// `machine` to end: this node's words of the hold and machine
+    /// it asked, saying which of the two spoke. A refusal follows
+    /// them as that machine's, plain and bounded as a refusal passed
+    /// on is ([`super::stood::plain`]), so it moves no terminal and
+    /// is read as no word of this node's. The link's word is this
+    /// node's own: that the hold was never asked to end, or, where
+    /// the end went to the link, that it may still end there.
+    pub(in crate::node) fn to_a_session(&self, machine: &str, held: &str) -> String {
+        match self {
+            Self::Refused(why) => format!(
+                "{held} wasn't ended on {machine}, which refused in its own words: {}",
+                super::stood::plain(why)
+            ),
+            Self::NoEnd => no_end(machine, held),
+            Self::Unanswered(Unsent { why, sent: true }) => format!(
+                "{held} may still end on {machine}, since the end went to the link to it: {why}"
+            ),
+            Self::Unanswered(Unsent { why, .. }) => {
+                format!("{held} wasn't asked to end on {machine}: {why}")
+            }
+        }
+    }
+}
+
+/// What anyone is told where `machine` answered the end of `held`
+/// with what is no end: nothing of that answer, which is its own.
+fn no_end(machine: &str, held: &str) -> String {
+    format!("{machine} answered the end of {held} with no end")
 }
 
 /// The records `ended` makes, by key.
