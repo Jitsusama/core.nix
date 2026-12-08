@@ -9799,6 +9799,43 @@ mod tests {
         }
     }
 
+    // A dialled link's end runs apart from its node, which reads the
+    // presence folder through a store of its own: so each word of a
+    // far session is written there, one that moved its stamp alone
+    // among them, and that node reads the `at` last said.
+    #[test]
+    fn a_dialled_links_end_writes_a_far_stamp_that_alone_moved() {
+        use mycelium::store::Store as _;
+        use std::os::unix::fs::PermissionsExt;
+        use std::time::Duration;
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let state = dir.path();
+        // This account's alone to write in, whatever this run's mask:
+        // in one its group may write in each word is written by any
+        // store, which would show nothing of this one.
+        let presence = state.join("mesh").join("presence");
+        std::fs::create_dir_all(&presence).expect("the presence folder");
+        std::fs::create_dir_all(state.join("claims")).expect("the claims");
+        for own in [presence, state.join("mesh"), state.join("claims")] {
+            let mode = std::fs::Permissions::from_mode(0o755);
+            std::fs::set_permissions(own, mode).expect("its own");
+        }
+        mycelium::place::settle_realm(state, "work").expect("its node settled it");
+        let waits = (Duration::from_millis(9), Duration::from_millis(1));
+        let (store, _, _) =
+            super::open_dialled(dialled(state, Some("skiff")), "work".to_owned(), waits)
+                .expect("the realm is settled, so it joins");
+        let file = state.join("mesh").join("presence").join("there.json");
+        for at in ["2026-12-08T11:00:00Z", "2026-12-08T11:01:00Z"] {
+            let says = serde_json::json!({"session": "there", "at": at});
+            (store.put_presence("there", "kestrel", &says)).expect("kestrel's word is kept");
+            let written = std::fs::read(&file).expect("its file is there");
+            let written: serde_json::Value = serde_json::from_slice(&written).expect("a presence");
+            assert_eq!(written["at"], serde_json::json!(at), "each is written");
+        }
+    }
+
     // A link is let in under a key that pins its realm, so run as a link is
     // on a machine with no realm settled, it is refused and the record
     // stays as it was. Yet a room's link can come in before its node has
