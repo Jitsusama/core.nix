@@ -308,10 +308,11 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
 
 /// Freezes or thaws `units`, `verb` as systemd says it, and answers
 /// those still running that may not be as asked, with why: what
-/// systemctl said of the first of them it named, since what it said
-/// first may be of another; what it said first where it named none of
-/// those asked; and where it named only others, that it said why of
-/// other work only and doesn't show this as asked.
+/// systemctl said of the first of them it named, as [`of_one`] picks
+/// the line, since what it said first may be of another; what it said
+/// first where it named none of those asked; and where it named only
+/// others, that it said why of other work only and doesn't show this
+/// as asked.
 /// One that ended meanwhile is as good as frozen or thawed, so it isn't
 /// a failure; only one systemd shows as `inactive` or `failed` has
 /// ended, so one it shows reloading or stopping still runs, and so
@@ -377,15 +378,15 @@ pub fn settle(
 }
 
 /// The line of what systemctl said, `why`, to tell of the units `left`:
-/// the first that names one of them once its terminal sequences are
-/// out, and failing that the first that names one as it stands. A
-/// line naming one only inside a title or a link's address tells
-/// nothing once made plain, so one that names it in what is drawn is
-/// told ahead of it.
+/// the first that names one of them, as [`says_of`] reads a name, and
+/// says something once made plain. A line naming one that says
+/// nothing then, as a title alone does, is passed over for it; where
+/// only such lines name one, the first line that says anything is
+/// told, as where none is named. None where no line names one.
 fn of_one<'a>(why: &'a str, left: &[String]) -> Option<&'a str> {
-    let drawn = |line: &&str| left.iter().any(|unit| names_in(&unsequenced(line), unit));
-    let stands = |line: &&str| left.iter().any(|unit| names_in(line, unit));
-    why.lines().find(drawn).or_else(|| why.lines().find(stands))
+    let names = |line: &&str| left.iter().any(|unit| says_of(line, unit));
+    let told = why.lines().find(|line| names(line) && says(line));
+    told.or_else(|| why.lines().find(names).map(|_| first(why)))
 }
 
 /// Whether what systemctl said, `why`, names `unit`: whole, with
@@ -697,33 +698,56 @@ mod tests {
     }
 
     #[test]
-    fn the_line_told_of_a_unit_is_one_that_names_it_in_what_is_drawn() {
-        let left = ["a.scope".to_owned()];
+    fn the_line_told_of_a_unit_is_the_first_that_names_it_and_says_something() {
         let busy = "Failed to freeze unit a.scope: Device or resource busy";
-        let titled = format!("\u{1b}]0;freeze a.scope\u{7}\n{busy}");
-        assert_eq!(
-            of_one(&titled, &left),
-            Some(busy),
-            "a line naming the unit only in a title, which tells nothing once plain, is \
-             passed over for the one that says why"
-        );
+        let joined = "Failed to freeze unit a.scope:\u{1b}[0mDevice or resource busy";
         let coloured = "Failed to freeze unit \u{1b}[1ma.scope\u{1b}[0m: busy";
-        assert_eq!(
-            of_one(&format!("warning: b.scope\n{coloured}"), &left),
-            Some(coloured),
-            "a line naming it in colour is found"
-        );
         let linked = "\u{1b}]8;;file:///run/a.scope\u{7}see the unit\u{1b}]8;;\u{7}";
-        assert_eq!(
-            of_one(&format!("Failed to freeze\n{linked}"), &left),
-            Some(linked),
-            "where no line names it in what is drawn, one naming it as it stands is told"
-        );
-        assert_eq!(
-            of_one("Failed to freeze unit b.scope: busy", &left),
-            None,
-            "and a line naming other work alone is never told of it"
-        );
+        let title = "\u{1b}]0;freeze a.scope\u{7}";
+        let unnamed = "Failed to freeze: Connection timed out";
+        let rows = [
+            (
+                format!("{busy}\nSee \"systemctl status a.scope\" for details."),
+                Some(busy),
+                "of two lines that name it and say something, the first is told",
+            ),
+            (
+                format!("{title}\n{busy}"),
+                Some(busy),
+                "a line naming it in a title alone, which says nothing once plain, is \
+                 passed over for the one that says why",
+            ),
+            (
+                format!("{joined}\nSee \"systemctl status a.scope\" for details."),
+                Some(joined),
+                "a line that names it only as it stands and says why is told ahead of a \
+                 later one",
+            ),
+            (
+                format!("warning: b.scope\n{coloured}"),
+                Some(coloured),
+                "a line naming it in colour is found",
+            ),
+            (
+                format!("\u{1b}[0m\n{linked}"),
+                Some(linked),
+                "one naming it in a link's address alone is told for what it draws",
+            ),
+            (
+                format!("\u{1b}[0m\n{title}\n  {unnamed}\nSee b.scope."),
+                Some(unnamed),
+                "where only a line that says nothing names it, the first line that says \
+                 anything is told",
+            ),
+            (
+                "Failed to freeze unit b.scope: busy".to_owned(),
+                None,
+                "and a line naming other work alone is never told of it",
+            ),
+        ];
+        for (why, line, holds) in rows {
+            assert_eq!(of_one(&why, &["a.scope".to_owned()]), line, "{holds}");
+        }
     }
 
     #[test]
