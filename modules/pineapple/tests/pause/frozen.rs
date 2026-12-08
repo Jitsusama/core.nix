@@ -278,7 +278,7 @@ fn work_named_by_a_line_that_says_nothing_isnt_told_with_what_was_said_of_other_
     let mut here = Saying {
         inner: machine(),
         said: format!(
-            "{}\n\u{1b}]0;freeze work-1-2.scope\u{7}\nJob failed (exit status: 1)",
+            "\u{1b}]0;freeze work-1-2.scope\u{7}\n{} (exit status: 1)",
             "Failed to freeze unit timed.service: Device or resource busy"
         ),
     };
@@ -292,20 +292,19 @@ fn work_named_by_a_line_that_says_nothing_isnt_told_with_what_was_said_of_other_
     };
     assert_eq!(
         whys(&look),
-        [
-            "couldn't freeze work-1-2.scope: Job failed (exit status: 1); it is frozen again \
-             at each look"
-        ],
-        "work a title alone names is told with the first line that says something and \
-         names none of the work asked, never with the cause of other work that ended"
+        ["couldn't freeze work-1-2.scope: it failed; it is frozen again at each look"],
+        "work a title alone names is left, though systemd shows it frozen, and where no \
+         line that says something names none of the work asked it is told as failed \
+         with no cause, never with the cause of other work that ended"
     );
     let _ = fs::remove_dir_all(&state);
 }
 
 #[test]
-fn work_no_line_names_is_told_by_what_systemctl_said_of_no_work_or_of_other_work() {
+fn a_refused_freeze_is_told_by_its_line_of_left_work_then_of_no_work_then_as_of_others_only() {
     let cause = "Failed to freeze: Connection timed out (exit status: 1)";
     let ended = "Failed to freeze unit timed.service: Device or resource busy";
+    let own = "Failed to freeze unit work-1-2.scope: Device or resource busy (exit status: 1)";
     let running = FROZEN.replace("timed.service ", "").replace(' ', ", ");
     let rows = [
         (
@@ -319,10 +318,27 @@ fn work_no_line_names_is_told_by_what_systemctl_said_of_no_work_or_of_other_work
         (
             "left-beside",
             format!("{ended}\n{cause}"),
-            "work-1-2.scope",
+            running.as_str(),
             cause,
-            "beside a line saying why of other work, those shown frozen are passed over \
-             and the one that isn't is told with the cause that names no work",
+            "a cause that names no work may be of any, so beside a line saying why of \
+             other work none shown frozen is passed over: each still running is told, \
+             with the cause that names none",
+        ),
+        (
+            "left-named-past-none",
+            format!("Warning: the bus is slow\n{own}"),
+            running.as_str(),
+            own,
+            "a line that names work left and says why is told ahead of one naming none, \
+             though that one comes first",
+        ),
+        (
+            "left-of-nothing",
+            "\u{1b}[0m".to_owned(),
+            running.as_str(),
+            "it failed",
+            "a refusal that says nothing names no work, so each still running is told, \
+             as failed with no cause and not as said of other work",
         ),
         (
             "left-of-others",

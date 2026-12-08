@@ -313,7 +313,9 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
 /// named none of them, the first line that says something and names
 /// none of those asked, as [`free`] finds it; and where each line that
 /// says something names others, that it said why of other work only
-/// and doesn't show this as asked.
+/// and doesn't show this as asked. Where only a line that says nothing
+/// names one of them and none is free, they are told as failed with no
+/// cause, those no line names too.
 /// One that ended meanwhile is as good as frozen or thawed, so it isn't
 /// a failure; only one systemd shows as `inactive` or `failed` has
 /// ended, so one it shows reloading or stopping still runs, and so
@@ -328,7 +330,10 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
 /// ends another's isn't read as named with it; where it names none,
 /// nothing says which froze. Another is named only by a line that says
 /// something, since a title alone gives no why of the work it names;
-/// the unit itself by any line. Where systemd gave no answer, or won't
+/// the unit itself by any line. And none is passed over where a line
+/// that says something names no work asked: it may be of any of it,
+/// so every unit still running is told, though systemd shows it
+/// frozen. Where systemd gave no answer, or won't
 /// show the units, it isn't known which are left, so every one is, and
 /// why says that it wouldn't show them where it wouldn't; one that gave
 /// no answer isn't asked to show them, as it would answer that no
@@ -351,7 +356,9 @@ pub fn settle(
         Err(unshown) => return Some((units.to_vec(), unshown_too(&why, &unshown))),
     };
     let freezes = verb == "freeze";
-    let others = why.lines().any(|line| says(line) && any_of(line, units));
+    let named = why.lines().any(|line| says(line) && any_of(line, units));
+    let unnamed = free(&why, units);
+    let passes = named && unnamed.is_none();
     let left = |unit: &&String| {
         let Some(shown) = now.iter().find(|shown| shown.id == **unit) else {
             return true;
@@ -360,7 +367,7 @@ pub fn settle(
             return false;
         }
         if freezes {
-            shown.freezer != "frozen" || !others || says_of(&why, unit)
+            shown.freezer != "frozen" || !passes || says_of(&why, unit)
         } else {
             shown.freezer != "running"
         }
@@ -369,9 +376,9 @@ pub fn settle(
     if left.is_empty() {
         return None;
     }
-    let said = match of_one(&why, &left, units).or_else(|| free(&why, units)) {
+    let said = match of_one(&why, &left, units).or(unnamed) {
         Some(line) => line.to_owned(),
-        None if others => {
+        None if named => {
             let asked = if freezes { "frozen" } else { "thawed" };
             format!("systemd said why of other work only, and doesn't show this {asked}")
         }
