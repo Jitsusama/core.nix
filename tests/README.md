@@ -174,8 +174,8 @@ reader.
   join there ends, once the node says the session has, or on Ctrl+C
 - `room/`: the `mycelium` command run as a room's process, with no
   node's socket of its own and told a worker socket and its realm,
-  that `tray_roomed.rs`, `tray_roomed_ends.rs` and `roomed_health.rs`
-  share
+  that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_health.rs`
+  and `roomed_networks.rs` share
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
@@ -188,6 +188,10 @@ reader.
   it, saying only what that node answered and making no store of its
   own; never asked of that socket for another realm than the one it
   was told; and saying to restart a node from before it answered
+- `roomed_networks.rs`: `mycelium networks` asked by a session with
+  no node socket, as on a room, read through the worker socket its
+  node named to it as its cells are: the realm's where its hold may
+  read the realm, and this machine's alone, said so, where it may not
 - `ties.rs`: the node's tie records made for a hundred, a thousand and
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a
@@ -211,7 +215,10 @@ reader.
   is no owner and name, each ending 64
 - `spellings.rs`: each old spelling of a command, and each silent alias
   such as `network` or `--json`, saying byte for byte what the tree
-  that took it in says
+  that took it in says; each read that prints only JSON lines asked
+  for them with `-o json`, saying what it says without; and a group
+  named as the mesh writes it, `@KELP01` or `#quest/4uhc5q`, asking
+  what the node's own spelling asks
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly

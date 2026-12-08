@@ -482,7 +482,16 @@ The harness mesh's messages and presence, carried between machines:
   last choice as `plan`, its usage today and the orchestrations it
   leads, and each `event` line says a cell's commit, push, change
   proposed or merged, or stage moved, newest first. `mycelium networks -o json --counts`
-  prints the networks alone, a summary for an agent to read.
+  prints the networks alone, a summary for an agent to read. On a
+  room, where a session has no node's socket, both read through the
+  worker socket it is told: the realm's where its hold may read the
+  realm, and its own machine's alone, saying so, where it may not.
+  A read that prints only JSON lines, as `sessions`, `holds`,
+  `messages` and `watch` do, takes `-o json` too and prints what it
+  prints without, so a line written for one read runs on another;
+  and `send`, `messages` and `watch` take a group as the mesh writes
+  it, `@4UHC5Q` or `#quest/4uhc5q`, beside the node's `peer.4uhc5q`
+  and `quest.4uhc5q`.
 - A receptor senses one outside source for its person, such as Slack,
   intake only, and says how it stands with `mycelium receptors say`:
   counts and times, and of what it read only the names below. The
