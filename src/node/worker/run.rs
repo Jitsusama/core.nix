@@ -3,8 +3,8 @@
 //! through. The node places it as it places any run and hands it to
 //! the link reaching that room, whose end there judges for itself
 //! whether the machine that made it said this room was given the
-//! run's quest, and runs it strictly fenced or refuses it in its own
-//! words.
+//! run's quest, or made this room too, and runs it strictly fenced
+//! or refuses it in its own words.
 //!
 //! Only a room's seat asks one: a hold the node itself says it
 //! started looser than strict, on a machine whose sessions run as an
@@ -19,9 +19,10 @@
 //! node's own record of the holds names the one it runs below, and
 //! the node's own listing names the one session in that hold. The
 //! quest is that session's own word, as its presence says, as a
-//! lend's is ([`super::lend`]), and never the ask's, so a session may
-//! ask a run for any quest it says it works on that its room was
-//! given, and one that says none asks no run. The ask carries a room
+//! lend's is ([`super::lend`]), and never the ask's, so a session
+//! asks a run under the quest it says it works on, which the room
+//! asked runs it for only where both rooms were given it, and one
+//! that says none asks no run. The ask carries a room
 //! and a command, so nothing a session adds names a folder, a fence,
 //! a quest or a need, and it runs nothing on this machine or on the
 //! one that made it: only a room beside this one, as a sprout may
@@ -250,6 +251,7 @@ fn asking<S: Store>(
         quest: Some(quest),
         proven: false,
         made: false,
+        made_alike: false,
     };
     // Asked as the node, vouched for as the session the kernel named,
     // as a sprout is, since no client of the node's own socket asks.

@@ -1708,6 +1708,7 @@ async fn run_paced(
         proven: membership.proves(),
         pinned: membership.pinned(),
         dialled,
+        said_maker: None,
         worker,
         shows: membership.hello().shows && other.shows && !releases && !other.releases && !worker,
         arrivals: match (
@@ -4339,6 +4340,12 @@ struct End<S: Store> {
     /// What this node's own dial says of the other end, where it
     /// dialled it ([`Self::hears_a_proven_sibling`]).
     dialled: Dialled,
+    /// The machine the other end last said made it
+    /// ([`Machine::made_by`]), as its node reads that for itself: none
+    /// until it says its machine over this link, and none again once
+    /// it says none. Its own word, held only against the maker this
+    /// machine keeps ([`Self::made_alike`]).
+    said_maker: Option<String>,
     /// Whether the other end is a worker, which asks nothing of this
     /// machine and speaks only for its own sessions ([`Connection::worker`]).
     worker: bool,
@@ -7702,22 +7709,33 @@ impl<S: Store> End<S> {
     fn run_for_a_sibling(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
         let (room, here) = (self.other.clone(), self.here.clone());
-        let node = self.lets_a_run(&run).and_then(|quest| {
+        let node = self.lets_a_run(&run).and_then(|by| {
             let node = self.node.clone();
             let node = node.ok_or_else(|| format!("this link reaches no node of {here}'s"))?;
-            Ok((quest, node))
+            Ok((by, node))
         });
         match node {
-            Ok((quest, node)) => {
-                said!(
-                    "run: let {room}, a sibling room, run for {quest}, which the machine that \
-                     made {here} said it was given: {}",
-                    begins(&run.command)
-                );
+            Ok((by, node)) => {
+                let began = begins(&run.command);
+                match &by {
+                    LetBy::Given(quest) => said!(
+                        "run: let {room}, a sibling room, run for {quest}, which the machine \
+                         that made {here} said it was given: {began}"
+                    ),
+                    LetBy::MadeAlike => said!(
+                        "run: let {room}, a sibling room, run for no quest of {here}'s, on its \
+                         word that the machine that made {here} made it too: {began}"
+                    ),
+                }
+                // Never both: a node from before the second word reads
+                // one marked so as no end's, where one it read as
+                // proven would begin in the scratch of the quest named.
+                let made_alike = matches!(by, LetBy::MadeAlike);
                 let strict = crate::wire::By::Agent(crate::declared::Kind::Strict);
                 let run = Run {
                     by: Some(strict),
-                    proven: true,
+                    proven: !made_alike,
+                    made_alike,
                     work: crate::placement::Work {
                         fence: None,
                         ..run.work
@@ -7751,8 +7769,13 @@ impl<S: Store> End<S> {
     /// never the asking room's, so a room is run nothing for a quest
     /// its maker gave it no part in, nor for any where this machine
     /// keeps no such record or its link shares no quests. Why the
-    /// record couldn't be read goes to the log alone.
-    fn lets_a_run(&self, run: &Run) -> Result<String, String> {
+    /// record couldn't be read goes to the log alone. Where its maker
+    /// gave the room no part in that quest, the run is let all the
+    /// same where the same machine made both rooms
+    /// ([`Self::made_alike`]), marked as that and for no quest; why
+    /// it isn't goes to the log alone, and the room is told only
+    /// that it was given no part.
+    fn lets_a_run(&self, run: &Run) -> Result<LetBy, String> {
         use crate::placement::Need;
         let (room, here) = (&self.other, &self.here);
         if !self.hears_a_proven_sibling() {
@@ -7785,10 +7808,17 @@ impl<S: Store> End<S> {
             format!("this link shares no quests, so {here} keeps no word of what {room} was given")
         })?;
         match places.sibling_given(room, quest) {
-            Ok(true) => Ok(quest.to_owned()),
-            Ok(false) => Err(format!(
-                "{here} keeps no word of the machine that made it that {room} was given {quest}"
-            )),
+            Ok(true) => Ok(LetBy::Given(quest.to_owned())),
+            Ok(false) => self.made_alike(places).map_err(|why| {
+                said!(
+                    "run: {room}, given no part in {quest}, isn't let on which machine made \
+                     it: {why}"
+                );
+                format!(
+                    "{here} keeps no word of the machine that made it that {room} was given \
+                     {quest}"
+                )
+            }),
             Err(error) => {
                 said!(
                     "run: what the machine that made {here} said {room} was given can't be \
@@ -7798,6 +7828,44 @@ impl<S: Store> End<S> {
                     "{here} can't read what the machine that made it said {room} was given"
                 ))
             }
+        }
+    }
+
+    /// Lets the room at the other end run on the word of which
+    /// machine made both, or says why not, for the log alone: said to
+    /// that room, it would tell which machine this one keeps as its
+    /// maker. This machine keeps a record of the machine that made it
+    /// ([`Places::maker`]), read as the run is weighed. That machine
+    /// isn't the other end, whose run is its maker's and no room's.
+    /// And the other end last said over this link that the same
+    /// machine made it ([`Self::said_maker`]), held to the very name
+    /// the record reads, so by the rule that record is read by. A
+    /// pinned key proves the other end
+    /// ([`Self::hears_a_proven_sibling`]); which machine made it is
+    /// its own word, so what this lets is only what the node bounds
+    /// for a run so marked ([`Run::made_alike`]).
+    fn made_alike(&self, places: &Places) -> Result<LetBy, String> {
+        let (room, here) = (&self.other, &self.here);
+        let maker = match places.maker() {
+            Ok(Some(maker)) => maker,
+            Ok(None) => return Err(format!("{here} keeps no record of which machine made it")),
+            Err(error) => {
+                return Err(format!(
+                    "{here}'s record of which machine made it can't be read: {error}"
+                ));
+            }
+        };
+        if maker == *room {
+            return Err(format!(
+                "{room} is kept as the machine that made {here}, which is no room beside it"
+            ));
+        }
+        match self.said_maker.as_deref() {
+            Some(said) if said == maker => Ok(LetBy::MadeAlike),
+            Some(_) => Err(format!(
+                "{room} says another machine made it than the one {here} keeps as its own"
+            )),
+            None => Err(format!("{room} has said no machine made it")),
         }
     }
 
@@ -10609,6 +10677,7 @@ impl<S: Store> End<S> {
             );
             return false;
         }
+        self.said_maker.clone_from(&said.made_by);
         match said.attended {
             facts::Attended::ByAPerson => self.whole.attended = true,
             facts::Attended::ByNone => self.whole.attended = false,
@@ -14394,18 +14463,32 @@ fn arriving_there(carry: &Value, here: &str, there: &str) -> Option<Value> {
     Some(Value::Object(told.collect()))
 }
 
+/// What lets a sibling room's run ([`End::lets_a_run`]).
+enum LetBy {
+    /// The machine that made this one said the room was given the
+    /// quest named, this one.
+    Given(String),
+    /// The same machine made both rooms, and this one's maker gave
+    /// the room no part in the quest it names
+    /// ([`End::made_alike`]).
+    MadeAlike,
+}
+
 /// `run`, asked over the link from `from`, as this end hands it to its
 /// node: one that doesn't say who asks is taken as a strictly fenced
 /// agent's, and the machine it came from is the one at the other end,
 /// whatever it says. That a link's end proved it (`proven`), and that
-/// the machine that made this one asked it (`made`), are this end's
-/// words alone, so what the other end said of either is dropped.
+/// the machine that made this one asked it (`made`), and that it is
+/// let on the word of which machine made both rooms (`made_alike`),
+/// are this end's words alone, so what the other end said of any is
+/// dropped.
 fn arrived(mut run: Run, from: &str) -> Run {
     run.by
         .get_or_insert(crate::wire::By::Agent(crate::declared::Kind::Strict));
     run.from = Some(from.to_owned());
     run.proven = false;
     run.made = false;
+    run.made_alike = false;
     run
 }
 

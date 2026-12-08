@@ -58,12 +58,12 @@ impl Lacks {
 pub(in crate::node::worker) enum Asks {
     /// A sprout, which begins a lane there.
     Sprout,
-    /// A run of a command there. The room named lets one only where
-    /// the machine that made it said the asking room was given the
-    /// quest ([`crate::link`]), so a room only its own node's word of
-    /// its maker tells of ([`Known::unproved`]) is named for none: a
-    /// run asked on that word was counted toward its hold's four and
-    /// answered as running, then refused a hop away (7 December 2026).
+    /// A run of a command there. A room only its own node's word of
+    /// its maker tells of ([`Known::unproved`]) is named for one as
+    /// it is for a sprout: the room named lets a run on that same
+    /// word, held against its own record of its maker
+    /// ([`crate::link`]), where it once let one only for a quest its
+    /// maker said the asking room was given.
     Run,
 }
 
@@ -198,27 +198,18 @@ impl Known {
     /// a start the room asked judges as it judges any. A machine
     /// that lies of its maker takes an agent's lane into its own
     /// agent fence and nothing of a person's. A worker none of the
-    /// three tells of is named by no sprout, and the refusal says
-    /// what each of the last two lacked. A run follows the first
-    /// two alone ([`Asks::Run`]), and is told so in place of what
-    /// the third lacked.
+    /// three tells of is named by no sprout and no run, and the
+    /// refusal says what each of the last two lacked.
     fn unproved<S: Store>(&self, shared: &Shared<S>, record: &Machine) -> Option<Lacks> {
         let says = match record.attended {
             Attended::ByNone => return None,
             Attended::ByAPerson => "its node says a person works there",
             Attended::Untold => "its node doesn't say whether a person works there",
         };
-        let unmade = match self.asks {
-            Asks::Sprout => Self::made_unlike(shared, record),
-            Asks::Run => Some(Lacks::told(
-                "and its node's word of which machine made it begins a lane there and \
-                 lets no run",
-            )),
-        };
         let Some(Lacks {
             told: unmade,
             logged: unread,
-        }) = unmade
+        }) = Self::made_unlike(shared, record)
         else {
             return Self::opens(record).map(|opens| {
                 Lacks::told(format!(
