@@ -126,7 +126,11 @@ right edge"
 niri lays a workspace's columns on one strip and scrolls it. While the keys
 rest on the new column it stays on the window it sat on, carried off the
 screen with it on niri's spring if that's where niri scrolls it, and back
-with it the same way if the keys come back first; then it comes back in at
+with it the same way if the keys come back first. niri says the keys back
+and the scroll back in two words, so on the first alone it waits where it
+was carried, its window cut by the screen's edge and not moved since, for
+the second, and takes its seat as it did before once the keys have rested
+there with niri moving nothing. Then it comes back in at
 that edge head first, as between workspaces, and walks the strip to its
 seat, leaping the gap at the edge only where its window is all past it.
 Caught mid-walk by the scroll standing on its window's top, it stops where
@@ -157,6 +161,15 @@ windows; with its workspace emptied, it comes in at that edge along the floor.
 - Held by `margin-cat-one-screen.qml`: "A said off the screen first"
 - Held by `margin-cat-one-screen.qml`: "a walk to A is caught"
 - Held by `margin-cat-one-screen.qml`: "a visit over A is cut"
+- Held by `margin-cat-one-screen.qml`: "where a scroll carried it, its window not moved
+  since, it waits"
+- Held by `margin-cat-one-screen.qml`: "carried here, only with its window cut by an edge
+  of the screen"
+- Owed since 2026-12-07: a case of the view's part of that wait: that carried() keeps the
+  carry after its ride, that follow() hands backOn the keys' window's tile and the cat's
+  place, and that seatsSoon seats it once the keys rest. On niri,
+  `test_keys_back_on_its_column_ride_it_back_with_its_window` reaches the wait only when
+  niri's two words come apart, and the Qt cases hold only the choice.
 - Held by `margin-cat-tiles.qml`: "a column's move asked of long after keeps its begin and reads
   as ended"
 - Held by `margin-cat-tiles.qml`: "a column's move begun inside a scroll, the move's"
