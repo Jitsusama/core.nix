@@ -30,6 +30,29 @@ fn named_and_merged() -> (Vec<Entry>, tempfile::TempDir, crate::mesh::Mesh) {
     (ledger, dir, mesh)
 }
 
+/// A line asked on 14 November: its ledger, the question asked of its
+/// owner, and the start of the day it was filed.
+fn asked() -> (Vec<Entry>, Vec<Message>, i64) {
+    let mut ledger = Vec::new();
+    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
+    (ledger, questions, start_of("2026-11-14"))
+}
+
+/// The owner's reply to the first of `questions`, sent at `at`, naming
+/// `change` as the fix.
+fn fixed(questions: &[Message], at: i64, change: &str) -> Message {
+    let said = format!("OWNER: Fixed: {change}.");
+    message(at, "OWNER", "CADENCE", Some(&questions[0].id), &said)
+}
+
+/// The owner's first reply, naming core #7196 ten minutes after the line
+/// was asked, as the hour an hour after it was asked heard it.
+fn first_heard(ledger: &mut [Entry], questions: &[Message]) -> Message {
+    let first = fixed(questions, NOW + 600, "core #7196");
+    let _ = hear(ledger, questions, std::slice::from_ref(&first), NOW + 3600);
+    first
+}
+
 fn live_of(ledger: &[Entry]) -> Option<Live> {
     match ledger[0].shown.word.as_ref().map(|w| &w.said) {
         Some(Said::Change { live, .. }) => Some(*live),
@@ -270,25 +293,9 @@ fn a_reply_passed_over_unjudged_begins_no_wait() {
 /// Judges the newer reply as `live` hands the hour a judgement: wholly, or
 /// as merged at least and nothing else.
 fn passed_over_then(lifted: bool) -> (Option<i64>, bool) {
-    let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
-    let filed = start_of("2026-11-14");
-    let reply = |at: i64, change: &str| {
-        message(
-            at,
-            "OWNER",
-            "CADENCE",
-            Some(&questions[0].id),
-            &format!("OWNER: Fixed: {change}."),
-        )
-    };
-    let first = reply(NOW + 600, "core #7196");
-    let _ = hear(
-        &mut ledger,
-        &questions,
-        std::slice::from_ref(&first),
-        NOW + 3600,
-    );
+    let (mut ledger, questions, filed) = asked();
+    let reply = |at: i64, change: &str| fixed(&questions, at, change);
+    let first = first_heard(&mut ledger, &questions);
     let ran = BTreeMap::from([(("Fixed: core #7196.".to_owned(), filed), Live::Runs)]);
     judge(&mut ledger, &ran);
     let newer = NOW + LIVE_WITHIN;
@@ -321,25 +328,9 @@ fn passed_over_then(lifted: bool) -> (Option<i64>, bool) {
 /// after it and judged not merged can't restart it.
 #[test]
 fn a_merged_word_kept_unstamped_keeps_its_wait() {
-    let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
-    let filed = start_of("2026-11-14");
-    let reply = |at: i64, change: &str| {
-        message(
-            at,
-            "OWNER",
-            "CADENCE",
-            Some(&questions[0].id),
-            &format!("OWNER: Fixed: {change}."),
-        )
-    };
-    let first = reply(NOW + 600, "core #7196");
-    let _ = hear(
-        &mut ledger,
-        &questions,
-        std::slice::from_ref(&first),
-        NOW + 3600,
-    );
+    let (mut ledger, questions, filed) = asked();
+    let reply = |at: i64, change: &str| fixed(&questions, at, change);
+    let first = first_heard(&mut ledger, &questions);
     let merged = BTreeMap::from([(("Fixed: core #7196.".to_owned(), filed), Live::Merged)]);
     judge(&mut ledger, &merged);
     ledger[0].shown.merged_at = None;
@@ -359,18 +350,8 @@ fn a_merged_word_kept_unstamped_keeps_its_wait() {
 /// named after them is judged merged, and this says whether it waits on
 /// its switch two days from its own reply.
 fn waits_from_its_own(steps: &[(usize, Live)]) -> bool {
-    let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
-    let filed = start_of("2026-11-14");
-    let reply = |at: i64, change: &str| {
-        message(
-            at,
-            "OWNER",
-            "CADENCE",
-            Some(&questions[0].id),
-            &format!("OWNER: Fixed: {change}."),
-        )
-    };
+    let (mut ledger, questions, filed) = asked();
+    let reply = |at: i64, change: &str| fixed(&questions, at, change);
     let judged =
         |change: usize, live| BTreeMap::from([((format!("Fixed: core #{change}."), filed), live)]);
     let mut heard = Vec::new();
@@ -410,26 +391,10 @@ fn a_later_reply_doesn_t_restart_the_wait_on_a_switch() {
 }
 
 fn ends_from_the_first(unneeded_between: bool) -> bool {
-    let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
-    let filed = start_of("2026-11-14");
-    let reply = |at: i64, change: &str| {
-        message(
-            at,
-            "OWNER",
-            "CADENCE",
-            Some(&questions[0].id),
-            &format!("OWNER: Fixed: {change}."),
-        )
-    };
+    let (mut ledger, questions, filed) = asked();
+    let reply = |at: i64, change: &str| fixed(&questions, at, change);
     let merged = |text: &str| BTreeMap::from([((text.to_owned(), filed), Live::Merged)]);
-    let first = reply(NOW + 600, "core #7196");
-    let _ = hear(
-        &mut ledger,
-        &questions,
-        std::slice::from_ref(&first),
-        NOW + 3600,
-    );
+    let first = first_heard(&mut ledger, &questions);
     judge(&mut ledger, &merged("Fixed: core #7196."));
     let mut heard = vec![first];
     if unneeded_between {
@@ -463,26 +428,10 @@ fn ends_from_the_first(unneeded_between: bool) -> bool {
 /// ledger's state, not a behaviour.
 #[test]
 fn a_carried_wait_judged_unmerged_ends() {
-    let mut ledger = Vec::new();
-    let questions = file_and_ask(&mut ledger, &[red("drift")], "2026-11-14", NOW);
-    let filed = start_of("2026-11-14");
-    let reply = |at: i64, change: &str| {
-        message(
-            at,
-            "OWNER",
-            "CADENCE",
-            Some(&questions[0].id),
-            &format!("OWNER: Fixed: {change}."),
-        )
-    };
+    let (mut ledger, questions, filed) = asked();
+    let reply = |at: i64, change: &str| fixed(&questions, at, change);
     let judged = |text: &str, live| BTreeMap::from([((text.to_owned(), filed), live)]);
-    let first = reply(NOW + 600, "core #7196");
-    let _ = hear(
-        &mut ledger,
-        &questions,
-        std::slice::from_ref(&first),
-        NOW + 3600,
-    );
+    let first = first_heard(&mut ledger, &questions);
     judge(&mut ledger, &judged("Fixed: core #7196.", Live::Runs));
     let heard = [first, reply(NOW + 7200, "core #7197")];
     let _ = hear(&mut ledger, &questions, &heard, NOW + 7800);

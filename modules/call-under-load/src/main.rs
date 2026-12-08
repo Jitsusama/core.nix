@@ -455,9 +455,10 @@ fn off_the_tick() -> Option<String> {
     .map(String::from);
     // systemd unanswering, as under the heaviest load, leaves what it
     // told the run, which `tick::tick` takes as its own only while young:
-    // a late tick's own run is skipped, and so, wrongly, is the run of a
-    // tick on its minute within two minutes of a late one, an hour lost
-    // where both that and no answer fall together.
+    // a late tick's own run is skipped where it starts within two minutes
+    // of the tick, and runs where its start was held longer; and the run
+    // of a tick on its minute within two minutes of a late one is skipped,
+    // wrongly, an hour lost where both that and no answer fall together.
     let shown = camera::shown(&args, tick::SHOWING);
     let told = std::env::var("TRIGGER_TIMER_REALTIME_USEC").ok();
     let last = tick::tick(shown.as_deref(), told.as_deref(), seconds_now());
