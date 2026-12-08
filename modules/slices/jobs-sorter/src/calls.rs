@@ -16,7 +16,7 @@
 //! see, with builds and jobs at every processor, so its freezes said less
 //! of his calls than they seemed to. While its media flows it names its
 //! process in a file, `--test-call`, which is read each look. It brakes
-//! builds and jobs as a call does, and only that: the door neither holds
+//! builds, jobs and agents as a call does, and only that: the door neither holds
 //! starts through it nor paces them after it, since it comes every hour,
 //! night and day, and ten paced minutes after each would slow agents'
 //! work a fifth of all time for a call nobody is in.
