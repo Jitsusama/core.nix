@@ -337,28 +337,33 @@ impl Starter {
         login: bool,
         exactly: bool,
     ) -> io::Result<String> {
-        self.start_telling(realm, folder, told, login, exactly)
+        self.start_telling(realm, folder, told, login, exactly, |_| ())
             .map(|(id, _)| id)
     }
 
     /// Starts a hold as [`Self::start`] does, and answers beside its id
-    /// the holder's process where the holder is this process's own
-    /// child, as it is beside what started it ([`Scope::None`]): what
-    /// this process itself knows of the hold it started, read from no
-    /// file. None where a service manager runs the holder in a scope
-    /// of its own, whose process this one doesn't name.
+    /// what `reads` made of the holder's process where the holder is
+    /// this process's own child, as it is beside what started it
+    /// ([`Scope::None`]): what this process itself knows of the hold
+    /// it started, read from no file. `reads` is given the holder's
+    /// id once it holds and before anything waits for it, so while it
+    /// runs the id is that holder's and no later process's, the
+    /// holder still being this process's unwaited child even where it
+    /// has ended. None where a service manager runs the holder in a
+    /// scope of its own, whose process this one doesn't name.
     ///
     /// # Errors
     ///
     /// As [`Self::start`].
-    pub fn start_telling(
+    pub fn start_telling<Read>(
         &self,
         realm: &str,
         folder: &Path,
         (within, command): (&[String], &[String]),
         login: bool,
         exactly: bool,
-    ) -> io::Result<(String, Option<u32>)> {
+        reads: impl FnOnce(u32) -> Read,
+    ) -> io::Result<(String, Option<Read>)> {
         let id = super::new_id();
         let mut holder = self.scope.command(&self.program, &id);
         // A session and its tools are given the limit on open files the
@@ -388,7 +393,6 @@ impl Starter {
                 Stdio::null()
             })
             .spawn()?;
-        let own = matches!(self.scope, Scope::None).then(|| holder.id());
         let out = holder.stdout.take();
         let (told, said) = mpsc::channel();
         std::thread::spawn(move || {
@@ -405,6 +409,11 @@ impl Starter {
             // It is given up on either way; one already gone can't be killed.
             let _ = holder.kill();
         }
+        // Read before the wait below is started, so the id is still
+        // this holder's own.
+        let holds = said.as_deref().map(str::trim) == Ok("held");
+        let own = None.filter(|_: &Read| holds && matches!(self.scope, Scope::None));
+        let _ = reads;
         // One a node holds is watched for an end as it starts, off the
         // answer's path.
         let watched = (login && said.as_deref().map(str::trim) == Ok("held"))
@@ -838,7 +847,7 @@ mod tests {
     }
 
     #[test]
-    fn a_start_beside_its_starter_tells_the_holders_own_process() {
+    fn a_start_beside_its_starter_reads_its_holder_once_it_holds() {
         let dir = tempfile::tempdir().expect("a folder");
         let program = dir.path().join("holder");
         crate::stand_in::program(&program, "#!/bin/sh\necho $$ > \"$0.pid\"\necho held\n");
@@ -849,16 +858,25 @@ mod tests {
             worker_socket: None,
         };
         let command = ["true".to_owned()];
+        let told = (&[][..], &command[..]);
         let (id, holder) = starter
-            .start_telling("a-realm", dir.path(), (&[], &command), false, false)
+            .start_telling("a-realm", dir.path(), told, false, false, |holder| {
+                (holder, "read")
+            })
             .expect("its holder says it holds");
         let said = fs::read_to_string(dir.path().join("holder.pid")).expect("the holder's id");
+        let said: Option<u32> = said.trim().parse().ok();
+        assert!(said.is_some(), "the holder wrote its id");
         assert_eq!(
             holder,
-            said.trim().parse().ok(),
-            "the process this one started as hold {id}'s holder, read from no file of the hold"
+            said.map(|holder| (holder, "read")),
+            "what was read of the process this one started as hold {id}'s holder, from no \
+             file of the hold"
         );
-        assert!(holder.is_some(), "and it is told");
+        crate::stand_in::program(&program, "#!/bin/sh\necho 'no room'\n");
+        let unread = |_: u32| -> u32 { panic!("a holder that holds nothing is read of nothing") };
+        let refused = starter.start_telling("a-realm", dir.path(), told, false, false, unread);
+        assert!(refused.is_err(), "and it holds nothing: {refused:?}");
     }
 
     #[test]

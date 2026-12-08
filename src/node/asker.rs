@@ -21,7 +21,7 @@
 //! away from the node's socket and the inboxes.
 
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -607,7 +607,14 @@ pub struct HoldStarted {
     pub id: String,
     /// Its holder's process, as the node's own start of it told.
     pub holder: i32,
-    /// The fence the node judged the start in.
+    /// When that process started, in the words the machine's `ps`
+    /// gave while the holder was still the node's own unwaited child
+    /// ([`started_as`]): an id alone is given again to a later
+    /// process, and no later process started when this one did.
+    pub started: String,
+    /// The fence the hold runs in at least: the stricter of the one
+    /// the node judged the start in and the one the start named for
+    /// itself.
     pub fence: Kind,
 }
 
@@ -629,10 +636,12 @@ pub struct HoldStarted {
 /// `ps`, asked for each process's id and its parent's and nothing
 /// else, so no word a process chose is read ([`parents_listed`]), and
 /// asked twice, the two having to tell the same line. A hold counts
-/// where its holder is on that line. A holder that ended, its id
-/// taken again by a process on some line, adds a hold to that line
-/// and takes none off it, so it can tighten what is told and never
-/// loosen it.
+/// where its holder is on that line: the process that holds its id
+/// and started when the holder did, in the very words `ps` gave of
+/// it as the hold was remembered ([`starts_listed`]). So a holder
+/// that ended, its id taken again by a later process, is no hold of
+/// that process's line, but for one that took the id inside the
+/// second the holder started in.
 ///
 /// On a Mac whose pi lays its own profile round each command the
 /// fence told is the one pi was told to keep, not one that holds pi,
@@ -646,8 +655,9 @@ pub struct HoldStarted {
 /// ends badly, runs past its time or lists anything but two numbers
 /// a line, or a process twice; a process on the line isn't listed;
 /// the line is longer than [`FOREBEARS`]; the two listings tell two
-/// lines; or the line ends at the first process with no remembered
-/// holder on it.
+/// lines; the starts can't be listed, or list no process by a
+/// remembered holder's id that the line held; or the line ends at
+/// the first process with no remembered holder on it.
 pub fn held_fence(
     claims: &[Claim],
     processes: &Processes,
@@ -686,9 +696,16 @@ pub fn held_fence(
 /// leaves a doubt or `holds` can't be told. So a session that says a
 /// looser fence than the hold it runs in was started in gains nothing
 /// by it, and a start asked from below a held session is never judged
-/// looser than that hold. An asker no session claims, or none the
-/// kernel names, is left as `said` leaves it, to be judged as before:
-/// a hold started in no fence makes no agent of it.
+/// looser than that hold.
+///
+/// An asker no session claims is judged no looser than a hold on its
+/// line that was started in a fence, since the node places only an
+/// agent's start in one: so a script an agent holds, which is no pi
+/// and which no session claims, starts nothing as the person. A hold
+/// started in no fence makes no agent of such an asker, and neither
+/// does a doubt, which is left to what [`judge`] reads of the asker
+/// itself. An asker the kernel doesn't name is left as `said` leaves
+/// it. Where no hold is remembered nothing is listed at all.
 #[must_use]
 pub fn above_held(
     asker: Option<i32>,
@@ -699,10 +716,11 @@ pub fn above_held(
     let (Some(pid), Processes::Listed(root)) = (asker, processes.kernel()) else {
         return said;
     };
+    let held = holds.as_ref().map(|holds| held_on_line(root, pid, holds));
     if said.is_empty() {
         return said;
     }
-    match holds.as_ref().map(|holds| held_on_line(root, pid, holds)) {
+    match held {
         Ok(Ok(None)) => {}
         Ok(Ok(held)) => said.push(held),
         Ok(Err(_)) | Err(_) => said.push(None),
@@ -710,15 +728,25 @@ pub fn above_held(
     said
 }
 
-/// The id of each process `processes` lists now, on a machine that
-/// tells of them by its tools: none where it tells of them otherwise,
-/// or its listing tells nothing ([`parents_listed`]).
+/// When each process `processes` lists now started, by its id, on a
+/// machine that tells of them by its tools: none where it tells of
+/// them otherwise, or its listing tells nothing ([`starts_listed`]).
 #[must_use]
-pub fn listed_now(processes: &Processes) -> Option<HashSet<i32>> {
+pub fn started_now(processes: &Processes) -> Option<HashMap<i32, String>> {
     let Processes::Listed(root) = processes.kernel() else {
         return None;
     };
-    Some(parents_listed(root)?.into_keys().collect())
+    starts_listed(root).filter(|_| false)
+}
+
+/// When process `pid` started, as [`started_now`] tells it of each:
+/// none where it isn't listed. Asked of a holder while it is still
+/// its starter's own unwaited child, it is that holder's start and
+/// no other process's, since the machine gives an id again only once
+/// its process was waited for.
+#[must_use]
+pub fn started_as(processes: &Processes, pid: i32) -> Option<String> {
+    started_now(processes)?.remove(&pid)
 }
 
 /// The strictest fence the holds of `holds` that process `pid` runs
@@ -736,11 +764,66 @@ fn held_on_line(root: &Path, pid: i32, holds: &[HoldStarted]) -> Result<Option<K
     if line_listed(&again, pid).as_ref() != Ok(&line) {
         return Err(format!("two listings tell two lines above process {pid}"));
     }
-    Ok(holds
+    let mut on_line = holds
         .iter()
         .filter(|hold| line.contains(&hold.holder))
-        .map(|hold| hold.fence)
-        .max())
+        .peekable();
+    if on_line.peek().is_none() {
+        return Ok(None);
+    }
+    Ok(on_line.map(|hold| hold.fence).max())
+}
+
+/// When each process started, by its id, as `ps -axo pid=,lstart=`
+/// under `root` lists them where it is asked in UTC and the C locale:
+/// the id, then the day of the week, the month, the day, the time and
+/// the year, kept as those five words with one space between them
+/// and never read as a date, so no zone and no locale moves what two
+/// listings of one process say. Nothing a process chose for itself
+/// is among them. None where `ps` tells nothing ([`ran`]) or lists no
+/// process at all, where a line is anything but an id and five words
+/// of that shape ([`start_shaped`]), or where a process is listed
+/// twice.
+fn starts_listed(root: &Path) -> Option<HashMap<i32, String>> {
+    let listed = tool(root, PS).and_then(|mut ps| {
+        ps.args(["-axo", "pid=,lstart="])
+            .env("TZ", "UTC")
+            .env("LC_ALL", "C");
+        ran(ps)
+    })?;
+    let listed = String::from_utf8(listed).ok()?;
+    let lines = listed.lines().filter(|line| !line.trim().is_empty());
+    let mut starts = HashMap::new();
+    for line in lines {
+        let mut words = line.split_whitespace();
+        let pid: i32 = words.next()?.parse().ok()?;
+        let start: Vec<&str> = words.collect();
+        if !start_shaped(&start) || starts.insert(pid, start.join(" ")).is_some() {
+            return None;
+        }
+    }
+    (!starts.is_empty()).then_some(starts)
+}
+
+/// Whether `words` are a start as `ps` tells one in the C locale: a
+/// day of the week and a month, three letters each, a day of one or
+/// two digits, a time as `HH:MM:SS` and a year of four digits.
+fn start_shaped(words: &[&str]) -> bool {
+    let letters =
+        |word: &str| word.len() == 3 && word.bytes().all(|byte| byte.is_ascii_alphabetic());
+    let digits = |word: &str| !word.is_empty() && word.bytes().all(|byte| byte.is_ascii_digit());
+    let [weekday, month, day, time, year] = words else {
+        return false;
+    };
+    let clock: Vec<&str> = time.split(':').collect();
+    letters(weekday)
+        && letters(month)
+        && digits(day)
+        && day.len() <= 2
+        && clock.len() == 3
+        && clock.iter().all(|part| part.len() == 2 && digits(part))
+        && year.len() == 4
+        && digits(year)
 }
 
 /// Process `pid` and each of its forebears as the listing `parents`
@@ -5252,7 +5335,10 @@ mod tests {
     /// holds the log of `s-own` in `logs` open, and whose `ps` lists
     /// each process's parent too where it is asked for ids and parents
     /// and nothing else: `first` the first time it is asked so, a line
-    /// a process, and `after` each time after.
+    /// a process, and `after` each time after. Asked in UTC and the C
+    /// locale for each process's start and nothing else, it lists
+    /// each process of `first` as started at [`HELD_AT`], or what the
+    /// file `ps.starts` beside it holds where a case writes one.
     fn tools_telling_lines(logs: &Path, first: &[&str], after: &[&str]) -> tempfile::TempDir {
         let log = log_of(logs, "s-own");
         let root = tools(&[LISTED_58], &[(58, &log)], 0);
@@ -5262,6 +5348,10 @@ mod tests {
                 .collect();
             lines.concat()
         };
+        let starts: Vec<String> = (first.iter())
+            .filter_map(|line| line.split_whitespace().next())
+            .map(|pid| format!("echo '{pid:>5} Tue Dec  8 10:00:00 2026'\n"))
+            .collect();
         let ps = root.path().join("bin/ps");
         fs::remove_file(&ps).expect("the listing that tells no parent goes");
         crate::stand_in::program(
@@ -5270,21 +5360,39 @@ mod tests {
                 "#!/bin/sh\nif [ \"$*\" = '-axo pid=,ppid=' ]; then\n\
                  if [ -e \"$0.asked\" ]; then\n:\n{}else\n: > \"$0.asked\"\n{}fi\nexit 0\nfi\n\
                  [ \"$TZ\" = UTC ] && [ \"$LC_ALL\" = C ] || exit 0\n\
+                 if [ \"$*\" = '-axo pid=,lstart=' ]; then\n\
+                 if [ -e \"$0.starts\" ]; then\ncat \"$0.starts\"\nelse\n:\n{}fi\nexit 0\nfi\n\
                  [ \"$*\" = '-axo pid=,lstart=,comm=' ] || exit 0\necho '{LISTED_58}'\n",
                 said(after),
                 said(first),
+                starts.concat(),
             ),
         );
         root
     }
 
+    /// When the stand-in `ps` says each process started, as it is
+    /// kept: its five words with one space between them.
+    const HELD_AT: &str = "Tue Dec 8 10:00:00 2026";
+
     /// A hold this node remembers starting in `fence`, held by process
-    /// `holder`.
+    /// `holder`, which started when the stand-in `ps` says it did.
     fn hold_started(holder: i32, fence: Kind) -> HoldStarted {
         HoldStarted {
             id: format!("h-{holder}"),
             holder,
+            started: HELD_AT.to_owned(),
             fence,
+        }
+    }
+
+    /// A hold remembered as [`hold_started`] remembers one, whose
+    /// holder started the day before whatever holds its id now did.
+    fn hold_since_gone(holder: i32, fence: Kind) -> HoldStarted {
+        HoldStarted {
+            id: format!("h-gone-{holder}"),
+            started: "Mon Dec 7 09:00:00 2026".to_owned(),
+            ..hold_started(holder, fence)
         }
     }
 
@@ -5356,7 +5464,7 @@ mod tests {
                 &[hold_started(41, Kind::None), hold_started(30, Kind::Strict)]
             ),
             Ok(Kind::Strict),
-            "a holder gone whose id a forebear took again only tightens what is told"
+            "a session below two holders is held to the stricter hold"
         );
         assert_eq!(
             held_on_a_mac(
@@ -5365,7 +5473,144 @@ mod tests {
                 &[hold_started(30, Kind::None), hold_started(41, Kind::Fence)]
             ),
             Ok(Kind::Fence),
-            "and never loosens it, whichever was remembered first"
+            "whichever was remembered first"
+        );
+    }
+
+    // Council 000041 (F1, F17, F24; HBZALA 8859f549): a holder's id is
+    // given again once it ended, so an id alone on a line is no hold.
+    #[test]
+    fn a_macs_hold_whose_holders_id_a_later_process_took_is_no_hold_of_its_line() {
+        let told = held_on_a_mac(&LINE_OF_58, &LINE_OF_58, &[hold_since_gone(41, Kind::None)]);
+        assert!(
+            told.as_ref().is_err_and(|why| why.contains(
+                "its process 58 runs in no hold this node remembers starting, so the \
+                 fence s-own runs in can't be told"
+            )),
+            "a hold started in no fence whose holder is gone makes no session unfenced: \
+             {told:?}"
+        );
+        for gone in [Kind::None, Kind::Strict] {
+            assert_eq!(
+                held_on_a_mac(
+                    &LINE_OF_58,
+                    &LINE_OF_58,
+                    &[hold_since_gone(41, gone), hold_started(30, Kind::Fence)]
+                ),
+                Ok(Kind::Fence),
+                "and says nothing beside a hold whose holder does run above it"
+            );
+        }
+    }
+
+    /// The fence `s-own` is held in below holder 41, remembered as
+    /// started in no fence, on a Mac whose `ps` lists `starts` where
+    /// it is asked when each process started.
+    fn held_where_ps_lists(starts: &str) -> Result<Kind, String> {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        fs::write(root.path().join("bin/ps.starts"), starts).expect("its starts");
+        held_fence(
+            &[macs_claim("s-own", 58, STARTED_58)],
+            &Processes::Listed(root.path().into()),
+            hosts.path(),
+            logs.path(),
+            &[hold_started(41, Kind::None)],
+            "s-own",
+        )
+    }
+
+    #[test]
+    fn a_macs_holders_start_that_cant_be_listed_is_a_doubt_and_refused() {
+        assert_eq!(
+            held_where_ps_lists("   41 Tue Dec  8 10:00:00 2026\n"),
+            Ok(Kind::None),
+            "the holder alone, listed as started when it was remembered"
+        );
+        let told = held_where_ps_lists("   41 Tue Dec  8 10:00:01 2026\n");
+        assert!(
+            told.as_ref()
+                .is_err_and(|why| why.contains("runs in no hold this node remembers starting")),
+            "a process started a second later is another: {told:?}"
+        );
+        let told = held_where_ps_lists("   30 Tue Dec  8 10:00:00 2026\n");
+        assert!(
+            told.as_ref()
+                .is_err_and(|why| why.contains("process 41 isn't in the listing of starts")),
+            "a holder the line held and the starts don't: {told:?}"
+        );
+        for unshaped in [
+            "",
+            "   41 Tue Dec  8 10:00:00 2026 pi\n",
+            "   41 Tue Dec  8 10:00 2026\n",
+            "   41 Tue Dec  8 10:00:00 26\n",
+            "   41 Tuesday Dec  8 10:00:00 2026\n",
+            "   41 mar. d\u{e9}c.  8 10:00:00 2026\n",
+            "   41 Tue Dec  8 10:00:00 2026\n   41 Tue Dec  8 10:00:00 2026\n",
+            "   41 Tue Dec  8 10:00:00 2026\npi Tue Dec  8 10:00:00 2026\n",
+        ] {
+            let told = held_where_ps_lists(unshaped);
+            assert!(
+                told.as_ref().is_err_and(|why| why
+                    .contains("this machine's processes can't be listed with their starts")),
+                "anything but an id and a start's five words is no listing: {unshaped:?} \
+                 {told:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_macs_starts_are_kept_as_the_words_its_ps_gave() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let processes = Processes::Listed(root.path().into());
+        let started = started_now(&processes).expect("its processes' starts");
+        let mut listed: Vec<i32> = started.keys().copied().collect();
+        listed.sort_unstable();
+        assert_eq!(listed, [1, 30, 41, 58, 99], "each process it lists");
+        assert!(
+            started.values().all(|start| start == HELD_AT),
+            "each by its five words, one space between them: {started:?}"
+        );
+        assert_eq!(started_as(&processes, 41).as_deref(), Some(HELD_AT));
+        assert_eq!(started_as(&processes, 77), None, "one it doesn't list");
+        let procs = tempfile::tempdir().expect("a /proc");
+        assert_eq!(
+            started_now(&folder(procs.path())),
+            None,
+            "where the kernel tells of processes no tool is asked"
+        );
+    }
+
+    // Council 000041 (F4, F21, F24, F26): what is forgotten is told by
+    // id and start both, listed while the holds are held.
+    #[test]
+    fn a_macs_hold_is_forgotten_once_no_process_holds_its_holders_id_and_start() {
+        let (dir, logs) = (
+            tempfile::tempdir().expect("a folder"),
+            tempfile::tempdir().expect("pi's logs"),
+        );
+        let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
+        let processes = Processes::Listed(root.path().into());
+        let holds = super::super::fences::Holds::at(dir.path().join("holders.json"));
+        let runs = hold_started(30, Kind::Fence);
+        for hold in [
+            hold_since_gone(41, Kind::None),
+            hold_started(77, Kind::Strict),
+            runs.clone(),
+        ] {
+            assert_eq!(holds.remember(hold, |_| true), Ok(()));
+        }
+        let new = hold_started(99, Kind::Strict);
+        assert_eq!(holds.remember_among(new.clone(), &processes), Ok(()));
+        assert_eq!(
+            holds.all(),
+            Ok(vec![runs, new]),
+            "the hold whose holder's id a later process holds goes, as the one whose \
+             holder isn't listed does"
         );
     }
 
@@ -5475,22 +5720,40 @@ mod tests {
         );
     }
 
+    // Council 000041 (F3, F19): the node places only an agent's start
+    // in a fence, so a hold started in one makes an agent of whatever
+    // asks from below it, a session's or not.
     #[test]
-    fn an_asker_no_session_claims_is_judged_by_no_hold() {
+    fn an_asker_no_session_claims_is_judged_no_looser_than_a_fenced_hold_above_it() {
         let logs = tempfile::tempdir().expect("pi's logs");
         let root = tools_telling_lines(logs.path(), &LINE_OF_58, &LINE_OF_58);
         let processes = Processes::Listed(root.path().into());
+        let unclaimed = |holds: Result<Vec<HoldStarted>, String>| {
+            above_held(Some(58), &processes, Vec::new(), &holds)
+        };
+        for fence in [Kind::Strict, Kind::Fence] {
+            let above = unclaimed(Ok(vec![hold_started(41, fence)]));
+            assert_eq!(above, vec![Some(fence)], "a hold started in a fence");
+            assert_eq!(
+                judge(Some(58), &processes, &above),
+                By::Agent(fence),
+                "a script an agent holds starts nothing as the person"
+            );
+        }
+        for none in [
+            Ok(vec![hold_started(41, Kind::None)]),
+            Ok(vec![hold_since_gone(41, Kind::Strict)]),
+            Ok(vec![hold_started(99, Kind::Strict)]),
+            Ok(Vec::new()),
+            Err("unread".to_owned()),
+        ] {
+            assert_eq!(
+                unclaimed(none.clone()),
+                Vec::new(),
+                "the person's own start is no agent's for {none:?}"
+            );
+        }
         let holds = Ok(vec![hold_started(41, Kind::Strict)]);
-        assert_eq!(
-            above_held(Some(58), &processes, Vec::new(), &holds),
-            Vec::new(),
-            "the person's own start below a hold is no agent's for the hold alone"
-        );
-        assert_eq!(
-            listed_now(&processes),
-            Some(HashSet::from([1, 30, 41, 58, 99])),
-            "each process the listing names runs"
-        );
         let procs = tempfile::tempdir().expect("a /proc");
         assert_eq!(
             above_held(
@@ -5502,7 +5765,35 @@ mod tests {
             vec![Some(Kind::None)],
             "and where the kernel tells of processes, nothing is read of holds"
         );
-        assert_eq!(listed_now(&folder(procs.path())), None);
+    }
+
+    // Council 000041 (F7, F28): a node that remembers no hold has no
+    // line to read, so a doubt in a listing makes no asker strict.
+    #[test]
+    fn a_mac_that_remembers_no_hold_lists_nothing_to_judge_an_asker() {
+        let logs = tempfile::tempdir().expect("pi's logs");
+        let root = tools_telling_lines(logs.path(), &["   58    41"], &[]);
+        let processes = Processes::Listed(root.path().into());
+        let said = vec![Some(Kind::None)];
+        assert_eq!(
+            above_held(Some(58), &processes, said.clone(), &Ok(Vec::new())),
+            said,
+            "a line that would be a doubt adds nothing where no hold could be on it"
+        );
+        assert!(
+            !root.path().join("bin/ps.asked").exists(),
+            "and `ps` wasn't asked for it"
+        );
+        assert_eq!(
+            above_held(
+                Some(58),
+                &processes,
+                said.clone(),
+                &Ok(vec![hold_started(41, Kind::None)])
+            ),
+            vec![Some(Kind::None), None],
+            "where one is remembered the doubt stands"
+        );
     }
 
     /// The fence `s-own` shows it runs in, as pi 58 owns it alone or, with
