@@ -3075,10 +3075,16 @@ Provider {
                 .map(ForYouAsks.lookNamed);
         return listed;
     }
-    // The name a to-do is kept by: who it is and the stamp of what it says.
+    // The name a to-do is kept by: who it is and the stamp of what it
+    // says, whether it's ready apart: For You weighs a copy saying what
+    // the daemon found, its source lists the record its owner wrote, and
+    // the two must name it alike or one kept before names were stamped
+    // would come back at its first whole read.
+    function itemSaid(each) {
+        return WaitingOnYou.said(Object.assign({}, each, { ready: null }));
+    }
     function itemNamed(each) {
-        return ForYouAsks.named(`item:${WaitingOnYou.identity(each)}`, each,
-            WaitingOnYou.said);
+        return ForYouAsks.named(`item:${WaitingOnYou.identity(each)}`, each, itemSaid);
     }
     // A thing he took out may end with For You's rows as they were, out
     // as it is, so the let-go is asked as each of those sources changes

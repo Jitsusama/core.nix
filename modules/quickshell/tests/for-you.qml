@@ -58,14 +58,18 @@ QtObject {
             [Asks.unstamped(named), Asks.isStamped(named), Asks.isStamped("look:a"),
                 named === saying({}), Asks.unstamped("look:a")],
             ["look:a", true, false, true, "look:a"]);
-        expect("a look's words, what it asks back and what it points at each change its "
-            + "name; being opened, answered or pointed at again as it was changes nothing",
+        expect("a look's words, what it asks back, what follows and what it points at each "
+            + "change its name; being opened, answered or pointed at again as it was "
+            + "changes nothing",
             [{ title: "Read A Again" }, { why: "Since." }, { ask: "Which?" },
                 { choices: [{ value: "Keep It" }] }, { target: "https://example.org" },
-                { kind: "pr" }, { state: "opened" }, { openedAt: "2026-12-07T11:00:00Z" },
+                { kind: "pr" }, { happened: "It landed." }, { matters: "It was slow." },
+                { act: "Try It" }, { wants: { words: true } }, { ifNothing: "I merge at five." },
+                { state: "opened" }, { openedAt: "2026-12-07T11:00:00Z" },
                 { at: "2026-12-07T12:00:00Z" }, { session: "s-b" }]
                 .map(more => saying(more) === named),
-            [false, false, false, false, false, false, true, true, true, true]);
+            [false, false, false, false, false, false, false, false, false, false, false, true,
+                true, true, true]);
         expect("a session's ask shown as a look is named by its ask alone",
             Asks.lookNamed({ id: "want:A:approval", title: "Approve" }),
             "look:want:A:approval");
@@ -83,15 +87,18 @@ QtObject {
             worded += 1;
             return thing.title;
         };
-        const thing = { title: "Sign In" };
+        const [thing, copy] = [{ title: "Sign In" }, { title: "Sign In" }];
         const stamped = [Asks.named("item:q:1", thing, words),
             Asks.named("item:q:1", thing, words),
-            Asks.named("item:q:1", { title: "Sign In" }, words),
+            Asks.named("item:q:1", copy, words),
+            Asks.named("item:q:1", thing, words),
+            Asks.named("item:q:1", copy, words),
             Asks.named("item:q:1", { title: "Sign In Again" }, words)];
-        expect("a thing's stamp is made once and is the same for the same words",
+        expect("a thing's stamp is made once a record, two records of it named turn about "
+            + "each made once, and is the same for the same words",
             [worded, stamped[0] === stamped[1], stamped[0] === stamped[2],
-                stamped[0] === stamped[3]],
-            [3, true, true, false]);
+                stamped[0] === stamped[4], stamped[0] === stamped[5]],
+            [3, true, true, true, false]);
         // What was there as he took a row out: the thing saying what it
         // did, or any saying of it where its name was kept unstamped.
         const [was, anew] = [named, saying({ title: "Read A Again" })];
@@ -111,6 +118,8 @@ QtObject {
                 "look:a"), toLook), Gone.heldOut(first, toLook, [anew, "look:b"]),
                 Gone.heldOut(second, toLook, [anew, was])],
             [["look:b", anew], ["look:b"], ["look:b"], [anew]]);
+        expect("and u after that d gives back what was kept before it",
+            Gone.heldUntaken(second, toLook, first[toLook], second[toLook]), first);
         // A whole read gives each name kept unstamped the stamp its thing
         // is listed with, ending nothing; from then a change to it is one.
         // A name kept with another stamp than its thing has now is kept

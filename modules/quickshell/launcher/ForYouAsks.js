@@ -29,7 +29,9 @@ const WANT_LOOK = "want:";
 // Each thing's stamp, kept under its name beside the record it was made
 // of: For You's items are named again as often as a session moves, far
 // oftener than a thing is said anew, and whoever holds a thing gives a
-// new record once it changes. Making one takes 55 microseconds in Qt's
+// new record once it changes. The last two records are kept, since a
+// to-do is named from the one For You weighs and from the one its
+// source lists, turn about. Making one takes 55 microseconds in Qt's
 // engine on a build machine, and fifty are named at a time. A plain
 // table, emptied once it keeps this many, and never a WeakMap keyed by
 // the record: Qt 6.12's engine falls over once such a key is collected
@@ -42,11 +44,15 @@ function stampOf(name, thing, said) {
     if (had !== undefined && had.of === thing) {
         return had.stamp;
     }
+    if (had !== undefined && had.before?.of === thing) {
+        return had.before.stamp;
+    }
     if (stamps.size >= STAMPS_KEPT) {
         stamps.clear();
     }
     const stamp = Qt.md5(said(thing)).slice(0, STAMP_LENGTH);
-    stamps.set(name, { of: thing, stamp });
+    const before = had === undefined ? null : { of: had.of, stamp: had.stamp };
+    stamps.set(name, { of: thing, stamp, before });
     return stamp;
 }
 
@@ -58,14 +64,15 @@ function named(name, thing, said) {
     return `${name} ~${stampOf(name, thing, said)}`;
 }
 
-// What a look says that matters: its words, what it asks back and what
-// it points at, since pointing at the same thing again keeps its id and
-// its time. Whether it was opened or answered, and when, are no part of
-// it, or opening one would be a change.
+// What a look says that matters: its words, what it asks back, what
+// follows each answer and doing nothing, and what it points at, since
+// pointing at the same thing again keeps its id and its time. Whether it
+// was opened or answered, and when, are no part of it, or opening one
+// would be a change.
 function lookSaid(look) {
     return JSON.stringify([look.kind ?? null, look.target ?? null, look.title ?? null,
         look.why ?? null, look.ask ?? null, look.choices ?? null, look.happened ?? null,
-        look.matters ?? null, look.act ?? null]);
+        look.matters ?? null, look.act ?? null, look.wants ?? null, look.ifNothing ?? null]);
 }
 
 // The name a look is kept by.

@@ -4124,11 +4124,12 @@ ShellRoot {
         const listedTo = [itemsListed()];
         WaitingOnYou.heardNow = true;
         listedTo.push(itemsListed());
+        listedTo.push(now.heldListed()["item:"].every(name => name.includes(" ~")));
         WaitingOnYou.asked = [];
         listedTo.push(itemsListed());
         expect("the to-dos are listed for the let-go only on a whole read of theirs that "
-            + "serves one",
-            JSON.stringify(listedTo) === "[null,[\"item:Sign In\"],null]",
+            + "serves one, each by who it is and a stamp of what it says",
+            JSON.stringify(listedTo) === "[null,[\"item:Sign In\"],true,null]",
             JSON.stringify(listedTo));
         WaitingOnYou.heardNow = false;
         WaitingOnYou.asked = [];
@@ -4193,6 +4194,34 @@ ShellRoot {
         expect("a to-do taken out with Agents is back alone once it says something else, "
             + "and out again saying what it did",
             JSON.stringify(done) === "[[2,0,2],[0,0,0],[1,0,1],[0,0,0]]", JSON.stringify(done));
+        // One kept before names were stamped, which the daemon found
+        // ready though its owner wrote that it isn't: For You weighs a
+        // copy saying ready, its source lists the owner's record, and
+        // the two name it alike, so it stays out at the first whole read
+        // and is back only once it says something else.
+        const agents = "on:waitingOnYou:kind:agent";
+        const [askedWas, heardWas] = [WaitingOnYou.asked, WaitingOnYou.heardNow];
+        Sessions.wanting = [];
+        now.givenLeaves({ [agents]: JSON.stringify(["item:Sign In"]) });
+        WaitingOnYou.now = [Object.assign(toDo("Sign In"), { ready: true })];
+        WaitingOnYou.asked = [Object.assign(toDo("Sign In"), { ready: false })];
+        const found = [says()];
+        WaitingOnYou.heardNow = true;
+        now.heldLetGo();
+        const itemNames = JSON.parse(now.givenGone[agents] ?? "[]");
+        found.push(says().concat([itemNames.length, itemNames.every(
+            name => name.includes(" ~"))]));
+        WaitingOnYou.now = [Object.assign(toDo("Sign In"), { ready: true,
+            why: "Before Friday." })];
+        found.push(says());
+        expect("a to-do kept out before names said what it says, found ready where its "
+            + "owner wrote it isn't, stays out at the first whole read of the to-dos and "
+            + "is back once it says something else",
+            JSON.stringify(found) === "[[0,0,0],[0,0,0,1,true],[1,0,1]]", JSON.stringify(found));
+        WaitingOnYou.asked = askedWas;
+        WaitingOnYou.heardNow = heardWas;
+        now.heldAbsent = {};
+        now.givenLeaves({});
         WaitingOnYou.now = [];
         WaitingOnYou.sessionOf = sessionsWere;
         Sessions.wanting = [];
