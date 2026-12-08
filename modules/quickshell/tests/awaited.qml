@@ -85,6 +85,84 @@ QtObject {
         Expect.expect("the sources are asked only when a key could be held",
             asked === before, `asked ${asked - before} times`);
 
+        // Who a key waits on, at home, inside a place and inside a row of
+        // one. Each source, and a row that finds what's typed itself, says
+        // whether what's typed awaits its answer, and keeps what it heard.
+        const source = (name, waits) => {
+            const one = { name, heard: [] };
+            one.awaits = text => {
+                one.heard.push(text);
+                return waits;
+            };
+            return one;
+        };
+        const names = found => found.map(one => one.name);
+        const [slow, quick, emoji, outer] = [source("notices", true), source("files", false),
+            source("emoji", false), source("desktop", true)];
+        const silent = { name: "calculator" };
+        const home = [slow, quick, silent];
+        Expect.same("at home one letter waits on none, and none is asked",
+            [Awaited.awaitedOf([], home, "f "), slow.heard], [[], []]);
+        Expect.same("at home two letters wait on each source that says so",
+            [names(Awaited.awaitedOf([], home, "fo")), slow.heard, quick.heard],
+            [["notices"], ["fo"], ["fo"]]);
+        Expect.same("inside a place a key waits on the place's own source alone, one letter too",
+            [names(Awaited.awaitedOf([{ row: { from: outer } }], home, "f")), slow.heard.length],
+            [["desktop"], 1]);
+        Expect.same("and on none where the place's search doesn't wait",
+            Awaited.awaitedOf([{ row: { from: quick } }], home, "f"), []);
+        // A group of Emoji: the row says whether what's typed in it waits,
+        // and the source waited on is its place's, the one that says when
+        // the answer came (foundMore). Waited on another, the answer ended
+        // no hold, and every key in a group waited its whole bound.
+        const group = waits => source("smileys", waits);
+        const waiting = group(true);
+        const inGroup = [{ row: { from: outer } }, { row: { from: emoji } }, { row: waiting }];
+        Expect.same("inside a row that says it waits, the key waits on its place's source",
+            [Awaited.awaitedOf(inGroup, home, "g")[0] === emoji, waiting.heard, emoji.heard],
+            [true, ["g"], []]);
+        Expect.same("the deepest step's source is the place held",
+            [Awaited.deepestSource(inGroup) === emoji, Awaited.deepestSource([])], [true, null]);
+        Expect.same("a row that waits on nothing holds no key",
+            Awaited.awaitedOf([{ row: { from: emoji } }, { row: group(false) }], home, "g"), []);
+        Expect.same("nor does a row that finds what's typed and says nothing of waiting",
+            Awaited.awaitedOf([{ row: { from: emoji } }, { row: { finds: () => [] } }], home,
+                "g"), []);
+        const placeless = group(true);
+        Expect.same("a row with no place above it isn't asked, as none would say it's answered",
+            [Awaited.awaitedOf([{ row: placeless }], home, "g"), placeless.heard], [[], []]);
+        const sourced = Object.assign(group(true), { from: quick });
+        Expect.same("a row with a source of its own is its source's to say",
+            [Awaited.awaitedOf([{ row: sourced }], home, "g"), sourced.heard], [[], []]);
+
+        // What an answer does about the key held and the key listed late.
+        const lateG = { text: "g", sources: [emoji], began: 100 };
+        Expect.same("an answer with no key held or late does nothing",
+            Awaited.answerTakes(null, null, emoji), { late: null, lateLeft: null,
+                waiting: null });
+        Expect.same("a late key's source answering says it, and its mark is let go",
+            Awaited.answerTakes(null, lateG, emoji), { late: { text: "g", began: 100 },
+                lateLeft: null, waiting: null });
+        Expect.same("another source's answer leaves the mark standing",
+            Awaited.answerTakes(null, lateG, slow).lateLeft === lateG, true);
+        const lateTwo = { text: "fo", sources: [slow, emoji], began: 7 };
+        Expect.same("one of two late sources answering leaves the other late",
+            Awaited.answerTakes(null, lateTwo, slow).lateLeft, { text: "fo", sources: [emoji],
+                began: 7 });
+        // The late key typed over and the next one's answer come inside
+        // its hold: the mark stood, and a later answer was said late by
+        // all the time since.
+        const heldGr = { text: "gr", sources: [emoji] };
+        Expect.same("an answer ending the next key's hold lets the late key's mark go too",
+            Awaited.answerTakes(heldGr, lateG, emoji), { late: { text: "g", began: 100 },
+                lateLeft: null, waiting: [] });
+        Expect.same("a held key waits on, less the source that answered",
+            Awaited.answerTakes({ text: "fo", sources: [slow, emoji] }, null, slow).waiting,
+            [emoji]);
+        Expect.same("an answer from a source the held key doesn't wait on changes nothing",
+            Awaited.answerTakes(heldGr, null, slow), { late: null, lateLeft: null,
+                waiting: null });
+
         // A key is counted from what the field read before it, a held key's
         // text too, though it isn't searched yet: from what was last
         // searched, the held key's letters were counted again, eight
