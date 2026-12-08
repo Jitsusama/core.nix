@@ -10089,9 +10089,18 @@ machine move to an address it can send from, since a dial that failed
 over the network it left says nothing of the one it is on now: the
 way is dialled two seconds after its last dial failed, or the moment
 the move is seen where that is later, and a move seen while that dial
-still hung counts. A move to no address ends no wait, and a move
-hurries one way at most once a minute, so an address that flaps has
-no way dialled at each change. The
+still hung counts. A move to no address ends no wait. A move
+hurries one way three times in ten minutes and no more, so an
+address that flaps on has a way dialled little oftener than its
+waits alone would: the node's error output says when a way has spent
+its three, as `the link over W was dialled early 3 times in 600s as
+this machine's own addresses moved, and is dialled early at no move
+more until one of those is that long past`. A move seen in the two
+seconds after a link dropped shortens nothing and spends none. A way
+to a machine no link came up to since the node started is dialled
+once at such a move and keeps the wait it had, where any other
+starts its waits over: so a machine that is gone is dialled at most
+four times in ten minutes however the address flaps. The
 node's error output says which program's start waited and whether the
 link came back, and when `"PlaceToStart"` answered a machine its
 placement kept as missed. A machine out of reach longer is judged at
