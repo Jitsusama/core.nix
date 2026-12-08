@@ -49546,6 +49546,68 @@ mod tests {
         }
     }
 
+    // HBZALA 1b0e4de4 and council 000015 (F2 and F21), 8 December
+    // 2026: a key pinned from a way passed on is the word of whichever
+    // machine passed the way on, under whatever name it chose, the
+    // maker's among them. An end such a key let in under the maker's
+    // name let go, as its link opened, of what the maker had told
+    // this machine, and what it told then took its place: a room
+    // beside withdrew or rewrote the carries by which another is let
+    // arrive here. No word of such an end lets go or takes the place
+    // of what bears the maker's mark.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_a_ways_key_let_in_lets_go_of_nothing_the_maker_told() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let makers = told_to_skiff(jiff::SignedDuration::from_mins(5));
+        let mut plain = makers.clone();
+        plain.as_object_mut().expect("a line").remove("maker");
+        // Kestrel, which made skiff, tells by the key a hand pinned.
+        let (_kestrels_reading, mut kestrel, _) =
+            says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+        let carries = vec![plain.clone()];
+        says(&mut kestrel, &[Frame::Carries { carries }]).await;
+        until(&skiff, |store| {
+            store.told_carries().get("kestrel") == Some(&vec![makers.clone()])
+        })
+        .await;
+
+        // A room beside passed on a way under kestrel's name, and the
+        // key it said lets this end in as kestrel.
+        let said = ("kestrel", "merlin");
+        let (_again_reading, mut again, _) =
+            says_it_made_skiff_let_in_by(&skiff, dir.path(), said, LetInBy::AWaysPin).await;
+        says(&mut again, &[present("merlin")]).await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "merlin")
+        })
+        .await;
+        assert_eq!(
+            skiff.told_carries().get("kestrel"),
+            Some(&vec![makers.clone()]),
+            "its link's opening lets go of nothing kestrel told: {:?}",
+            skiff.told_carries()
+        );
+        let mut other = plain.clone();
+        other["by"] = json!("merlin");
+        let carries = vec![other];
+        says(
+            &mut again,
+            &[Frame::Carries { carries }, present("harrier")],
+        )
+        .await;
+        until(&skiff, |store| {
+            store.presences().iter().any(|p| p.session == "harrier")
+        })
+        .await;
+        assert_eq!(
+            skiff.told_carries().get("kestrel"),
+            Some(&vec![makers]),
+            "and what it tells takes the place of nothing kestrel told: {:?}",
+            skiff.told_carries()
+        );
+    }
+
     // HBZALA d147b3b5 and the council on ab633811 (F13), 7 December
     // 2026: an end no pinned key let in names itself by its hello's
     // word alone, and where the record held the name it said it was
