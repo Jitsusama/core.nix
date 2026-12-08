@@ -60938,13 +60938,20 @@ esac
     /// Osprey kept as `moved` leaves it, and the node told its machines
     /// moved.
     fn osprey_reads(skiff: &Shared<Memory>, moved: impl FnOnce(&mut facts::Machine)) {
+        osprey_kept_untold(skiff, moved);
+        skiff.said.machines.send_modify(|moved| *moved += 1);
+    }
+
+    /// Osprey kept as `moved` leaves it, the node told nothing: what a
+    /// wait finds that looks once more as its time runs out, woken by
+    /// nothing since the record moved.
+    fn osprey_kept_untold(skiff: &Shared<Memory>, moved: impl FnOnce(&mut facts::Machine)) {
         let known = skiff.store.machines();
         let mut osprey = (known.into_iter())
             .find(|one| one.name == "osprey")
             .expect("skiff knows osprey");
         moved(&mut osprey);
         skiff.store.put_machine(&osprey).expect("osprey is kept");
-        skiff.said.machines.send_modify(|moved| *moved += 1);
     }
 
     /// Osprey as its provider stopped it again, and no asking to start
@@ -60958,13 +60965,16 @@ esac
     /// Osprey as its provider stopped it, whatever asking to start it
     /// again stands.
     fn osprey_is_stopped(skiff: &Shared<Memory>) {
-        osprey_reads(skiff, |osprey| {
-            osprey.state = Readiness::Stopped;
-            osprey.stopped = Some(facts::Stopped {
-                since: 1_796_180_000,
-                said: jiff::Timestamp::now().as_second() + 60,
-                by: "osprey-place is TERMINATED".to_owned(),
-            });
+        osprey_reads(skiff, reads_stopped);
+    }
+
+    /// `osprey` as it reads once its provider stopped it.
+    fn reads_stopped(osprey: &mut facts::Machine) {
+        osprey.state = Readiness::Stopped;
+        osprey.stopped = Some(facts::Stopped {
+            since: 1_796_180_000,
+            said: jiff::Timestamp::now().as_second() + 60,
+            by: "osprey-place is TERMINATED".to_owned(),
         });
     }
 
@@ -62569,6 +62579,79 @@ esac
             told("osprey left the realm 1s into the wait for its room to be handed delta")
                 && told("where no feed reaches it, so the start it linked for waits no longer")
                 && !told("record couldn't be read")
+                && skiff.lock().unfed.is_empty(),
+            "and so does the log, with nothing kept of the room: {:?}",
+            crate::lines::said()
+        );
+    }
+
+    // Our council on a start that finds its machine up (2026-12-08):
+    // the test of the asking such a start rides looked for its
+    // provider's being asked sooner than a program could say it was,
+    // so a node that handed back the asking that stood and asked all
+    // the same passed it. An asking begun takes the standing one's
+    // place under the machine's name within the call, and none does:
+    // the one kept is the one ridden, which the start lets go of at
+    // the link. Held; this pins it.
+    #[tokio::test]
+    async fn a_start_that_rides_a_standing_asking_begins_none_in_its_place() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, _dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let made = osprey_as_made(&skiff);
+        let ended = Some((Ok(()), tokio::time::Instant::now()));
+        let (_answers, stood) = watch::channel(ended);
+        (skiff.lock().starting_again).insert("osprey".to_owned(), stood.clone());
+        osprey_links_lacking(&skiff, &[]);
+        let provider = skiff.providers[0].clone();
+        let going = skiff.started_again(&made, provider, "unknown".to_owned());
+        let kept = || skiff.lock().starting_again.get("osprey").cloned();
+        assert!(
+            going.same_channel(&stood) && kept().is_some_and(|kept| kept.same_channel(&stood)),
+            "the asking kept is the one that stood, which it rides"
+        );
+        skiff.spent("osprey", &going);
+        assert!(
+            kept().is_none(),
+            "and it is that one the start lets go of at the link"
+        );
+    }
+
+    // Our council on the asking a start rides (2026-12-08): the look a
+    // wait takes once more as its time runs out was written and tested
+    // for a leaving, and takes a stop the same way, which nothing
+    // asked of it. A machine stopped since the wait's last wake, the
+    // node told nothing, is refused as one stopped, not as one out of
+    // reach. Held; this pins it.
+    #[tokio::test]
+    async fn a_machine_stopped_untold_as_its_time_ran_out_is_said_to_be_stopped() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        skiff.lock().fed_within = Some(Duration::from_secs(1));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut placed =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut placed, &mut dials).await;
+        tokio::time::pause();
+        osprey_links_lacking(&skiff, &["delta"]);
+        let waited = turn(&mut placed).await;
+        assert!(
+            waited.is_none(),
+            "it waits while the room lacks: {waited:?}"
+        );
+        osprey_kept_untold(&skiff, reads_stopped);
+        let refused = tokio::time::timeout(PATIENCE, &mut placed)
+            .await
+            .expect("it waits no longer than a room has to be fed")
+            .expect_err("a stopped room takes no start");
+        assert_eq!(
+            refused,
+            "osprey was started again, but was stopped as its room waited to be handed \
+             what it lacks, and is kept as it stands",
+            "the refusal says it was stopped, and nothing of a time"
+        );
+        assert!(
+            told("osprey was stopped 1s into the wait for its room to be handed delta")
+                && !told("out of reach")
                 && skiff.lock().unfed.is_empty(),
             "and so does the log, with nothing kept of the room: {:?}",
             crate::lines::said()
