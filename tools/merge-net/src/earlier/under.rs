@@ -218,23 +218,23 @@ fn lands(repo: &Path, main: &str, commit: &str) -> Result<String, Unlanded> {
 }
 
 /// Whether a round of `commit` that read it from `read_from`, a commit
-/// of `main`'s, in the repo at `repo`, was shown what the head pins:
-/// each file its change pins or judges by, from the one commit it
-/// meets main at, is on main there as it was at the commit read from.
-/// From an older commit of main's, a pin main has since moved and the
-/// head put back reads as no change, and merging it undoes main's move
-/// unread: so such a round doesn't count as one that read the whole
-/// change, and the head is taken as any no round read. What this
-/// gives its writer: a head sent to take main in for a pin it kept
-/// over main's can't then merge as read by a round that never saw it.
+/// of `main`'s, in the repo at `repo`, was shown what the head pins.
+/// Each file its change pins or judges by, from the one commit it
+/// meets main at, must be at the commit read from as main had it
+/// there, where the round's diff of the file is the head's change to
+/// it, or as main has it now, where that diff holds each line the
+/// merge lands. From a commit that held the file otherwise than both,
+/// what lands can read as no change: from an earlier one, a pin main
+/// has since moved and the head put back; from a later one, a pin
+/// main took as the head has it and has since put back. Merged, either
+/// moves main's pin unread, so such a round doesn't count as one that
+/// read the whole change, and the head is taken as any no round read.
+/// What this gives its writer: a pin the head lands over main's can't
+/// merge as read by a round that never saw it.
 ///
-/// A head that pins nothing has nothing to hide, from any commit. From
-/// a later commit of main's than the head left it at, the round was
-/// shown the head's whole change with main's moves since turned about,
-/// which hides no pin either, so that counts whatever main moved
-/// between. A name that is no commit's id says what it points at now
-/// and not what the round read from, so for a head that pins it shows
-/// nothing.
+/// A head that pins nothing has nothing to hide, from any commit. A
+/// name that is no commit's id says what it points at now and not what
+/// the round read from, so for a head that pins it shows nothing.
 pub(super) fn shown_from(repo: &Path, main: &str, commit: &str, read_from: &str) -> bool {
     let Ok(from) = base(repo, main, commit) else {
         return false;
@@ -251,18 +251,15 @@ pub(super) fn shown_from(repo: &Path, main: &str, commit: &str, read_from: &str)
     if !super::seen::is_commit_id(read_from) {
         return false;
     }
-    if git_at(repo, &["merge-base", "--is-ancestor", &from, read_from]).is_ok() {
-        return true;
-    }
-    let between = [
-        "diff",
-        "--no-renames",
-        "--name-only",
-        "-z",
-        read_from,
-        &from,
-    ];
-    names(repo, &between).is_ok_and(|moved| !pins.iter().any(|pin| moved.contains(pin)))
+    let moved = |to: &str| {
+        let between = ["diff", "--no-renames", "--name-only", "-z", read_from, to];
+        names(repo, &between)
+    };
+    let (Ok(since_left), Ok(by_now)) = (moved(&from), moved(main)) else {
+        return false;
+    };
+    pins.iter()
+        .all(|pin| !since_left.contains(pin) || !by_now.contains(pin))
 }
 
 /// Whether every file `head`'s change pins or judges by, `pins`, as

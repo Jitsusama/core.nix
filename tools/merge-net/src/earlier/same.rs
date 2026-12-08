@@ -549,7 +549,10 @@ fn same_patch(
             ready::when_same(
                 candidate,
                 &change,
-                base_of,
+                // A commit read while it met main at two commits was
+                // read from one of them, and git may name the other:
+                // such a commit stands in for nothing.
+                |at| under::base(repo, main, at).ok(),
                 |base, at| id(repo, base, at),
                 |_| Some(()),
             )
