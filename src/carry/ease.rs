@@ -117,6 +117,35 @@ impl Busy {
     }
 }
 
+/// What a session says of being carried to a room, ahead of any ask.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Rooms {
+    /// Nothing, so it is weighed as any session is.
+    #[default]
+    Unsaid,
+    /// That it would refuse one, in its own words.
+    Refused(String),
+    /// Something this node can't read, which keeps it here.
+    Untold,
+}
+
+impl Rooms {
+    /// Why a look carries the session, `who`, nowhere, if it carries it
+    /// nowhere: a look carries into the cloud, so one that would refuse
+    /// a room is asked to go to none, and its refusal spends none of the
+    /// day's carries. Its words are quoted and cut as a refusal's are.
+    fn keeps(&self, who: &str) -> Option<String> {
+        match self {
+            Rooms::Unsaid => None,
+            Rooms::Refused(why) => Some(format!(
+                "{who} says it would refuse a room: {}",
+                one_line(why)
+            )),
+            Rooms::Untold => Some(format!("what {who} says of refusing a room can't be read")),
+        }
+    }
+}
+
 /// One of this machine's sessions, with what the node knows of it; each
 /// thing unknown is none, and keeps it here.
 #[derive(Debug, Clone)]
@@ -144,6 +173,8 @@ pub struct Cell {
     pub busy: Option<Vec<Busy>>,
     /// How much of it a carry takes, in bytes: its log's size.
     pub size: Option<u64>,
+    /// What it says of being carried to a room.
+    pub rooms: Rooms,
 }
 
 impl Cell {
@@ -834,6 +865,10 @@ fn carried(
         }
         if history.pinned(&cell.session.id, now) {
             why_not.push(format!("{who} moved within {} hours", PIN.as_hours()));
+            continue;
+        }
+        if let Some(why) = cell.rooms.keeps(who) {
+            why_not.push(why);
             continue;
         }
         // Each machine it could go to was set aside, as is said below.
@@ -1531,6 +1566,7 @@ pub(super) mod tests {
             lane: None,
             busy: Some(Vec::new()),
             size: None,
+            rooms: Rooms::Unsaid,
         }
     }
 

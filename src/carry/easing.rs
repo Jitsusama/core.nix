@@ -21,7 +21,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 use super::chain::Orchestrations;
-use super::ease::{self, Busy, Cell, Choice, Here, History, Moved};
+use super::ease::{self, Busy, Cell, Choice, Here, History, Moved, Rooms};
 use super::kept;
 use super::kept::Kept;
 use crate::balance::{Reading, Watch};
@@ -139,6 +139,7 @@ pub fn cells(here: &str, looked: &Looked) -> Vec<Cell> {
                 lane,
                 busy: busy(session, looked),
                 size: looked.sizes.get(id(session)).copied(),
+                rooms: rooms(session),
             }
         })
         .collect()
@@ -538,6 +539,19 @@ fn on_screen(session: &Session, looked: &Looked) -> Option<bool> {
     }
     let left: Timestamp = screen.get("since")?.as_str()?.parse().ok()?;
     (left <= now).then(|| now.duration_since(left) < UNWATCHED_FOR)
+}
+
+/// What the session's presence says of being carried to a room
+/// (`refusesRooms`): why it would refuse one, in a line of its own
+/// words, as its harness says ahead of any ask of one holding what no
+/// room takes. Saying nothing, or `null`, it is weighed as any session
+/// is; said in any other shape, an empty line too, it can't be read.
+fn rooms(session: &Session) -> Rooms {
+    match session.presence.get("refusesRooms") {
+        None | Some(Value::Null) => Rooms::Unsaid,
+        Some(Value::String(why)) if !why.trim().is_empty() => Rooms::Refused(why.clone()),
+        Some(_) => Rooms::Untold,
+    }
 }
 
 /// What the session is part way through, which can be told only once its

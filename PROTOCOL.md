@@ -8009,7 +8009,13 @@ person
 `"driven": true`, and only `false` says not), orchestrating other
 sessions, holding a lease
 or a heavy run, or whose quest runs elsewhere too stays. So does one
-it can't tell any of these of. A session waiting on a secret's release
+it can't tell any of these of. A session whose presence says
+`"refusesRooms": "WHY"`, a line of its own words for why it would
+refuse a carry to a room, as one holding a tree no room takes, is
+carried nowhere by a look, which says its words and counts no carry
+for it; said in any other shape but `null`, it can't be read, which
+keeps it too. It is still put to sleep as any is.
+A session waiting on a secret's release
 or a password prompt waits inside its turn, so it stays as one in a
 turn. What a session is part
 way through is told only once its presence says `"leases":
