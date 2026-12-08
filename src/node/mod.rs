@@ -2525,6 +2525,18 @@ enum Waited {
     Away(Away),
 }
 
+/// What a start goes on with once its wait beside the start a room
+/// linked for is over ([`Shared::waits_beside`]).
+enum WaitedBeside {
+    /// Nothing: it didn't wait, or it is placed as the realm stands.
+    AsItStands,
+    /// The place another machine gave it, counted as its wait ended,
+    /// and when it was weighed.
+    Taken((placement::Decision, jiff::Timestamp)),
+    /// What a refusal after says of a wait that ran out.
+    RanOut(String),
+}
+
 /// Where a machine went as a start waited for its room to be fed, that
 /// no feed reaches it there.
 #[derive(Clone, Copy)]
@@ -10783,26 +10795,33 @@ impl<S: Store> Shared<S> {
         passed: &[Miss],
     ) -> (placements::Record, jiff::Timestamp) {
         let (record, now) = self.weigh(work, counts, (fence, screen, admits), passed);
-        if let Some(log) = &self.placements {
-            let day = now.to_zoned(jiff::tz::TimeZone::system()).date();
-            // An ask of where is kept once a minute, since every look
-            // at where work would go is one, and so is an ask to start
-            // that was placed nowhere, which its asker makes again each
-            // minute while the machine it needs is gone; work placed to
-            // run or to start is kept each time.
-            let nowhere = !matches!(record.decision.placement, Placement::Placed { .. });
-            let kept = if counts == Counts::Never || nowhere {
-                log.keep(&record, day)
-            } else {
-                log.keep_each(&record, day)
-            };
-            if let Err(error) = kept {
-                // A placement unkept costs the monitor one line, never
-                // the work its place.
-                said!("a placement wasn't kept: {error}");
-            }
-        }
+        self.kept_in_log(&record, counts, now);
         (record, now)
+    }
+
+    /// Keeps `record`, weighed at `now` as `counts` says, in the
+    /// placements' log, where this node keeps one.
+    fn kept_in_log(&self, record: &placements::Record, counts: Counts, now: jiff::Timestamp) {
+        let Some(log) = &self.placements else {
+            return;
+        };
+        let day = now.to_zoned(jiff::tz::TimeZone::system()).date();
+        // An ask of where is kept once a minute, since every look
+        // at where work would go is one, and so is an ask to start
+        // that was placed nowhere, which its asker makes again each
+        // minute while the machine it needs is gone; work placed to
+        // run or to start is kept each time.
+        let nowhere = !matches!(record.decision.placement, Placement::Placed { .. });
+        let kept = if counts == Counts::Never || nowhere {
+            log.keep(record, day)
+        } else {
+            log.keep_each(record, day)
+        };
+        if let Err(error) = kept {
+            // A placement unkept costs the monitor one line, never
+            // the work its place.
+            said!("a placement wasn't kept: {error}");
+        }
     }
 
     /// Where a run of `work` is placed, as [`Shared::decided`] places it,
@@ -17882,12 +17901,19 @@ impl<S: Store> Shared<S> {
     ) -> Reply {
         self.awaits_redial((&asked, at), fence, screen).await;
         let beside = if reopens {
-            None
+            WaitedBeside::AsItStands
         } else {
             self.waits_beside(&asked, fence, screen).await
         };
-        let answered = (self.placed_as_it_stands((asked, at), fence, screen, reopens)).await;
-        match beside {
+        let (taken, waited) = match beside {
+            WaitedBeside::AsItStands => (None, None),
+            WaitedBeside::Taken(taken) => (Some(taken), None),
+            WaitedBeside::RanOut(waited) => (None, Some(waited)),
+        };
+        let answered = self
+            .placed_as_it_stands((asked, at), fence, screen, (reopens, taken))
+            .await;
+        match waited {
             Some(waited) => answered.map_err(|why| format!("{why}; {waited}")),
             None => answered,
         }
@@ -17895,18 +17921,22 @@ impl<S: Store> Shared<S> {
 
     /// [`Self::placed`] once what it waits for first is over: `asked`
     /// started where placement chooses as the realm stands now, or on
-    /// a machine started again or made for it.
+    /// a machine started again or made for it. Where its wait beside
+    /// ended on a place another machine gave it, `taken` is that
+    /// placement, counted already, and it is weighed no more.
     async fn placed_as_it_stands(
         &self,
         (asked, at): (Start, i64),
         fence: Option<crate::declared::Kind>,
         screen: Screen,
-        reopens: bool,
+        (reopens, taken): (bool, Option<(placement::Decision, jiff::Timestamp)>),
     ) -> Reply {
         let admits = self.admits().await;
         let within = relayed_within(at, jiff::Timestamp::now().as_millisecond());
-        let (decision, weighed) =
-            self.decided(&placed_as(&asked), Counts::Always, fence, screen, &admits);
+        let (decision, weighed) = match taken {
+            Some(taken) => taken,
+            None => self.decided(&placed_as(&asked), Counts::Always, fence, screen, &admits),
+        };
         // A start naming its machine is pinned there, past room or not.
         let names = |need: &Need| matches!(need, Need::Machine(_));
         let past_room = !reopens
@@ -18990,6 +19020,47 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// The place another machine gives `work` as the realm's machines
+    /// move, for a start that waits beside the one a room linked for
+    /// ([`Self::waits_beside`]); it ends on nothing else. A look that
+    /// counts nothing finds the place, so a wait is written to no log
+    /// as the realm moves; who asks is then read anew, as the start's
+    /// own weighing reads it, and the place is counted in the turn
+    /// that weighs it, so one place takes one of the starts beside
+    /// and the rest wait on. Counted only once the wait was over,
+    /// every start beside left for the one place, and all but one
+    /// went on to a make with the room's time still running. That
+    /// weighing is kept in the placements' log only where it places:
+    /// one that ends no wait is no start refused, since the start
+    /// waits on. And who asks is kept as last read for the next
+    /// look, so a place its asker may not have is found once, not as
+    /// each move comes.
+    async fn taken_elsewhere(
+        &self,
+        work: &Work,
+        (fence, screen, admits): (Option<crate::declared::Kind>, Screen, &Admits),
+        mut moved: watch::Receiver<u64>,
+    ) -> (String, (placement::Decision, jiff::Timestamp)) {
+        let mut admits = admits.clone();
+        loop {
+            if moved.changed().await.is_err() {
+                // The node answers no longer: nothing moves.
+                return std::future::pending().await;
+            }
+            let (record, _) = self.weigh(work, Counts::Never, (fence, screen, &admits), &[]);
+            if !matches!(record.decision.placement, Placement::Placed { .. }) {
+                continue;
+            }
+            admits = self.admits().await;
+            let (record, weighed) = self.weigh(work, Counts::Always, (fence, screen, &admits), &[]);
+            if let Placement::Placed { machine, .. } = &record.decision.placement {
+                let on = machine.clone();
+                self.kept_in_log(&record, Counts::Always, weighed);
+                break (on, (record.decision, weighed));
+            }
+        }
+    }
+
     /// Has `asked` wait beside the start a room linked for, where that
     /// room is in the time it was given to be fed ([`Inner::feeding`])
     /// and what it says a session there would lack is all that keeps
@@ -19004,32 +19075,33 @@ impl<S: Store> Shared<S> {
     /// weighed again each time the realm's machines move, or the time
     /// is out, the start goes on as any does, to a make where it may
     /// cost. A start that may not cost waits the same, since the room
-    /// is the one place it has. Answers what a refusal after says of
-    /// a wait that ran out, and nothing otherwise. The log is told as
-    /// the wait begins and ends.
+    /// is the one place it has. Answers what the start goes on with:
+    /// the place another machine gave it, counted as the wait ended;
+    /// what a refusal after says of a wait that ran out; else
+    /// nothing. The log is told as the wait begins and ends.
     async fn waits_beside(
         &self,
         asked: &Start,
         fence: Option<crate::declared::Kind>,
         screen: Screen,
-    ) -> Option<String> {
+    ) -> WaitedBeside {
         let now = tokio::time::Instant::now();
         if !(self.lock().feeding.values()).any(|one| one.until > now) {
-            return None;
+            return WaitedBeside::AsItStands;
         }
         let admits = self.admits().await;
         let work = placed_as(asked);
         // Heard from before the room is judged, so no move is missed.
         let mut changed = self.said.machines.subscribe();
-        let mut moved = self.said.machines.subscribe();
+        let moved = self.said.machines.subscribe();
         let (record, _) = self.weigh(&work, Counts::Never, (fence, screen, &admits), &[]);
         let (Placement::Pending { misses } | Placement::Refused { misses }) =
             &record.decision.placement
         else {
-            return None;
+            return WaitedBeside::AsItStands;
         };
         let now = tokio::time::Instant::now();
-        let (machine, lacked, given, left) = {
+        let room = {
             let inner = self.lock();
             record.machines.iter().find_map(|one| {
                 let fed = inner.feeding.get(&one.name)?;
@@ -19039,7 +19111,10 @@ impl<S: Store> Shared<S> {
                     let given = fed.given.as_secs();
                     (one.name.clone(), lacks.join(" and "), given, left)
                 })
-            })?
+            })
+        };
+        let Some((machine, lacked, given, left)) = room else {
+            return WaitedBeside::AsItStands;
         };
         let program = (asked.command.first())
             .map_or("", String::as_str)
@@ -19056,18 +19131,7 @@ impl<S: Store> Shared<S> {
         // Weighed again as the realm's machines move, so a machine
         // that comes to take the start ends the wait: the room it
         // waits on is one place among those it may go.
-        let elsewhere = async {
-            loop {
-                if moved.changed().await.is_err() {
-                    // The node answers no longer: nothing moves.
-                    return std::future::pending().await;
-                }
-                let (record, _) = self.weigh(&work, Counts::Never, (fence, screen, &admits), &[]);
-                if let Placement::Placed { machine: on, .. } = record.decision.placement {
-                    break on;
-                }
-            }
-        };
+        let elsewhere = self.taken_elsewhere(&work, (fence, screen, &admits), moved);
         // The room first: fed, the start is placed there by the same
         // move that would say so of the weighing.
         let waited = tokio::select! {
@@ -19075,7 +19139,7 @@ impl<S: Store> Shared<S> {
             waited = self.until_fed(&work, &machine, (&lacked, who), left, &mut changed) => {
                 Ok(waited)
             }
-            on = elsewhere => Err(on),
+            taken = elsewhere => Err(taken),
         };
         let after = began.elapsed().as_secs_f64();
         match waited {
@@ -19085,7 +19149,7 @@ impl<S: Store> Shared<S> {
                      {lacked}, {after:.0}s on, so the start of {program} that waited \
                      beside the one it linked for is placed"
                 );
-                None
+                WaitedBeside::AsItStands
             }
             Ok(Some(Waited::Away(away))) => {
                 said!(
@@ -19094,15 +19158,15 @@ impl<S: Store> Shared<S> {
                      waited beside the one it linked for is placed as it stands",
                     away.said()
                 );
-                None
+                WaitedBeside::AsItStands
             }
-            Err(on) => {
+            Err((on, taken)) => {
                 said!(
                     "{on} would take the start of {program} {after:.0}s into its wait \
                      beside the start {machine} linked for, so it waits no longer for \
                      that room to be handed {lacked}"
                 );
-                None
+                WaitedBeside::Taken(taken)
             }
             Ok(None) => {
                 said!(
@@ -19110,7 +19174,7 @@ impl<S: Store> Shared<S> {
                      of its {given}s, so the start of {program} that waited beside the \
                      one it linked for goes on as it stands"
                 );
-                Some(format!(
+                WaitedBeside::RanOut(format!(
                     "it waited beside the start {machine} linked for, whose room was \
                      given {given}s to be handed {lacked} and wasn't seen to be"
                 ))
@@ -62597,6 +62661,23 @@ esac
         crate::lines::said().iter().any(|line| line.contains(words))
     }
 
+    /// The starts the placements' log in `folder` keeps, none where it
+    /// has kept no day.
+    fn starts_kept(folder: &Path) -> Vec<placements::Record> {
+        let Ok(days) = fs::read_dir(folder) else {
+            return Vec::new();
+        };
+        days.flat_map(|day| {
+            fs::read_to_string(day.expect("an entry").path())
+                .expect("a day's file")
+                .lines()
+                .map(|line| serde_json::from_str(line).expect("a record"))
+                .collect::<Vec<placements::Record>>()
+        })
+        .filter(|record| record.start)
+        .collect()
+    }
+
     /// One turn of `placed`, a start: what it answered, or nothing
     /// while it waits still. A wait that ended in a refusal answers
     /// within the turn, since nothing it awaits stands between, so a
@@ -63240,6 +63321,174 @@ esac
         assert!(
             asked.contains("no link reaches heron now") && told("heron would take the start"),
             "it was asked of heron, and the log is told why its wait ended: {asked}"
+        );
+    }
+
+    // Our council on the wait beside as it landed (2026-12-08): the
+    // look that ended a wait counted nothing, so one free place
+    // elsewhere ended the wait of every start beside, and those the
+    // counted weighing then turned away went on to a make with the
+    // room's time still running. The place is counted as the wait
+    // ends: heron, holding one session, takes one of two starts
+    // beside, and the other waits on until osprey's room is fed.
+    // Which of the two it takes is the one whose asker is proved
+    // first, so either may be; and the placements' log keeps heron's
+    // start once, and of the other only where it went once fed.
+    #[tokio::test]
+    async fn one_place_elsewhere_takes_one_of_two_starts_beside_a_room() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let kept = dir.path().join("placements");
+        skiff.placements = Some(Arc::new(placements::Log::at(kept.clone())));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let anywhere_else = || Start {
+            work: work(vec![Need::Other("skiff".to_owned())]),
+            may_cost: true,
+            ..start_of_skiff()
+        };
+        let told_times = |words: &str| {
+            let said = crate::lines::said();
+            said.iter().filter(|line| line.contains(words)).count()
+        };
+        let mut second =
+            std::pin::pin!(skiff.placed((anywhere_else(), at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        let mut third =
+            std::pin::pin!(skiff.placed((anywhere_else(), at), None, Screen::Ground, false));
+        let both = async {
+            while told_times(WAITS_BESIDE) < 2 {
+                let answered = turn(&mut third).await;
+                assert!(
+                    answered.is_none(),
+                    "the third waits beside too: {answered:?}"
+                );
+                tokio::task::yield_now().await;
+            }
+        };
+        tokio::time::timeout(PATIENCE, both)
+            .await
+            .expect("the log is told both wait beside the start osprey linked for");
+        skiff.lock().promised.insert("heron".to_owned(), 1);
+        // A machine is booked, so who asks is read between a wait's end
+        // and the start's own weighing, as it is on a realm that lends.
+        skiff.book_for(&made_by("/usr/bin/lend", "wren", a_day_out()));
+        let before = starts_kept(&kept).len();
+        heron_links(&skiff);
+        // Turn about, so each has seen heron before either is asked there.
+        let taken = async {
+            loop {
+                if let Some(answered) = turn(&mut second).await {
+                    break (answered, true);
+                }
+                if let Some(answered) = turn(&mut third).await {
+                    break (answered, false);
+                }
+                tokio::task::yield_now().await;
+            }
+        };
+        let (asked, the_second) = tokio::time::timeout(PATIENCE, taken)
+            .await
+            .expect("heron takes one of the two");
+        let asked = asked.expect_err("no link reaches heron in this test");
+        assert!(
+            asked.contains("no link reaches heron now"),
+            "one was asked of heron: {asked}"
+        );
+        let other = if the_second { &mut third } else { &mut second };
+        let waits = turn(other).await;
+        assert!(
+            waits.is_none(),
+            "the start heron has no room for waits on beside: {waits:?}"
+        );
+        osprey_links_lacking(&skiff, &[]);
+        let fed = tokio::time::timeout(PATIENCE, other)
+            .await
+            .expect("its room fed, the other waits no longer")
+            .expect_err("no link reaches a machine in this test");
+        assert!(
+            told("room no longer says a session there would lack delta"),
+            "the other waited until osprey's room was fed: {fed}"
+        );
+        assert_eq!(
+            told_times("heron would take the start"),
+            1,
+            "the log is told heron takes one start, not both"
+        );
+        let went: Vec<String> = starts_kept(&kept)
+            .into_iter()
+            .skip(before)
+            .map(|record| match record.decision.placement {
+                Placement::Placed { machine, .. } => machine,
+                Placement::Pending { .. } | Placement::Refused { .. } => "nowhere".to_owned(),
+            })
+            .collect();
+        assert_eq!(
+            went,
+            ["heron", "osprey"],
+            "each start is kept once, where it went: {fed}"
+        );
+    }
+
+    // Our council on the place counted as a wait ends (2026-12-08):
+    // the counted weighing was kept in the placements' log though it
+    // placed nothing, as a start refused, each time the realm moved
+    // while the start waited on; and the look that finds the place
+    // read who asks as the wait began, so where that had changed
+    // since, every move ran one. A weighing that ends no wait is kept
+    // nowhere, and the look reads who asks as it was last read. Heron
+    // is booked for nobody told once the wait began, so it is none of
+    // this asker's by then.
+    #[tokio::test]
+    async fn a_start_beside_that_no_place_takes_is_kept_in_no_log_as_the_realm_moves() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let kept = dir.path().join("placements");
+        skiff.placements = Some(Arc::new(placements::Log::at(kept.clone())));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let anywhere_else = Start {
+            work: work(vec![Need::Other("skiff".to_owned())]),
+            may_cost: true,
+            ..start_of_skiff()
+        };
+        let mut second =
+            std::pin::pin!(skiff.placed((anywhere_else, at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        let before = starts_kept(&kept).len();
+        skiff.book_for(&made_by("/usr/bin/lend", "heron", a_day_out()));
+        for _ in 0..3 {
+            heron_links(&skiff);
+            // No log is told of a look that ends no wait, so a clock
+            // bounds each: time for who asks to be read apart.
+            let until = tokio::time::Instant::now() + Duration::from_millis(200);
+            while tokio::time::Instant::now() < until {
+                let waits = turn(&mut second).await;
+                assert!(
+                    waits.is_none(),
+                    "heron is none of its asker's, so it waits on: {waits:?}"
+                );
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }
+        let since = starts_kept(&kept).split_off(before);
+        assert!(
+            since.is_empty(),
+            "a start that waits on is kept as no start refused: {since:?}"
         );
     }
 
