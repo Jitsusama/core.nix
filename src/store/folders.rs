@@ -131,6 +131,12 @@ const ENDINGS_KEPT: i64 = 24 * 60 * 60 * 1000;
 /// here, ends with, after the machine's name.
 const GONE: &str = ".gone";
 
+/// What ends the name of the file that keeps what was held back from
+/// a machine from before its record's hour, beside the record
+/// ([`super::held_back`]). No listing of the claims takes a name so
+/// ended, and no machine's name holds a dot.
+const HELD_LONG: &str = ".heldlong";
+
 /// The name, beside the claims, of the folder each machine's sessions
 /// gone are written to as well ([`gone_told`]): a link, made there by
 /// whoever makes the machine, to a folder those who may not open the
@@ -261,6 +267,9 @@ pub struct Folders {
     waited: super::waited::Kept,
     /// Which far ends have each message a link lately spoke of.
     far: super::far::Noted,
+    /// What the keeps of what was held back from each machine share
+    /// ([`super::held_back`]).
+    held_keeps: super::held_back::Keeps,
     /// The machines whose claim this store and its copies hold now.
     claimed: Arc<Mutex<BTreeSet<String>>>,
     /// The machine rows last read of the claims folder, which every
@@ -481,18 +490,6 @@ impl Folders {
     pub(crate) fn message_listings(&self) -> u64 {
         self.counted.messages_listed.load(Ordering::Relaxed)
     }
-
-    /// Keeps what was held back from `machine` as of `now`, the clock
-    /// a test gives its keep.
-    fn keep_held_as_of(
-        &self,
-        machine: &str,
-        ids: &BTreeSet<String>,
-        since: i64,
-        _now: i64,
-    ) -> io::Result<()> {
-        self.keep_held_back(machine, ids, since)
-    }
 }
 
 /// What a shut scan gate holds: where it says the scan began, and where
@@ -707,6 +704,7 @@ impl Folders {
             own: Arc::default(),
             waited: super::waited::Kept::default(),
             far: super::far::Noted::default(),
+            held_keeps: super::held_back::Keeps::default(),
             claimed: Arc::default(),
             rows: Arc::default(),
             watched: super::left::Watched::default(),
@@ -1758,6 +1756,45 @@ fn watch_ends(ends: &Ends, store: &Folders, names: Option<Vec<String>>) {
     }
 }
 
+impl Folders {
+    /// Keeps `ids`, the messages held back from `machine`, less any
+    /// sent before `since`, as of `now`: the hour's in the record,
+    /// and what is older beside it where that moved
+    /// ([`super::held_back`]). What is older is written first, so a
+    /// keep cut off between the two leaves one named in both and
+    /// never one named in neither.
+    fn keep_held_as_of(
+        &self,
+        machine: &str,
+        ids: &BTreeSet<String>,
+        since: i64,
+        now: i64,
+    ) -> io::Result<()> {
+        let name = safe(machine)?;
+        let (at, listed) = (self.held_keeps).hour(now, |from| self.message_ids(from));
+        let (hour, older) = super::held_back::Hour::of(at, &listed, ids, since);
+        if self.held_keeps.moved(name, &older, since) {
+            let file = format!("{name}{HELD_LONG}");
+            write_whole(&self.claims, &file, &Value::from(older.clone()))?;
+            self.held_keeps.wrote(name, older);
+        }
+        let hour = serde_json::to_value(hour).map_err(io::Error::other)?;
+        write_whole(&self.claims, &format!("{name}.held"), &hour)
+    }
+
+    /// What `name`'s record holds from before its hour, or why it
+    /// can't be read: none where none was written.
+    fn held_before_its_hour(&self, name: &str) -> Result<Vec<String>, String> {
+        match read_plain(&self.claims.join(format!("{name}{HELD_LONG}"))) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(error) => Err(format!("what it holds from before its hour: {error}")),
+            Ok(text) => serde_json::from_slice(&text).map_err(|error| {
+                format!("what it holds from before its hour is no list of ids: {error}")
+            }),
+        }
+    }
+}
+
 impl Store for Folders {
     fn message_ids(&self, since: i64) -> Vec<String> {
         #[cfg(test)]
@@ -2021,9 +2058,21 @@ impl Store for Folders {
         let read = match read_plain(&self.claims.join(format!("{name}.held"))) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => return BTreeSet::new(),
             Err(error) => Err(error.to_string()),
-            Ok(text) => serde_json::from_slice::<BTreeSet<String>>(&text)
-                .map_err(|error| format!("it is no list of ids: {error}")),
+            Ok(text) => serde_json::from_slice::<super::held_back::Record>(&text)
+                .map_err(|error| format!("it is no record of what was held back: {error}")),
         };
+        // The hour's is read against the hour it was listed in, which
+        // it says, with the messages as the store holds them now: one
+        // an older build wrote is the whole of it.
+        let read = read.and_then(|record| match record {
+            super::held_back::Record::Whole(ids) => Ok(ids),
+            super::held_back::Record::Hour(hour) => {
+                let older = self.held_before_its_hour(name)?;
+                let mut ids = hour.held(|from| self.message_ids(from.max(since)));
+                ids.extend(older);
+                Ok(ids)
+            }
+        });
         match read {
             Ok(ids) => (ids.into_iter())
                 .filter(|id| sent_since(id, since))
@@ -2039,13 +2088,7 @@ impl Store for Folders {
     }
 
     fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()> {
-        let file = format!("{}.held", safe(machine)?);
-        let kept: Vec<String> = ids
-            .iter()
-            .filter(|id| sent_since(id, since))
-            .cloned()
-            .collect();
-        write_whole(&self.claims, &file, &Value::from(kept))
+        self.keep_held_as_of(machine, ids, since, now())
     }
 
     fn keep_waited(&self, machine: &str, waited: Vec<super::Waited>) {
