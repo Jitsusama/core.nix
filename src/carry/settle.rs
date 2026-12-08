@@ -2139,4 +2139,28 @@ mod tests {
             "its trees are its session's again, so never asked for: {said}"
         );
     }
+
+    // A carry its node kept as failed at a step past its start may
+    // have started its session where it went all the same: seen
+    // arrived, it stands arrived for settling as it did before
+    // failures were kept.
+    #[test]
+    fn a_carry_seen_arrived_stands_arrived_though_its_node_kept_it_as_failed() {
+        use crate::carry::kept::{Seen, standing};
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let settler = settler(dir.path(), dir.path().join("pi-carry"), PATIENCE);
+        let mut carry = carried(25);
+        carry.line["failed"] = json!("answer");
+        assert_eq!(
+            settler.stands(&carry, State::Arrived, None),
+            State::Arrived,
+            "seen where it went"
+        );
+        let gone = standing(&carry, &Seen::default());
+        assert_eq!(
+            settler.stands(&carry, gone, None),
+            State::Arrived,
+            "and running nowhere since, it arrived all the same"
+        );
+    }
 }
