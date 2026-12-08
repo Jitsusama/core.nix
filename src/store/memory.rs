@@ -76,6 +76,9 @@ struct Held {
     machines_fail: Option<io::ErrorKind>,
     /// When a newer link last asked for each machine's claim.
     superseded: BTreeMap<String, i64>,
+    /// When a newer link whose far end's name is its word alone last
+    /// asked for each.
+    superseded_unproved: BTreeMap<String, i64>,
     /// Whether reading when a claim was last asked for fails, as a mark
     /// the folders can't read does.
     asks_unread: bool,
@@ -951,6 +954,19 @@ impl Store for Memory {
 
     fn superseded(&self, machine: &str) -> io::Result<Option<i64>> {
         self.held().last_asked(machine)
+    }
+
+    fn supersede_unproved(&self, machine: &str) -> io::Result<()> {
+        let now = jiff::Timestamp::now().as_millisecond();
+        let mut held = self.held();
+        let last = held.superseded_unproved.get(machine).copied();
+        let at = last.map_or(now, |last| now.max(last + 1));
+        held.superseded_unproved.insert(machine.to_owned(), at);
+        Ok(())
+    }
+
+    fn superseded_unproved(&self, machine: &str) -> io::Result<Option<i64>> {
+        Ok(self.held().superseded_unproved.get(machine).copied())
     }
 
     fn linked_until(&self, machine: &str) -> Option<i64> {

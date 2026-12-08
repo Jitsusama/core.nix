@@ -1627,7 +1627,18 @@ async fn run_paced(
         writing.reaches_worker(&other.machine, move |machine| workers.is_worker(machine));
     }
     know_how_it_runs(starting.as_ref(), &other.machine);
-    let (claim, asked_before) = takeover::claimed(&store, &other.machine)
+    // Whether its name is proved for a takeover: by a key a hand
+    // pinned alone, the one pin [`End::vouches_for_its_maker`]
+    // trusts. This node's own dial proves none, a line's among
+    // them, whose far end is first to say the name the line is held
+    // to. It stands as the link began, whatever the ways kept say
+    // of the far end after.
+    let name = if membership.proves() && membership.pinned() == membership::Pinned::ByAHand {
+        takeover::Name::Proved
+    } else {
+        takeover::Name::Unproved
+    };
+    let (claim, asked_before) = takeover::claimed_as(&store, &other.machine, name)
         .await
         .map_err(turned_away)?;
     let reach = reach_start(&store, &other.machine);
@@ -1928,7 +1939,7 @@ async fn run_paced(
     // still lets its claim go to a newer one at once.
     let result = tokio::select! {
         result = carrying => result,
-        () = takeover::superseded(&store, &other_machine, asked_before) => Err(io::Error::new(
+        () = takeover::superseded_as(&store, &other_machine, asked_before) => Err(io::Error::new(
             io::ErrorKind::ConnectionAborted,
             format!("a newer link with {other_machine} took over"),
         )),
@@ -49735,6 +49746,16 @@ mod tests {
         tokio::task::JoinHandle<io::Result<Ending>>,
     );
 
+    /// The far end of the link `dialled` hangs up, and skiff's end is
+    /// done with it, so its hold on the name its far end said is let
+    /// go.
+    async fn hangs_up((reading, writing, link): DialledIn) {
+        drop((reading, writing));
+        let ended = tokio::time::timeout(PATIENCE, link).await;
+        let ended = ended.expect("skiff's end hears its far end hang up");
+        drop(ended.expect("its link's task ends"));
+    }
+
     /// The far end's two halves of a link to skiff, which keeps what
     /// it shares under `kept`: the test's end has said it is
     /// `machine`, that its way in releases skiff, as the end that
@@ -49887,7 +49908,7 @@ mod tests {
         let mut plain = makers.clone();
         plain.as_object_mut().expect("a line").remove("maker");
         // Kestrel, which made skiff, tells by the key a hand pinned.
-        let (_kestrels_reading, mut kestrel, _) =
+        let (kestrels_reading, mut kestrel, kestrels) =
             says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
         let carries = vec![plain.clone()];
         says(&mut kestrel, &[Frame::Carries { carries }]).await;
@@ -49895,6 +49916,9 @@ mod tests {
             store.told_carries().get("kestrel") == Some(&vec![makers.clone()])
         })
         .await;
+        // Kestrel's link ends: while it stood, no end but one a hand's
+        // pin let in would have taken its name.
+        hangs_up((kestrels_reading, kestrel, kestrels)).await;
 
         // A room beside passed on a way under kestrel's name, and the
         // key it said lets this end in as kestrel.
@@ -50101,7 +50125,7 @@ mod tests {
         let mut another = plain.clone();
         another["from"] = json!("wren");
         // Kestrel, which made skiff, dials in by its pinned key.
-        let (_kestrels_reading, mut kestrel, _) =
+        let (kestrels_reading, mut kestrel, kestrels) =
             says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
         let carries = vec![plain.clone()];
         says(&mut kestrel, &[Frame::Carries { carries }]).await;
@@ -50110,6 +50134,9 @@ mod tests {
             store.told_carries().get("kestrel") == Some(&kept)
         })
         .await;
+        // Kestrel's link ends: while it stood, no end but one a hand's
+        // pin let in would have taken its name.
+        hangs_up((kestrels_reading, kestrel, kestrels)).await;
         // Then an end says kestrel's name by no such key, and tells
         // nothing, a carry under the maker's mark, another carry in
         // its place and that it has none.
@@ -50476,7 +50503,7 @@ mod tests {
         );
 
         // Kestrel, which did make skiff, dials in by its pinned key.
-        let (_kestrels_reading, mut kestrel, _) =
+        let (kestrels_reading, mut kestrel, kestrels) =
             says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
         says(&mut kestrel, &[carries()]).await;
         until(&skiff, |store| {
@@ -50488,6 +50515,9 @@ mod tests {
             Some("kestrel"),
             "the machine that made skiff, let in by its key, is kept as it by name"
         );
+        // Kestrel's link ends: while it stood, no end but one a hand's
+        // pin let in would have taken its name.
+        hangs_up((kestrels_reading, kestrel, kestrels)).await;
 
         // Kept, kestrel is the maker only over a link its pinned key
         // let in: one that says its name by no such key is no

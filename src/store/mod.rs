@@ -605,6 +605,17 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// can't be read, which is never taken for no ask.
     fn superseded(&self, machine: &str) -> io::Result<Option<i64>>;
 
+    /// Asks as [`Store::supersede`] does, by a mark of its own, for a
+    /// link whose far end's name no key a hand pinned proves.
+    /// A link whose far end's name is proved never reads that mark, so
+    /// such an ask ends none of those.
+    fn supersede_unproved(&self, machine: &str) -> io::Result<()>;
+
+    /// The mark of the last ask [`Store::supersede_unproved`] made
+    /// for `machine`'s claim, read and failing as
+    /// [`Store::superseded`] does.
+    fn superseded_unproved(&self, machine: &str) -> io::Result<Option<i64>>;
+
     /// Until when this store was last linked with `machine`, in
     /// milliseconds since the epoch, if it ever was.
     fn linked_until(&self, machine: &str) -> Option<i64>;
