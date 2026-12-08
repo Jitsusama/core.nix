@@ -117,7 +117,7 @@ fn a_tree_left_is_told_of_no_file_where_none_is_its_to_lose_here() {
 }
 
 #[test]
-fn a_tree_at_another_commit_is_read_for_the_merge_of_its_own_head() {
+fn a_tree_at_another_commit_is_told_what_stands_there_and_is_left() {
     // Main adds what the commit asked of holds too, so merging main
     // into that commit writes `theirs` alone, and into the tree's own
     // head, a commit back, `ours` as well, where an ignored file is.
@@ -133,15 +133,17 @@ fn a_tree_at_another_commit_is_read_for_the_merge_of_its_own_head() {
     assert_eq!(
         (did, kept.as_str()),
         (
-            Brought::Stuck(format!(
-                "{ONLY}this tree is at {}, not {}{}",
+            Brought::Left(Some(format!(
+                "{ONLY}this tree is at {}, not {}; and a merge of origin's main into \
+                 this tree as it stands would write over ours, which isn't committed, \
+                 without a word where git ignores the file: move what is named away or \
+                 commit it before main is taken in here",
                 short(&back),
-                short(&head),
-                THEIRS.replace("theirs", "ours")
-            )),
+                short(&head)
+            ))),
             "nobody's\n"
         ),
-        "a tree at another commit wasn't read for the merge of its own head, which \
-         is the one its writer makes there by hand"
+        "a tree at another commit wasn't read for the merge of its own head, or was \
+         kept from being told how the head asked of takes main in"
     );
 }
