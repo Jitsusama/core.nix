@@ -7668,7 +7668,10 @@ session says of itself:
   strictest hold on the asker's line, a doubt there read as strict.
   An asker no session claims is judged no looser
   than a hold on its line started in a fence, since only an agent's
-  start is placed in one; a hold started in none, or a doubt, adds
+  start is placed in one, and as strict where such a hold is told
+  by its holder's id alone, since that id may be a later
+  process's and the asker must be judged no looser than with no
+  hold at all; a hold started in none, or a doubt, adds
   nothing there, but for a listing the node never asked of `ps`,
   its count of tools being full: that is read as strict, since a
   process of the account can fill the count for one listing and

@@ -191,7 +191,7 @@ impl Tools {
     /// thread, where a wait would hold its other work up.
     fn at_once(&self) -> Self {
         Self {
-            waits: self.waits,
+            waits: Duration::ZERO,
             ..self.clone()
         }
     }
@@ -1129,7 +1129,7 @@ fn held_as_listed(
         }
     }
     let by_id = holds.iter().any(|hold| {
-        hold.started.is_none() && hold.fence > Kind::Strict && line.contains(&hold.holder)
+        hold.started.is_none() && hold.fence > Kind::None && line.contains(&hold.holder)
     });
     Ok(Held {
         fence: strictest,
