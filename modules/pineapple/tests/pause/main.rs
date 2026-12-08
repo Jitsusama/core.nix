@@ -11,9 +11,11 @@
 //! mycelium answers in each realm is in realms.rs, and how agents' starts
 //! are held while a stop stands in standing.rs; what its systemctl says
 //! of a name it doesn't know is in systemd.rs, and what is told of work
-//! it shows as other than running or says nothing of in frozen.rs.
+//! it shows as other than running or says nothing of in frozen.rs. What
+//! a stop does here ahead of all it asks of mycelium is in ahead.rs.
 
 mod again;
+mod ahead;
 mod beside;
 mod carry;
 mod ends;

@@ -190,7 +190,9 @@ pub fn id(at: u64) -> String {
 
 /// Says the stop `id` on this machine, `host`, and on each other machine
 /// it reaches, under the state folder `state`: its record, then what it
-/// pauses, written down before any of it is done.
+/// pauses, written down before any of it is done. Agents' timers and
+/// work here are stopped and frozen first, ahead of all it asks of
+/// mycelium, whose node may answer nothing for each ask's whole wait.
 ///
 /// # Errors
 ///
@@ -227,7 +229,6 @@ pub fn stop(
     let mut failed = Vec::new();
     let (timers, work, unlisted, parted) = listed(plan, runs, &mut failed);
     standing::note_parted(&mut paused, parted.as_deref(), false, at);
-    let machines = reach::others(plan, host, runs, &mut failed);
     paused["timers"] = json!(timers);
     paused["froze"] = json!(work);
     if unlisted.is_empty() {
@@ -237,6 +238,22 @@ pub fn stop(
     } else {
         paused[standing::UNLISTED] = json!(unlisted);
     }
+    // Written down, then done at once: see above.
+    write_paused(state, id, &paused)?;
+    if !timers.is_empty() {
+        let asked = units::user(&["stop"], &timers);
+        step(
+            runs,
+            &plan.systemctl,
+            &asked,
+            "stop agents' timers",
+            &mut failed,
+        );
+    }
+    if let Some((running, why)) = units::settle(plan, runs, "freeze", &work) {
+        failed.push(couldnt(&format!("freeze {}", named(&running)), &why));
+    }
+    let machines = reach::others(plan, host, runs, &mut failed);
     // Kept as asked before each is asked, so a stop cut off part way
     // still has each resumed that it may have reached.
     let asked: Vec<Reached> = machines
@@ -258,19 +275,6 @@ pub fn stop(
     failed.extend(unrefused.into_iter().map(|(_, why)| why));
     paused["starts"] = json!(refused.into_iter().map(|one| one.0).collect::<Vec<_>>());
     write_paused(state, id, &paused)?;
-    if !timers.is_empty() {
-        let asked = units::user(&["stop"], &timers);
-        step(
-            runs,
-            &plan.systemctl,
-            &asked,
-            "stop agents' timers",
-            &mut failed,
-        );
-    }
-    if let Some((running, why)) = units::settle(plan, runs, "freeze", &work) {
-        failed.push(couldnt(&format!("freeze {}", named(&running)), &why));
-    }
     let mut took = vec![Took {
         machine: host.to_owned(),
         failed,
