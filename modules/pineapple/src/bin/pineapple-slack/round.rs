@@ -331,6 +331,20 @@ fn judge(
     if agreed && let Err(error) = record::append(&state.join("decisions.jsonl"), &entry) {
         eprintln!("<3>couldn't write a decision down: {error}");
     }
+    // Kept ahead of its reply: a post waits on Slack, for as long as
+    // ten seconds, and a stop that waited with it would hold nothing
+    // meanwhile.
+    if decision.stops() {
+        let mut stop = record::stop(&source, &decision, now, reader.shadow);
+        keep_stop(
+            &state.join("stops"),
+            &mut stop,
+            message,
+            &key,
+            agreed,
+            reader.shadow,
+        );
+    }
     if agreed && gated.goes() {
         let named: Vec<String> = decision.reaches.iter().map(ToString::to_string).collect();
         let post = reply::post(message, decision.reply, &named, &reader.words);
@@ -346,17 +360,6 @@ fn judge(
                 eprintln!("<3>couldn't keep a reply's line: {error}");
             }
         }
-    }
-    if decision.stops() {
-        let mut stop = record::stop(&source, &decision, now, reader.shadow);
-        keep_stop(
-            &state.join("stops"),
-            &mut stop,
-            message,
-            &key,
-            agreed,
-            reader.shadow,
-        );
     }
     if agreed && decision.verdict == Verdict::Resume && decision.by_joel {
         let said = micros(&message.ts).unwrap_or(0);
