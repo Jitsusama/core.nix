@@ -201,34 +201,54 @@ fn a_front_matter_closes_at_the_first_line_of_three_dashes_and_blanks() {
 }
 
 /// How many bytes of a README are read.
-fn read_of_one() -> usize {
+fn most_read() -> usize {
     usize::try_from(README_READ).expect("a count of bytes")
 }
 
 // Council 000095: the byte of nothing was held no deeper than a
 // journey in, and one past what is read lay some bytes past it. It
 // is read as far as the last byte read, where the README, running
-// to that bound, can't be known to hold no mark, and no further;
-// and what would land here is cut at the same bound by its own
-// reader, so one past it under the mark takes no mark off.
+// to that bound, can't be known to hold no mark, and no further.
+// Council 000096: under a front matter without the mark, what would
+// land answers the same wherever its own reader cuts, and a README
+// one byte short of the bound had no case. Under the mark, a byte
+// of nothing that is the last byte read takes the mark off what
+// would land and the first byte not read does not; without the
+// mark, a README that ends in one a byte short of the bound is
+// only uncertain.
 #[test]
 fn a_byte_of_nothing_is_read_as_far_as_the_last_byte_read_and_no_further() {
-    let most = read_of_one();
-    let filled = |front: &str, last: &[u8]| {
-        let body = "x".repeat(most - front.len() - 1);
+    let most = most_read();
+    let filled = |front: &str, short: usize, last: &[u8]| {
+        let body = "x".repeat(most - front.len() - 1 - short);
         [front.as_bytes(), body.as_bytes(), last].concat()
     };
     let long = "x".repeat(most);
     for (what, readme, says) in [
         (
             "it is the last byte read",
-            filled(PLAIN, b"\0"),
+            filled(PLAIN, 0, b"\0"),
             ("Ok(Marked)", true, false),
         ),
         (
             "it is the first byte not read",
-            filled(PLAIN, b"x\0"),
+            filled(PLAIN, 0, b"x\0"),
             ("Ok(Unmarked)", false, false),
+        ),
+        (
+            "it ends a README one byte short of what is read",
+            filled(PLAIN, 1, b"\0"),
+            ("Ok(Unsure)", true, false),
+        ),
+        (
+            "it is the last byte read, under the mark",
+            filled(MARKED, 0, b"\0"),
+            ("Ok(Marked)", true, false),
+        ),
+        (
+            "it is the first byte not read, under the mark",
+            filled(MARKED, 0, b"x\0"),
+            ("Ok(Marked)", true, true),
         ),
         (
             "it begins a body that runs past what is read",
@@ -278,13 +298,34 @@ fn a_closing_line_closes_with_no_line_end_after_it() {
     }
 }
 
+/// Each white space that no reader ends a line at.
+const SPACES: [char; 18] = [
+    ' ', '\t', '\u{a0}', '\u{1680}', '\u{2000}', '\u{2001}', '\u{2002}', '\u{2003}', '\u{2004}',
+    '\u{2005}', '\u{2006}', '\u{2007}', '\u{2008}', '\u{2009}', '\u{200a}', '\u{202f}', '\u{205f}',
+    '\u{3000}',
+];
+
 // Council 000095: the dashes were followed by a space or a tab
-// alone. Any white space after them closes a front matter, as a
-// space that doesn't break and a wide one do; a letter that can't be
-// seen, before the dashes or after, closes none, so a mark below
-// such a line is in the front matter still.
+// alone. Council 000096: two more were tried and the words said
+// any. Each white space that no reader ends a line at closes a
+// front matter after the dashes; a letter of no width, before the
+// dashes or after, closes none, so a mark below such a line is in
+// the front matter still. The five white spaces that some readers
+// end a line at are not this file's, as its opening words say.
 #[test]
-fn a_closing_line_ends_in_any_white_space_and_holds_no_letter_unseen() {
+fn a_closing_line_ends_in_white_space_that_ends_no_line_and_in_no_letter_unseen() {
+    for space in SPACES {
+        assert_eq!(
+            read(format!("---\nid: a\n---{space}\ndocuments: home\n---\n").as_bytes()),
+            ("Ok(Unmarked)".to_owned(), false, false),
+            "a mark below three dashes and {space:?} is below the front matter"
+        );
+        assert_eq!(
+            read(format!("---\nid: a\ndocuments: home\n---{space}\n# A Quest\n").as_bytes()),
+            ("Ok(Marked)".to_owned(), true, true),
+            "three dashes and {space:?} close a front matter that holds the mark"
+        );
+    }
     for (readme, says) in [
         (
             "---\nid: a\n---\u{a0}\ndocuments: home\n---\n",
@@ -319,9 +360,33 @@ fn a_closing_line_ends_in_any_white_space_and_holds_no_letter_unseen() {
 // Council 000095: every front matter here closed within its first
 // lines. One that lists a quest's sessions may run to some tens of
 // thousands of bytes before it closes: a mark anywhere above that
-// line is in it, and one below it is not.
+// line is in it, and one below it is not. Council 000096: none
+// closed further in than that. One whose closing line and its line
+// end are the last bytes read closes there too.
 #[test]
 fn a_front_matter_that_closes_far_in_is_read_as_far_as_its_closing_line() {
+    let most = most_read();
+    let ending = "\n---\n";
+    for (what, front, says) in [
+        (
+            "it holds no mark and a mark lies below",
+            "---\nid: a\npad: ",
+            ("Ok(Unmarked)", false, false),
+        ),
+        (
+            "it holds the mark",
+            "---\ndocuments: home\npad: ",
+            ("Ok(Marked)", true, true),
+        ),
+    ] {
+        let pad = "x".repeat(most - front.len() - ending.len());
+        let readme = format!("{front}{pad}{ending}documents: home\n");
+        assert_eq!(
+            read(readme.as_bytes()),
+            (says.0.to_owned(), says.1, says.2),
+            "where its closing line ends at the last byte read and {what}"
+        );
+    }
     let sessions = format!("sessions:\n{}", "  - id: 019a242c-167c-70c9\n".repeat(3000));
     assert!(sessions.len() > 78_000, "longer than one that was met");
     for (what, readme, says) in [
