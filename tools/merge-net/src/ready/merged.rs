@@ -759,8 +759,6 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
 
 mod again;
 #[cfg(test)]
-mod conflicts;
-#[cfg(test)]
 mod kept;
 mod parts;
 mod red;

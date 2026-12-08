@@ -8,9 +8,11 @@ use std::path::PathBuf;
 use super::*;
 use crate::tests::git_in;
 
+mod conflicts;
+
 /// A repository whose main holds `first`, with a branch `head` cut
 /// there, and what the commit of each is.
-pub(super) fn repo(name: &str) -> (PathBuf, String) {
+fn repo(name: &str) -> (PathBuf, String) {
     let repo = std::env::temp_dir().join(format!("merge-net-merged-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&repo);
     fs::create_dir_all(&repo).unwrap();

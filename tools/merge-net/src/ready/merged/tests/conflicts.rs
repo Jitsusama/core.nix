@@ -1,11 +1,8 @@
 //! How a merge that conflicts names its files, case by case: how many
 //! are named, from where each is named and what is never read as one.
+//! A file of its own, so the cases beside it stay short of a long file.
 
-use std::fs;
-
-use super::tests::{add, repo};
 use super::*;
-use crate::tests::git_in;
 
 #[test]
 fn a_conflict_in_many_files_names_the_first_few_and_counts_the_rest() {
