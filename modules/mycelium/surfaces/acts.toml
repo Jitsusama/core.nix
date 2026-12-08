@@ -311,7 +311,7 @@ holds = '"id": "for-you:kind:look"'
 [[act]]
 name = "carry"
 says = "carry a cell's quest from the machine it runs on to another, as home from a room"
-through = "the node's carry of a quest to a machine, asked from his own login, as mycelium carry asks it"
+through = "the node's carry of a quest to a machine, from his own login, as mycelium carry asks it"
 
 [act.cli.has]
 command = "carry"
