@@ -3062,11 +3062,9 @@ async fn asked_of(
     };
     match &starting.asking {
         Some(Asking::Kept(asks, there)) => {
-            let (asked, reaching) = asks.reach(machine, there.clone());
-            // Counted in one step with the reach, nothing awaited
-            // between them: what the reach puts out goes only after,
-            // so the machine is at no moment reached and uncounted.
-            let kept = asks.keep(machine);
+            // Reached and counted in one step, so the machine is at
+            // no moment reached and uncounted.
+            let (asked, reaching, kept) = asks.keep(machine, there.clone());
             let handing = hands::to_node(starting.node.clone(), machine, handed);
             (Some(asked), Some(Box::new((reaching, kept, handing))))
         }
@@ -44069,7 +44067,7 @@ mod tests {
     /// process, until what this answers is dropped.
     fn kept_link(asks: &starts::Asks, room: &str) -> impl Sized + use<> {
         let there: starts::There = Arc::new(|_: &str, words: &[String]| words.to_vec());
-        (asks.reach(room, there), asks.keep(room))
+        asks.keep(room, there)
     }
 
     /// A runtime with one thread to block on, kept however long a

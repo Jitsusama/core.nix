@@ -5,8 +5,6 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use tokio::sync::oneshot::error::TryRecvError;
-
 use super::Moved;
 use super::path::{Heard, Path, Said};
 use crate::link::dial::Connection;
@@ -41,16 +39,18 @@ impl Moved {
     /// asked nothing. An ask the link lets go unwritten or
     /// unanswered is put once more and no third time, since a link
     /// that ends lets go of what it held and another may stand by
-    /// then. One its end refuses is answered, and one kept where
-    /// nothing says when it is written is still held, so neither is
-    /// put again. A link whose ask is never said to be written is
-    /// not judged here at all, and ends by its silence or by a write
-    /// as it did: one held in a write the far end takes none of when
-    /// the move comes, and one whose ask waits behind an ask said
-    /// before it.
+    /// then. One its end refuses is answered, and one still held
+    /// [`WORD_WITHIN`] after its signal was let go is kept where
+    /// nothing says when it is written, so neither is put again;
+    /// the wait tells such an ask from one a link lets go as it
+    /// ends, its signal first. A link whose ask is never said to be
+    /// written is not judged here at all, and ends by its silence or
+    /// by a write as it did: one held in a write the far end takes
+    /// none of when the move comes, and one whose ask waits behind
+    /// an ask said before it.
     ///
     /// The ask goes over the link this node keeps to the machine in
-    /// its own process, the last to reach it where it keeps two,
+    /// its own process, the last still standing where it keeps two,
     /// though a link the machine dialled has taken the node's other
     /// asks of it ([`crate::link::starts::Asks::word`]). So a link
     /// stands as it did, to be given up by its silence or by what
@@ -62,9 +62,9 @@ impl Moved {
     /// Where the node keeps two links to one machine and the one
     /// asked through is dead, the other is ended with it unless it
     /// carries something in the ten seconds, which costs it a dial.
-    /// A link asked and not judged says why in the log, once until
-    /// it is judged again, but one held in a write, which waits on
-    /// that write.
+    /// A link asked and not judged says why in the log, once for
+    /// each reason until it is judged again, but one held in a
+    /// write, which waits on that write.
     ///
     /// A move that leaves the kernel an address counts though the
     /// network behind it is gone a while, as one whose every way far
@@ -99,31 +99,35 @@ impl Moved {
         });
         let mut moves = self.moves();
         Minding(Some(tokio::spawn(async move {
-            // Whether the link said it was left unjudged since it
-            // was last judged: said once, not at every move.
-            let mut unjudged = false;
+            // Why the link was said to be left unjudged since it
+            // was last judged: each reason once, not at every move.
+            let mut unjudged: Vec<String> = Vec::new();
             while moves.changed().await.is_ok() {
                 let Some(machine) = named.get() else {
                     continue;
                 };
                 let before = path.arrivals();
                 match answers(&asks, machine).await {
-                    Ok(true) => unjudged = false,
-                    Ok(false) => path.taken_as_gone(
-                        before,
-                        format!(
-                            "{machine} was asked for a word because this machine's own \
-                             addresses moved, and said nothing in the {WORD_WITHIN:?} after, \
-                             so the path to it is taken as gone"
-                        ),
-                    ),
-                    Err(_) if unjudged => {}
+                    Ok(true) => unjudged.clear(),
+                    Ok(false) => {
+                        path.taken_as_gone(
+                            before,
+                            format!(
+                                "{machine} was asked for a word because this machine's own \
+                                 addresses moved, and said nothing in the {WORD_WITHIN:?} after, \
+                                 so the path to it is taken as gone"
+                            ),
+                        );
+                        // Gone, or kept by what it carried: judged.
+                        unjudged.clear();
+                    }
+                    Err(why) if unjudged.contains(&why) => {}
                     Err(why) => {
                         said!(
                             "the link to {machine} is not judged at this move of this \
                              machine's own addresses, and ends only as any link does: {why}"
                         );
-                        unjudged = true;
+                        unjudged.push(why);
                     }
                 }
             }
@@ -134,26 +138,22 @@ impl Moved {
 /// Asks `machine` for a word through `asks`, and says whether one
 /// came within [`WORD_WITHIN`] of the ask being written; or why
 /// nothing can be told of its link by this ask. An ask its link lets
-/// go, written or not, is put once more.
+/// go, written or not, is put once more; one whose signal alone was
+/// let go is given that long to be answered or let go too.
 async fn answers(asks: &Asks, machine: &str) -> Result<bool, String> {
     for _ in 0..2 {
-        let (written, mut answered) = asks.word(machine).map_err(|unsent| unsent.why)?;
+        let (written, answered) = asks.word(machine).map_err(|unsent| unsent.why)?;
         // Until the link has written the ask, the far machine is
         // asked nothing: no silence of its own.
-        if written.await.is_err() {
-            match answered.try_recv() {
-                Ok(Ok(_)) => return Ok(true),
-                Ok(Err(refused)) => return Err(refused),
-                Err(TryRecvError::Empty) => {
-                    return Err("its ask waits where nothing says when it is written".to_owned());
-                }
-                Err(TryRecvError::Closed) => continue,
-            }
-        }
+        let told = written.await.is_ok();
         match tokio::time::timeout(WORD_WITHIN, answered).await {
+            Ok(Ok(Err(refused))) if !told => return Err(refused),
             Ok(Ok(_)) => return Ok(true),
             Ok(Err(_)) => {}
-            Err(_) => return Ok(false),
+            Err(_) if told => return Ok(false),
+            Err(_) => {
+                return Err("its ask waits where nothing says when it is written".to_owned());
+            }
         }
     }
     Err("its link let the ask go twice".to_owned())
