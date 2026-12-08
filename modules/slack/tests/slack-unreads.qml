@@ -398,32 +398,55 @@ QtObject {
                 textsRead], [["n41"], ["its own"]]);
         // A notice's record said anew is worded anew and what was kept
         // of the one before let go, through as many collections as so
-        // many records make: kept by the record itself in a WeakMap, the
-        // engine fell over once a record it had kept was collected, and
-        // on his desk that is the whole shell. Forty unread notices, one
-        // of the deploy, each a new record at every reading.
+        // many records make, each asked for: kept by the record itself
+        // in a WeakMap, the engine fell over once a record it had kept
+        // was collected, and on his desk that is the whole shell. Forty
+        // unread notices, one of the deploy, and the deploy's message,
+        // each a new record under its own id at every reading, as the
+        // daemons say one anew; then each under an id of its reading's.
         const readEach = [];
         for (let reading = 0; reading < 400; reading += 1) {
+            const own = reading < 200 ? "" : `${reading}-`;
             const anew = Array.from({ length: 40 }, (_one, nth) => raised(
-                `w${reading}-${nth}`, "[ada] in #deploys", nth === 0
+                `w${own}${nth}`, "[ada] in #deploys", nth === 0
                     ? "Grace: the deploy is out, cc @joel" : `Bo: build ${nth} is green`,
                 1000400));
-            const read = ReadThere.readInSlack(anew, [deploy]);
-            if (read.length !== 1 || read[0] !== `w${reading}-0`)
+            const read = ReadThere.readInSlack(anew, [Object.assign({}, deploy)]);
+            if (read.length !== 1 || read[0] !== `w${own}0`)
                 readEach.push([reading, read]);
+            if (reading % 20 === 0)
+                gc();
         }
         check("records said anew at every reading are each read, through every "
             + "collection of the records before", readEach, []);
-        // What is kept is let go with its notice: never more than the
-        // notices held and a few spare, and none once none is held.
-        const manyIds = Array.from({ length: 200 }, (_one, nth) => raised(`m${nth}`,
-            "[ada] in #deploys", `Bo: build ${nth} is green`, 1000400));
-        ReadThere.readInSlack(manyIds, [deploy]);
-        const keptOf = [ReadThere.forgotten(manyIds), ReadThere.forgotten(manyIds.slice(0, 100)),
-            ReadThere.forgotten([])];
-        check("what a notice said is kept while it's held and let go once it isn't",
-            [keptOf[0] >= 200 && keptOf[0] <= 200 + 40 + 64, keptOf[1], keptOf[2]],
-            [true, 100, 0]);
+        // What a table keeps is let go by hand, only once it keeps more
+        // than the records held and a few spare: then all that stays is
+        // what is kept of a record still held, one said anew since gone
+        // with those no longer held.
+        const records = Array.from({ length: 100 }, (_one, nth) => ({ id: nth }));
+        const table = new Map(records.map(one => [one.id, { of: one }]));
+        const idOf = one => one.id;
+        const anewAtFive = records.map(one => one.id === 5 ? { id: 5 } : one);
+        check("a table lets go of nothing while it keeps no more than the records held "
+            + "and a few spare, then of all but what it keeps of those held as they are",
+            [ReadThere.letGo(table, records.slice(0, 36), idOf),
+                ReadThere.letGo(table, anewAtFive.slice(0, 35), idOf), table.has(5), table.has(6),
+                table.has(35), ReadThere.letGo(table, [], idOf),
+                ReadThere.letGo(new Map(), [], idOf)],
+            [100, 34, false, true, false, 34, 0]);
+        // The sayings and the wordings are both let go so, at a reading.
+        const builds = Array.from({ length: 100 }, (_one, nth) => said("C1", "#deploys", "Bo",
+            `build ${nth} is green`, 2000000 + nth));
+        const manyIds = builds.map((_one, nth) => raised(`m${nth}`, "[ada] in #deploys",
+            `Bo: build ${nth} is green`, 2000400));
+        ReadThere.readInSlack(manyIds, builds);
+        const keptOf = [ReadThere.forgotten(manyIds, builds),
+            ReadThere.forgotten(manyIds.slice(0, 30), builds.slice(0, 20)),
+            ReadThere.forgotten([], [])];
+        check("what a notice and a message said is kept while they're held, and let go "
+            + "at a reading that holds far fewer",
+            [keptOf[0][0] >= 100, keptOf[0][1] >= 100, keptOf[1], keptOf[2]],
+            [true, true, [30, 20], [30, 20]]);
 
         // And those whose conversation Joel read in Slack past them, by
         // Slack's read mark for it, though no message held stands for them.
