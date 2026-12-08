@@ -5,6 +5,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use tokio::sync::oneshot::error::TryRecvError;
+
 use super::Moved;
 use super::path::{Heard, Path, Said};
 use crate::link::dial::Connection;
@@ -37,25 +39,31 @@ impl Moved {
     /// may be held minutes behind its other work, writing all the
     /// while: until the ask is written, the far machine has been
     /// asked nothing. An ask the link lets go unwritten or
-    /// unanswered is put once more, as another link to the machine
-    /// may have taken over. So a link that never says its ask was
-    /// written is not judged here at all, and ends by its silence
-    /// or by a write as it did: one held in a write the far end
-    /// takes none of when the move comes, one whose ask waits behind
-    /// an ask said before it, and one that runs in a process of its
-    /// own ([`crate::link::carried`]).
+    /// unanswered is put once more and no third time, since a link
+    /// that ends lets go of what it held and another may stand by
+    /// then. One its end refuses is answered, and one kept where
+    /// nothing says when it is written is still held, so neither is
+    /// put again. A link whose ask is never said to be written is
+    /// not judged here at all, and ends by its silence or by a write
+    /// as it did: one held in a write the far end takes none of when
+    /// the move comes, and one whose ask waits behind an ask said
+    /// before it.
     ///
-    /// The ask goes by whichever link reaches the machine, and an
-    /// answer over any is one. So a link stands as it did, to be
-    /// given up by its silence or by what carries it, where no ask
-    /// can be made: a link this node doesn't ask through (`starting`
-    /// keeps no asks), a way that pins no name, a machine no link
-    /// reaches yet, a far end too old to say how its take went, and
-    /// an end nothing held to its name ([`crate::link::Dialled`]), which is
-    /// asked nothing. An ask an end refuses is answered. Where two
-    /// links reach one machine and the one asked through is dead, the
-    /// other is ended with it unless it carries something in the ten
-    /// seconds, which costs it a dial.
+    /// The ask goes over the link this node keeps to the machine in
+    /// its own process, the last to reach it where it keeps two,
+    /// though a link the machine dialled has taken the node's other
+    /// asks of it ([`crate::link::starts::Asks::word`]). So a link
+    /// stands as it did, to be given up by its silence or by what
+    /// carries it, where no ask can be made: a link this node
+    /// doesn't ask through (`starting` keeps no asks), a way that
+    /// pins no name, a machine no link reaches yet, a far end too
+    /// old to say how its take went, and an end nothing held to its
+    /// name ([`crate::link::Dialled`]), which is asked nothing.
+    /// Where the node keeps two links to one machine and the one
+    /// asked through is dead, the other is ended with it unless it
+    /// carries something in the ten seconds, which costs it a dial.
+    /// A link asked and not judged says why in the log, but one held
+    /// in a write, which waits on that write.
     ///
     /// A move that leaves the kernel an address counts though the
     /// network behind it is gone a while, as one whose every way far
@@ -95,32 +103,52 @@ impl Moved {
                     continue;
                 };
                 let before = path.arrivals();
-                for _ in 0..2 {
-                    let Ok((written, answered)) = asks.word(machine) else {
-                        break;
-                    };
-                    // Until the link has written the ask, the far
-                    // machine is asked nothing: no silence of its own.
-                    if written.await.is_err() {
-                        continue;
-                    }
-                    match tokio::time::timeout(WORD_WITHIN, answered).await {
-                        Ok(Ok(_)) => {}
-                        Ok(Err(_)) => continue,
-                        Err(_) => path.taken_as_gone(
-                            before,
-                            format!(
-                                "{machine} was asked for a word because this machine's own \
-                                 addresses moved, and said nothing in the {WORD_WITHIN:?} \
-                                 after, so the path to it is taken as gone"
-                            ),
+                match answers(&asks, machine).await {
+                    Ok(true) => {}
+                    Ok(false) => path.taken_as_gone(
+                        before,
+                        format!(
+                            "{machine} was asked for a word because this machine's own \
+                             addresses moved, and said nothing in the {WORD_WITHIN:?} after, \
+                             so the path to it is taken as gone"
                         ),
-                    }
-                    break;
+                    ),
+                    Err(why) => said!(
+                        "the link to {machine} is not judged at this move of this machine's \
+                         own addresses, and ends only as any link does: {why}"
+                    ),
                 }
             }
         })))
     }
+}
+
+/// Asks `machine` for a word through `asks`, and says whether one
+/// came within [`WORD_WITHIN`] of the ask being written; or why
+/// nothing can be told of its link by this ask. An ask its link lets
+/// go, written or not, is put once more.
+async fn answers(asks: &Asks, machine: &str) -> Result<bool, String> {
+    for _ in 0..2 {
+        let (written, mut answered) = asks.word(machine).map_err(|unsent| unsent.why)?;
+        // Until the link has written the ask, the far machine is
+        // asked nothing: no silence of its own.
+        if written.await.is_err() {
+            match answered.try_recv() {
+                Ok(Ok(_)) => return Ok(true),
+                Ok(Err(refused)) => return Err(refused),
+                Err(TryRecvError::Empty) => {
+                    return Err("its ask waits where nothing says when it is written".to_owned());
+                }
+                Err(TryRecvError::Closed) => continue,
+            }
+        }
+        match tokio::time::timeout(WORD_WITHIN, answered).await {
+            Ok(Ok(_)) => return Ok(true),
+            Ok(Err(_)) => {}
+            Err(_) => return Ok(false),
+        }
+    }
+    Err("its link let the ask go twice".to_owned())
 }
 
 /// The minding of a link ([`Moved::minds`]), which ends as this is

@@ -7443,7 +7443,7 @@ impl<S: Store> End<S> {
             Asked::Run(..) => unreachable!("a run is sent above"),
             Asked::Lend(..) => unreachable!("a lend is sent above"),
         };
-        self.say_told(frame, ask.taken, writing).await
+        self.say_told(frame, ask.written, writing).await
     }
 
     /// Says `frame` in its turn: at once, or, where a file said before it
@@ -7464,30 +7464,30 @@ impl<S: Store> End<S> {
         frame: Frame,
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
+        self.say_told(frame, None, writing).await
+    }
+
+    /// Says `frame` as [`Self::say`] has it, and tells `written`,
+    /// where its asker waits to know ([`starts::Asks::word`]), once
+    /// the frame is written: only then is the other machine asked.
+    /// One the outbox keeps tells nobody and lets `written` go,
+    /// since it may wait there a long while, and its asker then
+    /// counts nothing from it: the one look at the outbox decides
+    /// both.
+    async fn say_told(
+        &mut self,
+        frame: Frame,
+        written: Option<oneshot::Sender<()>>,
+        writing: &mut Counted<impl AsyncWrite + Unpin>,
+    ) -> io::Result<()> {
         if self.outbox.keeps(&frame) {
             self.outbox.keep(frame);
             return Ok(());
         }
-        send(writing, &frame).await
-    }
-
-    /// Says the ask `frame` as [`Self::say`] does, and tells `taken`,
-    /// where its asker waits to know ([`starts::Asks::word`]), once
-    /// the frame is written: only then is the other machine asked.
-    /// One the outbox keeps behind an ask said before it tells
-    /// nobody, since it may wait there a long while, and its asker
-    /// then counts nothing from it.
-    async fn say_told(
-        &mut self,
-        frame: Frame,
-        taken: Option<oneshot::Sender<()>>,
-        writing: &mut Counted<impl AsyncWrite + Unpin>,
-    ) -> io::Result<()> {
-        let kept = self.outbox.keeps(&frame);
-        self.say(frame, writing).await?;
-        if let Some(taken) = taken.filter(|_| !kept) {
+        send(writing, &frame).await?;
+        if let Some(written) = written {
             // Its asker may have gone; then nobody hears it.
-            let _ = taken.send(());
+            let _ = written.send(());
         }
         Ok(())
     }
@@ -58748,6 +58748,54 @@ mod tests {
             serde_json::to_value(heard).expect("a reply is JSON"),
             stood,
             "at the place it names itself as: what tern answered is handed on"
+        );
+    }
+
+    // The signal a link sends once a word's ask is written
+    // ([`starts::Asks::word`]) was held by stand-ins alone, so a link
+    // that never sent it passed every test.
+    #[tokio::test]
+    async fn a_word_asked_over_a_link_is_told_written_and_its_frame_crosses() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let placed = |connection| Connection {
+            way: Some("lender tern".to_owned()),
+            ..dialled_by_a_program(connection)
+        };
+        let (mut lines, _far, asks) =
+            skiff_a_room_asking_tern(&dir.path().join("room"), placed).await;
+        let (written, _answered) = asks.word("tern").expect("a link reaches tern");
+        let told = tokio::time::timeout(PATIENCE, written).await;
+        assert_eq!(told, Ok(Ok(())), "its link says the ask is written");
+        let crossed = tokio::time::timeout(PATIENCE, async {
+            loop {
+                let line = lines.next_line().await.expect("the pipe reads");
+                let frame: Value =
+                    serde_json::from_str(&line.expect("skiff says on")).expect("a frame");
+                if frame.pointer("/Stood/ask").is_some() {
+                    return;
+                }
+            }
+        })
+        .await;
+        assert_eq!(crossed, Ok(()), "and tern is asked");
+    }
+
+    #[tokio::test]
+    async fn a_word_a_link_refuses_is_answered_and_never_told_written() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (_lines, _far, asks) =
+            skiff_a_room_asking_tern(&dir.path().join("room"), as_it_came).await;
+        let (written, mut answered) = asks.word("tern").expect("a link reaches tern");
+        let told = tokio::time::timeout(PATIENCE, written)
+            .await
+            .expect("the link lets the signal go");
+        assert!(
+            told.is_err(),
+            "an ask that is framed nowhere is never told written"
+        );
+        assert!(
+            matches!(answered.try_recv(), Ok(Err(_))),
+            "and its refusal is there by then"
         );
     }
 

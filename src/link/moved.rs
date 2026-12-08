@@ -365,8 +365,8 @@ mod tests {
                 .write_all(b"an ask\n")
                 .await
                 .expect("the ask is written");
-            if let Some(taken) = ask.taken.take() {
-                let _ = taken.send(());
+            if let Some(written) = ask.written.take() {
+                let _ = written.send(());
             }
             ask
         }
@@ -611,6 +611,87 @@ mod tests {
         assert!(
             matches!(ended, Ok(Ok((_, Err(_))))),
             "an ask let go is no answer, so wren was asked once more: {ended:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_let_go_twice_is_put_no_third_time() {
+        let link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(2)).await;
+        drop(asked.try_recv().expect("wren is asked for a word"));
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        drop(asked.try_recv().expect("wren is asked once more"));
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        assert!(
+            asked.try_recv().is_err() && !link.ended().await,
+            "an ask let go twice is put no third time, and judges nothing of its link"
+        );
+    }
+
+    // Where wren dialled skiff after skiff's own link was up, wren's
+    // link took skiff's asks of wren and can't say when it writes
+    // one, so the link skiff keeps went unjudged at a move.
+    #[tokio::test(start_paused = true)]
+    async fn a_kept_link_is_asked_over_itself_though_another_took_its_machines_asks() {
+        let mut link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        let _kept = link.asks.keep("wren");
+        let (mut carried, _carrying) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(2)).await;
+        assert!(
+            carried.try_recv().is_err(),
+            "the link wren dialled is asked for no word"
+        );
+        let _ask = link.frames(&mut asked).await;
+        let ended = tokio::time::timeout(Duration::from_secs(11), &mut link.read).await;
+        assert!(
+            matches!(ended, Ok(Ok((_, Err(_))))),
+            "the link skiff keeps was asked and judged by its own silence: {ended:?}"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_its_link_refuses_is_put_no_second_time() {
+        let link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(2)).await;
+        let Ask { answer, .. } = asked.try_recv().expect("wren is asked for a word");
+        let _ = answer.send(Err("wren is asked nothing over this link".to_owned()));
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        assert!(
+            asked.try_recv().is_err() && !link.ended().await,
+            "a refusal is an answer, so wren is asked no second time and its link stands"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_ask_kept_where_nothing_says_it_is_written_is_put_no_second_time() {
+        let link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(2)).await;
+        let Ask { answer: _held, .. } = asked.try_recv().expect("wren is asked for a word");
+        tokio::time::sleep(Duration::from_secs(30)).await;
+        assert!(
+            asked.try_recv().is_err() && !link.ended().await,
+            "the ask is kept, not let go, so wren is asked no second time: its link stands"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_link_left_unjudged_at_a_move_is_said_with_why() {
+        let link = minded(true);
+        link.moves(Duration::from_secs(2)).await;
+        let said = crate::lines::said();
+        let unjudged: Vec<_> = (said.iter())
+            .filter(|line| line.starts_with("the link to wren "))
+            .collect();
+        assert_eq!(
+            unjudged,
+            [
+                "the link to wren is not judged at this move of this machine's own addresses, \
+              and ends only as any link does: no link reaches wren now"
+            ]
         );
     }
 
