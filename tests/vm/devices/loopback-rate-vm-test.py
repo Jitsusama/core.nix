@@ -183,11 +183,12 @@ def test_a_check_restarted_as_it_runs_is_not_said_failed(machine: BaseMachine) -
         running = f"systemctl show -P ActiveState {CHECK} | grep -qx activating"
         machine.wait_until_succeeds(running, WITHIN)
         machine.succeed(f"systemctl restart {CHECK}", "journalctl --sync")
-        after = shlex.quote(last[2].strip())
-        said = machine.succeed(f"journalctl -u {CHECK} --after-cursor={after} -o cat")
-        first = said.split("Starting")[1]
-        assert "Finished" not in first, f"the restart didn't land as the first run went: {said}"
-        assert "Failed with result" not in said, f"a check a restart stopped failed: {said}"
+        read = f"journalctl -u {CHECK} --after-cursor={shlex.quote(last[2].strip())} -o cat"
+        said = machine.succeed(read)
+        assert "Finished" not in said.split("Starting")[1], f"the run ended unstopped: {said}"
+        # The health read counts lines by priority, so nothing of the stop may reach warning.
+        loud = machine.succeed(f"{read} -p warning").strip()
+        assert not loud, f"a check a restart stopped was warned of: {loud}"
     finally:
         machine.succeed(f"rm {held}", "systemctl daemon-reload", f"systemctl restart {CHECK}")
 
