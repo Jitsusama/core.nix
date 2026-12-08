@@ -145,3 +145,25 @@ fn a_record_passed_over_before_the_one_an_answer_shows_is_unread_again_too() {
         "osprey's, first by its id and passed over, is unread, and tern's is had"
     );
 }
+
+// An ask by a count past the node's own is read as one after
+// nought, yet the count its asker holds is the one it came by,
+// which is at or past every record there is. An answer by name to
+// such an ask judged what it passed over by the count it showed
+// alone, and so left as shown a record that the count its asker
+// held would mark read once the node's own count reached it.
+#[test]
+fn an_answer_by_name_to_a_count_past_the_nodes_own_leaves_unread_what_it_passes_over() {
+    let (dir, _table, tray, _) = told_under_a_table(true);
+    assert_eq!(shown(&tray, 9).len(), 2, "read as after nought: both");
+    let named = asked_by_name(&tray, 9);
+    assert_eq!(named.len(), 1, "its reader, only named, asks by it too");
+    assert_eq!(named[0]["seq"], json!(3), "and is shown tern's, beneath");
+    assert_eq!(shown(&tray, 4).len(), 0, "an ask at or past them both");
+
+    assert_eq!(
+        rests_read(&dir, &tray),
+        [json!(true), json!(false)],
+        "its asker held a count past osprey's, so osprey's, passed over, is unread"
+    );
+}
