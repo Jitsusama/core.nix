@@ -6907,7 +6907,7 @@ mod tests {
                 lasting("osprey"),
                 paid("tern", None),
                 false,
-                "a worker, to a machine of the person's own",
+                "a worker, from a machine of the person's own",
             ),
         ];
         for (here, far, first, what) in cases {
@@ -7011,11 +7011,22 @@ mod tests {
             "and held once it has that one"
         );
         let unread = owed_through(&mut hands, "no quest's id", "tern", &["s-first"])
-            .expect_err("a ledger that can't be read");
+            .expect_err("no ledger is read for what is no quest");
         assert!(
-            !unread.is_empty() && unread != "these hands tell nothing of it yet",
+            unread.starts_with("no quest's id's ledger can't be read: "),
             "why it can't be told is said: {unread}"
         );
+        // A ledger that is there and holds no ledger, as one cut
+        // short is.
+        let ledger = places.state.join("shared").join(format!("{quest}.json"));
+        let kept = fs::read(&ledger).expect("the ledger as kept");
+        fs::write(&ledger, "{ no ledger").expect("spoilt");
+        let unread = owed(&mut hands).expect_err("a ledger that can't be read");
+        assert!(
+            unread.starts_with(&format!("{quest}'s ledger can't be read: ")),
+            "it is said as unread, with why, and not as a machine holding none: {unread}"
+        );
+        fs::write(&ledger, kept).expect("put back");
         let made = std::process::Command::new("mkfifo")
             .arg(at.join("s-pipe.done.json"))
             .status()
@@ -7033,6 +7044,106 @@ mod tests {
             owed,
             Ok(vec!["s-pipe".to_owned()]),
             "and what can't be read as a done file is owed"
+        );
+    }
+
+    /// How long the share step's own wait lasts before it begins
+    /// afresh, and at most.
+    fn held_spans() -> (Duration, Duration) {
+        (Duration::ZERO, Duration::ZERO)
+    }
+
+    /// When the share step's own wait of `hands` ends, and when none
+    /// of it begun afresh ends later than.
+    fn held_of(hands: &super::Through) -> Option<(std::time::Instant, std::time::Instant)> {
+        let _ = hands;
+        None
+    }
+
+    /// Begins the share step's own wait of `hands` afresh.
+    fn hold_afresh(hands: &mut super::Through) {
+        let _ = hands;
+    }
+
+    /// Waits a look of the share step's own wait of `hands`, where it
+    /// has more, and says whether it had.
+    fn hold_wait(hands: &mut super::Through) -> bool {
+        let _ = hands;
+        false
+    }
+
+    /// Ends the share step's own wait of `hands` at `until`, none of
+    /// it begun afresh ending later than `most`.
+    fn held_set(hands: &mut super::Through, until: std::time::Instant, most: std::time::Instant) {
+        let _ = (hands, until, most);
+    }
+
+    // The second council on the wait for done files (000002 of 8
+    // December 2026): nothing ran the hands' own wait, where its
+    // bounds and what it gives back to the carry's live. It found
+    // too that four hours of it could put a carry back's starts past
+    // the hour the machine that asked lets them in, by the link's
+    // `CARRIES_BACK_WITHIN`, read there and tied to it by this test
+    // alone; and that five minutes of it failed a carry whose done
+    // file an arrival would have waited ten for.
+    #[test]
+    fn the_wait_for_done_files_is_bounded_and_gives_back_what_it_slept() {
+        use std::time::Instant;
+        let (within, most) = held_spans();
+        assert_eq!(
+            within,
+            Duration::from_secs(10 * 60),
+            "as long as an arrival waits for its done file"
+        );
+        assert!(
+            most > within && super::PATIENCE + most < Duration::from_secs(60 * 60),
+            "with the sessions' time to carry, inside the hour a carry back's starts \
+             are let in: {most:?}"
+        );
+        let (_dir, _at, mut hands) = hands_at("QEST-20261208-HELD02");
+        assert_eq!(held_of(&hands), None, "no wait until it first waits");
+        let before = Instant::now();
+        hold_afresh(&mut hands);
+        let after = Instant::now();
+        let (until, by) = held_of(&hands).expect("begun");
+        assert!(
+            until >= before + within && until <= after + within,
+            "it lasts its span from when it began"
+        );
+        assert!(
+            by >= before + most && by <= after + most,
+            "and none begun afresh ends later than its most from the first"
+        );
+        let near = Instant::now() + Duration::from_secs(1);
+        held_set(&mut hands, near, near);
+        hold_afresh(&mut hands);
+        assert_eq!(
+            held_of(&hands),
+            Some((near, near)),
+            "one begun afresh near its most ends at it, and the most stays"
+        );
+        let carrys = hands.until;
+        let slept = Instant::now();
+        assert!(hold_wait(&mut hands), "a look within the wait");
+        assert!(slept.elapsed() >= super::LOOK_EVERY, "which waits a look");
+        assert_eq!(
+            hands.until,
+            carrys + super::LOOK_EVERY,
+            "and gives the carry's own wait back what it slept"
+        );
+        let past = Instant::now();
+        held_set(&mut hands, past, past);
+        let asked = Instant::now();
+        assert!(!hold_wait(&mut hands), "none once it has ended");
+        assert!(asked.elapsed() < super::LOOK_EVERY, "nor is a look slept");
+
+        let (_dir, _at, hands) = hands_at("QEST-20261208-HELD03");
+        let stopped = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let mut hands = hands.stopping(stopped);
+        let asked = Instant::now();
+        assert!(
+            !hold_wait(&mut hands) && asked.elapsed() < super::LOOK_EVERY,
+            "and none, slept for no look, once whoever carries has stopped"
         );
     }
 }

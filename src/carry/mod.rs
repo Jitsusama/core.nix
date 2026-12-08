@@ -2589,6 +2589,8 @@ mod tests {
         #[default]
         Stays,
         Stops,
+        /// It stops while the carry waits for done files to be held.
+        StopsHolding,
     }
 
     /// A realm as a carry sees it: its machines, its sessions, and what
@@ -6581,6 +6583,9 @@ mod tests {
     #[test]
     fn the_wait_for_done_files_is_its_own_and_begins_none_of_the_carrys_afresh() {
         let mut realm = realm();
+        // None of the carry's own wait is left, so a wait for done
+        // files that spent it would end at its first look.
+        realm.patience = 0;
         realm.done_owed = vec![
             vec!["s-busy01".to_owned(), "s-naps02".to_owned()],
             vec!["s-naps02".to_owned()],
@@ -6656,5 +6661,120 @@ mod tests {
             "a node that stops says what was never held too: {said}"
         );
         assert_eq!(stops.noted.len(), 1, "and the log does: {:?}", stops.noted);
+    }
+
+    // The second council on the wait for done files (000002 of 8
+    // December 2026): nothing saw the wait begin afresh for a quest
+    // seen to cross, which is all that keeps a done file behind a
+    // large tree from failing its carry; a hub's carry of 7 December
+    // failed so at its last step.
+    #[test]
+    fn the_wait_for_done_files_begins_afresh_while_the_quest_is_seen_to_cross() {
+        let owed = |files| Uncrossed {
+            files,
+            bytes: 1_000,
+            asked: 0,
+        };
+        let mut realm = realm();
+        // One done file owed for more looks than one wait lasts,
+        // while fewer of the quest's files are owed at each.
+        realm.done_owed = vec![vec!["s-naps02".to_owned()]; 6];
+        realm.done_owed.push(Vec::new());
+        realm.owed = (2..=7).rev().map(owed).collect();
+        let (done, lines) = carried(&mut realm, "tern");
+        done.unwrap_or_else(|_| panic!("carried once tern holds it: {lines:?}"));
+        assert!(
+            realm.holds_afresh > 1,
+            "the wait began afresh as the quest crossed: {}",
+            realm.holds_afresh
+        );
+
+        let mut still = realm_owing_one();
+        still.owed = vec![owed(7)];
+        let (done, lines) = carried(&mut still, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        let said = last_said(&lines);
+        assert!(
+            said.contains(&format!(
+                "each waits in the handover here; at most 7 files of {QUEST}, 1 kB in \
+                 all, still to reach tern as the wait ended, none of it seen to move for \
+                 the whole of it,"
+            )),
+            "one that never moves fails saying what still had to cross: {said}"
+        );
+        assert!(
+            said.contains(". Carry again, which goes on from what tern holds by then, or "),
+            "and that a carry made again goes on from there: {said}"
+        );
+    }
+
+    /// A realm whose carry to tern finds one done file never held.
+    fn realm_owing_one() -> Realm {
+        let mut realm = realm();
+        realm.done_owed = vec![vec!["s-naps02".to_owned()]];
+        realm
+    }
+
+    // The same round: a node that stopped while the carry waited for
+    // done files was a branch nothing could reach, and its line laid
+    // the stop to the other machine's files.
+    #[test]
+    fn a_node_that_stops_as_done_files_are_waited_for_is_said_as_why_nothing_started() {
+        let mut realm = realm_owing_one();
+        realm.node = Node::StopsHolding;
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        assert!(realm.started.is_empty(), "nothing was started there");
+        let said = last_said(&lines);
+        assert!(
+            said.starts_with(
+                "this machine's node stopped before tern said it holds the done file of \
+                 NAPS02 as it stands here, so no session was started there; each waits in \
+                 the handover here. Carry again once this machine's node is back, or "
+            ),
+            "the stop is this machine's, and so is what to wait for: {said}"
+        );
+    }
+
+    // The same round: what a machine asked each start first is said
+    // to lack named no done file of the quest's own work, whose start
+    // is never seen to run; and nothing ran its words where what the
+    // machine holds can't be told.
+    #[test]
+    fn a_machine_started_first_is_said_to_lack_the_quests_own_and_what_cant_be_told() {
+        let first = || {
+            let mut realm = realm();
+            realm.far = Far::Beside;
+            realm.silent = ["s-naps02"].map(str::to_owned).into();
+            realm
+        };
+        let back = "should it never run, take up here again a session that has ended here, \
+                    with `PI_CARRIED_OPEN_HERE=ID pi --session ID`, by its id: s-naps02";
+        let mut own = first();
+        own.done_owed = vec![vec![QUEST.to_owned(), "s-naps02".to_owned()]];
+        let (done, lines) = carried(&mut own, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+        let said = last_said(&lines);
+        assert!(
+            said.contains(&format!(
+                "tern hasn't said it holds the done file of the quest's own work, NAPS02 \
+                 as it stands here, so its arrival there may have nothing whole to begin \
+                 from; {back}"
+            )),
+            "the quest's own start is never seen to run, so its file is named: {said}"
+        );
+
+        let mut untold = first();
+        untold.done_untold = Some("its ledger can't be read: denied".to_owned());
+        let (done, lines) = carried(&mut untold, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Answer }), "{lines:?}");
+        let unheld = format!(
+            "whether tern holds the done file of NAPS02, the quest's own work can't be \
+             told (its ledger can't be read: denied), so its arrival there may have \
+             nothing whole to begin from; {back}"
+        );
+        let said = last_said(&lines);
+        assert!(said.contains(&unheld), "it says it couldn't tell: {said}");
+        assert_eq!(untold.noted, [unheld], "and so does the log");
     }
 }
