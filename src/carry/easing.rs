@@ -1887,6 +1887,64 @@ mod tests {
     }
 
     #[test]
+    fn a_window_out_of_focus_ten_minutes_is_off_the_persons_screen() {
+        let sessions = [
+            shown(
+                "s1",
+                None,
+                &json!({"focused": true, "since": ago(600).to_string()}),
+            ),
+            shown("s2", None, &json!({"focused": true})),
+            shown("s3", None, &lost(0)),
+            shown("s4", None, &lost(9)),
+            shown("s5", None, &lost(10)),
+            shown("s6", None, &lost(600)),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [
+                Some(true),
+                Some(true),
+                Some(true),
+                Some(true),
+                Some(false),
+                Some(false)
+            ],
+            "a window in focus is on the person's screen however long it has been, and \
+             one out of it is too until ten minutes have passed"
+        );
+    }
+
+    #[test]
+    fn what_a_session_says_of_its_screen_goes_before_its_hosts_name() {
+        let host = Some("work-background");
+        let sessions = [
+            session("s1", "skiff", &json!({"host": "work-background"})),
+            shown("s2", host, &Value::Null),
+            shown("s3", host, &json!({"focused": true})),
+            shown("s4", host, &lost(9)),
+            shown("s5", host, &lost(10)),
+            shown("s6", host, &json!({"focused": false, "since": "long ago"})),
+            shown("s7", host, &json!("hidden")),
+        ];
+        assert_eq!(
+            on_screens(&sessions),
+            [
+                Some(false),
+                Some(false),
+                Some(true),
+                Some(true),
+                Some(false),
+                None,
+                None
+            ],
+            "a host in the background says not only of a session saying nothing of its \
+             screen: one in focus there stays, and one saying it in no shape a node \
+             reads can't be told"
+        );
+    }
+
+    #[test]
     fn the_nodes_record_and_the_quests_each_name_orchestrators() {
         let claim = |quests: &[&str]| chain::Claim {
             address: "STEWARD".to_owned(),
