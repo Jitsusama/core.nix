@@ -6901,4 +6901,18 @@ mod tests {
             "once in its eighty seconds, with how long it has waited: {lines:?}"
         );
     }
+
+    #[test]
+    fn a_gift_that_stood_before_a_carry_stays_as_its_share_fails() {
+        let mut realm = realm_owing_a_worker();
+        realm.gift = Gift::StoodBefore;
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(done, Err(Failed { step: Step::Share }), "{lines:?}");
+        assert!(realm.taken_back.is_empty(), "none of the carry's own");
+        let said = last_said(&lines);
+        assert!(
+            said.contains("each waits in the handover here. Carry again"),
+            "and the failure says nothing of it: {said}"
+        );
+    }
 }
