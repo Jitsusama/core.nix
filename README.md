@@ -331,3 +331,12 @@ are at `z` and `M`; opened by a search that found a word inside
 them; and closed again at `z` and `a`. From the kept check as it
 stands at that commit, run once. Its own README has the table,
 the keys and what the run doesn't show.
+
+## folds-2
+
+Core's branch `jitsusama/portal-fold-view` at 4bc68f2090dc (pull
+request 8915): the same three steps with the view counted by the
+rows it shows, so the window is full from line 152 to its foot
+with both boxes one row, where `folds-1` left three bare rows.
+From the kept check as it stands at that commit, run once. Its
+own README has the table, the keys and what the run doesn't show.
