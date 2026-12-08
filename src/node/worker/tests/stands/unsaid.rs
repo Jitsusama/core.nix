@@ -11,7 +11,7 @@ use std::time::Duration;
 use serde_json::json;
 
 use super::super::presence;
-use super::kept::{rests, said_as};
+use super::kept::{parks, rests, said_as};
 use super::{connects, says, stands};
 use crate::node::Shared;
 use crate::node::worker::Holdings;
@@ -336,4 +336,31 @@ async fn a_parked_seat_woken_is_given_the_wait_anew_from_its_waking() {
         "it counts from the waking: {}",
         said[0].1
     );
+}
+
+// A node started again takes up a presence kept for a parked hold by
+// its mark, and never saw its connection close. Woken there, the seat
+// is waited on by nothing and told of to nobody: the node can't say
+// when it hung up, and tells of no close it never saw.
+#[tokio::test(start_paused = true)]
+async fn a_node_started_again_tells_of_no_close_it_never_saw() {
+    let room = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::super::reads::room(room.path(), None);
+    let holdings = Holdings::default();
+    let hold = shared.held.join("5e551011.json");
+    booked(&shared);
+    parks(&shared, &holdings, &hold);
+    holdings.let_go_ended(&shared);
+    shared.store.start_node_again();
+    let after = Holdings::default();
+    after.let_go_ended(&shared);
+    assert!(stands(&shared.store, "05f6"), "it is taken up, parked");
+
+    rests(&hold, false);
+    after.let_go_ended(&shared);
+    later(10).await;
+    after.let_go_ended(&shared);
+    assert!(stands(&shared.store, "05f6"), "woken, it stands");
+    let said = told(&shared);
+    assert!(said.is_empty(), "and nothing is told of it: {said:?}");
 }
