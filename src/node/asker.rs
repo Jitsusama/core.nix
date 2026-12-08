@@ -129,7 +129,8 @@ impl Tools {
     /// hangs, and as many of them as may be left then leave `ps`,
     /// which reads no mount, asked as before.
     fn of_lsof() -> &'static Self {
-        Self::of_ps()
+        static TOOLS: LazyLock<Tools> = LazyLock::new(|| Tools::at_most(TOOLS_AT_MOST));
+        &TOOLS
     }
 
     /// Counts one tool more, until what is answered and each copy of
@@ -865,10 +866,9 @@ struct Doubt {
 impl Doubt {
     /// A listing that isn't there for `lack`, said as `why`.
     fn of(lack: Lack, why: &str) -> Self {
-        let _ = lack;
         Self {
             why: why.to_owned(),
-            unasked: false,
+            unasked: lack == Lack::Unasked,
         }
     }
 }

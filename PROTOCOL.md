@@ -7605,8 +7605,9 @@ session says of itself:
   on a mount that answers nothing, holds the ask that much longer
   and is then left where it is. The node counts each tool from
   before it starts until it was waited for and its output read to
-  the end, a tool so left among them, and asks none while 64 are
-  counted: a tool not asked tells nothing, as one cut off does.
+  the end, a tool so left among them, `ps` and `lsof` each apart,
+  and asks no more of one while 64 of it are counted: a tool not
+  asked tells nothing, as one cut off does.
   An `owner` that names a
   host proves nothing there, since no host's record is read. This
   fences habit alone, as it does for a session no fence holds
@@ -7658,7 +7659,10 @@ session says of itself:
   An asker no session claims is judged no looser
   than a hold on its line started in a fence, since only an agent's
   start is placed in one; a hold started in none, or a doubt, adds
-  nothing there. A process whose parent ended hangs off the first
+  nothing there, but for a listing the node never asked of `ps`,
+  its count of tools being full: that is read as strict, since a
+  process of the account can fill the count for one listing and
+  not the next. A process whose parent ended hangs off the first
   process, on no holder's line, and is judged by what its session
   says, or as the person where none claims it. Where a Mac's pi
   lays its own profile round each command, the fence told is the
@@ -12254,7 +12258,7 @@ refusal would cost the person their own words while `ps` is slow and
 stop no agent, since a process an agent leaves behind already reads
 as the person's on a Mac. A `ps` the node never asked is no such
 doubt and refuses the steer, saying to ask again: the node counts 64
-tools asked and not yet done with, or could start no thread to read
+`ps` asked and not yet done with, or could start no thread to read
 what `ps` wrote. That is the node's own lack, which a process of the
 account could otherwise bring on to gain leave, and it lasts only
 until a tool left ends or a thread can be started. A steer from
