@@ -96,14 +96,16 @@ onLinux {
   # shown and how old it is, writing no page when the same refusal
   # comes again, or with none kept a page that says why; a record that
   # is gone lays the kept one, or a page that says none has come, and
-  # passes; a kept record that can't be read, a link, one not whole or
-  # one dated ahead of a clock set back, is said beside the record's
-  # own fault with where it is, and fails the pass until a whole record
-  # is kept in its place, written through no link, it is removed, or
-  # the clock passes its date; a record that can't be kept is laid and
-  # fails the pass; a link laid where the page goes, or left by a pass
-  # that was stopped, is replaced and never written through; and no
-  # folder for the page fails saying what makes one
+  # passes; a kept record that can't be read fails the pass and is said
+  # beside the record's own fault with where it is and what ends that:
+  # for a link or one not whole, a whole record kept in its place,
+  # written through no link, or its removal; for a folder, its removal
+  # alone; and for one dated ahead of a clock set back, the clock
+  # reaching its date or a whole record, since removing it would lose
+  # the last one; a record that can't be kept is laid and fails the
+  # pass; a link laid where the page goes, or left by a pass that was
+  # stopped, is replaced and never written through; and no folder for
+  # the page fails saying what makes one
   # (tests/open-work-page-test.py), as the command itself, built.
   open-work-page-shows-the-record-as-text =
     pkgs.runCommandLocal "open-work-page-shows-the-record-as-text"
