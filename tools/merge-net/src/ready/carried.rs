@@ -36,7 +36,7 @@
 
 use std::fs;
 use std::path::Path;
-use std::process::Output;
+use std::process::{Command, Output};
 
 use super::merged::{Nix, STOPPED, UNRUN, lands_as, stopped_within};
 use crate::SYSTEM;
@@ -234,10 +234,10 @@ fn carried(commit: &str, said: Result<Option<String>, Uncarried>) -> Result<bool
 /// holds or nix didn't say.
 fn at_the_merge(commit: &str, main: &str, named: &Named) -> Result<Option<String>, Uncarried> {
     let top = crate::git(&["rev-parse", "--show-toplevel"]).map_err(Uncarried::owed)?;
-    let nix = || stopped_within(WITHIN);
     let kept = (crate::state::State::from_env().root, crate::state::now());
     let weighed = (kept.0.as_path(), kept.1);
-    at_the_merge_by(&nix, (Path::new("."), &top), (commit, main), named, weighed)
+    let at = (Path::new("."), top.as_str());
+    at_the_merge_by(&stopped_within, at, (commit, main), named, weighed)
 }
 
 /// When `ready` first weighed the pace test's pass at `commit`, a head
@@ -406,18 +406,75 @@ fn stands(
     }
 }
 
-/// How long nix may take to say a commit's derivations, in seconds. On
-/// 7 December it took 8 for two VM tests, and the net's own evaluations
-/// take about 16, so one past five minutes waits on something that
-/// isn't coming.
-const WITHIN: &str = "300";
+/// How long nix may take to say a commit's derivations whatever their
+/// count, in seconds, and how long more for each VM test asked of
+/// ([`within`]). On 7 December it took 8 for two VM tests, and the
+/// net's own evaluations take about 16, so five minutes was the whole
+/// limit. On 8 December a change to files nearly every desktop test
+/// is built from had 32 named: asked by hand, nix took 488 seconds to
+/// say them, on 96 cores at a load of 37 to 64, about 15 a test. Under
+/// the one limit each ask was stopped at 300, asking again ended the
+/// same, and the change's passes went stale behind main while it ran
+/// them again at a new head. Twice what a test took under that load
+/// is allowed for each.
+const WITHIN: usize = 300;
+const EACH: usize = 30;
+
+/// How many seconds nix may take to say the derivations of `tests` VM
+/// tests, as it is told.
+fn within(tests: usize) -> String {
+    (WITHIN + EACH * tests).to_string()
+}
+
+/// At most this many nix say a commit's VM tests, each a part of them,
+/// and no part is cut smaller than `AT_LEAST` tests. Nix evaluates on
+/// one core, so the 32 tests of 8 December, eight to a nix, are said
+/// in about the time eight take; and main moves about once in six
+/// minutes, so an answer that takes eight is of a main already gone.
+const PARTS: usize = 4;
+const AT_LEAST: usize = 4;
+
+/// Makes the command that runs nix, told how many seconds it may
+/// take; by a thread for each part of the tests at each commit.
+type Timed<'a> = &'a (dyn Fn(&str) -> Command + Sync);
+
+/// The derivation of each of `tests`, in their order, at the head and
+/// at what it lands as, `revs`, in the checkout at `top`: both asked
+/// at once, each in parts where the tests are many ([`PARTS`]), since
+/// one says nothing of the other and each part has its own limit.
+fn at_both(
+    nix: Timed,
+    top: &str,
+    revs: (&str, &str),
+    tests: &[&str],
+) -> Result<(Vec<String>, Vec<String>), Uncarried> {
+    let size = tests.len().div_ceil(PARTS).max(AT_LEAST);
+    std::thread::scope(|scope| {
+        let ask = |rev| -> Vec<_> {
+            let parts = tests.chunks(size);
+            parts
+                .map(|part| scope.spawn(move || drvs(nix, top, rev, part)))
+                .collect()
+        };
+        let asked = (ask(revs.0), ask(revs.1));
+        let said = |parts: Vec<std::thread::ScopedJoinHandle<_>>| {
+            let mut whole = Vec::new();
+            for part in parts {
+                let died = |_| Uncarried::owed("the ask of nix ended with no word".to_owned());
+                whole.extend(part.join().map_err(died)??);
+            }
+            Ok(whole)
+        };
+        Ok((said(asked.0)?, said(asked.1)?))
+    })
+}
 
 /// As [`at_the_merge`], of the repository `at.0`, whose checkout `nix`
 /// reads at `at.1`, for the commit `of.0` and the main `of.1`, its
 /// first weighing kept under the state folder `weighed.0` and asked
 /// now at `weighed.1`, in seconds since the epoch.
 fn at_the_merge_by(
-    nix: Nix,
+    nix: Timed,
     at: (&Path, &str),
     of: (&str, &str),
     named: &Named,
@@ -426,8 +483,8 @@ fn at_the_merge_by(
     let ((repo, top), (commit, main), (root, now)) = (at, of, weighed);
     let lands = lands_as(repo, main, commit).map_err(Uncarried::owed)?;
     let tests = tests(named);
-    let drvs_at = |rev: &str| drvs(nix, top, rev, &tests);
-    let moved = moved(&tests, &drvs_at(commit)?, &drvs_at(&lands)?);
+    let (at_head, at_merge) = at_both(nix, top, (commit, &lands), &tests)?;
+    let moved = moved(&tests, &at_head, &at_merge);
     if moved.is_empty() {
         return Ok(None);
     }
@@ -487,8 +544,9 @@ fn drv_args(top: &str, rev: &str, tests: &[&str]) -> Vec<String> {
 
 /// The derivation of each of `tests` at `rev`, in their order, as `nix`
 /// says them. A name nix wouldn't read as one is refused unasked, since
-/// each is written into what nix evaluates.
-fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, Uncarried> {
+/// each is written into what nix evaluates. Nix has longer the more
+/// tests it is asked of ([`within`]).
+fn drvs(nix: Timed, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, Uncarried> {
     let plain = |name: &str| {
         let letters = |letter: char| letter.is_ascii_alphanumeric() || "-_".contains(letter);
         !name.is_empty() && name.chars().all(letters)
@@ -504,7 +562,9 @@ fn drvs(nix: Nix, top: &str, rev: &str, tests: &[&str]) -> Result<Vec<String>, U
             short(rev)
         )
     };
-    let said = listed(nix, &drv_args(top, rev, tests), (WITHIN, OR), &unsaid)?;
+    let within = within(tests.len());
+    let timed = || nix(&within);
+    let said = listed(&timed, &drv_args(top, rev, tests), (&within, OR), &unsaid)?;
     let stored = |drv: &String| {
         let path = Path::new(drv);
         path.starts_with("/nix/store") && path.extension().is_some_and(|kind| kind == "drv")
