@@ -4277,7 +4277,9 @@ fn said_otherwise(dial: &impl Dial, store: &impl Store) {
 /// since the node started is said by the name kept when one last did
 /// ([`Store::named_over`]), so a restart doesn't read a machine still
 /// stopped as out of reach; one no link over its way ever named reads as
-/// it last did. One `said` to be gone only waits, reading as it did.
+/// it last did. One `said` to be gone reads stopped no longer, as a
+/// way in that said anything else has it ([`said_otherwise`]), and
+/// only waits.
 async fn stood_aside(
     dial: &impl Dial,
     store: &impl Store,
@@ -4288,9 +4290,10 @@ async fn stood_aside(
     let Whose::Given(named) = whose else {
         return;
     };
-    // One gone is no machine to read stopped: it reads as it did,
-    // out of reach, until what names it takes it out or names it.
+    // One gone is no machine to read stopped: it reads out of
+    // reach until what names it takes it out or names it.
     let refused::Rests::Stopped(said) = said else {
+        said_otherwise(dial, store);
         named.afresh(write).await;
         return;
     };
