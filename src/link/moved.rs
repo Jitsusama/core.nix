@@ -225,7 +225,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn an_address_lost_and_one_found_again_are_each_a_move() {
+    async fn an_address_lost_and_found_again_is_said_twice_and_counted_once() {
         let said = Arc::new(Mutex::new(at([10, 0, 0, 9])));
         let (_watching, moves) = watched(&said);
         *said.lock().expect("what it sends from") = Sends::default();
@@ -331,7 +331,7 @@ mod tests {
         let link = Minded {
             sends,
             far,
-            read: tokio::spawn(async { (Vec::new(), Ok(0)) }),
+            read: tokio::spawn(std::future::pending()),
             writing: connection.writing,
             asks,
             minding: Some(minding),
@@ -428,8 +428,10 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_link_that_says_anything_in_the_ten_seconds_stands_though_no_answer_came() {
         let mut link = minded(true);
-        let (_asked, _reaching) = link.asks.reach("wren", there());
-        link.moves(Duration::from_secs(5)).await;
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(2)).await;
+        let _ask = link.frames(&mut asked).await;
+        tokio::time::sleep(Duration::from_secs(3)).await;
         link.far
             .write_all(b"a word\n")
             .await
@@ -450,12 +452,12 @@ mod tests {
 
     #[tokio::test(start_paused = true)]
     async fn a_link_whose_ask_is_answered_stands_and_is_asked_again_at_the_next_move() {
-        let link = minded(true);
+        let mut link = minded(true);
         let (mut asked, _reaching) = link.asks.reach("wren", there());
         for last in [5, 7] {
             *link.sends.lock().expect("what it sends from") = at([192, 0, 2, last]);
             tokio::time::sleep(Duration::from_secs(2)).await;
-            let ask = asked.try_recv().expect("wren is asked at each move");
+            let ask = link.frames(&mut asked).await;
             let _ = ask
                 .answer
                 .send(Err("wren keeps no word of a take".to_owned()));
@@ -470,8 +472,13 @@ mod tests {
         // once and unanswered; and a way that pins no name is minded
         // by nothing at all.
         for named in [true, false] {
-            let link = minded(named);
-            link.moves(Duration::from_secs(60)).await;
+            let mut link = minded(named);
+            link.moves(Duration::from_secs(2)).await;
+            link.writing
+                .write_all(b"a frame\n")
+                .await
+                .expect("the link writes on");
+            tokio::time::sleep(Duration::from_secs(60)).await;
             assert!(!link.ended().await, "named: {named}");
         }
     }
@@ -480,7 +487,7 @@ mod tests {
     async fn an_ask_its_link_has_yet_to_write_is_no_silence_of_the_far_machines() {
         let link = minded(true);
         let (mut asked, _reaching) = link.asks.reach("wren", there());
-        link.moves(Duration::from_secs(25)).await;
+        link.moves(Duration::from_secs(120)).await;
         assert!(
             !link.ended().await,
             "the link's loop is at other work and wrote nothing, so wren was asked nothing yet"
@@ -554,10 +561,32 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn a_link_is_minded_no_longer_than_its_minding_is_kept() {
         let mut link = minded(true);
-        let (_asked, _reaching) = link.asks.reach("wren", there());
-        link.moves(Duration::from_secs(5)).await;
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(2)).await;
+        let _ask = link.frames(&mut asked).await;
         drop(link.minding.take());
         tokio::time::sleep(Duration::from_secs(60)).await;
-        assert!(!link.ended().await);
+        assert!(
+            !link.ended().await,
+            "wren was asked and said nothing, and nothing minds it any more"
+        );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_word_come_between_the_move_and_the_asks_frame_keeps_its_link() {
+        let mut link = minded(true);
+        let (mut asked, _reaching) = link.asks.reach("wren", there());
+        link.moves(Duration::from_secs(5)).await;
+        link.far
+            .write_all(b"a word\n")
+            .await
+            .expect("wren says one");
+        tokio::time::sleep(Duration::from_secs(15)).await;
+        let _ask = link.frames(&mut asked).await;
+        tokio::time::sleep(Duration::from_secs(60)).await;
+        assert!(
+            !link.ended().await,
+            "its path carried a word since the move, though before wren was asked for one"
+        );
     }
 }
