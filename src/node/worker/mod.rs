@@ -263,6 +263,7 @@ struct Held {
 }
 
 /// A connection holding a presence, from the process the kernel names.
+#[derive(Default)]
 struct Connection {
     pid: i32,
     /// When its process started, as read as the node took it up.
@@ -270,10 +271,11 @@ struct Connection {
     holding: Option<Holding>,
     /// What it has said of the leases its session holds ([`leases`]).
     leased: leases::Leased,
-    /// The wake of the hold its process ran in as it last presented,
-    /// and whether it has closed and what it held stands ([`stands`]).
+    /// The wake of the hold its process last presented in; whether it
+    /// closed and what it held stands ([`stands`]), and when ([`unsaid`]).
     wake: Option<String>,
     stands: bool,
+    closed: Option<unsaid::Closed>,
 }
 
 impl Holdings {
@@ -290,10 +292,7 @@ impl Holdings {
         let connection = Connection {
             pid,
             started,
-            holding: None,
-            leased: leases::Leased::default(),
-            wake: None,
-            stands: false,
+            ..Default::default()
         };
         held.connections.insert(id, connection);
         id
@@ -789,6 +788,7 @@ mod sensed;
 mod socket;
 mod sprout;
 pub(super) mod stands;
+mod unsaid;
 mod wanted;
 
 pub(super) use sprout::end_orphans;

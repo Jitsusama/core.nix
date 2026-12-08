@@ -36,6 +36,7 @@ use std::sync::Arc;
 use serde_json::Value;
 
 use super::super::Shared;
+use super::unsaid::{Became, Closed};
 use super::watch::Leaving;
 use super::{Holdings, Present, Processes, Reply, Said, reads};
 use crate::store::{Reading, Store};
@@ -305,9 +306,6 @@ impl Holdings {
         let (living, parked) = wakes(&shared.held);
         let mut read = None;
         for (id, pid, wake) in standing {
-            if wake.as_ref().is_some_and(|wake| living.contains(wake)) {
-                continue;
-            }
             let stood = Present {
                 shared,
                 holdings: self,
@@ -315,8 +313,20 @@ impl Holdings {
                 pid,
                 started: None,
             };
+            if wake.as_ref().is_some_and(|wake| living.contains(wake)) {
+                // One nothing said again is told, and stands as it did.
+                if stood.unsaid_due() {
+                    stood.tell(&Became::Unsaid, &mut read);
+                }
+                continue;
+            }
             if stood.keeps(wake.as_deref(), &parked, &mut read) {
                 continue;
+            }
+            // One whose hold parked with no word of a park is told
+            // before it goes, by what its presence last said.
+            if wake.as_ref().is_some_and(|wake| parked.contains(wake)) {
+                stood.tell(&Became::Parked, &mut read);
             }
             if let Some(session) = stood.let_go() {
                 // A hold ends once, so each is said.
@@ -541,6 +551,8 @@ impl<S: Store> Present<'_, S> {
         }
         self.unlease(&session);
         self.stand();
+        // A parked hold starts nothing, so nothing is waited on.
+        self.rests();
         true
     }
 
@@ -582,6 +594,7 @@ impl<S: Store> Present<'_, S> {
                 let connection = held.connections.get_mut(&self.id)?;
                 let session = connection.holding.as_ref()?.session.clone();
                 connection.stands = true;
+                connection.closed = Some(Closed::now());
                 Some(session)
             });
         let Some(session) = stood else {
@@ -626,13 +639,13 @@ impl<S: Store> Present<'_, S> {
                 })
                 .map(|(id, other)| {
                     let same = (other.holding.as_ref()).is_some_and(|its| its.session == session);
-                    (*id, other.pid, same && free)
+                    (*id, other.pid, same)
                 })
                 .collect();
             let mut ended = Vec::new();
-            for (id, pid, taken) in stood {
-                if !taken {
-                    ended.push((id, pid));
+            for (id, pid, same) in stood {
+                if !(same && free) {
+                    ended.push((id, pid, same));
                 } else if let Some(was) = connections.remove(&id)
                     && let Some(ours) = connections.get_mut(&self.id)
                 {
@@ -642,7 +655,7 @@ impl<S: Store> Present<'_, S> {
             }
             ended
         };
-        for (id, pid) in ended {
+        for (id, pid, same) in ended {
             let stood = Present {
                 shared: self.shared,
                 holdings: self.holdings,
@@ -650,6 +663,11 @@ impl<S: Store> Present<'_, S> {
                 pid,
                 started: None,
             };
+            // The start made again came up as another session: whoever
+            // leads the one that stood is told before it goes.
+            if !same {
+                stood.tell(&Became::Another(session), &mut None);
+            }
             if let Some(was) = stood.let_go() {
                 let line = format!(
                     "a worker's presence of {was}, which stood since its connection closed, \
