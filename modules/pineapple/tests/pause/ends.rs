@@ -303,6 +303,13 @@ fn a_realm_a_stop_lists_open_and_cant_keep_isnt_told_as_refused() {
         let realms = joining(&["reads"]);
         pause::stop(&realms, &state, "stop-all-1", "here", 1, &mut machine).expect("stops");
         pause::stop(&realms, &state, "stop-all-2", "here", 2, &mut machine).expect("stops again");
+        // The stop whose record takes nothing names no realm, as one
+        // whose node refused its hold does: a realm it named would be
+        // asked refused all the same.
+        let record = state.join(format!("paused/{unwritten}.json"));
+        let mut names_none = json(&record);
+        names_none["starts"] = serde_json::json!([]);
+        fs::write(&record, names_none.to_string()).expect("a record naming no realm");
         let lists = lists.iter().map(|one| (*one).to_owned()).collect();
         machine.says.insert("list", lists);
         machine.says.insert("stop", vec![HELD.to_owned()]);

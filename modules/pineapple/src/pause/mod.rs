@@ -278,7 +278,8 @@ fn undo(
 /// resume is under way: while a stop-all stands, freezes agents' work and
 /// stops agents' timers started since, and each minute refuses agents'
 /// starts found open, adding each to what it paused so its resume undoes
-/// them too; once its record is resumed, however that was, undoes what
+/// them too, or where its record can't be written those it names
+/// already; once its record is resumed, however that was, undoes what
 /// it paused, as [`settle`] does, but never while a newer stop-all
 /// stands, whose hold that undo would let go. It holds this machine
 /// alone: one the stop reached keeps nothing a look there reads, so
@@ -292,6 +293,21 @@ pub fn tend(
     state: &Path,
     host: &str,
     at: u64,
+    runs: &mut dyn Runs,
+) -> io::Result<Tended> {
+    let mut minded = standing::Minded::default();
+    tend_minding(plan, state, host, (at, &mut minded), runs)
+}
+
+/// Tends as [`tend`] does, minding in `minded` when each standing
+/// stop's starts were asked with its record unwritten, which only a
+/// caller that keeps it from look to look paces to each minute: `tend`
+/// keeps none, so asks at each look.
+fn tend_minding(
+    plan: &Plan,
+    state: &Path,
+    host: &str,
+    (at, minded): (u64, &mut standing::Minded),
     runs: &mut dyn Runs,
 ) -> io::Result<Tended> {
     let Some(_held) = try_lock(state)? else {
@@ -321,8 +337,9 @@ pub fn tend(
             // Frozen first, so nothing asked of mycelium holds that up
             // in this look. A node that never answers still holds up the
             // look after it, and a resume waiting on the pause folder,
-            // by up to three asks' wait once a minute, as it does a stop;
-            // and a systemd that gives one show of the running units no
+            // by up to three asks' wait once a minute, as it does a stop,
+            // and twice in a minute where a record's note fails at one
+            // look and takes at the next; and a systemd that gives one show of the running units no
             // answer, by each part's wait at every look and its own hourly,
             // or at every look where so few run that a part would be that
             // show, systemd refuses each part, or the record can't be written.
@@ -343,7 +360,7 @@ pub fn tend(
                 }
             }
             tended.unheld.extend(again.unheld);
-            if let Some(asked) = standing::hold_starts(plan, state, paused, at, runs) {
+            if let Some(asked) = standing::hold_starts(plan, state, paused, at, minded, runs) {
                 starts.gather(&mut tended, asked);
             }
             tended.stood.push(id);

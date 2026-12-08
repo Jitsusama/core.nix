@@ -1,10 +1,11 @@
 //! What the window asks the node while it stays open: one cell's
 //! session, watched while the finder's choice rests on it, to show
 //! beside the list; the words that join it, to open it in the window's
-//! place; and since when each cell that needs Joel has, which orders
-//! them. Each waits on the node's socket, so they are asked on threads
-//! of their own and answered to the window as they come, and a key
-//! never waits on the node.
+//! place; since when each cell that needs Joel has, which orders
+//! them; and what every cell's session keeps above its prompt, which
+//! a search across them reads. Each waits on the node's socket, so
+//! they are asked on threads of their own and answered to the window
+//! as they come, and a key never waits on the node.
 
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -133,6 +134,8 @@ pub enum Asked {
     Join(Cell),
     /// Since when each of the cells that need Joel has.
     Waits(Wants),
+    /// What every cell's session keeps above its prompt.
+    Lines,
 }
 
 /// One answer to the window.
@@ -149,6 +152,9 @@ pub enum Answered {
     /// Since when each of the cells asked of has needed Joel, or
     /// nothing where the node didn't say.
     Waited(Wants, Option<Waits>),
+    /// The node's sessions, each with the lines it keeps above its
+    /// prompt, or nothing where the node didn't say.
+    Lines(Option<Vec<Value>>),
 }
 
 /// Starts the thread that watches the session of the cell the
@@ -222,6 +228,7 @@ fn answered(reach: &Reach, asked: Asked) -> Answered {
             let since = reach.waits(&wants).ok();
             Answered::Waited(wants, since)
         }
+        Asked::Lines => Answered::Lines(node::lines(&reach.node)),
     }
 }
 
@@ -283,12 +290,14 @@ mod tests {
                 Answered::Words(Box::new(cell), Ok(vec![]))
             }
             Asked::Waits(wants) => Answered::Waited(wants, None),
+            Asked::Lines => Answered::Lines(None),
         };
         let asked = answering(ask, move |answered| {
             let said = match answered {
                 Answered::Seen(id, _) => format!("seen {id}"),
                 Answered::Words(cell, _) => format!("words {}", cell.address),
                 Answered::Waited(..) => "waits".to_owned(),
+                Answered::Lines(_) => "lines".to_owned(),
             };
             answer.send(said).expect("the test hears");
         });
