@@ -1530,6 +1530,20 @@ impl Forking {
     }
 }
 
+/// What an orchestrator is to be proved of to end a hold more than
+/// one session of this machine is found in, as a refusal says it.
+const HELD_PROOF: &str = "an end takes proof of each session found in the hold, but one this \
+                          node tells as ended where the hold's program runs as another of them";
+
+/// Whether `session`'s presence names `program`, a hold's running
+/// program, as its own process; a hold whose program is parked names
+/// none, as 0.
+fn runs_as(session: &Session, program: u32) -> bool {
+    let owner = session.presence.get("owner");
+    let pid = owner.and_then(|owner| owner.get("pid"));
+    program != 0 && pid.and_then(serde_json::Value::as_u64) == Some(u64::from(program))
+}
+
 /// Whether `session` has ended parked, which reads its inbox as it wakes.
 fn parked_presence(session: &Session) -> bool {
     session.state == SessionState::Ended
@@ -13422,7 +13436,7 @@ impl<S: Store> Shared<S> {
         let sessions = self.lock().state.sessions();
         let folder = self.held.clone();
         let holds = hold::held(&folder);
-        if holds.iter().any(|one| one.id == held) {
+        if let Some(record) = holds.iter().find(|one| one.id == held) {
             let mut ender = asker.to_string();
             if let (hold::end::Asker::Session(address), Some(asking)) = (&asker, &asking) {
                 let its_own = self
@@ -13436,7 +13450,7 @@ impl<S: Store> Shared<S> {
                 let proved = if its_own || started {
                     Ok(())
                 } else {
-                    self.orchestrates_held(held, address, asking, &sessions)
+                    self.orchestrates_held(record, address, asking, &sessions)
                         .await
                 };
                 if started {
@@ -13672,31 +13686,37 @@ impl<S: Store> Shared<S> {
     }
 
     /// Proves `address`, asking from its session `asking`, orchestrates the
-    /// session held here as `held`, by its ordered carry or the quests it
-    /// ended, so an agent ends only a hold it orchestrates. The session
+    /// session held here in the hold `record` is of, by its ordered carry
+    /// or the quests it ended, so an agent ends only a hold it
+    /// orchestrates. The session
     /// is the one found in the hold as [`mesh::held_by`] finds it
     /// ([`own_hold`]), never one that says of itself it is joined
     /// there, so no join a session names ends another's program. What
     /// its presence says of its process, and of its wake file where it
     /// says parked, is still the session's word, and finds its hold.
     /// Where more than one session of this machine is found in the
-    /// hold so, one that ended and whose presence is kept among them,
-    /// the asker is proved of each: where the node wrote what finds
-    /// them, as on a room, each is in it, and elsewhere nothing says
-    /// which the hold's program is. Until 8 December 2026 the first
-    /// the node listed was judged, so an orchestrator of a session
-    /// that named a hold's wake file ended that hold, whose program
-    /// was another's, where that session was listed first. One found
-    /// there alone is judged alone still, as where the hold's own
-    /// session has no presence here: closing that waits on proof of
-    /// a hold's program that is no session's word.
+    /// hold so, the asker is proved of each: where the node wrote
+    /// what finds them, as on a room, each is in it, and elsewhere
+    /// nothing says which the hold's program is. One this node tells
+    /// as ended for good is left out where the hold's program runs
+    /// as another found there ([`Self::told_ended`]), since a
+    /// presence only still kept beside a lane that runs barred an
+    /// orchestrator from ending that lane and protected nobody.
+    /// Until 8 December 2026 the first the node listed was judged,
+    /// so an orchestrator of a session that named a hold's wake file
+    /// ended that hold, whose program was another's, where that
+    /// session was listed first. One found there alone is judged
+    /// alone still, as where the hold's own session has no presence
+    /// here: closing that waits on proof of a hold's program that is
+    /// no session's word.
     async fn orchestrates_held(
         &self,
-        held: &str,
+        record: &hold::Held,
         address: &str,
         asking: &str,
         sessions: &[Session],
     ) -> Result<(), String> {
+        let held = record.id.as_str();
         let own: Vec<&Session> = sessions
             .iter()
             .filter(|session| session.machine == self.machine && own_hold(session) == Some(held))
@@ -13707,9 +13727,11 @@ impl<S: Store> Shared<S> {
                  orchestrate it: only the person ends it"
             ));
         }
+        let over = self.told_ended(&own, record.pid);
+        let stand = (own.iter()).filter(|one| !over.contains(&one.id));
         let mut open = self.records_of("quest");
         open.retain(ordered::open);
-        for target in &own {
+        for target in stand {
             let proved = self.proved_over(target, (address, asking), &open, sessions);
             proved.await.map_err(|why| match own.len() {
                 1 => format!(
@@ -13725,12 +13747,45 @@ impl<S: Store> Shared<S> {
                     };
                     format!(
                         "{address} isn't proved to orchestrate {one} of the {all} sessions \
-                         found in {held}, so it can't end it: {why}"
+                         found in {held}, so it can't end it: {why}; {HELD_PROOF}"
                     )
                 }
             })?;
         }
         Ok(())
+    }
+
+    /// Those of `found`, the sessions of this machine found in a hold
+    /// whose record names `program` as its running program, that an
+    /// end of it leaves out of who its asker is to be proved of:
+    /// each this node tells as ended for good, where the program is
+    /// another found there's own process by that one's presence.
+    /// Told as ended is what this node answers whoever asks how a
+    /// session stands ([`ended::asked`]): its record of every end
+    /// has seen it ended for ten minutes at looks that read every
+    /// presence, and no turn holds it. That answer alone would leave
+    /// out one whose pi hung up from this node and runs on, and one
+    /// its holder parked without its presence saying so, which a key
+    /// still wakes: so none is left out of a hold that names no
+    /// running program, as a parked one names none, nor of one whose
+    /// program is no found session's, and the one the program runs
+    /// as never is. Nor is one whose presence says parked, whatever
+    /// the node would answer of it, nor any where more are found
+    /// than how they stand is answered of at once.
+    fn told_ended(&self, found: &[&Session], program: u32) -> HashSet<String> {
+        if !found.iter().any(|one| runs_as(one, program)) {
+            return HashSet::new();
+        }
+        let ended: Vec<String> = (found.iter())
+            .filter(|one| one.state == SessionState::Ended && !parked_presence(one))
+            .filter(|one| !runs_as(one, program))
+            .map(|one| one.id.clone())
+            .collect();
+        let stands = self.stands(&ended).unwrap_or_default();
+        (stands.into_iter())
+            .filter(|(_, stands)| matches!(stands, crate::wire::Stands::Ended { .. }))
+            .map(|(session, _)| session)
+            .collect()
     }
 
     /// Proves `address`, asking from its session `asking`, orchestrates
