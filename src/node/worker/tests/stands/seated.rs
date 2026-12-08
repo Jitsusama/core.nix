@@ -361,3 +361,97 @@ async fn a_turn_forgets_no_line_that_its_session_left_while_its_seat_lives() {
     .await
     .expect("the worker's side ran");
 }
+
+// Our round on this change (000016 F6, F9): a turn held for a
+// session as the node first sees its seat's hold over made it
+// stand, so it was never asked of its leaving: once what said it
+// left was cleared away and the turn let go, that hold's end was
+// its end, while it ran elsewhere.
+#[tokio::test]
+async fn a_turn_keeps_no_seat_whose_hold_is_over_from_being_judged_as_having_left() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let seat = fresh(8);
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &[]);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let present = says(&room, &seat);
+        looks(&room);
+        carried(&room, &seat);
+        room.read_sessions();
+        let sessions = room.lock().state.sessions();
+        let _asked = {
+            let mut inner = room.lock();
+            (inner.turns).ask(&seat, &sessions, tokio::time::Instant::now())
+        };
+        assert!(room.lock().turns.holds(&seat), "it has a turn");
+        over(&room, "5e551011");
+        drop(present);
+        gone(&room.store, &seat);
+        looks(&room);
+        let kept = line_of(&file, &seat);
+        assert!(
+            kept.as_ref().is_some_and(|kept| kept["until"].is_string()),
+            "it is kept as having left: {kept:?}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// The same round (F4, F12, F18, F23): the node marked a hold only
+// once a naming was written and answered, so one refused after the
+// hold was found, or one whose answer never came, could leave a
+// command of that hold's program standing with no mark.
+#[tokio::test]
+async fn a_hold_is_marked_as_it_is_found_whatever_becomes_of_the_naming() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let victim = old(12);
+    let lines = [left_for_kestrel(&victim)];
+    let (room, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    looks(&room);
+    tokio::task::spawn_blocking(move || {
+        let refused = client_of(&room).ask(&json!({"AgainOwn": {"command": ["bash"]}}));
+        assert!(refused["Err"].is_string(), "only pi is named: {refused}");
+        let command = json!(["pi", "--session", victim]);
+        records(&room.held.join("5e551011.json"), "command", command);
+        let _present = says(&room, &victim);
+        looks(&room);
+        let kept = line_of(&file, &victim).expect("it is kept");
+        assert_eq!(
+            (&kept["to"], kept["why"].is_null()),
+            (&json!("kestrel"), true),
+            "as having left for kestrel still: {kept}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
+
+// The same round (F15): a node whose seats can't be read knows of no
+// hold whose program named its command, so it took every command as
+// its starter's word.
+#[tokio::test]
+async fn seats_that_cant_be_read_have_no_holds_command_seat_a_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let victim = old(13);
+    let lines = [left_for_kestrel(&victim)];
+    let (mut room, file) = room_keeping(dir.path(), Some(P4242), &lines);
+    let unread = dir.path().join("seats-unread.jsonl");
+    fs::create_dir(&unread).expect("a folder where the seats are kept");
+    room.seats = Arc::new(seats::kept_in(&unread));
+    tokio::task::spawn_blocking(move || {
+        let command = json!(["pi", "--session", victim]);
+        records(&room.held.join("5e551011.json"), "command", command);
+        let _present = says(&room, &victim);
+        looks(&room);
+        looks(&room);
+        let kept = line_of(&file, &victim).expect("it is kept");
+        assert_eq!(
+            (&kept["to"], kept["why"].is_null()),
+            (&json!("kestrel"), true),
+            "as having left for kestrel still: {kept}"
+        );
+    })
+    .await
+    .expect("the worker's side ran");
+}
