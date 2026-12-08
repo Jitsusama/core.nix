@@ -367,6 +367,15 @@ change against main, as for an upper change rebased once the lower
 landed; a squash or a reworded subject asks
 for a round again.
 
+A head that added commits past one a round read in full isn't that commit's
+patch. Where it would wait for a round, the newest such commit under it
+counts all the same when the head, compared whole with it, adds no line
+that sets a pin and moves no file that pins by its name or judges this:
+what the head pins was read, and what it adds since merges as any change
+of ours does, on its green gate with its round beside it. A head that took
+in a main that moved a lock differs from that commit by the lock, and
+waits.
+
 ## The Same Change at Another Commit
 
 A rebase needs no run of its own when that run passed at an earlier commit of the

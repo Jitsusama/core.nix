@@ -5,7 +5,7 @@
 use std::fs;
 
 use super::super::*;
-use super::{mirror, unmerged};
+use super::{mirror, round, unmerged};
 use crate::tests::git_in;
 
 /// How ready takes `head` in `repo` against `main`, which no round read,
@@ -267,6 +267,116 @@ fn an_unread_head_of_ours_merges_on_its_gate() {
         "an unread head of ours was told to wait: {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
+}
+
+/// How ready takes `head` in `repo`, which moves the lock and
+/// module.nix from main, where a round read each of `read` and no
+/// other commit.
+fn taken_past(repo: &Path, head: &str, read: &[seen::Read]) -> Result<Option<String>, String> {
+    let files = [pins::LOCK.to_owned(), "module.nix".to_owned()];
+    let rounds = read.iter().cloned().collect();
+    beside(judged_in_repo(
+        repo,
+        (head, "main", &files),
+        || Ok(rounds),
+        || mirror(&[], &[], &[]),
+        &pins::tests::Fake::vouching(),
+    ))
+}
+
+// 8 December: a head added comment lines to one .nix file past the
+// commit of a lock cut that its council had read, and waited for a
+// second council of four, which read no pin the first hadn't.
+#[test]
+fn a_head_past_a_commit_a_round_read_by_nothing_that_pins_merges_on_its_gate() {
+    let (repo, read) = pins::tests::pinned_to_b("taken-under", Some("module.nix"));
+    fs::write(repo.join("notes.nix"), "# the url = below is main's\n").unwrap();
+    committed(&repo, "a comment");
+    fs::write(repo.join("src.rs"), "let url = base.join(\"x\");\n").unwrap();
+    let head = committed(&repo, "ours");
+    let told = taken_past(&repo, &head, &[round(&read, None)]);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        told,
+        Ok(Some(format!(
+            "{}; a round did read {}, a commit under it, in full, and {} has since added \
+             no line that pins code from elsewhere and moved no file that pins it or \
+             judges this, so what it pins was read; it merges on its green gate all the \
+             same, and a council (review_ask) at this head runs beside it, its findings \
+             the next change",
+            seen::unread(short(&head)),
+            short(&read),
+            short(&head)
+        ))),
+        "a head past a commit a round read, by files that pin nothing, waited for a \
+         second round, or wasn't told which commit was read"
+    );
+}
+
+// What the head adds past the commit a round read is unread, so a pin
+// among it waits for a round as any unread pin does: by a line, by a
+// pinning file's name, and by a file that judges this.
+#[test]
+fn a_head_past_a_commit_a_round_read_by_a_pin_or_a_judge_waits() {
+    for (name, file, body) in [
+        (
+            "under-line",
+            "hardware/kernel.nix",
+            "src = fetchurl { url = \"https://x\"; hash = \"\"; };\n",
+        ),
+        ("under-lock", pins::LOCK, "{\"nodes\":{}}\n"),
+        (
+            "under-named",
+            "tools/x/Cargo.lock",
+            "source = \"git+https://x\"\n",
+        ),
+        ("under-gate", THE_GATE[1], "// widened\n"),
+    ] {
+        let (repo, read) = pins::tests::pinned_to_b(name, Some("module.nix"));
+        let path = repo.join(file);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(&path, body).unwrap();
+        let head = committed(&repo, "more");
+        let waits = taken_past(&repo, &head, &[round(&read, None)]);
+        fs::remove_dir_all(&repo).unwrap();
+        assert!(
+            waits
+                .as_ref()
+                .is_err_and(|why| why.contains("ask ready again")),
+            "a head that changed {file} past the commit a round read went on: {waits:?}"
+        );
+    }
+}
+
+// A round counts only where it read the commit's whole change and the
+// commit is the head's own: one that read from partway up the branch
+// read less than the pins, and a commit elsewhere isn't under the head.
+#[test]
+fn a_round_that_read_less_than_the_commit_under_the_head_doesnt_count() {
+    let (repo, read) = pins::tests::pinned_to_b("under-partway", Some("module.nix"));
+    fs::write(repo.join("notes.nix"), "# one\n").unwrap();
+    let above = committed(&repo, "one");
+    fs::write(repo.join("notes.nix"), "# two\n").unwrap();
+    let head = committed(&repo, "two");
+    git_in(&repo, &["checkout", "-q", "-b", "elsewhere", &read]);
+    fs::write(repo.join("other.nix"), "# other\n").unwrap();
+    let elsewhere = committed(&repo, "elsewhere");
+    let partway = taken_past(&repo, &head, &[round(&above, Some(&read))]);
+    let aside = taken_past(&repo, &head, &[round(&elsewhere, None)]);
+    let none = taken_past(&repo, &head, &[]);
+    fs::remove_dir_all(&repo).unwrap();
+    for (waits, how) in [
+        (partway, "read only from partway up the branch"),
+        (aside, "read a commit that isn't under the head"),
+        (none, "read nothing"),
+    ] {
+        assert!(
+            waits.as_ref().is_err_and(
+                |why| why.contains("adds a line that pins") && why.contains("ask ready again")
+            ),
+            "a head whose rounds {how} went on: {waits:?}"
+        );
+    }
 }
 
 /// The head of `repo` once all its files are committed as `subject`.

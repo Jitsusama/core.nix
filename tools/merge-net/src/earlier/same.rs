@@ -4,6 +4,7 @@
 //! pull requests merged at a head no round had read, a fix pushed after
 //! the council going to main unread.
 
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
@@ -228,9 +229,12 @@ fn judged_in_repo(
     mirrors: impl FnOnce() -> seen::Mirrored,
     asks: &impl pins::Asks,
 ) -> Result<(), Unread> {
+    // The rounds last asked, kept where they read nothing for the head,
+    // for a commit under it that one of them read.
+    let asked = RefCell::new(HashSet::new());
     let read = rounds().and_then(|rounds| {
         here_or_mirrored(rounds, mirrors, |rounds| {
-            read_in(
+            let read = read_in(
                 commit,
                 rounds,
                 whole_at(repo, main, read_patch_id),
@@ -239,7 +243,11 @@ fn judged_in_repo(
                     let below = stacked_below(rounds);
                     same_or_past_tests(repo, (commit, main, files), read, &below)
                 },
-            )
+            );
+            if read.is_err() {
+                asked.replace(rounds.clone());
+            }
+            read
         })
     });
     let Err(unread) = read else {
@@ -256,42 +264,116 @@ fn judged_in_repo(
              ready again once it's collected",
             short(commit)
         ))),
-        // A head adding a line that pins code from elsewhere, in any
-        // file, beside other files or where git couldn't read its change,
-        // isn't vouched for as ours: a flake.nix moving an input's url with
-        // its lock left stale is fetched anew at the build. So what it
-        // brings in waits for a round as a declined pin's does, and so
-        // does a head changing what judges this.
-        None => {
-            let ask = "ask a council (review_ask) at this head, and ask ready again once it's \
-                       collected";
-            let at = short(commit);
-            if let Some(gate) = files.iter().find(|file| THE_GATE.contains(&file.as_str())) {
-                return Err(Unread::Held(format!(
-                    "{unread}; {at} changes {gate}, which judges whether a head needs a round, \
-                     so it waits for one: {ask}"
-                )));
-            }
-            match added_pin(repo, commit, main) {
-                Ok(None) => match files.iter().find(|file| pins_by_name(file)) {
-                    Some(pinning) => Err(Unread::Held(format!(
-                        "{unread}; {at} touches {pinning}, which pins outside code whatever \
-                         lines it adds, beside other files, so its pins aren't vouched for as \
-                         ours and it waits for a round: {ask}"
-                    ))),
-                    None => Err(Unread::Told(unread)),
-                },
-                Ok(Some(pin)) => Err(Unread::Held(format!(
-                    "{unread}; {at} adds a line that pins code from elsewhere ({pin}), so it \
-                     may bring in code no session of ours wrote and waits for a round: {ask}"
-                ))),
-                Err(why) => Err(Unread::Held(format!(
-                    "{unread}; {at}'s change couldn't be read ({why}), so what it pins can't be \
-                     vouched for and it waits for a round: {ask}"
-                ))),
-            }
-        }
+        None => Err(match unvouched(repo, (commit, main, files), &unread) {
+            Unread::Held(held) => match read_under(repo, commit, main, &asked.take()) {
+                Some(under) => Unread::Told(format!(
+                    "{unread}; a round did read {}, a commit under it, in full, and {} has \
+                     since added no line that pins code from elsewhere and moved no file \
+                     that pins it or judges this, so what it pins was read",
+                    short(&under),
+                    short(commit)
+                )),
+                None => Unread::Held(held),
+            },
+            told @ Unread::Told(_) => told,
+        }),
     }
+}
+
+/// How a head no round read, and no pin of ours alone, is taken, after
+/// `unread`. A head adding a line that pins code from elsewhere, in any
+/// file, beside other files or where git couldn't read its change,
+/// isn't vouched for as ours: a flake.nix moving an input's url with
+/// its lock left stale is fetched anew at the build. So what it
+/// brings in waits for a round as a declined pin's does, and so
+/// does a head changing what judges this.
+fn unvouched(repo: &Path, (commit, main, files): (&str, &str, &[String]), unread: &str) -> Unread {
+    let ask = "ask a council (review_ask) at this head, and ask ready again once it's \
+               collected";
+    let at = short(commit);
+    if let Some(gate) = files.iter().find(|file| THE_GATE.contains(&file.as_str())) {
+        return Unread::Held(format!(
+            "{unread}; {at} changes {gate}, which judges whether a head needs a round, \
+             so it waits for one: {ask}"
+        ));
+    }
+    match added_pin(repo, commit, main) {
+        Ok(None) => match files.iter().find(|file| pins_by_name(file)) {
+            Some(pinning) => Unread::Held(format!(
+                "{unread}; {at} touches {pinning}, which pins outside code whatever \
+                 lines it adds, beside other files, so its pins aren't vouched for as \
+                 ours and it waits for a round: {ask}"
+            )),
+            None => Unread::Told(unread.to_owned()),
+        },
+        Ok(Some(pin)) => Unread::Held(format!(
+            "{unread}; {at} adds a line that pins code from elsewhere ({pin}), so it \
+             may bring in code no session of ours wrote and waits for a round: {ask}"
+        )),
+        Err(why) => Unread::Held(format!(
+            "{unread}; {at}'s change couldn't be read ({why}), so what it pins can't be \
+             vouched for and it waits for a round: {ask}"
+        )),
+    }
+}
+
+/// The newest commit under `commit`, off `main`, in the repo at `repo`,
+/// that one of `rounds` read in full and past which the head pins
+/// nothing more ([`pins_no_more`]). A round is held for so that what a
+/// head pins or judges by is read, and there it was: what the head
+/// adds past that commit is a change of ours as any other, which
+/// merges on its green gate with its round beside it. On 8 December a
+/// head that added comment lines to one .nix file, past the commit of
+/// a lock cut its council had read, waited for a second council of
+/// four. Only the head's own commits are asked after, by one git, and
+/// only the rounds of those, so the rounds' other bases cost nothing.
+fn read_under(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    rounds: &HashSet<seen::Read>,
+) -> Option<String> {
+    let own = git_at(
+        repo,
+        &["rev-list", "--end-of-options", &format!("{main}..{commit}")],
+    )
+    .ok()?;
+    let mut whole = whole_at(repo, main, read_patch_id);
+    // The head itself is among them, and no round read it in full, or
+    // it wouldn't be asked after here.
+    own.lines()
+        .find(|under| {
+            let reads = rounds.iter().filter(|read| read.commit == *under);
+            !in_full(reads, &mut whole).is_empty() && pins_no_more(repo, under, commit)
+        })
+        .map(str::to_owned)
+}
+
+/// Whether `head`, in the repo at `repo`, differs from `under` by no
+/// line added that sets a pin, and by no file that pins by its name or
+/// judges whether a head needs a round, so all `head` pins and judges
+/// by stands at `under` as it does at `head`. The two trees are
+/// compared whole, so what a merge of main brought between them counts
+/// as moved, and a head that took in a main that moved a lock waits
+/// for its round still. A difference git can't read is one that pins.
+fn pins_no_more(repo: &Path, under: &str, head: &str) -> bool {
+    let moved = git_at(
+        repo,
+        &[
+            "diff",
+            "--no-renames",
+            "--name-only",
+            "-z",
+            under,
+            head,
+            "--",
+        ],
+    );
+    moved.is_ok_and(|moved| {
+        !moved
+            .split('\0')
+            .any(|file| THE_GATE.contains(&file) || pins_by_name(file))
+    }) && matches!(added_pin(repo, head, under), Ok(None))
 }
 
 /// Whether `ask` finds the head read among this machine's `rounds`, or,
