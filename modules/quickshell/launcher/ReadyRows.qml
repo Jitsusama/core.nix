@@ -236,10 +236,10 @@ Scope {
     // Whether a row it made, let go as a change told it, is made again ahead, a few a turn,
     // while the launcher is open and these rows aren't wanted, rather than all at the step back
     // to them. A step back to Now made 31 to 37 of Quests' rows after 20 minutes of changes to
-    // their sessions, and 224 after its daemon started again (2026-11-23). Never while shut,
-    // with nothing drawn to step back to, nor for a launcher with no frames to pace them by,
-    // and only rows made before. A place whose rows change each second leaves it off, since
-    // each change would be made with nobody seeing it.
+    // their sessions, and 224 after its daemon started again (2026-11-23). Never for a
+    // launcher with no frames to pace them by, and only rows made before. Shut, they're made
+    // on a slow clock instead (`makingShut`). A place whose rows change each second leaves it off,
+    // since each change would be made with nobody seeing it.
     property bool madeAhead: false
     // The rows owed so, by key, and how many are made a turn, at least one, which a case sets
     // lower to see a batch span turns; no place sets it.
@@ -258,8 +258,48 @@ Scope {
     onMakingAheadChanged: aheadSoon()
 
     function owe(key) {
-        if (madeAhead && key in made)
-            owedAhead[key] = true;
+        if (!(madeAhead && key in made))
+            return;
+        owedAhead[key] = true;
+        shutSoon();
+    }
+
+    // Shut, the rows owed are made too, off any frame, so an opening's waking finds them
+    // made: told while shut, each was made as the launcher woke its place, in the turns an
+    // opening keeps short: with 50 of Quests' rows owed a waking took 5.5 to 6.3 ms on a cloud
+    // machine, and 1.3 to 2.2 with them made shut before (2026-12-08). They wait
+    // `aheadShutAfter` from the first owed, so a row told over and over is made once in that
+    // while, not at each telling, as Joel's shut launcher once made 184 rows in 240 s
+    // (2026-11-10); then a turn's worth go each `aheadShutTurn`, the shell's other work
+    // between them. An opening stops it, the rest still owed. Only a place that makes its
+    // rows ahead owes any (`owe`).
+    property int aheadShutAfter: 10000
+    property int aheadShutTurn: 50
+    readonly property bool makingShut: active && maker?.launcher?.open === false
+    onMakingShutChanged: {
+        aheadShut.stop();
+        aheadShutMore = false;
+        shutSoon();
+    }
+    // Whether a turn's worth made shut left more owed, which go a turn on, and whether any
+    // waits its while or its turn now.
+    property bool aheadShutMore: false
+    readonly property bool aheadShutWaiting: aheadShut.running
+    Timer {
+        id: aheadShut
+
+        interval: ready.aheadShutMore ? ready.aheadShutTurn : ready.aheadShutAfter
+        onTriggered: ready.makeShut()
+    }
+    function shutSoon() {
+        if (makingShut && !aheadShut.running && Object.keys(owedAhead).length > 0)
+            aheadShut.start();
+    }
+    function makeShut() {
+        if (!makingShut)
+            return;
+        aheadShutMore = makeOwed();
+        shutSoon();
     }
 
     // Each turn after the launcher's next frame (its afterFrame), so no one frame makes them
@@ -290,12 +330,16 @@ Scope {
     function makeAhead() {
         if (!makingAhead || maker?.launcher?.open === false)
             return;
+        if (makeOwed())
+            aheadSoon();
+    }
+
+    // A turn's worth of the rows owed, made; whether more are owed after.
+    function makeOwed() {
         let count = 0;
         for (const key of Object.keys(owedAhead)) {
-            if (count >= Math.max(1, aheadEachTurn)) {
-                aheadSoon();
-                return;
-            }
+            if (count >= Math.max(1, aheadEachTurn))
+                return true;
             delete owedAhead[key];
             if (key in made || served(key) === null)
                 continue;
@@ -312,6 +356,7 @@ Scope {
                 unmade(key);
             }
         }
+        return false;
     }
 
     // Not watched, nothing is held, so nothing it made stands.

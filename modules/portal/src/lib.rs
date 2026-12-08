@@ -50,6 +50,7 @@ mod read_back;
 pub mod receptors;
 pub mod seek;
 pub mod select;
+pub mod talks;
 pub mod theme;
 pub mod verbs;
 mod watched;

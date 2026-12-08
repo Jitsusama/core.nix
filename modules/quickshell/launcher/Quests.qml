@@ -148,6 +148,7 @@ Provider {
     // Quests held 10 to 24 ms of each of Joel's openings' waking (2026-12-08). So each row's
     // line is kept while it's the very row, all but what it is, which reads its session's
     // window and is read at each telling: the rest is fixed as a row is made (RowsTold.js).
+    // A waking with nothing told then took 1.3 to 1.65 ms there, 4.2 to 5.45 before.
     // With a step held below one, or one held at the last telling, they're said whole as
     // every place's are, from what was told last, since what a held row holds is asked each
     // time. `saidKept.worked` counts the lines worked out, for the check.
@@ -156,7 +157,7 @@ Provider {
     function tellRows(rows) {
         const before = saidKept.told;
         if (lastHeld !== "" || heldKeys().length > 0) {
-            saidWhole(before);
+            saidUpTo(before);
             saidKept.told = null;
             changedTo(rows);
             return;
@@ -173,7 +174,7 @@ Provider {
 
     // What changedTo keeps of the last saying, brought up to what was told since: it compares
     // a step's rows with these.
-    function saidWhole(told) {
+    function saidUpTo(told) {
         if (told === null)
             return;
         lastSaid = RowsTold.whole(told);

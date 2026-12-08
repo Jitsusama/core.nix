@@ -131,6 +131,19 @@ QtObject {
         const names = listed.map(record => record.name).join(" ");
         expect("this machine first, then those reached, then those out of reach, each once",
             names === "anchor lantern skiff hermit", names);
+        // A machine is the very record given, so what's kept by its record
+        // stands while the node's does; one a realm says is this machine,
+        // listed later by a realm that doesn't, is still this machine, by
+        // the later realm's record otherwise.
+        const twice = Machines.ordered([
+            { name: "dory", realm: "personal", here: true, state: "ready", measured_at: at(1, 0) },
+            { name: "dory", realm: "work", state: "ready", os: "later", measured_at: at(1, 5) }]);
+        expect("each machine is the record given, and this machine by any realm's word",
+            records.filter(record => record.name !== "anchor")
+                .every(record => listed.includes(record))
+            && JSON.stringify(twice.map(record => [record.realm, record.os, record.here]))
+            === JSON.stringify([["work", "later", true]]),
+            JSON.stringify([records.map(record => listed.includes(record)), twice]));
 
         const byName = name => listed.find(record => record.name === name);
         const sides = listed.map(record => Machines.side(record, one));
@@ -153,7 +166,8 @@ QtObject {
                 measuredRead += 1;
                 return byName("skiff").measured_at;
             } });
-        const later = Machines.drawerLater(counting, one);
+        let listedAs = { record: counting, place: one };
+        const later = Machines.drawerLater(() => listedAs);
         const unasked = measuredRead;
         const firstDrawn = later();
         const askedOnce = measuredRead;
@@ -162,6 +176,13 @@ QtObject {
             unasked === 0 && askedOnce > 0 && measuredRead === askedOnce && again === firstDrawn
             && JSON.stringify(firstDrawn) === JSON.stringify(Machines.drawer(byName("skiff"), one)),
             JSON.stringify([unasked, askedOnce, measuredRead, again === firstDrawn]));
+        // Its machine listed anew, the drawer asked again is worked out
+        // from the record as it is then, and kept from there.
+        listedAs = { record: byName("lantern"), place: one };
+        const relisted = later();
+        expect("its machine's record another, the drawer is worked out again, once",
+            relisted !== firstDrawn && relisted.title === "lantern" && later() === relisted
+            && measuredRead === askedOnce, JSON.stringify([relisted.title, measuredRead]));
 
         const hereDrawn = Machines.drawer(byName("anchor"), one);
         const hereFacts = hereDrawn.facts.map(fact => `${fact.label}: ${fact.value}`);
