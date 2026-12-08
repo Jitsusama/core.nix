@@ -49989,6 +49989,53 @@ mod tests {
         }
     }
 
+    // HBZALA's row of an end no key proved that takes over the
+    // maker's link by its hello's name (1b0e4de4, (c)) and council
+    // 000015 (F22), 8 December 2026: a newer link under a machine's
+    // name asked the older to let its claim go, and the older did,
+    // whoever asked. So an end that said the maker's name by no key,
+    // or by a key pinned from a way passed on, ended the link the
+    // maker's own key let in, as often as it dialled: a room beside
+    // kept the maker's word from this machine. An end no key a hand
+    // pinned proved asks no link so proved to let go: it is turned
+    // away as any link is that isn't let go in time. Council 000037
+    // (F1, F11, F16): the far end of this node's own dial of a line
+    // is such an end too, as that line holds it to no name before
+    // the one it says first.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_no_hands_pin_proved_takes_over_no_link_one_did() {
+        for by in [LetInBy::Unkeyed, LetInBy::AWaysPin, LetInBy::SkiffsOwnLine] {
+            let dir = tempfile::tempdir().expect("a temporary folder");
+            let skiff = Memory::default();
+            let (_kestrels_reading, mut kestrel, kestrels) =
+                says_it_made_skiff(&skiff, dir.path(), ("kestrel", "walgit")).await;
+            says(&mut kestrel, &[present("walgit")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "walgit")
+            })
+            .await;
+            let said = ("kestrel", "merlin");
+            let (_reading, _writing, newer) =
+                says_it_made_skiff_let_in_by(&skiff, dir.path(), said, by).await;
+            let ended = tokio::time::timeout(PATIENCE, newer).await;
+            let ended = ended.map(|ended| ended.expect("its link's task ends"));
+            let why = ended.map(|ended| ended.err().map(|why| why.to_string()));
+            assert!(
+                matches!(&why, Ok(Some(why)) if why.contains("already carries it here")),
+                "{by:?}: it is turned away, as one not let go in time: {why:?}"
+            );
+            assert!(
+                !kestrels.is_finished(),
+                "{by:?}: and the link kestrel's key let in stands"
+            );
+            says(&mut kestrel, &[present("harrier")]).await;
+            until(&skiff, |store| {
+                store.presences().iter().any(|p| p.session == "harrier")
+            })
+            .await;
+        }
+    }
+
     // HBZALA d147b3b5 and the council on ab633811 (F13), 7 December
     // 2026: an end no pinned key let in names itself by its hello's
     // word alone, and where the record held the name it said it was
