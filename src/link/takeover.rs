@@ -701,24 +701,35 @@ mod tests {
             rustix::fs::FlockOperation::NonBlockingLockExclusive,
         )
         .expect("held whole");
+        // A copy stays open to the test's end, as a forked child's
+        // does for a moment: a hold let go by the close alone would
+        // stand through it, and the test would fail each time.
+        let copy = looked.try_clone().expect("a copy of the open file");
         assert!(
             matches!(skiff.keep_for_proved("kestrel"), Ok(None)),
             "the store keeps nothing while the file is held whole"
         );
-        tokio::spawn(async move {
+        let let_go = tokio::spawn(async move {
             tokio::time::sleep(LOOK_EVERY / 2).await;
             // Let go by its unlock, never by its close alone: the hold
             // is the open file's, which a child another test forks
             // holds a copy of until it runs its program, and under a
             // paused clock the tries left can all pass in that moment.
-            rustix::fs::flock(&looked, rustix::fs::FlockOperation::Unlock).expect("let go");
+            rustix::fs::flock(&looked, rustix::fs::FlockOperation::Unlock)
         });
         let (newer, said) = asked_while_held(&skiff, UNKEPT).await;
+        (let_go.await.expect("its task runs to its end")).expect("the file is let go");
         assert!(newer.is_ok(), "it takes the claim: {:?}", newer.err());
+        // Each line of no hold said on this thread, with its why, so
+        // a failure says which it was: a file held, or the store's
+        // own refusal.
+        let lines = crate::lines::said();
+        let unkept: Vec<_> = (lines.iter().filter(|line| line.contains(UNKEPT))).collect();
         assert_eq!(
             said, 0,
-            "it kept the claim at a later try, so it had a hold"
+            "it kept the claim at a later try, so it had a hold: {unkept:?}"
         );
+        drop(copy);
     }
 
     // Council 000052 (F2): the line is said once the ask is written,
