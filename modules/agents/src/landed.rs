@@ -488,6 +488,8 @@ fn drawer<S: BuildHasher>(
 /// saying the date it landed on (`day`) and when Joel read it (`read`),
 /// with the record of how many landed each day and of the days before
 /// today.
+/// One `kept` names twice, as the node and the daemon's own file of those
+/// seen in a presence may (seen.rs), is one landing, the first said.
 /// Answers the keys held too, which Joel's reading is kept of. Those
 /// asking him to try something wait in To Try a day from `now`, in
 /// milliseconds since 1970, each with a `try` record naming it: `read`
@@ -510,8 +512,7 @@ pub fn landed<'a>(
         let lander = by_id
             .get(text(one, "session").as_str())
             .map_or_else(|| Lander::ended(one), |session| Lander::of(**session));
-        held.insert(lander.key_of(one));
-        if worth_reading(one) {
+        if held.insert(lander.key_of(one)) && worth_reading(one) {
             all.push(landing(&lander, one, now));
         }
     }
