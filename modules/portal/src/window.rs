@@ -67,6 +67,7 @@ mod waiting;
 
 use finding::Finding;
 use terminal_kit::layout::one_line;
+use terminal_kit::{Exit, Failure};
 use waiting::Waiting;
 
 /// The least time between two frames, so a cell pouring out lines is
@@ -438,6 +439,20 @@ impl<Out: Write> Window<Out> {
     pub(super) fn sees(&mut self) {
         let turn = self.order.turns.get(&self.cell.address);
         self.seen.saw(&self.cell.address, turn.map(String::as_str));
+    }
+
+    /// Notes the last turn of a cell he asked for as one he has seen
+    /// where it's listed as changed and was refused for having
+    /// nothing to join: there's no more of it to show him, and the
+    /// node says its record for a day past its end, through which it
+    /// would stay listed. One that's only out of reach may yet be
+    /// shown, and isn't noted; nor is one no window has shown, which
+    /// a note would list as changed at the next turn it took.
+    pub(super) fn sees_gone(&mut self, address: &str, refused: &Failure) {
+        let turn = self.order.turns.get(address).map(String::as_str);
+        if refused.exit == Exit::NotFound && self.seen.changed(address, turn) {
+            self.seen.saw(address, turn);
+        }
     }
 
     fn heard(&mut self, told: Told) -> io::Result<Option<Ended>> {
@@ -1205,8 +1220,6 @@ mod tests {
     use serde_json::{Value, json};
     use test_pace::Timed;
 
-    use terminal_kit::{Exit, Failure};
-
     use super::*;
     use crate::cells::Standing;
     use crate::frame::Looks;
@@ -1934,6 +1947,58 @@ mod tests {
         opened.starting("Changed  ")
     }
 
+    /// Floats the finder again, goes a level out, and gives what it
+    /// says there of its list of the cells that changed.
+    fn counts_changed_a_level_out(opened: &mut Opened) -> String {
+        opened.finds();
+        opened.press(KeyCode::Esc, KeyModifiers::NONE);
+        opened.type_in("-");
+        opened.starting("Changed  ")
+    }
+
+    #[test]
+    fn a_changed_cell_with_nothing_to_join_is_off_the_list_once_he_asks_for_it() {
+        // Refused as out of reach it may yet be shown, and stays; as
+        // having nothing to join there's no more of it to see.
+        for (exit, left) in [(Exit::Unavailable, "  1"), (Exit::NotFound, "  0")] {
+            let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+            opened.until("ready");
+            let counted = left_the_gate_for_a_turn(&mut opened);
+            assert!(counted.ends_with("  1"), "the gate he left: {counted}");
+            opened.type_in("jj");
+            opened.returns(Instant::now());
+            opened.returns(Instant::now() + Duration::from_secs(2));
+            let asked = opened.asked();
+            assert_eq!(asked.last().map(String::as_str), Some("join GATE01"));
+            let gate = cells::at(&opened.window.held, "GATE01").expect("it's held");
+            let refused = Failure::new(exit, "GATE01 can't be joined");
+            let told = Told::Reach(Answered::Words(Box::new(gate), Err(refused)));
+            opened.window.hear(told).expect("it hears");
+            let counted = counts_changed_a_level_out(&mut opened);
+            assert!(counted.ends_with(left), "refused as {exit:?}: {counted}");
+        }
+    }
+
+    #[test]
+    fn a_cell_no_window_showed_isn_t_listed_as_changed_for_having_been_refused() {
+        let mut opened = opened_in("echo ready; sleep 30", (60, 24));
+        opened.until("ready");
+        node_says(&mut opened, &all_turned(10));
+        opened.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        runs(&mut opened, "bp");
+        assert_eq!(opened.asked(), ["join MIRROR"]);
+        let told = refuses(&opened, "MIRROR");
+        opened.window.hear(told).expect("it hears");
+        // He never saw the mirror, so its next turn is no change of
+        // one he was in.
+        node_says(&mut opened, &all_turned(30));
+        let counted = counts_changed_a_level_out(&mut opened);
+        assert!(
+            counted.ends_with("  0"),
+            "the mirror he never saw: {counted}"
+        );
+    }
+
     #[test]
     fn a_cell_he_left_is_listed_as_changed_once_it_takes_a_turn_and_until_it_s_shown_again() {
         let mut opened = opened_in("echo ready; sleep 30", (60, 24));
@@ -1954,10 +2019,7 @@ mod tests {
         assert_eq!(asked.last().map(String::as_str), Some("join GATE01"));
         opened.hears_joined("GATE01", "echo at the gate; sleep 30");
         opened.until("at the gate");
-        opened.finds();
-        opened.press(KeyCode::Esc, KeyModifiers::NONE);
-        opened.type_in("-");
-        let counted = opened.starting("Changed  ");
+        let counted = counts_changed_a_level_out(&mut opened);
         assert!(counted.ends_with("  0"), "none changed now: {counted}");
         opened.type_in("jj");
         opened.returns(Instant::now() + Duration::from_secs(4));

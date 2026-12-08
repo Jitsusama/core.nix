@@ -692,6 +692,7 @@ impl<Out: Write> Window<Out> {
                         .flatten()
                         .collect();
                         self.modes.stand(&parts);
+                        self.sees_gone(&cell.address, &failure);
                         self.pass(&cell.address);
                     }
                 }

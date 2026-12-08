@@ -5,7 +5,8 @@
   clipboard after a search, V and y, follows in its finder's preview what the chosen cell does
   now as the node says it changed with no key pressed, goes out at - to what the finder lists
   and in at Return to the cell that needs him with what it asks, and out and in again to the
-  one cell he was in that took a turn since, to the
+  two cells he was in that took a turn since, where Return on the one that ended says it has
+  nothing to join and takes it off that list, to the
   quests its cells work on and to the cells of the first, and to the receptors, where Return
   on one says it has nothing to open, and to what he said, the newest said whole beside
   the list, lists at g and O the parts of the cell's screen with its boxes one row said as a
