@@ -18,6 +18,7 @@ use crate::store::Store;
 use crate::store::memory::Memory;
 
 mod drawn;
+mod filed;
 mod kept;
 mod raced;
 mod rouse;

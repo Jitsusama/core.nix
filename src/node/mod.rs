@@ -7656,16 +7656,27 @@ impl<S: Store> Shared<S> {
                 .filter(|id| !inner.state.holds_message(id) && !refused.contains(id))
                 .collect()
         };
-        let (waiting, messages): (Vec<Message>, Vec<Message>) = unread
+        // One a link here filed is told to nobody
+        // ([`link::is_filed`]): it is held with the rest, so no later
+        // read opens it again, and neither wakes a seat nor waits to
+        // cross. No watch tells of one, so only this read finds it.
+        let (filed, read): (Vec<serde_json::Value>, Vec<serde_json::Value>) = unread
             .iter()
-            .filter_map(|id| mesh::message(&self.store.message(id)?))
-            .filter(|message| self.takes_read(message))
+            .filter_map(|id| self.store.message(id))
+            .partition(link::is_filed);
+        let taken = |said: &serde_json::Value| {
+            mesh::message(said).filter(|message| self.takes_read(message))
+        };
+        let (waiting, mut messages): (Vec<Message>, Vec<Message>) = read
+            .iter()
+            .filter_map(taken)
             .partition(|message| message.for_realm.is_some());
         self.held_said();
         let now = tokio::time::Instant::now();
         let landed = (messages.iter())
             .filter_map(|line| self.landed(line, now))
             .collect();
+        messages.extend(filed.iter().filter_map(taken));
         // Held before they are counted below, as the ties' fold is kept
         // by that count ([`tie::folded::Folded::at`]): counted first,
         // a fold made between the two would stand without them.

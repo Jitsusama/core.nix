@@ -6038,7 +6038,7 @@ impl<S: Store> End<S> {
         } else {
             let filed = self.brings_none_so_old(id);
             let kept = if filed {
-                self.store.file_message(id, body)
+                self.store.file_message(id, &filed_here(body.clone()))
             } else {
                 self.store.put_message(id, body)
             };
@@ -6076,13 +6076,21 @@ impl<S: Store> End<S> {
     ///
     /// An end that is no worker passes on what other machines'
     /// sessions said, as old as their own links brought it, so
-    /// nothing it sends is judged so; nor is an id that says no
-    /// time.
+    /// nothing it sends is judged so. Nor is an id that says no
+    /// time: one that isn't of the mesh's whole shape, or whose
+    /// stamp is of fewer digits than milliseconds have
+    /// ([`STAMPED_FROM`]), as one stamped in seconds or opening
+    /// with a count is. Read by its first number alone, such an id
+    /// was filed under a day of January 1970, which no tidy lets go
+    /// of (council 000130, F19).
     fn brings_none_so_old(&self, id: &str) -> bool {
         let bound = (self.reach)
             .saturating_sub(millis(HELD_FOR))
             .saturating_sub(store::NOTED_WITHIN);
-        self.hears_a_worker() && store::folders::sent_at(id).is_some_and(|at| at < bound)
+        let sent = store::folders::id_parts(id)
+            .map(|(at, ..)| at)
+            .filter(|at| *at >= STAMPED_FROM);
+        self.hears_a_worker() && sent.is_some_and(|at| at < bound)
     }
 
     /// Says in the log how many of the other end's lines this end
@@ -11825,7 +11833,10 @@ impl<S: Store> End<S> {
             let Some(body) = self.store.message(&id) else {
                 continue;
             };
-            if mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+            // One filed here is told to nobody, so it goes by no
+            // link either, whose reach may be before its stamp.
+            let stays = is_filed(&body);
+            if stays || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
                 self.has.insert(id);
                 continue;
             }
@@ -12121,9 +12132,11 @@ impl<S: Store> End<S> {
     /// how many it is of. The other end keeps each as any line of
     /// this machine's and sends it on where it can be used: a
     /// session the line never reached takes it late, by as long
-    /// ago as it was said: the hour is counted from the link's
-    /// reach, which is itself before now, and a mark may be a day
-    /// old. A
+    /// ago as it was said. Not so one sent over 70 minutes before
+    /// that end's own reach, as most of a reading from a mark a
+    /// day old are: it files each, told to nobody
+    /// ([`Self::brings_none_so_old`]), so such a reading leaves the
+    /// other end holding the lines and wakes no seat there. A
     /// send that fails ends the link, and the next reads on from
     /// the last slice marked.
     async fn read_its_own_back(
@@ -12500,7 +12513,9 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         let answered = body.get("re").and_then(Value::as_str).map(str::to_owned);
         // Whatever the other end said of where the word was heard is
-        // struck: that is this machine's own to say.
+        // struck: that is this machine's own to say. So is its word
+        // that the line was filed.
+        let body = unfiled(body);
         let body = if self.hears_a_worker() {
             said_on_worker(body, &self.other)
         } else if self.homed.marks_heard() {
@@ -14184,6 +14199,49 @@ fn heard_from(mut body: Value, machine: &str) -> Value {
         said.insert(HEARD_FROM.to_owned(), Value::String(machine.to_owned()));
     }
     body
+}
+
+/// The key of a message this machine filed: one a link took as sent
+/// further back than that link could bring
+/// ([`End::brings_none_so_old`]), kept in its day's folder and told
+/// to nobody. It is this machine's own word alone, as [`HEARD_FROM`]
+/// is: written by the link as it files the line, and struck from
+/// whatever another end says. The store lists a filed line as any
+/// other of its day, so this is what each reader of the store whole
+/// knows one by: no link sends it ([`End::send_messages`]), and the
+/// node holds it and wakes nobody for it. Until council 000130 (F1,
+/// F9, F17, F23) nothing said so, and a filed line went on by each
+/// other link whose reach was before its stamp, a keep later, and
+/// woke a room's seat at its node's next read of the store whole.
+const FILED: &str = "filed";
+
+/// The lowest stamp an id stamped in milliseconds holds: thirteen
+/// digits, as the store's tidy asks of a name that says a time.
+/// One lower is of September 2001 or before.
+const STAMPED_FROM: i64 = 1_000_000_000_000;
+
+/// The message `body` as this machine files it: saying that it was
+/// filed ([`FILED`]).
+fn filed_here(mut body: Value) -> Value {
+    if let Some(said) = body.as_object_mut() {
+        said.insert(FILED.to_owned(), Value::Bool(true));
+    }
+    body
+}
+
+/// The message `body` saying nothing of having been filed
+/// ([`FILED`]), as one is taken from another end.
+fn unfiled(mut body: Value) -> Value {
+    if let Some(said) = body.as_object_mut() {
+        said.remove(FILED);
+    }
+    body
+}
+
+/// Whether the message `body`, as this machine's store holds it, is
+/// one a link here filed ([`FILED`]).
+pub(crate) fn is_filed(body: &Value) -> bool {
+    body.get(FILED).and_then(Value::as_bool) == Some(true)
 }
 
 /// The message `body` saying nothing of where this machine heard it
@@ -57009,6 +57067,145 @@ mod tests {
                 && said[0].contains("sent over 70 minutes before this link's reach")
                 && said[0].contains("told to nobody"),
             "the log counts what was filed, once: {said:?}"
+        );
+    }
+
+    // Council 000130 (F1, F9, F17, F23), 8 December 2026: a filed
+    // line was told by no watch, yet it lay in its day's folder as
+    // any message does, so each other link of this end whose reach
+    // was before its stamp listed it at its next catch-up and sent
+    // it on as new. A line this end filed says so as it is kept,
+    // and no link sends one that does.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_filed_here_is_sent_on_by_no_links_catch_up() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        // This link reaches two hours back, past each line's stamp.
+        let marked = jiff::Timestamp::now().as_millisecond() - 2 * 60 * 60_000;
+        skiff.mark_linked("gull", marked).expect("a link marked");
+        let to_gull =
+            |id: &str| json!({"id": id, "from": "HERN01", "to": ["@GULL02"], "text": "a line"});
+        let filed = recent(75 * 60_000, "HERN01", 0);
+        let mut body = to_gull(&filed);
+        body["filed"] = json!(true);
+        assert!(
+            matches!(skiff.file_message(&filed, &body), Ok(true)),
+            "it is filed"
+        );
+        let put = recent(74 * 60_000, "HERN01", 1);
+        skiff.send_here(&put, to_gull(&put));
+        let (_end, mut lines, _writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let mut heard = heard_until(&mut lines, |frame| message_of(frame, &put)).await;
+        // A keep on, each line since this link's reach is listed again.
+        tokio::time::advance(KEEP_EVERY).await;
+        let last = recent(0, "HERN01", 2);
+        skiff.send_here(&last, to_gull(&last));
+        heard.extend(heard_until(&mut lines, |frame| message_of(frame, &last)).await);
+        assert!(
+            !heard.iter().any(|frame| message_of(frame, &filed)),
+            "a line filed here was sent on: {heard:?}"
+        );
+    }
+
+    // The same round: what says a line was filed is this end's own
+    // word, written as it files one, so a worker that says it of a
+    // line of its own has it struck as the line is kept, and that
+    // line goes on as any other.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_this_end_files_says_so_and_no_far_end_says_it_of_its_own() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let said =
+            |id: &str| json!({"id": id, "from": "GULL02", "to": ["@HERN01"], "text": "a line"});
+        let older = recent(75 * 60_000, "GULL02", 0);
+        let fresh = recent(0, "GULL02", 1);
+        let mut forged = said(&fresh);
+        forged["filed"] = json!(true);
+        says_pathed(&mut writing, &older, json!({"body": said(&older)})).await;
+        says_pathed(&mut writing, &fresh, json!({"body": forged})).await;
+        until(&skiff, |store| store.message(&fresh).is_some()).await;
+        let kept = |id: &str| skiff.message(id).expect("it is kept")["filed"].clone();
+        assert_eq!(
+            (kept(&older), kept(&fresh)),
+            (json!(true), Value::Null),
+            "the one filed says so, and the worker's own word of it is struck"
+        );
+    }
+
+    // Council 000130 (F19): a line's age was read off whatever number
+    // its id opened with, so an id stamped in seconds, or one that
+    // merely opens with a count, was filed under January 1970, where
+    // no tidy reads a name it lets go by. Only an id of the mesh's
+    // whole shape, stamped in milliseconds, says when it was sent.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_whose_id_is_stamped_in_no_milliseconds_is_put_as_any_other() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        let seconds = jiff::Timestamp::now().as_second();
+        let odd = [format!("{seconds}-GULL02-12-ab"), "7-GULL02".to_owned()];
+        let fresh = recent(0, "GULL02", 1);
+        for id in odd.iter().chain([&fresh]) {
+            let body = json!({"id": id, "from": "GULL02", "to": ["@HERN01"], "text": "a line"});
+            says_pathed(&mut writing, id, json!({"body": body})).await;
+        }
+        until(&skiff, |store| store.message(&fresh).is_some()).await;
+        assert_eq!(
+            (skiff.filed(), odd.map(|id| skiff.message(&id).is_some())),
+            (vec![], [true, true]),
+            "each is put, and none is filed by a number that is no time"
+        );
+    }
+
+    // Council 000130 (F10, F14): the one test of the filing had no
+    // mark, so its reach was its opening, and it heard a worker
+    // alone. The bound is cut from the mark this end kept of the
+    // machine, so a link marked three hours back puts a line 75
+    // minutes old and files one sent over 70 minutes before that
+    // reach; and an end that is no worker has none of its lines
+    // judged so, however old.
+    #[tokio::test(start_paused = true)]
+    async fn the_bound_is_cut_from_the_mark_kept_and_a_lasting_ends_line_is_never_filed() {
+        let aged = |minutes: i64, from: &str, n: usize| {
+            let id = recent(minutes * 60_000, from, n);
+            let body = json!({"id": id, "from": from, "to": ["@HERN01"], "text": "a line"});
+            (id, body)
+        };
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let marked = jiff::Timestamp::now().as_millisecond() - 3 * 60 * 60_000;
+        skiff.mark_linked("gull", marked).expect("a link marked");
+        let (_end, _lines, mut writing) = skiff_hearing_gull(&skiff, dir.path()).await;
+        // Its reach is ten minutes before the mark, and the bound 70
+        // more: four hours and twenty minutes back.
+        let lines = [
+            aged(265, "GULL02", 0),
+            aged(75, "GULL02", 1),
+            aged(0, "GULL02", 2),
+        ];
+        for (id, body) in &lines {
+            says_pathed(&mut writing, id, json!({"body": body})).await;
+        }
+        until(&skiff, |store| store.message(&lines[2].0).is_some()).await;
+        assert_eq!(
+            (skiff.filed(), skiff.message(&lines[1].0).is_some()),
+            (vec![lines[0].0.clone()], true),
+            "only the one sent before the bound from the mark kept is filed"
+        );
+
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_end, _lines, mut writing) = skiff_linking(&skiff, (dir.path(), false), HOME).await;
+        let lines = [aged(24 * 60, "TERN01", 0), aged(0, "TERN01", 1)];
+        for (id, body) in &lines {
+            says_pathed(&mut writing, id, json!({"body": body})).await;
+        }
+        until(&skiff, |store| store.message(&lines[1].0).is_some()).await;
+        assert_eq!(
+            (skiff.filed(), skiff.message(&lines[0].0).is_some()),
+            (vec![], true),
+            "a day-old line of an end that is no worker is put"
         );
     }
 

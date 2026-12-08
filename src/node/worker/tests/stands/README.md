@@ -7,6 +7,8 @@ helpers:
 - `drawn.rs`: how a seat kept for a parked hold stands in the
   node's own records of sessions, which a launcher sorts them by:
   parked, by what the node kept, whatever its account marked.
+- `filed.rs`: a line the store holds as filed, found by a read of
+  the store whole, wakes no seat and is held by the node.
 - `kept.rs`: a session kept while the hold it ran in is parked.
   Where its last word was that it parked, its presence stands and
   its leases go, until the program its hold wakes takes it over or
