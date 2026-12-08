@@ -19535,7 +19535,10 @@ runs in, here, once the kernel shows its process below that hold's
 program; a parked hold runs none. A fenced session, told no hold's id,
 asks `mycelium holds self end`, which asks the worker socket
 `{"EndOwn": {}}` (The Worker Socket) and ends only the hold the kernel
-shows it below. The cell this node's book of starts names as having
+shows it below. Told no worker socket, as in a hold on the person's
+own machine, that command asks this node `End` of the hold its holder
+named it in `MYCELIUM_HELD`, which is judged as any `End` is; in no
+hold at all it asks nothing and says so. The cell this node's book of starts names as having
 asked a start held here ends it as its starter, orchestrating
 nothing, and the log says whose start it was: a hold whose program
 parked before any session ran has no session and no quest, so no
@@ -19646,14 +19649,24 @@ the thirty a steer is answered in; one silent past that may still
 end it. A holder that no longer answers on its socket has
 its stale record taken away, and nothing it names is signalled. One
 whose record is longer than is read (below), so that what it names
-can't be told, stands in no list. An end asked of its own machine's
-node is answered as one of an id held nowhere, since that node
-looks in the list first. An end that reaches the hold without the
-list, a person's over a link, a starter's of a start it relayed or
-that of a sprout never present, is refused while anything answers
-at its socket, nothing signalled and nothing of it taken away;
-once nothing answers, such an end takes what it left as a stale
-record goes. The
+can't be told, stands in no list. Its end signals nothing its
+record names: it ends by its holder alone, the process the kernel
+says listens at its socket, which is told to end (`TERM`), tells
+its own program as a holder told to end does, and is killed past
+the hold's ten seconds; its record and socket go, and the answer's
+`ending` says which. Its own machine's node ends it so for the
+person's own login alone: which session runs in it, started it or
+orchestrates it is judged by what a record names, so a session is
+refused, told that and that the person ends it. An end that reaches
+the hold without the list, a person's over a link, a starter's of a
+start it relayed or that of a sprout never present, ends it the
+same way. Only where the system names no process at a socket is
+such an end refused while anything answers there, nothing
+signalled and nothing of it taken away, and it says which socket's
+listener to end by hand; once nothing answers, such an end takes
+what it left as a stale record goes. What lets a parked hold go
+keeps one whose record is unread, since whether it stands parked
+can't be told. The
 program's process group is told to end (`TERM`) and has ten seconds,
 then its holder is told; what still runs is killed, and the answer's
 `ending` says which, `gently` or `killed`. Its record and socket go,
@@ -19880,7 +19893,9 @@ may not write in the folder of holds, so it runs
 `mycelium holds self park`, which asks its node to write the file,
 `{"ParkOwn": {}}` of the worker socket (The Worker Socket), prints
 its answer and fails where it is refused or answered neither; told
-no worker socket it marks nothing and says so.
+no worker socket it writes the file its holder named it, as the
+program would, over nothing, and prints `{"Ok": "Parked"}`; in no
+hold at all it marks nothing and says so.
 
 A joined terminal sends frames of a tag byte, a two-byte big-endian
 length and what it carries: tag 0 is bytes typed, and tag 1 is its size,
