@@ -34,7 +34,7 @@ use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::vte::ansi::{Color, NamedColor};
 
 use crate::folds::Hidden;
-use crate::view;
+use crate::view::{self, Bare};
 
 /// One part of what a cell's screen holds, with all that scrolled off
 /// it.
@@ -292,7 +292,7 @@ pub fn go<T: EventListener>(screen: &mut Term<T>, row: usize) {
     let down = i32::try_from(row).unwrap_or(i32::MAX);
     let line = Line(screen.topmost_line().0.saturating_add(down)).min(screen.bottommost_line());
     screen.vi_mode_cursor.point.line = line;
-    view::bring(screen, &Hidden::default());
+    view::bring(screen, &Hidden::default(), &Bare::default());
     let squares = &screen.grid()[line];
     let held = |column: &usize| !squares[Column(*column)].c.is_whitespace();
     let first = (0..screen.columns()).find(held).unwrap_or(0);
