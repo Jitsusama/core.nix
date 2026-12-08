@@ -175,6 +175,14 @@ pub struct Leaving {
     /// When the carry it refused was ordered, where its newest carry
     /// is one it refused: seen now, or kept from an earlier look.
     pub refused: Option<jiff::Timestamp>,
+    /// The latest of what says it left other than its newest
+    /// carry's order: another machine's own word of it, the done
+    /// file it wrote, the mark of its start elsewhere. Read only to
+    /// keep with its seat ([`super::seats::Seats::leaves`]), and by
+    /// nothing that judges an end: a carry's order is kept with the
+    /// carries, and a carry refused says no leaving, so what a
+    /// refusal takes back is never kept beside it.
+    pub beside: Option<Left>,
 }
 
 impl Leaving {
@@ -480,7 +488,7 @@ impl Ends {
         (began, now): (jiff::Timestamp, jiff::Timestamp),
         rules: &[&str],
     ) -> Option<Line> {
-        let Leaving { left, refused } = seen;
+        let Leaving { left, refused, .. } = seen;
         let went = left.filter(|left| !Line::said_since(one, left.until));
         // Nothing it said here moved since it was kept as having
         // left, so nothing seen now says more than was kept, but

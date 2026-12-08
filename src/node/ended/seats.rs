@@ -95,6 +95,7 @@ use std::{fs, io};
 
 use serde::{Deserialize, Serialize};
 
+use super::every::{LEFT_WITHIN, Leaving, Left, by};
 use crate::forage;
 
 /// How long after a session's id says it began the node may first
@@ -142,6 +143,51 @@ struct Seat {
     /// node read one since it kept this.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     spoke: Option<jiff::Timestamp>,
+    /// The leaving a look saw of it while it stood in its seat,
+    /// kept since what said so may be cleared away before its hold
+    /// ends, and is found through its presence alone where no carry
+    /// of it was kept here.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "went_or_none"
+    )]
+    left: Option<Went>,
+}
+
+/// The leaving a seat's line keeps, or none where what it keeps
+/// under that word reads as none: a seat is its hold's whatever
+/// else its line says, so a word of it that doesn't read costs
+/// that word and never the seat.
+fn went_or_none<'de, D: serde::Deserializer<'de>>(line: D) -> Result<Option<Went>, D::Error> {
+    let said = serde_json::Value::deserialize(line)?;
+    Ok(serde_json::from_value(said).ok())
+}
+
+/// A leaving kept with a seat: the latest its session could have
+/// said anything here leaving by it, and the machine it started on
+/// where its start there was marked ([`Left`]). Only what something
+/// beside a carry's order said is ever kept so: a carry's order is
+/// kept with the carries, and a refusal of it takes nothing here
+/// back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct Went {
+    until: jiff::Timestamp,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    to: Option<String>,
+}
+
+/// The longest name of a machine kept as where a seat started, as
+/// long as a mesh name gets.
+const TO_MOST: usize = 64;
+
+/// `to`, the machine a mark says a seat started on, where it is a
+/// machine's name and no longer than one: the mark is a file any
+/// program of the seat's account writes, so nothing else of it is
+/// kept.
+fn named(to: Option<&String>) -> Option<String> {
+    to.filter(|to| to.len() <= TO_MOST && crate::store::folders::safe(to).is_ok())
+        .cloned()
 }
 
 /// A hold whose program named the command it starts next, as the
@@ -443,6 +489,7 @@ impl Seats {
                         seen: now,
                         hosted: one.hosted,
                         spoke: one.spoke,
+                        left: None,
                     };
                     kept.present.insert(seat.session.clone());
                     kept.seats.insert(seat.session.clone(), seat);
@@ -482,6 +529,74 @@ impl Seats {
     #[must_use]
     pub fn spoke_of(&self, session: &str) -> Option<jiff::Timestamp> {
         (self.lock().seats.get(session)).map(|seat| seat.spoke.unwrap_or(seat.since))
+    }
+
+    /// Takes in what one look, at `now`, saw of the leaving of each
+    /// session standing in its seat, as `seen` pairs them: of each,
+    /// only what something beside its newest carry's order said
+    /// ([`Leaving::beside`]). One that covers what the session last
+    /// said there is kept with its seat, where what is kept doesn't
+    /// cover that already: another machine's word moves each minute
+    /// and is no cause to write. Where nothing seen covers it, what
+    /// was kept stays until its session speaks on past it: what
+    /// said a seat left may be cleared away while it stands. One is
+    /// kept as no later than such a sign seen at `now` could say,
+    /// [`LEFT_WITHIN`] on: what says a seat left may be a file
+    /// timed as its writer likes.
+    ///
+    /// # Errors
+    ///
+    /// Where the file can't be written, as [`Self::look`].
+    pub fn leaves(&self, seen: &[(&str, Leaving)], now: jiff::Timestamp) -> io::Result<()> {
+        {
+            let mut kept = self.lock();
+            let mut moved = false;
+            let most = by(now, LEFT_WITHIN);
+            for (session, leaving) in seen {
+                let Some(seat) = kept.seats.get_mut(*session) else {
+                    continue;
+                };
+                let spoke = seat.spoke.unwrap_or(seat.since);
+                let was = seat.left.take();
+                let stands = was.as_ref().is_some_and(|went| went.until >= spoke);
+                let left = (leaving.beside.as_ref()).filter(|left| left.until >= spoke);
+                seat.left = match (left, &was) {
+                    (Some(left), Some(went)) if stands => Some(Went {
+                        until: went.until,
+                        to: went.to.clone().or_else(|| named(left.to.as_ref())),
+                    }),
+                    (Some(left), _) => Some(Went {
+                        until: left.until.min(most),
+                        to: named(left.to.as_ref()),
+                    }),
+                    (None, Some(_)) if stands => was.clone(),
+                    (None, _) => None,
+                };
+                moved |= seat.left != was;
+            }
+            kept.unwritten |= moved;
+        }
+        self.write()
+    }
+
+    /// What `seen` says of the leaving of `session`, with the leaving
+    /// kept with its seat ([`Self::leaves`]) where one is: the later
+    /// of the two, and the machine it started on from whichever says
+    /// one. What is kept is never a carry's order, so a carry `seen`
+    /// says it refused takes nothing of it back.
+    #[must_use]
+    pub fn with_left(&self, session: &str, mut seen: Leaving) -> Leaving {
+        let kept = self.lock();
+        let Some(went) = (kept.seats.get(session)).and_then(|seat| seat.left.as_ref()) else {
+            return seen;
+        };
+        let said = seen.left.take();
+        let until = said
+            .as_ref()
+            .map_or(went.until, |left| left.until.max(went.until));
+        let to = said.and_then(|left| left.to).or_else(|| went.to.clone());
+        seen.left = Some(Left { until, to });
+        seen
     }
 
     /// Whether `hold` is the seat of `session`.

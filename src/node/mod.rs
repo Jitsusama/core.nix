@@ -9365,6 +9365,43 @@ impl<S: Store> Shared<S> {
         Some(astray.chain(unheld).collect())
     }
 
+    /// Keeps with its seat what this look sees of the leaving of
+    /// each of `standing`, sessions standing in their seats, as
+    /// `left` says it ([`ended::seats::Seats::leaves`]): what says
+    /// a seat left may be cleared away while the node keeps its
+    /// presence standing, and where no carry of it was kept here is
+    /// found through that presence alone. Where it can't be kept
+    /// the log says so once, and what that costs: a node started
+    /// again, or a look after what said so is cleared away, may
+    /// note such a seat ended.
+    fn keeps_leavings<'a>(
+        &self,
+        standing: impl Iterator<Item = &'a Session>,
+        left: &dyn Fn(&ended::every::Gone) -> ended::every::Leaving,
+        now: jiff::Timestamp,
+    ) {
+        let seen: Vec<_> = standing
+            .map(|one| {
+                let gone = ended::every::Gone {
+                    session: one.id.clone(),
+                    at: one.at.clone(),
+                    spoke: None,
+                    why: ended::every::ENDED,
+                };
+                (one.id.as_str(), left(&gone))
+            })
+            .collect();
+        if let Err(error) = self.seats.leaves(&seen, now) {
+            let why = format!(
+                "what a look saw of a seat's leaving can't be kept with the seat, so a seat \
+                 that left may be noted ended once what said so is cleared away: {error}"
+            );
+            if self.unreadable.first(&why) {
+                said!("{why}");
+            }
+        }
+    }
+
     /// Of `living`, the sessions seen out of their seat in a hold
     /// that lives here or running here in no hold, each that stands
     /// for the record of every end: all but one kept as having left.
@@ -9618,8 +9655,15 @@ impl<S: Store> Shared<S> {
         let has_seats = seated.is_some();
         let waits: Vec<String> = (self.lock().turns.waiting().map(str::to_owned)).collect();
         stand.extend((waits.into_iter()).filter(|one| self.comes_back(one, has_seats, now)));
-        let left = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
+        let seen = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
             self.left_for((one, refused), &carries, sessions, &stands)
+        };
+        if has_seats {
+            let standing = here().filter(|one| matches!(stands(one), Some("running" | "parked")));
+            self.keeps_leavings(standing, &|one| seen(one, None), now);
+        }
+        let left = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
+            self.seats.with_left(&one.session, seen(one, refused))
         };
         let ran = self.ran_in(sessions, &over, has_seats);
         let leaving = |one: &every::Gone| left(one, self.ends.refused_of(&one.session));
@@ -9696,11 +9740,12 @@ impl<S: Store> Shared<S> {
         // A carry it refused says no leaving, though its refusal is
         // cleared away with its quest's scratch later.
         let mut refused = None;
+        let mut ordered = None;
         if let Some(carry) = carry {
             if kept_refused == Some(carry.at) || self.handed(carry).refused.is_some() {
                 refused = Some(carry.at);
             } else {
-                said.push(Left {
+                ordered = Some(Left {
                     until: by(carry.at, CARRIED_WITHIN),
                     to: None,
                 });
@@ -9732,9 +9777,19 @@ impl<S: Store> Shared<S> {
                 });
             }
         }
-        let to = said.iter().find_map(|left| left.to.clone());
-        let left = (said.iter().map(|left| left.until).max()).map(|until| Left { until, to });
-        Leaving { left, refused }
+        let latest = |said: &[Left]| {
+            let to = said.iter().find_map(|left| left.to.clone());
+            (said.iter().map(|left| left.until).max()).map(|until| Left { until, to })
+        };
+        // All that says it left but its newest carry's order, apart:
+        // what is kept with a seat is never what a refusal takes back.
+        let beside = latest(&said);
+        said.extend(ordered);
+        Leaving {
+            left: latest(&said),
+            refused,
+            beside,
+        }
     }
 
     /// The sessions this node saw end for good, as its record of

@@ -17924,7 +17924,20 @@ keeping that session's presence standing after its program went, so a
 hold's end is no word of its seat later than the session itself last
 said anything there: one that said nothing since it left is kept as
 having left though its hold ends hours after, where until 8 December
-2026 that end was read as the session speaking here then. The seats
+2026 that end was read as the session speaking here then. What says a
+seat left is found, where no carry of it was kept here, only through
+the quest its presence names, and may be cleared away while the seat
+stands; so what a look sees say so of a session standing in its seat,
+other than a carry's order, is kept with the seat, once, as no later
+than a quarter of an hour past that look, and let go as that session
+speaks on past it. A carry's order is never kept so: the carries the
+node keeps give it back, and a carry the session refuses says no
+leaving, so a refusal takes back nothing kept. What is kept is as
+strong as what said it: a done file and the mark of a start are files
+any program of the seat's account writes, as they are where a carry
+was kept, and of a mark's machine only a machine's name is kept. Where
+the seats can't be written the log says so once, and a seat that left
+may then be noted ended once what said so is cleared away. The seats
 are kept beside the ends (`seats-<realm>.jsonl`), each for thirty days
 past its hold. One that stands here again, running, parked to be woken
 or waiting its turn, is forgotten, and ends afresh should it end
