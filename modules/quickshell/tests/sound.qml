@@ -228,14 +228,18 @@ ShellRoot {
             && trying !== undefined && plate.eyebrow.endsWith(trying)
             && !labels.includes(Words.name("on:waiting:takes")),
             JSON.stringify([offer.forYou, plate.eyebrow, labels]));
-        // What For You weighs is a thing to try since the offer was made, so
-        // it waits a day from then and is done as not tried after, where a
-        // to-do, or a thing with no time, would wait for good.
+        // What Sound gives For You for an offer is a thing to try since the
+        // offer was made, so it waits a day from then and is done as not
+        // tried after, where a to-do, or a thing with no time, would wait
+        // for good; and nothing for no offer.
         const made = Date.UTC(2026, 11, 8, 12);
         const day = 24 * 60 * 60 * 1000;
-        const thing = shutSound.offerThing({ since: made });
-        const given = at => ForYou.given([{ forYou: [{ row: offer, thing: thing }] }],
-            at, "not tried");
+        const gives = shutSound.offerGiven({ node: "usb-desk-microphone",
+            microphone: "Desk microphone", spot: "the desk", since: made });
+        const thing = gives.length === 1 ? gives[0].thing : null;
+        expect("Sound gives For You nothing while nothing is offered",
+            shutSound.offerGiven(null).length === 0, shutSound.offerGiven(null).length);
+        const given = at => ForYou.given([{ forYou: gives }], at, "not tried");
         const stood = at => [given(at).waiting.length, given(at).done.map(one => one.done)];
         expect("the offer waits a day from its making, then is done as not tried",
             JSON.stringify([thing, stood(made + day - 1), stood(made + day)])

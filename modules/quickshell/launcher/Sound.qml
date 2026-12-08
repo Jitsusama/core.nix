@@ -1130,8 +1130,10 @@ Provider {
         const here = offered !== null && inputs.some(node => node.name === offered.node);
         return JSON.stringify(here ? offered : null);
     }
-    readonly property var forYou: {
-        const offered = JSON.parse(offerSaid);
+    readonly property var forYou: provider.offerGiven(JSON.parse(offerSaid))
+
+    // What Sound gives For You for the offer the daemon says, none for none.
+    function offerGiven(offered) {
         return offered === null ? [] : [{
             row: provider.offerRow(offered),
             thing: provider.offerThing(offered)

@@ -19,11 +19,14 @@
 //! `offer` is one JSON object: the microphone's name and node, the spot's
 //! name and key, and what's new: the microphone, the spot, or the noise,
 //! with `by`, how many dB louder the room was, quieter under nought, and
-//! `from`, its pick's floor; and `made`, when it was first made, in
-//! milliseconds since the epoch. Withdrawn while something records and
-//! stood again after, or made again by the next call there, it's the same
-//! offer and as old: its file is written again after every recording, so
-//! the file's own time never said how long the offer had waited.
+//! `from`, its pick's floor.
+//! `offer-made`, beside it, keeps when each offer was first made, a line
+//! for a microphone at a spot: the time in milliseconds since the epoch,
+//! what it's for, the node and the spot's key. Withdrawn while something
+//! records and stood again after, or made again by the next call there,
+//! after calls elsewhere or a restart between, it's the same offer and as
+//! old: `offer` is written again after every recording, so its own time
+//! never said how long the offer had waited. Settled, its line goes.
 //! The trial tells it to the launcher as it comes and goes, with when it
 //! was made, and For You shows it as a thing to try for a day from then.
 
@@ -54,9 +57,6 @@ pub struct Offer {
     pub microphone: String,
     pub spot: Spot,
     pub why: Why,
-    /// When it was first made, in milliseconds since the epoch; none in
-    /// one read from a file kept before its making was.
-    pub made: Option<u64>,
 }
 
 /// Why Choose by Ear is offered.
@@ -72,13 +72,13 @@ pub enum Why {
 }
 
 impl Why {
-    /// Whether `other` is this reason again: a nudge from the same pick's
-    /// room, or a microphone never picked for there, new or only its spot.
-    fn same_as(self, other: Self) -> bool {
-        match (self, other) {
-            (Self::Noise { from, .. }, Self::Noise { from: again, .. }) => from == again,
-            (Self::Noise { .. }, _) | (_, Self::Noise { .. }) => false,
-            _ => true,
+    /// What an offer is for, the same while it's the same offer: a nudge by
+    /// its pick's floor, however far the call's room sat from it, and a
+    /// microphone never picked for there, new or only its spot, as one.
+    fn kind(self) -> String {
+        match self {
+            Self::Noise { from, .. } => format!("noise:{from}"),
+            Self::Microphone | Self::Spot => "new".to_owned(),
         }
     }
 }
@@ -98,12 +98,11 @@ impl Offers {
         let waiting = file
             .as_ref()
             .and_then(|file| std::fs::read_to_string(file).ok())
-            .and_then(|said| read(&said))
-            .map(|offer| Offer {
-                // One kept before its making was is as old as its file.
-                made: offer.made.or_else(|| file.as_deref().and_then(written_at)),
-                ..offer
-            });
+            .and_then(|said| read(&said));
+        // One standing from before its making was kept is as old as its file.
+        if let (Some(offer), Some(file)) = (&waiting, &file) {
+            keep_made(chosen, offer, || written_at(file));
+        }
         Self {
             refusals,
             standing: waiting.is_some(),
@@ -137,7 +136,7 @@ impl Offers {
                 by: floor - from,
                 from,
             };
-            self.wait(node, microphone, spot, why);
+            self.wait(chosen, node, microphone, spot, why);
             return;
         }
         if chosen.picked(node, Some(&spot.key)) || offered(chosen, node, &spot.key) {
@@ -148,29 +147,22 @@ impl Offers {
         } else {
             Why::Microphone
         };
-        self.wait(node, microphone, spot, why);
+        self.wait(chosen, node, microphone, spot, why);
     }
 
     /// Waits to offer Choose by Ear for `microphone`, by its `node`, at
-    /// `spot`, for `why`. Where one already waits for it there and for
-    /// that, this is the same offer, as old as it was: each call there
-    /// makes it again, and For You counts its day from the first.
-    fn wait(&mut self, node: &str, microphone: &str, spot: &Spot, why: Why) {
-        let made = self
-            .waiting
-            .as_ref()
-            .filter(|offer| {
-                offer.node == node && offer.spot.key == spot.key && offer.why.same_as(why)
-            })
-            .and_then(|offer| offer.made)
-            .or_else(now);
-        self.waiting = Some(Offer {
+    /// `spot`, for `why`, made now unless it was made there for that
+    /// before: each call there makes it again, and For You counts its day
+    /// from the first.
+    fn wait(&mut self, chosen: &Chosen, node: &str, microphone: &str, spot: &Spot, why: Why) {
+        let offer = Offer {
             node: node.to_owned(),
             microphone: microphone.to_owned(),
             spot: spot.clone(),
             why,
-            made,
-        });
+        };
+        keep_made(chosen, &offer, now);
+        self.waiting = Some(offer);
     }
 
     /// While something records: withdraws the offer, to stand again once
@@ -199,6 +191,7 @@ impl Offers {
             }
         };
         if settled {
+            forgotten(chosen, &offer.node, &offer.spot.key);
             self.waiting = None;
             self.withheld(chosen);
             return;
@@ -229,6 +222,7 @@ pub fn taken(chosen: &Chosen) -> Result<(), String> {
     match standing_offer(chosen) {
         Some(offer) if matches!(offer.why, Why::Noise { .. }) => {
             room::nudged(chosen, &offer.node, &offer.spot.key)?;
+            forgotten(chosen, &offer.node, &offer.spot.key);
             removed(chosen);
             Ok(())
         }
@@ -249,6 +243,7 @@ pub fn settled(chosen: &Chosen, node: &str, key: &str) -> Result<(), String> {
         let _ = writeln!(lines, "{node} {key}");
         written(&kept, &lines)?;
     }
+    forgotten(chosen, node, key);
     if standing_offer(chosen).is_some_and(|offer| offer.node == node && offer.spot.key == key) {
         removed(chosen);
     }
@@ -273,8 +268,9 @@ fn offered(chosen: &Chosen, node: &str, key: &str) -> bool {
 }
 
 /// The offer standing beside `chosen`'s picks, as the trial tells it,
-/// with `since`, when it was first made, in milliseconds since the epoch,
-/// or when its file was written where it doesn't say; null while none
+/// with `since`, when it was first made, in milliseconds since the epoch:
+/// never later than its file, which is written at its making or after,
+/// and the file's own time where no making is kept; null while none
 /// stands.
 pub fn standing(chosen: &Chosen) -> Value {
     let Some(file) = chosen.beside("offer") else {
@@ -286,9 +282,82 @@ pub fn standing(chosen: &Chosen) -> Value {
     else {
         return Value::Null;
     };
+    let written = written_at(&file);
+    let made = first_made(chosen, &offer);
     let mut told = told(&offer);
-    told["since"] = json!(offer.made.or_else(|| written_at(&file)));
+    told["since"] = json!(match (made, written) {
+        (Some(made), Some(written)) => Some(made.min(written)),
+        (made, written) => made.or(written),
+    });
     told
+}
+
+/// What `offer-made` keeps beside `chosen`'s picks: when each offer was
+/// first made, a line each.
+fn makings(chosen: &Chosen) -> String {
+    let Some(file) = chosen.beside("offer-made") else {
+        return String::new();
+    };
+    // It's written with the first offer made, so none read is none made.
+    std::fs::read_to_string(file).unwrap_or_default()
+}
+
+/// One line of `offer-made`: when an offer was first made, what for, and
+/// its microphone's node and its spot's key, which is the rest of it.
+fn making(line: &str) -> Option<(u64, &str, &str, &str)> {
+    let mut said = line.splitn(4, ' ');
+    let made = said.next()?.parse().ok()?;
+    Some((made, said.next()?, said.next()?, said.next()?))
+}
+
+/// `kept`'s makings but the one for `node` at the spot `key`.
+fn but(kept: &str, node: &str, key: &str) -> String {
+    kept.lines()
+        .filter(|line| making(line).is_some_and(|(_, _, its, spot)| (its, spot) != (node, key)))
+        .fold(String::new(), |lines, line| lines + line + "\n")
+}
+
+/// When `offer` was first made, where that's kept.
+fn first_made(chosen: &Chosen, offer: &Offer) -> Option<u64> {
+    let kind = offer.why.kind();
+    makings(chosen)
+        .lines()
+        .filter_map(making)
+        .find(|&(_, its, node, key)| its == kind && node == offer.node && key == offer.spot.key)
+        .map(|(made, ..)| made)
+}
+
+/// Keeps `offer` as first made `when`, unless when it was is kept
+/// already, in place of any other kept for its microphone at its spot: a
+/// nudge from a pick made since, say.
+fn keep_made(chosen: &Chosen, offer: &Offer, when: impl FnOnce() -> Option<u64>) {
+    if first_made(chosen, offer).is_some() {
+        return;
+    }
+    let (Some(file), Some(when)) = (chosen.beside("offer-made"), when()) else {
+        return;
+    };
+    let mut lines = but(&makings(chosen), &offer.node, &offer.spot.key);
+    let kind = offer.why.kind();
+    let _ = writeln!(lines, "{when} {kind} {} {}", offer.node, offer.spot.key);
+    if let Err(why) = written(&file, &lines) {
+        eprintln!("noise-cancelled: when Choose by Ear was offered wasn't kept: {why}");
+    }
+}
+
+/// Forgets when Choose by Ear was first offered for `node` at the spot
+/// `key`, once it's settled there, so one offered there after is new.
+fn forgotten(chosen: &Chosen, node: &str, key: &str) {
+    let Some(file) = chosen.beside("offer-made") else {
+        return;
+    };
+    let kept = makings(chosen);
+    let rest = but(&kept, node, key);
+    if rest.len() < kept.len()
+        && let Err(why) = written(&file, &rest)
+    {
+        eprintln!("noise-cancelled: a settled offer's making wasn't forgotten: {why}");
+    }
 }
 
 /// When `file` was last written, in milliseconds since the epoch.
@@ -347,13 +416,9 @@ pub fn told_to(trial: &Arc<Shared<Trial>>, offer: Option<&Path>) {
     }
 }
 
-/// The offer as `offer` holds it, one line, with when it was made.
+/// The offer as `offer` holds it, one line.
 fn said(offer: &Offer) -> String {
-    let mut kept = told(offer);
-    if let Some(made) = offer.made {
-        kept["made"] = json!(made);
-    }
-    let mut said = kept.to_string();
+    let mut said = told(offer).to_string();
     said.push('\n');
     said
 }
@@ -400,7 +465,6 @@ fn read(said: &str) -> Option<Offer> {
             }
             _ => Why::Spot,
         },
-        made: said["made"].as_u64(),
     })
 }
 
