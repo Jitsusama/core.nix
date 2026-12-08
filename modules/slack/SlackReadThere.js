@@ -9,23 +9,48 @@
 .pragma library
 .import "SlackUnreads.js" as Unreads
 
-// What each notice says of its message (Unreads.noticed), kept by the
-// notice, so a notice is worded once, as a message is (Unreads.worded),
-// not at every change of the history it's in. Wording one is a walk of
-// its text letter by letter, and 856 of Joel's 1,000 notices held are
-// Slack's. It stands on the shell never changing a notice's record where
-// it is: Notices.qml's took keeps a record only while every field of it
-// is as the daemon says, and makes a new one otherwise. Only a record is
-// ever asked: what isn't one is neither Slack's nor near any message.
-const sayings = new WeakMap();
+// What each notice says of its message (Unreads.noticed), kept under the
+// notice's id beside the record it was said of, so a notice is worded
+// once, as a message is (Unreads.worded), not at every change of the
+// history it's in. Wording one is a walk of its text letter by letter,
+// and 856 of Joel's 1,000 notices held are Slack's. It stands on the
+// shell never changing a notice's record where it is: Notices.qml's took
+// keeps a record only while every field of it is as the daemon says, and
+// makes a new one otherwise, which is worded anew. Only a record is ever
+// asked: what isn't one is neither Slack's nor near any message. A plain
+// table, let go of by hand (forgotten), and never a WeakMap keyed by the
+// record: Qt 6.12's engine falls over once such a key is collected, its
+// table still comparing each key asked for against the one freed, and
+// that is the whole shell gone (seen in a check, 2026-12-08).
+const sayings = new Map();
 
 function saidBy(notice) {
-    let said = sayings.get(notice);
-    if (said === undefined) {
-        said = Unreads.noticed(notice);
-        sayings.set(notice, said);
+    const had = sayings.get(notice.id);
+    if (had !== undefined && had.of === notice) {
+        return had.said;
     }
+    const said = Unreads.noticed(notice);
+    sayings.set(notice.id, { of: notice, said });
     return said;
+}
+
+// How many more sayings than notices held are kept before those of
+// notices gone are let go: the daemon lets its oldest go as new ones
+// come, one at a time, so they're let go together now and then.
+const SPARE = 64;
+
+// Lets go of what is kept of each notice no longer among `notices`, and
+// of a record since said anew. Answers how many sayings are kept.
+function forgotten(notices) {
+    if (sayings.size > notices.length + SPARE) {
+        const held = new Map(notices.map(notice => [notice?.id, notice]));
+        for (const id of [...sayings.keys()]) {
+            if (held.get(id) !== sayings.get(id).of) {
+                sayings.delete(id);
+            }
+        }
+    }
+    return sayings.size;
 }
 
 // The messages held by who said them, since a notice is only ever of one
@@ -67,6 +92,7 @@ function couldBe(notice, by) {
 // its place, nor any while none held was read in Slack. The daemon lets
 // every message go when it stops answering and holds 400 anew after.
 function readInSlack(notices, all) {
+    forgotten(notices ?? []);
     const unread = (notices ?? []).filter(
         notice => notice?.read !== true && Unreads.isSlacks(notice));
     if (unread.length === 0) {
