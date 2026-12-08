@@ -208,7 +208,12 @@ Programs run beside the repository rather than built into the command:
   `flock -n red-first-kept/1/lock rm -rf red-first-kept/1/built`
   under the build folder, which fails while a run holds it. A
   `red-first-SUM` folder there is the build of a run that found no
-  place to hold; remove it when no run of that tree is going. A test
+  place to hold; remove it when no run of that tree is going. A run
+  takes the lowest place no other holds, so a seat that runs one
+  gate at a time under one build folder fills place 1 alone: keep
+  that one. Places 2 to 4 fill only where runs under one folder
+  overlap, and are spent once those end, as is the place under the
+  build folder of a clone whose head has landed: empty them. A test
   added by a commit that is no `test`
   commit goes with that commit, so where every test did, nothing is
   built. Where it can't judge for a tree that doesn't compile or a
