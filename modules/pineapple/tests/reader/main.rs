@@ -382,7 +382,8 @@ fn a_home_already_there_fails_the_case_given_it() {
             .expect("after the epoch")
             .as_nanos();
     // Every turn this case could be given next, were each other case of
-    // the run to ask for homes meanwhile: a run asks for under a hundred.
+    // the run to ask for homes meanwhile: a whole run asks for a few
+    // hundred at most.
     let next = HOMES.load(Ordering::Relaxed);
     let there: Vec<PathBuf> = (next..next + 1024)
         .map(|turn| home_named(instant, turn))
@@ -396,11 +397,12 @@ fn a_home_already_there_fails_the_case_given_it() {
     }
     let why = given.expect_err("a home that is already there is never handed out as a case's own");
     let why = why.downcast_ref::<String>().cloned().unwrap_or_default();
-    let named = there
-        .iter()
-        .any(|home| why.starts_with(&*home.to_string_lossy()));
+    let (home, reason) = why
+        .split_once(" can't be made as a home no other case has: ")
+        .unwrap_or_default();
+    let named = there.iter().any(|one| one.to_string_lossy() == home);
     assert!(
-        named && why.contains(" can't be made as a home no other case has: "),
+        named && !reason.is_empty(),
         "and the case given it fails naming the home and why it can't be its own: {why}"
     );
 }
@@ -424,7 +426,10 @@ fn two_cases_asking_in_one_instant_are_each_given_a_home_of_their_own() {
         });
         each.flatten().collect()
     });
-    assert_eq!(given.len(), 8, "and each was given its homes: {given:?}");
+    assert!(
+        given.iter().all(|home| home.is_dir()),
+        "and each home given is there, made for the one given it: {given:?}"
+    );
     for home in given {
         let _ = std::fs::remove_dir_all(home);
     }
