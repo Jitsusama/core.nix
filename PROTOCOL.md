@@ -10860,16 +10860,28 @@ presence of its id went from another machine (a lane carried on is
 judged where it went last), no node here saw its id stand on another
 machine after it went, this node's own among them (a lane that moved
 on is no loss where it left, though it ends where it went), and no
-node here relayed an end of its hold in the last two days. The ends
+node here relayed an end of its hold in the last two days. Its id
+stands on another machine after it went only by that machine's own
+presence of it whose `at` is later than the `at` it went with: one
+written before shows where it was, and a stub, which says
+`relayedFrom` and no time, is no machine's own word, so a lane seen
+elsewhere only so is held back while it stands there and judged
+once it doesn't. The two times are two machines' clocks, so a move
+on quicker than they differ is not seen as one. The ends
 a node relays, by a person's or a starter's ask or a cell's end of
 the lane it sprouted beside, are kept in `lost-asked-<realm>.jsonl`
 beside `starts.jsonl`, a line each of `machine`, `held` and `at`,
-the machine and hold asked whatever that machine answered, after a
-first line whose `first` says when a node here first kept the file.
+the machine and hold asked by whatever name that machine answered
+as, after a first line whose `first` says when a node here first
+kept the file. An answer that names another hold is noted of
+neither hold, since it says nothing of the one asked, and the log
+says both, so either is told if it ends with no end asked.
 A going seen to be a move on is kept there too, for eight days, a
 line of `machine`, `session`, `said` (the `at` of the presence that
 went) and `at`, so a later going from that machine is judged afresh;
-one that stood elsewhere for less than a look is never seen so. The
+one that stood elsewhere at no look this node made is never seen
+so, nor one a node from before these lines wrote the file after,
+which keeps none of them. The
 file is written whole and read where it is a plain file of eight
 mebibytes at most. Nothing that
 ended before `first` is told, a lane here by its outcome's `at` and

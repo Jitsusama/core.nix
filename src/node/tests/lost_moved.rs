@@ -21,9 +21,9 @@ fn asked_by_the_person(dir: &Path, skiff: &mut Shared<Memory>) {
 
 // Our council 000128, 7 December 2026: the end a node noted as
 // relayed was the machine and hold its far end answered, not the one
-// it asked. A machine answering with another's hold had this node
-// keep that one as ended on purpose, so its loss went untold, and the
-// lane truly asked was told as lost ten minutes on.
+// it asked. A machine answering by another name had this node keep
+// a pair no going matches as ended on purpose, and the lane truly
+// asked was told as lost ten minutes on.
 #[tokio::test]
 async fn the_end_noted_is_of_the_hold_asked_whatever_its_machine_answers() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -35,7 +35,8 @@ async fn the_end_noted_is_of_the_hold_asked_whatever_its_machine_answers() {
     lane_on(&store, ("0b01", "LANE02"), ("osprey", "b1"), 0);
     let mut skiff = started(dir.path(), &store);
     asked_by_the_person(dir.path(), &mut skiff);
-    let ends = skiff.asks.ending_another_as("tern", "a1", ("osprey", "b1"));
+    // Tern answers of the hold asked, by another machine's name.
+    let ends = skiff.asks.ending_another_as("tern", "a1", ("osprey", "a1"));
 
     let ended = skiff.end("a1", None).await;
     assert!(
@@ -54,7 +55,7 @@ async fn the_end_noted_is_of_the_hold_asked_whatever_its_machine_answers() {
     assert_eq!(told.len(), 1, "one finding: {told:?}");
     assert!(
         told[0].contains("held b1,") && !told[0].contains("held a1,"),
-        "the hold asked is no loss, and the one tern named still is: {told:?}"
+        "the hold asked is no loss, and the other machine's still is: {told:?}"
     );
 }
 

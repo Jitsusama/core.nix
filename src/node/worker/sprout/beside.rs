@@ -592,9 +592,9 @@ async fn end_started<S: Store>(
         }) => {
             said!("{machine} ended {ended} for {address} in {below}, {ending:?}");
             // An end this node relayed is no loss to tell its cell of:
-            // the one it asked, whatever its machine answers, whose
-            // word of another hold would else hush that one's loss.
-            shared.lost.relayed_end(&room, held);
+            // the one it asked, where its room answers of that hold.
+            // Its word of another hold is noted of neither.
+            shared.lost.end_answered((&room, held), (&machine, &ended));
             Ok(Ended {
                 machine,
                 held: ended,
