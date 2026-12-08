@@ -118,18 +118,11 @@ SECRET = re.compile(
     r"|://[^\s/:@]{0,256}:[^\s@]{1,256}@"
     r"|(?i:\bbearer\s+[A-Za-z0-9._~+/-]{20,})"
 )
-# A name given a value of some length, and the names that make it a secret's: the word alone
-# or anywhere in a longer name, however joined (DB_PASSWORD, secretKey, AuthToken, PASSWORD2).
-# The name is weighed apart from the search so a long run of marks costs no more than its length.
-# Markdown's marks for bold and code may sit about the name, and the value is measured as
-# each reading measures it: marks, escapes, quotes and spaces may stand before it however they
-# fall, and it is any eight characters with no space among them, since a password may hold a
-# mark itself. A value of several short words is not told from a sentence, and is not weighed.
-VALUED = r"[\s\\\"'`*_]*\S{8}"
-ASSIGNED = re.compile(r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=" + VALUED + ")")
-# The words that make a key a secret's, joined to it in a name (PRIVATE_KEY, signingKey) or
-# standing before a bare `key`: spaced as prose spaces a name (the API key: ...), or dotted
-# as a file of settings dots one (api.key=).
+# The names that make a value a secret's: the word alone or anywhere in a longer name, however
+# joined (DB_PASSWORD, secretKey, AuthToken, PASSWORD2). And the words that make a key a
+# secret's, joined to it in a name (PRIVATE_KEY, signingKey) or standing before a bare `key`:
+# spaced as prose spaces a name (the API key: ...), or dotted as a file of settings dots one
+# (api.key=).
 OF_KEYS = "api|access|secret|private|auth|signing"
 NAMES = re.compile(
     rf"(?i)passw(?:or)?d|pass[_-]?phrase|secret|token|(?:{OF_KEYS})[_-]?key"
@@ -145,11 +138,20 @@ MARKS = re.compile(r"[*`]|(?<![A-Za-z0-9_])_+|_+(?![A-Za-z0-9])")
 # Where a value may be given. Neither escapes nor marks hold one of these, so a line holds
 # as many as written as its page shows, in the same order.
 GIVEN = re.compile(r"[:=]")
-# The name before one, read backward from it over the line as its page shows it, and the
-# value after one, measured as written: the marks a value holds are its own and count
-# toward its eight.
-NAME_BACKWARD = re.compile(r"\s*[\"']{0,4}([A-Za-z0-9_-]{1,64})")
-VALUE = re.compile(VALUED)
+# How many characters that are no letter, digit or space may stand between a name and the
+# place its value is given: a quote, a bracket, a mark, an escape, the start of `:=`.
+APART = 16
+# The name before such a place, read backward from it, in each reading of a line alike. Spaces
+# may fall anywhere among what stands between, and each run is its own, so a long line of
+# them costs its length and no more.
+NAME_BACKWARD = re.compile(rf"(?:\s*[^A-Za-z0-9\s]){{0,{APART}}}\s*([A-Za-z0-9_-]{{1,64}})")
+# The value after one, measured as written in each reading: any eight characters with no
+# space among them, since a password may hold a mark itself and the marks it holds count
+# toward its eight. Before it, runs of under eight that hold no letter or digit are stepped
+# over with the space after each (a quote, a mark, an escape, the rest of `:=` or `=>`), and
+# never stepped back into, so they cost their length once. A value of several short words is
+# not told from a sentence, and is not weighed.
+VALUE = re.compile(r"(?:[^A-Za-z0-9\s]{0,7}\s+)*+\S{8}")
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -166,19 +168,27 @@ class UnreadError(Exception):
 def secret(words: str) -> bool:
     """Say whether words hold something shaped like a secret, as written or as a page shows.
 
-    A token is sought in both readings. A name is read as the page shows it and its value
-    measured as written, so a short password that holds a mark is not shortened under eight.
+    A token and a name are each sought in both readings, one way. A value is measured as
+    written in both, so a short password that holds a mark is not shortened under eight.
     """
     shown = unmarked(words)
-    if weighed(words) or SECRET.search(shown):
+    if SECRET.search(words) or SECRET.search(shown) or assigned(words, words):
         return True
-    backward, size = shown[::-1], len(shown)
-    places = zip(GIVEN.finditer(words), GIVEN.finditer(shown), strict=True)
+    return shown != words and assigned(shown, words)
+
+
+def assigned(reading: str, words: str) -> bool:
+    """Say whether a reading of words names a secret where words give a value of some length."""
+    backward, size = reading[::-1], len(reading)
+    places = zip(GIVEN.finditer(words), GIVEN.finditer(reading), strict=True)
     for written, given in places:
         name = NAME_BACKWARD.match(backward, size - given.start())
-        if name and VALUE.match(words, written.end()):
+        if name:
             start, end = size - name.end(1), size - name.start(1)
-            if named(shown[start:end], shown[max(0, start - BEFORE) : start]):
+            before = reading[max(0, start - BEFORE) : start]
+            # The name first: a value is measured only under a secret's name, and no such
+            # name is made of what a value's measure steps over.
+            if named(reading[start:end], before) and VALUE.match(words, written.end()):
                 return True
     return False
 
@@ -191,16 +201,6 @@ def unmarked(words: str) -> str:
 def named(name: str, before: str) -> bool:
     """Say whether a name is a secret's: by itself, or a bare `key` by the word before it."""
     return bool(NAMES.search(name) or (KEY.fullmatch(name) and KEYS.search(before[-BEFORE:])))
-
-
-def weighed(words: str) -> bool:
-    """Say whether words, read as they stand, hold something shaped like a secret."""
-    if SECRET.search(words):
-        return True
-    return any(
-        named(name.group(1), words[max(0, name.start(1) - BEFORE) : name.start(1)])
-        for name in ASSIGNED.finditer(words)
-    )
 
 
 class UnwrittenError(Exception):

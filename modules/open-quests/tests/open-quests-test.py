@@ -328,7 +328,8 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "MY\\_DB__PASS\\_2=" + "hunter8p" * 2,
         "API\\-" + "KEY=" + "9f8e7d7e" * 3,
         "push with gh" + "p\\_" + "A1b2C3d5" * 3,
-        # Marks past what the written reading lets through, and a mark set off by a space.
+        # Marks past what may stand between a bare key and its word, and a mark set off by a
+        # space.
         "the ``API`` ``key``: " + "9f8e7d7f" * 3,
         "**Password **: " + "hunter8r" * 2,
         # A mark, an escape and a quote of each kind set off from the value by a space.
@@ -368,15 +369,31 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "db*pass` : " + "hunter8b" * 2,
         "db*pass*: " + "hunter8c" * 2,
         "HOST=localhost db*pass: " + "hunter8j" * 2 + " A=" + "b" * 8,
-        # The same name over a value set off by a mark, an escape or a quote and a space: the
-        # written reading measures a value as the page's does.
+        # The same name over a value set off by a mark, an escape or a quote and a space: each
+        # reading measures a value the one way.
         'db*pass: " ' + "hunter8d" * 2 + ' "',
         "db*pass: ' " + "hunter8e" * 2 + " '",
         "db*pass: ` " + "hunter8f" * 2 + " `",
         "db*pass: \\* " + "hunter8g" * 2,
         "db*pass: _ " + "hunter8h" * 2,
+        # A value given by a sign of two characters, and a name under a subscript: any marks
+        # may stand between a name and its value, and no list of them is kept.
+        "DB_PASSWORD := " + "hunter8a" * 2,
+        'password => "' + "hunter8b" * 2 + '"',
+        "password == '" + "hunter8c" * 2 + "'",
+        'os.environ["DB_PASSWORD"] = "' + "hunter8d" * 2 + '"',
+        # The written-only name set off from its sign by an escape, by marks with a space
+        # among them, and by sixteen marks, the most that may stand there.
+        "db*pass\\: " + "hunter8e" * 2,
+        "db*pass* *: " + "hunter8f" * 2,
+        "db*pass" + "*" * 16 + ": " + "hunter8g" * 2,
+        # A value past five runs of marks, the longest of seven; a run of eight is a value
+        # itself; and a value of eight exactly under the written-only name.
+        "the password: * ** *** **** *!*!*!* " + "hunter8h" * 2,
+        "the pass: " + "*!" * 4 + " now",
+        "db*pass:" + "hunter8z",
         "use np" + "m_" + "a1B2c3D4" * 3 + "ab-_cd",
-        # A name only the page shows, over a value of eight that holds marks of its own.
+        # A value of eight that holds marks of its own, past underscores and a space.
         "Log in. __Password:__ aB3*dE`7",
         "__API__ key: " + "9f8e7d7b" * 3,
         "_**Password**_: " + "hunter8q" * 2,
