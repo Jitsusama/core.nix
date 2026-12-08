@@ -2512,14 +2512,17 @@ The lines are:
     An end whose word was read as unsaid as the link opened, the
     record naming another then (A Shared Quest), stays so weighed
     until the link opens again, whatever the record reads by then;
-    and the end ends that link itself, inside a minute, once the
-    record names the other end and bears no mark, so a mend is read
+    and the end ends that link itself once the record names the
+    other end and bears no mark, at its next keep: a minute at most,
+    but where an act of its share runs longer, behind which a link
+    keeps nothing. So a mend is read
     with nothing else dropping the link: `HERE's record of which
     machine made it named another as this link opened, and has come
     to name OTHER with no mark that it was kept on a first word: this
     link ends, for the next to be weighed by it`.
     The end's log says why once, and again whenever the reason
-    changes over a link: `take:
+    changes over a link, which a record that comes to name a second
+    wrong machine doesn't, the reason naming none: `take:
     OTHER says its way in releases HERE, and HERE doesn't read for
     itself that OTHER made it: WHY; its take is weighed as where it
     never said so, by what the two declare, and held where it says it
@@ -2543,8 +2546,9 @@ The lines are:
     in HERE's state where it isn't the name there, and then removes
     the mark `said-made-by` beside it, with its node stopped; a
     record that named another as this link opened is read anew once
-    the link opens again, and the link ends for that inside a minute
-    of the mend`. So the machine that did make a room reads
+    the link opens again, and the link ends for that at its next keep
+    after the mend, a minute at most where no act of its share runs
+    longer`. So the machine that did make a room reads
     there what to mend and in which order: an end reads the mark at
     each take, so the name is written first, and a name another end
     said first never stands unmarked. The answer names the two
@@ -2556,13 +2560,18 @@ The lines are:
     machine and never which, and neither does what HERE's share
     says as such a link opens, so that neither reads as telling
     an end what to say next. The name isn't kept from that end
-    by this: where HERE's node reads its maker for itself, from a
-    record laid as the machine was made, it says the name as
+    by this wherever HERE's node says it: one that reads its maker
+    for itself, from a record laid as the machine was made on a
+    machine that declares itself a worker, says the name as
     `made_by` of its machine to every end that takes facts, an
     end weighed against the record too, so that a room the same
-    maker made can tell a room beside. Where the record was kept
-    on an end's first word the node says no `made_by`, and a hand
-    reads the name in `made-by` on the room. A
+    maker made can tell a room beside. Where it reads none so,
+    the record kept on an end's first word, the machine declaring
+    no worker, or its machine only measured while its node is slow
+    to answer, no `made_by` is said, and a hand reads the name in
+    `made-by` on the room. Those lines are the dialled end's own,
+    so a room of a build before they named none still says which
+    machine to an end that dials it. A
     sibling's `harness` is
     refused, as no room passes one on, and a sibling nothing proved is
     refused every take and told which proof it lacked. Each take an end
@@ -5551,8 +5560,8 @@ from the link's opening, and the log says so, and how a record that
 names the wrong machine is mended: by writing its maker's name there
 and then removing the mark beside it (`said-made-by`, above), with
 the node stopped, which that link is weighed by when it next opens,
-and it ends for that inside a minute of the record reading as that
-end's;
+and it ends for that at its next keep after the record reads as that
+end's, a minute at most where no act of its share runs longer;
 until then each take that end asks is weighed as an unsaid end's, and
 one refused is answered with the same after why (A Link, frame 21).
 Over a link the other end dialled that
