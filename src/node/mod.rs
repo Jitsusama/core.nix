@@ -23143,6 +23143,8 @@ mod tests {
     mod desked;
     // And a start another machine's node answered as started.
     mod far;
+    // And the node's lock, free while a fold reads the day's messages.
+    mod fold_unlocked;
     mod from_demand;
     // And a room saying how the take of the build it runs went.
     mod stood_asked;

@@ -213,8 +213,9 @@ reader.
   ten thousand cells, five power-law ties a cell, within 30 MB, the
   memory a cell growing within a ceiling of three times from a
   thousand and the time within five, against a target of 1.2; and the
-  node's lock held within 5 ms to take the 50,000 messages it keeps
-  for the fold
+  fold taking, as with the node's lock held, a pointer to each of the
+  50,000 messages the node keeps and a copy of none, then reading
+  them with the state let go, the time each took said and not held
 - `seat_hold.rs`: `mycelium holds` and `holds ID` asked by a session
   on a room, which may not read the folder of holds: the record of the
   hold it runs in asked of its node's worker socket and listed, another
