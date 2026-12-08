@@ -5,7 +5,8 @@
 //! joined. And where two sessions are each found in a hold as its
 //! own, an orchestrator ends it only if proved of both; one the
 //! node tells as ended for good bars no end where the hold's
-//! program runs as another found there.
+//! program runs as another found there and the kernel says its own
+//! process runs no more, and the log names it.
 
 use super::told_lost::{booked, ended_here, runs_here, started, told_lost};
 use super::*;

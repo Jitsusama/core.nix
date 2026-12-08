@@ -105,7 +105,8 @@ areas sharing one would hide one from a reader:
   joined is known by the one joined; and an orchestrator ends a
   hold two sessions are each found in as its own only if proved of
   both, one the node tells as ended for good barring no end where
-  the hold's program runs as another found there.
+  the hold's program runs as another found there and the kernel
+  says its own process runs no more, which the log names.
 - `moved_alone.rs`: a judgement of the sessions makes again and
   compares only those that moved. Each thing that shapes a session
   makes it again where it moves alone: its presence's body, whether
