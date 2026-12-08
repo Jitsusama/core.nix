@@ -4,13 +4,16 @@
 
 Listens on SOCKET and answers what the portal asks a node, a line of JSON for
 each line asked: its hello, the watch of its cells, the get of a session by
-its key, whose words to join are COMMAND, run as given, and the list of its
-sessions with since when each wants Joel. The cells are made up, one needing
+its key, whose words to join are COMMAND, run as given, the list of its
+sessions with since when each wants Joel, and the watch of a session by its
+key, which is told a few seconds on that what the session does now has moved,
+so a finder left open is seen to follow it. The cells are made up, one needing
 Joel, for two and a half hours by whatever clock the check runs on, and some
 stuck, so a portal given no name has the one cell to open, its line has counts
 to say and its finder a wait. It serves until it's ended.
 """
 
+import contextlib
 import datetime as dt
 import json
 import socket
@@ -35,6 +38,13 @@ SESSION = "session:id-"
 # How long the cell that needs Joel has waited on him, which its row in the
 # finder says as "2 h" for the half hour after the check starts.
 WAITED = dt.timedelta(hours=2, minutes=30)
+# The three lines every session keeps above its prompt: what it does now is
+# the first of the two when a watch of it opens and the second MOVES seconds
+# on, no key pressed.
+LANDED = "The hourly build is green"
+NOW = ("Reading what the build said", "Cutting the next build")
+WAITS_ON = "Joel, to say which room it runs in"
+MOVES = 5.0
 
 
 def cells() -> list[dict[str, str]]:
@@ -53,6 +63,12 @@ def cells() -> list[dict[str, str]]:
     ]
 
 
+def presence(now: str) -> dict[str, object]:
+    """Give a session's presence: the three lines it keeps, the middle one as given."""
+    said = {"landed": LANDED, "now": now, "waitingOn": WAITS_ON}
+    return {"strip": {line: {"text": text} for line, text in said.items()}}
+
+
 def session(address: str, command: list[str]) -> dict[str, object]:
     """Give the record of a cell's session, held on this machine and joined by the command."""
     return {
@@ -60,6 +76,7 @@ def session(address: str, command: list[str]) -> dict[str, object]:
         "held": f"h-{address}",
         "here": True,
         "attach": command,
+        "presence": presence(NOW[0]),
     }
 
 
@@ -83,9 +100,9 @@ def answered(asked: dict[str, object], command: list[str]) -> dict[str, object]:
     keys = asked.get("keys")
     if asked.get("ask") == "hello":
         said |= {"version": 1, "domain": "node"}
-    elif asked.get("ask") == "watch":
+    elif asked.get("ask") == "watch" and asked.get("kind") != "session":
         said |= {"records": cells()}
-    elif asked.get("ask") == "get" and isinstance(keys, list):
+    elif asked.get("ask") in ("get", "watch") and isinstance(keys, list):
         said |= {
             "records": [
                 session(key.removeprefix(SESSION), command)
@@ -100,12 +117,27 @@ def answered(asked: dict[str, object], command: list[str]) -> dict[str, object]:
     return said
 
 
+def moved(stream: socket.socket, asked: dict[str, object]) -> None:
+    """Tell a watch of sessions that what each does now has moved, if it is still open."""
+    keys = asked.get("keys")
+    watched = keys if isinstance(keys, list) else []
+    changed = [{"key": key, "presence": presence(NOW[1])} for key in watched]
+    said = {"id": asked.get("id"), "changed": changed}
+    with contextlib.suppress(OSError):
+        stream.sendall((json.dumps(said) + "\n").encode())
+
+
 def serve(stream: socket.socket, command: list[str]) -> None:
     """Answer each line one connection asks, until it closes."""
     with stream, stream.makefile("r") as lines:
         for line in lines:
-            said = answered(json.loads(line), command)
+            asked = json.loads(line)
+            said = answered(asked, command)
             stream.sendall((json.dumps(said) + "\n").encode())
+            if (asked.get("ask"), asked.get("kind")) == ("watch", "session"):
+                later = threading.Timer(MOVES, moved, args=(stream, asked))
+                later.daemon = True
+                later.start()
 
 
 def main() -> None:

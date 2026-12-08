@@ -230,6 +230,23 @@ impl Running {
         }
     }
 
+    /// Waits until the node standing in counts `open` watches of a
+    /// session, answering what the portal asks of its terminal
+    /// meanwhile.
+    fn watches(&self, open: usize, what: &str) {
+        let started = Timed::start();
+        while self.node.watches().1 != open {
+            assert!(
+                started.within(PATIENCE),
+                "{what}: it {}",
+                started.said(PATIENCE)
+            );
+            if let Some(Said::PtyWrite(answer)) = self.hears(Duration::from_millis(50)) {
+                self.terminal.write(answer.into_bytes());
+            }
+        }
+    }
+
     /// Waits until the portal asks of its terminal what `asks` knows,
     /// answering what it asks meanwhile as a terminal does.
     fn until_said(&self, what: &str, asks: impl Fn(&Said) -> bool) {
@@ -559,13 +576,28 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
             .any(|row| row.trim_start().starts_with("Cells "))
     });
     running.type_in("mirror");
-    // The node is asked for the session of the cell the choice rests
-    // on, and what it says is shown under the list.
+    // The node is asked to watch the session of the cell the choice
+    // rests on, and what it says is shown under the list.
     let rows = running.until("the chosen cell's own line", |rows| {
         rows.iter()
             .any(|row| row.trim() == "now       Polishing the glass")
     });
     assert_eq!(rows[0], "ready", "the cell doesn't show over the float");
+    // One session is watched, whatever cells the choice rested on as
+    // he typed. It moves on under the finder, and the preview with
+    // it, no key pressed.
+    running.watches(1, "the cells typed past are watched still");
+    let strip = json!({"strip": {"now": {"text": "The glass is clear"}}});
+    let change = json!({"changed": [{"key": "session:id-MIRROR", "presence": strip}]});
+    running
+        .node
+        .say
+        .send(json!({ "tells": change }))
+        .expect("the stand-in hears");
+    let rows = running.until("the line the session says now", |rows| {
+        rows.iter()
+            .any(|row| row.trim() == "now       The glass is clear")
+    });
     assert!(
         !names_normal(&rows[23]) && !rows[23].contains("Shift+Esc"),
         "the line names a mode under the finder, or a chord that is the finder's: {:?}",
@@ -575,6 +607,8 @@ fn the_finder_opens_another_cell_in_the_window_and_its_end_is_said_of_that_cell(
     running.until("the cell chosen, in the window", |rows| {
         rows[0] == "the mirror"
     });
+    // With the finder gone the node is left no session to watch.
+    running.watches(0, "a session is watched with no finder");
     // The keys are the new cell's, and its join's end is the window's,
     // said of the cell it was showing and not the one it was run on.
     running.type_in("glass");

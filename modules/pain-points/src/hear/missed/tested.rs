@@ -15,13 +15,16 @@
 //! cell owns up to that Joel said nothing of, is written by its owner
 //! (owned.rs), which names its fix too, as nothing lands against it. A
 //! miss whose fix another cell holds moves to that cell, as the hour asks
-//! its owner for the test, and its line keeps whose it was before.
+//! its owner for the test, and its line keeps whose it was before. One
+//! hurt he said several times is one miss: each line but the one that
+//! carries it names the carrier as `same` (same.rs).
 //! pain-points stays the ledger's only writer, so the line is changed
 //! under the ledger's lock and the ledger written whole. Long because each
 //! word an owner can say, and each refusal of two at once, is tested beside
 //! the one parser that weighs them against each other.
 
 mod owned;
+mod same;
 
 use super::held;
 use crate::hear::route::Routes;
@@ -33,11 +36,12 @@ use std::path::{Path, PathBuf};
 use terminal_kit::{Exit, Failure, Help};
 
 /// The flags `test` takes, each with a value.
-pub const FLAGS: [&str; 10] = [
+pub const FLAGS: [&str; 11] = [
     "--miss",
     "--test",
     "--none",
     "--fixed",
+    "--same",
     "--open",
     "--owner",
     "--what",
@@ -63,6 +67,10 @@ pub fn help() -> Help {
             "as its owner says a miss was mended with nothing to test",
         )
         .example(
+            "pain-points test --miss AT --same OTHER",
+            "as its owner says it is one hurt with the miss at OTHER, which carries it",
+        )
+        .example(
             "pain-points test --miss AT --open \"closed before its owner said it was fixed\"",
             "as a miss closed in error is opened again",
         )
@@ -85,8 +93,12 @@ pub fn help() -> Help {
             "how it was mended with nothing to test, in place of one",
         )
         .option(
+            "--same OTHER",
+            "the time of the miss that carries it, as one hurt, in place of a test",
+        )
+        .option(
             "--open WHY",
-            "why a test, reason or how said of it is taken back",
+            "why a test, reason, how or carrier said of it is taken back",
         )
         .option(
             "--owner CELL",
@@ -105,9 +117,10 @@ pub fn help() -> Help {
         )
         .exit(
             Exit::Usage,
-            "no miss, more than one of a test, why it's none, how it's fixed and why it's \
-             open, or none of them, a test not REPO PATH NAME, a miss opened that nothing \
-             closed, \
+            "no miss, more than one of a test, why it's none, how it's fixed, the miss that \
+             carries it and why it's open, or none of them, a test not REPO PATH NAME, a \
+             miss opened that nothing closed, a carrier that is the miss itself, is carried \
+             by another or is named for a miss that carries one, \
              a fix not REPO #N, on a heard miss or beside --fixed, \
              a miss its owner writes half said, \
              said none or at a time taken, or an owner the routes never send to",
@@ -119,25 +132,29 @@ pub fn help() -> Help {
 
 /// What an owner says of a miss: the test that would catch it again, why
 /// it was no miss, how it was mended with nothing to test, or why what
-/// was said of it is taken back, and when each but the first was said.
+/// was said of it is taken back, and when each but the first was said; or
+/// the time of the miss that carries it, as one hurt (same.rs).
 #[derive(Debug, Clone, Copy)]
 enum Said<'a> {
     Test(&'a str),
     NoMiss { why: &'a str, at_ms: i64 },
     Fixed { how: &'a str, at_ms: i64 },
+    Same { by: &'a str, at_ms: i64 },
     Open { why: &'a str, at_ms: i64 },
 }
 
 /// What a miss's line may say closes it, each taken back when it's opened:
 /// a check named by its owner's fix closes it once it runs, as cadence
-/// judges a line naming one by it.
-pub(super) const CLOSING: [&str; 6] = [
+/// judges a line naming one by it, and the miss that carries it goes with
+/// the reason it stood beside.
+pub(super) const CLOSING: [&str; 7] = [
     "test",
     "none",
     "none_at_ms",
     "fixed",
     "fixed_at_ms",
     "check",
+    "same",
 ];
 
 impl Said<'_> {
@@ -147,13 +164,16 @@ impl Said<'_> {
     fn on(self, line: &mut Value) -> bool {
         let (field, said, rivals) = match self {
             Said::Open { why, at_ms } => return opened(line, why, at_ms),
+            Said::Same { by, at_ms } => return same::folded(line, by, at_ms),
             Said::Test(test) => (
                 "test",
                 test,
-                &["none", "none_at_ms", "fixed", "fixed_at_ms"][..],
+                &["none", "none_at_ms", "fixed", "fixed_at_ms", "same"][..],
             ),
-            Said::NoMiss { why, .. } => ("none", why, &["test", "fixed", "fixed_at_ms"][..]),
-            Said::Fixed { how, .. } => ("fixed", how, &["test", "none", "none_at_ms"][..]),
+            Said::NoMiss { why, .. } => {
+                ("none", why, &["test", "fixed", "fixed_at_ms", "same"][..])
+            }
+            Said::Fixed { how, .. } => ("fixed", how, &["test", "none", "none_at_ms", "same"][..]),
         };
         let same = line[field].as_str() == Some(said);
         // A reason or how with no time, as a hand may write one, stays
@@ -161,7 +181,7 @@ impl Said<'_> {
         let timed = match self {
             Said::NoMiss { .. } => line.get("none_at_ms").is_some_and(Value::is_i64),
             Said::Fixed { .. } => line.get("fixed_at_ms").is_some_and(Value::is_i64),
-            Said::Test(_) | Said::Open { .. } => true,
+            Said::Test(_) | Said::Same { .. } | Said::Open { .. } => true,
         };
         let already = same && timed && rivals.iter().all(|rival| line.get(rival).is_none());
         if !already {
@@ -175,7 +195,7 @@ impl Said<'_> {
                 match self {
                     Said::NoMiss { at_ms, .. } => line["none_at_ms"] = json!(at_ms),
                     Said::Fixed { at_ms, .. } => line["fixed_at_ms"] = json!(at_ms),
-                    Said::Test(_) | Said::Open { .. } => {}
+                    Said::Test(_) | Said::Same { .. } | Said::Open { .. } => {}
                 }
             }
         }
@@ -188,6 +208,7 @@ impl Said<'_> {
             Said::Test(test) => format!("names its test, {test}"),
             Said::NoMiss { why, .. } => format!("says it was no miss: {why}"),
             Said::Fixed { how, .. } => format!("says it was fixed with nothing to test: {how}"),
+            Said::Same { by, .. } => same::says(by),
             Said::Open { why, .. } => format!("is open again: {why}"),
         }
     }
@@ -343,7 +364,8 @@ pub fn named(given: &BTreeMap<&str, String>) -> Result<String, Failure> {
         )));
     }
     let neither = "give --test, --none with why it was no miss, --fixed with how it was \
-                   mended, --open with why it's open again, --fix, or --owner to move it";
+                   mended, --same with the miss that carries it, --open with why it's open \
+                   again, --fix, or --owner to move it";
     let at_ms = crate::millis_now();
     let said = match (
         given.get("--test"),
@@ -367,6 +389,7 @@ pub fn named(given: &BTreeMap<&str, String>) -> Result<String, Failure> {
         (None, None, None, None) => None,
         _ => return Err(wrongly(neither)),
     };
+    let said = same::asked(given, said, fix.is_some(), at_ms).map_err(|what| wrongly(&what))?;
     match said {
         Some(Said::Test(test)) if !shaped(test) => {
             return Err(wrongly(&format!(
@@ -407,6 +430,9 @@ pub fn named(given: &BTreeMap<&str, String>) -> Result<String, Failure> {
             "a miss its owner writes is one; say it was none once it's written",
         )),
         (Some(_), Some(Said::Open { .. })) => Err(wrongly("a miss its owner writes is open")),
+        (Some(_), Some(Said::Same { .. })) => Err(wrongly(
+            "a miss its owner writes is a hurt of its own; say what carries it once it's written",
+        )),
         (Some(miss), _) => owned::own_in(&ledger, at, miss, saying),
         (None, None) if fix.is_none() && owner.is_none() => Err(wrongly(neither)),
         (None, _) => name_in(&ledger, at, saying),
@@ -460,6 +486,40 @@ fn at_the_clock(before: &str, at: &str, now_ms: i64) -> Vec<(String, Option<Stri
         .collect()
 }
 
+/// The time of the miss `at` names in `before`, as its line has it: `at`
+/// itself, where a line has it or it is no clock time, or, as an ask
+/// shows it, the time of the one miss of the day before `now_ms` in that
+/// minute.
+///
+/// # Errors
+///
+/// Not found, where none or two of the day's misses in the ledger,
+/// `name`, are in that minute, naming each.
+fn stamp_of(before: &str, at: &str, now_ms: i64, name: &str) -> Result<String, Failure> {
+    let exact = before
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .any(|read| read["at"].as_str() == Some(at));
+    if exact || !clock(at) {
+        return Ok(at.to_owned());
+    }
+    let stamps = at_the_clock(before, at, now_ms);
+    let [(stamp, _)] = &stamps[..] else {
+        let what = if stamps.is_empty() {
+            format!("no miss in {name} of the last day is at {at}")
+        } else {
+            format!(
+                "{} misses in {name} of the last day are at {at}: {}",
+                stamps.len(),
+                stamps.iter().map(of_whom).collect::<Vec<_>>().join(", ")
+            )
+        };
+        let failed = Failure::new(Exit::NotFound, what);
+        return Err(failed.try_this("its time whole, as its line has it"));
+    };
+    Ok(stamp.clone())
+}
+
 /// A miss's time with whose it is, as a refusal for two in a minute names
 /// each.
 fn of_whom((stamp, owner): &(String, Option<String>)) -> String {
@@ -482,30 +542,10 @@ fn name_in_at<'a>(
 ) -> Result<String, Failure> {
     let said = said.into();
     changed_in(ledger, false, |before, name| {
-        let exact = before
-            .lines()
-            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
-            .any(|read| read["at"].as_str() == Some(at));
-        let stamp = if !exact && clock(at) {
-            let stamps = at_the_clock(before, at, now_ms);
-            let [(stamp, _)] = &stamps[..] else {
-                let what = if stamps.is_empty() {
-                    format!("no miss in {name} of the last day is at {at}")
-                } else {
-                    format!(
-                        "{} misses in {name} of the last day are at {at}: {}",
-                        stamps.len(),
-                        stamps.iter().map(of_whom).collect::<Vec<_>>().join(", ")
-                    )
-                };
-                let failed = Failure::new(Exit::NotFound, what);
-                return Err(failed.try_this("its time whole, as its line has it"));
-            };
-            stamp.clone()
-        } else {
-            at.to_owned()
-        };
+        let stamp = stamp_of(before, at, now_ms, name)?;
         let at = stamp.as_str();
+        let by = same::carrier(said.said, before, at, now_ms, name)?;
+        let said = same::carried(said, by.as_deref());
         let mut found = 0;
         let mut heard = false;
         let mut already = false;
@@ -940,7 +980,10 @@ mod tests {
 
     /// The flags of `pain-points test` for the miss at `AT` in the ledger
     /// at `path`, with `given`.
-    fn flags(path: &Path, given: &[(&'static str, &str)]) -> BTreeMap<&'static str, String> {
+    pub(super) fn flags(
+        path: &Path,
+        given: &[(&'static str, &str)],
+    ) -> BTreeMap<&'static str, String> {
         let folder = path.parent().expect("the ledger's folder");
         let mut flags: BTreeMap<&str, String> = given
             .iter()
