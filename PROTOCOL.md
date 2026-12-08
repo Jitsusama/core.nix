@@ -1548,7 +1548,23 @@ The lines are:
    the fewer, and answers for none sent after that listing; what
    is older lies in a file beside it, written as the tens of
    minutes turn; a build from before 8 December 2026 takes such
-   a record as one it can't read. The machine a
+   a record as one it can't read. A file of what is older that
+   can't be read is said by its name, as `what was held back
+   from MACHINE from before its hour, kept in MACHINE.heldlong,
+   can't be read, so none of that is judged again:` with why,
+   and the hour's record is read without it. A record whose
+   hour's messages can't all be listed answers those it names
+   and those that were listed, says so with the folder that
+   wasn't, and stands: until a keep can list its hour each
+   only names beside it what its link holds, and what it held
+   is then kept with what the link holds, until a link reads
+   the record whole. A record whose file can't be opened, for a
+   cause that may pass, is said and stands too, and a keep
+   writes nothing over it until one reads it; one that has come
+   to read as no record by then is said and written over. A
+   messages folder that isn't there is such a fault, a day's
+   folder gone is none. A keep that can't list the hour names
+   each message it holds. The machine a
    person works at
    keeps each such word as any of that worker's and sends it on
    where it can be used, to the room its peer lives on among them

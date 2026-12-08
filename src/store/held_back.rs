@@ -37,12 +37,23 @@
 //! for days, and would else answer as held back all the store came
 //! by in them. One sent before the listing that the store came by
 //! after it is answered as held back, to be judged again.
+//!
+//! The hour kept by what isn't held reads only against the store's
+//! own listing, and a listing that fails is no empty one: read as
+//! empty, the record answered as held nothing it didn't name, and
+//! the next keep wrote that over it. So a record no listing could
+//! be made for stands until one is: a keep before then only names
+//! beside it what its link holds ([`Hour::naming`]), which needs no
+//! listing, and what it held then rides each keep after
+//! ([`Keeps::late`]) until a link reads the record whole and holds
+//! it itself. A keep whose own listing fails names each it holds.
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use tokio::time::Instant;
 
 use super::folders::sent_since;
@@ -62,14 +73,29 @@ const TEN_MINUTES: i64 = 10 * 60 * 1000;
 const SHARED_FOR: Duration = Duration::from_secs(10);
 
 /// A record as it reads.
-#[derive(Debug, Deserialize)]
-#[serde(untagged)]
+#[derive(Debug)]
 pub(super) enum Record {
     /// One a build from before 8 December 2026 wrote: each message
     /// held back, whenever it was sent, and nothing kept beside it.
     Whole(BTreeSet<String>),
     /// The hour's, with what is older kept beside it.
     Hour(Hour),
+}
+
+impl Record {
+    /// Reads `text` as a record, or says why it is none in the words
+    /// of the shape it nearest is, a list's or the hour's: read as
+    /// either of the two, one of neither says only that it is
+    /// neither.
+    pub(super) fn read(text: &[u8]) -> Result<Self, String> {
+        let value: Value = serde_json::from_slice(text).map_err(|error| error.to_string())?;
+        let read = if value.is_array() {
+            serde_json::from_value(value).map(Self::Whole)
+        } else {
+            serde_json::from_value(value).map(Self::Hour)
+        };
+        read.map_err(|error| error.to_string())
+    }
 }
 
 /// The hour of a record: what was held back of the messages sent
@@ -135,7 +161,7 @@ impl Hour {
     /// the messages sent in its hour, up to when it was listed, as
     /// `listed` answers them now, less those, and in either case
     /// those it names.
-    pub(super) fn held(self, listed: impl FnOnce(i64) -> Vec<String>) -> BTreeSet<String> {
+    pub(super) fn held(&self, listed: impl FnOnce(i64) -> Vec<String>) -> BTreeSet<String> {
         let mut held: BTreeSet<String> = match &self.but {
             Some(but) => {
                 let but: HashSet<&String> = but.iter().collect();
@@ -146,14 +172,39 @@ impl Hour {
             }
             None => BTreeSet::new(),
         };
-        held.extend(self.and);
+        held.extend(self.and.iter().cloned());
         held
+    }
+
+    /// This record with each of `held` sent since `since` named
+    /// beside what it says: what a keep writes while the messages
+    /// of its hour can't be listed. It needs no listing and takes
+    /// nothing from what the record holds, since one named is held
+    /// back whatever the rest of it says.
+    pub(super) fn naming(mut self, held: &BTreeSet<String>, since: i64) -> Self {
+        let mut and: BTreeSet<String> = self.and.into_iter().collect();
+        and.extend(held.iter().filter(|id| sent_since(id, since)).cloned());
+        self.and = and.into_iter().collect();
+        self
     }
 }
 
 /// Whether message `id` says it was sent after `at`.
 fn sent_after(id: &str, at: i64) -> bool {
     sent_since(id, at.saturating_add(1))
+}
+
+/// What became of a record that no link read whole, a read of it
+/// having found the messages of its hour unlisted or its file
+/// shut.
+#[derive(Debug, Clone)]
+pub(super) enum Late {
+    /// No keep has read it whole either, so it stands: its hour as
+    /// it was written, with what a keep since named beside it.
+    Unread,
+    /// A keep read it since: what it held, written with what each
+    /// keep's link holds until a link reads the record whole.
+    Held(BTreeSet<String>),
 }
 
 /// What the keeps of what was held back share, by every copy of
@@ -169,6 +220,10 @@ struct Shared {
     /// What was last written of each machine's from before its
     /// hour.
     older: HashMap<String, Vec<String>>,
+    /// The machines whose record no link has read whole since a
+    /// read of it found the messages of its hour unlisted or its
+    /// file shut.
+    late: HashMap<String, Late>,
 }
 
 impl Keeps {
@@ -214,5 +269,24 @@ impl Keeps {
     /// its hour.
     pub(super) fn wrote(&self, machine: &str, older: Vec<String>) {
         self.shared().older.insert(machine.to_owned(), older);
+    }
+
+    /// Notes that `machine`'s record was read whole by a link, which
+    /// holds all of it itself from here.
+    pub(super) fn read_whole(&self, machine: &str) {
+        self.shared().late.remove(machine);
+    }
+
+    /// Notes what became of `machine`'s record that no link read
+    /// whole.
+    pub(super) fn read_late(&self, machine: &str, late: Late) {
+        self.shared().late.insert(machine.to_owned(), late);
+    }
+
+    /// What became of `machine`'s record, where a read of it found
+    /// its hour unlisted or its file shut and no link has read it
+    /// whole since.
+    pub(super) fn late(&self, machine: &str) -> Option<Late> {
+        self.shared().late.get(machine).cloned()
     }
 }

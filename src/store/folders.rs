@@ -45,6 +45,7 @@ use super::{Carried, Change, Changes, Claim, Presence, Reading, Store};
 use crate::facts::Machine;
 use crate::link::tally::Tally;
 
+mod held;
 mod laid;
 mod rows;
 
@@ -1757,55 +1758,25 @@ fn watch_ends(ends: &Ends, store: &Folders, names: Option<Vec<String>>) {
 }
 
 impl Folders {
-    /// Keeps `ids`, the messages held back from `machine`, less any
-    /// sent before `since`, as of `now`: the hour's in the record,
-    /// and what is older beside it where that moved
-    /// ([`super::held_back`]). What is older is written first, so a
-    /// keep cut off between the two leaves one named in both and
-    /// never one named in neither.
-    fn keep_held_as_of(
-        &self,
-        machine: &str,
-        ids: &BTreeSet<String>,
-        since: i64,
-        now: i64,
-    ) -> io::Result<()> {
-        let name = safe(machine)?;
-        let (at, listed) = (self.held_keeps).hour(now, |from| self.message_ids(from));
-        let (hour, older) = super::held_back::Hour::of(at, &listed, ids, since);
-        if self.held_keeps.moved(name, &older, since) {
-            let file = format!("{name}{HELD_LONG}");
-            write_whole(&self.claims, &file, &Value::from(older.clone()))?;
-            self.held_keeps.wrote(name, older);
-        }
-        let hour = serde_json::to_value(hour).map_err(io::Error::other)?;
-        write_whole(&self.claims, &format!("{name}.held"), &hour)
-    }
-
-    /// What `name`'s record holds from before its hour, or why it
-    /// can't be read: none where none was written.
-    fn held_before_its_hour(&self, name: &str) -> Result<Vec<String>, String> {
-        match read_plain(&self.claims.join(format!("{name}{HELD_LONG}"))) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-            Err(error) => Err(format!("what it holds from before its hour: {error}")),
-            Ok(text) => serde_json::from_slice(&text).map_err(|error| {
-                format!("what it holds from before its hour is no list of ids: {error}")
-            }),
-        }
-    }
-}
-
-impl Store for Folders {
-    fn message_ids(&self, since: i64) -> Vec<String> {
+    /// The messages sent since `since` that could be listed, and
+    /// the first fault that kept a folder of them from being, said
+    /// with which folder: none where each was listed. A day's folder
+    /// that isn't there holds none, which is no fault, as the tidy
+    /// may take one between its listing and its opening; the
+    /// messages folder itself is made as the store opens, so one
+    /// that isn't there was taken away and is a fault.
+    fn listed_since(&self, since: i64) -> (Vec<String>, Option<io::Error>) {
         #[cfg(test)]
         (self.counted.messages_listed).fetch_add(1, Ordering::Relaxed);
+        let mut fault = None;
         // A day folder holds only messages sent that day, so one before
         // `since`'s day holds none that new.
         let earliest = day_of(since).unwrap_or_default();
-        let Ok(messages) = self.folder("messages") else {
-            return Vec::new();
+        let messages = match self.folder("messages") {
+            Ok(messages) => messages,
+            Err(error) => return (Vec::new(), Some(fault_of("messages", &error))),
         };
-        let names = messages.names().unwrap_or_default();
+        let names = listed_or(messages.names(), "messages", &mut fault);
         // A closed folder reads a message at the top or in its own
         // day's folder alone, so a file laid in another day's is none.
         let closed = messages.closed();
@@ -1815,14 +1786,15 @@ impl Store for Folders {
         };
         let days = names
             .iter()
-            .filter(|(name, kind)| *kind == Kind::Folder && is_day(name) && *name >= earliest)
-            .filter_map(|(day, _)| Some((day, messages.folder(day).ok()?)));
-        let ids: BTreeSet<String> = days
-            .flat_map(|(day, folder)| {
-                let mut names = folder.names().unwrap_or_default();
-                names.retain(|(name, _)| in_its_day(name, day));
-                names
-            })
+            .filter(|(name, kind)| *kind == Kind::Folder && is_day(name) && *name >= earliest);
+        let mut in_days = Vec::new();
+        for (day, _) in days {
+            let listed = messages.folder(day).and_then(|folder| folder.names());
+            let mut names = listed_or(listed, &format!("messages/{day}"), &mut fault);
+            names.retain(|(name, _)| in_its_day(name, day));
+            in_days.extend(names);
+        }
+        let ids: BTreeSet<String> = (in_days.into_iter())
             .chain(names.iter().cloned())
             .filter(|(name, kind)| *kind == Kind::File && is_record_name(name))
             .filter_map(|(name, _)| Some(name.strip_suffix(".json")?.to_owned()))
@@ -1837,7 +1809,31 @@ impl Store for Folders {
         } else {
             ids
         };
-        ids.into_iter().collect()
+        (ids.into_iter().collect(), fault)
+    }
+}
+
+/// What a listing of `folder` read, or nothing where it failed, with
+/// the fault kept as `fault` where none was before it and the folder
+/// is there.
+fn listed_or<T: Default>(read: io::Result<T>, folder: &str, fault: &mut Option<io::Error>) -> T {
+    read.unwrap_or_else(|error| {
+        if error.kind() != io::ErrorKind::NotFound {
+            fault.get_or_insert_with(|| fault_of(folder, &error));
+        }
+        T::default()
+    })
+}
+
+/// The fault `error` as one of listing `folder`, so whoever reads it
+/// knows which folder to mend.
+fn fault_of(folder: &str, error: &io::Error) -> io::Error {
+    io::Error::new(error.kind(), format!("{folder}: {error}"))
+}
+
+impl Store for Folders {
+    fn message_ids(&self, since: i64) -> Vec<String> {
+        self.listed_since(since).0
     }
 
     fn message(&self, id: &str) -> Option<Value> {
@@ -2049,42 +2045,7 @@ impl Store for Folders {
     }
 
     fn held_back(&self, machine: &str, since: i64) -> BTreeSet<String> {
-        let Ok(name) = safe(machine) else {
-            return BTreeSet::new();
-        };
-        // One never written holds none and says nothing. One that
-        // can't be read holds none either, and says so: the link that
-        // opens on it judges again nothing the last one held back.
-        let read = match read_plain(&self.claims.join(format!("{name}.held"))) {
-            Err(error) if error.kind() == io::ErrorKind::NotFound => return BTreeSet::new(),
-            Err(error) => Err(error.to_string()),
-            Ok(text) => serde_json::from_slice::<super::held_back::Record>(&text)
-                .map_err(|error| format!("it is no record of what was held back: {error}")),
-        };
-        // The hour's is read against the hour it was listed in, which
-        // it says, with the messages as the store holds them now: one
-        // an older build wrote is the whole of it.
-        let read = read.and_then(|record| match record {
-            super::held_back::Record::Whole(ids) => Ok(ids),
-            super::held_back::Record::Hour(hour) => {
-                let older = self.held_before_its_hour(name)?;
-                let mut ids = hour.held(|from| self.message_ids(from.max(since)));
-                ids.extend(older);
-                Ok(ids)
-            }
-        });
-        match read {
-            Ok(ids) => (ids.into_iter())
-                .filter(|id| sent_since(id, since))
-                .collect(),
-            Err(why) => {
-                said!(
-                    "the record of what was held back from {name} can't be read, so it is \
-                     taken as empty and none of it is judged again: {why}"
-                );
-                BTreeSet::new()
-            }
-        }
+        self.held_back_from(machine, since)
     }
 
     fn keep_held_back(&self, machine: &str, ids: &BTreeSet<String>, since: i64) -> io::Result<()> {
