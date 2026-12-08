@@ -64,6 +64,9 @@ pub fn masked(output: &str, value: &str) -> (String, bool) {
         base64(value),
         url_escaped(value),
         json_escaped(value),
+        // As a command on the terminal kit writes JSON: what serde leaves
+        // of DEL, C1 controls and unseen marks is an escape there too.
+        terminal_kit::layout::json_escaped(&json_escaped(value)).into_owned(),
     ];
     // The base64 of a value printed inside a longer text may lose its
     // padding, so its unpadded form is masked too.
@@ -108,6 +111,20 @@ mod tests {
             said.matches(MASK).count(),
             4,
             "not every form was masked: {said}"
+        );
+    }
+
+    #[test]
+    fn a_value_as_the_kit_writes_json_is_masked() {
+        // A pasted token with a zero-width space and a byte-order mark,
+        // which serde writes as they are and the kit as escapes.
+        let value = "s3cret\u{200b}va\"lue\u{feff}";
+        let printed = r#"{"what":"no s3cret\u200bva\"lue\ufeff here"}"#;
+        let (said, _) = masked(printed, value);
+        assert_eq!(
+            said,
+            format!(r#"{{"what":"no {MASK} here"}}"#),
+            "the kit's JSON form showed"
         );
     }
 
