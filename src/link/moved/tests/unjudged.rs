@@ -105,11 +105,14 @@ async fn a_link_kept_by_what_it_carried_says_so_anew_when_left_unjudged_after() 
     );
 }
 
-/// Has wren's link refuse the ask of this move as its own end does,
-/// the signal let go with the refusal already given.
+/// Has wren's link refuse the ask of this move as the end of a link
+/// skiff keeps does: the refusal given, and then the signal let go.
 fn refused(asked: &mut mpsc::UnboundedReceiver<Ask>, why: &str) {
-    let Ask { answer, .. } = asked.try_recv().expect("wren is asked for a word");
+    let Ask {
+        answer, written, ..
+    } = asked.try_recv().expect("wren is asked for a word");
     let _ = answer.send(Err(why.to_owned()));
+    drop(written);
 }
 
 // Pins of what stands. The reasons a link says were held one at a
@@ -190,34 +193,31 @@ async fn an_answer_that_comes_after_the_signal_was_let_go_is_a_word() {
     );
 }
 
-// A refusal the far machine gave to an ask whose signal was let go
-// was read as this end's own: the link was said to be left unjudged
-// in the far machine's words, though a word had come over it.
+// Over a link the other machine dialled, this end's own refusal
+// comes after the signal was let go: the ask is handed to that
+// link's own process, which refuses it a moment on. Read as the
+// far machine's word, it had the link taken as judged with nothing
+// asked of wren, and what left it unjudged said at no move.
 #[tokio::test(start_paused = true)]
-async fn a_refusal_that_comes_after_the_signal_was_let_go_is_the_far_machines_word() {
-    let unjudged = "the link to wren is not judged at this move of this machine's own \
-                    addresses, and ends only as any link does: no link reaches wren now";
+async fn a_refusal_that_comes_after_the_signal_was_let_go_leaves_the_link_unjudged() {
+    let why = "wren dialled skiff, and no key pinned to that name let its link in";
     let link = minded(true);
-    moved_to(&link, 5).await;
-    let (mut asked, reaching) = link.asks.reach("wren", there());
-    moved_to(&link, 7).await;
-    let Ask { answer, .. } = asked.try_recv().expect("wren is asked for a word");
-    tokio::time::sleep(Duration::from_secs(5)).await;
-    let _ = answer.send(Err(
-        "wren says how its take went only to a proven machine".to_owned()
-    ));
-    tokio::time::sleep(Duration::from_secs(10)).await;
+    let (mut asked, _reaching) = link.asks.reach("wren", there());
+    for last in [5, 7] {
+        moved_to(&link, last).await;
+        let Ask { answer, .. } = asked.try_recv().expect("wren is asked for a word");
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        let _ = answer.send(Err(why.to_owned()));
+        tokio::time::sleep(Duration::from_secs(10)).await;
+    }
     assert_eq!(
         said_unjudged(),
-        [unjudged],
-        "wren refused in the ten seconds, which is a word: nothing is said of its link"
-    );
-    drop(reaching);
-    moved_to(&link, 5).await;
-    assert_eq!(
-        said_unjudged(),
-        [unjudged, unjudged],
-        "and the link was judged by it, so what leaves it unjudged after is said anew"
+        [format!(
+            "the link to wren is not judged at this move of this machine's own addresses, \
+             and ends only as any link does: {why}"
+        )],
+        "refused five seconds after its signal went, at each of two moves: the link is \
+         left unjudged, which is said once"
     );
 }
 
@@ -236,5 +236,20 @@ async fn a_link_says_no_more_than_eight_reasons_until_it_is_judged_again() {
         said_unjudged().len(),
         8,
         "ten moves and ten reasons: the ninth and the tenth are not said"
+    );
+    moved_to(&link, 5).await;
+    let Ask {
+        answer, written, ..
+    } = asked.try_recv().expect("wren is asked for a word");
+    let _ = written.map(|written| written.send(()));
+    let _ = answer.send(Ok(crate::wire::Response::Sessions(Vec::new())));
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    moved_to(&link, 6).await;
+    refused(&mut asked, "reason 10");
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(
+        said_unjudged().len(),
+        9,
+        "wren answered, so the link was judged, and a reason after that is said again"
     );
 }
