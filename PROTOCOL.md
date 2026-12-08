@@ -16025,19 +16025,30 @@ What a need reads is what the room's node holds, and no other machine
 is asked for it. Its cells are the realm's, and its hubs those of
 the subjects a room is told: each session's, whatever else of it is
 cut, but those of a session on a quest kept home, which no need
-asked on a room finds by what it works on. Its ties are those the
-messages in the room's own store
-make, and a room is carried only what goes to a peer on it, to a
-group one of its sessions lists or to a group no presence names: so
-the ties of its own cells are whole, a tie between two cells
-elsewhere is seldom there, and a hub's fits are ordered by the talk
-this room heard. A need a session routes there
-finds a subject's hub as it would at home, and walks ties whole for
-its first hop and short past it. A node from before this refuses the
-three kinds as unknown there. The log says which hold read which of
-the five kinds beyond those `mycelium cells` lists, `the worker's
-session in HOLD reads its node's KIND records`, once a minute at most
-and never what they held.
+asked on a room finds by what it works on. Its ties are those of
+talk the messages in the room's own store make, and those a cell
+carried there brought of the machine it left. A room is carried only
+what goes to a peer on it, to a group one of its sessions lists or to
+a group no presence names: so the ties of its own cells are whole and
+a tie between two cells elsewhere is seldom there. A tie of what was
+found, one with a receptor at an end, is left out, listed, got or
+watched: it says which source's finds reach which cell, when and how
+often, which this socket says to no hold of another cell anywhere
+else, and a need walks ties between cells without it.
+
+So a need a session routes there walks ties whole for its first hop
+and short past it, and finds a hub for a subject, though not always
+the one home names: a node picks a subject's hubs, and orders each
+one's fits, by the talk it heard itself, and a cell whose talk a room
+isn't carried counts there as never heard, which puts it first. Each
+room may so name another hub for a subject, and names first the
+cells it hears least of rather than those that talk least. A node
+from before this refuses the three kinds as unknown there. The log
+says which hold read which of the five kinds beyond those `mycelium
+cells` lists, `the worker's session in HOLD reads its node's KIND
+records`, and never what they held: once a minute for a line, while
+the node remembers saying it, which it does for the last 64 lines
+of all holds together.
 
 Who reads is judged as an end is, by the hold the kernel shows the
 connection's process below here, never by what it says, and only while

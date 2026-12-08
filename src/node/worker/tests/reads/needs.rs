@@ -99,3 +99,45 @@ async fn a_fenced_hold_on_a_room_lists_the_cells_ties_and_hubs_a_need_reads() {
     .await
     .expect("the reader's run");
 }
+
+// A fenced hold on a room was handed, with the ties a need walks, the
+// ties of what was found: which source's finds reach which cell, when
+// and how often, of every cell there. The door keeps that from such a
+// hold wherever else it is said (the kinds of what was fed and wanted
+// aren't listed, and a lane reads its own cell's tray alone), and a
+// need's walk reads ties between cells, so the door hands it no tie a
+// receptor ends, listed or got, and every tie of talk as before.
+#[tokio::test]
+async fn a_fenced_hold_on_a_room_is_handed_no_tie_a_receptor_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), Some("\"fence\""));
+    talked(&room);
+    let now = jiff::Timestamp::now().as_millisecond();
+    room.tie_fed("slack", &BTreeSet::from(["EASES1".to_owned()]), now);
+    let held: BTreeSet<String> = room
+        .records("tie")
+        .map(|ties| ties.into_keys().collect())
+        .unwrap_or_default();
+    let (found, talk): (BTreeSet<String>, BTreeSet<String>) =
+        held.into_iter().partition(|tie| tie.contains("receptor:"));
+    assert!(
+        found.len() == 2
+            && found
+                .iter()
+                .any(|tie| tie.starts_with("tie:EASES1~receptor:slack@")),
+        "the node holds the find's tie and its receptor's own: {found:?}"
+    );
+    assert!(!talk.is_empty(), "and ties of talk");
+    let lists = client_of(&room);
+    tokio::task::spawn_blocking(move || {
+        let mut lists = lists;
+        lists.ask(&json!({"id": 1, "ask": "hello"}));
+        let ties = keys(&lists.ask(&json!({"id": 2, "ask": "list", "kind": "tie"})));
+        assert_eq!(ties, talk, "every tie of talk and no tie of a find");
+        let both: Vec<&String> = found.iter().chain(&talk).collect();
+        let got = keys(&lists.ask(&json!({"id": 3, "ask": "get", "keys": both})));
+        assert_eq!(got, talk, "nor is one got by its key");
+    })
+    .await
+    .expect("the reader's run");
+}

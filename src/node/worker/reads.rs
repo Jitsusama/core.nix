@@ -40,6 +40,7 @@ use super::own;
 use crate::daemon;
 use crate::declared::Kind;
 use crate::group::Pattern;
+use crate::networks::woven::RECEPTOR;
 use crate::placement::Work;
 use crate::store::Store;
 use crate::wire::{Answer, By, Reply, Request};
@@ -76,8 +77,8 @@ const WORDS: [&str; 2] = [unanswered::KIND, forage::KIND];
 /// receptors, builders and networks listed above and of which
 /// sessions are parked here, a hub of the subjects those sessions
 /// declare, and a tie says who talked with whom, when, how and in
-/// which groups, and which receptor here fed which cell, never the
-/// words, which the latest messages give it whole. Each is
+/// which groups, never the words, which the latest messages give it
+/// whole. A tie of what was found is left out ([`found`]). Each is
 /// what this node holds: the cells are the realm's and the hubs those
 /// of the subjects a room is told, which is each session's but one on
 /// a quest kept home, and the ties are those the messages in this
@@ -88,6 +89,33 @@ const NEEDS: [&str; 3] = [cell::KIND, tie::KIND, hub::KIND];
 /// Whether a read through this socket lists `kind`.
 fn listed(kind: &str) -> bool {
     LISTED.contains(&kind) || WORDS.contains(&kind) || NEEDS.contains(&kind)
+}
+
+/// Whether `key` is a tie's with a receptor at an end: one of what
+/// was found, which says which source's finds reach which cell, when
+/// and how often. This socket lists no kind of what was fed or wanted,
+/// and a lane reads its own cell's tray alone, so no such tie is
+/// handed on here, and a need walks ties between cells without them.
+fn found(key: &str) -> bool {
+    let receptor = |end: &str| {
+        end.get(..RECEPTOR.len())
+            .is_some_and(|opens| opens.eq_ignore_ascii_case(RECEPTOR))
+    };
+    key.strip_prefix("tie:")
+        .is_some_and(|ends| ends.split('~').any(receptor))
+}
+
+/// `records` of `kind` as this socket hands them on: every one, but
+/// of the ties those of what was [`found`].
+fn handed(
+    kind: &str,
+    records: Option<BTreeMap<String, daemon::Record>>,
+) -> Option<BTreeMap<String, daemon::Record>> {
+    let mut records = records?;
+    if kind == tie::KIND {
+        records.retain(|key, _| !found(key));
+    }
+    Some(records)
 }
 
 /// What refusing a strict hold is for, said in the line that refuses
@@ -701,13 +729,15 @@ impl<S: Store> daemon::Holds for Listed<S> {
     }
 
     fn records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
-        self.reads(kind).then(|| self.0.records(kind)).flatten()
+        handed(
+            kind,
+            self.reads(kind).then(|| self.0.records(kind)).flatten(),
+        )
     }
 
     fn read_records(&self, kind: &str) -> Option<BTreeMap<String, daemon::Record>> {
-        self.reads(kind)
-            .then(|| self.0.read_records(kind))
-            .flatten()
+        let read = self.reads(kind).then(|| self.0.read_records(kind));
+        handed(kind, read.flatten())
     }
 
     fn told(&self, kind: &str) -> Option<watch::Receiver<u64>> {
