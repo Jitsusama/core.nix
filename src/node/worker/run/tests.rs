@@ -1,7 +1,7 @@
 //! A run a room's session asks of a room beside its own through the
 //! worker socket: asked of that room for the quest its session's
-//! presence says, refused where it names any other machine, and held
-//! to four going at once a hold.
+//! presence says, refused where it names any other machine, and
+//! counted by the room asked alone, never by the hold that asks.
 
 use std::fs;
 use std::time::Duration;
@@ -376,57 +376,6 @@ async fn a_process_below_no_hold_of_the_nodes_asks_no_run() {
     assert!(asked_of(&tern).is_empty(), "tern is asked nothing");
 }
 
-// KP0L6A a8024482: nothing on main bounds how many runs one asker
-// holds open, so a hold has four going beside at once, refused in one
-// line that names the bound.
-#[tokio::test]
-async fn a_hold_has_four_runs_going_beside_at_once_and_no_more() {
-    let dir = tempfile::tempdir().expect("a temporary folder");
-    let (room, _given, _book) = skiff_beside_rooms(dir.path());
-    let tern = room.asks.running_as("tern", Vec::new());
-    let mut going = Vec::new();
-    for _ in 0..4 {
-        let mut asking = asks(&room, on("tern"));
-        assert_eq!(
-            asking.next().await,
-            Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
-        );
-        going.push(asking);
-    }
-    assert_eq!(
-        refused(&room, on("tern")).await,
-        "5e551011 has 4 runs going on rooms beside this one, the most a hold has at once, so \
-         it asks no other until one of them ends"
-    );
-    assert_eq!(asked_of(&tern).len(), 4, "tern is asked no fifth");
-    assert_eq!(
-        refused(&room, json!({"on": "tern", "command": []})).await,
-        "nothing to run: name a command",
-        "a run of nothing is refused for that, before it is counted"
-    );
-    // One hangs up, and its place frees once the node has let it go:
-    // nothing says when, so the ask is made again until it is taken.
-    drop(going.pop());
-    let taken = tokio::time::timeout(PATIENCE, async {
-        loop {
-            let mut asking = asks(&room, on("tern"));
-            let said = asking.next().await.expect("an answer");
-            if said.get("Ok").is_some() {
-                break asking;
-            }
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .expect("a run is taken once one of the four ended");
-    going.push(taken);
-    assert_eq!(asked_of(&tern).len(), 5, "tern is asked the next");
-    assert!(
-        refused(&room, on("tern")).await.contains("4 runs going"),
-        "and four are going again"
-    );
-}
-
 // Council 000034 (F16, F2, F3, F25): only a room's seat asks a run. A
 // machine whose sessions run as its node's own account may write what
 // says a hold's fence and its session's quest, and a room it made
@@ -609,4 +558,34 @@ async fn the_worker_socket_takes_a_run_as_a_connections_first_ask_with_nothing_a
     .expect("the asks");
     let _ = stop.send(());
     node.await.expect("the node's task").expect("the node ends");
+}
+
+// KP0L6A bfcbc262, on Joel's words of 7 December 2026 that no refusal
+// stands that gives him nothing: a hold was held to four runs going
+// over ALL the rooms beside (KP0L6A a8024482), though each room asked
+// counts its own four for a room and eight for all, so a seat with
+// four checks placed on four rooms was refused a fifth on a room with
+// none of its going. The hold counts none: what bounds a run is the
+// room asked.
+#[tokio::test]
+async fn a_hold_asks_a_fifth_run_beside_while_four_of_its_go() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let tern = room.asks.running_as("tern", Vec::new());
+    let mut going = Vec::new();
+    for nth in 1..=5 {
+        let mut asking = asks(&room, on("tern"));
+        assert_eq!(
+            asking.next().await,
+            Some(json!({"Ok": {"Running": {"machine": "tern"}}})),
+            "run {nth} is asked of tern, which counts its own"
+        );
+        going.push(asking);
+    }
+    assert_eq!(asked_of(&tern).len(), 5, "tern is asked each of the five");
+    assert_eq!(
+        refused(&room, json!({"on": "tern", "command": []})).await,
+        "nothing to run: name a command",
+        "a run of nothing is refused for that still"
+    );
 }

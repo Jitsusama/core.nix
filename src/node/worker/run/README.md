@@ -6,4 +6,4 @@ What `../run.rs` keeps apart from itself:
   It is asked only from a hold its room's node says it started looser
   than strict, of a room beside this one alone, for the quest its
   session's presence says, as an agent in the agent fence, and a hold
-  has four going at once and no more.
+  is held to no count of its own: the room asked counts.
