@@ -782,6 +782,14 @@ Scope {
             : typing.keys.map(key => rowAt(key)).filter(row => row !== null);
     }
 
+    // Whether `words` typed inside `within`'s row wait on the daemon's answer, asked now if they
+    // aren't yet, as typedIn asks them, so a place can have the launcher hold a key's list for
+    // it a moment (Provider.qml's awaits). None waits once answered, or with no daemon to ask.
+    function typedAwaits(within, words) {
+        typedIn(within, words);
+        return typedAsking === `${within}\n${words}`;
+    }
+
     function typedAsk(within, words) {
         typedAsking = `${within}\n${words}`;
         link.find({ ask: "search", place: ready.place, words: words, within: within },

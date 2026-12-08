@@ -201,7 +201,8 @@ Scope {
     // key's list for it a moment (Launcher.qml's answersWaitedFor) and
     // all of the key's rows land at once; it says so with foundMore once
     // the answer comes. Asked of every source at home, and inside a
-    // place of the place's own.
+    // place of the place's own; inside a row of its own that finds
+    // what's typed, the row is asked (its `awaits`), as Emoji's groups.
     function awaits(letters) {
         return false;
     }
