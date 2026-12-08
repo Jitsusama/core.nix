@@ -704,9 +704,11 @@ or launchd, and [`home.nix`][2] the account's.
   looked for again rather than taken as nothing for a day. Once two
   walks in a row miss the same folders the tree is kept as any other:
   one that reads at no walk, as another account's inside a work tree,
-  would have every survey read its tree whole for good. The journal's
-  `survey` line counts the folders its walks couldn't list and names
-  the first three. On 8 December the marks spared all
+  would have every survey read its tree whole for good. A failure
+  that passes, struck at the same folder two walks running, settles
+  its tree so too, until the tree's day comes. The journal's `survey`
+  line counts the folders its walks couldn't list and names the
+  first three. On 8 December the marks spared all
   but the 23 trees at work, while 17 surveys still walked about 1,700
   trees each, reading 170 GB. A folder kept a day is walked again
   though its stamp holds, a tenth of those kept under its root a walk

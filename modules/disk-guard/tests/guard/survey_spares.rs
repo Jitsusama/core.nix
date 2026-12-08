@@ -16,7 +16,6 @@ use disk_guard::sizes::{SETTLED, Sizes};
 use disk_guard::survey::{LedgerNotes, Offer, Reads, World, survey};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 /// What says of a folder whether it is so: finished, or pinned.
@@ -292,7 +291,8 @@ fn a_nearly_full_disk_s_survey_finds_a_build_made_deep_in_an_idle_folder_within_
         spared == 1 && !offered_under(&calm, &target),
         "the folder wasn't spared, so this shows nothing: {calm:?}"
     );
-    let here = fs::metadata(&roots).unwrap().dev();
+    // As a survey names a root's disk: its pool, whatever subvolume.
+    let here = disk_guard::pool::pool(&roots).unwrap();
     let (short, other) = (BTreeSet::from([here]), BTreeSet::from([here + 1]));
     let (soon, spared) = offers_pressed(&config, at + 1.0, (&mut marks, &short));
     assert_eq!(
