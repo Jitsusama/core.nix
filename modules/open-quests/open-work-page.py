@@ -1,0 +1,193 @@
+"""Lay the record of open work that another machine sends back as a page of this machine's.
+
+The record of open work is kept on another machine, from the list open-quests writes it. That
+machine sends the record back as plain text, `open-work.txt`, into a folder it has a hand in.
+This lays that text as one page, so the person opens the record where the pages of this machine
+are, and it follows the record with no hand.
+
+    open-work-page lay --from FILE --into FOLDER
+
+The text is whatever that machine wrote, so the page is made here and never taken from there:
+every character is escaped, the page holds no script and may load nothing, and control and
+format characters, which steer a terminal or turn a line about, are left out with the line and
+paragraph separators. A page of this machine's can read what its sites read, so a page written
+elsewhere would be a way in; text shown as text is not.
+
+It writes `index.html` in the folder, whole or not at all, and only where what it would write
+differs from what stands, so a page nobody changed is sent to a browser once. The page says
+when the record it shows came to this machine, and once that is over two hours past it says
+no record has come since, as one that stopped coming still reads as true.
+
+A record ends with the line `End of the record.`, so one caught half-written, or empty, is
+told from a whole one. Such a record, one that is a link or no plain file, one larger than a
+record is, and one whose time no clock tells are each turned away with the last page standing.
+"""
+
+import argparse
+import contextlib
+import datetime as dt
+import html
+import os
+import pathlib
+import stat
+import sys
+import time
+import unicodedata
+
+# The record is a few tens of kilobytes; a file past this is no record, and is not laid.
+MOST_READ = 1024 * 1024
+PAGE = "index.html"
+# The last line of a whole record, as the machine that keeps it writes one.
+ENDS = "End of the record.\n"
+# The record is written each half hour; one this many seconds old has stopped coming.
+STOPPED = 2 * 60 * 60
+# Whitespace a page shows as written; every other control and format character is left out.
+SHOWN = {"\n", "\t"}
+HIDDEN = {"Cc", "Cf", "Zl", "Zp"}
+# The page loads nothing and runs nothing, whatever it holds: its one sheet is its own.
+HEAD = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Open work</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 2rem auto; max-width: 104ch; padding: 0 1rem; }
+body { font: 0.9rem/1.5 ui-monospace, monospace; }
+pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+p { margin: 0 0 1.5rem; opacity: 0.75; }
+</style>
+</head>
+<body>
+"""
+FOOT = "</body>\n</html>\n"
+
+
+class UnlaidError(Exception):
+    """Why no page is laid, in words for whoever reads the unit's log."""
+
+
+NO_PLAIN_FILE = "it is no plain file"
+TOO_LARGE = "it is larger than a record of open work is"
+NOT_WHOLE = "it does not end as a whole record does"
+NO_TIME = "no clock tells the time it came"
+
+
+def record(path: pathlib.Path) -> tuple[str, dt.datetime]:
+    """Read the record as a plain file through no link, whole, and say when it was written."""
+    try:
+        opened = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            about = os.fstat(opened)
+            if not stat.S_ISREG(about.st_mode):
+                raise UnlaidError(NO_PLAIN_FILE)
+            if about.st_size > MOST_READ:
+                raise UnlaidError(TOO_LARGE)
+            holds = b""
+            # A read may give less than was asked, so it is asked until none is left.
+            while len(holds) <= MOST_READ and (more := os.read(opened, MOST_READ + 1 - len(holds))):
+                holds += more
+        finally:
+            os.close(opened)
+    except OSError as why:
+        raise UnlaidError(why.strerror or str(why)) from why
+    if len(holds) > MOST_READ:
+        raise UnlaidError(TOO_LARGE)
+    words = holds.decode("utf-8", errors="replace")
+    if not words.endswith(ENDS):
+        raise UnlaidError(NOT_WHOLE)
+    try:
+        written = dt.datetime.fromtimestamp(about.st_mtime, tz=dt.UTC).astimezone()
+    except (OverflowError, ValueError, OSError) as why:
+        raise UnlaidError(NO_TIME) from why
+    return words, written
+
+
+def plain(words: str) -> str:
+    """Give words without the characters that show as nothing or turn a line about."""
+    return "".join(
+        letter for letter in words if letter in SHOWN or unicodedata.category(letter) not in HIDDEN
+    )
+
+
+def page(words: str, written: dt.datetime, *, stopped: bool) -> bytes:
+    """Give the page that shows words as text, and says when they were written."""
+    came = html.escape(written.strftime("%a %-d %b %Y %H:%M %Z"))
+    since = " None has come since, so what it says may no longer be so." if stopped else ""
+    told = f"The record below is kept on another machine, and came to this one {came}.{since}"
+    # A page leaves out a line's end that follows the opening of its block, so one is given
+    # it, and a record that opens with an empty line shows it.
+    shown = f"<pre>\n{html.escape(plain(words), quote=True)}</pre>\n"
+    return f"{HEAD}<p>{told}</p>\n{shown}{FOOT}".encode()
+
+
+def lay(path: pathlib.Path, holds: bytes) -> bool:
+    """Write a file whole or not at all, through no link, and say whether it changed."""
+    with contextlib.suppress(OSError):
+        about = os.lstat(path)
+        if stat.S_ISREG(about.st_mode) and path.read_bytes() == holds:
+            return False
+    # One name, so what a pass that was stopped left there is cleared by the next; made anew,
+    # so a link laid at it is never written through.
+    new = path.with_name(f".{path.name}.new")
+    with contextlib.suppress(FileNotFoundError):
+        new.unlink()
+    opened = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    try:
+        with os.fdopen(opened, "wb") as file:
+            file.write(holds)
+        new.replace(path)
+    except BaseException:
+        # A write that failed leaves no half of itself beside the page.
+        with contextlib.suppress(OSError):
+            new.unlink()
+        raise
+    return True
+
+
+def main() -> int:
+    """Run the one thing it does, and say what it laid."""
+    asked = argparse.ArgumentParser(
+        prog="open-work-page", description=(__doc__ or "").split("\n", maxsplit=1)[0]
+    )
+    does = asked.add_subparsers(dest="does", required=True)
+    lays = does.add_parser("lay", help="lay the record as a page, where it changed")
+    lays.add_argument(
+        "--from",
+        dest="record",
+        type=pathlib.Path,
+        required=True,
+        help="the record of open work, as plain text",
+    )
+    lays.add_argument(
+        "--into", type=pathlib.Path, required=True, help="the folder the page goes in"
+    )
+    told = asked.parse_args()
+    try:
+        words, written = record(told.record)
+    except UnlaidError as why:
+        print(
+            f"open-work-page: no page is laid: {told.record} can't be read: {why}",
+            file=sys.stderr,
+        )
+        return 1
+    stopped = time.time() - written.timestamp() > STOPPED
+    try:
+        changed = lay(told.into / PAGE, page(words, written, stopped=stopped))
+    except OSError as why:
+        where = "" if told.into.is_dir() else f" ({told.into} is not there)"
+        print(f"open-work-page: the page can't be written: {why}{where}", file=sys.stderr)
+        return 1
+    lines = words.count("\n")
+    print(f"{lines} lines laid as a page" if changed else f"the page stands: {lines} lines")
+    if stopped:
+        print(f"no record has come since {written:%Y-%m-%d %H:%M %Z}, which the page says")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
