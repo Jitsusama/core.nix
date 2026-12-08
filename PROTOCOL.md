@@ -17384,7 +17384,13 @@ is a carry whose step failed, saying which step and why.
 Before the node asks another machine to carry the quest to its own,
 it marks the quest's handover as taken from that machine, and names
 `handover` among what the quest shares of its scratch where it
-wasn't, making the folder where there is none. The end that made a
+wasn't, making the folder where there is none. A handover named is
+served whole to each end the quest's scratch is, so before it names
+one the node looks through it, and refuses the carry, asking
+nothing, on a file whose name says it holds a secret or where that
+can't be told (the look a carry's `share` step makes). The mark is
+the ask's own: the end of a worker beside a machine takes nothing
+by it. The end that made a
 worker asks it for nothing of a quest's scratch but the gates',
 lends' and outbox's files; while the mark stands and the quest is
 that worker's to write, it also asks for and takes
@@ -17394,15 +17400,18 @@ deletion, none of more than 512 MiB, none at a path longer than a
 worker may write, and none that would leave the handover here past
 what a scratch folder named for sharing may hold (A Shared Quest),
 each refusal said in the node's log. So the done file an arrival
-waits on reaches the machine the arrival starts on. The mark is
-taken away once the machine asked answers that it carried,
-whichever ask made the mark, and where this ask made it, once that
-machine refuses before any start is asked. Where it answers
-otherwise, or never, the mark stands, since an arrival may wait on
+waits on reaches the machine the arrival starts on. What the
+worker hands over so is taken wherever it differs from the copy
+here, whatever version the worker says and whatever this machine
+held of the file before, so one removed here that the worker still
+holds is taken again while the mark stands. The mark is taken away
+once the machine asked answers that it carried, whichever ask made
+the mark. Where it answers otherwise, or never, the mark stands,
+since its sessions may have been told and an arrival may wait on
 those files yet, until a later carry back from that machine is
-answered so or the quest is taken back from it, and opens nothing
-once six hours have passed since it was last made, which is longer
-than a carry runs. A mark that can't
+answered as carried or the quest is taken back from it, and opens
+nothing once six hours have passed since it was last made, which
+is longer than a carry runs. A mark that can't
 be made refuses the carry before anything is asked where the
 node's record holds that machine as a worker, and is only said in
 the node's log for any other, whose handover crosses as the rest
