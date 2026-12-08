@@ -10696,8 +10696,10 @@ the `held` id the answer names, and none of the words the other
 machine says join it is among them, since whoever joins the start
 runs them on this machine. Only whether it said any is read: a start
 it says nothing joins comes back with none, and so does one whose
-`held` isn't letters and digits alone, at most 64 of them, which is
-still answered as started. It fails with a reason when no link
+`held` is no id, 1 to 64 ASCII letters and digits alone and never
+`self`, the rule the node that counts the start refuses such a one
+by (The Worker Socket): here it is still answered as started. It
+fails with a reason when no link
 reaches the machine, its
 mycelium is too old to start sessions, or it doesn't answer within 30
 seconds.
