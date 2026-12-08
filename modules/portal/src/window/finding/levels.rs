@@ -17,11 +17,20 @@ impl<Out: Write> Window<Out> {
     /// Finds again over what's typed and what the node now holds, in
     /// the order the list was last laid in.
     pub(super) fn find(&mut self) {
+        // Another window of the realm's may have shown a cell since
+        // the list was last found, and what it wrote is a small file.
+        self.seen.read();
         let Some(typed) = self.sought() else {
             return;
         };
         let all = cells::sessions(&self.held);
         let needs = |cell: &Cell| cell.standing == Standing::NeedsYou;
+        // The cell shown is never one: each turn it takes is seen as
+        // the node says it.
+        let changed = |cell: &Cell| {
+            let turn = self.order.turns.get(&cell.address).map(String::as_str);
+            self.seen.changed(&cell.address, turn)
+        };
         let ordered = |typed: &str| finder::matching(&all, typed, &self.finding.order);
         // A quest stands where the worst of its cells does in the list
         // of every cell, so the first row is the quest of that list's.
@@ -46,6 +55,7 @@ impl<Out: Write> Window<Out> {
         };
         let holds = |lists: Lists| match lists {
             Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
+            Lists::Changed => all.iter().filter(|cell| changed(cell)).count(),
             Lists::Cells => all.len(),
             Lists::Quests => grouped().len(),
             Lists::Quest => all.iter().filter(|cell| works(cell)).count(),
@@ -61,6 +71,7 @@ impl<Out: Write> Window<Out> {
             // In the order the list of every cell has them at its
             // head, so the first row is the same cell in both.
             Lists::Needing => cells().filter(needs).map(Found::Cell).collect(),
+            Lists::Changed => cells().filter(changed).map(Found::Cell).collect(),
             Lists::Quests => {
                 let answering = grouped().into_iter().filter(within);
                 answering.map(Found::Quest).collect()

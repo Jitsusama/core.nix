@@ -45,6 +45,7 @@ use portal::keys;
 use portal::last::Last;
 use portal::node::{self, Named};
 use portal::reach::{self, Reach};
+use portal::seen::Seen;
 use portal::theme::Theme;
 use portal::window::{self, Came, Ended, Opens, Told};
 use terminal_kit::failure::shell_word;
@@ -287,6 +288,7 @@ fn open(
     // cells among the realm's, and nothing read.
     let realm = node.realm.as_deref().filter(|_| socket.is_none());
     let last = Last::of(state.as_deref(), realm);
+    let seen = Seen::of(state.as_deref(), realm);
     let watch = tell.clone();
     let held = node::cells(&node, move |heard| {
         // A window that has closed hears nothing more.
@@ -332,6 +334,7 @@ fn open(
         leaves: chords::leaving(keys::tells_shift_escape(context.environment.var("TERM"))),
         waits,
         last,
+        seen,
     };
     // The cell the window showed last is the one its end is said of.
     let (address, ended) = window::run(opens, tell, told);

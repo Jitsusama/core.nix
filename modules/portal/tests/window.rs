@@ -718,7 +718,7 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
         lists("Needs you  ")(&rows) && !gate,
         "the list of what needs him holds a cell that doesn't: {rows:#?}"
     );
-    // Out again and a row down are the quests the cells work on, and
+    // Out again and two rows down are the quests the cells work on, and
     // Return on the one typed for goes in to that quest's cells alone.
     let titled = |title: &'static str, count: &'static str| {
         move |rows: &[String]| {
@@ -726,7 +726,7 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
             rows.any(|row| row.starts_with(title) && row.ends_with(count))
         }
     };
-    running.type_in("-j");
+    running.type_in("-jj");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("a row for each quest", titled("Quests  ", "  2 of 2"));
     running.type_in("/gat");
@@ -743,7 +743,7 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
     running.until("the quests he narrowed", titled("Quests  ", "  1 of 2"));
     running.type_in("-");
     running.until("the list a level out again", lists("Portal  "));
-    running.type_in("k");
+    running.type_in("kk");
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("what needs him again", titled("Needs you  ", "  1 of 1"));
     // Typed into, it narrows as the list of every cell does, and
@@ -752,6 +752,66 @@ fn minus_and_return_go_out_and_in_through_what_the_finder_lists_to_a_cell_that_n
     running.press(KeyCode::Enter, KeyModifiers::NONE);
     running.until("the cell chosen, in the window", |rows| {
         rows[0] == "the mirror"
+    });
+}
+
+#[test]
+fn the_finder_lists_a_cell_he_was_in_that_took_a_turn_since_until_a_window_shows_it_again() {
+    let turned = |address: &str, title: &str| {
+        let mut said = cell(address, title, "quiet");
+        said["usage"] = json!({ "last_turn": "2026-12-08T10:00:00Z" });
+        said
+    };
+    let cells = json!([
+        turned("GATE01", "π - Gate on a Room - core.nix"),
+        turned("MIRROR", "π - The Mirror Builds - world"),
+    ]);
+    let (node, home) = at_home(cells, two_sessions_and_one_gone(), None);
+    // A window of the realm's showed the mirror an hour before the
+    // turn it has taken since, and none has shown the gate.
+    let seen = home.0.join(".local/state/portal/seen");
+    std::fs::create_dir_all(&seen).expect("a folder for what he saw");
+    std::fs::write(seen.join("harbour"), "MIRROR 2026-12-08T09:00:00\n").expect("what he saw");
+    let row = |rows: &[String], starts: &str| -> String {
+        let found = rows.iter().find(|row| row.trim_start().starts_with(starts));
+        found.map(|row| row.trim().to_owned()).unwrap_or_default()
+    };
+    let out_a_level = |running: &Running| {
+        running.until("the gate he named", |rows| rows[0] == "the gate");
+        running.press(KeyCode::Esc, KeyModifiers::SHIFT);
+        running.until("normal mode named", |rows| names_normal(&rows[23]));
+        running.type_in(" f");
+        running.until("the finder over the cell", |rows| {
+            !row(rows, "Cells  ").is_empty()
+        });
+        running.press(KeyCode::Esc, KeyModifiers::NONE);
+        running.type_in("-");
+    };
+    let running = started("xterm-kitty", &["gate"], node, home);
+    out_a_level(&running);
+    running.until("one cell he was in changed", |rows| {
+        row(rows, "Changed  ").ends_with("  1")
+    });
+    running.type_in("jj");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    let rows = running.until("the cells that changed", |rows| {
+        row(rows, "Changed  ").ends_with("  1 of 1")
+    });
+    let listed = |name: &str| rows[..23].iter().any(|row| row.contains(name));
+    assert!(
+        listed("The Mirror Builds") && !listed("Gate on a Room"),
+        "the mirror he left isn't listed, or the gate before him is: {rows:#?}"
+    );
+    // Opened from its row the mirror is before him, which the realm's
+    // next window reads: it lists no cell as changed.
+    running.type_in("/mir");
+    running.press(KeyCode::Enter, KeyModifiers::NONE);
+    running.until("the mirror, in the window", |rows| rows[0] == "the mirror");
+    running.closes();
+    let next = running.again(&["gate"]);
+    out_a_level(&next);
+    next.until("no cell he was in changed", |rows| {
+        row(rows, "Changed  ").ends_with("  0")
     });
 }
 
