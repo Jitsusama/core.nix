@@ -41,7 +41,7 @@ onLinux {
       read = lib.hasInfix "\"${lib.removeSuffix "=" named}\"" (builtins.readFile ./src/main.rs);
     in
     holds "call-under-load-knows-its-timer-s-minute"
-      "call-under-load's run isn't told its timer's minute in UTC, or the timer's accuracy isn't 1min."
+      "call-under-load's run isn't told its timer's UTC minute, or the timer isn't held to 1min."
       (minute != "" && ticks == "*:${minute} UTC" && accurate == "1min" && read);
 
   # Only the test call, whose Chromes must get what his apps get, sits in
