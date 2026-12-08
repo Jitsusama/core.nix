@@ -197,11 +197,14 @@ def a_quest_kept_home_says_only_how_much_it_leaves_open(kept: Kept) -> None:
             HOME, "A Private Matter", "- [ ] A private line", documents="home", priority="queued"
         ),
         plans__PLAN_1=plan("build", "- [ ] 1. Another private line"),
+        plans__PLAN_2=plan("concluded", "- [ ] 1. A private line left at its end"),
     )
     assert kept.run().returncode == 0
     quest = kept.listed()[HOME]
     assert (quest["home"], quest["open"], quest["priority"]) == (True, 2, "queued")
-    assert sorted(quest) == ["home", "id", "kind", "moved", "open", "parent", "priority", "status"]
+    assert quest["left_at_an_end"] == 1
+    said = ["home", "id", "kind", "left_at_an_end", "moved", "open", "parent", "priority", "status"]
+    assert sorted(quest) == said
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert b"rivate" not in written
     assert kept.index()["kept_home"] == 1
@@ -235,6 +238,9 @@ def any_word_for_documents_keeps_a_quest_home(kept: Kept) -> None:
         .replace("\nparent:", "\n parent:", 1)
         .replace("\nstatus:", "\n status:", 1),
     ]
+    # A rule indented inside a field's block of text closes no front matter.
+    block = "summary: |\n  first\n  ---\n  second\ndocuments: home\n"
+    spelled.append(plain.replace("status: active\n", f"status: active\n{block}", 1))
     for at, text in enumerate(spelled):
         kept.quest(f"QEST-20261206-SPELT{at}", text)
     assert kept.run().returncode == 0
@@ -270,6 +276,9 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "secretKey: " + "hunter8e" * 2,
         "AuthToken=" + "hunter8f" * 2,
         "PASSWORD2=" + "hunter8g" * 2,
+        "Log in. **Password:** " + "hunter8i" * 2,
+        "then **Password**: " + "hunter8j" * 2,
+        "and `DB_PASSWORD`: `" + "hunter8k" * 2 + "`",
         # Split by a mark that shows as nothing, which goes out joined.
         "set pass" + "\u200b" + "word: " + "hunter8h" * 2,
         "push with gh" + "\u200d" + "p_" + "A1b2C3d4" * 3,
@@ -358,6 +367,8 @@ def a_document_no_person_wrote_costs_a_pass_little(kept: Kept) -> None:
     # a plan of fences nothing closes, and a plan of nothing but boxes.
     run = "- [ ] 1. " + "a-b_" * 100_000 + " password: " + "hunter9z" * 2
     stray = ["~~~x"] * 50_000
+    # Each fence shorter than the last, over a long tail: once a search to the end for each.
+    stray += ["~" * length + "x" for length in range(1500, 2, -1)] + [""] * 300_000
     kept.quest(
         OPEN,
         readme(OPEN, "Pasted Into", run, "- [ ] 2. After it"),
@@ -444,6 +455,7 @@ budget: none
         "sessions": [
             {"id": "01a2f00d", "status": "active", "process": {"hostId": "not-this"}},
             {"id": "01a2f00e", "status": "detached"},
+            {"id": "sk-" + "a1b2c3d4" * 3, "status": "active"},
         ],
         "gone": ["01a20a2d"],
     }

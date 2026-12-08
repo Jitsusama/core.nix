@@ -79,6 +79,9 @@ MOST_BOXES = 5000
 # How far past its cut a line is weighed for a secret, so one that straddles the cut is found
 # and one line of any length costs a pass no more than this much of it.
 WEIGHED = 1024
+# A fence longer than this is read as this long, so a plan holds few lengths of fence and a
+# search for each one's close is made a few times and not once a line.
+LONGEST_FENCE = 16
 MOST_OF_A_ROOM = 1024 * 1024
 # A part's own marks take 5 bytes about one quest's line and 3 more than is counted about many.
 PART = 200 * 1024 - 6
@@ -116,7 +119,10 @@ SECRET = re.compile(
 # A name given a value of some length, and the names that make it a secret's: the word alone
 # or anywhere in a longer name, however joined (DB_PASSWORD, secretKey, AuthToken, PASSWORD2).
 # The name is weighed apart from the search so a long run of marks costs no more than its length.
-ASSIGNED = re.compile(r"([A-Za-z0-9_-]{1,64})[\"']?\s*[:=](?=\s*[\"']?[^\s\"']{8,})")
+# Markdown's marks for bold and code may sit about the name and before the value.
+ASSIGNED = re.compile(
+    r"([A-Za-z0-9_-]{1,64})[\"'`*]{0,4}\s*[:=](?=[\"'`*]{0,4}\s*[\"'`*]{0,4}[^\s\"'`*]{8,})"
+)
 NAMES = re.compile(
     r"(?i)passw(?:or)?d|secret|token|api[_-]?key|access[_-]?key|(?<![a-z0-9])pass(?![a-z0-9])"
 )
@@ -154,10 +160,12 @@ def folder_itself(path: pathlib.Path) -> bool:
 def front(text: str) -> tuple[list[str], int]:
     """Give the lines of a document's front matter, and the line its body starts on."""
     lines = text.split("\n")
-    if not lines or lines[0].strip() != "---":
+    if not lines or lines[0].rstrip() != "---":
         return [], 0
     for at in range(1, len(lines)):
-        if lines[at].strip() == "---":
+        # At the left edge alone: a rule indented inside a field's block of text closes
+        # nothing, or a `documents` named under it would go unread and its quest go out.
+        if lines[at].rstrip() == "---":
             return lines[1:at], at + 1
     return [], 0
 
@@ -248,6 +256,8 @@ def seats(folder: pathlib.Path, own: list[Json]) -> list[Json]:
         if seat.get("status") == "active"
         and SESSION.fullmatch(seat["id"])
         and PLAIN.fullmatch(seat.get("host") or "nowhere")
+        and not secret(seat["id"])
+        and not secret(seat.get("host") or "")
     ]
     return active[:MOST_SEATS]
 
@@ -318,7 +328,7 @@ def opens(line: str) -> tuple[str, int] | None:
     fence = FENCE.match(line)
     if not fence or (fence.group(1)[0] == "`" and "`" in fence.group(2)):
         return None
-    return fence.group(1)[0], len(fence.group(1))
+    return fence.group(1)[0], min(len(fence.group(1)), LONGEST_FENCE)
 
 
 def closes(line: str, mark: str, length: int) -> bool:
@@ -327,7 +337,7 @@ def closes(line: str, mark: str, length: int) -> bool:
     return bool(
         fence
         and fence.group(1)[0] == mark
-        and len(fence.group(1)) >= length
+        and min(len(fence.group(1)), LONGEST_FENCE) >= length
         and not fence.group(2).strip()
     )
 
@@ -590,6 +600,8 @@ def quest(folder: pathlib.Path, seen: Seen) -> Json | None:
     line["open"] = sum(len(document["items"]) for document in listed)
     if unread:
         line["unread_documents"] = unread
+    if ended:
+        line["left_at_an_end"] = ended
     if readme["home"]:
         # Its documents stay home: no title and no line, only how much it leaves open.
         return {**line, "home": True} | ({"torn": True} if readme["torn"] else {})
@@ -597,8 +609,6 @@ def quest(folder: pathlib.Path, seen: Seen) -> Json | None:
     if readme["title_withheld"]:
         line["title_withheld"] = WITHHELD
     line["seats"] = seats(folder, readme["sessions"])
-    if ended:
-        line["left_at_an_end"] = ended
     line["documents"] = listed
     return line
 
@@ -718,6 +728,10 @@ def write(quests: pathlib.Path, into: pathlib.Path, seen: Seen) -> Json:
         except BlockingIOError as why:
             busy = f"{into}: {BUSY}"
             raise UnwrittenError(busy) from why
+        except OSError:
+            # A folder that takes no lock, as on some shares, is written without one: the
+            # timer starts one pass at a time, and the lock is for a pass run by hand beside it.
+            pass
         return listed(into, (found, ended, unread), seen)
     finally:
         os.close(held)
