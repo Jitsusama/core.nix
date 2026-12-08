@@ -2,9 +2,10 @@
 
 A necromass is what a cell leaves when it ends, one JSON line a program can read: which cell it
 was, its hypha, when it was born and ended, how it ended, its turns, what it ate beside what its
-part was expected to eat, what it landed, where its tip was, what it learnt and left undone in
-its own words, and where its log lies. The humus is the folder of all of them, a file a day for
-each machine, `<humus>/<machine>/<day>.jsonl`, by the day the cell ended.
+part was expected to eat, what it landed, where its tip was, every tree it worked in or held,
+what it learnt and left undone in its own words, and where its log lies. The humus is the
+folder of all of them, a file a day for each machine, `<humus>/<machine>/<day>.jsonl`, by the
+day the cell ended.
 
 A sweep reads the session logs and writes a line for each session that has ended and has none
 yet. A session has ended when its log hasn't been written for a while, it isn't parked, no pi
@@ -129,8 +130,14 @@ EXIT
 """
 
 # The line's own version, raised when a field changes what it means. The second gave `how`
-# the mycelium's words in place of `unknown`, and `end_reason` the reason none fits.
-VERSION = 2
+# the mycelium's words in place of `unknown`, and `end_reason` the reason none fits. The
+# third says where a tree is only as the work tool said it: an older line's `path` may be a
+# folder above the tree or inside it, so nothing is removed by one. A sweep writes anew
+# only the lines it finds a log for, so an older line can stand beside this version's for
+# good: whoever removes a tree by a line's `path` reads that line's own `v` first.
+VERSION = 3
+# The first version whose lines say a tree's path only as the work tool said it.
+PATHS_AS_SAID = 3
 # What a pi host's command line runs: the harness's .mjs entry, or the .ts one a host
 # started before it.
 HOST_ENTRIES = (b"/scripts/pi-host.mjs", b"/scripts/pi-host.ts")
@@ -193,9 +200,15 @@ RESULT = '"message":{"role":"toolResult"'
 STAMPED = re.compile(r'"timestamp":"([^"]+)"')
 OWN_WORDS = re.compile(r"^necromass:\s*(\{.*\})\s*$", re.MULTILINE)
 DOLLARS = re.compile(r"\$\s?(\d+(?:\.\d+)?)")
-# The tree the work tool says it acted on: alone on its answer's first line after its mark,
-# or as where a commit was recorded.
-TREE_SAID = re.compile(r"\A\S (\S+)$|\bin (\S+) at [0-9a-f]{7,40}\b", re.MULTILINE)
+# The tree the work tool says it acted on, on its answer's first line after its mark and
+# nowhere further in: alone, or as what is on a branch, or as where paths were recorded.
+# What an answer quotes below that line names no tree.
+# The work tool's actions that cut a tree: only their answers give a tree's key and path.
+CUTS = frozenset({"tree", "snapshot"})
+HEX = "[0-9a-f]{7,40}"
+TREE_SAID = re.compile(
+    rf"\A\S (?:(\S+)(?:$| is on \S)|Recorded \d+ paths? in (\S+) at {HEX}\b)", re.MULTILINE
+)
 # What a merge that went through says it merged, and a change named by where it is.
 # It is looked for only where a word starts, so a long run of anything is passed once.
 MERGED_SAID = re.compile(r"(?<!\S)(\S+#\d+) merged\b")
@@ -320,23 +333,86 @@ class Tip:
     tree: str | None = None
     branch: str | None = None
     commit: str | None = None
+    # Every tree it worked in, in the order it first did, each with the branch, the commit,
+    # the path and the repository last named there.
+    worked: dict[str, dict[str, str | None]] = field(default_factory=dict)
+    # The tree each other name stands for: what a call asked by, where its answer named the
+    # tree otherwise, as one asked for by a path and answered by its key.
+    known: dict[str, str] = field(default_factory=dict)
 
     def _at(self, tree: str | None) -> None:
         """Move to a tree, leaving behind the branch and commit of the one before."""
         if tree and tree != self.tree:
             self.tree, self.branch, self.commit = tree, None, None
 
+    def _keep(self, said: dict[str, str | None], under: dict[str, str | None]) -> None:
+        """Hold what is known of the tree it is in, beside what an earlier stay there said.
+
+        What this stay doesn't say, an earlier one does, then one `under` another name of the
+        tree; and the tip is at the branch and commit so held, as it was when it left.
+        """
+        if self.tree:
+            was = self.worked.get(self.tree, {})
+            now = {"branch": self.branch, "commit": self.commit} | said
+            kept = {name: now[name] or was.get(name) or under.get(name) for name in now}
+            self.worked[self.tree] = kept
+            self.branch, self.commit = kept["branch"], kept["commit"]
+
     def asked(self, arguments: object) -> None:
         """Take the tree and branch a call of the work tool names."""
-        self._at(words(within(arguments, "tree")))
+        tree = words(within(arguments, "tree"))
+        self._at(self.known.get(tree, tree) if tree else None)
         branch = words(within(arguments, "branch")) or words(within(arguments, "name"))
         self.branch = branch or self.branch
 
-    def answered(self, text: str, details: object) -> None:
-        """Take what the work tool answered: the tree it acted on, and a commit it made."""
-        if tree := TREE_SAID.search(text):
-            self._at(tree[1] or tree[2])
+    def answered(self, arguments: object, text: str, details: object) -> None:
+        """Take what the work tool answered: the tree it acted on, and a commit it made.
+
+        The tree is held as worked in only here, by the name the answer gives it, so one
+        asked for by its path and answered by its key is one tree: what was held under the
+        name asked by, and the branch asked for with it, are the answered tree's.
+
+        Where the tree is comes from the answer alone, never from the path asked by, which
+        may be a folder inside the tree, nor cut from it at the tree's key, which may be a
+        folder above. An answer that cuts a tree gives its key beside its words, which
+        names the tree whatever its first line reads, and its path beside that key, which
+        is taken where it is whole. Another action's answer may hold a key or a path of its
+        own, as a bundle's, so neither is taken from one. A cut's path stands whatever a
+        later call asks by. Else the tree's own name says where it is, where the answer
+        names it by a path. Whoever removes a tree by this path would remove the wrong
+        folder on a guess, so none is made.
+        """
+        asked = words(within(arguments, "tree"))
+        cuts = words(within(arguments, "action")) in CUTS
+        key = words(within(details, "key")) if cuts else None
+        at = words(within(details, "path")) if key else None
+        said = TREE_SAID.search(text)
+        named = key or ((said[1] or said[2]) if said else None)
+        under: dict[str, str | None] = {}
+        if named and named != self.tree:
+            self._at(named)
+            if asked:
+                self.known[asked] = named
+                under = self.worked.pop(asked, {})
+        branch = words(within(arguments, "branch")) or words(within(arguments, "name"))
+        self.branch = branch or self.branch
         self.commit = words(within(details, "commit")) or self.commit
+        own = named if named and named.startswith("/") else None
+        path = at if at and at.startswith("/") else own
+        self._keep({"path": path, "repo": words(within(arguments, "repo"))}, under)
+
+    def held(self, key: str | None) -> str | None:
+        """Give the tree a presence's key names.
+
+        A presence names a tree by its folder's last part, which is the tree's name where
+        the cell worked in it under that, and else the one tree it asked for by a path that
+        ends so. A key that fits several, or none, names only itself.
+        """
+        if key is None or key in self.worked:
+            return key
+        names = [*self.known.items(), *((tree, tree) for tree in self.worked)]
+        ends = {tree for name, tree in names if name.rsplit("/", 1)[-1] == key}
+        return ends.pop() if len(ends) == 1 else key
 
 
 @dataclass
@@ -475,7 +551,7 @@ class Reading:
             return
         if tool == "work":
             self.tip.asked(asked)
-            self.tip.answered(said(within(message, "content")), details)
+            self.tip.answered(asked, said(within(message, "content")), details)
         elif tool and within(details, "ok") is True and within(details, "merged") is True:
             # A merge only queued hasn't landed. One that went through says what it merged,
             # and where it doesn't, what was asked for names it.
@@ -833,6 +909,42 @@ def derived(hypha: str | None, session: str) -> str:
     return hypha.rsplit("-", 1)[-1] if hypha else session[-8:].upper()
 
 
+def unplaced(named: object) -> object:
+    """Give what names a tree without where it says the tree is."""
+    return named | {"path": None} if isinstance(named, dict) else named
+
+
+def trees(
+    reading: Reading, presence: object, before: object, machine: str
+) -> list[dict[str, str | None]]:
+    """Every tree a cell worked in or held, each with where it is and what it was at.
+
+    Each has its branch, its commit, its machine, its path and its repository, as far as
+    anything says. The log names a tree at each call of the work tool that went through, in
+    the order the cell first worked there; its presence names those it held; and a line
+    `before` this one, of the same end, those the presence has since let go. Of one tree the
+    log's word outranks the presence's, and the presence's the older line's. A tree is on the
+    machine its line is of unless whoever named it says another, so a room's trees aren't
+    looked for at home. An older line's path is taken only where its version says paths as
+    the work tool said them: one from before that may be a guess, and is left unsaid. A
+    presence's is never taken: it names a tree by its folder's last part, which may be
+    another tree's here, and the harness writes no path there.
+    """
+    logged = [{**said, "tree": tree} for tree, said in reading.tip.worked.items()]
+    as_said = figure(within(before, "v")) >= PATHS_AS_SAID
+    held = [unplaced(named) for named in each(within(presence, "trees"))]
+    older = [named if as_said else unplaced(named) for named in each(within(before, "trees"))]
+    found: dict[str, dict[str, str | None]] = {}
+    for named in (*logged, *held, *older):
+        tree = words(within(named, "tree")) or reading.tip.held(words(within(named, "key")))
+        if tree is None:
+            continue
+        known = found.setdefault(tree, {"tree": tree})
+        for name in ("branch", "commit", "machine", "path", "repo"):
+            known[name] = known.get(name) or words(within(named, name))
+    return [known | {"machine": known["machine"] or machine} for known in found.values()]
+
+
 def own_lines(own: object, named: str, at_most: int) -> list[str]:
     """Take a cell's own lines under a name, as many and as long as a necromass keeps."""
     lines = [line for line in each(within(own, named)) if isinstance(line, str)]
@@ -908,6 +1020,8 @@ def necromass(
         "landings": reading.landings,
         "ticked": ticked,
         "tip": tip(reading, presence, before),
+        # What a claim on a tree goes by is the session beside these, and each tree's key.
+        "trees": trees(reading, presence, before, places.machine),
         "learnt": learnt,
         "undone": undone,
         "title": reading.title
@@ -923,7 +1037,7 @@ def necromass(
 # What is held of each line the humus has: what a count and a later line ask of it.
 KEPT_OF_A_LINE = frozenset(
     {"v", "ended", "how", "ended_by", "learnt", "undone", "cell", "hypha", "landings"}
-    | {"ticked", "tip", "title"}
+    | {"ticked", "tip", "title", "trees"}
 )
 
 

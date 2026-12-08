@@ -57,7 +57,9 @@ in
         };
         # Local snapshots hold what's been deleted since the last backup;
         # thinning them frees it, most urgently first, and loses only
-        # restore points the backup disk has anyway.
+        # restore points the backup disk has anyway. It names the whole
+        # disk and takes none of its files, so no keep holds it off: held
+        # as a command that clears its folder is, every keep stopped it.
         time-machine = lib.mkDefault {
           kind = "producer";
           command = [
@@ -68,6 +70,7 @@ in
             "4"
           ];
           path = "/";
+          leaves_files = true;
           from = "nearly-full";
           timeout = "10m";
         };

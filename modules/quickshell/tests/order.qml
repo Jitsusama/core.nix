@@ -93,6 +93,15 @@ QtObject {
             sorted([{ name: "dock", rssi: -60 }, { name: "airport", rssi: -70 },
                 { name: "bus", rssi: -40 }, { name: "cafe", rssi: -60 }], heard),
             "bus cafe dock airport");
+        // As Machines orders a realm's (RealmMachines.js): each name
+        // broken into its pieces once, by whoever sorts, and read from there.
+        const rooms = ["room 10", "Room 9", "anchor", "room 1"].map(name => (
+            { name: "unread", said: name, stands: name === "anchor" ? 0 : 1,
+                pieces: Order.pieces(name) }));
+        check(failures, "live: by each name's pieces where they're given, numbers by value",
+            Order.sorted(rooms, Order.live({ stands: row => row.stands,
+                pieces: row => row.pieces })).map(row => row.said).join(", "),
+            "anchor, room 1, Room 9, room 10");
 
         check(failures, "amounts: the largest first",
             sorted([{ name: "sh", used: 1 }, { name: "chrome", used: 90 },

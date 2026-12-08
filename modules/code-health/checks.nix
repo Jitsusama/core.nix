@@ -92,17 +92,22 @@
       "code-health isn't handed every folder a repository is given."
       (handed "some=apps/web" && handed "some=infra/web" && handed "one=apps/one");
   # cadence's hourly read holds each measure against the target and owner
-  # a machine sets, so code-health reads each hour and is handed both: a
-  # repository's owner, a measure's own owner, and each target, with the
-  # day it was set and the note saying why, its % and $ doubled, as
-  # systemd expands them in ExecStart. A note holding a backslash, a line
-  # feed or a carriage return is refused when the machine is built, as
+  # a machine sets, so code-health is handed both, and reads once a day,
+  # as its figures are held to targets a week of days sets: at the first
+  # of three starts where code-health says a read is due and no call is
+  # on in the account, a start either stops ending unfailed, and past a
+  # mark of memory the kernel takes its pages first, with no limit that
+  # would kill it. It's handed a repository's owner, a measure's own
+  # owner, and each target, with the day it was set and the note saying
+  # why, its % and $ doubled, as systemd expands them in ExecStart. A
+  # note holding a backslash, a line feed or a carriage return is
+  # refused when the machine is built, as
   # systemd would unescape the one and end the line at the others, and
   # code-health would stop for every repository; so is a set day that isn't
   # on the calendar or names a measure with no target, which code-health
   # would refuse. The file a repository says its own figures in is handed
   # too, so the hour holds it where the ref read does.
-  code-health-reads-hourly-against-targets =
+  code-health-reads-once-a-day-against-targets =
     let
       judgedBy =
         { note, setOn }:
@@ -143,17 +148,43 @@
           pkgs.lib.toList home.systemd.user.services.code-health.Service.ExecStart
         );
       home = noted "held at 50% of $HOME's = three";
+      service = home.systemd.user.services.code-health.Service;
+      # What a start is stopped by: code-health's own word that no read
+      # is due, asked first by a shell that stops a start only where it
+      # ends at 1, its no, so a fault of its own stops none; then a shell
+      # asked for the reverse of a-call-is-on's answer about this machine,
+      # given ten seconds to answer in. Each program is the machine's own
+      # build, so it's told by its name, not its path.
+      built = "/nix/store/[^ /]+";
+      stoppedBy = [
+        "${built}/bin/(ba)?sh -c '${built}-code-health-[^ /]+/bin/code-health due; [[] [$][$][?] -ne 1 []]'"
+        "${built}/bin/(ba)?sh -c '! ${built}/bin/timeout 10 ${built}-a-call-is-on-[^ /]+/bin/a-call-is-on --here'"
+      ];
+      stops =
+        builtins.length service.ExecCondition == 2
+        && pkgs.lib.all (stop: stop) (
+          pkgs.lib.zipListsWith (
+            pattern: condition: builtins.match pattern condition != null
+          ) stoppedBy service.ExecCondition
+        );
       started = startedBy home;
       handed = pair: pkgs.lib.hasInfix (pkgs.lib.escapeShellArgs pair) started;
       refusedFrom = home: !(builtins.tryEval (builtins.deepSeq (startedBy home) true)).success;
       refused = note: refusedFrom (noted note);
       refusedDay = setOn: refusedFrom (dayed setOn);
     in
-    holds "code-health-reads-hourly-against-targets"
-      "code-health doesn't read each hour, or a read that hangs isn't ended in twenty minutes, or it isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
+    holds "code-health-reads-once-a-day-against-targets"
+      "code-health doesn't start three times a day at forty past, one missed made up for, or a start isn't stopped unfailed where it says no read is due, a fault of its own stopping none, or while a call is on in the account, or it isn't in the background slice on at most one core at half the weight of other background work with its pages taken first past 2G and no limit that kills it, or a read that hangs isn't ended in twenty minutes, or it isn't handed a repository's targets, the days they were set, notes, owners and the file of its own figures, or a day it would refuse was built."
       (
-        home.systemd.user.timers.code-health.Timer.OnCalendar == "hourly"
-        && home.systemd.user.services.code-health.Service.TimeoutStartSec == "20min"
+        home.systemd.user.timers.code-health.Timer.OnCalendar == "*-*-* 05,11,17:40:00"
+        && home.systemd.user.timers.code-health.Timer.Persistent
+        && stops
+        && service.Slice == "background.slice"
+        && service.MemoryHigh == "2G"
+        && !(service ? MemoryMax)
+        && service.CPUQuota == "100%"
+        && service.CPUWeight == 50
+        && service.TimeoutStartSec == "20min"
         && handed [
           "--target"
           "some/long-files=3"
@@ -192,9 +223,55 @@
           "some=rules/held.nix"
         ]
       );
+  # A day is read once, and again only where its read left a repository
+  # out: code-health's own word, asked before each of the day's starts
+  # (src/due.rs, home.nix), is that a read is due before any is made,
+  # that one is due again after a read that couldn't reach a repository,
+  # naming it, and that none is once a read reached them all, ending at
+  # 1, the one end the unit takes as its no. It's asked as the unit asks
+  # it, with no folder named, of the account's own state. Read by the
+  # day's figures file alone, a read that left one out stood for the day,
+  # and what an hourly read mended within the hour stayed unread until
+  # the next day.
+  code-health-reads-again-after-a-partial-read =
+    pkgs.runCommandLocal "code-health-reads-again-after-a-partial-read"
+      {
+        nativeBuildInputs = [
+          (pkgs.callPackage ./package.nix { })
+          pkgs.git
+        ];
+      }
+      # Kept in Nix because it is this check's whole body, run only inside
+      # this derivation on the code-health Nix builds, and what it asks is
+      # judged in Rust, by src/due.rs's own cases.
+      ''
+        export HOME=$TMPDIR XDG_STATE_HOME=$PWD/state
+        export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
+        git init -q repo
+        echo 'a line' > repo/file
+        git -C repo add -A
+        git -C repo -c user.name=someone -c user.email=someone@example.com commit -q -m "a file"
+        if ! code-health due; then
+          echo "no read was due before any was made" >&2
+          exit 1
+        fi
+        code-health --repo some=$PWD/repo --ref some=HEAD --repo gone=$PWD/gone > /dev/null
+        if ! code-health due | grep -q 'left out gone'; then
+          echo "a read that left a repository out wasn't due again, naming it" >&2
+          exit 1
+        fi
+        code-health --repo some=$PWD/repo --ref some=HEAD > /dev/null
+        ended=0
+        code-health due || ended=$?
+        if [ "$ended" -ne 1 ]; then
+          echo "asked again the day a read reached every repository, it ended $ended, not 1" >&2
+          exit 1
+        fi
+        touch $out
+      '';
   # The hour holds a repository to the figures the ref read holds in the
   # file it names, ahead of its machine's, so a figure raised with its
-  # reason holds from the hour it's merged: read from the machine alone,
+  # reason holds from the read after it's merged: read from the machine alone,
   # core's raised figures were asked of a folder's owner as counts past
   # the figure of the copy the machine was last built from. A file that
   # can't be read leaves the machine's target holding, and is warned of

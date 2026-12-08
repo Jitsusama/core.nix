@@ -22,9 +22,11 @@ use serde_json::{Value, json};
 mod common;
 mod kept;
 mod said;
-use common::{Running, command, state, to_dos, until};
+mod started;
+use common::{Running, state, to_dos, until};
 use kept::{says_done, start_heard, start_keeping};
 use said::refusal;
+use started::{begun, command};
 
 /// A second name, in `dir`, for the file at `path` as it is now. The
 /// daemon writes a file anew and renames it, so once it has written
@@ -170,7 +172,7 @@ fn a_folder_of_its_own_that_is_a_link_is_written_through_by_nothing_and_kept_onc
     let mut command = command(dir.path(), Path::new("none"));
     command.arg("--own").arg(dir.path().join("own"));
     let mut running = Running {
-        child: command.stderr(Stdio::piped()).spawn().unwrap(),
+        child: begun(command.stderr(Stdio::piped())),
         verdicts: dir.path().join("own/verdicts.json"),
     };
     // What the daemon says to its journal, a line at a time.

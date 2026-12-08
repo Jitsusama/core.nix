@@ -16,6 +16,7 @@ use serde_json::Value;
 mod common;
 mod kept;
 mod said;
+mod started;
 mod wakes;
 use common::{Running, state, to_dos, until};
 use kept::{says_done, start_heard, start_keeping};
@@ -176,7 +177,7 @@ fn the_folder_of_its_to_dos_is_heard_though_its_verdicts_are_written_there() {
     fs::create_dir_all(dir.path().join("waiting")).unwrap();
     // The file beside the to-dos, in their very folder.
     let verdicts = dir.path().join("waiting/verdicts.json");
-    let child = writing_at(dir.path(), &verdicts).spawn().unwrap();
+    let child = started::begun(&mut writing_at(dir.path(), &verdicts));
     let running = Running { child, verdicts };
     until(&running, |v| v["items"].is_object());
     // Written after its first tick, so only a change heard there finds it.

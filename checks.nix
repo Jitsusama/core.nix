@@ -619,6 +619,7 @@ gather {
     ./modules/desk-facts/checks.nix
     ./modules/device-check/checks.nix
     ./modules/dictation/checks.nix
+    ./modules/disk-dirtiers/checks.nix
     ./modules/disk-guard/checks.nix
     ./modules/disk-loss-panic/checks.nix
     ./modules/disko/checks.nix
@@ -673,6 +674,7 @@ gather {
     ./modules/meaning/checks.nix
     ./modules/memory-modules/checks.nix
     ./modules/merge-net/checks.nix
+    ./modules/merge-ready/checks.nix
     ./modules/mic-mute-light/checks.nix
     ./modules/model-relay/checks.nix
     ./modules/mpv/checks.nix
@@ -697,6 +699,7 @@ gather {
     ./modules/notices/checks.nix
     ./modules/omni/checks.nix
     ./modules/onepassword/checks.nix
+    ./modules/open-quests/checks.nix
     ./modules/open-with/checks.nix
     ./modules/openssh/checks.nix
     ./modules/pain-points/checks.nix

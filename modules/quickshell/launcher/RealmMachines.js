@@ -143,14 +143,17 @@ function startNote(placed, record, place) {
 // The machines in the order they're listed: this one first, then those
 // reached, then those out of reach, each by name, as Order.js orders live
 // states. A machine two realms both list is one machine, kept once with
-// the realm that said it last.
+// the realm that said it last, the very record given unless it's this
+// machine by another realm's word alone, so what's kept by a record
+// stands while the record does.
 function ordered(records) {
     const latest = {};
     for (const record of records) {
         const kept = latest[record.name];
         if (!kept || Date.parse(record.measured_at) > Date.parse(kept.measured_at)) {
-            latest[record.name] = Object.assign({}, record, { here: record.here === true
-                || kept?.here === true });
+            const here = record.here === true || kept?.here === true;
+            latest[record.name] = (record.here === true) === here ? record
+                : Object.assign({}, record, { here });
         }
     }
     const rank = record => {
@@ -159,8 +162,14 @@ function ordered(records) {
         }
         return reached(record) ? 1 : 2;
     };
-    return Order.sorted(Object.values(latest),
-        Order.live({ stands: rank, name: record => record.name }));
+    // How each stands and its name's pieces are worked out once, not at
+    // every comparing: breaking both names apart each time was nearly all
+    // of ordering 50 machines, 2.3 ms on a cloud machine at every waking
+    // (2026-12-08).
+    const ranked = Object.values(latest).map(record => ({ record, stands: rank(record),
+        pieces: Order.pieces(record.name) }));
+    return Order.sorted(ranked, Order.live({ stands: one => one.stands,
+        pieces: one => one.pieces })).map(one => one.record);
 }
 
 // The key of the machine `name`'s row, which Machines gives its rows and
@@ -353,5 +362,27 @@ function drawer(record, place) {
         eyebrow: filled(said, "on", { realm: record.realm ?? "" }),
         title: record.name,
         facts: facts.filter(one => one !== null)
+    };
+}
+
+// A machine's drawer, worked out as it's asked for, from the record and
+// place `read` gives then, `{ record, place }`, and kept while it gives
+// the very ones. A node tells a change at each measuring, so worked out
+// as its row was made, each machine's drawer was worked out again as the
+// launcher woke Machines, for drawers nobody opened: two thirds of what
+// its rows cost, 6.4 of 9.7 ms for 50 machines on a cloud machine, and
+// Machines held 14 to 26 ms of each of Joel's openings' waking
+// (2026-12-08). Read as it's asked, it says the machine as it's measured
+// now though its row stands from before.
+function drawerLater(read) {
+    let from = null;
+    let drawn = null;
+    return () => {
+        const now = read();
+        if (from === null || from.record !== now.record || from.place !== now.place) {
+            from = now;
+            drawn = drawer(now.record, now.place);
+        }
+        return drawn;
     };
 }

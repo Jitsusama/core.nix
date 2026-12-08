@@ -150,20 +150,23 @@ QtObject {
             false], [`xdg-open ${place}`]]);
         if (opening !== wanted)
             failures.push(`a session's Map act opens only what the daemon served: ${opening}`);
-        // Its drawer's line of acts leaves Map to the step inside, and
+        // Its drawer's line of acts leaves Map and Carry Home to the step inside, and
         // names every other act it's offered that the words know, in their
         // order, Return's by its mark: a fifth act took a second line from
         // the drawer's prose, and an act a newer daemon serves, which the
         // words say back as its key, is none this shell can do (Y2YBTS,
         // 2026-12-05).
         const worded = { "verb:agent:switch": "Go To", "verb:agent:talk": "Talk",
-            "verb:agent:map": "Map", "verb:agent:pause": "Pause" };
+            "verb:agent:map": "Map", "verb:agent:pause": "Pause",
+            "verb:agent:carry": "Carry Home" };
         const line = ids => SessionRow.named(ids, "talk", key => worded[key] ?? key)
             .map(one => `${one.key}${one.name}`).join(" ");
         const lined = [line(SessionRow.offered(mapped, "verb:agent:talk", ["talk"]).ids),
-            line(["switch", "soar", "talk", "map", "pause"]), line(["soar"]), line([])].join("; ");
+            line(["switch", "soar", "talk", "map", "pause", "carry"]), line(["soar"]),
+            line([])].join("; ");
         if (lined !== "Go To \u21b5Talk Pause; Go To \u21b5Talk Pause; ; ")
-            failures.push(`a session's drawer names each act it can do, but Map: ${lined}`);
+            failures.push("a session's drawer names each act it can do, but Map and Carry Home: "
+                + lined);
         // Where Return's own act is the one left off, no other takes its
         // mark: the line marks none, rather than one Return doesn't do.
         const unmarked = ["soar", "map"].map(marked => SessionRow.named(
@@ -194,7 +197,10 @@ QtObject {
         if (nameless !== "")
             failures.push(`each maker in the view's source is read by its name: ${nameless}`);
         const makes = readAs.filter(found => found !== null).map(found => found[1]);
-        const shellOffers = ["map"];
+        // Map and Carry Home are the daemon's alone to offer, where it was
+        // told of a map and where a session's quest runs on another
+        // machine, so the shell's own list holds neither.
+        const shellOffers = ["map", "carry"];
         for (const stands of ["working", "paused", "parked"])
             for (const windowed of [true, false])
                 for (const id of SessionRow.acts(stands, windowed, true))
@@ -203,7 +209,29 @@ QtObject {
         const unread = shellOffers.filter(id => !makes.includes(id)).join(" ");
         if (unread !== "")
             failures.push(`the view's source is read for each act it makes: ${unread} unread`);
-        const known = Beside.json(Qt.resolvedUrl("words.json")).things.map(thing => thing.id);
+        const launchersWords = Beside.json(Qt.resolvedUrl("words.json"));
+        const things = launchersWords.things;
+        const known = things.map(thing => thing.id);
+        // A carry says each thing by a word of its act (CarryBack.js), and
+        // a word lost says nothing: a refusal, a walk or a press that did
+        // nothing would pass in silence.
+        const carryWords = ["carrying", "unanswered", "unread", "unasked", "outside", "already",
+            "dropped"];
+        const homeWords = carryWords.concat(["carried", "sends", "elsewhere", "unnamed"]);
+        const unsaid = (id, words) => {
+            const said = things.find(thing => thing.id === id)?.said ?? {};
+            return words.filter(word => String(said[word] ?? "") === "")
+                .map(word => `${id} ${word}`);
+        };
+        const wordsLost = unsaid("verb:carry:back", carryWords)
+            .concat(unsaid("verb:agent:carry", homeWords)).join(", ");
+        if (wordsLost !== "")
+            failures.push(`each word a carry says by is in the launcher's words: ${wordsLost}`);
+        // A carry refused or never answered is said by its act, `carry`
+        // (CarryBack.js), which read "not done" while no word said what it did.
+        const carriedSaid = launchersWords.field?.becoming?.did?.carry ?? "";
+        if (carriedSaid !== "carried")
+            failures.push(`a carry not done says it wasn't carried: "${carriedSaid}"`);
         const wordless = makes.filter(id => !known.includes(`verb:agent:${id}`)).join(" ");
         if (wordless !== "")
             failures.push(`each of the view's ${makes.length} acts has a word: ${wordless}`);
@@ -220,6 +248,28 @@ QtObject {
             .filter(said => !view.includes(said)).join(" | ");
         if (wired !== "")
             failures.push(`the view makes its served rows of what the shell can say: ${wired}`);
+        // Carry Home's own wiring is the view's alone to hold, as no check
+        // lays a session on a second machine: it takes the act where the
+        // daemon serves it on a row of its own too, sends it only to this
+        // machine as the node names it, only from his own Return, the
+        // ask its row said, once, and tells the foot where it went, as
+        // its source says each.
+        const carried = ["one.key !== \"verb:carry:back\" && one.key !== \"verb:agent:carry\"",
+            "one.key === \"verb:agent:carry\" ? { home: homes() } : {}",
+            "home: homes()\n        }, \"verb:agent:carry\");",
+            "Object.assign({ asking: carriesAsked }, served)",
+            "const home = Sessions.machineByNode();",
+            "one.key === \"verb:agent:carry\" ? sessionAt(one.ask?.address) : null;",
+            "shown: `agent:${session.address}` } : { row };",
+            "refused: (shown, why, named) => provider.refused(shown, why, named),",
+            "own: () => Sprouting.fromJoel(provider.launcher ?? null),",
+            "says: tells => provider.launcher?.tellOnOpen(tells)",
+            "settled: () => provider.launcher?.heldAgreed?.([provider])",
+            "note: CarryBack.sends(served, Words.of(\"verb:agent:carry\").said ?? {}),",
+            "run: () => provider.carryHome(current(), served)", "ask: served,"]
+            .filter(said => !view.includes(said)).join(" | ");
+        if (carried !== "")
+            failures.push(`the view sends a carry home only home, once, saying it: ${carried}`);
         // An act a newer daemon serves that this shell makes nothing of
         // leaves the others whole and in their order, and is told of once
         // however often the step in is made (Y2YBTS, 2026-12-05).
@@ -437,20 +487,26 @@ QtObject {
             + "stillComing startedStillComing cameAfterAll startedCameAfterAll")
             failures.push(`the whys said plainly: "${plainWhys}"`);
 
-        // Past 80% of its window its row says how full, in whole percent,
-        // and nothing under it or where the record says no context.
-        const figureWords = { full: "{share}% full", contextOf: "{used} of {limit}",
-            turnTook: "{took} \u00b7 {out} out", firstToken: "{took} first token",
-            tokensOf: "{sent} in \u00b7 {out} out", cacheRead: "{share}% read" };
-        const fills = [[842, 1000, "84% full"], [799, 1000, ""], [null, 200000, ""],
-            [5, 0, ""]].map(([used, limit, want]) => {
-            const got = SessionRow.full({ context: { used, limit } }, figureWords);
-            return got === want ? "" : `${used} of ${limit}: "${got}", not "${want}"`;
-        }).filter(one => one !== "");
-        if (SessionRow.full(undefined, figureWords) !== "")
-            fills.push("one with no usage said it was full");
-        for (const fill of fills)
-            failures.push(`how full: ${fill}`);
+        // A row says how full its session is in the vocabulary's words for
+        // it, wherever the item stands and however long it's kept, as
+        // behind a talk's; one saying only how it stands and what it
+        // spent says none, nor does an orchestrator's "1 needs you", which
+        // the agents daemon keeps as long (modules/agents/src/top.rs).
+        const full = "{share}% full";
+        const fills = JSON.stringify([
+            SessionRow.saysFull(SessionRow.side("working", "$4.20", "84% full"), full),
+            SessionRow.saysFull([{ said: "84% full", keep: 5 }, { said: "parked", keep: 4 }], full),
+            SessionRow.saysFull([{ said: "answered", keep: 6 }, { said: "100% full", keep: 5 }],
+                full),
+            SessionRow.saysFull([{ said: "1 needs you", keep: 5 }, { said: "2 working", keep: 4 }],
+                full),
+            SessionRow.saysFull([{ said: "% full", keep: 5 }, { said: "very% full", keep: 5 }],
+                full),
+            SessionRow.saysFull(SessionRow.side("working", "$4.20", ""), full),
+            SessionRow.saysFull([], full), SessionRow.saysFull(undefined, full),
+            SessionRow.saysFull([{ said: "84% full", keep: 5 }], undefined)]);
+        if (fills !== "[true,true,true,false,false,false,false,false,false]")
+            failures.push(`how full a row says it is, by its side: ${fills}`);
         // Landed's row says at its right how many landed today, never
         // how many are to read, which For You alone counts.
         const standing = { today: "{count} today", none: "none today" };
@@ -514,6 +570,15 @@ QtObject {
             .map(one => Landed.sideOf(one, landedSides, "2026-11-07", counted)).join(" | ");
         if (going !== "replying | 11:19 | 11:19")
             failures.push(`a landing's side while Joel's words go: "${going}"`);
+        // The landing he's on is the one whose drawer is out, or else the
+        // one whose step he stands in, so a step into it reads nothing.
+        const inFold = [{ row: { key: "fold" } }];
+        const inStep = inFold.concat([{ row: { key: "row", readsLanding: "a" } }]);
+        const onNow = [[{ readsLanding: "a" }, []], [null, inStep], [{ readsLanding: "b" }, inStep],
+            [{ key: "other" }, inFold], [null, inFold], [null, []]]
+            .map(([drawn, steps]) => Landed.on(drawn, steps)).join(" | ");
+        if (onNow !== "a | a | b |  |  | ")
+            failures.push(`the landing he's on, by its drawer or its step: "${onNow}"`);
 
         // Agents' Recent is the agents daemon's (modules/agents/src/recent.rs),
         // which lists, leaves out and notes each; when one closed, at its
@@ -567,6 +632,16 @@ QtObject {
             if (owns(holder) !== want)
                 failures.push(`${what}: talked to "${owns(holder)}", not "${want}"`);
         }
+        // A cwd is read as its record says it, however many slashes run
+        // inside it: one deep in a tree past two million of them is found
+        // at once, where a pattern for the slashes it ends with, tried
+        // from each of the run, would outlast this check.
+        const deep = [{ address: "DEEP", changed: 1,
+            presence: { cwd: `/home/ada/trees/tidepool${"/".repeat(2000000)}deep` } }];
+        const found = Holders.owners(deep, { path: "/home/ada/trees/tidepool",
+            owner: { kind: "worktree", name: "tidepool" } }).map(one => one.address).join(" ");
+        if (found !== "DEEP")
+            failures.push(`a session past a long run of slashes: talked to "${found}"`);
 
         // Who a talk goes to outlasts how it stands, so a narrow row keeps
         // "Listening Quest" whole rather than cutting it to "Quest".
@@ -753,6 +828,16 @@ QtObject {
         if (JSON.stringify(toldBack) !== JSON.stringify(toldFoot.slice(0, 2))
             || toldBack === null || toldBack[1] === "")
             failures.push(`unsteered gives what it told: ${JSON.stringify([toldBack, toldFoot])}`);
+        // One asked from the void's line's thread is said on that thread's
+        // foot, so its words are given and the launcher is told nothing: told
+        // too, they'd wait for its next opening and be said a second time.
+        toldLauncher.length = 0;
+        const toldQuietly = SessionRow.unsteered(launcherStandIn, machineSaid, { act: "wake",
+            actName: "Wake", why: "", address: "PARKED", name: "Parked Quest",
+            called: "Parked Quest", held: false, quiet: true }, "alert");
+        if (JSON.stringify(toldQuietly) !== JSON.stringify(toldBack) || toldLauncher.length !== 0)
+            failures.push("unsteered from a thread gives its words and tells the launcher "
+                + `nothing: ${JSON.stringify([toldQuietly, toldLauncher])}`);
         const takenBack = SessionRow.unsteered(launcherStandIn, machineSaid, { act: "wake",
             actName: "Wake", why: "", address: "PARKED", name: "Parked Quest",
             called: "Parked Quest", held: true }, "alert");

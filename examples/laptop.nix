@@ -93,6 +93,12 @@ nixpkgs.lib.nixosSystem {
         jitsusama.cadence = {
           origins = [ "models.example" ];
           site = "ws://sites.localhost:8484/feed/node";
+          # A lead with sessions fanned out, and the keeper of their
+          # machines, so the checks read the unit that tells them.
+          fanOut = {
+            lead = "LEAD01";
+            roomsOwner = "ROOMS1";
+          };
         };
       };
 

@@ -4,9 +4,13 @@
 //! `needs` was asked of the change (`gated.rs`). A head behind main may
 //! merge as it stands, as a merge commit, when main moved none of its
 //! files since its base, as a rebased head's earlier run is judged
-//! ([`speakers`]). Before any of it, the merge-net asked is the one
-//! main builds (`built.rs`), and after it, each VM test `needs` named
-//! passed at the head (`passes.rs`).
+//! ([`speakers`]). Before any of it, the run `ready` started at the head
+//! is waited for while it goes (`turn.rs`), a head main already holds is told
+//! so, and then the merge-net asked is the one
+//! main builds (`built.rs`), or builds that one and hands it the ask
+//! (`handed.rs`), and after it, each VM test `needs` named
+//! passed at the head (`passes.rs`) and the checks that judge the whole
+//! tree pass at what the head lands as (`merged.rs`).
 //!
 //! On 8 November four checks were red on main by 11:00. changed-checks
 //! named each at its merge, but one branch was built before main gained
@@ -16,8 +20,22 @@
 //! else `~/.local/state/nix-offload/passed/COMMIT`), which keeps a line
 //! for each changed-checks run sent that passed, with its arguments.
 
+pub mod added;
+pub mod brought;
 pub mod built;
+pub mod carried;
+pub mod draft;
+pub mod handed;
+pub mod merged;
+pub mod overlap;
+pub mod own;
+mod partial;
 pub mod passes;
+pub mod stale;
+pub mod stands;
+pub mod turn;
+pub mod unchanged;
+pub mod weighed;
 
 use std::env;
 use std::fs;
@@ -26,6 +44,24 @@ use std::path::{Path, PathBuf};
 use crate::apart::{
     LISTS, apart, cases_apart, checks_apart, is_cases, is_prose, lines_apart, prose_apart,
 };
+
+/// `text` as `ready` says it where the tree, nix or another program
+/// wrote it: each letter the terminal kit keeps from a terminal said as
+/// a space. Which those are is the kit's to say
+/// (`modules/terminal-kit/src/layout/words.rs`): what a terminal obeys
+/// and what a reader can't see, and not the joiners that shape a
+/// script or the tags that spell a flag. The kit is asked of the whole
+/// text (`blanked`), since it keeps a tag by where it stands, straight
+/// after a flag or not, which no letter alone tells. The kit drops most
+/// of them elsewhere; a space here keeps the words either side apart, as
+/// these lines did before. A path is the tree's own text and a check's
+/// log is its own,
+/// and whoever asked `ready` keeps its last line: a newline in one
+/// would forge a line of what `ready` says, and a mark that turns text
+/// round would show a path as another.
+pub fn plainly(text: &str) -> String {
+    terminal_kit::layout::blanked(text).into_owned()
+}
 
 /// Whether nix-offload's record for a commit holds a changed-checks run that
 /// passed there and built what it named, against a base `on_main` says
@@ -42,18 +78,31 @@ pub fn built_there(record: &str, on_main: &dyn Fn(&str) -> bool) -> bool {
         .filter_map(|line| line["run"].as_array().cloned())
         .any(|run| {
             let words: Vec<&str> = run.iter().filter_map(serde_json::Value::as_str).collect();
-            let built = !words
-                .iter()
-                .any(|word| matches!(*word, "--name-only" | "--keep-base"));
-            let given = |flag: &str| {
-                words
-                    .iter()
-                    .position(|word| *word == flag)
-                    .and_then(|at| words.get(at + 1))
-            };
-            let ours = given("--system").is_none_or(|system| *system == crate::SYSTEM);
-            built && ours && given("--base").is_none_or(|base| on_main(base))
+            counts(&words, on_main)
         })
+}
+
+/// Whether a run asked with `words` is one a pass stands on: it built
+/// what it named, for this system, against main or a base on it. What
+/// reads a pass's names (`overlap.rs`) asks it too, so a run that
+/// isn't the pass never names what the pass built.
+fn counts(words: &[&str], on_main: &dyn Fn(&str) -> bool) -> bool {
+    built_ours(words) && given(words, "--base").is_none_or(on_main)
+}
+
+/// The word after `flag` among a run's `words`.
+fn given<'a>(words: &[&'a str], flag: &str) -> Option<&'a str> {
+    let at = words.iter().position(|word| *word == flag)?;
+    words.get(at + 1).copied()
+}
+
+/// Whether a run asked with `words` built what it named, for this
+/// system.
+fn built_ours(words: &[&str]) -> bool {
+    let built = !words
+        .iter()
+        .any(|word| matches!(*word, "--name-only" | "--keep-base"));
+    built && given(words, "--system").is_none_or(|system| system == crate::SYSTEM)
 }
 
 /// What an earlier commit of the same change says of a head with no run of
@@ -65,8 +114,7 @@ pub enum Before {
     Clean(String),
     /// The same change passed at this commit, the newest that did, but
     /// main has since moved these of its files, so changed-checks runs
-    /// again at the head or the train checks it merged, however many
-    /// earlier commits passed.
+    /// again at the head, however many earlier commits passed.
     Shares(String, Vec<String>),
     /// No commit of the same change passed.
     Unchecked,
@@ -74,8 +122,8 @@ pub enum Before {
 
 impl Before {
     /// The commit whose run lets the head merge as it stands, with no run
-    /// of its own or the train's: one only when main moved none of its
-    /// files, since no run saw what main moved.
+    /// of its own: one only when main moved none of its files, since no
+    /// run saw what main moved.
     pub fn speaker(&self) -> Option<&str> {
         match self {
             Self::Clean(checked) => Some(checked.as_str()),
@@ -89,9 +137,8 @@ impl Before {
 /// diff of hundreds of files, so a day of a change's passes isn't each
 /// read. Candidates come newest record first (a head behind main before
 /// them, as [`speakers`] puts it), not newest base, so a clean
-/// pass past these two can go unread; that costs a run at the head, or the
-/// train's run of the merged tree, since the cap only ever turns a `Clean`
-/// into `Shares`, never the other way.
+/// pass past these two can go unread; that costs a run at the head, since
+/// the cap only ever turns a `Clean` into `Shares`, never the other way.
 const SHARING_READ: usize = 2;
 
 /// Whether the head is the same change as one of `candidates`, newest
@@ -110,8 +157,8 @@ const SHARING_READ: usize = 2;
 /// rest from the builders. Passing at more commits speaks no louder: no
 /// run saw what main moved since, and at 11:07 on 26 November #6727,
 /// passed at two commits, merged as it stood after main moved a file it
-/// shared, so formatting went red on main. A change main outruns boards
-/// the train, whose candidate run checks the merged tree.
+/// shared, so formatting went red on main. A change main outruns takes
+/// main in and runs again at the head that makes.
 pub fn checked_before(
     candidates: &[String],
     record: &dyn Fn(&str) -> String,
@@ -236,7 +283,9 @@ pub fn shared(branch: &Side, main: &Side) -> Vec<String> {
 fn names_gone(branch: &Side, main: &Side) -> Vec<String> {
     let mut naming: Vec<String> = Vec::new();
     for (side, other) in [(main, branch), (branch, main)] {
-        for file in side.changed {
+        // No file is read where the other side took nothing away.
+        let changed = side.changed.iter().filter(|_| !other.gone.is_empty());
+        for file in changed {
             let text = (side.text)(file);
             if !naming.contains(file) && other.gone.iter().any(|path| names(&text, file, path)) {
                 naming.push(file.clone());

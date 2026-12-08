@@ -28,8 +28,9 @@ const table = {
     reader: "f0354",
     btop: "mark:processor",
     pi: "mark:agent",
-    // No desktop entry's id: a terminal the portal runs in, by its title
-    // (launcher/Windows.qml's inTerminal).
+    // The portal's own row (modules/portal/home.nix's desktop entry), and
+    // a terminal the portal runs in, by its title (launcher/Windows.qml's
+    // inTerminal).
     portal: "mark:portal",
     tuple: "f1218",
     "google-mail": "f02ab",

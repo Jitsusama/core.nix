@@ -140,6 +140,8 @@ strays 'Source.qml:3: readonly property bool live: any() (through any' \
 source_of '    readonly property var keys: heldKeys()'
 handed
 says 'Source.qml:3: readonly property var keys: heldKeys() (through heldKeys'
+# And it's told what to ask for the keys, which openHere() alone doesn't give.
+says 'ask openHere(), or heldKeysHere() for the keys held below.'
 # A function of the source's that calls one of Provider.qml's is a reader.
 source_of '    readonly property bool any: stepped()' \
   '    function stepped() {' '        return heldKeys().length > 0;' '    }'

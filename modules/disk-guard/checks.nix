@@ -93,7 +93,7 @@
       ];
     in
     holds "the-mac-guards-its-disk"
-      "A Mac's guards don't run under launchd, their config names Linux's paths or systemd-run, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, or the account's guard runs a Nix the machine's doesn't."
+      "A Mac's guards don't run under launchd, their config names Linux's paths or systemd-run, a cache is looked for where a Mac's programs don't keep it, a Mac's own sources are missing, a keep holds off its snapshot thinning, or the account's guard runs a Nix the machine's doesn't."
       (
         builtins.elemAt daemon.ProgramArguments 1 == "system"
         && (user.nix.bin or null) == system.nix.bin
@@ -105,6 +105,7 @@
         && agent.config.ProcessType == "Background"
         && system.dedupe.systemd_run == null
         && system.sources.tmp.path == "/private/tmp"
+        && system.sources.time-machine.leaves_files
         && user.sources.trash.path == "/Users/someone/.Trash"
         && user.sources.derived-data.kind == "cache"
         && user.sources.simulators.command == simulatorsGo

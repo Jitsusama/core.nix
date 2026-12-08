@@ -44,6 +44,68 @@ function next(now, waitingOn) {
     return { due: timed, waited: now.typing ? null : now.held };
 }
 
+// The source of the place held (`steps`, Launcher.qml's held): the deepest
+// step's that has one, or null at home. A row of its own stepped into, as
+// a group of Emoji is, has none, and is searched by that source all the
+// same.
+function deepestSource(steps) {
+    const sources = steps.map(step => step.row.from ?? null).filter(from => from !== null);
+    return sources[sources.length - 1] ?? null;
+}
+
+// The sources whose search of `text` awaits an answer, each asked now
+// (`next`'s waitingOn, as Launcher.qml's awaitedFor gives it): every one
+// of `sources` at home, as a search there gathers each collection, from
+// two letters on; or inside a place, the place's own. Inside a row of a
+// place that finds what's typed itself, as a group of Emoji does, the row
+// says whether that waits (`awaits`) and its place's source is what's
+// waited on, since that source says when it's answered (foundMore): asked
+// of a source alone, no key in a group was held, so each listed what
+// stood for its answer and then, a frame on, the answer. A row that says
+// so with no place above it isn't asked, as nothing would say its answer
+// came and every key would wait its whole bound.
+function awaitedOf(steps, sources, text) {
+    if (steps.length === 0) {
+        if (text.replace(/\s+/g, "").length < 2) {
+            return [];
+        }
+        return sources.filter(source => source.awaits?.(text) === true);
+    }
+    const row = steps[steps.length - 1].row;
+    if (row.from) {
+        return row.from.awaits?.(text) === true ? [row.from] : [];
+    }
+    const place = deepestSource(steps);
+    return place !== null && row.awaits?.(text) === true ? [place] : [];
+}
+
+// What a source's answer does about the key held for answers (`held`, or
+// null) and the key listed without them (`late`, lateOf's, or null), as
+// { late, lateLeft, waiting }. `late` is what that answer comes late to,
+// { text, began }, or null, and `lateLeft` the mark without that source.
+// It's said whether or not another key is held by now: read only where
+// none was, a mark whose key was typed over stood through the next key's
+// hold, its answer taken there, and called a later answer late by all the
+// seconds since (a council, 2026-12-08). So what's said is the first
+// answer that source gave since the key, which inside a row is the next
+// key's where the late one's was typed over by words asked in their turn.
+// Typed back to words answered, nothing is asked and the ask is let go:
+// the source says so and the mark goes with it (Launcher.qml's askLetGo),
+// `lateLeft` read with no key held. `waiting` is the
+// sources the held key still waits on, or null where none is held or it
+// doesn't wait on this one.
+function answerTakes(held, late, source) {
+    const came = late?.sources.includes(source) === true;
+    const still = came ? late.sources.filter(one => one !== source) : [];
+    const left = { text: late?.text, sources: still, began: late?.began };
+    return {
+        late: came ? { text: late.text, began: late.began } : null,
+        lateLeft: !came ? late : still.length === 0 ? null : left,
+        waiting: held?.sources.includes(source) === true
+            ? held.sources.filter(one => one !== source) : null,
+    };
+}
+
 // What a held key whose bound ran out leaves late, so each source still to
 // answer says how late it came: what was typed, those sources and when
 // they were asked. Null where the launcher closed first, since closing

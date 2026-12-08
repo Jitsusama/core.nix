@@ -3,6 +3,7 @@ use disk_guard::clock::Tick;
 use disk_guard::config::Config;
 use disk_guard::daemon::{Explained, Guard, Places, Senses};
 use disk_guard::moments::{Power, Pressure};
+use disk_guard::pass::RELISTING;
 use disk_guard::replaced::Uses;
 use disk_guard::sizes::SETTLED;
 use disk_guard::socket::{Reply, Request};
@@ -85,7 +86,7 @@ impl Home {
     }
 
     /// A scratch entry nothing has written to since 2001.
-    pub(crate) fn cold_scratch(&self, name: &str) -> PathBuf {
+    pub(crate) fn cold_scratch(&self, name: &(impl AsRef<Path> + ?Sized)) -> PathBuf {
         let entry = self.root.join("scratch").join(name);
         fs::create_dir_all(&entry).unwrap();
         fs::write(entry.join("out"), "x".repeat(8192)).unwrap();
@@ -188,6 +189,20 @@ pub(crate) fn fake_system_ending(
     collects: bool,
     ended: &'static str,
 ) -> std::sync::mpsc::Receiver<Request> {
+    fake_system_saying(socket, collects, &Saying::new(ended.into()))
+}
+
+/// The word a fake system daemon's collects end with, as last set.
+type Saying = std::sync::Arc<std::sync::Mutex<&'static str>>;
+
+/// A fake system daemon as [`fake_system`], whose every collect ends as
+/// `ended` says when it is asked, in the journal's words.
+fn fake_system_saying(
+    socket: &Path,
+    collects: bool,
+    ended: &Saying,
+) -> std::sync::mpsc::Receiver<Request> {
+    let ended = Saying::clone(ended);
     let mut server = disk_guard::socket::Server::bind(socket, std::time::Duration::ZERO).unwrap();
     let (telling, heard) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -201,7 +216,9 @@ pub(crate) fn fake_system_ending(
                         }),
                         Request::Watching { paths } if collects => Reply::Collects(paths.clone()),
                         Request::Watching { .. } => Reply::Collects(Vec::new()),
-                        Request::Collect { .. } => Reply::Collected(ended.to_owned()),
+                        Request::Collect { .. } => {
+                            Reply::Collected((*ended.lock().unwrap()).to_owned())
+                        }
                         Request::Footprint { paths } => Reply::Footprints(vec![None; paths.len()]),
                     };
                     let _ = telling.send(request);
@@ -330,6 +347,141 @@ fn a_writers_hold_stops_a_pass_until_the_disk_is_nearly_full() {
     );
 }
 
+/// Has the account whose runtime folder is `1000` under `runtimes` say
+/// whether a call is on, as calls-heard writes it there, `ago` seconds
+/// before now.
+pub(crate) fn calls_heard(runtimes: &Path, says: &str, ago: u64) {
+    let folder = runtimes.join("1000");
+    fs::create_dir_all(&folder).unwrap();
+    let file = folder.join("calls-heard");
+    fs::write(&file, format!("{says}\n")).unwrap();
+    let written = std::time::SystemTime::now() - std::time::Duration::from_secs(ago);
+    fs::File::options()
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .set_modified(written)
+        .unwrap();
+}
+
+/// A config whose disk is filling, or nearly full where `nearly_full` is
+/// `100%`, and which hears calls in the runtime folders under `runtimes`.
+fn hearing_calls(home: &Home, runtimes: &Path, nearly_full: &str) -> Config {
+    let mut config = held_by(home, &home.root.join("never-held"), nearly_full);
+    config.calls_heard = Some(runtimes.to_owned());
+    config
+}
+
+#[test]
+fn a_call_stops_a_pass_until_it_ends_or_the_disk_is_nearly_full() {
+    // On 8 December a reach that surveyed for ten minutes and a measure
+    // that read 23 GB in seventeen both ran inside a call of Joel's.
+    let home = Home::new();
+    let runtimes = home.root.join("run-user");
+    calls_heard(&runtimes, "on", 0);
+    let cold = home.cold_scratch("run-1");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    assert!(cold.exists(), "a filling disk passed while a call was on");
+    assert_eq!(
+        home.status()["filesystems"][0]["waiting"],
+        true,
+        "a disk held for a call didn't say its clearing waits"
+    );
+    calls_heard(&runtimes, "off", 0);
+    guard.step(&tick_at(60.0), &CALM).unwrap();
+    assert!(!cold.exists(), "no pass came once the call ended");
+
+    calls_heard(&runtimes, "on", 0);
+    let cold = home.cold_scratch("run-2");
+    let mut nearly_full = home.guard(hearing_calls(&home, &runtimes, "100%"));
+    nearly_full.step(&tick_at(0.0), &CALM).unwrap();
+    assert!(!cold.exists(), "a nearly full disk waited on a call");
+}
+
+#[test]
+fn a_call_s_word_holds_nothing_once_stale_or_where_it_is_not_the_account_s_own() {
+    // calls-heard writes its file every two seconds, so one a minute old
+    // is a follower that stopped mid-call, which would hold the disk for
+    // good. And only a file is read, as what an account keeps in its
+    // runtime folder is the account's to point anywhere.
+    let home = Home::new();
+    let runtimes = home.root.join("run-user");
+    calls_heard(&runtimes, "on", 60);
+    let cold = home.cold_scratch("run-1");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    assert!(!cold.exists(), "a call's word a minute old held a pass");
+
+    let elsewhere = home.root.join("said-elsewhere");
+    fs::write(&elsewhere, "on\n").unwrap();
+    let heard = runtimes.join("1000/calls-heard");
+    fs::remove_file(&heard).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, &heard).unwrap();
+    let cold = home.cold_scratch("run-2");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    assert!(!cold.exists(), "a link in a runtime folder held a pass");
+}
+
+#[test]
+fn a_call_heard_on_goes_on_a_minute_while_its_account_says_nothing() {
+    // calls-heard starts again whenever PipeWire does, and a pass begun
+    // in that gap would survey for minutes beside the call.
+    let home = Home::new();
+    let runtimes = home.root.join("run-user");
+    calls_heard(&runtimes, "on", 0);
+    let cold = home.cold_scratch("run-1");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    guard.step(&tick_at(0.0), &CALM).unwrap();
+    calls_heard(&runtimes, "on", 30);
+    guard.step(&tick_at(30.0), &CALM).unwrap();
+    assert!(
+        cold.exists(),
+        "a call ended the moment its account's word went stale"
+    );
+    guard.step(&tick_at(90.0), &CALM).unwrap();
+    assert!(
+        !cold.exists(),
+        "a call whose account said nothing for a minute and a half still held a pass"
+    );
+}
+
+#[test]
+fn a_call_stops_a_measure_of_what_holds_the_disks_until_it_ends() {
+    // The measure sizes every tree, workspace and cache whole: 23 GB read
+    // in seventeen minutes on 8 December, begun three minutes into a call.
+    let home = Home::new();
+    let runtimes = home.root.join("run-user");
+    home.cold_scratch("build");
+    let mut guard = home.guard(hearing_calls(&home, &runtimes, "0%"));
+    let mut at = 0.0;
+    for _ in 0..4 {
+        calls_heard(&runtimes, "on", 0);
+        guard.step(&tick_at(at), &CALM).unwrap();
+        at += 5.0;
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let walked = walks(&home, "holders");
+    assert!(
+        walked.is_empty(),
+        "what holds the disks was measured while a call was on: {walked:?}"
+    );
+    calls_heard(&runtimes, "off", 0);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    while walks(&home, "holders").is_empty() && std::time::Instant::now() < deadline {
+        guard.step(&tick_at(at), &CALM).unwrap();
+        at += 5.0;
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let walked = walks(&home, "holders");
+    assert_eq!(
+        walked.len(),
+        1,
+        "no measure came once the call ended: {walked:?}"
+    );
+}
+
 /// Asks a clear of cold scratch under a writers' hold, giving back the
 /// guard and the scratch entry it should take.
 fn clear_asked_under_a_hold(home: &Home) -> (Guard, PathBuf) {
@@ -391,6 +543,12 @@ fn a_clear_asked_under_a_writers_hold_says_it_clears_from_before_its_survey() {
         seen.iter()
             .all(|(waiting, why)| waiting.is_null() && why == "clear"),
         "a disk whose clear was surveying wasn't told at work clearing: {seen:?}"
+    );
+    // Its pass says it was surveyed, so no walk stands beside it.
+    let beside = walks(&home, "clear");
+    assert!(
+        beside.is_empty(),
+        "a clear that passed journalled a walk: {beside:?}"
     );
     // A clear of a folder with nothing in it to clear runs no pass, and
     // the disk is told at work no longer once it ends.
@@ -595,7 +753,7 @@ fn what_a_guard_left_moved_aside_is_emptied_when_the_next_starts() {
 
 /// A producer's command that adds a line to `marker` each time it runs,
 /// so a test counts the runs by counting the lines.
-fn echo_ran(marker: &Path) -> Vec<String> {
+pub(crate) fn echo_ran(marker: &Path) -> Vec<String> {
     vec![
         "/bin/sh".to_owned(),
         "-c".to_owned(),
@@ -623,6 +781,7 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
             every: None,
             from: Some(Band::Filling),
             watch: vec![watched.clone()],
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -740,6 +899,11 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
     guard.step(&at(14800.0), &CALM).unwrap();
     assert_eq!(runs(), 4, "an hour on with nothing new");
     assert!(trashed.exists(), "only the producer ran, not all of upkeep");
+    let walked = walks(&home, "producers");
+    assert!(
+        walked.is_empty(),
+        "a producers' pass had a walk beside it: {walked:?}"
+    );
     // Journaled as the producers' own pass, with its survey's seconds.
     let journal = home.journal();
     let pass = journal
@@ -769,7 +933,7 @@ fn a_producer_runs_again_once_what_it_watches_changes() {
 
 /// A guard whose one producer, on its home, writes to `marker` each run,
 /// due every six hours or once what it watches says something new.
-fn six_hourly(home: &Home, marker: &Path, watch: Vec<PathBuf>) -> Config {
+pub(crate) fn six_hourly(home: &Home, marker: &Path, watch: Vec<PathBuf>) -> Config {
     use disk_guard::config::Source;
     use disk_guard::units::Span;
     let mut config = home.config("0%", "0%");
@@ -781,21 +945,32 @@ fn six_hourly(home: &Home, marker: &Path, watch: Vec<PathBuf>) -> Config {
             every: Some(Span(std::time::Duration::from_hours(6))),
             from: None,
             watch,
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
     config
 }
 
-/// A producers' pass journals its start as its survey begins, as a whole
-/// survey's does, so a walk a stop cuts short still says a pass began.
-#[test]
-fn a_producers_pass_cut_short_in_its_survey_says_it_began() {
-    let home = Home::new();
-    let marker = home.root.join("ran");
+/// The configuration of `producer_heard`'s guard: one producer, on
+/// `folder`, that watches the home's stamp.
+pub(crate) fn heard_config(home: &Home, folder: &Path) -> Config {
+    use disk_guard::config::Source;
+    let stamp = home.root.join("stamp");
+    let mut config = six_hourly(home, &home.root.join("ran"), vec![stamp]);
+    if let Some(Source::Producer { path, .. }) = config.sources.get_mut("gc") {
+        folder.clone_into(path);
+    }
+    config
+}
+
+/// A guard whose one producer, on `folder`, ran at its first step and
+/// whose watched stamp has said something new since, with the tick an
+/// hour and more on at which it's due again.
+pub(crate) fn producer_heard(home: &Home, folder: &Path) -> (Guard, Tick) {
     let stamp = home.root.join("stamp");
     fs::write(&stamp, "").unwrap();
-    let config = six_hourly(&home, &marker, vec![stamp.clone()]);
+    let config = heard_config(home, folder);
     let start = wall().floor();
     let at = |seconds: f64| Tick {
         wall: start + seconds,
@@ -805,21 +980,370 @@ fn a_producers_pass_cut_short_in_its_survey_says_it_began() {
     let mut guard = home.guard(config);
     guard.step(&at(0.0), &CALM).unwrap();
     fs::write(&stamp, "a version").unwrap();
-    guard.stop_when(Box::new(|| true));
-    let stepped = guard.step(&at(3700.0), &CALM);
+    (guard, at(3700.0))
+}
+
+/// A producer whose folder is a file by its survey is offered nothing,
+/// though its disk is known, and its walk says it was surveyed, where a
+/// start alone was cut short. It's heard again only an hour on, or the
+/// owners' look a minute on would survey it again, and each minute after.
+#[test]
+fn a_producers_survey_that_offers_nothing_journals_its_walk() {
+    let home = Home::new();
+    // The disk stays watched by another source once the producer's
+    // folder is no folder.
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let cache = home.root.join("cache");
+    fs::create_dir_all(&cache).unwrap();
+    let (mut guard, due) = producer_heard(&home, &cache);
+    let before = home.journal().len();
+    fs::remove_dir_all(&cache).unwrap();
+    fs::write(&cache, "not a folder").unwrap();
+    guard.step(&due, &CALM).unwrap();
+    let next = Tick {
+        wall: due.wall + 61.0,
+        monotonic: due.monotonic + 61.0,
+        ..tick()
+    };
+    guard.step(&next, &CALM).unwrap();
+    let journal: Vec<_> = home.journal().split_off(before);
+    let looked = |event: &str, key: &str| {
+        let rows = journal.iter().filter(|line| line["event"] == event);
+        rows.filter(|line| line[key] == "producers").count()
+    };
     assert_eq!(
-        stepped.map_err(|error| error.kind()),
-        Err(std::io::ErrorKind::Interrupted),
-        "the stop didn't end the producers' survey"
+        (looked("start", "why"), looked("walk", "step")),
+        (1, 1),
+        "a producer offered nothing wasn't surveyed once, with its start and walk: \
+         {journal:?}"
     );
-    let journal = home.journal();
     let started = journal
         .iter()
         .rposition(|line| line["event"] == "start" && line["why"] == "producers");
+    let walked = journal
+        .iter()
+        .rposition(|line| line["event"] == "walk" && line["step"] == "producers");
     assert!(
-        started.is_some_and(|at| journal[at + 1..].iter().all(|line| line["event"] != "pass")),
-        "a producers' pass cut short journalled no start, or a pass after it: {journal:?}"
+        started.is_some_and(|at| walked > Some(at)),
+        "a producers' survey that offered nothing journalled no start and walk after it: \
+         {journal:?}"
     );
+    // Stamped with its step, as its start is, so sorted by time it still
+    // follows its start rather than the next step's lines.
+    let [start, walk] = [started, walked].map(|at| at.and_then(|at| journal[at]["at"].as_f64()));
+    assert!(
+        start.is_some() && walk == start,
+        "the walk wasn't stamped with its start's step: {start:?} and {walk:?}"
+    );
+    // What the walk is journalled for: how long it took, and its read.
+    let walk = &journal[walked.unwrap()];
+    assert!(
+        walk["seconds"].as_f64() >= Some(0.0) && walk["read"].is_u64(),
+        "the walk didn't say its seconds and what it read from disk: {walk}"
+    );
+    assert!(
+        home.status()["passing"].is_null(),
+        "a producers' survey that offered nothing left its telling: {}",
+        home.status()["passing"]
+    );
+}
+
+/// A producers' pass or a clear journals its start as its survey begins,
+/// as a whole survey's does, so a walk a stop cuts short still says a
+/// pass began, and nothing after it: no pass, nor the walk a survey that
+/// ran to its end and offered nothing journals.
+#[test]
+fn a_pass_cut_short_in_its_survey_says_it_began_and_nothing_more() {
+    for why in ["producers", "clear"] {
+        let home = Home::new();
+        let (mut guard, due) = if why == "clear" {
+            let mut guard = home.guard(home.config("100%", "100%"));
+            guard.step(&tick_at(0.0), &CALM).unwrap();
+            let scratch = home.cold_scratch("build");
+            let state = home.root.join("state");
+            disk_guard::clears::ask(&state, scratch.parent().unwrap(), 60.0).unwrap();
+            (guard, tick_at(60.0))
+        } else {
+            producer_heard(&home, &home.root)
+        };
+        guard.stop_when(Box::new(|| true));
+        let stepped = guard.step(&due, &CALM);
+        assert_eq!(
+            stepped.map_err(|error| error.kind()),
+            Err(std::io::ErrorKind::Interrupted),
+            "the stop didn't end the {why} survey"
+        );
+        let journal = home.journal();
+        let started = journal
+            .iter()
+            .rposition(|line| line["event"] == "start" && line["why"] == why);
+        assert_eq!(
+            started.map(|at| at + 1),
+            Some(journal.len()),
+            "a {why} pass cut short journalled no start, or something after it: {journal:?}"
+        );
+        // Told before its survey, so a survey that ends early must end the
+        // telling, or the status says it's at work until another pass.
+        assert!(
+            home.status()["passing"].is_null(),
+            "a {why} pass cut short was still told at work: {}",
+            home.status()["passing"]
+        );
+    }
+}
+
+/// The ways a producer's survey offers it nothing: its folder a file, or
+/// gone, which names no disk to tell a start on. Each with the reason
+/// the guard keeps for it.
+const UNOFFERED: [(&str, &str); 2] = [
+    ("no folder", "its path not a folder"),
+    ("gone", "its folder gone"),
+];
+
+/// A producer its survey offered nothing keeps what it heard, so it runs
+/// on it once its folder is back, an hour on at most, but isn't heard
+/// again until an hour on, as after a run, and each hour it stays away
+/// rests it an hour more: spending its news, as a run would, lost that
+/// run, and hearing it each minute surveyed for nothing each minute the
+/// folder stayed away. Why is kept beside the rest, as its survey found
+/// it, and follows what becomes of the folder: the log said it once, so
+/// a folder gone and then a file went on reading as gone.
+#[test]
+fn a_producer_offered_nothing_keeps_its_news_and_runs_an_hour_on() {
+    for (turn, (way, why)) in UNOFFERED.into_iter().enumerate() {
+        let (_, later) = UNOFFERED[1 - turn];
+        let home = Home::new();
+        fs::create_dir_all(home.root.join("scratch")).unwrap();
+        let cache = home.root.join("cache");
+        fs::create_dir_all(&cache).unwrap();
+        let (mut guard, due) = producer_heard(&home, &cache);
+        let said = home.memory()["said"]["gc"].clone();
+        let before = home.journal().len();
+        fs::remove_dir_all(&cache).unwrap();
+        if way == "no folder" {
+            fs::write(&cache, "not a folder").unwrap();
+        }
+        let at = |seconds: f64| Tick {
+            wall: due.wall + seconds,
+            monotonic: due.monotonic + seconds,
+            ..tick()
+        };
+        let runs = || {
+            let ran = fs::read_to_string(home.root.join("ran")).unwrap_or_default();
+            ran.lines().count()
+        };
+        guard.step(&due, &CALM).unwrap();
+        guard.step(&at(61.0), &CALM).unwrap();
+        // A guard started within the hour keeps the rest it finds.
+        drop(guard);
+        let mut guard = home.guard(heard_config(&home, &cache));
+        guard.step(&at(122.0), &CALM).unwrap();
+        let memory = home.memory();
+        assert_eq!(
+            (
+                runs(),
+                &memory["said"]["gc"],
+                memory["unrun"]["gc"].as_f64(),
+                memory["unrun_why"]["gc"].as_str()
+            ),
+            (1, &said, Some(due.wall), Some(why)),
+            "a producer whose folder was {way} ran, spent its news, wasn't rested once \
+             from its survey or didn't keep why: {memory}"
+        );
+        // A folder gone names no disk to tell a start on, so nothing of
+        // its survey is journalled, where a file's says it was walked.
+        let journal = home.journal().split_off(before);
+        let told = |event: &str, key: &str| {
+            let lines = journal.iter().filter(|line| line["event"] == event);
+            lines.filter(|line| line[key] == "producers").count()
+        };
+        let once = usize::from(way == "no folder");
+        assert_eq!(
+            (
+                told("start", "why"),
+                told("walk", "step"),
+                told("pass", "why")
+            ),
+            (once, once, 0),
+            "a producer whose folder was {way} journalled other than its one survey: \
+             {journal:?}"
+        );
+        // Still away an hour on, and away the other way, it's rested an
+        // hour more from then, for the reason that holds now.
+        if way == "no folder" {
+            fs::remove_file(&cache).unwrap();
+        } else {
+            fs::write(&cache, "not a folder").unwrap();
+        }
+        guard.step(&at(3600.0), &CALM).unwrap();
+        guard.step(&at(3661.0), &CALM).unwrap();
+        let memory = home.memory();
+        assert_eq!(
+            (
+                runs(),
+                memory["unrun"]["gc"].as_f64(),
+                memory["unrun_why"]["gc"].as_str()
+            ),
+            (1, Some(due.wall + 3600.0), Some(later)),
+            "a producer whose folder was {way} an hour on ran, wasn't rested an hour more \
+             from then, or kept a reason that no longer held: {memory}"
+        );
+        // Back within that hour, it waits the hour out.
+        if way == "gone" {
+            fs::remove_file(&cache).unwrap();
+        }
+        fs::create_dir_all(&cache).unwrap();
+        guard.step(&at(3722.0), &CALM).unwrap();
+        assert_eq!(runs(), 1, "a producer offered nothing ran within the hour");
+        guard.step(&at(7200.0), &CALM).unwrap();
+        let memory = home.memory();
+        assert_eq!(
+            (runs(), &memory["unrun"]["gc"], &memory["unrun_why"]["gc"]),
+            (2, &serde_json::Value::Null, &serde_json::Value::Null),
+            "a producer whose folder was {way} and came back didn't run on what it heard \
+             an hour on, or stayed rested: {memory}"
+        );
+    }
+}
+
+/// A producer run only from a filling band has no window a producers'
+/// pass could take it in, planned as healthy upkeep as it is, so its
+/// news sets none off: heard, it was surveyed with a start and a pass
+/// that judged nothing, each minute at first and then each hour, until
+/// the disk filled. What it heard is kept for the whole survey of a
+/// filling disk, which reads its news for itself and runs it, with no
+/// producers' pass in the same step before it: that one rested it, and
+/// said it would be heard an hour on, seconds before it ran.
+#[test]
+fn a_producer_no_producers_pass_can_take_is_left_to_its_band() {
+    use disk_guard::config::Source;
+    use disk_guard::units::Span;
+    let home = Home::new();
+    let marker = home.root.join("ran");
+    let stamp = home.root.join("stamp");
+    fs::write(&stamp, "").unwrap();
+    let gc = Source::Producer {
+        command: echo_ran(&marker),
+        path: home.root.clone(),
+        every: None,
+        from: Some(Band::Filling),
+        watch: vec![stamp.clone()],
+        leaves_files: false,
+        timeout: Span(std::time::Duration::from_secs(10)),
+    };
+    let with_gc = |mut config: Config| {
+        config.sources.insert("gc".to_owned(), gc.clone());
+        config
+    };
+    let runs = || fs::read_to_string(&marker).map_or(0, |text| text.lines().count());
+    let start = wall().floor();
+    let at = |seconds: f64| Tick {
+        wall: start + seconds,
+        monotonic: 3600.0 + seconds,
+        ..tick()
+    };
+    let nearly_full = || {
+        let mut full = home.config("100%", "100%");
+        full.bands.nearly_full = disk_guard::units::Size::Percent(100.0);
+        home.guard(with_gc(full))
+    };
+    // Run once on a nearly full disk, so its news is what it watches
+    // saying something new since.
+    let mut guard = nearly_full();
+    guard.step(&at(0.0), &CALM).unwrap();
+    assert_eq!(runs(), 1, "a nearly full disk's pass didn't run it");
+    drop(guard);
+    let said = home.memory()["said"]["gc"].clone();
+    let before = home.journal().len();
+    fs::write(&stamp, "a version").unwrap();
+    let mut guard = home.guard(with_gc(home.config("0%", "0%")));
+    // Its starts and its pass lines, since one that judges nothing still
+    // journals both.
+    let produced = || {
+        let journal = home.journal().split_off(before);
+        let lines = journal.iter().filter(|line| line["why"] == "producers");
+        lines.count()
+    };
+    // The second step and the one an hour on are those that surveyed it
+    // again.
+    for seconds in [3700.0, 3761.0, 7360.0] {
+        guard.step(&at(seconds), &CALM).unwrap();
+    }
+    let memory = home.memory();
+    assert_eq!(
+        (
+            runs(),
+            produced(),
+            &memory["said"]["gc"],
+            &memory["unrun"]["gc"]
+        ),
+        (1, 0, &said, &serde_json::Value::Null),
+        "a producer no producers' pass can take ran on a healthy disk, was surveyed for \
+         one, spent its news or was rested: {memory}"
+    );
+    // With its news fresh and no rest standing, the step that fills the
+    // disk runs it once, by its whole survey's pass alone.
+    drop(guard);
+    let mut guard = nearly_full();
+    guard.step(&at(7400.0), &CALM).unwrap();
+    let memory = home.memory();
+    assert_eq!(
+        (runs(), produced(), &memory["unrun"]["gc"]),
+        (2, 0, &serde_json::Value::Null),
+        "a nearly full disk's pass didn't run it on what it heard, or a producers' pass \
+         came first and rested it: {memory}"
+    );
+}
+
+/// A producer a cut pass left untried isn't rested, as it may well run
+/// the next minute, where a rest would hold it off an hour. The stop is
+/// this thread's alone, raised as the producers' survey asks, and a test
+/// home reads no processes, so the pass is the first to see it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_producer_a_cut_pass_left_untried_is_heard_again_a_minute_on() {
+    std::thread::spawn(|| {
+        let home = Home::new();
+        let (mut guard, due) = producer_heard(&home, &home.root);
+        let before = home.journal().len();
+        let ran = home.root.join("ran");
+        let runs = || fs::read_to_string(&ran).map_or(0, |text| text.lines().count());
+        let mut taken = disk_guard::serve::stopping(&[libc::SIGTERM]).unwrap();
+        // SAFETY: raise sends to this thread, which blocks the signal, so
+        // it waits until it's taken back below.
+        guard.stop_when(Box::new(|| unsafe { libc::raise(libc::SIGTERM) } != 0));
+        // The stop may end the step's later passes too, so only what the
+        // producers' pass left is read.
+        let _ = guard.step(&due, &CALM);
+        guard.stop_when(Box::new(|| false));
+        assert!(
+            taken(std::time::Duration::ZERO),
+            "no stop waited for the pass to see"
+        );
+        let journal = home.journal().split_off(before);
+        let pass = journal
+            .iter()
+            .find(|line| line["event"] == "pass" && line["why"] == "producers");
+        assert!(
+            runs() == 1 && pass.is_some_and(|pass| pass["end"] == "stopped"),
+            "the producers' pass ran it or wasn't cut: {journal:?}"
+        );
+        let next = Tick {
+            wall: due.wall + 61.0,
+            monotonic: due.monotonic + 61.0,
+            ..tick()
+        };
+        guard.step(&next, &CALM).unwrap();
+        let memory = home.memory();
+        assert_eq!(
+            (runs(), &memory["unrun"]["gc"]),
+            (2, &serde_json::Value::Null),
+            "a producer a cut pass left untried was rested rather than run a minute on: \
+             {memory}"
+        );
+    })
+    .join()
+    .unwrap();
 }
 
 /// The walks outside passes, each journaled with what it read from disk.
@@ -1054,6 +1578,7 @@ fn producer_policy(filling: &str, nearly_full: f64) -> String {
             every: Some(Span(std::time::Duration::from_secs(60))),
             from: Some(Band::NearlyFull),
             watch: Vec::new(),
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -1153,6 +1678,268 @@ fn a_nearly_full_disk_whose_passes_twice_running_leave_nothing_to_ripen_rests_si
     let mut config = home.config("100%", "100%");
     config.bands.nearly_full = Size::Percent(100.0);
     rests_six_hours_once_left_with_nothing_twice(&home, config, "nearly-full");
+}
+
+#[test]
+fn a_disk_left_with_nothing_while_the_store_is_listed_again_gets_five_passes_uncounted() {
+    // On 7 December the system daemon's collect expired generations its
+    // listing still called alive, and the account's next pass came before
+    // another listing was kept: twice left with nothing, the disk rested
+    // six hours with that garbage unlisted. Told the store is listed
+    // again, a pass that ran out doesn't count as leaving nothing, and
+    // the disk looks again as after any pass that fell short, though only
+    // for five passes in a row: a listing that can't begin for hours, or
+    // an account keeping one asked for, would have it surveyed without end.
+    let home = Home::new();
+    let seen = told_at(&home, &ROW.map(|at| (at, RELISTING)));
+    assert_eq!(
+        (seen, rests(&home)),
+        (
+            stepped(1..=6, 0).chain([(7, 1)]).collect(),
+            vec![(21_600.0, false)]
+        ),
+        "a disk whose store was listed again rested as one left with nothing twice, or \
+         never did once five passes in a row had gone uncounted"
+    );
+}
+
+/// When a row of seven passes is stepped: each well past the rest before
+/// it, of 1, 2, 4, 8 and 15 minutes, then 15 again once a pass counts,
+/// and the last within 15 of that one's end.
+const ROW: [f64; 7] = [3600.0, 4000.0, 4600.0, 5200.0, 6000.0, 7000.0, 8000.0];
+
+/// What [`told_at`] returns for steps that each added a pass, `passes`
+/// counting them, with `rests` emptied rests journalled throughout.
+fn stepped(
+    passes: std::ops::RangeInclusive<usize>,
+    rests: usize,
+) -> impl Iterator<Item = (usize, usize)> {
+    passes.map(move |passes| (passes, rests))
+}
+
+#[test]
+fn a_disk_emptied_while_its_store_is_listed_again_gets_five_more_once_emptied_with_none_asked() {
+    // A row begun again at every emptied rest would give an ask that
+    // stands seven surveys a rest where it had one, for as long as any
+    // account kept a listing asked for: on 3 December ten in six hours
+    // read 104 GB. So a disk emptied while told of a listing gets one
+    // pass a rest, at each rest the ask stands through, and its five
+    // again only once a rest's first pass, told of none, has emptied
+    // it again.
+    let home = Home::new();
+    // Each 200 s past the six hours before it.
+    let after = [
+        (29_800.0, RELISTING),
+        (51_600.0, RELISTING),
+        (73_400.0, "exhausted"),
+    ];
+    // And each a hundred seconds past the 15 minutes' rest before it.
+    let again = (0_u8..7).map(|step| (95_200.0 + 1000.0 * f64::from(step), RELISTING));
+    let row = ROW.map(|at| (at, RELISTING));
+    let steps = row.into_iter().chain(after).chain(again);
+    let seen = told_at(&home, &steps.collect::<Vec<_>>());
+    let rested = [(7, 1), (8, 2), (9, 3), (10, 4)].into_iter();
+    assert_eq!(
+        seen[6..],
+        rested
+            .chain(stepped(11..=16, 4))
+            .chain([(17, 5)])
+            .collect::<Vec<_>>(),
+        "a disk emptied while told its store was listed again got more than a pass a \
+         rest while the ask stood, or not its five once a pass told of none emptied it"
+    );
+}
+
+#[test]
+fn an_ask_let_go_as_the_row_ends_buys_no_five_at_the_next_rest() {
+    // The pass that empties the disk ends the row, and only it need be
+    // told of no listing. Were that to begin the row again, an ask let
+    // go by the seventh pass, as one is by itself once its listing has
+    // rested, would get seven surveys a rest for good, where one that
+    // stands gets one.
+    let home = Home::new();
+    let mut row = ROW.map(|at| (at, RELISTING));
+    row[6].1 = "exhausted";
+    // 200 s past the six hours.
+    let after = [(29_800.0, RELISTING)];
+    let seen = told_at(&home, &row.into_iter().chain(after).collect::<Vec<_>>());
+    assert_eq!(
+        seen[6..],
+        [(7, 1), (8, 2)],
+        "a disk emptied by a pass told of no listing, five having gone uncounted since \
+         its last emptied rest, got them again at its next"
+    );
+}
+
+#[test]
+fn a_pass_that_waited_out_of_an_emptied_rest_begins_no_row_again() {
+    // Only a pass that empties the disk again shows a rest no listing
+    // was met in. Were one that waited, told of none, to begin the row
+    // again, a disk on one pass a rest would get seven whenever the
+    // system daemon's deletes rested at its rest's end.
+    let home = Home::new();
+    let row = ROW.map(|at| (at, RELISTING));
+    // The first 200 s past the six hours, each of the others a hundred
+    // past the 15 minutes' rest before it.
+    let after = [
+        (29_800.0, "waiting"),
+        (30_800.0, RELISTING),
+        (31_800.0, RELISTING),
+    ];
+    let seen = told_at(&home, &row.into_iter().chain(after).collect::<Vec<_>>());
+    assert_eq!(
+        (&seen[7..], ends(&home)[7].as_str()),
+        (&[(8, 1), (9, 1), (10, 2)][..], "waiting"),
+        "a pass that waited out of an emptied rest began the five again, so the two \
+         after it went uncounted, or the pass meant to wait ended otherwise"
+    );
+}
+
+#[test]
+fn a_disk_just_out_of_six_hours_rest_gets_its_five_passes_while_the_store_is_listed_again() {
+    // The passes that go uncounted were first told by the length of the
+    // disk's last rest, which a disk just out of a six-hour rest had
+    // already spent: the one pass it got, told the store was listed
+    // again, rested it six hours more with that garbage unlisted.
+    let home = Home::new();
+    // The second a hundred seconds past the first's minute of rest.
+    let emptying = [(3600.0, "exhausted"), (3760.0, "exhausted")];
+    // The first 140 s past the six hours, and each a hundred past the
+    // 15 minutes' rest before it, for a loaded builder's step.
+    let after = [
+        25_500.0, 26_500.0, 27_500.0, 28_500.0, 29_500.0, 30_500.0, 31_500.0,
+    ];
+    let steps = emptying.into_iter().chain(after.map(|at| (at, RELISTING)));
+    let seen = told_at(&home, &steps.collect::<Vec<_>>());
+    let rested = [(1, 0)].into_iter().chain(stepped(2..=8, 1));
+    assert_eq!(
+        seen,
+        rested.chain([(9, 2)]).collect::<Vec<_>>(),
+        "a disk just out of a six-hour rest, told its store was listed again, rested six \
+         more within five passes, or never did once five had gone uncounted"
+    );
+}
+
+#[test]
+fn a_disk_whose_passes_waited_gets_its_five_passes_while_the_store_is_listed_again() {
+    // Nor had a disk whose rests had doubled to the longest for another
+    // reason any left: five passes that waited on the system daemon's
+    // resting deletes, then two told the store was listed again, and the
+    // disk rested six hours.
+    let home = Home::new();
+    let waiting = ROW.map(|at| (at, "waiting"));
+    // Each a hundred seconds past the 15 minutes' rest before it.
+    let relisting = (0_u8..7).map(|step| (7000.0 + 1000.0 * f64::from(step), RELISTING));
+    let steps = waiting[..5].iter().copied().chain(relisting);
+    let seen = told_at(&home, &steps.collect::<Vec<_>>());
+    assert_eq!(
+        ends(&home)[..5],
+        ["waiting"; 5],
+        "the passes meant to wait ended otherwise, so no rest doubled to its longest"
+    );
+    assert_eq!(
+        seen,
+        stepped(1..=11, 0).chain([(12, 1)]).collect::<Vec<_>>(),
+        "a disk whose passes had waited a quarter hour rested six hours within five \
+         passes told its store was listed again, or never did once five had gone uncounted"
+    );
+}
+
+#[test]
+fn a_pass_between_those_a_listing_spares_buys_no_survey_and_begins_no_row_again() {
+    // Were a pass that fell short with no listing told to begin the
+    // row again, answers that alternate would keep a disk surveyed
+    // every quarter hour without end; were one that waited counted in
+    // the row, a disk waiting on the system daemon's deletes would
+    // spend its five. One that ran out told of none does spend one,
+    // though: it rests the disk as a spared pass does, the pass before
+    // it having been spared, so a listing that ends between each two
+    // passes, or an ask let go and given again, got eleven surveys in
+    // a row where an ask that stands gets seven.
+    let waited = [
+        "waiting", RELISTING, "waiting", RELISTING, "waiting", RELISTING, RELISTING, "waiting",
+        RELISTING, RELISTING, RELISTING,
+    ];
+    let mut ran_out = [RELISTING; 7];
+    for word in ran_out.iter_mut().skip(1).step_by(2) {
+        *word = "exhausted";
+    }
+    for words in [&waited[..], &ran_out[..]] {
+        let home = Home::new();
+        // Each a hundred seconds or more past the rest before it.
+        let times = (0_u8..).map(|step| 3600.0 + 1000.0 * f64::from(step));
+        let steps = times.zip(words.iter().copied()).collect::<Vec<_>>();
+        let seen = told_at(&home, &steps);
+        let waits = |ends: &[&str]| ends.iter().filter(|end| **end == "waiting").count();
+        let journalled = ends(&home);
+        let journalled = journalled.iter().map(String::as_str).collect::<Vec<_>>();
+        let last = words.len();
+        assert_eq!(
+            (seen, waits(&journalled)),
+            (
+                stepped(1..=last - 1, 0).chain([(last, 1)]).collect(),
+                waits(words)
+            ),
+            "told {words:?}, a pass that waited was counted among the five a listing \
+             spares, one that ran out told of none wasn't, or either began them again, \
+             so the disk never rested, or one meant to wait ended otherwise"
+        );
+    }
+}
+
+/// How each pass `home`'s guard journalled ended, oldest first.
+fn ends(home: &Home) -> Vec<String> {
+    let journal = home.journal();
+    let passes = journal.iter().filter(|line| line["event"] == "pass");
+    passes
+        .map(|line| line["end"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_pass_that_ran_out_uncounted_says_the_store_is_listed_again_and_not_that_nothing_is_left() {
+    // Through the five passes a listing spares, the journal said each
+    // had ended `exhausted` and the status that the disk had cleared all
+    // it may, with nothing to say why it was looked at again a minute on.
+    let spared = Home::new();
+    let walk = ROW.map(|at| (at, RELISTING));
+    told_at(&spared, &walk[..5]);
+    let counted = Home::new();
+    told_at(&counted, &walk[..6]);
+    let says = |home: &Home| home.status()["filesystems"][0]["exhausted"].clone();
+    let mut expected = vec![RELISTING.to_owned(); 5];
+    expected.push("exhausted".into());
+    assert_eq!(
+        (ends(&counted), says(&spared), says(&counted)),
+        (expected, false.into(), true.into()),
+        "a pass that ran out uncounted was journalled or told as leaving nothing, or the \
+         sixth, which counts, wasn't"
+    );
+}
+
+/// Steps a user daemon's guard on `home`'s filling disk, nothing on it to
+/// clear, at each time, its system daemon's collect ending then as the
+/// word beside the time says, and returns after each step how many passes
+/// the journal holds and how many emptied rests.
+fn told_at(home: &Home, steps: &[(f64, &'static str)]) -> Vec<(usize, usize)> {
+    fs::create_dir_all(home.root.join("scratch")).unwrap();
+    let sockets = socket_dir();
+    let system = Some(sockets.path().join("system.socket"));
+    let ended = Saying::new("reached".into());
+    let _heard = fake_system_saying(system.as_deref().unwrap(), true, &ended);
+    let places = Places {
+        system,
+        ..home.places()
+    };
+    let mut guard = Guard::new(crate::unpaced(home.config("100%", "100%")), &places).unwrap();
+    let seen = steps.iter().map(|&(at, word)| {
+        *ended.lock().unwrap() = word;
+        guard.step(&tick_at(at), &CALM).unwrap();
+        let journal = home.journal();
+        let passes = journal.iter().filter(|line| line["event"] == "pass");
+        (passes.count(), rests(home).len())
+    });
+    seen.collect()
 }
 
 /// Steps a guard on `home` with `config`, whose disk reads in `band` with
@@ -1491,7 +2278,7 @@ fn filling(home: &Home) -> Config {
 }
 
 /// A config whose disk reads nearly full.
-fn nearly_full(home: &Home) -> Config {
+pub(crate) fn nearly_full(home: &Home) -> Config {
     let mut config = home.config("100%", "100%");
     config.bands.nearly_full = Size::Percent(100.0);
     config
@@ -1521,6 +2308,50 @@ fn a_guard_started_within_an_emptied_disk_s_hour_rests_it_for_what_is_left() {
     // found nothing left on a filling disk, and the new guard walked every
     // source again, reading 40 GB in ten minutes to find the same.
     rests_for_what_is_left(false, filling);
+}
+
+#[test]
+fn a_pass_a_survey_s_spacing_held_off_still_follows_its_rest_in_a_row() {
+    // On 8 December a filling laptop's surveys walked about five minutes
+    // each, so each spaced the next an hour off, four times the quarter
+    // hour a pass may follow its rest by. No pass followed in a row, no
+    // rest waited for what ripens, and 17 surveys an hour apart read
+    // 170 GB to free 7. No scenario's survey walks long enough to space
+    // the next, so the walk here is one an earlier guard kept.
+    let home = Home::new();
+    let (begun, at) = emptied_by_a_first_guard(&home);
+    assert_eq!(
+        rests(&home).len(),
+        1,
+        "the first guard's second pass didn't empty the disk"
+    );
+    // Its six hours end 21,670 s on. A survey that walked five minutes
+    // and ended 670 s before that spaces the next until 24,600 s on.
+    let mut kept = home.memory();
+    kept["surveyed"] = serde_json::json!([begun + 21_000.0, 300.0]);
+    fs::write(home.root.join("state/memory.json"), kept.to_string()).unwrap();
+    let mut next = home.guard(filling(&home));
+    let mut seen = Vec::new();
+    for (wall, monotonic) in [
+        (21_100.0, 24_700.0),
+        (21_700.0, 25_300.0),
+        (24_610.0, 28_210.0),
+    ] {
+        next.step(&at(wall, monotonic), &CALM).unwrap();
+        seen.push(passes(&home));
+    }
+    assert_eq!(
+        seen,
+        [2, 2, 3],
+        "the rest and then the spacing didn't hold the third pass off"
+    );
+    let rested = rests(&home);
+    assert_eq!(
+        rested.len(),
+        2,
+        "a pass ten seconds after the spacing let it go didn't follow its rest in a row, so \
+         the disk rests minutes and surveys again: {rested:?}"
+    );
 }
 
 #[test]
@@ -2356,18 +3187,88 @@ fn a_stop_during_the_survey_ends_the_step_taking_nothing() {
     assert_eq!(stepped.unwrap_err().kind(), std::io::ErrorKind::Interrupted);
     assert!(old.exists());
     assert!(home.journal().iter().all(|line| line["event"] != "pass"));
-    // Journalled as its survey began, so a start with no pass says so.
+    // Journalled once, as its survey began, so a start with no pass says
+    // it was cut short.
     let journal = home.journal();
+    let starts: Vec<_> = journal
+        .iter()
+        .filter(|line| line["event"] == "start")
+        .collect();
     assert!(
-        journal
-            .iter()
-            .any(|line| line["event"] == "start" && line["path"].is_string()),
-        "a pass cut short in its survey journalled no start: {journal:?}"
+        matches!(starts[..], [start] if start["path"].is_string()),
+        "a pass cut short in its survey didn't journal one start: {journal:?}"
     );
     let kept = home.memory()["surveyed"].clone();
     assert!(
         kept[0].as_f64() >= Some(tick().wall - 60.0),
         "a survey a stop cut short wasn't kept for the next one's spacing: {kept}"
+    );
+}
+
+/// A pass cut short ended with its step, so the next step's pass on the
+/// same disk journals a start of its own.
+#[test]
+fn a_pass_after_one_cut_short_journals_its_own_start() {
+    let home = Home::new();
+    // Its folder makes the disk watched, and so surveyed.
+    home.trashed("old.txt", "2001-09-09T01:46:40");
+    let mut config = home.config("100%", "100%");
+    // Critically full, so the next survey waits out no spacing.
+    config.bands.nearly_full = Size::Percent(100.0);
+    config.bands.critically_full = Size::Percent(100.0);
+    let mut guard = home.guard(config);
+    guard.stop_when(Box::new(|| true));
+    let stepped = guard.step(&tick(), &CALM);
+    assert_eq!(
+        stepped.map_err(|error| error.kind()).err(),
+        Some(std::io::ErrorKind::Interrupted),
+        "the stop didn't end the step in the survey"
+    );
+    guard.stop_when(Box::new(|| false));
+    guard.step(&tick_at(3700.0), &CALM).unwrap();
+    let journal = home.journal();
+    let count = |event: &str| journal.iter().filter(|line| line["event"] == event).count();
+    assert_eq!(
+        (count("start"), count("pass")),
+        (2, 1),
+        "not a start for each pass begun, the one cut short and the one after: {journal:?}"
+    );
+}
+
+/// A clear that found nothing ran no pass, so the disk's own pass after
+/// it in the same step journals a start of its own, saying why it ran.
+#[test]
+fn a_pass_after_a_clear_that_ran_none_journals_its_own_start() {
+    let home = Home::new();
+    let mut guard = home.guard(home.config("100%", "100%"));
+    let empty = home.root.join("scratch/nothing-here");
+    fs::create_dir_all(&empty).unwrap();
+    disk_guard::clears::ask(&home.root.join("state"), &empty, 3600.0).unwrap();
+    guard.step(&tick_at(3600.0), &CALM).unwrap();
+    let journal = home.journal();
+    let whys = |event: &str| -> Vec<serde_json::Value> {
+        journal
+            .iter()
+            .filter(|line| line["event"] == event)
+            .map(|line| line["why"].clone())
+            .collect()
+    };
+    assert_eq!(
+        (whys("start"), whys("pass")),
+        (vec!["clear".into(), "reach".into()], vec!["reach".into()]),
+        "the clear's start, then the reach's own before its pass, wasn't journalled: \
+         {journal:?}"
+    );
+    // Its walk says it was surveyed, where a start alone was cut short.
+    let clear = journal
+        .iter()
+        .position(|line| line["event"] == "start" && line["why"] == "clear");
+    let walked = journal
+        .iter()
+        .position(|line| line["event"] == "walk" && line["step"] == "clear");
+    assert!(
+        clear.is_some_and(|at| walked > Some(at)),
+        "a clear that found nothing journalled no walk after its start: {journal:?}"
     );
 }
 
@@ -2613,11 +3514,19 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
             every: None,
             from: Some(Band::Filling),
             watch: Vec::new(),
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
     let mut guard = home.guard(config);
-    guard.step(&tick_at(3600.0), &CALM).unwrap();
+    // A step stamped well before the pass begins, as a step's second disk
+    // is, so its start's two times tell apart.
+    let stepped = Tick {
+        wall: wall() - 600.0,
+        ..tick_at(3600.0)
+    };
+    let before = wall();
+    guard.step(&stepped, &CALM).unwrap();
     let during: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&seen).expect("the producer never ran")).unwrap();
     assert_eq!(
@@ -2635,10 +3544,13 @@ fn a_pass_is_told_at_work_while_it_runs_and_not_after() {
         lines.iter().any(|line| line["event"] == "start"
             && line["why"] == "reach"
             && line["band"].is_string()
-            && line["began"].is_f64())
+            && line["at"]
+                .as_f64()
+                .is_some_and(|at| (at - stepped.wall).abs() < 1e-3)
+            && line["began"].as_f64().is_some_and(|began| began >= before))
             && lines.iter().all(|line| line["event"] != "pass"),
-        "mid-pass the journal held no start saying its band and when it began, or a pass: \
-         {journal}"
+        "mid-pass the journal held no start saying its band, its step's time and when it \
+         truly began, or held a pass: {journal}"
     );
     assert!(
         home.status()["passing"].is_null(),
@@ -2674,6 +3586,7 @@ fn a_status_the_disk_cant_hold_stops_no_pass() {
             every: None,
             from: Some(Band::Filling),
             watch: Vec::new(),
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );
@@ -2729,6 +3642,145 @@ fn a_restarted_guard_names_the_holders_it_last_measured() {
         status["holders"][0]["path"],
         scratch.display().to_string(),
         "a healthy disk measures nothing new, so the last measure stands"
+    );
+}
+
+/// A holder named in another encoding, as a folder in the cache's home
+/// unpacked from an old archive is, refused the whole status file, and
+/// holders are measured just as a disk fills: the file the desktop reads
+/// stood at its last good write, its heartbeat kept fresh, while the
+/// guard acted. Its bytes stand beside its text, as a journal line's do,
+/// since the status is read back for its holders: the command line marks
+/// them kept or clearing by path, and the desktop asks a keep or a clear
+/// of the path it's given, which by the text alone is another folder's.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_holder_whose_name_isnt_utf8_is_told_by_its_text_and_its_bytes() {
+    use disk_guard::holders::{Kind, Owner, Place};
+    use std::os::unix::ffi::OsStrExt;
+    let home = Home::new();
+    let pile = home.root.join("piles").join(crate::odd(b"caf\xe9"));
+    fs::create_dir_all(&pile).unwrap();
+    let plain = home.root.join("piles/plain");
+    fs::create_dir_all(&plain).unwrap();
+    let place = |path: &Path, name: &str| Place {
+        path: path.to_owned(),
+        owner: Owner {
+            kind: Kind::Other,
+            name: name.to_owned(),
+        },
+    };
+    let measured = [
+        (place(&pile, "caf\u{fffd}"), 5 << 30),
+        (place(&plain, "plain"), 1 << 30),
+    ];
+    disk_guard::ledger::record(&home.root.join("state"), 1000.0, &measured)
+        .unwrap_or_else(|error| panic!("the ledger was refused: {error}"));
+    let mut config = home.config("0%", "0%");
+    config.holders.roots.push(home.root.join("piles"));
+    let mut guard = home.guard(config);
+    guard
+        .step(&tick(), &CALM)
+        .unwrap_or_else(|error| panic!("the step's status was refused: {error}"));
+    let status = home.status();
+    let shown = pile.to_string_lossy().into_owned();
+    let bytes = serde_json::json!(pile.as_os_str().as_bytes());
+    let holders = status["holders"].as_array().expect("no holders were told");
+    assert!(
+        holders
+            .iter()
+            .any(|holder| holder["path"] == shown.as_str() && holder["path_raw"] == bytes),
+        "the status didn't name the holder by its text and its bytes: {holders:?}"
+    );
+    let plain = plain.to_string_lossy().into_owned();
+    assert!(
+        holders
+            .iter()
+            .any(|holder| holder["path"] == plain.as_str() && holder.get("path_raw").is_none()),
+        "a holder whose path is its text wasn't told by it alone: {holders:?}"
+    );
+}
+
+/// A disk mounted by such a name refused the status file too, at every
+/// step, in each place the file names the disk.
+#[test]
+fn a_disk_mounted_by_a_name_that_isnt_utf8_is_told_by_its_text() {
+    use disk_guard::daemon::{FilesystemStatus, LastPass, Passing, Status};
+    let disk = crate::odd(b"/mnt/d\xe9");
+    let pass = LastPass {
+        at: 1.0,
+        path: disk.clone(),
+        band: Band::Filling,
+        end: "exhausted".to_owned(),
+        freed: 0,
+        failing: None,
+    };
+    let status = Status {
+        version: 2,
+        heartbeat: 2.0,
+        says: String::new(),
+        filesystems: vec![FilesystemStatus {
+            waiting: false,
+            held: false,
+            path: disk.clone(),
+            band: Band::Filling,
+            free: 200,
+            total: 1000,
+            size: 1000,
+            used: 800,
+            forecast: None,
+            fill_per_hour: None,
+            full_at: None,
+            nix_floor: None,
+            floor_at: None,
+            says: String::new(),
+            exhausted: false,
+        }],
+        cleared: Vec::new(),
+        last: Some(pass.clone()),
+        passing: Some(Passing {
+            since: 1.0,
+            path: disk,
+            band: Band::Filling,
+            why: "reach".to_owned(),
+        }),
+        failed: Some(pass),
+        // A frozen writer's disk is kept in the memory to the byte, and
+        // went into the status in that form, a NUL and `%E9` for the
+        // desktop to show.
+        frozen: vec![disk_guard::writers::Frozen {
+            unit: "build.scope".to_owned(),
+            pid: 7,
+            start: 9,
+            name: "cc".to_owned(),
+            path: crate::odd(b"/mnt/d\xe9"),
+            at: 3.0,
+        }],
+        writer: None,
+        notice: None,
+        holders: Vec::new(),
+        holders_at: None,
+        disks: Vec::new(),
+        wont_run: std::collections::BTreeMap::new(),
+    };
+    let told = serde_json::to_value(&status)
+        .unwrap_or_else(|error| panic!("the status was refused: {error}"));
+    let shown = serde_json::json!("/mnt/d\u{fffd}");
+    assert_eq!(
+        [
+            &told["filesystems"][0]["path"],
+            &told["last"]["path"],
+            &told["passing"]["path"],
+            &told["failed"]["path"],
+            &told["frozen"][0]["path"],
+        ],
+        [&shown; 5],
+        "a place the status names its disk didn't tell it by its text: {told}"
+    );
+    assert_eq!(
+        (&told["frozen"][0]["unit"], &told["frozen"][0]["pid"]),
+        (&serde_json::json!("build.scope"), &serde_json::json!(7)),
+        "a frozen writer lost what the desktop thaws it by: {told}"
     );
 }
 
@@ -2790,6 +3842,7 @@ fn a_status_whose_estimates_only_drift_is_no_news() {
         holders: Vec::new(),
         holders_at: None,
         disks: Vec::new(),
+        wont_run: std::collections::BTreeMap::new(),
     };
     let said = "The disk has room.";
     let written = status(
@@ -2861,6 +3914,7 @@ fn a_disks_counts_alone_are_no_news_and_its_health_or_a_disk_coming_is() {
         holders: Vec::new(),
         holders_at: None,
         disks,
+        wont_run: std::collections::BTreeMap::new(),
     };
     let written = status(vec![disk("nvme0n1", 1000, Some(2))], now - 5.0);
     let counted = status(vec![disk("nvme0n1", 9000, Some(2))], now);
@@ -3024,6 +4078,95 @@ fn a_disk_in_a_band_is_answered_by_a_pass() {
             .starts_with("Cleared scratch space, "),
         "{cleared}"
     );
+}
+
+// A folder named in another encoding, as one unpacked from an old archive
+// is, stopped the guard at every pass that came to it: its journal line
+// panicked before it was moved, and the guard started again 30 s on to
+// the same folder.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_folder_whose_name_isnt_utf8_is_cleared_and_told() {
+    use std::os::unix::ffi::OsStrExt;
+    let home = Home::new();
+    let odd = home.cold_scratch(std::ffi::OsStr::from_bytes(b"caf\xe9"));
+    let mut guard = home.guard(home.config("100%", "100%"));
+    guard.step(&tick(), &CALM).unwrap();
+    assert!(
+        !odd.exists(),
+        "a folder whose name isn't UTF-8 stayed: {:?}",
+        home.journal()
+    );
+    let shown = odd.to_string_lossy().into_owned();
+    let journal = home.journal();
+    assert!(
+        journal.iter().any(|line| line["event"] == "action"
+            && line["path"] == shown.as_str()
+            && line["outcome"] == "reclaimed"),
+        "its action wasn't journalled by its text: {journal:?}"
+    );
+    let cleared = &home.status()["cleared"][0];
+    assert_eq!(
+        cleared["path"],
+        shown.as_str(),
+        "the status file didn't list it by its text: {cleared}"
+    );
+}
+
+// A guard that died with such a folder moved aside left a begin naming
+// it by its bytes, and the next guard finds the very folder by them and
+// empties it, though its text names none.
+#[cfg(target_os = "linux")]
+#[test]
+fn what_a_guard_left_moved_aside_by_a_name_that_isnt_utf8_is_emptied() {
+    use disk_guard::journal::{Journal, Line};
+    let home = Home::new();
+    let scratch = home.root.join("scratch");
+    let entry = scratch.join(crate::odd(b"caf\xe9"));
+    let trash = entry.join(".disk-guard-trash-abc123");
+    fs::create_dir_all(trash.join("deep")).unwrap();
+    fs::write(trash.join("deep/out"), "built").unwrap();
+    // As the guard that died wrote it.
+    Journal::new(&home.root.join("state/journal.jsonl"), 1 << 20)
+        .write(&Line::Begin {
+            at: 1.0,
+            path: entry.clone(),
+            root: scratch.clone(),
+        })
+        .unwrap();
+    let begun = &home.journal()[0];
+    assert_eq!(
+        (&begun["path"], begun["path_raw"].is_array()),
+        (&serde_json::json!(entry.to_string_lossy()), true),
+        "the begin didn't name the folder by its text and its bytes, so this case \
+         resumes nothing odd: {begun}"
+    );
+    let mut guard = home.guard(home.config("0%", "0%"));
+    guard.step(&tick(), &CALM).unwrap();
+    assert!(
+        !trash.exists(),
+        "what was moved aside in a folder whose name isn't UTF-8 wasn't emptied: {:?}",
+        home.journal()
+    );
+    assert!(entry.exists(), "more than what was moved aside went");
+    let journal = home.journal();
+    let resumed: Vec<_> = journal
+        .iter()
+        .filter(|line| line["kind"] == "resumed")
+        .collect();
+    assert_eq!(resumed.len(), 1, "not resumed once: {journal:?}");
+    assert_eq!(
+        (&resumed[0]["outcome"], &resumed[0]["path_raw"]),
+        (&serde_json::json!("reclaimed"), &begun["path_raw"]),
+        "its end didn't name the folder its begin did"
+    );
+    guard.step(&tick(), &CALM).unwrap();
+    let resumptions = home
+        .journal()
+        .iter()
+        .filter(|line| line["kind"] == "resumed")
+        .count();
+    assert_eq!(resumptions, 1, "what was resumed was resumed again");
 }
 
 #[test]
@@ -3562,6 +4705,11 @@ fn a_trees_end_surveys_that_tree_alone_and_leaves_upkeep_when_it_was() {
         .rfind(|line| line["event"] == "pass")
         .unwrap();
     assert_eq!(ended["why"], "ended", "{ended}");
+    let walk = walks(&home, "ended");
+    assert!(
+        walk.is_empty(),
+        "an ended tree's pass came with a walk: {walk:?}"
+    );
 }
 
 #[test]
@@ -3634,6 +4782,57 @@ fn a_stop_during_an_ended_tree_s_survey_saves_the_tree_noted_itself() {
         home.memory()["ended"][0].as_str(),
         tree.to_str(),
         "a survey a stop cut short left its tree unsaved"
+    );
+    // Told at work from before its survey, so the stop leaves its start
+    // with nothing after it, and the telling ended.
+    let journal = home.journal();
+    let started = journal
+        .iter()
+        .rposition(|line| line["event"] == "start" && line["why"] == "ended");
+    assert!(
+        started.is_some_and(|at| journal.len() == at + 1),
+        "an ended tree's pass cut short journalled no start, or more after it: {journal:?}"
+    );
+    assert!(
+        home.status()["passing"].is_null(),
+        "an ended tree's pass cut short was still told at work: {}",
+        home.status()["passing"]
+    );
+}
+
+/// A tree whose owner ended with no builds left in it is surveyed and
+/// runs no pass, which its journal says apart from a pass cut short.
+#[test]
+fn an_ended_tree_with_nothing_to_take_journals_its_walk() {
+    let home = Home::new();
+    let built = held_tree(&home, 400);
+    let mut guard = home.guard(owned_trees(&home));
+    guard.step(&tick(), &CALM).unwrap();
+    fs::remove_dir_all(built.parent().unwrap().parent().unwrap()).unwrap();
+    fs::remove_dir_all(home.root.join("proc/400")).unwrap();
+    guard.step(&tick_at(3661.0), &CALM).unwrap();
+    let journal = home.journal();
+    let started = journal
+        .iter()
+        .rposition(|line| line["event"] == "start" && line["why"] == "ended");
+    let walked = journal
+        .iter()
+        .rposition(|line| line["event"] == "walk" && line["step"] == "ended");
+    assert!(
+        started.is_some_and(|at| walked > Some(at)),
+        "an ended tree's survey that found nothing journalled no start and walk after it: \
+         {journal:?}"
+    );
+    assert!(
+        journal
+            .iter()
+            .all(|line| line["event"] != "pass" || line["why"] != "ended"),
+        "an ended tree with nothing in it ran a pass: {journal:?}"
+    );
+    assert!(
+        home.status()["passing"].is_null(),
+        "an ended tree's survey that found nothing left its telling: {}",
+        home.status()["passing"]
     );
 }
 
@@ -5657,7 +6856,9 @@ fn a_guard_hears_through_failed_reads_that_pass_before_five() {
     ];
     let started = wall();
     let listening = listening(&READS);
-    within(20, || listening.read.load(Ordering::SeqCst) >= READS.len());
+    // Eight failed reads pause a second each; the rest of the wait is
+    // for a loaded builder, where twenty seconds saw seven reads.
+    within(120, || listening.read.load(Ordering::SeqCst) >= READS.len());
     assert!(
         listening.read.load(Ordering::SeqCst) >= READS.len(),
         "the listener stopped reading after {} reads, though none failed five in a row",
@@ -5680,7 +6881,9 @@ fn a_guard_hears_through_failed_reads_that_pass_before_five() {
 fn ends_deaf(reads: &'static [Read]) -> usize {
     let mut listening = listening(reads);
     let tries = u64::from(disk_guard::daemon::LISTEN_TRIES);
-    within(tries + 3, || listening.guard.hears().is_empty());
+    // A failed read pauses a second; the rest of the wait is for a
+    // loaded builder, where three seconds over fell short.
+    within(tries + 60, || listening.guard.hears().is_empty());
     let hears = listening.guard.hears();
     assert!(
         hears.is_empty(),

@@ -40,6 +40,17 @@ fn rooted(gcroots: &Path, name: &str, path: &Path, to: &str, ago: f64) -> PathBu
 /// development shell's `up` mark is written each time it's entered, with
 /// its environment's link written as long ago as the tree's oldest.
 fn tree(gcroots: &Path, trees: &Path, name: &str, ago: f64) -> PathBuf {
+    tree_linking(gcroots, trees, name, ago, "/nix/store/abc-env")
+}
+
+/// As [`tree`], its environment's link pointing at `to`.
+pub(crate) fn tree_linking(
+    gcroots: &Path,
+    trees: &Path,
+    name: &str,
+    ago: f64,
+    to: &str,
+) -> PathBuf {
     let place = dir(&trees.join(name).join(".dev"));
     file(&place.join("up"), "");
     written_ago(&place.join("up"), ago);
@@ -47,7 +58,7 @@ fn tree(gcroots: &Path, trees: &Path, name: &str, ago: f64) -> PathBuf {
         gcroots,
         name,
         &place.join("shell-envs/x86_64-linux"),
-        "/nix/store/abc-env",
+        to,
         3.0 * DAY,
     );
     written_ago(&place.join("shell-envs"), 3.0 * DAY);

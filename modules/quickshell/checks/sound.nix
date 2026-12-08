@@ -49,6 +49,7 @@
         "Options.qml"
         "Words.qml"
         "launcher/Becoming.js"
+        "launcher/Catalogue.js"
         "launcher/Provider.qml"
         "launcher/ReadyRows.qml"
         "launcher/Sound.qml"

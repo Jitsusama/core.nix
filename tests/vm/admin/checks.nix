@@ -23,7 +23,8 @@ onLinux {
   };
   # Whether a host's runaway leaves the sessions beside it shows only with
   # the account's real slices, its sorter and the kernel's OOM scores; and
-  # whether a call brakes builds and jobs, only with PipeWire hearing one.
+  # whether a call brakes builds, jobs and agents, each to the share the
+  # machine gives it, only with PipeWire hearing one.
   # A failure's subtest says which.
   vm-a-pis-busy-work-goes-to-jobs = import ./slices/hosts.nix { inherit self pkgs; };
   # Whether the shell draws on time while work bursts for memory shows only
@@ -58,6 +59,7 @@ onLinux {
   vm-admins-tune-the-work-slices = import ./work-slices.nix { inherit self pkgs; };
   # Whether polkit lets an administrator tune the kernel's memory, and
   # only to the values listed, shows only with polkit, systemd and a kernel.
+  # So does what a new pipe holds for an account busy with two thousand.
   vm-admins-tune-memory = import ./memory-tune.nix { inherit self pkgs; };
   # Whether a focused window's memory comes back from swap, and nobody
   # else's, shows only with polkit, systemd, swap and a kernel to hint.

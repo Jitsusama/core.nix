@@ -3,10 +3,11 @@
 
 use crate::elsewhere::Failing;
 use crate::net::{Round, lag};
-use crate::records::{Follower, Look, Merge, NetHold, Run};
+use crate::records::{Follower, Look, Merge, NetHolds, Run};
 use crate::stats::spread;
 
 pub mod asleep;
+pub mod broken;
 pub mod budgets;
 pub mod down;
 pub mod held;
@@ -26,15 +27,6 @@ pub const VM_WAIT_MEDIAN_MIN: f64 = 5.0;
 /// times carried by the agents' jobs, which rank behind him by design,
 /// while his own slices waited under 1%, so no answer changed anything.
 pub const JOEL_CPU_AVG300: f64 = 10.0;
-/// The net holding main with no revert under way this long, in minutes:
-/// every merge waits off the machine until the merge that broke a test is
-/// fixed forward or reverted by hand, and on 6 November a revert that
-/// conflicted left it so with only a log line said.
-pub const HELD_UNREVERTED_MIN: i64 = 10;
-/// The net's first revert still landing this long, in minutes, is stuck:
-/// its changed-checks took 6 to 26 minutes on 12 November, when a revert
-/// of #3613 was called stuck at 10 while they ran.
-pub const REVERT_LANDING_MIN: i64 = 40;
 
 /// A merge, and the look that put it on the machine, when one has.
 #[derive(Debug, Clone, PartialEq)]
@@ -61,8 +53,10 @@ pub struct Snapshot {
     /// When the newest machine-wide out-of-memory kill in the last week was.
     pub last_oom_kill: Option<i64>,
     pub round: Option<Round>,
-    /// The net's hold on switching, while a test it broke is unfixed.
-    pub net_hold: Option<NetHold>,
+    /// The net's holds on switching, one for each test a merge broke
+    /// that is unmended, the one a switch reads first; or why they
+    /// couldn't be read, so whether main is held this tick can't say.
+    pub net_holds: NetHolds,
     /// When the net last found a hold on the machine starting nothing,
     /// which stops switches too.
     pub net_held: Option<i64>,
@@ -77,6 +71,9 @@ pub struct Snapshot {
     /// clocks can't be read.
     pub asleep: Option<asleep::Asleep>,
     pub net_hung: Option<crate::net::Hung>,
+    /// The net's newest word in the last hour that its rounds weren't
+    /// ending, so that no round watched main.
+    pub net_unwatched: Option<crate::net::Unwatched>,
     /// Whether a watcher was named, so its being there is read at all.
     pub watched: bool,
     pub watcher_alive: bool,
@@ -169,29 +166,8 @@ pub fn breaches(s: &Snapshot) -> Vec<Breach> {
     out.extend(held::stalled(s));
     out.extend(budgets::standing(s));
     out.extend(s.net_hung.as_ref().map(crate::net::hang));
-    if let Some(hold) = s.net_hold.as_ref().filter(|h| {
-        let patience = if h.landing {
-            REVERT_LANDING_MIN
-        } else {
-            HELD_UNREVERTED_MIN
-        };
-        !h.reverting && s.now - h.at >= patience * 60
-    }) {
-        let culprit = match (hold.bad_pr, hold.landing) {
-            (None, _) => "it couldn't tell which merge broke it".to_owned(),
-            (Some(pr), true) => format!("it blames #{pr}, and its revert hasn't landed"),
-            (Some(pr), false) => format!("it blames #{pr} and couldn't revert it"),
-        };
-        out.push(Breach {
-            key: format!("hold:{}", hold.at),
-            text: format!(
-                "the net has held main {} min on {}: {culprit}, so every merge waits off the \
-                 machine until it's fixed forward or reverted by hand",
-                (s.now - hold.at) / 60,
-                hold.test
-            ),
-        });
-    }
+    out.extend(s.net_unwatched.as_ref().map(crate::net::unguarded));
+    out.extend(broken::held(s));
     if let Some(at) = s.last_oom_kill.filter(|&at| s.now - at < 3600) {
         out.push(Breach {
             key: format!("oom:{at}"),
@@ -258,7 +234,11 @@ fn not_on(s: &Snapshot) -> Option<Breach> {
     if going.is_some_and(|began| s.now - began < GOING_QUIET_MIN * 60) {
         return None;
     }
-    let held = if s.net_hold.is_some() {
+    // Unread, the holds may be what keeps it off: said so, since asked as
+    // a plain stuck switch its switcher was sent to look for one.
+    let held = if s.net_holds.unread().is_some() {
+        " (whether the net holds switches is unknown: its holds couldn't be read)".to_owned()
+    } else if s.net_holds.known().is_some_and(|holds| !holds.is_empty()) {
         " (the net holds switches)".to_owned()
     } else if let Some(began) = going {
         format!(
@@ -403,6 +383,51 @@ pub mod tests {
         s.failing_elsewhere[0].error = "fetching the input failed".into();
         s.failing_elsewhere[0].panicked = None;
         assert_eq!(tick(&s, &mut state).len(), 1, "a new error wasn't said");
+    }
+
+    #[test]
+    fn the_nets_word_that_no_round_watched_main_is_told_once_for_its_rounds() {
+        let mut s = calm(100_000);
+        s.net_unwatched = Some(crate::net::Unwatched {
+            since: 98_000,
+            rounds: 6,
+            at: 99_200,
+            past: Some("7ee4bf22c".into()),
+            why: "main couldn't be fetched".into(),
+        });
+        let mut state = State::default();
+        let first = tick(&s, &mut state);
+        assert_eq!(
+            first.len(),
+            1,
+            "main going unwatched wasn't told: {first:?}"
+        );
+        assert_eq!(first[0].to, To::Watcher, "it wasn't told to the watcher");
+        assert_eq!(
+            first[0].text,
+            "Cadence alarm: 6 rounds of the net in a row hadn't ended over 20 min, so no \
+             round watched main past 7ee4bf22c; the last said \"main couldn't be fetched\". \
+             A merge waits for no round, so until one ends nothing tells of a break on main.",
+            "the net's word wasn't told as it said it"
+        );
+        s.now += 600;
+        s.last_card = Some(s.now - 60);
+        assert_eq!(
+            tick(&s, &mut state),
+            [] as [Question; 0],
+            "the same rounds not ending were told again"
+        );
+        let later = s
+            .net_unwatched
+            .as_mut()
+            .expect("the net's word is set above");
+        later.since = 99_900;
+        later.at = 100_500;
+        assert_eq!(
+            tick(&s, &mut state).len(),
+            1,
+            "rounds not ending anew, after one ended, weren't told"
+        );
     }
 
     #[test]
@@ -608,64 +633,6 @@ pub mod tests {
                 on: None,
             },
         ];
-        assert_eq!(breaches(&s), [] as [crate::watch::Breach; 0]);
-    }
-
-    #[test]
-    fn a_revert_still_landing_is_given_the_time_its_checks_take() {
-        let mut s = calm(100_000);
-        let hold = NetHold {
-            at: 100_000 - 12 * 60,
-            test: "vm-a".into(),
-            bad_pr: Some(3613),
-            reverting: false,
-            landing: true,
-        };
-        s.net_hold = Some(hold.clone());
-        assert!(
-            breaches(&s).is_empty(),
-            "a revert whose checks run was called stuck"
-        );
-        s.net_hold = Some(NetHold {
-            at: 100_000 - 41 * 60,
-            ..hold
-        });
-        let said = breaches(&s);
-        let landing = "it blames #3613, and its revert hasn't landed";
-        assert!(
-            said.first().is_some_and(|b| b.text.contains(landing)),
-            "a revert landing past its checks' time wasn't said so: {said:?}"
-        );
-    }
-
-    #[test]
-    fn a_hold_with_no_revert_is_said_once_after_ten_minutes() {
-        let mut s = calm(100_000);
-        let hold = NetHold {
-            at: 100_000 - 5 * 60,
-            test: "vm-a".into(),
-            bad_pr: Some(2059),
-            reverting: false,
-            landing: false,
-        };
-        s.net_hold = Some(hold.clone());
-        assert_eq!(breaches(&s), [] as [crate::watch::Breach; 0]);
-        s.net_hold = Some(NetHold {
-            at: 100_000 - 12 * 60,
-            ..hold.clone()
-        });
-        let said = breaches(&s);
-        assert_eq!(said[0].key, format!("hold:{}", 100_000 - 12 * 60));
-        assert!(
-            said[0].text.contains("12 min on vm-a: it blames #2059"),
-            "{}",
-            said[0].text
-        );
-        s.net_hold = Some(NetHold {
-            at: 100_000 - 12 * 60,
-            reverting: true,
-            ..hold
-        });
         assert_eq!(breaches(&s), [] as [crate::watch::Breach; 0]);
     }
 

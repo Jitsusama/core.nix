@@ -189,31 +189,45 @@ const PLAIN = /^[A-Za-z0-9_@%+=:,./-]+$/u;
 /**
  * A word as a shell reads it back whole and runs nothing of, as the
  * terminal kit's `shell_word` writes it: as it is where it's plain and
- * doesn't open with `=`, which zsh turns into a command's path, and
- * otherwise in single quotes, each quote of its own closed, escaped and
- * opened again. A device's name is anyone's to set, so a hint naming it
- * as a command would otherwise run what the name holds when pasted.
+ * doesn't open with `=`, which zsh turns into a command's path, or with
+ * `%`, which fish turns into a process's number, and otherwise in single
+ * quotes, each quote and each backslash of its own closed, escaped and
+ * opened again: fish reads a backslash inside single quotes as an
+ * escape, so one before a quote ran what followed it when pasted there.
+ * A device's name is anyone's to set, so a hint naming it as a command
+ * would otherwise run what the name holds when pasted.
  */
 function shellWord(word: string): string {
-  if (PLAIN.test(word) && !word.startsWith("=")) {
+  if (PLAIN.test(word) && !(word.startsWith("=") || word.startsWith("%"))) {
     return word;
   }
-  return `'${word.replaceAll("'", "'\\''")}'`;
+  return `'${word.replaceAll(/['\\]/gu, (mark) => `'\\${mark}'`)}'`;
 }
 
 /**
  * What the terminal kit keeps to shape a word, though alone it draws
  * nothing, as its `unseen` leaves them: the soft hyphen, Hangul's vowel
- * filler, Mongolian's selectors and vowel separator, the joiners, the
- * variation selectors and their supplement, and the tags that spell a
- * flag. An emoji as a phone types it, a heart with its selector or a
- * family joined, and a script's letters are drawn wrong without them.
- * Hangul's leading filler, U+115F, isn't among them: the kit reads it as
- * a blank, as it reads braille's.
+ * filler, Mongolian's selectors and vowel separator, the joiners, and
+ * the variation selectors and their supplement. An emoji as a phone
+ * types it, a heart with its selector or a family joined, and a script's
+ * letters are drawn wrong without them. Hangul's leading filler, U+115F,
+ * isn't among them: the kit reads it as a blank, as it reads braille's.
+ * A tag isn't either: it stays only in a flag (FLAG).
  */
-const SHAPING =
-  String.raw`\u00ad\u1160\u180b-\u180f\u200c\u200d\ufe00-\ufe0f` +
-  String.raw`\u{e0020}-\u{e007f}\u{e0100}-\u{e01ef}`;
+const SHAPING = String.raw`\u00ad\u1160\u180b-\u180f\u200c\u200d\ufe00-\ufe0f\u{e0100}-\u{e01ef}`;
+
+/**
+ * A flag its tags spell, as the kit keeps one: the waving flag, the
+ * tags that spell England's code, Scotland's or Wales's (gbeng, gbsct,
+ * gbwls), the three a font draws a flag for, and the tag that ends
+ * them. A tag anywhere else, U+E0020 to U+E007F, or in any other code
+ * after a flag, draws nothing and spells words all the same, so a name
+ * could carry a sentence nobody sees into the line pasted; it's unseen
+ * like any other mark that draws nothing. For `replace` alone: a
+ * global expression keeps its place between two calls of `test`.
+ */
+const FLAG =
+  /\u{1f3f4}\u{e0067}\u{e0062}(?:\u{e0065}\u{e006e}\u{e0067}|\u{e0073}\u{e0063}\u{e0074}|\u{e0077}\u{e006c}\u{e0073})\u{e007f}/gu;
 
 /**
  * What a terminal could be handed besides the words it shows: a control
@@ -266,9 +280,12 @@ const OPENS_BARE = new RegExp(
  * Whether a word pastes into a terminal just as the page shows it:
  * something to read, with nothing unseen, no run of spaces, since a page
  * shows a run as one, and nothing that draws nothing where a word starts.
+ * A flag is read without the tags that spell it, which are its own; the
+ * flag itself stays, so what stood either side of it isn't joined.
  */
 function pastesAsRead(word: string): boolean {
-  return word !== "" && !UNSEEN.test(word) && !word.includes("  ") && !OPENS_BARE.test(word);
+  const drawn = word.replace(FLAG, "\u{1f3f4}");
+  return word !== "" && !UNSEEN.test(drawn) && !word.includes("  ") && !OPENS_BARE.test(word);
 }
 
 /** ASCII letters in lower case, as net matches a name in any case. */

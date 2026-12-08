@@ -1,17 +1,23 @@
 //! The node's socket, asked as the portal asks it: a watch of its cells
 //! heard whole and then mended by each change, a node that hangs up said
-//! once and heard again, and one session got by its id.
+//! once and heard again, one session got by its id, one of several
+//! cells asked in a row told apart from a node that isn't answering,
+//! since when the cells that need Joel have, read from its sessions,
+//! what every cell keeps above its prompt, read from them too, and
+//! one session watched while its cell is looked at and no longer.
 
 mod support;
 
 use std::os::unix::net::UnixListener;
 use std::path::Path;
-use std::sync::mpsc::{self, Receiver};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
 use std::time::Duration;
 
 use portal::cells;
+use portal::lines;
 use portal::node::{self, Heard, Named, Node};
+use portal::reach::{self, Reach};
 use serde_json::{Value, json};
 use support::{Folder, cell, start};
 use terminal_kit::Exit;
@@ -27,7 +33,7 @@ fn gate(standing: &str) -> Value {
 const PATIENCE: Duration = Duration::from_secs(20);
 
 /// The next thing heard of the node, which the test calls `what`.
-fn heard(told: &Receiver<Heard>, what: &str) -> Heard {
+fn heard<Said>(told: &Receiver<Said>, what: &str) -> Said {
     let started = Timed::start();
     loop {
         if let Ok(heard) = told.recv_timeout(Duration::from_millis(200)) {
@@ -137,6 +143,205 @@ fn a_node_that_takes_the_connection_and_says_nothing_isn_t_waited_on_for_ever() 
     }
 }
 
+/// Waits until the stand-in counts `open` watches of a session.
+fn watches(stand_in: &support::StandIn, open: usize, what: &str) {
+    let started = Timed::start();
+    while stand_in.watches().1 != open {
+        assert!(
+            started.within(PATIENCE),
+            "{what}: it {}",
+            started.said(PATIENCE)
+        );
+        thread::sleep(Duration::from_millis(10));
+    }
+}
+
+/// Two sessions, each saying what it does now.
+fn two_that_say_now() -> Value {
+    json!([
+        {"key": "session:id-GATE01", "held": "h1",
+            "presence": {"strip": {"now": {"text": "Cutting the gate"}}}},
+        {"key": "session:id-MIRROR", "held": "h2",
+            "presence": {"strip": {"now": {"text": "Polishing the glass"}}}},
+    ])
+}
+
+#[test]
+fn a_session_watched_is_heard_whole_and_at_each_change_until_the_watch_is_dropped() {
+    let stand_in = start(json!([]), two_that_say_now());
+    let (tell, told) = mpsc::channel();
+    let watched = node::watching(&node_of(&stand_in), "id-MIRROR", move |session| {
+        let _ = tell.send(session);
+    })
+    .expect("the stand-in listens");
+    let now = |session: Option<Value>| {
+        let session = session.expect("the node holds it");
+        (
+            session["held"].clone(),
+            session["presence"]["strip"]["now"]["text"].clone(),
+        )
+    };
+    assert_eq!(
+        now(heard(&told, "the session whole")),
+        (json!("h2"), json!("Polishing the glass")),
+        "it wasn't the session asked for"
+    );
+    let strip = json!({"strip": {"now": {"text": "The glass is clear"}}});
+    let change = json!({"changed": [{"key": "session:id-MIRROR", "presence": strip}]});
+    stand_in
+        .say
+        .send(json!({ "tells": change }))
+        .expect("the stand-in hears");
+    assert_eq!(
+        now(heard(&told, "the change")),
+        (json!("h2"), json!("The glass is clear")),
+        "a change wasn't mended into the session held"
+    );
+    watches(&stand_in, 1, "the node never held one watch");
+    // Dropped, the watch is shut at the node and says nothing more:
+    // what hears it has gone with its thread.
+    drop(watched);
+    watches(&stand_in, 0, "the node still holds a watch nobody reads");
+    let started = Timed::start();
+    loop {
+        match told.recv_timeout(Duration::from_millis(200)) {
+            Err(RecvTimeoutError::Disconnected) => break,
+            Err(RecvTimeoutError::Timeout) => assert!(
+                started.within(PATIENCE),
+                "the dropped watch's thread never went: it {}",
+                started.said(PATIENCE)
+            ),
+            Ok(more) => panic!("a watch that was dropped said something more: {more:?}"),
+        }
+    }
+}
+
+#[test]
+fn a_watch_the_node_ends_or_holds_nothing_for_says_so() {
+    let stand_in = start(json!([]), two_that_say_now());
+    let (tell, told) = mpsc::channel();
+    let hears = move |session: Option<Value>| {
+        let _ = tell.send(session.map(|session| session["held"].clone()));
+    };
+    let _watched = node::watching(&node_of(&stand_in), "id-GATE01", hears.clone())
+        .expect("the stand-in listens");
+    assert_eq!(
+        heard(&told, "the session whole"),
+        Some(json!("h1")),
+        "it wasn't the session asked for"
+    );
+    // The node hangs the watch up, as it does when it starts again.
+    stand_in
+        .say
+        .send(json!({ "tells": null }))
+        .expect("the stand-in hears");
+    assert_eq!(heard(&told, "the watch's end"), None, "its end wasn't said");
+    // A watch the node refuses on is said ended, and is shut at the
+    // node though what holds it hasn't been dropped: the node isn't
+    // left saying changes to nobody.
+    let _refused = node::watching(&node_of(&stand_in), "id-MIRROR", hears.clone())
+        .expect("the stand-in listens");
+    assert_eq!(heard(&told, "the mirror whole"), Some(json!("h2")));
+    let refusal = json!({"error": "the watch is no longer held"});
+    stand_in
+        .say
+        .send(json!({ "tells": refusal }))
+        .expect("the stand-in hears");
+    assert_eq!(heard(&told, "the refusal"), None, "a refusal wasn't said");
+    watches(
+        &stand_in,
+        0,
+        "a watch given up on is still open at the node",
+    );
+    // A session the node doesn't hold is said as nothing, at once.
+    let _unheld =
+        node::watching(&node_of(&stand_in), "id-NOBODY", hears).expect("the stand-in listens");
+    assert_eq!(heard(&told, "nothing held"), None, "nothing was a session");
+    // And where nothing listens no watch opens, which a window that
+    // looks at a cell there is told as its session not being said.
+    let nowhere = Node {
+        socket: stand_in.socket.with_extension("gone"),
+        realm: None,
+    };
+    assert!(
+        node::watching(&nowhere, "id-GATE01", |_| {}).is_err(),
+        "a watch opened on no node"
+    );
+    let reach = Reach {
+        node: nowhere,
+        socket: None,
+    };
+    let (tell, told) = mpsc::channel();
+    let looks = reach::looking(reach, move |answered| {
+        let _ = tell.send(format!("{answered:?}"));
+    });
+    let gate = cells::at(&held_of("GATE01"), "GATE01").expect("it's held");
+    looks.send(Some(gate)).expect("the thread listens");
+    assert_eq!(
+        heard(&told, "that nothing was seen"),
+        r#"Seen("id-GATE01", None)"#,
+        "a look at no node wasn't answered"
+    );
+}
+
+#[test]
+fn one_cell_is_watched_at_a_time_and_none_once_the_finder_looks_away() {
+    let stand_in = start(json!([]), two_that_say_now());
+    let reach = Reach {
+        node: node_of(&stand_in),
+        socket: None,
+    };
+    let (tell, told) = mpsc::channel();
+    let looks = reach::looking(reach, move |answered| {
+        let reach::Answered::Seen(id, session) = answered else {
+            panic!("a look was answered with {answered:?}");
+        };
+        let now = session.map(|session| session["presence"]["strip"]["now"]["text"].clone());
+        let _ = tell.send((id, now));
+    });
+    let looked = |address: &str| {
+        let cell = cells::at(&held_of(address), address).expect("it's held");
+        looks.send(Some(cell)).expect("the thread listens");
+    };
+    looked("GATE01");
+    assert_eq!(
+        heard(&told, "the gate's session"),
+        ("id-GATE01".to_owned(), Some(json!("Cutting the gate"))),
+        "the cell looked at wasn't the one seen"
+    );
+    // The choice moves: the gate's watch is shut as the mirror's opens.
+    looked("MIRROR");
+    assert_eq!(
+        heard(&told, "the mirror's session"),
+        ("id-MIRROR".to_owned(), Some(json!("Polishing the glass"))),
+        "the cell looked at next wasn't the one seen"
+    );
+    watches(
+        &stand_in,
+        1,
+        "the node holds a watch for each cell looked at",
+    );
+    // The finder goes: no session is watched.
+    looks.send(None).expect("the thread listens");
+    watches(&stand_in, 0, "the node still holds a watch with no finder");
+    // And a window that closes leaves none either.
+    looked("GATE01");
+    let _ = heard(&told, "the gate's session again");
+    drop(looks);
+    watches(
+        &stand_in,
+        0,
+        "the node holds a watch for a window that closed",
+    );
+}
+
+/// The cells held where the node says one at `address`.
+fn held_of(address: &str) -> daemon_serve::watch::Held {
+    let mut held = daemon_serve::watch::Held::default();
+    held.took(&json!({"records": [cell(address, "π - A Cell - world", "moving")]}));
+    held
+}
+
 #[test]
 fn a_session_is_got_by_its_id() {
     let stand_in = start(json!([]), json!({"key": "session:s1", "held": "h1"}));
@@ -144,6 +349,195 @@ fn a_session_is_got_by_its_id() {
     assert_eq!(session["held"], "h1");
     let other = node::session(&node_of(&stand_in), "s2").expect_err("no session is s2");
     assert_eq!(other.code(), Exit::NotFound.code());
+}
+
+#[test]
+fn a_session_the_node_refuses_to_say_is_said_refused_with_its_own_words() {
+    let unsaid = json!({"key": "session:s1", "refused": "not yours to read"});
+    let stand_in = start(json!([]), unsaid);
+    let refused = node::session(&node_of(&stand_in), "s1").expect_err("the node refused it");
+    assert_eq!(
+        refused.code(),
+        Exit::Refused.code(),
+        "a node that answered no was taken for one not answering"
+    );
+    let said = refused.json(false).to_string();
+    assert!(
+        said.contains("refused to say session s1")
+            && said.contains("it answered: not yours to read\""),
+        "the refusal doesn't carry the node's own words, and only them: {said}"
+    );
+}
+
+#[test]
+fn a_cell_asked_among_several_is_told_apart_from_a_node_that_isn_t_answering() {
+    let held = json!([
+        gate("needs-you"),
+        cell("MIRROR", "π - The Mirror Builds - world", "needs-you"),
+        cell("FAR001", "π - A Room Far Off - world", "needs-you"),
+        cell("GONE01", "π - A Room Long Gone - world", "needs-you"),
+    ]);
+    let sessions = json!([
+        {"key": "session:id-GATE01", "held": "h1", "here": true,
+            "attach": ["sh", "-c", "true"]},
+        {"key": "session:id-MIRROR", "refused": "not yours to read"},
+        {"key": "session:id-FAR001", "held": "h3", "here": false, "state": "unreachable"},
+    ]);
+    let stand_in = start(held, sessions);
+    let node = node_of(&stand_in);
+    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
+    let at = |address: &str| cells::at(&held, address).expect("the node holds it");
+    let reach = Reach { node, socket: None };
+    let joined = reach
+        .joins(&at("GATE01"))
+        .expect("the node answered")
+        .expect("a session held here is joined");
+    assert_eq!(joined, ["sh", "-c", "true"]);
+    // Each of these is said of its own cell, by a node that answered:
+    // one it won't say, one on a machine out of reach, one it doesn't
+    // hold. None says anything of the cell asked next.
+    for (address, exit) in [
+        ("MIRROR", Exit::Refused),
+        ("FAR001", Exit::Unavailable),
+        ("GONE01", Exit::NotFound),
+    ] {
+        let refused = reach
+            .joins(&at(address))
+            .unwrap_or_else(|silent| {
+                panic!("{address} was taken for the node's silence: {silent:?}")
+            })
+            .expect_err("nothing joins it");
+        assert_eq!(refused.code(), exit.code(), "{address}");
+    }
+    // A socket nothing listens on is the node's own silence, which
+    // every cell asked after would only say again.
+    let folder = Folder::new();
+    let nowhere = Reach {
+        node: Node {
+            socket: folder.0.join("node.sock"),
+            realm: None,
+        },
+        socket: None,
+    };
+    let silent = nowhere
+        .joins(&at("GATE01"))
+        .expect_err("a node that isn't there was taken as answering");
+    assert_eq!(silent.code(), Exit::Unavailable.code());
+}
+
+#[test]
+fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
+    let held = json!([
+        gate("needs-you"),
+        cell("MIRROR", "π - The Mirror Builds - world", "needs-you"),
+        cell("QUIET1", "π - A Room at Rest - world", "quiet"),
+    ]);
+    // A session's record is hundreds of fields; the node is asked for
+    // the one, and the stand-in gives what it is asked for: every
+    // field where none is named.
+    let sessions = json!([
+        {"key": "session:id-GATE01", "held": "h1",
+            "wants": {"kind": "question", "since": "2026-12-08T09:30:00.250Z", "said": "Which?"}},
+        {"key": "session:id-MIRROR", "wants": {"kind": "question", "said": "Which?"}},
+        {"key": "session:id-QUIET1", "wants": {"since": "2026-12-08T08:00:00Z"}},
+    ]);
+    let stand_in = start(held, sessions);
+    let node = node_of(&stand_in);
+    let listed = node::waits(&node).expect("the stand-in lists them");
+    assert_eq!(
+        listed[0],
+        json!({"key": "session:id-GATE01", "kind": "session",
+            "wants": {"since": "2026-12-08T09:30:00.250Z"}})
+    );
+    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
+    // The mirror's session says no time, and the room at rest doesn't
+    // need him, whatever its session wants.
+    let read = [(
+        "GATE01".to_owned(),
+        "2026-12-08T09:30:00.250000000".to_owned(),
+    )];
+    assert_eq!(reach::waits(&node, &held), Some(cells::Waits::from(read)));
+    // A node that isn't there gives none, which isn't waits read as
+    // empty; and where no cell needs him none is asked for.
+    let folder = Folder::new();
+    let nowhere = Node {
+        socket: folder.0.join("node.sock"),
+        realm: None,
+    };
+    assert_eq!(reach::waits(&nowhere, &held), None);
+    let resting = start(json!([gate("quiet")]), json!({}));
+    let held = node::cells(&node_of(&resting), |_| {}).expect("the stand-in answers");
+    assert_eq!(reach::waits(&nowhere, &held), Some(cells::Waits::new()));
+    // An answer with no list of them is no word that none says a time.
+    let unlisting = start(
+        json!([gate("needs-you")]),
+        json!({"key": "session:id-GATE01", "unlisted": true}),
+    );
+    let node = node_of(&unlisting);
+    let failure = node::waits(&node).expect_err("it read waits out of no list");
+    assert_eq!(failure.code(), Exit::Refused.code(), "{failure:?}");
+    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
+    assert_eq!(reach::waits(&node, &held), None);
+}
+
+#[test]
+fn what_every_cell_keeps_above_its_prompt_is_read_from_the_node_s_sessions() {
+    let held = json!([
+        gate("moving"),
+        cell("MIRROR", "π - The Mirror Builds - world", "quiet"),
+    ]);
+    // The node is asked for the lines and what a session did alone,
+    // whatever else it holds, and one that keeps neither is listed by
+    // its key.
+    let strip = json!({"now": {"text": "Reading the room's log", "at": 1}});
+    let events = json!([{"at": "2026-12-08T20:09:00Z", "what": "merge",
+        "where": "github:rooms/core.nix", "title": "Let the Gate Open Once"}]);
+    let sessions = json!([
+        {"key": "session:id-GATE01", "held": "h1", "events": events,
+            "presence": {"strip": strip, "seat": "the first"}},
+        {"key": "session:id-MIRROR", "held": "h2"},
+    ]);
+    let stand_in = start(held, sessions);
+    let node = node_of(&stand_in);
+    let listed = node::lines(&node).expect("the stand-in lists them");
+    let wanted = [
+        json!({"key": "session:id-GATE01", "kind": "session", "events": events,
+            "presence": {"strip": strip}}),
+        json!({"key": "session:id-MIRROR", "kind": "session"}),
+    ];
+    assert_eq!(
+        listed, wanted,
+        "more of a session than its lines and what it did, or less"
+    );
+    // What it lists is what each cell says, under the cell.
+    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
+    let under = lines::among(&cells::sessions(&held), &listed, &cells::wants(&held));
+    let said: Vec<(&str, &str)> = under
+        .iter()
+        .flat_map(|(cell, lines)| {
+            lines
+                .iter()
+                .map(|line| (cell.address.as_str(), &*line.says))
+        })
+        .collect();
+    let wanted = [
+        ("GATE01", "  now       Reading the room's log"),
+        ("GATE01", "  merged    Let the Gate Open Once  core.nix"),
+    ];
+    assert_eq!(said, wanted, "what the cell says and did");
+    // A node that isn't there, or lists nothing, says no lines: which
+    // isn't every cell saying nothing.
+    let folder = Folder::new();
+    let nowhere = Node {
+        socket: folder.0.join("node.sock"),
+        realm: None,
+    };
+    assert_eq!(node::lines(&nowhere), None, "a node that isn't there");
+    let unlisting = start(
+        json!([gate("moving")]),
+        json!({"key": "session:id-GATE01", "unlisted": true}),
+    );
+    assert_eq!(node::lines(&node_of(&unlisting)), None, "no list at all");
 }
 
 #[test]

@@ -134,7 +134,7 @@ impl Rosters {
 
 /// What the group an orchestrator's sessions hear is named by, before
 /// its address.
-const ORCHESTRATION: &str = "#orchestration/";
+pub(crate) const ORCHESTRATION: &str = "#orchestration/";
 
 /// The most letters and digits an address has.
 const LONGEST_ADDRESS: usize = 8;
@@ -195,14 +195,68 @@ impl Presence {
         if let Some(by) = self.orchestrated_by.as_ref().filter(|by| !by.is_empty()) {
             return Some(by.clone());
         }
+        led_by(self.groups.iter().map(String::as_str), &self.own()).map(str::to_ascii_uppercase)
+    }
+
+    /// Whether it is an orchestrator: it hears an orchestration of its
+    /// own, one named as `orchestrator` leaves out. A live orchestrator
+    /// names no orchestrator and hears no other's group, so read by
+    /// `orchestrator` alone it is no one's, as a session nobody leads is.
+    #[must_use]
+    pub fn orchestrates(&self) -> bool {
+        let own = self.own();
+        self.groups.iter().any(|group| {
+            group
+                .split_at_checked(ORCHESTRATION.len())
+                .is_some_and(|(kind, name)| {
+                    kind.eq_ignore_ascii_case(ORCHESTRATION)
+                        && !name.is_empty()
+                        && own.iter().any(|o| o.eq_ignore_ascii_case(name))
+                })
+        })
+    }
+
+    /// The session it may be a helper of: its quest's own cell, by the
+    /// quest's short id, in capitals, where that cell's orchestration is
+    /// the one it reads as its own, it keeps no address of that name,
+    /// hears no orchestration named by an address it does keep, and is
+    /// no other orchestrator's (`orchestrator`). From its presence alone
+    /// such a session reads as an orchestrator (`orchestrates`), which it
+    /// is where the cell is gone and it carries the quest on, as a
+    /// successor does. Where a session of that name still runs, it is
+    /// that one's helper on its quest: read as an orchestrator there, it
+    /// was asked nothing and no one was told of it, however long it sat.
+    /// Whether one runs is the caller's to say, which has every presence.
+    #[must_use]
+    pub fn helps(&self) -> Option<String> {
+        let quest = self.quest.as_deref().and_then(|q| q.rsplit('-').next())?;
+        let plain = (1..=LONGEST_ADDRESS).contains(&quest.len())
+            && quest.bytes().all(|b| b.is_ascii_alphanumeric());
+        let kept = |name: &str| self.addresses.iter().any(|a| a.eq_ignore_ascii_case(name));
+        let hears_its_own = self.groups.iter().any(|group| {
+            group
+                .split_at_checked(ORCHESTRATION.len())
+                .is_some_and(|(kind, name)| kind.eq_ignore_ascii_case(ORCHESTRATION) && kept(name))
+        });
+        // An orchestrator that hears none of its addresses' groups hears
+        // its quest's, the one other name `orchestrates` takes as its own.
+        let by_quest = plain
+            && !kept(quest)
+            && !hears_its_own
+            && self.orchestrates()
+            && self.orchestrator().is_none();
+        by_quest.then(|| quest.to_ascii_uppercase())
+    }
+
+    /// Every name it goes by: each address it keeps and its quest's
+    /// short id.
+    fn own(&self) -> Vec<&str> {
         let quest = self.quest.as_deref().and_then(|q| q.rsplit('-').next());
-        let own: Vec<&str> = self
-            .addresses
+        self.addresses
             .iter()
             .map(String::as_str)
             .chain(quest)
-            .collect();
-        led_by(self.groups.iter().map(String::as_str), &own).map(str::to_ascii_uppercase)
+            .collect()
     }
 
     /// The next step it says it has, when it names one.
@@ -445,8 +499,15 @@ impl Mesh {
     pub fn send(&self, message: &Message) -> io::Result<()> {
         let folder = self.messages();
         let staged = folder.join(format!(".{}.json.tmp", message.id));
-        fs::write(&staged, serde_json::to_vec(message)?)?;
-        fs::rename(&staged, folder.join(format!("{}.json", message.id)))?;
+        let laid = fs::write(&staged, serde_json::to_vec(message)?)
+            .and_then(|()| fs::rename(&staged, folder.join(format!("{}.json", message.id))));
+        if let Err(unlaid) = laid {
+            // A sender that tries again would else leave a staged file
+            // at every try; one that can't be taken away stays, and the
+            // send fails for what stopped it either way.
+            let _ = fs::remove_file(&staged);
+            return Err(unlaid);
+        }
         for marker in json_files(&self.parked()).filter_map(|p| read_json::<Marker>(&p)) {
             let reached = marker
                 .addresses
@@ -1081,6 +1142,27 @@ mod tests {
         let landed = mesh.root.join("mesh-workflow/messages/1-CADENCE-1-aa.json");
         let read: Message = serde_json::from_slice(&fs::read(landed).unwrap()).unwrap();
         assert_eq!(read, question("1-CADENCE-1-aa", "WATCHER"));
+    }
+
+    /// A message that can't be moved into place, as one whose place a
+    /// folder holds can't, leaves no staged file: a sender that tries
+    /// again would else lay one at every try.
+    #[test]
+    fn a_message_that_cant_be_laid_leaves_no_staged_file() {
+        let (_dir, mesh) = mesh();
+        let folder = mesh.root.join("mesh-workflow/messages");
+        let held = "7-CADENCE-7-bb.json";
+        fs::create_dir_all(folder.join(held)).expect("a folder in the message's place");
+        let unlaid = mesh.send(&question("7-CADENCE-7-bb", "WATCHER"));
+        let left: Vec<String> = fs::read_dir(&folder)
+            .expect("the folder lists")
+            .filter_map(Result::ok)
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert!(
+            unlaid.is_err() && left == [held],
+            "a message that couldn't be laid was sent, or left its staged file: {unlaid:?} {left:?}"
+        );
     }
 
     #[test]

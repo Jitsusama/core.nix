@@ -234,3 +234,31 @@ fn the_answers_for_a_checkout_that_went_are_forgotten() {
     });
     assert_eq!(asked, ["gone"]);
 }
+
+// A checkout in a folder named in another encoding refused every save of
+// the answers, so each guard started asked its forge about every checkout
+// again.
+#[test]
+fn an_answer_for_a_checkout_whose_name_isnt_utf8_is_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("answers.json");
+    let checkout = crate::odd(b"/home/u/src/caf\xe9");
+    let mut answers = Answers::default();
+    answers.finished(&checkout, "abc", 0.0, || true);
+    answers.finished(Path::new("/home/u/src/plain"), "abc", 0.0, || true);
+    disk_guard::state::save(&file, &answers)
+        .unwrap_or_else(|error| panic!("the answers were refused: {error}"));
+    let mut kept: Answers = disk_guard::state::load(&file)
+        .unwrap()
+        .expect("nothing was saved");
+    let mut asked = Vec::new();
+    kept.finished(&checkout, "abc", 1.0, || {
+        asked.push("odd");
+        true
+    });
+    kept.finished(Path::new("/home/u/src/plain"), "abc", 1.0, || {
+        asked.push("plain");
+        true
+    });
+    assert_eq!(asked, [""; 0], "a kept answer was asked for again");
+}

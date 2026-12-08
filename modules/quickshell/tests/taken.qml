@@ -15,7 +15,10 @@
 // as Recent finds them should the programs daemon not search, whose search is
 // what a key does (modules/programs/src/taken.rs). Each step waits on what Taken says, at most
 // ten seconds. It exits 0 once every case holds, and otherwise 1, saying
-// which didn't.
+// which didn't. Along the way it holds `searching`, which a terminal's find
+// reads to know an answer is coming: so of a text asked and unanswered,
+// not of one answered, nor of one let go at rest, nor of one asked of a
+// daemon whose socket has gone, which nothing would ever answer.
 import Quickshell
 import Quickshell.Io
 import QtQuick
@@ -28,6 +31,15 @@ ShellRoot {
     // What a search gave last, and the texts Taken said it found.
     property var given: undefined
     property var heard: []
+    // Whether a text was said coming as it was asked, before any answer.
+    property var coming: undefined
+
+    // Takes the daemon's socket away, as a daemon that isn't running leaves none.
+    Process {
+        id: unlisten
+
+        command: ["rm", `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/screen-text.sock`]
+    }
 
     FileView {
         id: asked
@@ -83,8 +95,14 @@ ShellRoot {
             what: "a search gives none at first, and says once it's found",
             run: () => {
                 root.given = Taken.search("Thursday  REVIEW");
+                root.coming = Taken.searching("thursday REVIEW");
             },
             holds: () => root.given === null && root.heard.includes("thursday review")
+        },
+        {
+            what: "asked and unanswered it was said coming, and answered it isn't",
+            holds: () => root.coming === true && Taken.searching("thursday review") === false
+                && Taken.searching("never asked") === false
         },
         {
             what: "what was found is given at once, with the line that matched",
@@ -129,9 +147,14 @@ ShellRoot {
                     "search planning", "search morning", "search thursday review"])
         },
         {
-            what: "resting lets the connection go",
-            run: () => Taken.rest(),
-            holds: () => root.askedSoFar().slice(-1)[0] === "gone"
+            what: "resting lets the connection go, and a text still asked with it",
+            run: () => {
+                Taken.search("asked then rested");
+                root.coming = Taken.searching("asked then rested");
+                Taken.rest();
+            },
+            holds: () => root.askedSoFar().slice(-1)[0] === "gone" && root.coming === true
+                && Taken.searching("asked then rested") === false
         },
         {
             what: "an answer kept is given at rest, with nothing asked",
@@ -178,6 +201,27 @@ ShellRoot {
             what: "a few thousand files are found by name, newest first",
             run: () => root.findNames(),
             holds: () => JSON.stringify(root.wombats) === JSON.stringify(root.wombatsMeant)
+        },
+        {
+            what: "its socket is taken away while it rests",
+            run: () => {
+                Taken.rest();
+                unlisten.running = true;
+            },
+            holds: () => !unlisten.running
+        },
+        {
+            what: "a text asked of a daemon that isn't there is never said coming for long",
+            run: () => {
+                root.given = Taken.search("nobody answers");
+            },
+            // A daemon that answered would end the wait just as well, so what
+            // holds is that nothing was asked of one and nothing heard: while
+            // an answer is coming it's still said coming, and once it has
+            // come its text is heard.
+            holds: () => root.given === null && Taken.searching("nobody answers") === false
+                && !root.heard.includes("nobody answers")
+                && !root.askedSoFar().includes("search nobody answers")
         }
     ]
 

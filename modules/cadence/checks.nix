@@ -190,7 +190,13 @@ onLinux {
   # from the list a test of the hour's own reads (tests/readers.json,
   # src/hour/measures/owner.rs).
   # Given an orchestrator, the tick's, the day's and the hour's units each
-  # carry a plain line whole, as one argument after `--owner`.
+  # carry a plain line whole, as one argument after `--owner`. The same
+  # machine names the file of open-work counts, which the hour's unit
+  # carries after `--open-work`: dropped from the unit, the card's lines
+  # for it never showed and nothing said so. A machine that names no
+  # file hands its hour `--open-work none`: handed no flag at all, the
+  # timer's hour read as one typed by hand, which closes no ask as a
+  # file no longer named.
   cadence-refuses-owners-it-would-misread =
     let
       account =
@@ -209,6 +215,11 @@ onLinux {
       asked = account {
         orchestrator = "ABOVE";
         owners."hour:apps:launcher" = "ADDRESS";
+        openWork = "/kept/open-work-counts.json";
+      };
+      unnamed = account {
+        orchestrator = "ABOVE";
+        openWork = null;
       };
       carries =
         unit:
@@ -217,13 +228,19 @@ onLinux {
         );
     in
     holds "cadence-refuses-owners-it-would-misread"
-      "An owner line that is a bare `hour:`, or holds a `%`, a `$`, a backslash, a return or a newline in its prefix or its address, or an `=` in its prefix, isn't refused, or a plain one is, or a `nones` line naming what is no address is taken or one naming an address isn't, or the tick's, the day's or the hour's unit doesn't carry a plain one as one argument."
+      "An owner line that is a bare `hour:`, or holds a `%`, a `$`, a backslash, a return or a newline in its prefix or its address, or an `=` in its prefix, isn't refused, or a plain one is, or a `nones` line naming what is no address is taken or one naming an address isn't, or the tick's, the day's or the hour's unit doesn't carry a plain one as one argument, or the hour's unit doesn't carry the open-work counts' file, or doesn't end `--open-work none` where no file is named."
       (
         lib.all carries [
           "cadence"
           "cadence-day"
           "cadence-hour"
         ]
+        && lib.hasInfix " --open-work /kept/open-work-counts.json" (
+          toString asked.systemd.user.services.cadence-hour.Service.ExecStart
+        )
+        && lib.hasSuffix " --open-work none" (
+          toString unnamed.systemd.user.services.cadence-hour.Service.ExecStart
+        )
         &&
           refused {
             "hour:" = "ADDRESS";
@@ -330,7 +347,7 @@ onLinux {
   # can't read is refused as such: systemd drops it, so a readable other
   # one then bounds the start, and when both are readable TimeoutStartSec
   # does. A timer's runs and each one's timeout are read by timed.nix, as
-  # the base module reads them, so the two never disagree. The six known
+  # the base module reads them, so the two never disagree. The seven known
   # runs must each be among those found, and no cadence run may be named
   # unwritten, which would leave it unchecked. Stand-in units, each wrong
   # one way, must each be refused, so a check that stopped refusing fails
@@ -346,6 +363,7 @@ onLinux {
         "cadence-hour"
         "cadence-path"
         "cadence-site"
+        "cadence-fan-out"
       ];
       cadence = name: name == "cadence" || lib.hasPrefix "cadence-" name;
       problemsOf =

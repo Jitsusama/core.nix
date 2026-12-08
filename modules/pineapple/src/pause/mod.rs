@@ -22,25 +22,36 @@
 //! stands, [`tend`] freezes agents' work started since, as `pineapple
 //! serve` asks it to each time it looks.
 
+mod beyond;
 pub mod carry;
 mod cgroup;
+mod last;
 mod reach;
+mod standing;
+mod stopping;
 mod system;
+mod tending;
+mod undoing;
 mod units;
+mod words;
 
 use std::fs::{self, File};
-use std::io;
+use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 
 use serde_json::{Value, json};
 
 pub use cgroup::agents_cgroup;
+pub use last::{ends, here_first, last, unwritten};
 pub use reach::{script, session_ids, sessions};
+pub use stopping::{stop, stop_told};
 pub use system::{Runs, System, unstarted};
+pub use tending::Tending;
+pub use words::{LINE_MOST, SAID_MOST, one_line};
 
 use reach::Reached;
+use words::{and, couldnt, cut, named};
 
-use crate::record;
 use crate::resume;
 
 /// The folder under the state folder where what each stop paused is kept.
@@ -48,6 +59,15 @@ pub const PAUSED: &str = "paused";
 
 /// How long a resume that couldn't take a step waits to try it again.
 const RETRY_MS: u64 = 60_000;
+
+/// What the daemon minds from one look to the next of stops whose
+/// records can't be written: when each standing stop's starts were
+/// last asked, and what each resumed stop's undo left.
+#[derive(Default)]
+struct Minding {
+    starts: standing::Minded,
+    undone: undoing::Unmarked,
+}
 
 /// What a machine pauses for a stop on everything, as its config names it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -111,14 +131,52 @@ pub struct Took {
     pub realm: Option<String>,
 }
 
-/// What [`tend`] did: the work it froze, and how each machine took a
-/// resume it finished.
+/// What a stop standing couldn't hold again at a look, and why; or
+/// its record's folder that an ask couldn't sync, though the stop holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unheld {
+    /// What it is of: a realm's starts, one way agents' work or timers
+    /// couldn't be held or the stop's record, so the journal rations each
+    /// apart.
+    pub what: String,
+    /// What Joel is told of it, with what it leaves open and when it is
+    /// tried again.
+    pub why: String,
+}
+
+/// What [`tend`] did: the work it froze, the starts it refused again,
+/// and how each machine took a resume it finished.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Tended {
-    /// Agents' work started since the stop, frozen now.
+    /// Whether the look was passed over, a stop or a resume under way
+    /// holding the pause folder: nothing here says what stands.
+    pub skipped: bool,
+    /// Agents' work started since the stop, frozen now, each named
+    /// once though two stops froze it.
     pub froze: Vec<String>,
-    /// How each machine took a resume.
-    pub took: Vec<Took>,
+    /// Agents' work and timers frozen or stopped now that a stop
+    /// couldn't list when it was said, so running then or started
+    /// since; none of them among `froze`.
+    pub missed: Vec<String>,
+    /// Agents' timers a stop had noted, found running and stopped, each
+    /// named once though two stops found it.
+    pub found_running: Vec<String>,
+    /// The realms whose agents' starts, open while a stop stands, are
+    /// refused now; mycelium's own realm is the empty name.
+    pub refused: Vec<String>,
+    /// What a stop standing couldn't hold again: agents' starts open
+    /// that couldn't be refused, or work and timers that couldn't be
+    /// listed, written down, frozen or stopped; and a record's folder
+    /// that couldn't be synced.
+    pub unheld: Vec<Unheld>,
+    /// Whether agents' starts were listed this time, as they are each
+    /// minute, so none refused and none failing says they stand refused.
+    pub asked_starts: bool,
+    /// Each stop standing, by its id, so what was told is told afresh
+    /// once none of the last look's stands.
+    pub stood: Vec<String>,
+    /// How each machine took each resume, by its stop's id.
+    pub took: Vec<(String, Vec<Took>)>,
 }
 
 /// A stop on everything said by Joel at `host`, at `at` in milliseconds.
@@ -144,208 +202,22 @@ pub fn id(at: u64) -> String {
     format!("stop-all-{at}")
 }
 
-/// Says the stop `id` on this machine, `host`, and on each other machine
-/// it reaches, under the state folder `state`: its record, then what it
-/// pauses, written down before any of it is done.
-///
-/// # Errors
-///
-/// Why the record or what it paused couldn't be written; the steps after
-/// are taken whether or not each succeeds, and each one that fails is
-/// said in the answer.
-pub fn stop(
-    plan: &Plan,
-    state: &Path,
-    id: &str,
-    host: &str,
-    at: u64,
-    runs: &mut dyn Runs,
-) -> io::Result<Vec<Took>> {
-    let _held = lock(state)?;
-    let said = record(id, host, at);
-    record::keep(&state.join("stops"), id, &said)?;
-    let mut paused = json!({
-        "id": id,
-        "at": at,
-        "timers": [],
-        "froze": [],
-        "machines": [],
-        "starts": [],
-        "undone": Value::Null,
-        "retry_at": Value::Null,
-    });
-    // Written at once, so a second stop finds this one standing.
-    write_paused(state, id, &paused)?;
-    let mut failed = Vec::new();
-    let timers = units::active_timers(plan, runs).unwrap_or_else(|why| {
-        failed.push(couldnt("list agents' timers", &why));
-        Vec::new()
-    });
-    let work: Vec<String> = units::agents_work(plan, runs).map_or_else(
-        |why| {
-            failed.push(couldnt("list agents' work", &why));
-            Vec::new()
-        },
-        |work| work.into_iter().map(|unit| unit.id).collect(),
-    );
-    let machines = reach::others(plan, host, runs, &mut failed);
-    paused["timers"] = json!(timers);
-    paused["froze"] = json!(work);
-    // Kept as asked before each is asked, so a stop cut off part way
-    // still has each resumed that it may have reached.
-    let asked: Vec<Reached> = machines
-        .iter()
-        .map(|machine| Reached {
-            asked: true,
-            ..machine.clone()
-        })
-        .collect();
-    paused["machines"] = json!(asked.iter().map(Reached::kept).collect::<Vec<_>>());
-    write_paused(state, id, &paused)?;
-    paused["starts"] = json!(reach::stop_starts(plan, runs, &mut failed));
-    write_paused(state, id, &paused)?;
-    if !timers.is_empty() {
-        let asked = units::user(&["stop"], &timers);
-        step(
-            runs,
-            &plan.systemctl,
-            &asked,
-            "stop agents' timers",
-            &mut failed,
-        );
-    }
-    let running = units::settle(plan, runs, "freeze", &work);
-    if !running.is_empty() {
-        failed.push(format!("couldn't freeze {}", running.join(", ")));
-    }
-    let mut took = vec![Took {
-        machine: host.to_owned(),
-        failed,
-        recorded: true,
-        reached: true,
-        realm: None,
-    }];
-    let mut kept = Vec::new();
-    for machine in &asked {
-        let one = reach::elsewhere(plan, runs, machine, &said, "stop");
-        // A machine mycelium never ran the stop on is kept as not asked:
-        // its resume is tried once, which does nothing there if the stop
-        // never landed, and is let go if mycelium never runs that either,
-        // rather than tried each minute.
-        kept.push(
-            Reached {
-                asked: one.reached,
-                ..machine.clone()
-            }
-            .kept(),
-        );
-        took.push(one);
-    }
-    paused["machines"] = json!(kept);
-    // The stop is done by now, so failing to note this keeps the record
-    // above, where every machine is resumed until it can be.
-    if let Err(why) = write_paused(state, id, &paused) {
-        took[0].failed.push(format!(
-            "couldn't note which machines it reached, so each is resumed until it can be: {why}"
-        ));
-    }
-    Ok(took)
-}
-
-/// Undoes what the stop `id` paused here and on each machine it reached,
-/// once its record is resumed, and marks what it paused undone; what it
-/// couldn't undo is kept, to be tried again after a minute.
-fn undo(
-    plan: &Plan,
-    state: &Path,
-    paused: &mut Value,
-    host: &str,
-    at: u64,
-    runs: &mut dyn Runs,
-) -> io::Result<Vec<Took>> {
-    let id = paused["id"].as_str().unwrap_or_default().to_owned();
-    let (froze, timers, starts) = (
-        names(paused, "froze"),
-        names(paused, "timers"),
-        names(paused, "starts"),
-    );
-    let machines: Vec<Reached> = paused["machines"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(Reached::from_kept)
-        .collect();
-    let mut failed = Vec::new();
-    let frozen = units::settle(plan, runs, "thaw", &froze);
-    if !frozen.is_empty() {
-        failed.push(format!("couldn't thaw {}", frozen.join(", ")));
-    }
-    let asked = units::user(&["start"], &timers);
-    let timers_left = !timers.is_empty()
-        && !step(
-            runs,
-            &plan.systemctl,
-            &asked,
-            "start agents' timers",
-            &mut failed,
-        );
-    let starts_left = reach::resume_starts(plan, runs, &starts, &mut failed);
-    let mut took = vec![Took {
-        machine: host.to_owned(),
-        failed,
-        recorded: true,
-        reached: true,
-        realm: None,
-    }];
-    let said = fs::read_to_string(state.join("stops").join(format!("{}.json", file_of(&id))))
-        .ok()
-        .and_then(|text| serde_json::from_str::<Value>(&text).ok());
-    let mut machines_left = Vec::new();
-    for machine in &machines {
-        let one = match &said {
-            Some(said) => reach::elsewhere(plan, runs, machine, said, "resume"),
-            None => Took {
-                machine: machine.machine.clone(),
-                failed: vec!["its stop's record here can't be read".to_owned()],
-                recorded: false,
-                reached: true,
-                realm: machine.realm.clone(),
-            },
-        };
-        if one.failed.is_empty() {
-            took.push(one);
-        } else if one.reached || machine.asked {
-            machines_left.push(machine.kept());
-            took.push(one);
-        }
-        // Otherwise the resume never ran there, and nothing says the stop
-        // did, as a stop kept before it was asked can't: there is nothing
-        // to undo, so it isn't tried again.
-    }
-    if took.iter().all(|one| one.failed.is_empty()) {
-        paused["undone"] = json!(at);
-        paused["retry_at"] = Value::Null;
-    } else {
-        paused["froze"] = json!(frozen);
-        paused["timers"] = json!(if timers_left { timers } else { Vec::new() });
-        paused["starts"] = json!(starts_left);
-        paused["machines"] = json!(machines_left);
-        paused["retry_at"] = json!(at + RETRY_MS);
-    }
-    write_paused(state, &id, paused)?;
-    Ok(took)
-}
-
 /// What `pineapple serve` does each time it looks, unless a stop or a
 /// resume is under way: while a stop-all stands, freezes agents' work and
-/// stops agents' timers started since, adding them to what it paused so
-/// its resume undoes them too; once its record is resumed, however that
-/// was, undoes what it paused, as [`settle`] does, but never while a
-/// newer stop-all stands, whose hold that undo would let go.
+/// stops agents' timers started since, and each minute refuses agents'
+/// starts found open, adding each to what it paused so its resume undoes
+/// them too, or where its record can't be written those it names
+/// already; once its record is resumed, however that was, undoes what
+/// it paused, as [`settle`] does, but never while a newer stop-all
+/// stands, whose hold that undo would let go. It holds this machine
+/// alone: one the stop reached keeps nothing a look there reads, so
+/// its starts are asked refused at the stop and by nothing after. A
+/// record that can't be written is told as what the look couldn't hold
+/// or undo, and fails nothing else of it.
 ///
 /// # Errors
 ///
-/// Why what a stop paused couldn't be read or written.
+/// Why the pause folder's lock couldn't be opened or taken.
 pub fn tend(
     plan: &Plan,
     state: &Path,
@@ -353,87 +225,104 @@ pub fn tend(
     at: u64,
     runs: &mut dyn Runs,
 ) -> io::Result<Tended> {
+    let mut minded = Minding::default();
+    tend_minding(plan, state, host, (at, &mut minded), runs)
+}
+
+/// Tends as [`tend`] does, minding in `minded` when each standing
+/// stop's starts were asked with its record unwritten, and what each
+/// resumed stop's undo left with its record unwritten, which only a
+/// caller that keeps it from look to look paces to each minute: `tend`
+/// keeps none, so asks, and undoes whole, at each look.
+fn tend_minding(
+    plan: &Plan,
+    state: &Path,
+    host: &str,
+    (at, minded): (u64, &mut Minding),
+    runs: &mut dyn Runs,
+) -> io::Result<Tended> {
     let Some(_held) = try_lock(state)? else {
-        return Ok(Tended::default());
+        return Ok(Tended {
+            skipped: true,
+            ..Tended::default()
+        });
     };
     let standing = standing_ids(state);
     let held = stands(state).is_some();
     let mut tended = Tended::default();
-    for (_, mut paused) in pauses(state) {
+    let mut starts = standing::Gathered::default();
+    let mut records: Vec<Value> = pauses(state).into_iter().map(|one| one.1).collect();
+    for index in 0..records.len() {
+        // Read at each record, so what a look just noted of another
+        // stop's is weighed with it. What a later record's look notes
+        // isn't: where systemd lists for that one and not this, this
+        // one's line says more runs on than does, until the next look.
+        let beside = standing::Beside::of(&records, index, &standing);
+        let kept = standing::kept(&records, index, &standing, at);
+        let paused = &mut records[index];
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if !paused["undone"].is_null() {
             continue;
         }
         if standing.contains(&id) {
-            tended.froze.extend(hold(plan, state, &mut paused, runs)?);
+            // Frozen first, so nothing asked of mycelium holds that up
+            // in this look. A node that never answers still holds up the
+            // look after it, and a resume waiting on the pause folder,
+            // by up to three asks' wait once a minute, as it does a stop,
+            // and twice in a minute where a record's note fails at one
+            // look and takes at the next; and a systemd that gives one show of the running units no
+            // answer, by each part's wait at every look and its own hourly,
+            // or at every look where so few run that a part would be that
+            // show, systemd refuses each part, or the record can't be written.
+            let again = standing::hold(plan, state, paused, beside, (at, kept.as_deref()), runs);
+            for unit in again.paused {
+                if !tended.froze.contains(&unit) {
+                    tended.froze.push(unit);
+                }
+            }
+            for unit in again.missed {
+                if !tended.missed.contains(&unit) {
+                    tended.missed.push(unit);
+                }
+            }
+            for timer in again.found {
+                if !tended.found_running.contains(&timer) {
+                    tended.found_running.push(timer);
+                }
+            }
+            tended.unheld.extend(again.unheld);
+            if let Some(asked) =
+                standing::hold_starts(plan, state, paused, at, &mut minded.starts, runs)
+            {
+                starts.gather(&mut tended, asked);
+            }
+            // Held again here, it is owed its undo whole once resumed.
+            minded.undone.forget(&id);
+            tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
-            tended
-                .took
-                .extend(undo(plan, state, &mut paused, host, at, runs)?);
+            // A record its undo couldn't write fails that undo's last
+            // step and no more of the look: the stops after are undone too.
+            if let Some(took) = minded.undone.undo(plan, state, paused, host, at, runs) {
+                tended.took.push((id, took));
+            }
         }
     }
+    let Tended { froze, missed, .. } = &mut tended;
+    missed.retain(|unit| !froze.contains(unit));
     Ok(tended)
-}
-
-/// Freezes agents' work and stops agents' timers running again since the
-/// stop `paused`, which a restart of the user's manager or a switch may
-/// have started, and adds them to what it paused; answers those that are
-/// new to it.
-///
-/// Every unit of agents' work is frozen again each time, not only those
-/// systemd says run: the jobs sorter thaws a scope by writing its cgroup
-/// itself, and systemd goes on saying it is frozen.
-fn hold(
-    plan: &Plan,
-    state: &Path,
-    paused: &mut Value,
-    runs: &mut dyn Runs,
-) -> io::Result<Vec<String>> {
-    let listed: Vec<String> = units::agents_work(plan, runs)
-        .unwrap_or_default()
-        .into_iter()
-        .map(|unit| unit.id)
-        .collect();
-    let froze = names(paused, "froze");
-    let work: Vec<String> = listed
-        .iter()
-        .filter(|unit| !froze.contains(unit))
-        .cloned()
-        .collect();
-    let timers = units::active_timers(plan, runs).unwrap_or_default();
-    if work.is_empty() && timers.is_empty() {
-        // What still runs is looked at again next time.
-        let _ = units::settle(plan, runs, "freeze", &listed);
-        return Ok(Vec::new());
-    }
-    let id = paused["id"].as_str().unwrap_or_default().to_owned();
-    for (key, more) in [("froze", &work), ("timers", &timers)] {
-        let mut all = names(paused, key);
-        all.extend(
-            more.iter()
-                .filter(|one| !all.contains(one))
-                .cloned()
-                .collect::<Vec<_>>(),
-        );
-        paused[key] = json!(all);
-    }
-    write_paused(state, &id, paused)?;
-    if !timers.is_empty() {
-        let _ = runs.run(&plan.systemctl, &units::user(&["stop"], &timers));
-    }
-    // Written down first, so a resume thaws whatever this freezes.
-    let _ = units::settle(plan, runs, "freeze", &listed);
-    Ok(work.into_iter().chain(timers).collect())
 }
 
 /// Undoes what each stop-all under `state` paused once its record is
 /// resumed, however that was: by Joel's command, or his Resume in the
 /// launcher; waiting for a stop or a tend under way to finish. Answers
-/// how each machine took it.
+/// how each machine took it: a record that couldn't be marked undone is
+/// a step this machine couldn't take, and each stop after it is undone
+/// all the same. Like any step not taken it is no error here: what
+/// asks this says it, or doesn't, as it does any other.
 ///
 /// # Errors
 ///
-/// Why what a stop paused couldn't be read or marked undone.
+/// Why the pause folder's lock couldn't be opened or taken.
 pub fn settle(
     plan: &Plan,
     state: &Path,
@@ -451,7 +340,7 @@ pub fn settle(
     for (_, mut paused) in pauses(state) {
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if paused["undone"].is_null() && !standing.contains(&id) {
-            took.extend(undo(plan, state, &mut paused, host, at, runs)?);
+            took.extend(undoing::undo(plan, state, &mut paused, host, at, runs));
         }
     }
     Ok(took)
@@ -543,75 +432,23 @@ pub fn said(act: &str, took: &[Took], sessions: Option<usize>) -> String {
     cut(line, LINE_MOST)
 }
 
-fn and(names: &[&str]) -> String {
-    let plain: Vec<String> = names.iter().map(|name| one_line(name, " ")).collect();
-    match plain.as_slice() {
-        [] => String::new(),
-        [one] => one.clone(),
-        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
-    }
-}
-
-/// The most characters of any one part another machine may shape, its
-/// name or its words, that a journal line keeps: well under journald's
-/// 48K a line, past which it cuts a record of its own.
-pub const SAID_MOST: usize = 400;
-
-/// How many of the last characters of a part cut to [`SAID_MOST`] are
-/// kept, since how a run ended, its exit status, is said last.
-const SAID_LAST: usize = 100;
-
-/// The most characters a line [`said`] keeps, however many machines it
-/// names: each part is cut to [`SAID_MOST`], and thirty-odd of them in
-/// characters four bytes wide would pass journald's 48K a line.
-pub const LINE_MOST: usize = 8_000;
-
-/// `said` on one short line, as the journal is told what another machine
-/// said or calls itself: each run of characters that [`breaks`] becomes
-/// `gap`, so its words can't write journal lines or priorities of their
-/// own or turn the line around as it's read, and past [`SAID_MOST`]
-/// characters only its start and its end are kept.
+/// The line Joel is told when agents' starts in `realms`, found open
+/// while a stop stands, were refused again.
 #[must_use]
-pub fn one_line(said: &str, gap: &str) -> String {
-    let whole = said
-        .split(breaks)
-        .filter(|piece| !piece.is_empty())
-        .collect::<Vec<_>>()
-        .join(gap);
-    cut(whole, SAID_MOST)
-}
-
-/// Whether a character another machine says breaks its words rather than
-/// being shown: a control character, which can end a journal line or
-/// move a terminal's cursor, or one that is never drawn but changes how
-/// the rest reads, a direction mark, override or isolate, a zero-width
-/// one, a line or paragraph separator, or a tag.
-fn breaks(character: char) -> bool {
-    character.is_control()
-        || matches!(
-            character,
-            '\u{061C}'
-                | '\u{180E}'
-                | '\u{200B}'..='\u{200F}'
-                | '\u{2028}'..='\u{202E}'
-                | '\u{2060}'..='\u{206F}'
-                | '\u{FEFF}'
-                | '\u{FFF9}'..='\u{FFFB}'
-                | '\u{E0000}'..='\u{E007F}'
+pub fn refused_again(realms: &[String]) -> String {
+    let named: Vec<&str> = realms
+        .iter()
+        .map(String::as_str)
+        .filter(|realm| !realm.is_empty())
+        .collect();
+    if named.is_empty() {
+        "refused agents' starts again, open while a stop stands".to_owned()
+    } else {
+        format!(
+            "refused agents' starts again in {}, open while a stop stands",
+            and(&named)
         )
-}
-
-/// `whole` as it is when it holds at most `most` characters, and past
-/// that its start and its last [`SAID_LAST`] characters, counted by
-/// character so no cut lands inside one.
-fn cut(whole: String, most: usize) -> String {
-    let count = whole.chars().count();
-    if count <= most {
-        return whole;
     }
-    let start: String = whole.chars().take(most - SAID_LAST).collect();
-    let end: String = whole.chars().skip(count - SAID_LAST).collect();
-    format!("{start} ... {end}")
 }
 
 /// Whether a stop-all stands under `state`: one whose record isn't resumed
@@ -663,11 +500,6 @@ fn names(value: &Value, key: &str) -> Vec<String> {
         .collect()
 }
 
-fn couldnt(what: &str, why: &str) -> String {
-    let why = one_line(why.lines().next().unwrap_or("it failed").trim(), " ");
-    format!("couldn't {what}: {why}")
-}
-
 /// Runs `program`, noting in `failed` that it couldn't `what` when it
 /// fails; answers whether it ran.
 fn step(
@@ -686,10 +518,24 @@ fn step(
     }
 }
 
-/// The pause folder held, waiting for whoever holds it, so a stop, a
-/// resume and serve's tending never write what a stop paused at once.
+/// The pause folder held for a resume's undo, waiting for whoever
+/// holds it, so a stop, a resume and serve's tending never write what
+/// a stop paused at once.
 fn lock(state: &Path) -> io::Result<File> {
     let file = lock_file(state)?;
+    file.lock()?;
+    Ok(file)
+}
+
+/// The pause folder held for a stop, as [`lock`] holds it, but only by
+/// a lock that opens for writing, as a stop took it before a look
+/// could read it: where the lock can't be written a stop fails here,
+/// with nothing kept or asked. It is the lock's own writing that is
+/// asked, not its folder's: where the folder is shut around a lock
+/// that still opens for writing, a stop keeps its own record and is
+/// answered as standing with nothing held ([`stood`]), as it ever was.
+fn lock_written(state: &Path) -> io::Result<File> {
+    let file = written_lock(state)?;
     file.lock()?;
     Ok(file)
 }
@@ -704,7 +550,9 @@ fn try_lock(state: &Path) -> io::Result<Option<File>> {
     }
 }
 
-fn lock_file(state: &Path) -> io::Result<File> {
+/// The pause folder's lock opened for writing, made where there is
+/// none.
+fn written_lock(state: &Path) -> io::Result<File> {
     let folder = state.join(PAUSED);
     fs::create_dir_all(&folder)?;
     File::options()
@@ -714,21 +562,97 @@ fn lock_file(state: &Path) -> io::Result<File> {
         .open(folder.join(".lock"))
 }
 
+/// The pause folder's lock for a look or a resume's undo. Where it
+/// can't be opened for writing, whatever the refusal, as a disk gone
+/// read-only gives one of its own, it is opened for reading as it
+/// stands. On a local disk that holds it against the same holders, the
+/// lock being the file's however each opened it; where a lock wants a
+/// handle that writes, as over NFS, taking it fails, and the lock's
+/// refusal is the answer in place of the open's. A look then goes on
+/// to freeze again the work its record names, which needs nothing
+/// written, where it used to fail whole and leave work the jobs
+/// sorter thawed running. What it can't write it tells, as it does of
+/// a record that can't be put in place, so work started since the
+/// stop still runs on. A stop resumed and not yet undone is undone
+/// there, at a look or by a resume typed where no newer stop stands,
+/// its mark that couldn't be written told as a step not taken, as
+/// wherever its record can't be written (undoing.rs): each such
+/// stop is undone, and the daemon, minding what it undid, doesn't
+/// undo it again. Where no lock was made before and none can be, why
+/// it couldn't be made is the answer.
+fn lock_file(state: &Path) -> io::Result<File> {
+    written_lock(state)
+        .or_else(|unwritten| File::open(state.join(PAUSED).join(".lock")).map_err(|_| unwritten))
+}
+
+/// Why a stop failed once its own record was kept, and what that leaves:
+/// the stop stands, so sessions park on it though nothing was stopped
+/// or frozen, agents' starts weren't refused and no other machine was
+/// asked. Where what it pauses was `noted` once, a look goes on to
+/// freeze agents' work when it can write, and a minute on to ask the
+/// starts mycelium lists open refused, but none asks another machine,
+/// and a stop said again is answered only as standing already, which
+/// the failure says since that answer exits clean; where it never was,
+/// no look knows of the stop, and nothing here says one stands, so it
+/// can be said again.
+fn stood(error: &io::Error, noted: bool) -> io::Error {
+    let after = if noted {
+        "each look freezes agents' work once it can write that down and, from a minute \
+         after the stop, asks to refuse the starts mycelium lists open, but no other \
+         machine was asked to stop, and none is until pineapple resume all ends it and a \
+         stop is said again: one said before that is told only that this one stands"
+    } else {
+        "no look freezes agents' work or refuses their starts for it, and no other \
+         machine was asked to stop: a stop said again does all of that once it can be \
+         written, and pineapple resume all ends each"
+    };
+    io::Error::new(
+        error.kind(),
+        format!(
+            "couldn't write what it pauses here ({error}); the stop itself is written and \
+             stands with nothing stopped or frozen and agents' starts not refused, so \
+             sessions park, and {after}"
+        ),
+    )
+}
+
 fn paused_file(state: &Path, id: &str) -> PathBuf {
     state.join(PAUSED).join(format!("{}.json", file_of(id)))
 }
 
 fn write_paused(state: &Path, id: &str, paused: &Value) -> io::Result<()> {
-    let path = paused_file(state, id);
-    if let Some(folder) = path.parent() {
-        fs::create_dir_all(folder)?;
-    }
-    let written = path.with_extension("new");
-    fs::write(&written, format!("{paused:#}\n"))?;
-    fs::rename(&written, &path)
+    place_paused(state, id, paused, File::sync_all).map(|_unsynced| ())
 }
 
-/// An id as the file its record is kept in, as [`record::keep`] names it.
+/// Puts `paused` in place as the record of the stop `id`, and answers
+/// why `sync` couldn't sync its folder after, where it couldn't. A sync
+/// that fails isn't a record unwritten: it is in place, so answering
+/// that it failed would have its caller act on the old one; only an
+/// ask of agents' starts tells it, and all else goes on.
+fn place_paused(
+    state: &Path,
+    id: &str,
+    paused: &Value,
+    sync: fn(&File) -> io::Result<()>,
+) -> io::Result<Option<io::Error>> {
+    let path = paused_file(state, id);
+    let folder = state.join(PAUSED);
+    fs::create_dir_all(&folder)?;
+    let written = path.with_extension("new");
+    let mut file = File::create(&written)?;
+    file.write_all(format!("{paused:#}\n").as_bytes())?;
+    // Synced before it takes the record's place, as a tend writes it each
+    // minute: a machine that loses power keeps the old record or the new,
+    // never an empty one that no resume could undo.
+    file.sync_all()?;
+    fs::rename(&written, &path)?;
+    // And its folder, so a realm written down before it is asked is still
+    // written down after a power loss that its node's hold outlasts.
+    let synced = File::open(&folder).and_then(|folder| sync(&folder));
+    Ok(synced.err())
+}
+
+/// An id as the file its record is kept in, as [`crate::record::keep`] names it.
 fn file_of(id: &str) -> String {
     id.chars()
         .map(|c| {

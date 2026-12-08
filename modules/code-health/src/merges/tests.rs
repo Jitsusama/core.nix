@@ -92,14 +92,40 @@ fn the_figure_is_the_middle_change_and_each_is_named_slowest_first() {
 }
 
 #[test]
-fn a_change_is_named_by_its_titles_first_hundred_characters() {
-    let mut long = change("aaaaaaaaaaaaaaaa", 0, 600);
-    long.title = "é".repeat(101);
-    let (_, named) = said(edit_to_merge(&[long])).expect("one merge said nothing");
+fn a_title_past_a_hundred_characters_is_cut_at_a_word_and_marked() {
+    let named = |title: String| {
+        let mut titled = change("aaaaaaaaaaaaaaaa", 0, 600);
+        titled.title = title;
+        let (_, named) = said(edit_to_merge(&[titled])).expect("one merge said nothing");
+        named
+    };
     assert_eq!(
-        named,
+        named("é".repeat(100)),
         [format!("aaaaaaaaaaaa {}: 10 min", "é".repeat(100))],
-        "a title of 101 characters wasn't said in its first hundred"
+        "a title of a hundred characters wasn't said whole, with no mark"
+    );
+    assert_eq!(
+        named("é".repeat(101)),
+        [format!("aaaaaaaaaaaa {} ...: 10 min", "é".repeat(100))],
+        "a title of 101 characters and no word to cut at wasn't said in its first \
+         hundred and marked as cut"
+    );
+    // Words of nine letters: the hundred-and-first character opens the
+    // eleventh, so the cut keeps ten.
+    assert_eq!(
+        named(["abcdefghi"; 12].join(" ")),
+        [format!(
+            "aaaaaaaaaaaa {} ...: 10 min",
+            ["abcdefghi"; 10].join(" ")
+        )],
+        "a long title wasn't cut at its last whole word, or wasn't marked as cut"
+    );
+    // A word that ends on the hundredth character is whole, and kept.
+    let ends_on_it = format!("{}abcdefghij", "abcdefghi ".repeat(9));
+    assert_eq!(
+        named(format!("{ends_on_it} and more")),
+        [format!("aaaaaaaaaaaa {ends_on_it} ...: 10 min")],
+        "a word that ended on the hundredth character was cut away with the rest"
     );
 }
 

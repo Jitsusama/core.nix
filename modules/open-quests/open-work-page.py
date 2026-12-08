@@ -1,0 +1,299 @@
+"""Lay the record of open work that another machine sends back as a page of this machine's.
+
+The record of open work is kept on another machine, from the list open-quests writes it. That
+machine sends the record back as plain text, `open-work.txt`, into a folder it has a hand in.
+This lays that text as one page, so the person opens the record where the pages of this machine
+are, and it follows the record with no hand.
+
+    open-work-page lay --from FILE --into FOLDER --kept FILE
+
+The text is whatever that machine wrote, so the page is made here and never taken from there:
+every character is escaped, the page holds no script and may load nothing, and control and
+format characters, which steer a terminal or turn a line about, are left out with the line and
+paragraph separators. A page of this machine's can read what its sites read, so a page written
+elsewhere would be a way in; text shown as text is not.
+
+It writes `index.html` in the folder, whole or not at all, and only where what it would write
+differs from what stands, so a page nobody changed is sent to a browser once. The page says
+when the record it shows came to this machine, and once that is over two hours past it says
+no whole record has come since, as one that stopped coming still reads as true.
+
+A record ends with the line `End of the record.`, so one caught half-written, or empty, is
+told from a whole one. Such a record, one that is a link or no plain file, one larger than a
+record is, and one dated before this program or ahead of this machine's clock are each turned
+away. The last whole record is kept, with the time it came, in a file of this program's own:
+where the record is turned away or gone the page is laid from that, so it shows what it
+showed, says why the one sent since can't be shown, and comes to say that none has come
+since. Where none was ever kept, the page says that no record can be shown, and why. Where
+one was kept and can't be read, the page says that beside it, and the pass fails.
+"""
+
+import argparse
+import contextlib
+import datetime as dt
+import errno
+import html
+import os
+import pathlib
+import stat
+import sys
+import time
+import unicodedata
+
+# The record is a few tens of kilobytes; a file past this is no record, and is not laid.
+MOST_READ = 1024 * 1024
+PAGE = "index.html"
+# The last line of a whole record, as the machine that keeps it writes one.
+ENDS = b"End of the record.\n"
+# The record is written each half hour; one this many seconds old has stopped coming.
+STOPPED = 2 * 60 * 60
+# The record's time is when it was written here, or on the machine that sent it where what
+# carries it keeps that. Either way one further ahead of this machine's clock than this came
+# at no time it tells, and would never read as stopped.
+AHEAD = 10 * 60
+# The first second of 2020: no record came before this program was written.
+EARLIEST = 1_577_836_800
+# Whitespace a page shows as written; every other control and format character is left out.
+SHOWN = {"\n", "\t"}
+HIDDEN = {"Cc", "Cf", "Zl", "Zp"}
+# The page loads nothing and runs nothing, whatever it holds: its one sheet is its own.
+HEAD = """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy"
+  content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Open work</title>
+<style>
+:root { color-scheme: light dark; }
+body { margin: 2rem auto; max-width: 104ch; padding: 0 1rem; }
+body { font: 0.9rem/1.5 ui-monospace, monospace; }
+pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+p { margin: 0 0 1.5rem; opacity: 0.75; }
+</style>
+</head>
+<body>
+"""
+FOOT = "</body>\n</html>\n"
+
+
+class UnlaidError(Exception):
+    """Why no page is laid, in words for whoever reads the unit's log."""
+
+
+class GoneError(UnlaidError):
+    """No record is there, which is no fault of one."""
+
+
+class KeptUnreadError(UnlaidError):
+    """The record can't be shown, and neither can the last one kept, which is there."""
+
+
+class UnkeptError(Exception):
+    """The page is laid and the record it shows could not be kept for a later pass."""
+
+
+NO_PLAIN_FILE = "it is no plain file"
+A_LINK = "it is a link, and a record is read through none"
+TOO_LARGE = "it is larger than a record of open work is"
+NOT_WHOLE = "it does not end as a whole record does"
+TOO_EARLY = "it is dated before any record came"
+AHEAD_OF_CLOCK = "it is dated ahead of this machine's clock"
+ENDS_UNREAD = "the next whole record takes its place, and with none to come removing it ends this"
+GONE = "it is not there"
+SINCE = " No whole record has come since, so what it says may no longer be so."
+UNSHOWN = "One sent since can't be shown"
+KEPT_UNREAD = "the last one kept can't be read"
+OF_KEPT = "lines of the last record kept"
+# This makes no folder: one it could make it could make anywhere it writes.
+UNMADE = "the account's tmpfiles rules make it, at a login or by systemd-tmpfiles --user --create"
+NONE_CAME = "No record of open work has come to this machine"
+NONE_SHOWN = "The record of open work sent to this machine can't be shown"
+
+
+def record(path: pathlib.Path, now: float) -> tuple[bytes, float]:
+    """Read a record as a plain file through no link, whole, and say when it was written."""
+    try:
+        opened = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        try:
+            about = os.fstat(opened)
+            if not stat.S_ISREG(about.st_mode):
+                raise UnlaidError(NO_PLAIN_FILE)
+            holds = b""
+            # A read may give less than was asked, so it is asked until none is left.
+            while len(holds) <= MOST_READ and (more := os.read(opened, MOST_READ + 1 - len(holds))):
+                holds += more
+        finally:
+            os.close(opened)
+    except FileNotFoundError as why:
+        raise GoneError(GONE) from why
+    except OSError as why:
+        # The kernel's words for a link point at a loop of them, which this is not.
+        raise UnlaidError(A_LINK if why.errno == errno.ELOOP else why.strerror) from why
+    if len(holds) > MOST_READ:
+        raise UnlaidError(TOO_LARGE)
+    # The last line whole, and not the same words at the end of a longer line.
+    if holds != ENDS and not holds.endswith(b"\n" + ENDS):
+        raise UnlaidError(NOT_WHOLE)
+    if about.st_mtime < EARLIEST:
+        raise UnlaidError(TOO_EARLY)
+    if about.st_mtime > now + AHEAD:
+        raise UnlaidError(AHEAD_OF_CLOCK)
+    return holds, about.st_mtime
+
+
+def plain(words: str) -> str:
+    """Give words without the characters that show as nothing or turn a line about."""
+    return "".join(
+        letter for letter in words if letter in SHOWN or unicodedata.category(letter) not in HIDDEN
+    )
+
+
+def said(came: float) -> str:
+    """Give a time as this machine's clock tells it."""
+    return dt.datetime.fromtimestamp(came, tz=dt.UTC).astimezone().strftime("%a %-d %b %Y %H:%M %Z")
+
+
+def page(holds: bytes, came: float, *, stopped: bool, why: UnlaidError | None) -> bytes:
+    """Give the page that shows a record as text, and says when it came."""
+    since = SINCE if stopped else ""
+    sent = "" if why is None or isinstance(why, GoneError) else f" {UNSHOWN}: {why}."
+    told = html.escape(
+        "The record below is kept on another machine, "
+        f"and came to this one {said(came)}.{since}{sent}"
+    )
+    words = holds.decode("utf-8", errors="replace")
+    # A page leaves out a line's end that follows the opening of its block, so one is given
+    # it, and a record that opens with an empty line shows it.
+    shown = f"<pre>\n{html.escape(plain(words), quote=True)}</pre>\n"
+    return f"{HEAD}<p>{told}</p>\n{shown}{FOOT}".encode()
+
+
+def no_record(why: UnlaidError) -> bytes:
+    """Give the page that shows no record, and says why."""
+    told = f"{NONE_CAME}." if isinstance(why, GoneError) else f"{NONE_SHOWN}: {why}."
+    return f"{HEAD}<p>{html.escape(told)}</p>\n{FOOT}".encode()
+
+
+def lay(path: pathlib.Path, holds: bytes, at: float | None = None) -> bool:
+    """Write a file whole or not at all, through no link, and say whether it changed.
+
+    Given a time, a file written anew is dated at it before it has its name. One whose words
+    stand already is left as it is, time and all.
+    """
+    with contextlib.suppress(OSError):
+        about = os.lstat(path)
+        if stat.S_ISREG(about.st_mode) and path.read_bytes() == holds:
+            return False
+    # One name, so what a pass that was stopped left there is cleared by the next; made anew,
+    # so a link laid at it is never written through.
+    new = path.with_name(f".{path.name}.new")
+    with contextlib.suppress(FileNotFoundError):
+        new.unlink()
+    opened = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    try:
+        with os.fdopen(opened, "wb") as file:
+            file.write(holds)
+            file.flush()
+            if at is not None:
+                # Through the handle, so no name is followed to another file.
+                os.utime(file.fileno(), (at, at))
+        new.replace(path)
+    except BaseException:
+        # A write that failed leaves no half of itself beside the page.
+        with contextlib.suppress(OSError):
+            new.unlink()
+        raise
+    return True
+
+
+def keep(path: pathlib.Path, holds: bytes, came: float) -> None:
+    """Keep a whole record with the time it came, for a pass that is sent none."""
+    try:
+        # The words and their time in one step, so a pass stopped midway keeps no record
+        # dated at the pass; the same words that came again take their new time alone.
+        if not lay(path, holds, came):
+            os.utime(path, (came, came), follow_symlinks=False)
+    except OSError as why:
+        raise UnkeptError(why.strerror) from why
+
+
+def laid(told: argparse.Namespace, now: float) -> UnlaidError | None:
+    """Lay the page of the record, or of the last one kept, and give why the record is not it."""
+    turned: UnlaidError | None = None
+    try:
+        holds, came = record(told.record, now)
+    except UnlaidError as why:
+        turned = why
+        try:
+            holds, came = record(told.kept, now)
+        except UnlaidError as unkept:
+            # None kept is no fault. One kept that can't be read is, and is said beside the
+            # record's own, so a record that is gone doesn't pass as one that never came.
+            both = f"{why}, and {KEPT_UNREAD}: {unkept}"
+            none = why if isinstance(unkept, GoneError) else KeptUnreadError(both)
+            changed = lay(told.into / PAGE, no_record(none))
+            print(
+                "a page that shows no record is laid" if changed else "the page stands: no record"
+            )
+            return none
+    stopped = now - came > STOPPED
+    changed = lay(told.into / PAGE, page(holds, came, stopped=stopped, why=turned))
+    lines = f"{holds.count(b'\n')} lines" if turned is None else f"{holds.count(b'\n')} {OF_KEPT}"
+    print(f"{lines} laid as a page" if changed else f"the page stands: {lines}")
+    if stopped:
+        print(f"no whole record has come since {said(came)}, which the page says")
+    if turned is None:
+        keep(told.kept, holds, came)
+    return turned
+
+
+def main() -> int:
+    """Run the one thing it does, and say what it laid."""
+    asked = argparse.ArgumentParser(
+        prog="open-work-page", description=(__doc__ or "").split("\n", maxsplit=1)[0]
+    )
+    does = asked.add_subparsers(dest="does", required=True)
+    lays = does.add_parser("lay", help="lay the record as a page, where it changed")
+    lays.add_argument(
+        "--from",
+        dest="record",
+        type=pathlib.Path,
+        required=True,
+        help="the record of open work, as plain text",
+    )
+    lays.add_argument(
+        "--into", type=pathlib.Path, required=True, help="the folder the page goes in"
+    )
+    lays.add_argument(
+        "--kept",
+        type=pathlib.Path,
+        required=True,
+        help="the file the last whole record is kept in, outside the folder",
+    )
+    told = asked.parse_args()
+    try:
+        why = laid(told, time.time())
+    except UnkeptError as failed:
+        print(f"open-work-page: the record can't be kept at {told.kept}: {failed}", file=sys.stderr)
+        return 1
+    except OSError as failed:
+        where = "" if told.into.is_dir() else f" ({told.into} is not there: {UNMADE})"
+        print(f"open-work-page: the page can't be written: {failed}{where}", file=sys.stderr)
+        return 1
+    if why is None:
+        return 0
+    if isinstance(why, GoneError):
+        # A record that never came, or came and is gone, has stopped coming, as the page says.
+        print(f"no record is at {told.record}")
+        return 0
+    print(f"open-work-page: {told.record} can't be read: {why}", file=sys.stderr)
+    if isinstance(why, KeptUnreadError):
+        print(f"open-work-page: the last one kept is {told.kept}: {ENDS_UNREAD}", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

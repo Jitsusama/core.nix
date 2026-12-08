@@ -21,6 +21,7 @@ use crate::band::Band;
 use crate::config::{Config, Scope};
 use crate::units::{Size, Span};
 use serde_json::{Value, json};
+use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -336,12 +337,47 @@ fn asked(what: impl Into<String>) -> Failure {
     Failure::new(Exit::Usage, what).try_this("disk-guard --help")
 }
 
+/// The words a shell handed the guard, put as the kit reads them. It
+/// takes only text, and refused a folder named in another encoding
+/// before the guard read a word, so a keep or a clear couldn't be asked
+/// of one by its name. Such a word goes in as the guard's files keep
+/// such a path (`state::paths::text`), opened by a NUL, which no word a
+/// shell hands over holds: `parse` reads it back by its bytes where it
+/// reads a path, and refuses it anywhere else as the kit did.
+pub fn arguments(given: impl IntoIterator<Item = OsString>) -> Vec<OsString> {
+    given
+        .into_iter()
+        .map(|word| match word.into_string() {
+            Ok(word) => OsString::from(word),
+            Err(word) => OsString::from(crate::state::paths::text(Path::new(&word))),
+        })
+        .collect()
+}
+
+/// The path a word names, by its bytes where `arguments` put it so.
+fn named(word: &str) -> PathBuf {
+    crate::state::paths::path(word)
+}
+
+/// Refuses a word that isn't UTF-8 where it's read as text, in the
+/// kit's own words for one.
+fn text(word: &str) -> Result<(), Failure> {
+    if !word.starts_with('\0') {
+        return Ok(());
+    }
+    let shown = named(word);
+    let shown = shown.to_string_lossy();
+    Err(Failure::new(Exit::Usage, "an argument isn't UTF-8 text")
+        .because(format!("{shown} can't be read as text")))
+}
+
 /// The arguments the kit left after the shared flags, read into a
 /// command. Nothing at all asks for the status, the common read.
 pub fn parse(args: &[String]) -> Result<Command, Failure> {
     let Some((name, rest)) = args.split_first() else {
         return Ok(Command::Status);
     };
+    text(name)?;
     let (rest, why) = if name == "keeps" {
         reason_apart(rest)
     } else {
@@ -361,7 +397,7 @@ pub fn parse(args: &[String]) -> Result<Command, Failure> {
         "plan" => Command::Plan {
             config: options.path("--config"),
             band: options
-                .value("--band")
+                .value("--band")?
                 .map(|band| {
                     serde_json::from_value(Value::String(band.clone())).map_err(|_| {
                         asked(format!("{band:?} is not a band"))
@@ -370,14 +406,14 @@ pub fn parse(args: &[String]) -> Result<Command, Failure> {
                 })
                 .transpose()?,
             pretend_free: options
-                .value("--pretend-free")
+                .value("--pretend-free")?
                 .map(|size| Size::parse(&size).map_err(asked))
                 .transpose()?,
             fresh: options.flag("--fresh"),
         },
         "journal" => Command::Journal {
             since: options
-                .value("--since")
+                .value("--since")?
                 .map(|span| Span::parse(&span).map_err(asked))
                 .transpose()?,
         },
@@ -401,8 +437,8 @@ pub fn parse(args: &[String]) -> Result<Command, Failure> {
                 return Err(asked("footprint takes one path or more"));
             }
             let paths = std::mem::take(&mut options.positional)
-                .into_iter()
-                .map(PathBuf::from)
+                .iter()
+                .map(|word| named(word))
                 .collect();
             Command::Footprint { paths }
         }
@@ -441,10 +477,13 @@ fn reason_apart(words: &[String]) -> (&[String], Option<&[String]>) {
 /// being the words after `add`.
 fn kept_how(words: Vec<String>, why: Option<&[String]>) -> Result<Command, Failure> {
     let mut words = words.into_iter();
-    let Some(folder) = words.next().map(PathBuf::from) else {
+    let Some(folder) = words.next().map(|word| named(&word)) else {
         return Ok(Command::Keeps { path: None });
     };
     let rest: Vec<String> = words.collect();
+    rest.iter()
+        .chain(why.unwrap_or_default())
+        .try_for_each(|word| text(word))?;
     match rest.split_first() {
         None => Ok(Command::Keeps { path: Some(folder) }),
         Some((add, _)) if add == "add" => {
@@ -473,9 +512,11 @@ fn kept(words: Vec<String>) -> Result<(PathBuf, String), Failure> {
     let mut words = words.into_iter();
     let path = words
         .next()
-        .map(PathBuf::from)
+        .map(|word| named(&word))
         .ok_or_else(|| asked("keep takes a folder and a reason"))?;
-    let reason = words.collect::<Vec<_>>().join(" ");
+    let reason: Vec<String> = words.collect();
+    reason.iter().try_for_each(|word| text(word))?;
+    let reason = reason.join(" ");
     if reason.trim().is_empty() {
         return Err(asked("keep needs a reason, after the folder"));
     }
@@ -532,9 +573,11 @@ impl Options {
         Some(self.named.remove(at))
     }
 
-    /// The value given for `name`, if it was given one.
-    fn value(&mut self, name: &str) -> Option<String> {
-        self.take(name).and_then(|(_, value)| value)
+    /// The value given for `name`, if it was given one, as text.
+    fn value(&mut self, name: &str) -> Result<Option<String>, Failure> {
+        let value = self.take(name).and_then(|(_, value)| value);
+        value.iter().try_for_each(|word| text(word))?;
+        Ok(value)
     }
 
     fn flag(&mut self, name: &str) -> bool {
@@ -542,14 +585,15 @@ impl Options {
     }
 
     fn path(&mut self, name: &str) -> Option<PathBuf> {
-        self.value(name).map(PathBuf::from)
+        let value = self.take(name).and_then(|(_, value)| value);
+        value.map(|word| named(&word))
     }
 
     /// The one word a command takes, refused in `words` otherwise.
     fn one(&mut self, words: &str) -> Result<PathBuf, Failure> {
         match self.positional.as_slice() {
             [one] => {
-                let one = PathBuf::from(one);
+                let one = named(one);
                 self.positional.clear();
                 Ok(one)
             }
@@ -563,6 +607,7 @@ impl Options {
             return Err(asked(format!("{name} is not an option here")));
         }
         if let Some(arg) = self.positional.first() {
+            text(arg)?;
             return Err(asked(format!("{arg:?} is not expected here")));
         }
         Ok(())

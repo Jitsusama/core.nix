@@ -1,8 +1,9 @@
 # The portal: one terminal window into the mycelium. `portal CELL` opens
 # a cell's own terminal the full width of the terminal it's typed in, with
-# one line under it saying which cell this is, how it stands and how many
-# cells need Joel anywhere, and nothing ever beside the cell (src/lib.rs
-# says what the window is, and docs/design.md's Surfaces holds its row).
+# one line under it saying how many cells need Joel anywhere and, once he
+# takes the keys from the cell, the mode they're in, and
+# nothing ever beside the cell (src/lib.rs says what the window is, and
+# docs/design.md's Surfaces holds its row).
 # It joins a cell with the account's `mycelium`, which the role that
 # brings this module brings too.
 #
@@ -10,17 +11,52 @@
 # with (keys.toml), for the launcher to list over a terminal the portal
 # runs in, which it knows by the theme's mark for the portal at the start
 # of the terminal's title. The map has the portal beside Neovim, pi and
-# btop, as one more program in the terminal, though it takes two chords
+# btop, as one more program in the terminal, though it takes three chords
 # from whatever runs in its cell (keys.toml says which); and over a portal
 # the launcher lists the portal's keys, not those of the cell's program.
-{ pkgs, ... }:
+#
+# It is a program in the launcher too, Portal, which opens a terminal on
+# `portal` with no cell named: the first cell that needs Joel, where
+# none does the cell he was in last, and the finder where that one is
+# gone or none was kept (src/main.rs). The portal is all that runs in
+# that terminal's window, which goes when it does, so the row asks it to
+# hold an end Joel didn't ask for on the screen until Return: a failure,
+# or a join that ended by itself, and not a window he closed. A terminal
+# titled with the portal's mark counts for Portal among the windows
+# (modules/windows/src/entries.rs, `portal_titled`), so with one open the
+# row goes to it rather than opening another. The row holds the portal's
+# keys as its Shortcuts, open or not, since the launcher's key map names
+# this entry among the programs that run inside the terminal
+# (modules/quickshell/launcher/KeyMap.qml, `terminalPrograms`).
+#
+# It completes in zsh with the terminal kit's script (completion.nix),
+# which asks the portal itself on each Tab: its options, and where a
+# cell is named each cell the node holds, by its address beside its name.
+{ lib, pkgs, ... }:
 let
   inherit (builtins.fromTOML (builtins.readFile ./keys.toml)) key;
+  portal = pkgs.callPackage ./package.nix { };
 in
 {
   imports = [ ../keys/home.nix ];
 
-  home.packages = [ (pkgs.callPackage ./package.nix { }) ];
+  home.packages = [
+    portal
+    (pkgs.callPackage ./completion.nix { })
+  ];
+
+  # Its row among the launcher's programs, where a desktop holds them. It
+  # asks for a terminal, which the launcher gives it, and wears the mark
+  # the title of a terminal it runs in does (quickshell's ProgramGlyphs.js).
+  xdg.desktopEntries = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
+    portal = {
+      name = "Portal";
+      comment = "The cell of the mycelium that needs you";
+      exec = "${lib.getExe portal} --hold";
+      terminal = true;
+      categories = [ "Utility" ];
+    };
+  };
 
   # What the map takes of each: the float's words for a verb are the
   # portal's alone.

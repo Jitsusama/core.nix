@@ -6,6 +6,6 @@
   pressed; refreshes the list no oftener than its refreshes' costs earn and never on a key's
   path; and
   composes it no more often than it refreshes, drawing no row afresh while they're frozen;
-  and with the launcher shut, 113 sessions moving only their steps cost the shell no sorting
-  until it opens
+  and 113 sessions moving only their steps cost the shell no sorting, the launcher shut or
+  open inside Agents
 ''

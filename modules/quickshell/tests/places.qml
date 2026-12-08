@@ -1,7 +1,7 @@
 // Where Reopen Them All puts each session back, run in Qt's own JavaScript
 // engine, the one the shell runs it in, and how fast it may go. The
 // `reopening-finds-each-screen` check copies modules/quickshell/Places.js,
-// Reopening.js, GivingBack.js, Viewers.js and SessionLines.js beside this
+// Reopening.js, GivingBack.js, Viewers.js, SessionLines.js and SessionStarts.js beside this
 // file and runs `qml -platform offscreen places.qml`. Each case is one a
 // boot or a dock can make: the same monitor on another connector, a screen gone, and
 // a place kept before screens were named by what they are. Long because
@@ -13,6 +13,7 @@ import "GivingBack.js" as GivingBack
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
+import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 
 QtObject {
@@ -1343,6 +1344,43 @@ QtObject {
             [["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"], ["PI_SANDBOX=fence"],
                 ["PI_SANDBOX=fence"], ["PI_SANDBOX=strict"], [], ["PI_SANDBOX=fence"],
                 ["PI_SANDBOX=strict"]]);
+        // Each of the 25 the harness trims is taken off both ends, since one
+        // missed beside strict would bring it back as the plain fence, looser
+        // than it ran; and each just beside them is kept, so it's the fence.
+        const whiteSpace = [9, 10, 11, 12, 13, 32, 0xa0, 0x1680, 0x2000, 0x2001, 0x2002,
+            0x2003, 0x2004, 0x2005, 0x2006, 0x2007, 0x2008, 0x2009, 0x200a, 0x2028, 0x2029,
+            0x202f, 0x205f, 0x3000, 0xfeff].map(unit => String.fromCharCode(unit));
+        const nearBy = [8, 14, 0x1c, 0x1d, 0x1e, 0x1f, 0x85, 0x180e, 0x200b, 0x2060]
+            .map(unit => String.fromCharCode(unit));
+        const around = (word, units) => units.map(unit => fenceOf(`${unit}${word}${unit}`));
+        expect("each white space the harness trims is trimmed, and none beside it",
+            [around("strict", whiteSpace), around("off", whiteSpace),
+                around("strict", nearBy).concat(around("off", nearBy))],
+            [whiteSpace.map(() => ["PI_SANDBOX=strict"]), whiteSpace.map(() => []),
+                nearBy.concat(nearBy).map(() => ["PI_SANDBOX=fence"])]);
+        // Only off exactly is off: the harness compares it as it is, so a
+        // case or a space inside makes it another string, the fence.
+        expect("and off only as it is, inside and out",
+            ["OFF", "Off", "o ff", "of\tf", "off x", "off off", "str ict"].map(fenceOf),
+            ["OFF", "Off", "o ff", "of\tf", "off x", "off off", "str ict"]
+                .map(() => ["PI_SANDBOX=fence"]));
+        // A run of white space inside a value costs its length, not its
+        // square: 130,000 spaces, about what one environment string holds,
+        // took the regular expression it replaced 38 s in this engine.
+        const spaced = `x${" ".repeat(130000)}x`;
+        const trimBegan = Date.now();
+        const spacedFence = fenceOf(spaced);
+        const trimTook = Date.now() - trimBegan;
+        expect("and a long run of white space inside a value is walked once",
+            [spacedFence, trimTook < 1000], [["PI_SANDBOX=fence"], true]);
+        expect("and a fence that's no text, and an env that's the fence's name, are named",
+            [SessionLines.startedAgain("A1", { PI_SANDBOX: null }, ["PI_SANDBOX"], 80).said,
+                SessionLines.startedAgain("A1", "PI_SANDBOX", ["PI_SANDBOX"], 80)],
+            ["sessions: A1 starts under the strict fence, as its record's PI_SANDBOX, "
+                + "\"null\", is no text", { kept: ["PI_SANDBOX=strict"], said: "sessions: A1 "
+                + "started without \"PI_SANDBOX\" from its record, since only PI_SANDBOX, each "
+                + "a plain word, are passed on; it starts under the strict fence, as its "
+                + "record's env can't say its fence" }]);
         expect("and strict for an env that's no object, whatever its shape",
             [["PI_SANDBOX=fence"], "PI_SANDBOX=fence", "PI_SANDBOX", "", true, 0].map(env =>
                 SessionLines.startedAgain("A1", env, ["PI_SANDBOX"], 80).kept),
@@ -1787,6 +1825,18 @@ QtObject {
         expect("a record's title that isn't pi's is no viewer's",
             Viewers.viewerTitle("mycelium", "Reef", "/home/skiff/harbour"),
             "\u03c0 - Reef - harbour");
+        // The slashes a path ends in name no folder, and are walked from
+        // its end: a run of two million inside a path, or ending it, is
+        // read at once, where a pattern tried from each slash of the run
+        // inside would outlast this check.
+        const run = "/".repeat(2000000);
+        expect("only the slashes a path ends in are taken off",
+            ["/home/skiff/harbour///", "/home//harbour", "///", ""].map(Viewers.unslashed),
+            ["/home/skiff/harbour", "/home//harbour", "", ""]);
+        expect("a long run of slashes inside a path or ending it is walked once",
+            [Viewers.viewerTitle("", "Reef", `/home/skiff${run}harbour`),
+                Viewers.viewerTitle("", "Reef", `/home/skiff/harbour${run}`)],
+            ["\u03c0 - Reef - harbour", "\u03c0 - Reef - harbour"]);
         expect("words titled first, the title one word, said to nothing but the title",
             Viewers.titled("\u03c0 - Reef\u001b]2;x\u0007\u007f\u009b\u00a0",
                 ["mycelium", "attach"]),
@@ -2109,6 +2159,34 @@ QtObject {
             title: "Reef", fresh: true, afreshFor: "s-a" });
         expect("afresh leaves the one lost as it was", lost.id, "s-a");
 
+        // The word a login shell starts a session's pi by: its name where
+        // none is named, or the path the machine names as one word,
+        // whatever it holds, and what resumes a session with it.
+        expect("no pi named starts pi by its name",
+            [undefined, null, ""].map(named => SessionStarts.program(named)), ["pi", "pi", "pi"]);
+        expect("a start is kept by its realm's holder, or run as it is where there's none",
+            [SessionStarts.kept("harbour", "pi"), SessionStarts.kept("", "'/a=b/pi' -- \"$0\"")],
+            ["exec mycelium --realm harbour holds add -- pi",
+                "exec env -u MYCELIUM_APP_ID sh -c 'exec \"$@\"' sh '/a=b/pi' -- \"$0\""]);
+        expect("a pi named is tried as a file the account may run, never a folder",
+            SessionStarts.trying("/a b/pi"),
+            ["sh", "-c", "[ -f \"$1\" ] && [ -x \"$1\" ]", "tried", "/a b/pi"]);
+        expect("the journal says which pi the sessions start, and one named that can't be run",
+            [SessionStarts.said("", null), SessionStarts.said(undefined, false),
+                SessionStarts.said("/a b/pi", null), SessionStarts.said("/a b/pi", true),
+                SessionStarts.said("/a b/pi", false)],
+            ["sessions: each starts pi by its name, no path being told",
+                "sessions: each starts pi by its name, no path being told",
+                "sessions: each starts /a b/pi", "sessions: each starts /a b/pi",
+                "sessions: the pi this machine names, /a b/pi, is no file this account can "
+                + "run, so each start that runs it will fail"]);
+        expect("a named pi is one word to a shell, whatever it holds",
+            ["/run/sw/bin/pi", "/a/machine's own/$pi"].map(named => SessionStarts.program(named)),
+            ["'/run/sw/bin/pi'", "'/a/machine'\\''s own/$pi'"]);
+        expect("a session resumed by the pi named, a fresh one under its id, on its model",
+            [SessionStarts.resuming("'/a b/pi'", "s-1", false, ""),
+                SessionStarts.resuming("pi", "s-2", true, "m-1:high")],
+            ["'/a b/pi' --session s-1", "pi --session-id s-2 --model m-1:high"]);
         if (failures.length > 0) {
             for (const failure of failures)
                 console.warn(failure);

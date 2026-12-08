@@ -238,6 +238,22 @@ ShellRoot {
             check: check };
     }
 
+    // Asks a search and says whether a terminal's find was told its answer
+    // is coming (People's findingStill): while it's asked, and no longer
+    // once it came.
+    function comingUntilAnswered(words) {
+        const said = [];
+        return { what: "a find is told while the daemon's answer is coming",
+            run: () => {
+                people.search(words);
+                said.push(people.findingStill(words));
+            },
+            holds: () => answered(words),
+            check: () => expect("an answer is coming while it's asked, not once it came",
+                said[0] === true && people.findingStill(words) === false,
+                JSON.stringify([said, people.seeking, people.sought.words])) };
+    }
+
     readonly property var steps: [
         {
             // Who someone is was read with nothing to follow, so a guest
@@ -417,6 +433,7 @@ ShellRoot {
                 && gus[0].note === "gus@example.com" && gus[0].side === "",
                 `${names(gus)} ${gus[0]?.note} ${gus[0]?.side}`);
         }),
+        comingUntilAnswered("fenwick"),
         seeking("quill", "a name with a quote and more than ASCII", () => {
             const zoe = found("quill");
             expect("found", names(zoe) === "Zo\u00eb \"Zed\" Quill", names(zoe));

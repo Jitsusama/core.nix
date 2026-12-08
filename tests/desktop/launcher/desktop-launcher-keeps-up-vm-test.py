@@ -67,7 +67,7 @@ CHANGING = 10
 BEAT = 0.3
 PEOPLE = 2000
 # As many sessions as Joel's on 2026-11-09, one moving its step each beat as it keeps working or
-# listening, and how many such moves the shut launcher hears before saying it took none.
+# listening, and how many such moves the node makes before a case says the shell took none.
 WORKING = 113
 STEPS = 20
 CROWD = "/run/user/1000/crowd"
@@ -209,6 +209,8 @@ class Turns:
         self.composed: dict[bool, int] = {True: 0, False: 0}
         self.refreshed: dict[bool, int] = {True: 0, False: 0}
         self.afresh: dict[bool, int] = {True: 0, False: 0}
+        # How each turn went, said with a frozen turn's rows drawn afresh (went).
+        self.turned: list[str] = []
 
     def freeze(self, *, frozen: bool) -> None:
         """Freeze the stand-ins where they stand, or let them change again."""
@@ -245,6 +247,25 @@ class Turns:
             pressed.append(down if self.step > 0 else up)
             self.at += self.step
         return pressed
+
+    # With nothing changing a row is drawn afresh only as the list scrolls to it, so why one was
+    # is in where the selection stood against the band the keys keep to, and in how many rows
+    # stood whole in view. Agents at 1.5 drew 12 in a frozen turn with the list composed 0 times
+    # in 0 refreshes (net, c35db312, 2026-12-07), and the run said neither.
+    def went(self, began: Json, afresh: int) -> str:
+        """Say where a turn's selection began and ended, and which rows the list then held."""
+        ended = self.desktop.showing()
+        laid = cast("Json", json.loads(self.desktop.as_account("qs ipc call launcher laidOut")))
+        # A pixel's leeway each end, the rounding of where Qt lays a row.
+        top, foot = laid["inside"]["y"] - 1, laid["inside"]["y"] + laid["inside"]["height"] + 1
+        built = [row["at"] for row in laid["rows"]]
+        whole = [r["at"] for r in laid["rows"] if top <= r["band"] <= foot - laid["rowTall"]]
+        spans = [f"{min(rows)} to {max(rows)}" if rows else "none" for rows in (whole, built)]
+        return (
+            f"{'frozen' if self.frozen else 'changing'} from row {began['current']} of "
+            f"{began['count']} to row {ended['current']} of {ended['count']}, {afresh} drawn "
+            f"afresh, leaving rows {spans[0]} whole in view of {spans[1]} built"
+        )
 
     def turn(self) -> None:
         """Hold the arrow through one turn, and keep what it made and how soon it drew."""
@@ -308,6 +329,7 @@ class Turns:
         self.composed[self.frozen] += after["composed"] - before["composed"]
         self.refreshed[self.frozen] += after["refreshes"] - before["refreshes"]
         self.afresh[self.frozen] += after["drawn"] - before["drawn"]
+        self.turned.append(self.went(shown, after["drawn"] - before["drawn"]))
         if self.frozen:
             for name in ("agents", "people"):
                 self.keys_made[name] = self.keys_made.get(name, 0) + rows_of(name)
@@ -341,7 +363,8 @@ class Turns:
             f"against {ranked(self.drawn[True], TAIL):.0f} ms; the list composed "
             f"{self.composed[False]} times in {self.refreshed[False]} refreshes changing and "
             f"{self.composed[True]} in {self.refreshed[True]} frozen, drawing "
-            f"{self.afresh[False]} and {self.afresh[True]} rows afresh"
+            f"{self.afresh[False]} and {self.afresh[True]} rows afresh; the turns went "
+            f"{'; '.join(self.turned)}"
         )
         assert not any(self.unseen_made.values()), f"{at}, unseen, {self.unseen_made} rows made"
         assert not any(self.keys_made.values()), (
@@ -371,7 +394,8 @@ class Turns:
                 f"{self.refreshed[frozen]} refreshes, {'frozen' if frozen else 'changing'}"
             )
         assert self.afresh[True] == 0, (
-            f"{at}, arrows with nothing changing drew {self.afresh[True]} rows afresh"
+            f"{at}, arrows with nothing changing drew {self.afresh[True]} rows afresh: the keys "
+            f"keep to the first {BAND} rows, and the turns went {'; '.join(self.turned)}"
         )
 
 
@@ -394,44 +418,42 @@ def stepped(desktop: Desktop) -> int:
     )
 
 
-def test_a_shut_launcher_takes_no_step_only_it_shows(desktop: Desktop) -> None:
-    """With the launcher shut, sessions moving only their steps wake the shell not at all.
+def unheard(desktop: Desktop, where: str, before: dict[str, int]) -> None:
+    """Hold the shell's sortings of pi's sessions at `before` as the node moves their steps on."""
+    at = stepped(desktop)
+    retry(lambda _: stepped(desktop) >= at + STEPS, REACHING)
+    after = sorts(desktop)
+    assert after == before, f"{where}, only steps moved and the shell sorted: {before} then {after}"
 
-    Joel's 113 sessions changed 26 times in 30 s, 21 of them only in their step and usage, and
-    each cost his closed shell's main thread 20 to 370 ms (2026-11-09); of the rest, a quarter
-    of all his changes turned only between working and listening, at about 50 ms each
-    (2026-11-10). Skipping their sorting still parsed each change, and none of 56 a minute
-    moved what a shut launcher reads (2026-11-11), so the shell asks the node to send a change
-    only as that moves. Turning between working and listening moves it, since the shut foot
-    counts those working (mycelium #201), so these sessions keep theirs. Opened into Agents, it
-    takes them; opened onto On or home, which show no session's step, it doesn't, since that
-    catch-up cost Joel's openings 44 to 90 ms (2026-11-15). It runs before the arrows, which want
-    them taken.
+
+def test_the_shell_takes_no_change_moving_only_a_sessions_step(desktop: Desktop) -> None:
+    """Sessions moving only their steps wake the shell not at all, the launcher shut or open.
+
+    Joel's 113 sessions changed 26 times in 30 s, 21 of them only in step and usage, each
+    costing his shut shell's main thread 20 to 370 ms (2026-11-09), so the shell asks the node
+    for a change only as what it reads moves. Opened into Agents it once asked for all the node
+    held back, 15 to 53 ms of his openings (2026-12-07), so the opening is inside what's held. It
+    runs before the arrows, whose sessions turn between working and listening, which it takes.
     """
     machine = desktop.machine
     machine.wait_until_fails(desktop.in_session(LAUNCHER_OPEN), timeout=timedelta(seconds=10))
     working = f"{desktop.values['stand_in_sessions']} {PI_PRESENCE} {WORKING} 1 {BEAT} still"
+    came = sorts(desktop)
     desktop.as_account(f"systemd-run --user --collect --quiet --unit=working-sessions {working}")
     try:
-        # Every session is heard of before counting, since a new one is taken as it comes: they're
-        # all written before the first step, and the node tells of them within a second or two
-        # (mycelium's PROTOCOL.md).
+        # Every session is taken as it comes, before counting: all are written before the first
+        # step, and the node tells of them within a second or two (mycelium's PROTOCOL.md).
         retry(lambda _: stepped(desktop) >= STEPS, REACHING)
         before = sorts(desktop)
-        at = stepped(desktop)
-        retry(lambda _: stepped(desktop) >= at + STEPS, REACHING)
-        after = sorts(desktop)
-        assert after["heard"] == before["heard"], (
-            f"the shut launcher heard {after['heard'] - before['heard']} changes while the node"
-            f" moved {stepped(desktop) - at} steps, which moved only steps and standing"
-        )
+        assert before["taken"] > came["taken"], f"the shell took no session as they came: {came}"
+        unheard(desktop, "shut", before)
         desktop.as_account("qs ipc call launcher toggle")
         try:
             desktop.launcher_ready()
             desktop.down_to("Agents")
             desktop.step_in()
             desktop.launcher_until(lambda shown: len(shown["held"]) == 1)
-            retry(lambda _: sorts(desktop)["taken"] > after["taken"], REACHING)
+            unheard(desktop, "opened into Agents", before)
         finally:
             desktop.close_launcher()
     finally:

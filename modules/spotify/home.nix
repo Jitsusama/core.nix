@@ -304,6 +304,14 @@ in
   programs.spicetify = {
     enable = lib.meta.availableOn pkgs.stdenv.hostPlatform pkgs.spotify;
     customColorScheme = lib.mapAttrs (_: lib.removePrefix "#") scheme;
+    # Spicetify writes the scheme's colours into the client's colors.css in
+    # the order Go walks a map, which changes from run to run, so no two
+    # builds of the client were the same bytes and two machines building
+    # one system disagreed on it. The patch (colours-in-order.patch) writes
+    # them by name; take it out once a release does.
+    spicetifyPackage = pkgs.spicetify-cli.overrideAttrs (old: {
+      patches = (old.patches or [ ]) ++ [ ./colours-in-order.patch ];
+    });
     # Spicetify's plain theme, which only recolours, with the faces added.
     theme = spices.themes.default // {
       additionalCss = faces;

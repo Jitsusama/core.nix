@@ -130,12 +130,17 @@ pub struct Resumed {
 }
 
 /// Marks each stop `scope` names resumed at `at` (milliseconds since the
-/// epoch) by `by`, written whole and renamed into place, and answers the
-/// ids it resumed; none when the scope names none standing. Once they're
-/// all marked, the resume is kept beside them as the scope it named, so a
-/// stop of Joel's that scope names, said before it and heard late, is
-/// ended too. A resume of one stop by its id names no stop heard after,
-/// as it leaves standing any other stop said where it was.
+/// epoch) by `by`, written whole, synced and renamed into place, and
+/// answers the ids it resumed; none when the scope names none standing.
+/// A record that only couldn't be synced is put in place all the same,
+/// which is said on the error output: the stop is ended as asked, and
+/// what a power loss leaves of it stands again or for no stop here,
+/// a copy another machine was given standing on there. Once
+/// they're all marked, the resume is kept beside them as the scope it
+/// named, so a stop of Joel's that scope names, said before it and
+/// heard late, is ended too. A resume of one stop by its id names no
+/// stop heard after, as it leaves standing any other stop said where
+/// it was.
 ///
 /// # Errors
 ///
@@ -190,10 +195,8 @@ pub fn resumed_since(folder: &Path, stop: &Value) -> Option<Value> {
         file: PathBuf::new(),
         record: stop.clone(),
     };
-    fs::read_to_string(resumes(folder))
-        .unwrap_or_default()
-        .lines()
-        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+    crate::record::read(&resumes(folder))
+        .into_iter()
         .find(|resume| {
             resume["at"]
                 .as_u64()
@@ -245,9 +248,7 @@ pub fn resume_only(
         if let Some(fields) = record.as_object_mut() {
             fields.insert("resumed".to_owned(), json!({ "at": at, "by": by }));
         }
-        let written = stop.file.with_extension("new");
-        fs::write(&written, format!("{record:#}\n"))?;
-        fs::rename(&written, &stop.file)?;
+        crate::placed::place(&stop.file, &record, crate::placed::Unsynced::Placed)?;
         resumed.push(stop.id);
     }
     Ok(resumed)
@@ -298,13 +299,16 @@ fn said_by(record: &Value) -> Option<u128> {
 
 /// The reply ledger without the what-stopped replies of stops since
 /// resumed, so the gate answers a thread again once its stop is over; a
-/// line naming no stop, or one never kept, is left as it is.
+/// line naming no stop, or one never kept, is left as it is. Only a
+/// record in its place says so, as [`standing`] reads them: one left
+/// beside its place by a resume cut off before it took it says nothing.
 #[must_use]
 pub fn cleared(ledger: &str, folder: &Path) -> String {
     let over: Vec<String> = fs::read_dir(folder)
         .into_iter()
         .flatten()
         .flatten()
+        .filter(|entry| entry.path().extension().is_some_and(|kind| kind == "json"))
         .filter_map(|entry| {
             let record: Value =
                 serde_json::from_str(&fs::read_to_string(entry.path()).ok()?).ok()?;
@@ -448,6 +452,11 @@ mod tests {
                 .is_empty(),
             "nothing stood to end"
         );
+        // A line cut short inside a character after it, as a torn write
+        // leaves the log, loses only itself.
+        let mut torn = fs::read(resumes(&dir)).expect("the resumes kept");
+        torn.extend_from_slice(b"{\"scope\":\"caf\xc3");
+        fs::write(resumes(&dir), torn).expect("a torn line is left");
         let pr = ["pr:example/shop#12"];
         let before = joels("before", &pr, "1700000040.000000");
         assert_eq!(
@@ -607,6 +616,9 @@ mod tests {
             ],
         );
         resume(&dir, "over", 1, "joel").expect("resumes");
+        // A resume of the other, cut off before it took its place.
+        let beside = json!({"id": "still", "resumed": {"at": 1, "by": "joel"}});
+        fs::write(dir.join("still.new"), beside.to_string()).expect("a record left beside");
         let ledger = concat!(
             "{\"at\":1,\"thread\":\"t1\",\"reply\":\"what-stopped\",\"key\":\"over\"}\n",
             "{\"at\":2,\"thread\":\"t2\",\"reply\":\"what-stopped\",\"key\":\"still\"}\n",
@@ -617,7 +629,8 @@ mod tests {
         assert_eq!(
             ats,
             [2, 3],
-            "the resumed stop's reply goes; the standing one's and the ask stay"
+            "the resumed stop's reply goes; the ask stays, and so does the reply of one \
+             that stands, whatever a resume cut off left beside its record"
         );
     }
 }

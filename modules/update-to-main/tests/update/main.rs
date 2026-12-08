@@ -548,8 +548,22 @@ fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_owned()
 }
 
+/// Writes the program `text` at `path`, by a shell of its own. A file
+/// open for writing here while another case's thread starts a program
+/// is copied into that program's process and held open until it runs,
+/// and nothing open for writing can be run: on a loaded machine a
+/// stand-in written here and run at once was busy to whoever ran it,
+/// and update-to-main, which reads a git that couldn't be run as one
+/// that found nothing, said main had no flake.lock. What a shell opens
+/// is in no thread's hands here, and is closed when the shell ends.
 fn write_program(path: &Path, text: &str) {
-    fs::write(path, text).unwrap();
+    let wrote = Command::new(shell())
+        .args(["-c", r#"printf %s "$2" > "$1""#, "sh"])
+        .arg(path)
+        .arg(text)
+        .status()
+        .unwrap();
+    assert!(wrote.success(), "{} wasn't written", path.display());
     fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
 }
 
@@ -3376,6 +3390,56 @@ fn a_host_whose_api_gives_another_file_is_fetched_from() {
     assert!(world.checkout_has(&head), "main wasn't fetched");
 }
 
+/// A checkout holding a hosted main's commit with the object at `path` in
+/// it taken away, as the Mac's was, is updated from: main is built from
+/// what the host gives, and the object isn't written back to the checkout.
+fn a_checkout_lacking(path: &str) {
+    let world = with_api();
+    let checkout = world.config.hosted.as_ref().unwrap().checkout.clone();
+    let head = world.hosted_commit("one", None);
+    world.answer();
+    git(
+        &checkout,
+        &[
+            "fetch",
+            "--quiet",
+            "origin",
+            "+refs/heads/main:refs/remotes/origin/main",
+        ],
+    );
+    let id = git(&checkout, &["rev-parse", &format!("{head}:{path}")]);
+    let loose = checkout.join(".git/objects").join(&id[..2]).join(&id[2..]);
+    fs::remove_file(&loose).unwrap();
+    assert!(
+        world.checkout_has(&head),
+        "the checkout lost main's commit too"
+    );
+    world.system(&head);
+    assert_eq!(world.update().1, done(&head));
+    assert_eq!(world.read("seen"), "one");
+    assert!(
+        !loose.exists(),
+        "{path} was written to the checkout, not root's copy"
+    );
+}
+
+/// 7 December: the Mac's checkout held main's commit but not every file in
+/// its folder, so each update failed at git's archive with "invalid
+/// object". What root's copy lacks of the folder is read from the host, each
+/// file checked against its tree, and main is built.
+#[test]
+fn a_folder_the_checkout_holds_in_part_is_filled_from_the_host() {
+    a_checkout_lacking("machine/file");
+}
+
+/// 8 December: the Mac's checkout then lacked the folder's own tree, which
+/// its parent still names, so git's archive said "unable to read tree".
+/// The folder is read from the host whole, and main is built.
+#[test]
+fn a_folder_whose_own_tree_the_checkout_lacks_is_read_from_the_host() {
+    a_checkout_lacking("machine");
+}
+
 /// The host's API answering for another commit than the head `ls-remote`
 /// named is never read from.
 #[test]
@@ -4594,6 +4658,170 @@ fn an_ask_naming_a_system_built_elsewhere_switches_to_it_building_nothing() {
     );
     assert_eq!(world.running(), system, "the next update switched away");
     assert_eq!(world.builds(), builds, "the next update built main again");
+}
+
+/// The follower's ask for a system built elsewhere that its command held
+/// counts that time as waited against each check's own longest wait:
+/// someone staying at the machine, who may hold a switch five seconds,
+/// held it ten before the ask, so the check isn't asked at all; held it
+/// three, so it's asked for what is left. Seconds that aren't whole ones
+/// are refused. Each step is proved by how often the check was asked, not
+/// by a clock.
+#[test]
+fn a_system_held_before_its_ask_waits_only_what_is_left() {
+    let (mut world, _, _) = switched_trusting_a_builder();
+    world.config.refuse_while = vec![waits_on(
+        &world,
+        "someone is at the machine",
+        "asked",
+        1000,
+        Some(5),
+    )];
+    let at = held_at;
+    let claimed = world.signed("claimed");
+    let path = built_elsewhere(&world, &claimed).display().to_string();
+    let refused = update::update_at(
+        &world.config,
+        &|| true,
+        &at(&claimed, &path, "ten"),
+        &mut |_| {},
+    );
+    assert!(
+        matches!(&refused, Line::Refused { why, .. } if why.contains("whole seconds")),
+        "an ask holding a system for no whole seconds wasn't refused: {refused:?}"
+    );
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&claimed, &path, "10"),
+            &mut |_| {}
+        ),
+        done(&claimed),
+        "a system held past someone's wait wasn't switched to"
+    );
+    assert_eq!(
+        asked(&world),
+        0,
+        "a system held past someone's wait asked after them again"
+    );
+    let short = world.signed("held a while");
+    let path = built_apart(&world, &short);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&short, &path, "3"),
+            &mut |_| {}
+        ),
+        done(&short),
+        "a system held for part of someone's wait wasn't switched to"
+    );
+    let waited = asked(&world);
+    assert!(
+        (1..=2).contains(&waited),
+        "a system held three of someone's five seconds didn't wait what was left: asked {waited}"
+    );
+}
+
+/// The commits and system an ask for a system built elsewhere names, with
+/// how long its command held it.
+fn held_at(claimed: &str, path: &str, held: &str) -> update_to_main::follows::Followed {
+    [("self", claimed), ("system", path), ("held", held)]
+        .iter()
+        .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+        .collect()
+}
+
+/// A held time shortens no check every ask waits on, whoever asks: a
+/// person's ask counts none of it, and a follower's counts none toward
+/// such a check, since anyone who may ask can say `follow`, nor toward
+/// root's own hour. Each cap is far from the clock and below the time
+/// held, so only whether held is counted decides how often the launcher
+/// is asked.
+#[test]
+fn a_held_time_shortens_no_wait_every_ask_keeps() {
+    let (mut world, _, _) = switched_trusting_a_builder();
+    let at = held_at;
+    world.config.refuse_while = vec![the_launcher_in_use(&world, 2, Some(1000))];
+    let person = world.signed("a person's");
+    let path = built_apart(&world, &person);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| false,
+            &at(&person, &path, "2000"),
+            &mut |_| {}
+        ),
+        done(&person),
+        "a person's ask for a built system wasn't switched to once the launcher closed"
+    );
+    assert_eq!(
+        launcher_asked(&world),
+        3,
+        "a person's ask counted a held time against what every ask waits on"
+    );
+    // Anyone who may ask can say `follow`, so a follower's held time
+    // shortens no check every ask waits on either.
+    world.config.refuse_while = vec![Busy {
+        every_ask_waits: true,
+        ..waits_on(
+            &world,
+            "the launcher is in use",
+            "launcher-again",
+            2,
+            Some(1000),
+        )
+    }];
+    let follower = world.signed("a follower's");
+    let path = built_apart(&world, &follower);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&follower, &path, "4000"),
+            &mut |_| {}
+        ),
+        done(&follower),
+        "a follower's ask for a built system wasn't switched to once the launcher closed"
+    );
+    assert_eq!(
+        world
+            .read("launcher-again")
+            .trim()
+            .parse::<usize>()
+            .unwrap_or(0),
+        3,
+        "a follower's held time was counted against what every ask waits on"
+    );
+    // A check with no cap still holds a follower's ask, however long its
+    // command held the system, and root's hour is its own.
+    world.config.refuse_while = vec![waits_on(&world, "the launcher is open", "open", 2, None)];
+    let uncapped = world.signed("held past the hour");
+    let path = built_apart(&world, &uncapped);
+    assert_eq!(
+        update::update_at(
+            &world.config,
+            &|| true,
+            &at(&uncapped, &path, "4000"),
+            &mut |_| {}
+        ),
+        done(&uncapped),
+        "a held time past root's hour refused a check with no cap at once"
+    );
+    assert_eq!(
+        world.read("open").trim().parse::<usize>().unwrap_or(0),
+        3,
+        "a held time shortened a check with no cap"
+    );
+}
+
+/// A system built elsewhere at `commit`, as `built_elsewhere` makes one,
+/// in a folder of its own, so one switched to before isn't asked again.
+fn built_apart(world: &World, commit: &str) -> String {
+    let system = world.system(&format!("elsewhere-{commit}"));
+    fs::write(system.join("built-from"), commit).unwrap();
+    system.display().to_string()
 }
 
 /// A system built elsewhere is switched to only when it says, in its own

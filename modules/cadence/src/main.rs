@@ -43,6 +43,11 @@
 //! `cadence review`, run each Friday evening by a timer, sends the week's
 //! noise and blind spots to the addresses it's given (axes/review.rs).
 //!
+//! `cadence fan-out`, run each ten minutes by a timer, tells a lead
+//! when something outside its sessions slows the sessions fanned out
+//! under it: a room over, a seat not seated, an answer waited on
+//! (`fan_out.rs`).
+//!
 //! `cadence --help`, and each command's, say what each takes
 //! (commands.rs).
 //!
@@ -52,12 +57,14 @@
 
 mod asking;
 mod axes;
+mod broke;
 mod builders;
 mod card;
 mod commands;
 mod daily;
 mod day;
 mod elsewhere;
+mod fan_out;
 mod findings;
 mod gate;
 mod health;
@@ -65,6 +72,7 @@ mod holders;
 mod hour;
 mod idle;
 mod judge;
+mod landed;
 mod machine;
 mod mesh;
 mod net;
@@ -159,6 +167,8 @@ fn asked(context: &Context) -> Result<(), Failure> {
         "review" => axes::review::run(rest),
         "owe" => owe::run(rest, now_ms() / 1000),
         "hour" => hour::run(rest),
+        "landed" => landed::run(context, rest),
+        "fan-out" => fan_out::run(rest),
         _ => Err(Failure::new(Exit::Usage, "cadence takes its command first")
             .because(format!("{command} came before it"))
             .try_this("cadence --help")),
@@ -395,6 +405,18 @@ fn run(args: &Args) -> io::Result<()> {
     write_whole(&path, &serde_json::to_string_pretty(&state)?)
 }
 
+/// The net's holds from the `hold.json` in its folder `net`, said on
+/// stderr where they went unread, so the journal dates each tick that
+/// couldn't say whether main was held.
+fn net_holds(net: &Path) -> records::NetHolds {
+    let path = net.join("hold.json");
+    let holds = records::NetHolds::read_from(&path, fs::read_to_string(&path));
+    if let Some(why) = holds.unread() {
+        eprintln!("cadence: the net's holds went unread: {why}");
+    }
+    holds
+}
+
 /// Who switches the machine: the owner of `cadence day`'s `switch.`
 /// findings, as `--owner` names it, is asked of the tick's alarms only a
 /// switch answers too.
@@ -402,8 +424,10 @@ fn switcher(args: &Args) -> Option<String> {
     findings::owner_of("switch.", &args.owners)
 }
 
-/// Tells each merge's owner that the net reverted it, or that its Mac
-/// checks went uncompared (unrun.rs), remembering in `reverted.json` which were told.
+/// Tells each merge's owner that the net reverted it, that its Mac
+/// checks went uncompared (unrun.rs), or that main is red on it with
+/// nothing reverted (broke.rs), remembering in `reverted.json` which were
+/// told.
 fn tell_reverted(
     mesh: &Mesh,
     net: &Path,
@@ -421,18 +445,25 @@ fn tell_reverted(
     let mut failed = None;
     let mut tells = reverted::due(&reverts, &landings, &mut told, now);
     tells.extend(unrun::due(&unrun, &landings, &mut told, now));
+    let red = broke::breaks(&findings, now - 3600);
+    tells.extend(broke::due(&red, &landings, &mut told, now));
     for tell in tells {
         // The owner is told as a finding, which it acts on in its next
-        // turn; the watcher is asked, since only it can find the owner.
+        // turn, but for a red main, which no one mends while its breaker
+        // sits idle, so that is asked; the watcher is asked, since only
+        // it can find the owner.
         let sent = match &tell.to {
+            Some(owner) if tell.asks => mesh.send(&message(owner, "question", tell.text)),
             Some(owner) => mesh.send(&message(owner, "finding", tell.text)),
             None => mesh.send(&message(watcher, "question", tell.text)),
         };
         if let Err(err) = sent {
             // Not told, so the next tick tells it again. The keys don't
-            // overlap, since an unrun merge's starts "mac:".
+            // overlap, since an unrun merge's starts "mac:" and a break's
+            // "red:".
             told.reverts.remove(&tell.key);
             told.unrun.remove(&tell.key);
+            told.broke.remove(&tell.key);
             failed = Some(err);
         }
     }
@@ -795,13 +826,14 @@ fn gather(
         last_oom_kill: records::last_machine_oom_kill(kernel),
         watched: args.watcher.is_some(),
         round,
-        net_hold: records::net_hold(&fs::read_to_string(net.join("hold.json")).unwrap_or_default()),
+        net_holds: net_holds(&net),
         net_held: records::net_held(&held),
         net_held_since: watch::held::read(&held),
         budgets_unwatched: budgets.as_ref().err().cloned(),
         asleep: watch::asleep::now(),
         budgets: budgets.unwrap_or_default(),
         net_hung: crate::net::hung(&net.join("findings"), now - 3600),
+        net_unwatched: crate::net::unwatched(&net.join("findings"), now - 3600),
         watcher_alive,
         watcher_session,
         watcher_on,
@@ -1058,6 +1090,53 @@ mod tests {
             fs::read_to_string(&path).expect("the record is still there"),
             torn,
             "the tick wrote over a record it couldn't read"
+        );
+    }
+
+    /// On 7 December main stood red 48 minutes on a check a merge of
+    /// cadence's own keeper broke, and no program told its writer.
+    #[test]
+    fn a_tick_asks_the_breaker_of_a_red_the_net_reverted_nothing_for_once() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let (folder, net) = (root.path().join("cadence"), root.path().join("net"));
+        fs::create_dir_all(&folder).expect("cadence's folder");
+        fs::create_dir_all(net.join("findings")).expect("the net's findings");
+        let mesh = Mesh {
+            root: root.path().join("pi"),
+        };
+        fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
+        fs::write(
+            mesh.root.join("mesh-workflow/landings.json"),
+            r#"{"v":1,"landings":[
+                {"address":"WRITER","at":"2026-12-07T00:14:13Z","ref":"core.nix#84690"}
+            ]}"#,
+        )
+        .expect("the landings");
+        let green = "9d7ae9508d64c6808c3ceb6e6357143f12a8e4b8";
+        let failed = serde_json::json!({
+            "kind": "failed", "at": 900, "test": "nothing-names-its-own-look",
+            "owner_pr": 84690, "since": green, "failed_at": green,
+            "merged_since": [84690], "log": "/logs/look-1.log",
+        });
+        fs::write(net.join("findings/900-aaaa-look.json"), failed.to_string())
+            .expect("the net's finding");
+        tell_reverted(&mesh, &net, &folder, "WATCHER", 1_000).expect("told");
+        tell_reverted(&mesh, &net, &folder, "WATCHER", 1_060).expect("not told again");
+        let sent = mesh.sent_by(FROM);
+        assert_eq!(
+            sent.iter()
+                .map(|m| (m.to.join(" "), m.intent.as_str()))
+                .collect::<Vec<_>>(),
+            [("@WRITER".to_owned(), "question")],
+            "the breaker wasn't asked once, as a question that starts its turn"
+        );
+        assert!(
+            sent[0]
+                .text
+                .contains("main red on nothing-names-its-own-look and lays it to your #84690")
+                && sent[0].text.contains("fix it forward or revert it"),
+            "the breaker wasn't told what is red and what to do: {}",
+            sent[0].text
         );
     }
 

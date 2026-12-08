@@ -94,6 +94,13 @@ pub struct Change {
     /// shown, so no file or answer holds a login it didn't before.
     #[serde(skip)]
     pub review_asked_of: Vec<String>,
+    /// Whether GitHub says a person's account, a `User`, wrote it, and
+    /// no App's, mannequin's or organisation's, any of which can go by a
+    /// login shaped as a person's: held for the GitHub receptor as a
+    /// refresh reads it, and never kept or shown. False wherever a
+    /// refresh didn't read it.
+    #[serde(skip)]
+    pub author_is_person: bool,
     /// Whether it asks the review of the login the machine declares, as a
     /// refresh worked it out from `review_asked_of`: kept and shown where
     /// the logins aren't, so `repos` can lead with it once the refresh has

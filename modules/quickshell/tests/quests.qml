@@ -21,7 +21,8 @@ pragma ComponentBehavior: Bound
 // open in another place is made ahead, after a frame, and drawn as it is
 // now on the step back, which makes no row, though none is made ahead as
 // an opening fills in at home, holds another place's step or wakes its
-// sources, under a viewer's command line, or shut with a step held; rows
+// sources, or under a viewer's command line; shut, the rows owed are made
+// after a while, a turn's worth at a time, and none once it's open; rows
 // owed past a turn's worth are made a turn's worth a frame, felt as the
 // place's ahead, one that throws let go for its step back and the rest
 // made still, and none as a close runs a batch waiting on its frame,
@@ -38,6 +39,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import "launcher" as Launcher
+import "launcher/RowsTold.js" as RowsTold
 import "launcher/Thrown.js" as Thrown
 
 ShellRoot {
@@ -162,6 +164,52 @@ ShellRoot {
             root.read();
             if (root.waiting === "the quest made since" && theQuests.all.length > 3)
                 Qt.callLater(root.since);
+        }
+    }
+
+    // Each time Quests tells the launcher its rows changed, counted for
+    // the cases that hold a row told is said and one untold isn't, and how
+    // many rows' lines it had worked out before a case's step.
+    property int changes: 0
+    property int changesBefore: 0
+    property int linesBefore: 0
+    // What the last telling said moved, and whether it was out of sight.
+    property var lastChange: null
+    // How many turns of the rows made shut left more owed. From the first,
+    // their while is an hour again, so the rest can only go a turn on.
+    property int shutTurnsOn: 0
+    Connections {
+        target: theQuests.served
+
+        function onAheadShutMoreChanged() {
+            if (!theQuests.served.aheadShutMore)
+                return;
+            root.shutTurnsOn += 1;
+            theQuests.served.aheadShutAfter = 3600000;
+        }
+
+        function onAheadShutWaitingChanged() {
+            if (!theQuests.served.aheadShutWaiting)
+                Qt.callLater(root.shutRested);
+        }
+    }
+    // The step waiting on the clock of the rows made shut coming to rest,
+    // run a turn after it stops with none started in its place, so the
+    // case waits on the clock itself and on no time of its own.
+    property var shutRests: null
+    function shutRested() {
+        if (theQuests.served.aheadShutWaiting || root.shutRests === null)
+            return;
+        const then = root.shutRests;
+        root.shutRests = null;
+        then();
+    }
+    Connections {
+        target: theQuests
+
+        function onChanged() {
+            root.changes += 1;
+            root.lastChange = [theQuests.changedWhy, theQuests.changedUnseen];
         }
     }
 
@@ -359,6 +407,9 @@ ShellRoot {
         if (root.waiting !== "the first reading")
             return;
         root.waiting = "the first cases";
+        // The rows owed are made shut only once a case says, each case
+        // before it counting on none being.
+        theQuests.served.aheadShutAfter = 3600000;
         try {
             const open = theQuests.everything();
             expect("the open quests, driving first",
@@ -556,6 +607,8 @@ ShellRoot {
                 presence: { owns: ["mesh"], quest: "QEST-20261003-PROMPT" }
             }];
             root.waiting = "its session heard";
+            root.changesBefore = root.changes;
+            root.linesBefore = theQuests.saidKept.worked;
             tell("session", { changed: [{ key: "session:WCJQSG", standing: "running",
                 presence: { addresses: ["WCJQSG"], quest: "QEST-20261003-PROMPT" } }] });
         } catch (error) {
@@ -570,6 +623,11 @@ ShellRoot {
             return;
         root.waiting = "the session's cases";
         try {
+            const lines = theQuests.saidKept.worked - root.linesBefore;
+            expect("a row told among as many has its line worked out, not every row's, and the"
+                + " launcher is told", root.changes > root.changesBefore && lines > 0
+                && lines < theQuests.all.length,
+                `${root.changes - root.changesBefore} told, ${lines} lines`);
             const held = theQuests.everything()[1];
             expect("a loaded one names its session",
                 held.side === "subquest \u00b7 queued \u00b7 WCJQSG" && held.verb === "go to", held.side);
@@ -579,6 +637,31 @@ ShellRoot {
                 JSON.stringify(Niri.acted));
             expect("its step says so", held.verbs()[0].name === "Go To Its Session" && held.verbs()[0].verb === "go to",
                 held.verbs()[0].name);
+            // What a row is is read at each telling: its session in
+            // another window, slept and woken with no row told, the launcher
+            // is told its rows changed, and that row's line alone is worked
+            // out again.
+            const toldBy = root.changes;
+            const linesBy = theQuests.saidKept.worked;
+            Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 8 } })];
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
+            expect("its session in another window, the launcher is told, its line alone worked"
+                + " out", root.changes === toldBy + 1 && theQuests.saidKept.worked === linesBy + 1
+                && held.is === "window:8", JSON.stringify([root.changes - toldBy,
+                    theQuests.saidKept.worked - linesBy, held.is]));
+            // A line kept is the line its row would say now, for every row
+            // Quests tells, after a row's telling and a session's move
+            // (Y2YBTS, 2026-12-08), so a kept line hides no change from
+            // what compares them.
+            const dishonest = theQuests.all.filter((row, at) => theQuests.saidKept.told.lines[at]
+                !== RowsTold.own(row));
+            expect("each row's line as Quests keeps it is the line it would say now",
+                theQuests.saidKept.told.lines.length === theQuests.all.length
+                && dishonest.length === 0, names(dishonest));
+            Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 7 } })];
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
 
             // Open at home as a kept opening fills in, Quests isn't wanted
             // before its turn to wake, and its session parks, as the node
@@ -834,8 +917,8 @@ ShellRoot {
     // turn, which makes none, though the rows' drawn hasn't followed the
     // close yet, as the order Qt tells the two in leaves open, so the row
     // stays owed; a row made, told while shut with that place's step still
-    // held, as a kept place leaves it, is owed, not made, until the
-    // launcher opens there again.
+    // held, as a kept place leaves it, is owed, not made, until its while
+    // shut is up.
     function batchWaiting() {
         const prompt = "row:quests:QEST-20261003-PROMPT";
         try {
@@ -891,9 +974,67 @@ ShellRoot {
             theLauncher.opening = true;
             theLauncher.afterFrame(() => ran = true);
             const heldBack = !ran;
+            const waitsBegun = served.aheadShutWaiting;
             theLauncher.opening = false;
             expect("the stand-in's opening holds what waits on a frame, run once it ends unopened",
                 heldBack && ran, JSON.stringify([heldBack, ran]));
+            expect("an opening that ends unopened starts the owed rows' while again",
+                !waitsBegun && served.aheadShutWaiting,
+                JSON.stringify([waitsBegun, served.aheadShutWaiting]));
+            // An opening begun, not yet open, the rows owed wait no while
+            // and a turn of the rows made shut makes none, nor once it's
+            // open; shut again, they wait theirs from its start.
+            served.aheadEachTurn = 1;
+            theLauncher.opening = true;
+            const waitsOpening = served.aheadShutWaiting;
+            served.makeShut();
+            theLauncher.open = true;
+            theLauncher.opening = false;
+            const waitsOpen = served.aheadShutWaiting;
+            served.makeShut();
+            const whileOpen = theQuests.tally.rows - root.counted;
+            theLauncher.open = false;
+            expect("the rows owed wait their while only shut, none made as an opening begins",
+                whileOpen === 0 && !waitsOpening && !waitsOpen && served.aheadShutWaiting
+                && Object.keys(served.owedAhead).length === 2,
+                `${whileOpen} made, ${Object.keys(served.owedAhead).join(", ")} owed, waiting `
+                + JSON.stringify([waitsOpening, waitsOpen, served.aheadShutWaiting]));
+            // Their while up, the clock itself makes a turn's worth, one
+            // here, and the rest a turn on.
+            root.shutTurnsOn = 0;
+            served.aheadShutTurn = 1;
+            root.shutRests = root.madeShut;
+            served.aheadShutAfter = 1;
+        } catch (error) {
+            fail(error.message);
+        }
+    }
+
+    // Shut, the rows owed are made once their while is up, so opening
+    // there again makes none.
+    function madeShut() {
+        try {
+            const served = theQuests.served;
+            expect("the rows owed at the close and told shut made shut, once their while is up,"
+                + " a turn's worth and then the rest a turn on",
+                theQuests.tally.rows - root.counted === 2 && root.shutTurnsOn === 1
+                && "row:quests:QEST-20261003-PROMPT" in served.made
+                && "row:quests:QEST-20261001-LAPTOP" in served.made
+                && Object.keys(served.owedAhead).length === 0,
+                `${theQuests.tally.rows - root.counted} made, ${root.shutTurnsOn} turns on, `
+                + `${Object.keys(served.owedAhead).join(", ")} owed`);
+            // None owed, none waits; the first row owed shut starts its
+            // while, and its turn finds that one made already.
+            const idle = served.aheadShutWaiting;
+            served.owe("row:quests:QEST-20261001-LAPTOP");
+            const owing = served.aheadShutWaiting;
+            served.makeShut();
+            expect("a row owed while shut starts its while, none waiting before",
+                !idle && owing && Object.keys(served.owedAhead).length === 0
+                && theQuests.tally.rows - root.counted === 2,
+                JSON.stringify([idle, owing, Object.keys(served.owedAhead)]));
+            served.aheadEachTurn = 8;
+            root.counted = theQuests.tally.rows;
             theLauncher.open = true;
             root.settleThen(root.reopenedElsewhere);
         } catch (error) {
@@ -905,10 +1046,8 @@ ShellRoot {
         try {
             const before = theQuests.tally.rows;
             const served = theQuests.served;
-            expect("the rows owed at the close and told shut made ahead once open there again",
-                before - root.counted === 2 && "row:quests:QEST-20261003-PROMPT" in served.made
-                && "row:quests:QEST-20261001-LAPTOP" in served.made
-                && Object.keys(served.owedAhead).length === 0,
+            expect("open there again, the rows made shut stand and none is made",
+                before - root.counted === 0 && Object.keys(served.owedAhead).length === 0,
                 `${before - root.counted} made, ${Object.keys(served.owedAhead).join(", ")} owed`);
             theLauncher.held = [];
             theLauncher.wanting = true;
@@ -918,6 +1057,82 @@ ShellRoot {
                 `${prompt.verb} ${prompt.side}`);
             expect("the step back makes no row", theQuests.tally.rows === before,
                 `${theQuests.tally.rows - before} rows: ${theQuests.tally.lately.join(", ")}`);
+            // Slept and woken with nothing told, the rows are a new list of
+            // the very rows: no line is worked out and the launcher isn't
+            // told. Stepped below one, they're said whole from what was
+            // told last, so a step with nothing moved tells nothing; let
+            // go, they're said whole once more, then told again, every
+            // line worked out once and none after.
+            const steady = theQuests.all[0];
+            const wake = () => {
+                theLauncher.wanting = false;
+                theLauncher.wanting = true;
+                return [theQuests.saidKept.worked, root.changes, theQuests.saidKept.told === null];
+            };
+            const rested = [theQuests.saidKept.worked, root.changes, false];
+            expect("slept and woken with nothing told, no line is worked out and nothing told",
+                JSON.stringify(wake()) === JSON.stringify(rested)
+                && theQuests.all[0] === steady, JSON.stringify(rested));
+            theLauncher.held = [{ row: { from: theQuests } },
+                { row: { key: steady.key }, rows: steady.verbs() }];
+            const stepped = wake();
+            theLauncher.held = [];
+            const letGo = wake();
+            const toldAgain = wake();
+            const after = wake();
+            const every = [rested[0] + theQuests.all.length, rested[1], false];
+            expect("stepped below a row and let go with nothing moved, said whole and nothing told,"
+                + " then every line worked out once", JSON.stringify([stepped, letGo, toldAgain,
+                    after]) === JSON.stringify([[rested[0], rested[1], true],
+                    [rested[0], rested[1], true], every, every]),
+                JSON.stringify([rested, stepped, letGo, toldAgain, after]));
+            // A step let go again, the rows said whole, then a session in
+            // another window: the first telling after has nothing kept to
+            // tell by, and tells the launcher all the same.
+            const moving = theQuests.all.find(row => row.is === "window:7");
+            theLauncher.held = [{ row: { from: theQuests } },
+                { row: { key: steady.key }, rows: steady.verbs() }];
+            wake();
+            theLauncher.held = [];
+            wake();
+            const movedBy = root.changes;
+            Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 9 } })];
+            wake();
+            expect("a row that moved is told at the first telling after a step is let go",
+                root.changes === movedBy + 1 && moving?.is === "window:9",
+                JSON.stringify([root.changes - movedBy, moving?.is]));
+            // Asleep, another quest is told; the step below the row that
+            // moved waits on that telling.
+            theLauncher.wanting = false;
+            root.told = [];
+            root.toldFor = "row:quests:QEST-20261004-STICK";
+            root.toldWaits = () => root.steppedAsAnotherMoved(moving);
+            tell("quest", { changed: [{ key: "quest:QEST-20261004-STICK",
+                title: "Wait on the stick a while" }] });
+        } catch (error) {
+            fail(error.message);
+        }
+    }
+
+    // Stepped below a row as another's moved: the launcher is told its own
+    // rows changed as it stepped, out of sight, since the held row's own
+    // line is what was told last, its session's new window in it. Compared
+    // with what was said whole before that telling, the change would read
+    // as the key's act on screen.
+    function steppedAsAnotherMoved(moving) {
+        try {
+            const toldBy = root.changes;
+            theLauncher.held = [{ row: { from: theQuests } },
+                { row: { key: moving.key }, rows: moving.verbs() }];
+            theLauncher.wanting = true;
+            expect("a step below a row told since, as another's moved, is told out of sight",
+                root.changes === toldBy + 1 && JSON.stringify(root.lastChange)
+                === JSON.stringify(["its own rows as it stepped", true]),
+                JSON.stringify([root.changes - toldBy, root.lastChange]));
+            theLauncher.held = [];
+            Sessions.running = [Object.assign({}, Sessions.running[0], { window: { id: 7 } })];
+            theLauncher.wanting = false;
+            theLauncher.wanting = true;
             heardShutNext();
         } catch (error) {
             fail(error.message);
@@ -1030,6 +1245,40 @@ ShellRoot {
                 `${theQuests.tally.rows - root.counted} rows`);
             expect("counted again", theQuests.counted() === "3 open, 1 driving",
                 theQuests.counted());
+            // A terminal's find is followed by no closing, so the launcher
+            // tells each collection to let go itself (searchRests): the
+            // answer held goes, and one still asked is no longer awaited.
+            const held = theQuests.searchedThrough.searchState();
+            expect("the answer found is held until it's let go",
+                held.foundWords === "retune banner", JSON.stringify(held));
+            // Its answer come, none is coming: how every find that found ends,
+            // well before anything tells the collection to rest. Asked with
+            // the find's own words, so its awaits is judged as well as the
+            // search's asking (council 000015 over #8612).
+            // The asking can itself ask, so a failure prints the search as it
+            // stood after it (council 000016).
+            const stillComing = theQuests.findingStill("retune banner");
+            expect("a find is told none is coming once its answer came", stillComing === false,
+                JSON.stringify(theQuests.searchedThrough.searchState()));
+            root.pending = null;
+            theQuests.search("banner");
+            expect("words asked afresh are still asked",
+                theQuests.searchedThrough.searchState().asking === "banner",
+                JSON.stringify(theQuests.searchedThrough.searchState()));
+            // A terminal's find is told an answer is coming for as long as
+            // one is asked through its ReadyRows, whatever its own awaits
+            // says: no words await none here, so only the search still
+            // asked says so (Provider.qml's findingStill), as it does for
+            // Programs, Code, Tabs and Capture, which await nothing.
+            const coming = theQuests.findingStill("");
+            theQuests.searchRests();
+            expect("a find is told an answer is coming only while one is asked",
+                coming === true && theQuests.findingStill("") === false,
+                `${coming} then ${theQuests.findingStill("")}`);
+            const rested = theQuests.searchedThrough.searchState();
+            expect("told to rest, it lets go of what it found and what it asked",
+                rested.foundWords === null && rested.asking === ""
+                && rested.ended === held.ended + 1, JSON.stringify(rested));
             Qt.callLater(root.movedCases);
         } catch (error) {
             fail(error.message);
@@ -1102,6 +1351,35 @@ ShellRoot {
                 JSON.stringify([row.key, row.name]));
             expect("saying what landed where its note was", row.note === "landed: the dock",
                 row.note);
+            // Now asks at every opening: with nothing told since, it's the
+            // row it was, and none is made.
+            const madeBy = theQuests.tally.rows;
+            expect("asked again with nothing told since, it's the row it was, none made",
+                theQuests.moved()[0] === row && theQuests.tally.rows === madeBy,
+                `${theQuests.tally.rows - madeBy} rows: ${theQuests.tally.lately.join(", ")}`);
+            // A next date is worded as the row is made, so a kept row is
+            // made anew once its side would say another day, as a night
+            // passing makes it. No case can turn the clock, so the date is
+            // moved instead, in the array it was served in, to the middle
+            // of a minute so a second more words the same.
+            const told = theQuests.searchedThrough.held["moved:quests"].moved[0];
+            const aDay = 86400000;
+            const midMinute = Math.floor(Date.now() / 60000) * 60000 + 30000;
+            told.side.push({ at: midMinute + 2 * aDay, as: "moment", said: "next {time}" });
+            const dated = theQuests.moved()[0];
+            expect("one whose side would say a day is made anew, saying it",
+                dated !== row && dated.side.startsWith("next "), dated.side);
+            // Kept by its words, not by what was served: a second on it
+            // says the same, as it does until the day turns, and is the
+            // row it was.
+            told.side[told.side.length - 1].at += 1000;
+            expect("its date a second on, saying the same, it's the row it was",
+                theQuests.moved()[0] === dated, theQuests.moved()[0].side);
+            told.side[told.side.length - 1].at += 40 * aDay;
+            const later = theQuests.moved()[0];
+            expect("and again once that day reads otherwise, its array the one it was",
+                later !== dated && later.side !== dated.side, `${dated.side}, ${later.side}`);
+            told.side.pop();
             // What What Moved's drawer counts, as the daemon served it: the
             // two asks that moved since the start, one of them landed.
             expect("its asks counted as the daemon served them",

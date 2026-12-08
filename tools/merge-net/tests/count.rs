@@ -69,7 +69,7 @@ fn a_watch_says_the_count_it_runs_in_its_log_and_to_status() {
     assert!(
         log.first()
             .is_some_and(|line| line.contains("runs 6 VM tests at once")
-                && line.contains("up to 40 runs at once")),
+                && line.contains("up to 44 runs at once")),
         "the log doesn't open with the count: {log:?}"
     );
     assert!(
@@ -85,7 +85,7 @@ fn a_watch_whose_count_it_cant_keep_goes_on_and_says_why_first() {
     // said nothing.
     for (name, count, why, runs) in [
         ("under", "2", "MERGE_NET_AT_ONCE is 2, under the 3", 3),
-        ("over", "120", "MERGE_NET_AT_ONCE is 120, over the 24", 24),
+        ("over", "120", "MERGE_NET_AT_ONCE is 120, over the 48", 48),
         (
             "word",
             "six",

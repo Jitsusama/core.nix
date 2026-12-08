@@ -488,6 +488,8 @@ fn drawer<S: BuildHasher>(
 /// saying the date it landed on (`day`) and when Joel read it (`read`),
 /// with the record of how many landed each day and of the days before
 /// today.
+/// One `kept` names twice, as the node and the daemon's own file of those
+/// seen in a presence may (seen.rs), is one landing, the first said.
 /// Answers the keys held too, which Joel's reading is kept of. Those
 /// asking him to try something wait in To Try a day from `now`, in
 /// milliseconds since 1970, each with a `try` record naming it: `read`
@@ -510,8 +512,7 @@ pub fn landed<'a>(
         let lander = by_id
             .get(text(one, "session").as_str())
             .map_or_else(|| Lander::ended(one), |session| Lander::of(**session));
-        held.insert(lander.key_of(one));
-        if worth_reading(one) {
+        if held.insert(lander.key_of(one)) && worth_reading(one) {
             all.push(landing(&lander, one, now));
         }
     }
@@ -1281,6 +1282,31 @@ mod tests {
             waiting,
             [&records[1]["key"]],
             "To Try holds only the one carried, the other not even as coming"
+        );
+    }
+
+    #[test]
+    fn a_landing_still_in_its_sessions_presence_waits_for_its_switch_too() {
+        // As the harness says one there: no repository, no session.
+        let said = json!([{"ref": "core.nix#4178", "at": "2026-11-11T11:00:00Z",
+            "what": "Land core.nix#4178", "person": "Open Machine \u{203a} Heat."}]);
+        let here = session("s-here", "HERE01", &said);
+        let sessions = [Session(&here)];
+        let (mut records, _) = landed([].iter(), &sessions, &Reading::default(), now());
+        assert_eq!(
+            records[0]["landed"]["tries"],
+            json!(true),
+            "it asks to be tried until what runs is weighed"
+        );
+        waiting_for_switch(&mut records, &Carried::of(&[4177]));
+        assert_eq!(
+            records[0]["landed"]["tries"],
+            json!(false),
+            "one of core's no switch brought waits, though it says no repository"
+        );
+        assert!(
+            records.iter().all(|one| one["kind"] != TRY),
+            "and To Try holds it not even as coming"
         );
     }
 

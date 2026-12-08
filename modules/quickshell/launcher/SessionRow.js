@@ -141,13 +141,13 @@ function opened(rowActs, id, spawn) {
 }
 
 // Whether a session's act, by its key, stands on its drawer's line of
-// acts: all but Map, which is reached a step inside. A session held here
-// with a window lays Go To, Talk, Pause and Close on one line at 288
+// acts: all but Map and Carry Home, each reached a step inside. A session
+// here with a window lays Go To, Talk, Pause and Close on one line at 288
 // pixels, and a fifth made it two, a line out of the drawer's prose, where
-// its turn is read; Go To, the terminal, is the crossing Joel makes most,
-// so it keeps the line and the map waits inside (Y2YBTS, 2026-12-05).
+// its turn is read; Go To is the crossing Joel makes most, so it keeps the
+// line, and the map and the carry wait inside (Y2YBTS, 2026-12-05).
 function lined(key) {
-    return key !== `${AGENT}map`;
+    return key !== `${AGENT}map` && key !== `${AGENT}carry`;
 }
 
 // A drawer whose acts were named from the acts of `keys`, in their order,
@@ -257,31 +257,33 @@ function hue(stands, warns) {
 // $4.20", and is kept longest, since it's why the row asks for a look;
 // beside it how the session stands outlasts the money, which gives way
 // first, since the drawer and Today say the spend (VKCF3Z, 2026-11-07).
+const KEPT_LONGEST = 5;
 function side(doing, spent, filled) {
     const tier = filled ?? "";
     const [stands, costs] = tier !== "" ? [4, 3] : [3, 4];
-    return [{ said: tier, keep: 5 }, { said: doing, keep: stands }, { said: spent, keep: costs }]
-        .filter(item => item.said !== "");
+    return [{ said: tier, keep: KEPT_LONGEST }, { said: doing, keep: stands },
+        { said: spent, keep: costs }].filter(item => item.said !== "");
 }
 
-// How full a session's context is, as a whole percent of its window, from
-// its record's `usage.context` ({ used, limit }), the harness's count of
-// what the next turn sends; 0 where it isn't said. Past FULL_AT it's tier 2
-// on its row (the design's figures, 2026-11-06): a compaction is near, and
-// each turn sends most of a window.
-const FULL_AT = 80;
-const PERCENT = 100;
-function fullness(usage) {
-    const used = Number(usage?.context?.used ?? 0);
-    const limit = Number(usage?.context?.limit ?? 0);
-    return limit > 0 && used > 0 ? Math.floor(used / limit * PERCENT) : 0;
-}
-
-// What its row says of how full it is, in the vocabulary's words, only past
-// FULL_AT; "" below it.
-function full(usage, said) {
-    const share = fullness(usage);
-    return share >= FULL_AT ? String(said.full ?? "").replace("{share}", share) : "";
+// Whether a row's side says how full its session is: one of its items
+// reads as `full`, the vocabulary's words for it ("{share}% full"), with
+// a number for its share, as the agents daemon's rows say it from the
+// same words (modules/agents/src/figures.rs's full). Read from the row,
+// since the shell isn't told what a session used (PiSource.qml), and by
+// its words, never by how long the item is kept: the daemon keeps "1
+// needs you" as long on an orchestrator's row, which made its waking row
+// read as nearly full.
+function saysFull(items, full) {
+    const [before, after] = String(full ?? "").split("{share}");
+    if (after === undefined) {
+        return false;
+    }
+    return (items ?? []).some(item => {
+        const said = String(item.said ?? "");
+        const share = said.slice(before.length, said.length - after.length);
+        return said.startsWith(before) && said.endsWith(after) && share !== ""
+            && Number.isFinite(Number(share));
+    });
 }
 
 // When a closed session ended, at its right: "closed 23:41" today, and
@@ -442,7 +444,9 @@ function takesBack(refused) {
 // takesBack takes it, with `actName` the act's name and `called` what the
 // foot names the session by. It gives the foot's `[name, words]` it told,
 // so a Go To asked from outside answers with them (Agents' goToFor), or
-// null for a row taken back, which told the foot nothing.
+// null for a row taken back, which told the foot nothing. A `refused.quiet`
+// one was asked from the void's line's thread, which says the words on its
+// own foot, so they're given and the launcher's foot is told nothing.
 function unsteered(launcher, said, refused, alert) {
     const back = takesBack(refused);
     if (back !== null) {
@@ -451,7 +455,9 @@ function unsteered(launcher, said, refused, alert) {
     }
     const [name, words] = refusal(said, { act: refused.actName, why: refused.why,
         address: refused.address, name: refused.called });
-    launcher?.tellOnOpen?.([[name, words, alert]]);
+    if (refused.quiet !== true) {
+        launcher?.tellOnOpen?.([[name, words, alert]]);
+    }
     return [name, words];
 }
 

@@ -4,7 +4,8 @@
 //! trashes, core dumps and logs.
 
 use super::{
-    Action, LedgerNote, Offer, World, device, named, news, resolved, since_ran, size, sized,
+    Action, LedgerNote, Offer, World, command_device, device, named, news, resolved, since_ran,
+    size, sized,
 };
 use crate::activity;
 use crate::band::Band;
@@ -29,7 +30,11 @@ use std::time::Duration;
 const WRITE_DEPTH: usize = 4;
 const WRITE_BUDGET: usize = 50_000;
 
-/// A producer's run, offered whatever it would free, since that is measured once it has run.
+/// A producer's run, offered whatever it would free, since that is
+/// measured once it has run. Its folder is offered where it lives, as
+/// a keep names its own: a pass opens the root of what it takes and
+/// refuses a link, so a command whose folder was named through one was
+/// offered, then failed at every pass.
 pub(super) fn offer_producer(name: &str, source: &Source, world: &World, offers: &mut Vec<Offer>) {
     let Source::Producer {
         command,
@@ -38,11 +43,14 @@ pub(super) fn offer_producer(name: &str, source: &Source, world: &World, offers:
         from,
         watch,
         timeout,
+        ..
     } = source
     else {
         return;
     };
-    let Some(device) = device(path) else { return };
+    let Some(device) = command_device(path, &[name], world) else {
+        return;
+    };
     let idle = if news(
         watch,
         world.ran.get(name).copied(),
@@ -68,7 +76,7 @@ pub(super) fn offer_producer(name: &str, source: &Source, world: &World, offers:
             checkout: None,
         },
         action: Action::Run {
-            root: path.clone(),
+            root: resolved(path),
             source: name.to_owned(),
             argv: command.clone(),
             timeout: timeout.0,
@@ -614,11 +622,14 @@ pub(super) fn offer_podman(
     world: &World,
     offers: &mut Vec<Offer>,
 ) {
-    let Some(device) = device(path) else { return };
+    let unused = format!("{name}:unused");
+    let Some(device) = command_device(path, &[name, &unused], world) else {
+        return;
+    };
     let program = command.to_string_lossy().into_owned();
     for (unused, source, how) in [
         (false, name.to_owned(), "--build-cache"),
-        (true, format!("{name}:unused"), "--all"),
+        (true, unused, "--all"),
     ] {
         let argv = [&program, "image", "prune", "--force", how];
         offers.push(Offer {
@@ -632,7 +643,7 @@ pub(super) fn offer_podman(
                 checkout: None,
             },
             action: Action::Run {
-                root: path.to_owned(),
+                root: resolved(path),
                 source,
                 argv: argv.map(str::to_owned).to_vec(),
                 timeout: PODMAN_TIMEOUT,

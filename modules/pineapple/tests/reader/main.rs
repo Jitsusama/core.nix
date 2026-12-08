@@ -23,12 +23,16 @@ mod keyring;
 mod late;
 mod live;
 mod said;
+#[path = "../shell_written/mod.rs"]
+mod shell_written;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::ops::{Deref, DerefMut};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -315,17 +319,34 @@ fn joel_hears_his_own_alert(line: &str, now: u64) -> Value {
     json!({"ok": true, "messages": {"matches": matches}})
 }
 
+/// How many homes this run's cases have been given. Each is named by
+/// its turn beside the time: named by the time alone, two asked for in
+/// one instant were one home, and each case then read what the other's
+/// reader had written. The time keeps a later run, given this one's
+/// process number, out of a home this one left.
+static HOMES: AtomicUsize = AtomicUsize::new(0);
+
 /// A home for one case, its sign-in in place as pi keeps it, and the
 /// reader last stopped two hours ago, so it catches up on what it missed.
 fn home() -> PathBuf {
-    let home = std::env::temp_dir().join(format!(
-        "pineapple-reader-{}-{}",
-        std::process::id(),
-        SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("after the epoch")
-            .as_nanos()
-    ));
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("after the epoch");
+    home_at(now.as_nanos())
+}
+
+/// A home as [`home`] gives one, named as one asked for at `nanos`
+/// past the epoch; what it holds is dated by the clock all the same.
+/// One already there fails the case that asked, by its path, so two
+/// cases given one home are told at once and not by each other's records.
+fn home_at(nanos: u128) -> PathBuf {
+    let home = home_named(nanos, HOMES.fetch_add(1, Ordering::Relaxed));
+    if let Err(why) = std::fs::create_dir(&home) {
+        panic!(
+            "{} can't be made as a home no other case has: {why}",
+            home.display()
+        );
+    }
     let signed_in = home.join("config/agentic-harness/slack");
     std::fs::create_dir_all(&signed_in).expect("a home for the case");
     let account = json!({"token": {
@@ -345,6 +366,76 @@ fn home() -> PathBuf {
     home
 }
 
+/// Where the home given at the turn `turn` and asked for at `nanos` is.
+fn home_named(nanos: u128, turn: usize) -> PathBuf {
+    let process = std::process::id();
+    std::env::temp_dir().join(format!("pineapple-reader-{process}-{nanos}-{turn}"))
+}
+
+#[test]
+fn a_home_already_there_fails_the_case_given_it() {
+    // An instant of this run's own that no case's clock reads, so the
+    // folders put here are in no other case's way, nor an earlier run's
+    // in this one's.
+    let instant = u128::MAX
+        - SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("after the epoch")
+            .as_nanos();
+    // Every turn this case could be given next, were each other case of
+    // the run to ask for homes meanwhile: a whole run asks for a few
+    // hundred at most.
+    let next = HOMES.load(Ordering::Relaxed);
+    let there: Vec<PathBuf> = (next..next + 1024)
+        .map(|turn| home_named(instant, turn))
+        .collect();
+    for home in &there {
+        std::fs::create_dir(home).expect("a folder where a home would be");
+    }
+    let given = std::panic::catch_unwind(|| home_at(instant));
+    for home in &there {
+        let _ = std::fs::remove_dir_all(home);
+    }
+    let why = given.expect_err("a home that is already there is never handed out as a case's own");
+    let why = why.downcast_ref::<String>().cloned().unwrap_or_default();
+    let (home, reason) = why
+        .split_once(" can't be made as a home no other case has: ")
+        .unwrap_or_default();
+    let named = there.iter().any(|one| one.to_string_lossy() == home);
+    assert!(
+        named && !reason.is_empty(),
+        "and the case given it fails naming the home and why it can't be its own: {why}"
+    );
+}
+
+#[test]
+fn two_cases_asking_in_one_instant_are_each_given_a_home_of_their_own() {
+    // One instant of this run's own, so a home an earlier run left is
+    // never met.
+    let instant = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("after the epoch")
+        .as_nanos();
+    let given: Vec<PathBuf> = thread::scope(|scope| {
+        let asking: Vec<_> = (0..4)
+            .map(|_| scope.spawn(|| [home_at(instant), home_at(instant)]))
+            .collect();
+        // One given a home another has fails as it is made.
+        let each = asking.into_iter().map(|one| {
+            one.join()
+                .expect("each case asking in one instant is given a home no other has")
+        });
+        each.flatten().collect()
+    });
+    assert!(
+        given.iter().all(|home| home.is_dir()),
+        "and each home given is there, made for the one given it: {given:?}"
+    );
+    for home in given {
+        let _ = std::fs::remove_dir_all(home);
+    }
+}
+
 /// One field of each decision, in the order they were written.
 /// The one reply the reader let through, as replies.jsonl keeps it.
 fn the_one_reply(home: &Path) -> Value {
@@ -353,11 +444,19 @@ fn the_one_reply(home: &Path) -> Value {
 
 /// The one reply a reader keeping to `state` let through.
 fn the_one_reply_in(state: &Path) -> Value {
-    let replies = std::fs::read_to_string(state.join("replies.jsonl"))
-        .expect("the replies let through are kept");
-    assert_eq!(replies.lines().count(), 1, "one reply would have gone out");
-    serde_json::from_str(replies.lines().next().unwrap_or_default())
-        .expect("a reply's line is JSON")
+    let replies =
+        std::fs::read(state.join("replies.jsonl")).expect("the replies let through are kept");
+    let replies = String::from_utf8_lossy(&replies);
+    // A case may have left its torn line in the log, which is no reply;
+    // any other line is held to being one.
+    let torn = String::from_utf8_lossy(TORN);
+    let mut read = replies
+        .lines()
+        .filter(|line| *line != torn)
+        .map(|line| serde_json::from_str::<Value>(line).expect("a reply's line is JSON"));
+    let one = read.next().expect("a reply was kept");
+    assert_eq!(read.count(), 0, "one reply would have gone out: {replies}");
+    one
 }
 
 /// Holds that the stand-in was asked only Slack's methods that post
@@ -434,8 +533,13 @@ fn reading_in(
     more: &[&str],
     waiting: Option<&Path>,
 ) -> Running {
+    // Its journal is named as systemd names a unit's stream, so what it
+    // says there carries the journal's marks, as its unit's does.
+    let journal = journal_of(home);
+    let named = journal.metadata().expect("its journal's inode");
     let mut reader = Command::new(env!("CARGO_BIN_EXE_pineapple-slack"));
     reader
+        .env("JOURNAL_STREAM", format!("{}:{}", named.dev(), named.ino()))
         .current_dir(home)
         .env_remove("SAFE_WORD_WAITING")
         .env_remove("SIGN_IN_KEYRING");
@@ -449,7 +553,7 @@ fn reading_in(
         .env("XDG_CONFIG_HOME", home.join("config"))
         .env("XDG_STATE_HOME", state)
         .stdout(Stdio::null())
-        .stderr(journal_of(home))
+        .stderr(journal)
         .spawn()
         .map(Running::over(home))
         .expect("the reader starts")
@@ -508,6 +612,36 @@ fn until(stuck: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
+/// Whether the log at `path` ends on a whole line. A reader makes a log
+/// and then writes its first line, so one that is there may hold none yet.
+fn holds_a_line(path: &Path) -> bool {
+    std::fs::read(path).is_ok_and(|kept| kept.ends_with(b"\n"))
+}
+
+/// The start of a line cut short inside a character, as a torn write
+/// leaves a log: read as text, the log holding it is lost whole.
+const TORN: &[u8] = b"{\"thread\":\"caf\xc3";
+
+/// Waits until the log at `path` ends on a whole line, or fails saying
+/// what never came, as `stuck` says it, and what the log held by then.
+/// It is for a log the case didn't write itself: one that held a line
+/// before the reader started ends on one at once, whatever the reader
+/// has yet to add.
+fn until_a_line(path: &Path, stuck: impl Fn() -> String) {
+    let began = test_pace::Timed::start();
+    while !holds_a_line(path) {
+        assert!(
+            began.within(PATIENCE),
+            "{}: it {}; the log held {:?}",
+            stuck(),
+            began.said(PATIENCE),
+            std::fs::read(path).map(|held| String::from_utf8_lossy(&held).into_owned())
+        );
+        // The reader goes round every tenth of a second.
+        thread::sleep(Duration::from_millis(50));
+    }
+}
+
 /// Waits until the reader has written `count` decisions, or says it's stuck.
 fn until_decided(home: &Path, count: usize) {
     until_decided_in(&home.join("state/pineapple"), count);
@@ -533,6 +667,9 @@ fn until_decided_in(state: &Path, count: usize) {
 fn a_stop_in_a_thread_reaches_its_pull_request_in_shadow_and_is_judged_once() {
     let (origin, asked) = stand_in();
     let home = home();
+    // The replies' log opens on a torn line, so the gate holds the
+    // thread's second stop only if it reads the log past that.
+    std::fs::write(home.join("state/pineapple/replies.jsonl"), TORN).expect("a torn log");
     let mut first = reader(&home, &origin);
     until_decided(&home, 4);
     until_marked_anew(&home, "judged.json");

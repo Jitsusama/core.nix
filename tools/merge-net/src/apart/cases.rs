@@ -38,9 +38,8 @@ pub fn cases_apart(base: &str, branch: &str, main: &str, head: &str) -> bool {
 }
 
 /// Whether two changes from `base`, `one` and `other`, would meet as
-/// `cases_apart` asks once either is rebased onto the other: what a gate
-/// holding a change back on a pytest file is asked, before the rebase
-/// there is to judge.
+/// `cases_apart` asks once either is rebased onto the other, asked
+/// before there is a rebase to judge.
 #[must_use]
 pub fn would_cases_be_apart(base: &str, one: &str, other: &str) -> bool {
     let Some(base) = entries(base) else {

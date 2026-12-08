@@ -15,7 +15,7 @@ use crate::git;
 use crate::held;
 use crate::run::{self, Failure};
 use crate::system;
-use crate::update::SYSTEM;
+use crate::update::{HELD_FOR, SYSTEM};
 use std::path::Path;
 
 /// Why `system` mustn't be switched to as built elsewhere, if it mustn't.
@@ -244,11 +244,18 @@ pub fn keep(config: &Config, system: &Path, link: &Path) -> Result<(), Failure> 
 }
 
 /// What an ask's `word` for `name` stands for, if it fits: for `system`,
-/// a store path as it was written; for any other, a commit's full id, in
+/// a store path as it was written; for `held`, whole seconds of at most
+/// twelve digits, in base ten; for any other, a commit's full id, in
 /// lower case.
 pub fn at_value(name: &str, word: &str) -> Option<String> {
     if name == SYSTEM {
         is_store_path(word).then(|| word.to_owned())
+    } else if name == HELD_FOR {
+        if word.is_empty() || word.len() > 12 || !word.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        let digits = word.trim_start_matches('0');
+        Some(if digits.is_empty() { "0" } else { digits }.to_owned())
     } else {
         held::is_commit(word).then(|| word.to_ascii_lowercase())
     }

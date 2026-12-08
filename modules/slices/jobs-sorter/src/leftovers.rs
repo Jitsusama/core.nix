@@ -1394,7 +1394,9 @@ mod tests {
         let [tier, ended, _] = tier(&jobs);
         // The quest gives 1 GiB of its 4 asked, and its stat can't be read
         // after, nor later, so all it can have kept is the 4 GiB inactive,
-        // 5 unmapped, it held.
+        // 5 unmapped, it held. The tier is left 6 GiB inactive and 8
+        // unmapped, so its inactive binds, where the case of one gone binds
+        // its unmapped.
         let (t, e) = (tier.clone(), ended.clone());
         let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
             if asked_of == e.as_path() {
@@ -1464,7 +1466,7 @@ mod tests {
     #[test]
     fn a_cgroup_gone_with_an_ask_met_in_part_or_refused_takes_off_all_it_held_or_nothing() {
         for (case, answer, tier_asked) in [
-            ("gone-part-under", io::ErrorKind::WouldBlock, 2 * GIB),
+            ("gone-part-under", io::ErrorKind::WouldBlock, 3 * GIB / 2),
             (
                 "gone-refused-under",
                 io::ErrorKind::PermissionDenied,
@@ -1474,13 +1476,16 @@ mod tests {
             let (_own, jobs) = jobs(case);
             let [tier, ended, _] = tier(&jobs);
             // The quest goes as its ask ends, leaving the tier 6 GiB
-            // inactive and 8 unmapped: met in part, all it held, 4 GiB
-            // inactive and 5 unmapped, comes off; refused, nothing.
+            // inactive and 6.5 unmapped: met in part, all it held, 4 GiB
+            // inactive and 5 unmapped, comes off, and the unmapped binds,
+            // where the case of one never read after binds its inactive;
+            // refused, nothing.
             let (t, e) = (tier.clone(), ended.clone());
             let (mut giver, asked) = giver(&jobs, move |asked_of, _| {
                 if asked_of == e.as_path() {
                     fs::remove_dir_all(&e).expect("the quest can be removed");
                     cgroup(&t, 8 * GIB, 6 * GIB, 100, false);
+                    stat(&t, 8 * GIB, 3 * GIB / 2, 6 * GIB);
                     return Err(answer.into());
                 }
                 Ok(())
@@ -2170,7 +2175,7 @@ mod tests {
         let refused = io::Error::from(io::ErrorKind::NotFound);
         // Met, all it can have kept is its 5 GiB less the 4 asked; met in
         // part, all it held; and gone between its stat's read and its
-        // memory's, what its stat said after.
+        // memory's, what its stat said after, between the two and uncapped.
         for (case, whole, answer, ending) in [
             (
                 "gone-met",
@@ -2198,8 +2203,8 @@ mod tests {
                 "gone-after-its-stat",
                 false,
                 None,
-                "which the kernel said it gave, keeping no more than 4096 MiB inactive and \
-                 5120 MiB unmapped."
+                "which the kernel said it gave, keeping no more than 2048 MiB inactive and \
+                 3072 MiB unmapped."
                     .to_owned(),
             ),
         ] {
@@ -2209,6 +2214,7 @@ mod tests {
                 if whole {
                     fs::remove_dir_all(cgroup)?;
                 } else {
+                    stat(cgroup, 3 * GIB, 0, 2 * GIB);
                     fs::remove_file(cgroup.join("memory.current"))?;
                 }
                 answer.map_or(Ok(()), |kind| Err(kind.into()))

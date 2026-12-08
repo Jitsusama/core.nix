@@ -24,6 +24,7 @@ import "../Fuzzy.js" as Fuzzy
 import "../When.js" as When
 import "Order.js" as Order
 import "RealmMachines.js" as Listed
+import "RowsTold.js" as RowsTold
 
 Provider {
     id: provider
@@ -103,6 +104,7 @@ Provider {
         Daemon {
             socket: Sessions.nodePath
             kind: "machine"
+            readBy: "quests"
             changesDiffer: true
             answersWhole: true
         }
@@ -141,7 +143,46 @@ Provider {
     function rowsNow() {
         return provider.wanted ? all : laidOut();
     }
-    onAllChanged: changedTo(all)
+    // Its rows told to the launcher as they change. Laid out again at each waking, they're a
+    // new list of mostly the same rows, and saying every one as text to find what moved
+    // (changedTo) was 4 of the 5 ms a waking of 849 quests cost on a cloud machine, where
+    // Quests held 10 to 24 ms of each of Joel's openings' waking (2026-12-08). So each row's
+    // line is kept while it's the very row, all but what it is, which reads its session's
+    // window and is read at each telling: the rest is fixed as a row is made (RowsTold.js).
+    // A waking with nothing told then took 1.3 to 1.65 ms there, 4.2 to 5.45 before.
+    // With a step held below one, or one held at the last telling, they're said whole as
+    // every place's are, from what was told last, since what a held row holds is asked each
+    // time. `saidKept.worked` counts the lines worked out, for the check.
+    readonly property var saidKept: ({ told: null, worked: 0 })
+    onAllChanged: tellRows(all)
+    function tellRows(rows) {
+        const before = saidKept.told;
+        if (lastHeld !== "" || heldKeys().length > 0) {
+            saidUpTo(before);
+            saidKept.told = null;
+            changedTo(rows);
+            return;
+        }
+        const now = RowsTold.told(before ?? RowsTold.none(), rows);
+        saidKept.told = now;
+        saidKept.worked += now.worked;
+        if (before === null ? RowsTold.whole(now) === lastSaid : !now.changed)
+            return;
+        changedWhy = "its own rows";
+        changed();
+        changedWhy = "";
+    }
+
+    // What changedTo keeps of the last saying, brought up to what was told since: it compares
+    // a step's rows with these.
+    function saidUpTo(told) {
+        if (told === null)
+            return;
+        lastSaid = RowsTold.whole(told);
+        lastOwn = lastSaid;
+        lastHeldRow = "";
+        lastOwnBy = RowsTold.byKey(told);
+    }
 
     // A quest's title by its id, for a place naming the quest a session
     // has loaded, or what's filling the disk, as Machine does: an open
@@ -219,19 +260,36 @@ Provider {
     // those landed, for What Moved's drawer, left off where the daemon
     // gave either count as no number, so Now can tell unknown from
     // nought. One whose quest isn't served is left out, as nothing could
-    // go to it.
+    // go to it. Each is kept while its quest's row, what it says and its
+    // counts are the same, and the day its quest was touched reads the
+    // same: Now asks at every opening and every step back to it, and sixty
+    // quests' rows were made again each time, the longest slice of an
+    // opening's waking on Joel's laptop (2026-12-06).
+    readonly property var movedKept: keeper()
     function moved() {
-        return (ready.held["moved:quests"]?.moved ?? []).map(one => {
+        keepingBegun(movedKept);
+        const rows = (ready.held["moved:quests"]?.moved ?? []).map(one => {
             const served = ready.served(`row:quests:${one.held?.id}`);
-            if (!served)
-                return null;
-            const row = provider.made(Object.assign({}, served,
-                { key: one.key, note: one.note, side: one.side }), one.key);
             const { landed, moved } = one.held ?? {};
-            if (Number.isFinite(landed) && Number.isFinite(moved))
-                row.movedAsks = { landed, moved };
-            return row;
+            const day = ready.timeSaid({ at: served?.held?.touched, as: "day" });
+            // Its side by what it says now, not by the array served: a
+            // next date is worded as the row is made, "next tomorrow
+            // 09:00", so a row kept past midnight would say the day wrong,
+            // and the array is another at every telling, whatever moved.
+            const side = JSON.stringify(ready.itemsOf(one));
+            return !served ? null : keptAlike(movedKept, one.key,
+                [served, one.note, side, landed, moved, day], () => movedMade(one, served));
         }).filter(row => row !== null);
+        keptOnly(movedKept);
+        return rows;
+    }
+    function movedMade(one, served) {
+        const row = provider.made(Object.assign({}, served,
+            { key: one.key, note: one.note, side: one.side }), one.key);
+        const { landed, moved } = one.held ?? {};
+        if (Number.isFinite(landed) && Number.isFinite(moved))
+            row.movedAsks = { landed, moved };
+        return row;
     }
 
     // What showing what moved shows of each ask, as the daemon serves it,
@@ -537,22 +595,30 @@ Provider {
         return String(ready.held[summaryKey]?.summary?.said ?? "");
     }
 
+    // What was found let go, so the ended quests' rows are held only
+    // while a search shows them.
+    function searchRests() {
+        ready.ended();
+    }
+
     Connections {
         target: provider.launcher
 
-        // Closing lets go of what was found, so the ended quests' rows are
-        // held only while a search shows them.
+        // Closing lets go of what was found.
         function onOpenChanged() {
-            if (provider.launcher.open) {
-                provider.feltOpening(() => Sessions.lookAround());
+            if (provider.launcher.open)
                 return;
-            }
-            ready.ended();
+            provider.searchRests();
             for (const id of Object.keys(titled)) {
                 if (titled[id] === "")
                     delete titled[id];
             }
         }
+    }
+
+    onLauncherFollowed: {
+        if (provider.launcherOpen)
+            provider.feltOpening(() => Sessions.lookAround());
     }
 
     Component.onCompleted: Sessions.lookAround()

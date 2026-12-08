@@ -24,8 +24,7 @@
 //! one: a finding of any change in it holds each of those heads.
 //!
 //! Only this machine's rounds are read, since a mirror of another
-//! machine's carries no findings, and only when `ready` is asked: a
-//! finding filed after a head boarded the train doesn't take it off.
+//! machine's carries no findings, and only when `ready` is asked.
 //!
 //! What can't be read is said, and holds where reading it could have
 //! held. A rounds file that can't be read, or names no change, tells
@@ -71,8 +70,15 @@ pub struct Found {
 
 impl Found {
     /// Whether this holds the head it was read for.
-    fn holds(&self) -> bool {
+    pub(super) fn holds(&self) -> bool {
         !self.standing.is_empty() || !self.blind.is_empty()
+    }
+
+    /// Whether this leaves in doubt that the round of the commit it
+    /// was read for found nothing critical: it holds, or a record
+    /// couldn't be read, which may be that round's.
+    pub(super) fn in_doubt(&self) -> bool {
+        self.holds() || !self.unread.is_empty()
     }
 }
 
@@ -86,7 +92,7 @@ pub type Pull<'a> = (&'a str, u64);
 pub fn held(commit: &str) -> Option<String> {
     // A tree on no branch, as a gate's often is, answers nothing here.
     let branch = crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-    let pull = crate::train::numbered(&branch, commit);
+    let pull = crate::pulls::numbered(&branch, commit);
     let (held, told) = judged(commit, pull, &super::seen::rounds_folder());
     for line in told {
         eprintln!("merge-net: {line}");

@@ -87,7 +87,9 @@ const VARIANT: [&str; 7] = [
 /// since a build replaced a week ago is judged by a week of it.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Uses {
+    #[serde(with = "crate::state::paths::keys")]
     pub opened: BTreeMap<PathBuf, f64>,
+    #[serde(with = "crate::state::paths::keys")]
     pub watched: BTreeMap<PathBuf, f64>,
     /// When anything in each entry of a quest's `tmp/` was last opened or
     /// run, as the watch heard it, by the entry: the file or folder right
@@ -95,7 +97,7 @@ pub struct Uses {
     /// holds one line a thing a survey could take. On 29 November a
     /// script a timer ran every minute went as two days unwritten, as `/`
     /// is mounted without access times and no survey met it running.
-    #[serde(default)]
+    #[serde(default, with = "crate::state::paths::keys")]
     pub scratch: BTreeMap<PathBuf, f64>,
     /// Each folder this guard holds a mark on: when the mark landed, and
     /// the folder it landed on. Never kept, since a mark dies with the

@@ -131,6 +131,23 @@ pub struct Named {
 /// whole to its owner.
 const TITLE_AT_MOST: usize = 100;
 
+/// A change's `title` as its entry says it: whole to [`TITLE_AT_MOST`]
+/// characters, and a longer one cut at its last word within them and
+/// marked ` ...`, so its owner can tell a cut title from a whole one. One
+/// with no word to cut at is cut where the characters run out.
+fn titled(title: &str) -> String {
+    if title.chars().count() <= TITLE_AT_MOST {
+        return title.to_owned();
+    }
+    // One character past the cut says whether it fell inside a word.
+    let cut: String = title.chars().take(TITLE_AT_MOST + 1).collect();
+    let kept = cut.rsplit_once(' ').map_or_else(
+        || cut.chars().take(TITLE_AT_MOST).collect(),
+        |(kept, _)| kept.trim_end().to_owned(),
+    );
+    format!("{kept} ...")
+}
+
 /// The fewest merges a day is read as, so one merge on a quiet day is a
 /// tenth of its figure rather than all of it.
 pub const FEWEST_READ: usize = 10;
@@ -378,7 +395,7 @@ fn ranked(
             } else {
                 change.files.clone()
             };
-            let title: String = change.title.chars().take(TITLE_AT_MOST).collect();
+            let title = titled(&change.title);
             Named {
                 entry: format!("{short} {title}: {}", said(change, *figure)),
                 own: Some(*figure),

@@ -460,37 +460,146 @@ pub fn net_round(state: &str) -> Option<(String, bool)> {
     }
 }
 
-/// The net's hold on switching, from its `hold.json`: the test a merge
-/// broke, the merge's pull request when it found one, whether its revert
-/// merged, and whether its first try at one is still landing: the net
-/// writes `revert_again` only once that try ends, merged or not.
+/// One of the net's holds on switching, from its `hold.json`: the test
+/// a merge broke, and the merge by its pull request where the net found
+/// one, and by its commit where the hold names it. The net reverts
+/// nothing and tells the break to whoever merged since, so a hold says
+/// no word of a revert and stands until its test passes again; the
+/// words a net that reverted wrote are read no more, since no machine
+/// runs one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NetHold {
     pub at: i64,
     pub test: String,
     pub bad_pr: Option<u64>,
-    pub reverting: bool,
-    pub landing: bool,
+    /// The merge's commit, its first nine letters and digits, where the
+    /// hold names one that reads as a commit.
+    pub bad: Option<String>,
 }
 
+/// The most of a held test's name that is kept, in characters: a check
+/// on main names it, and its name goes whole into the alarm's key and
+/// its words.
+const TEST_AT_MOST: usize = 120;
+
+/// The holds that stop switches, the one a switch reads first, from
+/// `hold`, the text of the net's `hold.json`. The net keeps them as one:
+/// the first with the next as an object under its `behind`, and so on,
+/// those that let switches through last. Read as the first alone, a
+/// second break held behind it was said to no one until the first was
+/// mended. One whose search couldn't tell which merge broke its test,
+/// or whose merge the machine already runs, lets switches through and
+/// is no hold on them: read as one, it was said to keep every merge off
+/// the machine. One naming no test, or not when it began, is passed
+/// over, and those behind it still read. None where `hold` is no JSON
+/// object: text that can't be read says neither that main is held nor
+/// that it is not, and read as no hold it ended a standing hold's
+/// question as mended.
 #[must_use]
-pub fn net_hold(hold: &str) -> Option<NetHold> {
-    #[derive(Deserialize)]
-    struct Hold {
-        at: i64,
-        test: String,
-        bad_pr: Option<u64>,
-        revert_commit: Option<String>,
-        revert_again: Option<bool>,
+pub fn net_holds(hold: &str) -> Option<Vec<NetHold>> {
+    use serde_json::Value;
+    let mut holds = Vec::new();
+    let first = serde_json::from_str::<Value>(hold).ok();
+    let mut next = Some(first.filter(Value::is_object)?);
+    // The chain is parsed text, so it ends.
+    while let Some(hold) = next.filter(Value::is_object) {
+        let stops = hold["unsettled"] != true && hold["already_runs"] != true;
+        let named = (hold["at"].as_i64(), hold["test"].as_str());
+        if let (true, (Some(at), Some(test))) = (stops, named) {
+            let bad = hold["bad"].as_str().filter(|bad| {
+                (7..=64).contains(&bad.len()) && bad.bytes().all(|b| b.is_ascii_hexdigit())
+            });
+            holds.push(NetHold {
+                at,
+                test: test.chars().take(TEST_AT_MOST).collect(),
+                bad_pr: hold["bad_pr"].as_u64(),
+                bad: bad.map(|bad| bad.chars().take(9).collect()),
+            });
+        }
+        next = hold.get("behind").cloned();
     }
-    let hold = serde_json::from_str::<Hold>(hold).ok()?;
-    Some(NetHold {
-        at: hold.at,
-        test: hold.test,
-        bad_pr: hold.bad_pr,
-        reverting: hold.revert_commit.is_some(),
-        landing: hold.revert_commit.is_none() && hold.revert_again.is_none(),
-    })
+    Some(holds)
+}
+
+/// The net's holds as its `hold.json` was `read`: none held where no
+/// file is there, since the net writes it whole and removes it once no
+/// hold stops switches, and why they went unread where the read failed
+/// any other way, its text is no JSON object, or it names no hold that
+/// stops switches. The net keeps the file only while its first hold
+/// stops them, so one there that names none wasn't read as the net
+/// wrote it: read as the net holding nothing, an object cadence
+/// couldn't make a hold of ended every standing hold's question as
+/// mended.
+///
+/// # Errors
+///
+/// Fails, saying why, when the file is there and couldn't be read as
+/// the net's holds.
+pub fn net_holds_read(read: std::io::Result<String>) -> Result<Vec<NetHold>, String> {
+    match read {
+        Ok(text) => match net_holds(&text) {
+            None => Err("it holds no JSON object".to_owned()),
+            Some(holds) if holds.is_empty() => Err(NAMES_NO_HOLD.to_owned()),
+            Some(holds) => Ok(holds),
+        },
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(err) => Err(err.to_string()),
+    }
+}
+
+/// Why a `hold.json` that is there and names no hold cadence can read
+/// as stopping switches went unread.
+const NAMES_NO_HOLD: &str = "it names no hold that stops switches";
+
+/// What the net's `hold.json` said of main at one read. Unread is
+/// neither held nor not, so each reader says which it takes it as:
+/// handed on as no holds, an unread tick said a merge a hold kept off
+/// the machine as a switch stuck, and every reader had to remember a
+/// second field to know better.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum NetHolds {
+    /// The holds that stop switches, the one a switch reads first: none
+    /// where the net holds nothing.
+    Read(Vec<NetHold>),
+    /// Why they couldn't be read, after the file they are kept in.
+    Unread(String),
+}
+
+impl Default for NetHolds {
+    fn default() -> Self {
+        Self::Read(Vec::new())
+    }
+}
+
+impl NetHolds {
+    /// The holds as the file at `path` was `read` (see
+    /// [`net_holds_read`]), its path before why where they went unread,
+    /// so whoever is told can look at the file.
+    #[must_use]
+    pub fn read_from(path: &std::path::Path, read: std::io::Result<String>) -> Self {
+        match net_holds_read(read) {
+            Ok(holds) => Self::Read(holds),
+            Err(why) => Self::Unread(format!("{}: {why}", path.display())),
+        }
+    }
+
+    /// The holds, where they were read.
+    #[must_use]
+    pub fn known(&self) -> Option<&[NetHold]> {
+        match self {
+            Self::Read(holds) => Some(holds),
+            Self::Unread(_) => None,
+        }
+    }
+
+    /// Why the holds went unread, where they did.
+    #[must_use]
+    pub fn unread(&self) -> Option<&str> {
+        match self {
+            Self::Read(_) => None,
+            Self::Unread(why) => Some(why),
+        }
+    }
 }
 
 /// When the net last found a hold on the machine starting nothing, from
@@ -505,39 +614,181 @@ pub fn net_held(held: &str) -> Option<i64> {
 mod tests {
     use super::*;
 
+    /// The net's file as it writes it: each hold an object, the next
+    /// under the one before's `behind`.
     #[test]
-    fn the_nets_hold_says_its_test_its_merge_and_its_revert() {
-        let failed = "{\"at\":1794024062,\"bad\":\"c210\",\"bad_pr\":2059,\
-                      \"revert_commit\":null,\"revert_pr\":null,\"test\":\"vm-a\"}";
+    fn the_nets_holds_are_read_down_their_chain_each_with_its_test_and_its_merge() {
+        let hold = |at: i64, test: &str, bad: &str, pr: Option<u64>| NetHold {
+            at,
+            test: test.into(),
+            bad_pr: pr,
+            bad: Some(bad.into()),
+        };
+        let kept = serde_json::json!({
+            "at": 1_794_024_062, "test": "vm-a", "bad": "c2100f3a9e51b7", "bad_pr": 20591,
+            "since": "ab12", "failed_at": "cd34", "already_runs": false,
+            "behind": {
+                "at": 1_794_024_500, "test": "vm-b", "bad": "0123456789abcdef",
+                "bad_pr": null, "already_runs": false,
+                "behind": {
+                    "test": "vm-nameless-when", "bad": "feedfacefeed",
+                    "behind": {
+                        "at": 1_794_025_000, "test": "vm-c", "bad": "abcdef012",
+                        "bad_pr": 20602,
+                        "behind": {
+                            "at": 1_794_025_100, "test": "vm-d", "bad": null,
+                            "unsettled": true,
+                            "behind": {
+                                "at": 1_794_025_200, "test": "vm-e", "bad": "abcdef012",
+                                "bad_pr": 20602, "already_runs": true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
         assert_eq!(
-            net_hold(failed),
-            Some(NetHold {
-                at: 1_794_024_062,
-                test: "vm-a".into(),
-                bad_pr: Some(2059),
-                reverting: false,
-                landing: true,
-            })
+            net_holds(&kept.to_string()).unwrap_or_default(),
+            [
+                hold(1_794_024_062, "vm-a", "c2100f3a9", Some(20591)),
+                hold(1_794_024_500, "vm-b", "012345678", None),
+                hold(1_794_025_000, "vm-c", "abcdef012", Some(20602)),
+            ],
+            "a hold behind the first went unread, or one that lets switches through, or \
+             names not when it began, was read as a hold on them"
         );
-        let failed_to = "{\"at\":1,\"bad_pr\":7,\"revert_commit\":null,\"revert_again\":false,\
-                         \"test\":\"vm-a\"}";
-        assert!(
-            net_hold(failed_to).is_some_and(|h| !h.landing && !h.reverting),
-            "a revert that ended unmerged was read as still landing"
-        );
-        let reverting = "{\"at\":1,\"bad_pr\":7,\"revert_commit\":\"ab\",\"test\":\"vm-a\"}";
-        let held = net_hold(reverting);
-        assert!(
-            held.as_ref().is_some_and(|h| h.reverting),
-            "a revert commit read as no revert: {held:?}"
-        );
-        assert_eq!(net_hold(""), None);
         assert_eq!(
             net_held("{\"at\":1794602830,\"why\":\"a reboot\"}"),
             Some(1_794_602_830),
             "when the net last found the machine held wasn't read"
         );
         assert_eq!(net_held(""), None, "no hold seen was read as one");
+    }
+
+    /// What a hold says of its merge and its test is another's words:
+    /// kept only where it reads as what it's said to be.
+    #[test]
+    fn a_hold_keeps_only_what_reads_as_a_commit_a_pull_request_and_a_tests_name() {
+        // What reads as no commit isn't said as one, whether words, too
+        // few letters and digits or too many, and words where the pull
+        // request's number goes name none.
+        let long = "a".repeat(65);
+        for bad in ["merge it", "c2100f", long.as_str()] {
+            let odd = serde_json::json!({"at": 1, "test": "vm-a", "bad": bad, "bad_pr": "7"});
+            assert_eq!(
+                net_holds(&odd.to_string()).unwrap_or_default(),
+                [NetHold {
+                    at: 1,
+                    test: "vm-a".into(),
+                    bad_pr: None,
+                    bad: None,
+                }],
+                "{bad:?} is no commit, or \"7\" no pull request, and was kept as the merge"
+            );
+        }
+        // A test's name goes whole into a key and a sentence, so only
+        // its first hundred and twenty characters are kept.
+        let wordy = serde_json::json!({"at": 1, "test": "v".repeat(121)});
+        assert_eq!(
+            net_holds(&wordy.to_string()).map(|holds| holds[0].test.clone()),
+            Some("v".repeat(120)),
+            "a test's name was kept past a hundred and twenty characters"
+        );
+        // What sits under `behind` as a list is no hold of the net's, and
+        // the hold before it still reads.
+        let listed = serde_json::json!({
+            "at": 1, "test": "vm-a", "behind": [{"at": 2, "test": "vm-b"}],
+        });
+        assert_eq!(
+            net_holds(&listed.to_string()).unwrap_or_default(),
+            [NetHold {
+                at: 1,
+                test: "vm-a".into(),
+                bad_pr: None,
+                bad: None,
+            }],
+            "a list under `behind` was read as a hold, or hid the hold before it"
+        );
+        // The words of a net that reverted change nothing now.
+        let reverting = "{\"at\":1,\"test\":\"vm-a\",\"bad_pr\":7,\"revert_commit\":null,\
+                         \"revert_again\":false,\"reverting\":true}";
+        assert_eq!(
+            net_holds(reverting).unwrap_or_default(),
+            [NetHold {
+                at: 1,
+                test: "vm-a".into(),
+                bad_pr: Some(7),
+                bad: None,
+            }],
+            "a hold of a net that reverted wasn't read as a hold"
+        );
+    }
+
+    /// Read as no hold, a file torn or shut for one tick ended a standing
+    /// hold's question as mended, and its key stayed said for a week.
+    #[test]
+    fn holds_that_cant_be_read_are_unread_and_only_no_file_is_no_hold() {
+        // A first hold that lets switches through leaves none that stop them.
+        let lets = "{\"at\":1,\"test\":\"vm-a\",\"bad\":null,\"unsettled\":true}";
+        for none in ["{}", "{\"at\":1,\"bad_pr\":7}", lets] {
+            assert_eq!(
+                net_holds(none),
+                Some(Vec::new()),
+                "{none:?} was read as a hold on switches, or as unread"
+            );
+        }
+        // Text that is no object says neither held nor not: read as no
+        // hold, a torn file ended a standing hold's question as mended.
+        for torn in ["", "[]", "{\"at\":1,\"test\":\"vm-a\"", "null", "7"] {
+            assert_eq!(
+                net_holds(torn),
+                None,
+                "{torn:?} was read as the net's holds"
+            );
+        }
+        // No file is the net holding nothing; any other failed read, or
+        // text that is no object, is unread with its reason.
+        let gone = std::io::Error::from(std::io::ErrorKind::NotFound);
+        let shut = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert_eq!(net_holds_read(Err(gone)), Ok(Vec::new()));
+        assert_eq!(
+            net_holds_read(Ok("[]".to_owned())),
+            Err("it holds no JSON object".to_owned())
+        );
+        // The net keeps the file only while its first hold stops
+        // switches: one there that names none wasn't read as it wrote it.
+        for none in ["{}", "{\"at\":1.5,\"test\":\"vm-a\"}", lets] {
+            assert_eq!(
+                net_holds_read(Ok(none.to_owned())),
+                Err("it names no hold that stops switches".to_owned()),
+                "a hold.json there, {none:?}, naming no hold that stops switches, read as \
+                 the net holding nothing"
+            );
+        }
+        let path = std::path::Path::new("/state/net/hold.json");
+        let closed = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        let unread = NetHolds::read_from(path, Err(closed));
+        assert!(
+            unread.known().is_none()
+                && unread
+                    .unread()
+                    .is_some_and(|why| why.starts_with("/state/net/hold.json: ") && why.len() > 22),
+            "holds that couldn't be read don't say their file and why: {unread:?}"
+        );
+        let held = NetHolds::read_from(path, Ok("{\"at\":1,\"test\":\"vm-a\"}".to_owned()));
+        assert!(
+            held.unread().is_none() && held.known().is_some_and(|holds| holds.len() == 1),
+            "a hold read wasn't handed on as read: {held:?}"
+        );
+        assert_eq!(
+            NetHolds::default().known(),
+            Some(&[][..]),
+            "with nothing said, the net was read as holding or unread"
+        );
+        assert!(
+            net_holds_read(Err(shut)).is_err_and(|why| !why.is_empty()),
+            "a hold.json that couldn't be opened read as no hold, or gave no reason"
+        );
     }
 
     #[test]

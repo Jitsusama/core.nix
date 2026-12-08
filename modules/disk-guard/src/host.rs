@@ -52,6 +52,9 @@ pub struct Scan {
     /// scan's life, so what it judged then may have been kept for want of
     /// an answer.
     went_unheard: bool,
+    /// Whether the system daemon said, since this was last asked, that
+    /// the garbage a pass asked it for is listed again.
+    relisting: bool,
 }
 
 /// The system daemon, asked about the processes this account can't read.
@@ -88,7 +91,18 @@ impl Scan {
             judged: Vec::new(),
             voucher: None,
             went_unheard: false,
+            relisting: false,
         }
+    }
+
+    /// Whether the system daemon said its garbage is listed again, untaken.
+    pub fn relisting(&self) -> bool {
+        self.relisting
+    }
+
+    /// Takes that word, so each pass has its own answer.
+    pub fn take_relisting(&mut self) -> bool {
+        std::mem::take(&mut self.relisting)
     }
 
     /// Whether the system daemon couldn't be asked at some point since the
@@ -147,24 +161,8 @@ impl Scan {
         if !current {
             // Only those it couldn't read: the system's guard reads no
             // more processes than it's asked about.
-            let request = socket::Request::Processes {
-                roots: voucher.roots.clone(),
-                pids: unread.iter().map(|&(pid, _)| pid).collect(),
-            };
-            let ask = || match socket::ask(&voucher.socket, &request, ASK_TIMEOUT) {
-                Ok(socket::Reply::Answer(answer)) => Ok(answer),
-                Ok(other) => Err(format!("the system daemon answered {other:?}")),
-                Err(error) => Err(error.to_string()),
-            };
-            // Another of the account's askers, a plan beside the daemon,
-            // may have just asked: the daemon allows one ask in a moment.
-            let heard = match ask() {
-                Err(why) if why == socket::TOO_SOON => {
-                    std::thread::sleep(socket::ASK_EVERY);
-                    ask()
-                }
-                heard => heard,
-            };
+            let pids: Vec<u32> = unread.iter().map(|&(pid, _)| pid).collect();
+            let heard = vouch::ask(&voucher.socket, &voucher.roots, &pids, ASK_TIMEOUT);
             self.went_unheard |= heard.is_err();
             voucher.heard = Some((Instant::now(), heard));
             voucher.asked_about = unread;
@@ -590,7 +588,9 @@ impl<'a> Reclaim<'a> {
     /// Asks the system daemon at `socket` to collect the garbage of the
     /// store at `root`. Its deletes waiting, for its rest or a writer, keep
     /// the garbage and have this pass wait with it, rather than take what
-    /// costs more to lose while the store's garbage stays.
+    /// costs more to lose while the store's garbage stays. One that ran
+    /// out while its garbage is listed again reads as any other end, as
+    /// a user daemon from before reads it, and this pass's scan is told.
     fn ask(&mut self, root: PathBuf, socket: PathBuf) -> Outcome {
         let collect = socket::Request::Collect {
             path: root,
@@ -601,7 +601,10 @@ impl<'a> Reclaim<'a> {
                 self.system_waits = true;
                 Outcome::Kept("the system daemon's deletes wait".to_owned())
             }
-            Ok(Ok(socket::Reply::Collected(_))) => Outcome::Reclaimed,
+            Ok(Ok(socket::Reply::Collected(end))) => {
+                self.scan.relisting |= end == crate::pass::RELISTING;
+                Outcome::Reclaimed
+            }
             Ok(Ok(other)) => Outcome::Failed(format!("the system daemon answered {other:?}")),
             Ok(Err(error)) => Outcome::Failed(format!("asking the system daemon: {error}")),
             Err(Stopped) => stopped(),

@@ -202,6 +202,16 @@ Singleton {
         return null;
     }
 
+    // Whether an answer to these words is still on its way: asked and not
+    // yet answered, of a daemon that's there or still being reached. One
+    // whose socket failed the last try answers nothing until it's back,
+    // so its text is no answer to wait for.
+    function searching(words) {
+        const text = root.searchedAs(words);
+        return (reader.item?.failedWith ?? null) === null
+            && root.searches.some(search => search.words === text && search.records === null);
+    }
+
     // Words as they're asked, and as `searched` names them: in lower case,
     // their spaces single.
     function searchedAs(words) {

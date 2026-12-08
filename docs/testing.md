@@ -22,6 +22,17 @@ removed, or no longer evaluates. A check whose derivation is the same
 proves what it proved before, so only the others need building, and it
 builds them, all but the VM tests, which `run-subtests` takes a piece of
 and `merge-net needs` names where one runs whole before a merge.
+A run that builds evaluates the tree with every read of a built path
+refused, since a check that asks a package's output anything while it is
+evaluated, as `builtins.pathExists` of a file in it does, has Nix build
+that package inside each evaluation, before anything is compared: with
+two such checks one round of the net spent 1343.6 s evaluating on 7
+December. A read the base holds among the same checks is said and left,
+as it is no part of the change; any other fails the run, with Nix's trace
+of the file and line that read it, and the check looks at the built file
+in its own build instead. A run that only names what moved, as the net's
+is, refuses nothing, so a read that reached main costs a round time and
+never stops it.
 `--build` adds every VM test the change moved, which no gate asks for, so
 it says how many before it sends them: on 6 November one run for a change
 to the shell alone held every VM builder for 66 minutes. A named check
@@ -94,7 +105,12 @@ them. With `--here` it keeps each head on its own machine instead, for
 one that builds for itself with no builder lent, in one of the four
 turns nix-offload gives its gates there, and keeps nothing on a machine
 that doesn't: on 2026-12-05 the first gate to meet a new main on such a
-machine spent 965 of its 2,142 s evaluating it. A gate whose base no
+machine spent 965 of its 2,142 s evaluating it. Beside a gate on its
+machine a keep evaluates one chunk of each kind at a time, since on
+2026-12-07 one that went eight at once beside two gates took a room to
+its memory limit; it keeps its full pace for a gate that waits for the
+very head it evaluates, and what it began before a gate started goes
+on. A gate whose base no
 builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on
@@ -105,10 +121,20 @@ kept under 2 of 16 cores busy: on 2026-10-26 a working tree took 324 s one
 chunk at a time, peaking at 5.8 GB, and one a few commits later took
 157.5 s two at once, peaking at 10.8 GB. On 2026-11-05 the lent builder,
 32 cores with 125 GB nearly all free, took a median of 8 minutes a side
-two at a time, four fifths of each run. Each run
+two at a time, four fifths of each run. On a builder made for the run a
+base not kept yet is evaluated beside the tree's ordinary checks, the two
+sharing the chunks one evaluation takes there, so a side that waits or
+ends leaves its places to the other: on 2026-12-06 a train's run waited
+417.2 s for its base before a tree of 693.7 s. The base's chunks go
+first from when its names are asked, as every other run with that base
+waits on its lock, and once one of them fails the tree begins no more. A
+clean tree that holds
+its base's tree has the base first, as it then evaluates nothing. Each run
 adds a line to `~/.local/state/changed-checks/runs.jsonl` saying what each
-side's evaluation took, chunk by chunk, what it named, and what its build
-took, so these times are read from the runs rather than measured once.
+side's evaluation took, chunk by chunk, what it named, what its build
+took, and what the two sides held and how long the tree waited for its
+base where they went side by side, so these
+times are read from the runs rather than measured once.
 
 Wherever nix-offload can send it, the whole run leaves the machine, since
 each evaluation holds gigabytes and several cores beside the person's
@@ -195,321 +221,13 @@ merge commit, so that commit stays on main.
 
 ## The Net Under Main
 
-A change merges once the checks `changed-checks` builds pass, VM tests
-aside, and the subtests that reach what it touched, in each VM test that
-owns one of its files, pass with `run-subtests --there`: about ten minutes.
-`merge-net needs` names those VM tests, of the ones that moved from main: a
-test owns the files `checks.nix` imports for it and the paths they name
-beside them, and the folder of each module or role it imports by name, or
-only the roles' when it imports one, since it then tests the machine the
-role makes. On 10 November a change to the slices module's disk targets
-named no VM test, and the slices test failed on main alone. A Rust file
-whose change touches only comments and blank lines is left out, since no
-test can do otherwise for it.
-A change `merge-net needs` says touches something a revert would come too
-late for runs the VM tests it names, whole, first: boot, the initrd, the
-kernel, the disk and LUKS, the TPM, secure boot, the install, the stick and
-its guide, the greeter or lock, `flake.lock` or nix-offload
-(`tools/merge-net/must-run.txt`). A change to the desktop's shell, its
-launcher and notices among it, to a page of another module the test
-steps into or the `.js` beside it, or to a file that sets the slices'
-weights, runs `vm-desktop-keeps-pace` first too: a revert mends a slow
-launcher, but a person feels it at the next switch, an hour before the
-net says so. It's a test of timing, and nothing in the tool keeps other
-runs from its machine, so whoever gates the change runs it with nothing
-beside it. Its machine asks its builder to keep its memory on NUMA node 0
-first (`tests/desktop/desktop.nix` says why), so a builder that keeps node
-0 from its builds can't start it: the run ends in half a minute with the
-driver's connection reset and no subtest run. Of the VM tests an area
-names, it names only the ones whose derivation moved from main, since the
-rest would give main's result. A
-`flake.lock` change that moves only inputs `tools/merge-net/lock-after.txt`
-names, mycelium alone today, leaves the lock's area untouched, since no
-unit before sign-in waits on them; its VM tests run after on the net,
-unless it moves a machine's initrd, which still runs the boot tests first,
-or `changed-checks` can't say what it moved, which runs every VM test. An
-area whose path is `lock:` and an input's name lists the few tests that
-input's lock still runs first: a mycelium lock runs
-`vm-desktop-moves-keep-their-window`, since on 4 December one redrew the
-window a person types in as a session moved, and the net said so only
-after the merge. A
-broken node can still hold off sleep, and refuse a reboot or poweroff the
-account asks for until it is stopped, but can't stop a machine booting,
-unlocking or signing in, and a revert's switch needs no reboot. The list is
-read from the change's merge base, so a change asked against main from a
-clean tree can't widen it for itself, and `merge-net needs` says why a
-lock it keeps runs first. A
-change to nix-offload, which moves none, sends one VM test's subtests
-through itself with `run-subtests --there` instead. `merge-net ready COMMIT`,
-asked before a head merges, refuses one that doesn't sit on origin's main
-as it is now, or at which no `changed-checks` run that built what it named
-passed, from nix-offload's record of what passed at each commit. It
-refuses one, too, that `merge-net needs` wasn't asked of by a merge-net
-whose list of areas names for its files what main's does. The list is
-built into the program, so each `needs` keeps which list answered, and
-`ready` holds that list against main's: a head behind a change to the
-list merges as it stands when the newer list names nothing more for its
-files, and an answer from a build older than the list speaks for nothing
-the list added, whatever base the head sits on. The list at the head's
-base is held to main's the same way, file by file, since an area that
-arrives with a VM test of its own names a test a head from before it
-doesn't hold, and no `needs` there can name it. So a head whose files
-main's list has named more for since takes main in and is gated again,
-as does a lock change whose base holds another `lock-after.txt` than
-main's; for the rest, asking with a merge-net built from main and
-running what it names is enough. `ready` refuses before any of this when
-the merge-net asked isn't the one main builds: the program knows each
-source file it was built from, as git names it, and says which main
-holds otherwise, so a lane landing its own change can't be answered by
-rules main has left; the refusal gives the `nix build` that builds
-main's. And it refuses a head until each VM test `needs` named for it
-has a pass kept at the commit being merged: one kept at an earlier
-commit of the same change ran another tree, and doesn't count. A test
-named to run whole is passed by
-its whole check alone, built at a clean tree with `nix-offload there --here`;
-one named for the subtests that reach the change is passed by that too,
-or by subtests of it sent with `run-subtests --there` and at least one
-word, since a run with none only lists them. Only a `needs` this same
-merge-net answered, at a clean tree against origin's main, keeps names a
-pass is held against: after any other, `ready` says to ask again. A
-pass made on another machine counts once that machine's lines for the
-commit, from nix-offload's record of what passed, are copied into
-`passed-elsewhere/COMMIT` under the net's state folder, since a timing
-test runs alone on a quiet machine. The gate's own run counts the same
-way: a machine that merges reads another's changed-checks run from the
-lines brought there, and `needs`, asked on the machine that merges,
-reads what that run named, so a gate needn't wait its turn on the one
-machine that merges. A brought run counts only when it built this
-system's checks, or names no system. One made at an earlier commit of
-the change is brought under that commit's name, never the head's, and
-speaks for a rebased head as one made here does, where this clone
-holds that commit. A test main's quarantine list names
-whole is said and not held; one it names subtests of is held as any
-other. Built alone it keeps no whole pass while those fail;
-`changed-checks --build` at the clean tree builds it whole, excuses a
-failure in those alone as the net does, and keeps its pass. That run
-builds every VM test the change moved and keeps a pass only when all of
-it passes; one nix-offload replayed onto a main a lent builder keeps is
-kept under the replay's commit, which `ready` doesn't read.
-Neither record is signed: they keep a lane from forgetting a test, not
-from lying about one. When no
-review round read the head, it says so and lets it merge on its green
-gate all the same, the round running beside it. A finding marked
-critical holds the head all the same: each critical finding the machine
-that merges keeps for the head's pull request, through every push of it,
-or for a change a round was asked of the head for, stands until
-`review_draft decide` settles it there, mended or answered. The pull
-request is the one the head heads, before the one the tree's branch is.
-The head is held too while which pull request it is can't be learnt, or
-while the findings of a change that counts for it, or what was decided of
-them, can't be read, since each may hide one nobody decided, and the
-refusal names the file to mend; a rounds file that can't be read tells of
-no change, so `ready` says so and it holds nothing. That is
-asked when `ready` is, so a finding filed after a head boarded the train
-doesn't take it off.
-For the round's reading of the head, it looks in the rounds
-the harness keeps, and only when none of those read it, in those mirrored
-from other machines into `review/runs-from` beside them, where a range
-counts only when its base was given as a commit. Only when no round read
-the head does it ask about a pin. A head whose only change is flake.lock moving mycelium,
-whose own changes merge through our rounds, needs none when GitHub says
-the newer commit is what a pull request into mycelium's own trunk merged
-as, and that each of the at most 100 commits it brings came through such
-a pull request. Its lock must also be what Nix makes of that commit, with
-every other field and node as it was; Nix is asked with an empty fetcher
-cache made for that ask, so each ask downloads the pinned repo. The
-cache is a folder under `pin-caches` in merge-net's state folder, gone
-when the ask ends; each ask first removes any there over an hour old,
-which an ask that was killed leaves. Nix's answer must be about that
-source alone: a head is turned down when the answer names another repo,
-commit or host, any field beside the source, its hash and its time, or
-was asked for more than the source, each of which an entry in the
-machine's flake registry can cause, and the refusal names the field.
-`ready` says so, and a lock-only
-head turned down says why and waits for a round, since what it brings in
-no session of ours wrote. So does any other unread head adding, in any
-file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
-`hash`, `sha256`, `sha512`, `checksum`, `integrity`, `resolved` or a
-name ending in `Hash`), renames
-read as a removal and an addition and every file as text; one touching a
-flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
-no such line; one whose change git can't read; and
-one changing merge-net's `pins.rs` or `same.rs`, which judge this. It
-passes, too, when the head
-is a clean rebase of a commit one read, by the same patch id taken with
-its context lines and whitespace, so a block moved within its file is
-another change. A round over a range of commits stands for its head only
-when the range starts on main, or its diff is the head's whole change
-against main, as from a stacked parent since squashed into main, so one
-over the newest commit alone doesn't. A stack round's witness counts too
-when its diff from the witness below it in that round is the head's
-change against main, as for an upper change rebased once the lower
-landed; a squash or a reworded subject asks
-for a round again. A rebase
-needs no run of its own when that run passed at an earlier commit of the
-same change, by git's patch id of a diff without context lines, so an
-edit of main's beside the change leaves it the same, and main has since
-moved none of its files. A file either side moved that names a path the
-other renamed or deleted counts as one of them, since a list naming a
-script the branch renamed breaks main as surely as a shared edit. A JSON
-file both changed at different keys counts as two files, as though split
-by key: an array of objects each with its own `id`, or else its own
-`test`, is read by it, a change of its order or of any other array's
-length changes it whole, and the rebased head may differ from each side
-only where the other changed it. The launcher's `words.json` is the one
-this is for, which a quarter of main's merges change. The net's quarantine
-list was one such file until each test got a file of its own.
-When main moved some, `changed-checks` runs again at
-the rebased head, never a single check chosen by hand, since which checks
-read a file shows only in their derivations; Nix builds only what the
-rebase moved and takes the rest from the builders. The one exception is a
-list every change adds to, which main moves faster than a run takes: when
-each shared file is one, the run at the head is that list's own check
-(`every-check-says-what-it-proves` for a file of `check-descriptions/`, the check
-a file of `tests/rules/<check>-waiting/` is named for) with
-`nix-offload there . checks.x86_64-linux.<check>`, and the quarantine list
-needs only to read as a list of tests, each held whole once or each of its
-subtests once. Passing at more commits of the same change speaks no
-louder: no run saw what main moved since, and on 2026-11-26 a change that
-passed at two commits merged as it stood after main moved a file it
-shared, and formatting went red on main. Where main moves faster than a
-run, the change boards the merge train, whose run checks the merged tree.
-Each pass `ready` reads there costs a diff of what main moved since its
-base, so it reads at most two of a change's passes that share files with
-main's moves; a clean pass past those goes unread, which costs a run at
-the head, or the train's run of the merged tree, and never lets a stale
-pass merge. Two changes sharing a file merge in the order their gates
-started, so the one nearly through isn't the one made to run again:
-`nix-offload there --changed` says each gate going in
-`nix-offload/running/<pid>.json` and keeps its start with its pass, and
-`ready` holds a head while a gate that started before its own, in
-another tree, still runs and changes one of its files other than the
-lists. `ready --wait` waits that out itself, asking again every 30
-seconds, so the head goes the moment the gate ends rather than when
-someone asks again; the merge gate asks without it, since its own clock
-would stop a long wait. A gate whose process is gone, or that started three hours ago, holds
-nothing back. A change run again after a merge left its pass stale keeps
-its tree's place, the start of the first gate `ready` saw there in the last
-six hours (`places.json` in the net's state), so it goes behind only the
-gates that started before that one. A change that passed waits so for at
-most 15 minutes from its pass, then goes first: waiting saves the other
-gate's run only by costing this change one of its own, and a tree that
-keeps running again keeps its early place for good. A machine switches only
-to merged main, and a bad switch is undone by switching back to the
-generation before it.
-
-The rest run after the merge, on the net: `merge-net watch`, which
-`modules/merge-net` runs as a daemon, follows main and runs each check
-a head changed since the last head it passed, on the builders, twelve at
-once: the checks other than VM tests first, since they take seconds, then
-the VM tests. A machine with less room sets `MERGE_NET_AT_ONCE` in the
-service's environment to another count, from 3 to 24. The count is a
-round's. The quick look beside it runs as many again. Each search for what
-broke a test tries up to the count of merges a step, two runs to a merge,
-and searches that start one after another each keep what they took. A few
-runs more settle beside them. So a machine sizing against a limit allows
-the most the net may run at once, which is 20 at three, 40 at six and 88
-at twelve. The net reads the count as it starts and says it, with that
-most, in its log, and `merge-net status` says the count after. A count the
-net can't keep doesn't stop it: one under 3 runs three, which is more than
-was said, since a count never means none (the `pause` file below stops a
-net); one over 24 runs 24; what is no number runs three; and a count set
-to nothing runs twelve. The log and status say which and why. A switch
-leaves a running net be, so a changed count takes a restart of the unit,
-which loses the runs under way; the round starts again. A branch
-built before its rebase, or that built only some of
-what it named, merges a red check main never ran; on 2026-11-08 four were
-red on main by 11:00, and none was caught. A check that fails twice at one
-commit is broken: the net finds which merge broke it the moment it does,
-while the round's other tests run on, searching only the merges that changed the test's derivation,
-since a derivation fails wherever it does, and running a searched merge's
-two runs at once, and only the subtests that failed in both runs at the
-head, as `run-subtests --there` builds them, where pytest named any, checks
-that the merge changed the test and that the
-test passed just before it, writes `~/.local/state/net/hold.json` so no machine
-switches to it, unless the machine already runs it, when holding would keep
-only fixes off it and the hold is kept apart and says so, reverts it through a
-PR merged on its own checks, clears
-the hold as that PR merges, or as a test ends once it's on main, and writes a
-finding for its owner in `~/.local/state/net/findings`, which cadence sends to
-the session whose landing names the reverted PR, or asks its watcher to when
-none does. A check
-that fails before the revert too doesn't stop it, or one break on main
-would keep another in place. A revert whose checks no builder took is
-tried again as each round begins, until one does, and so is one GitHub
-refused because main moved after its checks ran. A revert that won't
-apply, as when later merges built on the broken one, puts the test on the
-quarantine list below with the broken merge's PR as its owner and clears
-the hold, so the owner, told by cadence as for a revert, fixes it forward while
-switches go on. A test that
-failed before that merge too, or
-that didn't exist before it, as when a split moves a failing case under a
-new name, is a finding for its owner, and nothing is reverted or held. So is one
-that fails after a merge that didn't change it, since something outside the
-code broke it. So is one that passes at main's newest head, since a fix
-forward has landed: the net asks beside the search's first step, stops the
-search if it was, asks again before it reverts, and once more when main
-moved while the revert's checks ran, dropping the revert when the test
-passes there, running nothing at a head that builds the test unchanged.
-One that
-fails and then passes at a commit is flaky, which is a defect in the test:
-it goes on `tools/merge-net/quarantine/<test>.json` with its owner, and the net
-reverts nothing for it until the owner makes it steady and takes it off.
-A failure that fails one of its two runs at main's newest head isn't fixed
-forward but flaky there, so it is listed at that head the same way.
-Before a merge, `changed-checks`, `run-subtests` and `merge-net needs` read
-that list from origin's main, so a branch can't quarantine its own failure:
-a quarantined test still runs, but its failure is said and blocks nothing.
-The net reads the list at its round's head and at main's newest head, so a
-test listed while a round runs is searched for and reverted no more.
-The net lists a test by the subtests that failed, under `subtests`, and an
-entry naming them excuses only a run whose failed subtests are all among
-them: a failure in another of its subtests is searched for and reverted
-like any other. An entry naming none excuses the whole test. A test has an
-entry for each listing, each with its own owner, reason and commit: a new
-break in a listed test goes in an entry of its own, owned by the merge
-that broke it, so each owner is told of and takes off only its own
-subtests, leaving the others'. A test's entries are read together, a whole
-one excusing everything. `run-subtests --there`,
-`nix-offload there --changed` and `changed-checks` judge them the same
-way, from the failed tests their build's log names, so a failure whose log
-names none still blocks under entries naming subtests, and each says the
-owner of every subtest a failure it excuses was in.
-A run the net stops, past two hours on a builder or silent there for
-thirty minutes, is a stall, not a failure (the wait for a builder counts
-for neither): one stalling twice at a commit is a finding, and no
-merge is blamed for it. A search its stalls leave unsettled holds no switch:
-its test is kept in `~/.local/state/net/unsettled.json` and runs first at the
-next head, as a held test does, since only a test's own output earns a hold.
-A run that ran nothing is no failure either: one no builder took, one whose
-builder couldn't fetch the commit's own source, or one the nix store on the
-net's machine wouldn't take a connection from is tried again two minutes on,
-fifteen times a round in all, then left for the next round, and the net's
-journal says when it was the store. Only what the run itself wrote to its log
-is read for that, and a line saying a build failed outranks it. A revert's own
-checks that no builder took, or that the store shut any build of out, are
-tried again next round. A store that drops a connection mid-build says other
-words and fails as before.
-A failure already found fixed forward at a head isn't searched again when a
-restarted round hears it. A round ends with its tests: its searches, and the
-PRs that list its flaky tests, settle beside the rounds after it, each kept in
-`~/.local/state/net/settling` until done, so a restarted net takes them up
-again. A search with no room asks there, not in the round, whether main's
-newest head fixed its test. A switch leaves the net running, since stopping
-it mid-round loses every run in flight; once its new build is installed, it
-starts no more runs and ends when those under way have, and the new build
-takes up the round's head from the runs recorded, and what was settling.
-A round keeps one head for its VM tests, an hour or two, so beside it a quick
-look every five minutes runs the other checks main's newest head moved since
-the last head it looked at, and searches for and reverts a merge that breaks
-one as a round does; it keeps that head in `~/.local/state/net/quick.json`.
-Each round removes the runs' logs in `~/.local/state/net/logs` over three days
-old, and the oldest past 3 GiB, leaving `net.log`, any log under a day old and
-those of the heads the net still holds, so the folder no longer grows by
-gigabytes a day.
-The net starts nothing while a hold on the whole machine stands, or while
-`~/.local/state/net/pause` is there, and `merge-net status` says where it
-is.
+A change merges once the checks `changed-checks` builds pass and
+`merge-net ready` says it may, and the VM tests it moved that needn't stand
+before the merge run after it, by the net that follows main. What stands
+before a merge, how `ready` judges a head, what the net runs for each merge
+and how a round times, trails and settles its tests are in the net's own
+page, [net.md][9]: a change to the net then moves no page every other
+change moves too.
 
 ## The Pyramid
 
@@ -598,7 +316,17 @@ helpers' names. `the-launcher-answers-whats-typed-on-niri` is the first, in
 seconds where the same cases took minutes in
 `vm-desktop-launcher-finds-by-name`.
 
-Two things it can't do, so they stay in a machine. Nested, niri has one
+A terminal is typed into there too. `portal-takes-keys-in-kitty-on-niri`
+opens the portal in the account's kitty, with its own configuration, and
+types with wtype, Shift+Escape with Shift held as a keyboard sends it, so
+what kitty makes of that chord and what it passes on from the program
+inside it are held as Joel meets them, where the portal's own tests type
+through a pseudo-terminal. It asserts through niri's windows, the desktop's
+clipboard and the text kitty says its screen holds, and waits on that text
+before each next key. Its output is the screen after each step, a picture
+each, kept for a person to look at; no step is held to what one shows.
+
+Two things a nested niri can't do, so they stay in a machine. Nested, niri has one
 output that never goes, so screens coming and going need a VM. And keys
 typed there with wtype never reached niri's binds, so a check runs what a
 bind runs rather than pressing it. A case needing the machine's battery,
@@ -1117,3 +845,4 @@ isn't restored by accident.
 [6]: ../AGENTS.md#commands
 [7]: decisions/0012-no-ci.md
 [8]: ../check-descriptions/README.md
+[9]: net.md

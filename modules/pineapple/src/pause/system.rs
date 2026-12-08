@@ -7,6 +7,8 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use super::words::says;
+
 /// Runs a program to its end: what it printed, or why it failed.
 pub trait Runs {
     /// Runs `program` with `args`, answering its output when it exits 0.
@@ -38,6 +40,15 @@ pub trait Runs {
 pub struct System {
     /// How long each program is given.
     pub limit: Duration,
+}
+
+/// How what a run killed at its limit says begins.
+const NO_ANSWER: &str = "no answer in ";
+
+/// Whether `why` a run failed is that it gave no answer by its limit, so
+/// that another run of its program would likely wait as long.
+pub(super) fn unanswered(why: &str) -> bool {
+    why.starts_with(NO_ANSWER)
 }
 
 /// How often a program running is looked at, to end it at its limit.
@@ -101,7 +112,7 @@ impl System {
                         // which is as good.
                         let _ = one.child.kill();
                         let _ = one.child.wait();
-                        Err(Err(format!("no answer in {} s", self.limit.as_secs())))
+                        Err(Err(format!("{NO_ANSWER}{} s", self.limit.as_secs())))
                     }
                     Ok(_) => continue,
                     Err(error) => {
@@ -193,9 +204,41 @@ impl Running {
             return Ok(out);
         }
         let err = String::from_utf8_lossy(&self.err.join().unwrap_or_default()).into_owned();
-        let said = if err.trim().is_empty() { out } else { err };
-        Err(format!("{} ({status})", said.trim()))
+        // Errors that say nothing give way to what it printed, and
+        // are kept beside it for what they may name.
+        let said = if err.lines().any(says) {
+            err
+        } else {
+            format!("{out}\n{err}")
+        };
+        Err(format!("{} ({status})", spoken(&said)))
     }
+}
+
+/// What a failed run said, ending on its last line that says something:
+/// each line after that one is set ahead of the rest, without the
+/// blanks about it, and one of blanks alone goes. How it ended is set
+/// after this: set after a line that draws nothing, a colour's end or
+/// a title on a line of its own, it would make of that one a line
+/// that says something, of no work or of whatever its title names, and
+/// so change which work is told as left (src/pause/units.rs). Such a
+/// line is moved and not dropped, since a title still names its work,
+/// and where it stands among the lines is nothing that reading goes
+/// by; what a machine couldn't be given is told line by line, and
+/// leaves each such line out (`without_begun`, src/pause/reach.rs).
+fn spoken(said: &str) -> String {
+    let (mut end, mut at) = (0, 0);
+    for line in said.split_inclusive('\n') {
+        at += line.len();
+        if says(line) {
+            end = at;
+        }
+    }
+    let (told, after) = said.split_at(end);
+    let after = after.lines().map(str::trim);
+    let mut lines: Vec<&str> = after.filter(|line| !line.is_empty()).collect();
+    lines.push(told.trim());
+    lines.join("\n")
 }
 
 /// Reads all a pipe gives, on a thread of its own, or why no thread could
@@ -220,7 +263,7 @@ mod tests {
     use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
     use super::super::reach::{BEGUN, didnt_run};
-    use super::{AT_ONCE, Runs, System, unstarted};
+    use super::{AT_ONCE, Runs, System, unanswered, unstarted};
 
     /// `sh -c` running `line`.
     fn sh(line: &str) -> Vec<String> {
@@ -252,6 +295,15 @@ mod tests {
             answers[1],
             Err("no answer in 4 s".to_owned()),
             "the hung one ended at its limit: {answers:?}"
+        );
+        let unanswered: Vec<bool> = answers
+            .iter()
+            .map(|answer| answer.as_ref().is_err_and(|why| unanswered(why)))
+            .collect();
+        assert_eq!(
+            unanswered,
+            [false, true, false, false],
+            "which alone reads as a program that gave no answer"
         );
         assert!(
             answers[2]
@@ -338,6 +390,94 @@ mod tests {
             answers[0].as_ref().is_err_and(|why| !didnt_run(why)),
             "its words unread, it may have begun, so it isn't read as never run: {answers:?}"
         );
+    }
+
+    #[test]
+    fn how_a_failed_run_ended_is_set_after_its_last_line_that_says_something() {
+        let mut system = System {
+            limit: Duration::from_secs(5),
+        };
+        for (name, script, said, holds) in [
+            (
+                "a colour's end",
+                r"printf 'caf\303\251s \303\251t\303\251\n\033[0m\n' >&2; exit 1",
+                "\u{1b}[0m\ncaf\u{e9}s \u{e9}t\u{e9} (exit status: 1)",
+                "a line that only ends a colour is set ahead, so the status joins the \
+                 cause, whose wide characters are cut nowhere",
+            ),
+            (
+                "a title after a cause",
+                "printf 'Failed to freeze unit timed.service: Device or resource busy\\n\
+                 \\033]0;freeze work-1-2.scope\\007\\n' >&2; exit 1",
+                "\u{1b}]0;freeze work-1-2.scope\u{7}\n\
+                 Failed to freeze unit timed.service: Device or resource busy (exit status: 1)",
+                "a title after the cause is kept, ahead of it, so the work it names is \
+                 still named and the status joins the cause: what the case of work named \
+                 by a line that says nothing reads in tests/pause/frozen.rs",
+            ),
+            (
+                "a title",
+                r"printf '\033]0;freeze timed.service\007' >&2; exit 3",
+                "\u{1b}]0;freeze timed.service\u{7}\n (exit status: 3)",
+                "a title alone says nothing, so the status stands on a line of its own \
+                 that names no work",
+            ),
+            (
+                "nothing",
+                "exit 3",
+                " (exit status: 3)",
+                "a run that said nothing is told by its status alone",
+            ),
+            (
+                "a title over words printed",
+                r"printf 'listed\n'; printf '\033]0;x\007\n' >&2; exit 1",
+                "\u{1b}]0;x\u{7}\nlisted (exit status: 1)",
+                "errors that say nothing give way to what it printed, and are kept",
+            ),
+            (
+                "words printed alone",
+                r"printf 'listed\n'; exit 1",
+                "listed (exit status: 1)",
+                "with no errors, what was printed is what it said",
+            ),
+            (
+                "a cause between colours' ends over words printed",
+                r"printf 'listed\n'; printf '\033[0m\na cause\n\033[0m\n' >&2; exit 1",
+                "\u{1b}[0m\n\u{1b}[0m\na cause (exit status: 1)",
+                "one line of the errors saying something, wherever it stands among \
+                 them, is enough for them to be what it said",
+            ),
+            (
+                "a title over words that end no line",
+                r"printf 'listed'; printf '\033]0;freeze work-1-2.scope\007' >&2; exit 1",
+                "\u{1b}]0;freeze work-1-2.scope\u{7}\nlisted (exit status: 1)",
+                "errors kept beside what was printed stand on lines of their own, so a \
+                 title joins no line that says something",
+            ),
+            (
+                "lines of nothing among the rest",
+                r"printf 'first\n\033[0m\nlast\n \033[0m \n\033]0;t\007\n \t\n' >&2; exit 1",
+                "\u{1b}[0m\n\u{1b}]0;t\u{7}\nfirst\n\u{1b}[0m\nlast (exit status: 1)",
+                "only the lines after the last that says something are set ahead, in \
+                 their order and without the blanks about them; one between two that \
+                 say something stays, and a line of blanks goes",
+            ),
+            (
+                "a cause over words printed",
+                r"printf 'listed\n'; printf 'a cause\n' >&2; exit 1",
+                "a cause (exit status: 1)",
+                "errors that say something are told, and what it printed isn't",
+            ),
+            (
+                "a coloured cause",
+                r"printf '\n\033[1ma cause\033[0m\nand more\n\n' >&2; exit 1",
+                "\u{1b}[1ma cause\u{1b}[0m\nand more (exit status: 1)",
+                "lines that say something are kept as they stand, each on its own line",
+            ),
+        ] {
+            let answers = system.run_all(&[(Path::new("sh"), &sh(script))]);
+            assert_eq!(answers, [Err(said.to_owned())], "{name}: {holds}");
+        }
     }
 
     #[test]

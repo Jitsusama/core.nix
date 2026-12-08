@@ -68,11 +68,19 @@ pub fn answering(
             loop {
                 let answered = server.serve(&mut |uid, request, responder| {
                     let reply = match request {
-                        Request::Processes { roots, pids } => match read(&proc, &pids) {
+                        Request::Processes { roots, pids, raw } => match read(&proc, &pids) {
                             Ok(processes) => {
-                                Reply::Answer(vouch::answer(&processes, &roots, |path| {
+                                let answer = vouch::answer(&processes, &roots, |path| {
                                     vouch::reached_by(path, uid)
-                                }))
+                                });
+                                // An asker from before would read the path
+                                // as naming nothing, and the process as
+                                // touching none of its files.
+                                if raw || answer.plain() {
+                                    Reply::Answer(answer)
+                                } else {
+                                    Reply::Error(crate::socket::UNREAD_FORM.to_owned())
+                                }
                             }
                             Err(error) => Reply::Error(error.to_string()),
                         },

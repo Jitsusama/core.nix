@@ -85,11 +85,24 @@ pub fn at_once_each_of_two_here() -> usize {
     at_once(cores / 2, available / 2, true)
 }
 
+/// What names the file read in `/proc/meminfo`'s place.
+const MEMINFO: &str = "CHANGED_CHECKS_MEMINFO";
+
+/// What gives the cores counted in this machine's place.
+const CORES: &str = "CHANGED_CHECKS_CORES";
+
 /// This machine's cores, and the bytes of memory `/proc/meminfo` says are
-/// available, or none.
+/// available, or none. `CHANGED_CHECKS_MEMINFO` names the file read in its
+/// place and `CHANGED_CHECKS_CORES` gives the cores counted in the
+/// machine's, so a test of what a machine has room for stands apart from
+/// the machine it runs on.
 pub fn room_here() -> (usize, u64) {
-    let cores = thread::available_parallelism().map_or(0, std::num::NonZero::get);
-    let available = fs::read_to_string("/proc/meminfo")
+    let cores = std::env::var(CORES)
+        .ok()
+        .and_then(|cores| cores.parse().ok())
+        .unwrap_or_else(|| thread::available_parallelism().map_or(0, std::num::NonZero::get));
+    let meminfo = std::env::var_os(MEMINFO).map_or_else(|| "/proc/meminfo".into(), PathBuf::from);
+    let available = fs::read_to_string(meminfo)
         .ok()
         .and_then(|text| available(&text))
         .unwrap_or(0);
@@ -98,15 +111,25 @@ pub fn room_here() -> (usize, u64) {
 
 /// The bytes `/proc/meminfo`'s `MemAvailable` line says, or none.
 fn available(meminfo: &str) -> Option<u64> {
-    let line = meminfo
-        .lines()
-        .find_map(|line| line.strip_prefix("MemAvailable:"))?;
+    kib(meminfo, "MemAvailable:")
+}
+
+/// The bytes the line of `text` that begins with `field` gives in kB, as
+/// `/proc`'s `meminfo` and a process's `status` say memory, or none.
+pub fn kib(text: &str, field: &str) -> Option<u64> {
+    let line = text.lines().find_map(|line| line.strip_prefix(field))?;
     let kib: u64 = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
     kib.checked_mul(1024)
 }
 
+/// These bytes in GiB, to the tenth, as a run says memory.
+pub fn gib(bytes: u64) -> String {
+    let within = bytes & ((1 << 30) - 1);
+    format!("{}.{}", bytes >> 30, (within * 10) >> 30)
+}
+
 /// How long a chunk that may not begin yet waits before asking again.
-const WAIT_TO_BEGIN: std::time::Duration = std::time::Duration::from_secs(1);
+pub const WAIT_TO_BEGIN: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// What a check's name may hold beside letters and digits, so a name is
 /// never read as Nix code.
@@ -173,9 +196,15 @@ pub fn is_vm_test(name: &str) -> bool {
     name.starts_with("vm-")
 }
 
+/// What the check named so weighs in a chunk.
+pub fn weight(name: &str) -> usize {
+    if is_vm_test(name) { VM_TEST } else { 1 }
+}
+
 /// Split the names, in order, into chunks weighing at most `WEIGHT` each.
+/// An evaluation cuts them by what its checks cost as well, where that
+/// is known (`costs.rs`).
 pub fn chunks(names: &[String]) -> Vec<&[String]> {
-    let weight = |name: &String| if is_vm_test(name) { VM_TEST } else { 1 };
     let mut chunks = Vec::new();
     let (mut start, mut held) = (0, 0);
     for (at, name) in names.iter().enumerate() {
@@ -328,10 +357,21 @@ pub fn kept(
         fs::create_dir_all(folder).map_err(|error| unreadable(&error))?;
     }
     let lock = fs::File::create(path.with_extension("lock")).map_err(|error| unreadable(&error))?;
-    lock.lock().map_err(|error| unreadable(&error))?;
+    match lock.try_lock() {
+        Ok(()) => {}
+        Err(fs::TryLockError::WouldBlock) => {
+            // Said for as long as this run waits, so a keep that
+            // evaluates the record doesn't give way to the gate it
+            // keeps waiting (`gating::may_evaluate`).
+            let _awaited = crate::gating::awaits(path);
+            lock.lock().map_err(|error| unreadable(&error))?;
+        }
+        Err(fs::TryLockError::Error(error)) => return Err(unreadable(&error)),
+    }
     if let Some(found) = read_kept(path)? {
         return Ok(found);
     }
+    let _evaluating = crate::gating::evaluating(path);
     let found = evaluate()?;
     let writing = path.with_extension("writing");
     let text = serde_json::to_string(&found).map_err(|error| unreadable(&error))?;

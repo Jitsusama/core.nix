@@ -249,6 +249,7 @@
         };
         meaning = ./modules/meaning/home.nix;
         merge-net = ./modules/merge-net/home.nix;
+        merge-ready = ./modules/merge-ready/home.nix;
         model-relay = ./modules/model-relay/home.nix;
         mpv = ./modules/mpv/home.nix;
         mycelium = moduleFrom ./modules/mycelium/home.nix { inherit mycelium; };
@@ -265,6 +266,7 @@
         notices = ./modules/notices/home.nix;
         omni = ./modules/omni/home.nix;
         onepassword = moduleFrom ./modules/onepassword/home.nix { inherit (self.homeModules) passwords; };
+        open-quests = ./modules/open-quests/home.nix;
         open-with = ./modules/open-with/home.nix;
         opencode = ./modules/opencode/home.nix;
         openssl = ./modules/openssl/home.nix;
@@ -390,6 +392,7 @@
         desk-facts = ./modules/desk-facts/nixos.nix;
         device-check = ./modules/device-check/nixos.nix;
         dictation = ./modules/dictation/nixos.nix;
+        disk-dirtiers = ./modules/disk-dirtiers/nixos.nix;
         disk-guard = ./modules/disk-guard/nixos.nix;
         disk-loss-panic = ./modules/disk-loss-panic/nixos.nix;
         disko = moduleFrom ./modules/disko/nixos.nix { inherit disko; };
@@ -783,6 +786,11 @@
             # passes with its fix undone is found before review is.
             pkgs.cargo-mutants
             pkgs.clippy
+            # The terminal kit's tests read a quoted word back through
+            # these three and bash, as its package gives them.
+            pkgs.dash
+            pkgs.fish
+            pkgs.zsh
             # code-health's tests run these three over Terraform, tflint
             # with Google's rules, as the program itself does.
             pkgs.opentofu

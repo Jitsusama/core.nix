@@ -259,35 +259,6 @@ QtObject {
             Showing.acted({ title: "Charge" }, { verbs: () => [stepped] }).acts
         ], [[{ name: "Copy It", key: "\u21b5" }, { name: "Peek", key: "" }],
             [{ name: "For an Hour", key: "a" }], undefined]);
-        // A session is on screen only where its row is shown, or its
-        // drawer is held open; On's rows, a notice's or a place's of
-        // anything else show none, so pi's source needn't catch up.
-        const session = { key: "agent:KESTREL", kind: "session", name: "Mend the reef" };
-        const want = { key: "on:waiting:want:KESTREL", name: "Mend the reef" };
-        // Agents' daemon makes its rows itself, saying no kind, and On's
-        // For You rows are Agents' too (what: "agent").
-        const agents = { key: "collection:agents", name: "Agents" };
-        const served = { key: "agents-top:KESTREL", what: "agent", name: "Mend the reef" };
-        const fold = { key: "agents-top:fold:reef", what: "agent", name: "The reef" };
-        const forYou = { key: "on:for-you:KESTREL", what: "agent", name: "Mend the reef" };
-        const inAgents = [
-            Showing.sessionShown([served], [{ row: agents, rows: [] }]),
-            Showing.sessionShown([served], [{ row: agents, rows: [] }, { row: fold, rows: [] }]),
-            Showing.sessionShown([forYou].concat(home), []),
-            Showing.sessionShown([agents].concat(home), [])
-        ];
-        expect("Agents held open, at any depth, shows sessions; its row at home or On's do not",
-            inAgents, [true, true, false, false]);
-        const shown = [
-            Showing.sessionShown([session, home[0]], []),
-            Showing.sessionShown(home, [{ row: session, rows: [] }]),
-            Showing.sessionShown([want].concat(home), []),
-            Showing.sessionShown(home, [{ row: home[0], rows: [] }]),
-            Showing.sessionShown([], []),
-            Showing.sessionShown([null, undefined], [{}])
-        ];
-        expect("a session is shown by its row or its drawer, never by On's want or a place",
-            shown, [true, true, false, false, false, false]);
         // The showing report says how the held place's own search stands, so a
         // check whose rows never came inside a place says why: the turns of the
         // rows its source searches through, as ReadyRows says its own state.
@@ -365,6 +336,22 @@ QtObject {
                     + "root.sourcesNamed[name]?.searchState?.() ?? null);\n"), true);
         expect("and it alone reads a source's whole state",
             view.split(".searchState").length - 1, 1);
+        // The made call says the last rows each source made by key or name,
+        // which a search's answer makes too, so it says them only there as
+        // well, and nothing else of the launcher says that list.
+        expect("the made call says which rows were made lately only where reports are read",
+            view.includes("                lately: Options.reports "
+                + "? root.tallies(\"lately\") : {},\n"), true);
+        expect("and it alone says them", view.split("tallies(\"lately\")").length - 1, 1);
+        // The spans kept of each opening name the rows stepped into and
+        // acted on, so the two calls that say them say none there either.
+        expect("the traced calls say the spans kept only where reports are read",
+            ["traced()", "tracedLatest()"].filter(call => !view.includes(
+                `            return Options.reports ? traces.${call} : "[]";\n`)), []);
+        expect("and they alone say them", view.split("traces.traced").length - 1, 2);
+        expect("nor does the launcher read the spans kept another way",
+            ["traces.spans", "traces.opening", "traces.waiting", "traces.unsent"]
+                .filter(read => view.includes(read)), []);
         expect("a ReadyRows says its search's state from the same two parts",
             Beside.text(Qt.resolvedUrl("source-ReadyRows.txt")).includes("        return "
                 + "Object.assign(SearchStands.turns(ready), SearchStands.link(ready));\n"), true);
@@ -383,11 +370,53 @@ QtObject {
                 return !source.includes("ready.search(")
                     || !source.includes("\n    id: provider\n    searchedThrough: ready\n");
             }), []);
+        awaitedCases(view);
         if (failed > 0) {
             console.warn(`${failed} failed`);
             Qt.exit(1);
         } else {
             Qt.exit(0);
         }
+    }
+
+    // Which collections a terminal's find is told it still awaits, and by
+    // what name (Showing.awaited; council 000009 over #8548: only the
+    // notices' were held, and only on niri). A source here says whether
+    // its answer is coming and counts each asking, since asking one is
+    // what sends its search.
+    function awaitedCases(view) {
+        const asked = [];
+        const source = (name, fields, still) => Object.assign({
+            settings: { name },
+            findingStill: letters => {
+                asked.push(`${name} ${letters}`);
+                return still ?? true;
+            }
+        }, fields);
+        const sources = [
+            source("notices", { collection: { title: "Notices" } }),
+            source("emoji", { collection: { title: "Emoji", searched: false } }),
+            source("capture", { collection: { title: "Capture", searched: false },
+                gathers: () => [] }),
+            source("screen-text", { findingFor: "Capture" }),
+            source("quests", { collection: { title: "Quests" } }, false),
+            source("people", {}),
+            { settings: { name: "clocks" }, collection: { title: "Clocks" } },
+            source("late", { collection: { title: "Late" } }, "yes")
+        ];
+        expect("a find awaits those gathering asks, each once by the name the launcher shows",
+            Showing.awaited(sources, "tada"), ["Notices", "Capture", "people"]);
+        expect("and one found only in its own place is never asked, which would send its search",
+            asked, ["notices tada", "capture tada", "screen-text tada", "quests tada",
+                "people tada", "late tada"]);
+        asked.length = 0;
+        expect("under two letters, blanks aside, none is awaited or asked",
+            [Showing.awaited(sources, "t"), Showing.awaited(sources, " t "), asked],
+            [[], [], []]);
+        expect("two letters apart are two", Showing.awaited(sources.slice(0, 1), "t a"),
+            ["Notices"]);
+        expect("and the launcher tells a terminal those and no others",
+            view.includes("        const coming = Showing.awaited(sources, letters);\n")
+                && !view.includes("findingStill"), true);
     }
 }

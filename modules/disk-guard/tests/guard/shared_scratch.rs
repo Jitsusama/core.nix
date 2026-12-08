@@ -92,7 +92,7 @@ impl Home {
     /// folder of ledgers in `shared`, notes of the ledgers.
     fn noted(&self, shared: &[&Path]) -> LedgerNotes {
         let none = BTreeMap::new();
-        let (.., notes) = surveyed_asking(
+        let (.., notes, _) = surveyed_asking(
             &self.config(shared),
             &[],
             &|_| false,

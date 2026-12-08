@@ -1,5 +1,17 @@
-//! Whether a gate runs on this builder, and how a keep's VM tests' traces
-//! give way to one. A gate holds a lock, shared, for as long as it runs;
+//! Whether a gate runs on this builder, and how a keep gives way to one.
+//! A gate holds a lock, shared, for as long as it runs. A keep beside it
+//! begins no further evaluation of the base's checks, so each kind goes
+//! one chunk at a time until the gates are through (`may_evaluate`): on
+//! 7 December a keep that evaluated as a gate does, beside two gates
+//! that each evaluated a base no keep held, made three trees at once,
+//! and the room sat at its memory limit for twenty minutes while each
+//! gate's evaluation took half an hour. It gives way to no run that
+//! waits for the very record it evaluates, which says so beside the
+//! record (`awaits`): such a gate holds the lock while it waits, and a
+//! keep slowed for it would keep it waiting several times longer. The
+//! ordinary checks a keep traces alone afterwards are left to memory's
+//! pace, each far lighter than a chunk (`alone.rs`). The VM tests it
+//! traces alone after that have a pace of their own:
 //! a keep beside it traces its VM tests `AT_ONCE_BESIDE_A_GATE` at a time,
 //! as memory allows, and begins none after `BESIDE_A_GATE` but the first,
 //! so the next head's record isn't held back. On 13 November keeps that
@@ -79,6 +91,108 @@ fn a_gate_runs(lock: &Path) -> bool {
         Err(fs::TryLockError::WouldBlock) => true,
         Err(fs::TryLockError::Error(_)) => false,
     }
+}
+
+/// Whether this run is a keep, which gives way to the gates here.
+static KEEPING: AtomicBool = AtomicBool::new(false);
+
+/// Say this run is a keep, from here on.
+pub fn keeping() {
+    KEEPING.store(true, Ordering::Relaxed);
+}
+
+/// Each record this run evaluates under its lock (`checks::kept`).
+static EVALUATING: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// A record this run evaluates, until this is dropped.
+pub struct Evaluating(PathBuf);
+
+/// Say this run evaluates the record at `path` until what this gives
+/// is dropped, so a keep knows which records a run may wait on it for.
+pub fn evaluating(path: &Path) -> Evaluating {
+    let mut all = EVALUATING.lock().unwrap_or_else(PoisonError::into_inner);
+    all.push(path.to_owned());
+    Evaluating(path.to_owned())
+}
+
+impl Drop for Evaluating {
+    fn drop(&mut self) {
+        let mut all = EVALUATING.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(at) = all.iter().position(|path| *path == self.0) {
+            all.swap_remove(at);
+        }
+    }
+}
+
+/// The records this run evaluates now.
+fn evaluated() -> Vec<PathBuf> {
+    EVALUATING
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+/// Where a run says it waits for the record at `path`.
+fn awaited_at(path: &Path) -> PathBuf {
+    path.with_extension("awaited")
+}
+
+/// Say this run waits for the record at `path`, which another
+/// evaluates, until what this gives is dropped; nothing when it can't
+/// be said, and the run waits regardless.
+pub fn awaits(path: &Path) -> Option<fs::File> {
+    held(&awaited_at(path))
+}
+
+/// Whether a run waits for the record at `path`, seen as a gate is. A
+/// record no run ever waited for has no file, and asking makes none.
+pub fn is_awaited(path: &Path) -> bool {
+    let said = awaited_at(path);
+    said.exists() && a_gate_runs(&said)
+}
+
+/// Whether another run waits for a record this one evaluates.
+pub fn awaited() -> bool {
+    evaluated().iter().map(PathBuf::as_path).any(is_awaited)
+}
+
+/// Whether a run may begin a further evaluation beside the one it
+/// always has under way: none while memory stalls, and a keep none
+/// while a gate runs here, whose turn it would share. The keep goes on
+/// one chunk at a time, a few gigabytes where eight held thirty, and
+/// takes the rest up again once no gate holds the lock, or once a run
+/// waits for what it evaluates: that run evaluates nothing of the
+/// record's itself, so the keep does its work and slows no one.
+pub fn may_evaluate() -> bool {
+    may_evaluate_at(
+        KEEPING.load(Ordering::Relaxed),
+        &lock(),
+        &awaited,
+        crate::pressure::memory_stalled,
+    )
+}
+
+/// As `may_evaluate`, of a run that is a keep where `keeping`, beside
+/// the gates that hold `lock`, one of which waits for what it
+/// evaluates where `awaited` says so, on a machine whose memory stalls
+/// as `memory_stalled` says.
+fn may_evaluate_at(
+    keeping: bool,
+    lock: &Path,
+    awaited: &dyn Fn() -> bool,
+    memory_stalled: fn() -> bool,
+) -> bool {
+    static SAID: AtomicBool = AtomicBool::new(false);
+    if keeping && a_gate_runs(lock) && !awaited() {
+        if !SAID.swap(true, Ordering::Relaxed) {
+            eprintln!(
+                "changed-checks: a gate runs here, so this keep evaluates one chunk at a \
+                 time while one does and none waits for what it evaluates"
+            );
+        }
+        return false;
+    }
+    !memory_stalled()
 }
 
 /// How a keep paces its VM tests' traces beside the gates on its builder:
@@ -195,7 +309,7 @@ impl Drop for Begun<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scratch::Scratch;
+    use crate::scratch::{Scratch, a_while, soon};
 
     #[test]
     fn a_gate_holding_its_lock_is_seen_running_until_every_gate_lets_go() {
@@ -211,14 +325,98 @@ mod tests {
         // A program another test starts meanwhile holds a copy of the lock's
         // file until it runs, and with it the lock, so it's let go once that
         // copy is: seen held just after both let go here (13 November).
-        let let_go = (0..200).any(|_| {
-            let runs = a_gate_runs(&lock);
-            if runs {
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            !runs
-        });
-        assert!(let_go, "a gate was seen a second after both let go");
+        let let_go = soon(|| !a_gate_runs(&lock));
+        assert!(let_go, "a gate was seen a while after both let go");
+    }
+
+    #[test]
+    fn beside_a_gate_a_keep_begins_no_further_evaluation() {
+        // On 7 December a keep of main's head went beside two gates
+        // that each evaluated a base no keep held: three trees at
+        // once, eight evaluations a tree, took the room to its memory
+        // limit, and each gate's evaluation took half an hour.
+        let scratch = Scratch::new("gating-keep");
+        let lock = scratch.join("changed-checks/gating.lock");
+        let calm: fn() -> bool = || false;
+        let stalled: fn() -> bool = || true;
+        let unawaited = || false;
+        fs::create_dir_all(lock.parent().expect("its folder")).expect("made");
+        assert_eq!(
+            (
+                may_evaluate_at(true, &lock, &unawaited, calm),
+                may_evaluate_at(true, &lock, &unawaited, stalled),
+            ),
+            (true, false),
+            "with no gate here, a keep began no further evaluation, or began one while \
+             memory stalled"
+        );
+        let gate = held(&lock).expect("the gate's lock");
+        assert_eq!(
+            (
+                may_evaluate_at(true, &lock, &unawaited, calm),
+                may_evaluate_at(false, &lock, &unawaited, calm),
+                may_evaluate_at(false, &lock, &unawaited, stalled),
+            ),
+            (false, true, false),
+            "beside a gate a keep began a further evaluation, a gate began none, or one \
+             began while memory stalled"
+        );
+        // A gate cut from the head a keep evaluates waits for it, and
+        // holds the gates' lock while it does: a keep slowed for it
+        // would keep it waiting several times longer.
+        assert_eq!(
+            (
+                may_evaluate_at(true, &lock, &|| true, calm),
+                may_evaluate_at(true, &lock, &|| true, stalled),
+            ),
+            (true, false),
+            "a keep gave way to a gate that waits for what it evaluates, or began a \
+             further evaluation for it while memory stalled"
+        );
+        drop(gate);
+        // A program another test starts meanwhile holds a copy of the
+        // lock's file until it runs, and the lock with it, so the gate
+        // is seen gone once that copy is.
+        let again = soon(|| may_evaluate_at(true, &lock, &unawaited, calm));
+        assert!(
+            again,
+            "a keep took nothing up a while after the gate let go"
+        );
+    }
+
+    #[test]
+    fn a_run_that_waits_for_a_record_is_seen_by_the_run_that_evaluates_it() {
+        let scratch = Scratch::new("gating-awaited");
+        let (ours, theirs) = (
+            scratch.join("changed-checks/ours-x86_64-linux.json"),
+            scratch.join("changed-checks/theirs-x86_64-linux.json"),
+        );
+        fs::create_dir_all(scratch.join("changed-checks")).expect("made");
+        let begun = evaluating(&ours);
+        assert!(
+            evaluated().contains(&ours),
+            "a record this run evaluates wasn't among those it may be waited on for"
+        );
+        drop(begun);
+        assert!(
+            !evaluated().contains(&ours),
+            "a record this run is done evaluating was still among those it evaluates"
+        );
+        assert!(
+            !is_awaited(&theirs) && !awaited_at(&theirs).exists(),
+            "a record no run waits for was seen awaited, or asking left a file"
+        );
+        let waits = awaits(&theirs).expect("said");
+        assert!(is_awaited(&theirs), "a run waited for a record unseen");
+        drop(waits);
+        // A program another test starts meanwhile holds a copy of the
+        // file until it runs, and the lock with it, so it's let go once
+        // that copy is.
+        let let_go = soon(|| !is_awaited(&theirs));
+        assert!(
+            let_go,
+            "a record was seen awaited a while after its run let go"
+        );
     }
 
     #[test]
@@ -229,38 +427,105 @@ mod tests {
         let paced = Paced::beside_gates_at(lock, 4, || false);
         let asked = Asked::default();
         let (under_way, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let refused = AtomicBool::new(false);
         let items: Vec<usize> = (0..8).collect();
+        // Read once, so the traces together wait a while at most.
+        let (began, limit) = (Instant::now(), a_while());
         crate::checks::each_at_once(
             &items,
             16,
-            || asked.ask(|asked| paced.may_begin(asked)),
+            || {
+                let four = under_way.load(Ordering::Relaxed) >= 4;
+                let may = asked.ask(|asked| paced.may_begin(asked));
+                if four && !may {
+                    refused.store(true, Ordering::Relaxed);
+                }
+                may
+            },
             |_| {
                 let _begun = asked.begun();
                 let now = under_way.fetch_add(1, Ordering::Relaxed) + 1;
                 most.fetch_max(now, Ordering::Relaxed);
-                // Each waits, for up to a second, until four are under way,
-                // so the run can't end before the threads that asked begin.
-                let began = Instant::now();
-                while under_way.load(Ordering::Relaxed) < 4
-                    && began.elapsed() < Duration::from_secs(1)
+                // Each stays under way until a trace that asked while
+                // four were was refused, so one let begin beside four
+                // is counted: a worker refused asks again a second on.
+                // Four that left as soon as four were seen left a fifth
+                // nanoseconds to be counted in. More than four seen is
+                // the case failed already, and waits for nothing.
+                while !refused.load(Ordering::Relaxed)
+                    && most.load(Ordering::Relaxed) <= 4
+                    && began.elapsed() < limit
                 {
                     std::thread::sleep(Duration::from_millis(5));
                 }
-                most.fetch_max(under_way.load(Ordering::Relaxed), Ordering::Relaxed);
                 under_way.fetch_sub(1, Ordering::Relaxed);
                 Ok::<_, ()>(())
             },
         )
         .expect("traced");
         assert_eq!(
-            most.into_inner(),
-            4,
-            "beside a gate, the most traces under way at once wasn't 4"
+            (most.into_inner(), refused.into_inner()),
+            (4, true),
+            "beside a gate, the most traces under way at once wasn't 4, or no trace that \
+             asked beside four was refused"
         );
         assert!(
             !paced.may_begin(3),
             "beside a gate, a fifth trace was let begin beside four"
         );
+    }
+
+    #[test]
+    fn asks_made_together_take_the_last_place_once() {
+        // Every thread reads the places taken as it asks, and the
+        // answer here is slow, so without their lock each reads none
+        // taken before the first is answered, and all take the place.
+        let asked = Asked::default();
+        let go = AtomicBool::new(false);
+        let yeses = AtomicUsize::new(0);
+        std::thread::scope(|scope| {
+            for _ in 0..6 {
+                scope.spawn(|| {
+                    // Held until all six are started, and no longer
+                    // than the paced while: a thread the host refused
+                    // to start then fails the case, where five held
+                    // at a barrier for a sixth would hang it.
+                    crate::scratch::soon(|| go.load(Ordering::Relaxed));
+                    let yes = asked.ask(|under_way| {
+                        std::thread::sleep(Duration::from_millis(20));
+                        under_way < 1
+                    });
+                    yeses.fetch_add(usize::from(yes), Ordering::Relaxed);
+                });
+            }
+            go.store(true, Ordering::Relaxed);
+        });
+        assert_eq!(
+            yeses.into_inner(),
+            1,
+            "six threads asking together for one place weren't given it once"
+        );
+    }
+
+    #[test]
+    fn a_trace_that_ends_gives_its_place_back() {
+        // A place kept by a trace that ended leaves a keep beside a
+        // gate tracing one at a time after its first few.
+        let asked = Asked::default();
+        let free = |under_way: usize| under_way == 0;
+        assert!(asked.ask(free), "a free place was refused");
+        let begun = asked.begun();
+        // The first of a run's traces begins without asking, and
+        // takes no place to give back.
+        drop(asked.begun());
+        assert!(
+            !asked.ask(free),
+            "a place taken was given twice, or a trace begun unasked gave one back"
+        );
+        drop(begun);
+        assert!(asked.ask(free), "a trace that ended kept its place");
+        drop(asked.begun());
+        assert!(asked.ask(free), "a second trace that ended kept its place");
     }
 
     #[test]

@@ -225,8 +225,7 @@ QtObject {
         // does loses nothing: every query and every prefix of one, each a
         // letter of the alphabet alone too, finds the same things with the
         // word starts tested first as it does with them not (a match that
-        // wants its positions tests neither mask), and a text's starts say
-        // the same as its prepared self's.
+        // wants its positions tests neither mask).
         const alone = Array.from("abcdefghijklmnopqrstuvwxyz0123456789");
         const prefixes = Object.keys(firsts).concat(nothing, Object.keys(atMost))
             .reduce((all, q) => all.concat(Array.from(q, (_, i) => q.slice(0, i + 1))), alone);
@@ -242,9 +241,6 @@ QtObject {
                     unstarted++;
             }
         }
-        for (const item of things)
-            if (Fuzzy.starts(item.text) !== item.starts)
-                failures.push(`"${item.text}" starts its words differently said alone`);
         if (unstarted === 0)
             failures.push("no thing was passed over by its word starts");
         // The letters after an apostrophe are the word's own, as in
@@ -252,11 +248,154 @@ QtObject {
         // lands on the S that starts "Show what's on" or "Settings", which
         // the find washes, not on the s of "what's" or "Joel's". They still
         // start a word to be found by, so "roll" finds "rock'n'roll".
-        for (const [query, text, at] of [["s", "Show what's on", 0],
-            ["s", "Joel's Settings", 7], ["roll", "Play rock'n'roll", 12]]) {
+        const ownLetters = [["s", "Show what's on", 0],
+            ["s", "Joel's Settings", 7], ["roll", "Play rock'n'roll", 12]];
+        for (const [query, text, at] of ownLetters) {
             const landed = Fuzzy.match(Fuzzy.prepare(text), Fuzzy.words(query), true).positions;
             if ((landed ?? [])[0] !== at)
                 failures.push(`"${query}" landed at ${quoted(landed)} in "${text}", not at ${at}`);
+        }
+        // A mark past ASCII ends a word as ASCII's do, so the word after a
+        // curled quote, a long dash, an inverted mark or a bullet starts
+        // there and is found by its start; with no case each was taken
+        // for a letter, and the word after it began nothing. The curled
+        // apostrophe reads as the straight one. What an unseen character
+        // or a space past ASCII does is fuzzy.json's to hold, for both
+        // matchers at once.
+        const afterMark = [["quar", "\u201cQuarterly\u201d plan", 1],
+            ["draft", "Plan\u2014draft", 5], ["hola", "\u00a1Hola!", 1],
+            ["more", "Budget\u2022more", 7], ["done", "2026\u201327\u2026done", 8],
+            ["roll", "Play rock\u2019n\u2019roll", 12], ["s", "Joel\u2019s Settings", 7]];
+        for (const [query, text, at] of afterMark) {
+            const landed = Fuzzy.match(Fuzzy.prepare(text), Fuzzy.words(query), true).positions;
+            if ((landed ?? [])[0] !== at)
+                failures.push(`"${query}" landed at ${quoted(landed)} in "${text}", not at ${at}`);
+        }
+        // A hyphen or an apostrophe past ASCII is typed as a keyboard's:
+        // these are the words Provider.qml's thing closes up among a
+        // row's keywords, so a name written with one gains what one
+        // written in ASCII does.
+        const alike = Fuzzy.words("Join a Wi\u2011Fi e\u2010mail What\u2019s").join(" ");
+        if (alike !== "join a wi-fi e-mail what's")
+            failures.push(`a hyphen and an apostrophe past ASCII were typed as "${alike}"`);
+
+        // A row found by a word its name doesn't say shows that word after
+        // its name, and none its name says already: a word typed that
+        // starts one of the name's, wherever the matcher starts one and
+        // with a hyphen closed up, or one of them in the plural, which was
+        // printed on every review's row. A word that only ends in s, or
+        // runs on from a name's word some other way, or is the plural of
+        // a word too short to have one, or an -es after no hiss, is still
+        // shown, and so is a word of the row's own that starts as an -es
+        // plural does.
+        const suspend = ["Suspend the machine", "suspend the machine sleep hibernate"];
+        const review = ["Review jsama/tern#12",
+            "review jsama/tern#12 reviews asked to review pull requests changes"];
+        const wifi = ["Join a Wi-Fi network", "join a wi-fi network wifi wireless"];
+        const box = ["Box", "box boxes boxed crate"];
+        const marked = ["(Review) tern: now", "(review) tern: now reviews terns changes"];
+        const short = ["Do it as a guest", "do it as a guest its does guests login"];
+        const writer = ["LibreOffice Writer", "LibreOffice Writer word processor offices"];
+        const noted = ["Not now", "not now note notes notebook later"];
+        const fenced = ["[Review] ~tern~ {(Wi-Fi)} `box`_",
+            "[review] ~tern~ {(wi-fi)} `box`_ reviews terns wifi boxes changes"];
+        const curled = ["\u201cReview\u201d tern", "\u201creview\u201d tern reviews changes"];
+        const dashed = ["Plan\u2014draft now", "plan\u2014draft now drafts later"];
+        const unbroken = ["Join a Wi\u2011Fi network", "join a wi\u2011fi network wifi wireless"];
+        const long = `a${"!".repeat(20000)}b Review`;
+        // Review ends inside what's read of a name and tern one letter past it.
+        const edged = `${"a ".repeat(95)}Review tern`;
+        const echoes = [["sleep", suspend, "sleep"],
+            ["sl", suspend, "sleep"], ["sus", suspend, ""], ["sus hib", suspend, "hibernate"],
+            ["reviews", review, ""], ["review", review, ""], ["REVIEWS jsama", review, ""],
+            ["pull req", review, "pull requests"], ["reviews ch", review, "changes"],
+            ["asked", review, "asked"], ["wifi", wifi, ""], ["wire", wifi, "wireless"],
+            ["re", review, ""],
+            ["boxes", box, ""], ["cr", box, "crate"], ["", suspend, ""],
+            ["sleep", ["Suspend", ""], ""],
+            // Not narrowed to less than the plural, nor widened past it.
+            ["changes", review, "changes"], ["requests", review, "requests"],
+            ["wireless", wifi, "wireless"], ["boxed", box, "boxed"],
+            ["boxers", ["Box", "box boxers crate"], "boxers"],
+            ["reviewers", ["Review tern", "review tern reviewers"], "reviewers"],
+            ["its", short, "its"], ["does", short, "does"], ["doe", short, "does"],
+            ["guests", short, ""],
+            // One letter short of an -es plural shows nothing, unless a
+            // word of the row's own starts so; and -es is no plural after
+            // a letter that doesn't hiss.
+            ["boxe", ["Box", "box boxes crate"], ""], ["boxe", box, "boxed"],
+            ["boxe", ["Box", "box boxed crate"], "boxed"],
+            ["note", noted, "note"], ["notes", noted, "notes"], ["noteb", noted, "notebook"],
+            ["note", ["Not now", "not now notebook"], "notebook"],
+            // Each hiss makes an -es plural the name's, and an h that
+            // isn't one of them makes none.
+            ["buses", ["Bus", "bus buses"], ""], ["buzzes", ["Buzz", "buzz buzzes"], ""],
+            ["watches", ["Watch", "watch watches"], ""],
+            ["brushes", ["Brush", "brush brushes"], ""],
+            ["bathes", ["Bath", "bath bathes"], "bathes"],
+            // A name's word starts where the matcher starts one, so a
+            // word typed from inside one is the name's and the others'
+            // echo stands, whichever was typed first.
+            ["tern ch", review, "changes"], ["tern pull", review, "pull"],
+            ["pull tern", review, "pull"], ["terns ch", review, "changes"],
+            ["office word", writer, "word"], ["offices", writer, ""],
+            ["offices", ["OfficeWriter", "OfficeWriter offices"], ""],
+            ["reviews", ["Reviewer tern", "reviewer tern reviews"], "reviews"],
+            ["libreo proc", writer, "processor"],
+            // At a digit and at a mark inside a word too, and in a name
+            // whose lower case isn't letter for letter.
+            ["10 songs", ["Top10", "top10 songs"], "songs"],
+            ["#12 ch", ["Review jsama/tern#12", "review jsama/tern#12 #12 changes"], "changes"],
+            ["reviews", ["\u0130stanbul Review", "review reviews changes"], ""],
+            ["reviews ch", ["\u0130stanbul Review", "review reviews changes"], "changes"],
+            // The row's other words are read the same way, so one found
+            // from inside is said whole, as the row writes it.
+            ["wifi", ["Join a network", "join a network wi-fi"], "wi-fi"],
+            ["fi", ["Join a network", "join a network wi-fi"], "wi-fi"],
+            ["mail", ["Thunderbird", "thunderbird e-mail"], "e-mail"],
+            ["gtk", ["Text Editor", "text editor (GTK) cross-platform"], "(gtk)"],
+            ["platform gtk", ["Text Editor", "text editor (GTK) cross-platform"], "cross-platform"],
+            ["office", ["Writer", "writer LibreOffice"], "libreoffice"],
+            ["proc", ["Writer", "\u0130stanbul writer processor"], "processor"],
+            // Letters from the middle of a word land on neither.
+            ["view", ["Review tern", "review tern viewer"], "viewer"], ["eep", suspend, ""],
+            // Marks of every kind around a name's word, and a hyphen
+            // behind one, leave it the name's.
+            ["reviews", marked, ""], ["terns", marked, ""], ["review", marked, ""],
+            ["reviews", fenced, ""], ["terns", fenced, ""], ["wifi", fenced, ""],
+            ["boxes", fenced, ""], ["[review] ch", fenced, "changes"],
+            // A mark past ASCII too: a word in curled quotes or after a
+            // long dash is the name's, as its plural is.
+            ["reviews", curled, ""], ["reviews ch", curled, "changes"],
+            ["drafts", dashed, ""], ["draft la", dashed, "later"],
+            // A hyphen past ASCII closes up as ASCII's does, and a word
+            // of the row's own is said as the row writes it, its hyphen
+            // or apostrophe past ASCII kept, also where a letter's lower
+            // case is two and the text is made from its codes.
+            ["wifi", unbroken, ""],
+            ["mail", ["Thunderbird", "thunderbird e\u2010mail"], "e\u2010mail"],
+            ["what's", ["News", "news what\u2019s new"], "what\u2019s"],
+            ["what", ["Writer", "\u0130stanbul writer what\u2019s"], "what\u2019s"],
+            // A name another program wrote is read no further than a row
+            // draws it, however long its run of marks, and its other
+            // words no further than a bounded run: a word past either is
+            // not the name's, and past the second is not read at all.
+            ["reviews", [long, `reviews ${long}`], "reviews"],
+            ["review", [long, `reviews ${long}`], "reviews"],
+            ["reviews", [long, `${long} reviews`], ""],
+            ["reviews", [edged, "review tern reviews terns"], ""],
+            ["terns", [edged, "review tern reviews terns"], "terns"],
+            // A word that starts none of its own is passed over; and where
+            // no run of them says the rest in order, the first one's is
+            // shown.
+            ["sleep zzz", suspend, "sleep"], ["zzz sleep", suspend, "sleep"],
+            ["sleep zzz hib", suspend, "sleep hibernate"], ["hib sl", suspend, "hibernate"],
+            ["zzz", suspend, ""]];
+        for (const [typed, [name, keywords], want] of echoes) {
+            const said = Fuzzy.saidAs(typed, name, keywords);
+            if (said !== want)
+                failures.push(`"${typed}" over "${name}" said ${quoted(said)} after its name, `
+                    + `not ${quoted(want)}`);
         }
 
         // A text kept ready is made once while it reads the same, and
@@ -405,7 +544,11 @@ QtObject {
         // says, the cases the daemons' own matcher is held to too
         // (modules/ready-rows/src/fuzzy.rs), so the launcher and a daemon
         // answering its search find and rank alike. A text a query's list
-        // leaves out misses.
+        // leaves out misses. Each is asked as the launcher asks as well,
+        // its letters and word starts tested first, and scores the same.
+        // A new row is made by this engine, never by hand or another's: a
+        // query added with an empty list fails here for each text it
+        // finds, saying the score and places to write.
         const request = new XMLHttpRequest();
         request.open("GET", Qt.resolvedUrl("fuzzy.json"), false);
         request.send();
@@ -421,14 +564,22 @@ QtObject {
                 if (reads !== (said[at] ?? "none"))
                     failures.push(`"${query}" in "${cases.texts[at]}" gave ${reads}, `
                         + `where fuzzy.json says ${said[at] ?? "none"}`);
+                const quick = Fuzzy.match(item, Fuzzy.words(query), false).score;
+                if (quick !== got.score)
+                    failures.push(`"${query}" in "${cases.texts[at]}" scored ${quick} with its`
+                        + ` word starts tested first, and ${got.score} without`);
             });
         }
 
         // Said as warnings, since Qt keeps ordinary logging quiet.
         for (const failure of failures.concat(slow))
             console.warn(failure);
-        const asked = Object.keys(firsts).length + nothing.length + Object.keys(atMost).length + 9
-            + Object.keys(cases.found).length;
+        // Each list's cases, and the seven holds that stand alone: the word starts' pass
+        // and that it passed a thing over, the look-alikes typed, a kept text's two, a
+        // text made again and a run's places.
+        const asked = Object.keys(firsts).length + nothing.length + Object.keys(atMost).length
+            + ownLetters.length + afterMark.length + 7
+            + Object.keys(cases.found).length + echoes.length;
         console.warn(failures.length > 0 ? `${failures.length} of ${asked} went wrong`
             : slow.length > 0 ? `${slow.length} of ${asked} too slow in this process`
             : `all ${asked} held`);

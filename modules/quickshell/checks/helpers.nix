@@ -3,6 +3,9 @@
 # Each place's file takes what it needs of these by name, as do the reader's,
 # mpv's, Inkscape's and Spotify's launcher checks, which import it with the
 # arguments every folder's checks get.
+# Long because its harnesses, the shell offscreen and the shell on niri, are
+# each made of the one reading here of the account's shell and its stand-ins,
+# which a file apiece would have to be handed whole.
 {
   account,
   bareNixos,
@@ -285,12 +288,17 @@ let
       cp ${../../slack/SlackRows.qml} qs/SlackRows.qml
       cp ${../../slack/SlackUnreads.qml} qs/SlackUnreads.qml
       cp ${../../slack/SlackUnreads.js} qs/SlackUnreads.js
+      cp ${../../slack/SlackReadThere.js} qs/SlackReadThere.js
       cp ${../../slack/NewSlack.qml} qs/pieces/slack.qml
       cp ${../../slack/SlackProgram.qml} qs/launcher/slack-program.qml
       # The VMs come with a workstation's libvirt, which the account here
       # isn't, so its provider and what it imports are read as if it were.
       cp ${../../libvirt/Machines.qml} qs/launcher/vms.qml
       cp ${../../libvirt/Machines.js} qs/launcher/Machines.js
+      # What the receptors caught comes with a workstation's to-do daemon,
+      # which the account here isn't, so it's read as if it were.
+      cp ${../../to-do/Caught.qml} qs/launcher/caught.qml
+      cp ${../../to-do/Caught.js} qs/launcher/Caught.js
       # Neovim's and Chrome's acts are installed only where a machine brings
       # Neovim or Chrome, as the graphical example doesn't, so they're read
       # here as if one had.
@@ -335,6 +343,9 @@ let
       inputs ? [ ],
       # What more the account's shell is given, as a stand-in for a program.
       shell ? { },
+      # What more its configuration holds, each file by its path there, as
+      # what a provider given to the shell reads beside it.
+      beside ? { },
       # The screen's size, as 2880x1800, or null for nested-niri.sh's own.
       size ? null,
     }:
@@ -376,7 +387,8 @@ let
                 }
             }
           '';
-        };
+        }
+        // lib.mapAttrs (_: source: { inherit source; }) beside;
       inherit (pkgs) mesa;
       # A setting of the account's shell unit, by its name: the last assignment of it in
       # its Environment, as systemd takes the last, each entry's words split at its spaces.
@@ -527,6 +539,7 @@ let
       given ? [ ],
       inputs ? [ ],
       shell ? { },
+      beside ? { },
       parts ? [ ],
       every ? [ ],
     }:
@@ -552,6 +565,7 @@ let
           given
           inputs
           shell
+          beside
           checked
           python
           every
@@ -580,6 +594,7 @@ let
       given,
       inputs,
       shell,
+      beside,
       checked,
       python,
       every,
@@ -588,7 +603,7 @@ let
     { from, until }:
     shellOnNiri {
       name = runName;
-      inherit shell;
+      inherit shell beside;
       # Away only after an hour, since nobody types here but the check.
       away = 3600;
       # foot gives the launcher windows to find, drawn without a GPU,
@@ -668,11 +683,14 @@ let
       '';
       waiting = singleton "WaitingOnYou.qml" ''
         property var items: []
+        // Whether the items are a whole read, as a case says.
+        property bool heardNow: false
         property var now: []
         property var later: []
         property var foremost: null
         function titled(each) { return each.title; }
         function identity(each) { return each.title; }
+        function said(each) { return [each.title, each.why, each.ready].join(" "); }
         function questOf(each) { return ""; }
         function windowOf(each) { return null; }
         function settle(each, how) {}
@@ -690,8 +708,10 @@ let
       # Where an item is done names its session, and For You lists
       # the sessions wanting Joel and those to reopen.
       sessions = ../tests/stand-ins/now-sessions.qml;
-      # A look For You opens is opened through niri, which nothing here does.
+      # A look For You opens is opened through niri, which nothing here
+      # does; the window with the keys is the one the case names.
       niri = singleton "Niri.qml" ''
+        property var focused: null
         function spawn(command) {}
       '';
       # Now says a minute turned for the opening test, which these don't

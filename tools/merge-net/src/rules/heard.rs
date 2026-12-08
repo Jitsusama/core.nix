@@ -18,7 +18,7 @@
 
 use std::io::Write;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 
 use crate::rules::{self, agree, lock};
 
@@ -65,7 +65,7 @@ pub fn answered_from() -> Option<String> {
 /// The name git gives `text` as a file's contents, or nothing when git
 /// can't say.
 pub fn named_by_git(text: &str) -> Option<String> {
-    let mut git = Command::new("git")
+    let mut git = crate::gits::git()
         .args(["hash-object", "--stdin"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -403,7 +403,7 @@ mod tests {
         // though `ready` reads the list back from git by it.
         let name = answered_from().expect("git gave the built-in list no name");
         let file = concat!(env!("CARGO_MANIFEST_DIR"), "/must-run.txt");
-        let said = Command::new("git")
+        let said = std::process::Command::new("git")
             .args(["hash-object", "--no-filters", file])
             .output()
             .unwrap();

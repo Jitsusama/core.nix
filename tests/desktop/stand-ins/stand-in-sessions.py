@@ -8,7 +8,7 @@ shell hears sessions change as often as Joel's own do (2026-11-08: his openings 
 change 27 to 75 times in their first three seconds, and made 3,424 to 8,291 of its rows). It
 says when it has written them on its standard output, and takes its records away when it's
 stopped, so no later test finds them. Given `still` last, each keeps working or listening as it
-was and moves only its step, since a shut launcher hears the flip, which its foot counts.
+was and moves only its step, since the shell hears the flip, which its foot counts.
 
 Usage: stand-in-sessions FOLDER COUNT CHANGING BEAT_SECONDS [still]
 """

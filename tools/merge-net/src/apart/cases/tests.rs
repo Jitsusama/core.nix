@@ -238,27 +238,3 @@ fn a_pytest_file_given_a_case_each_stands_apart_after_the_rebase() {
         );
     }
 }
-
-#[test]
-fn only_a_test_file_or_list_of_modules_is_judged_before_the_rebase() {
-    let ours = format!("{BASE}{}", case("test_c_row_moves"));
-    let theirs = format!("{BASE}{}", case("test_d_row_stays"));
-    assert!(
-        super::super::would_stand_apart("tests/launcher-on-niri-test.py", BASE, &ours, &theirs),
-        "a pytest file given a case by each side"
-    );
-    assert!(
-        !super::super::would_stand_apart("tests/launcher_on_niri.py", BASE, &ours, &theirs),
-        "a Python file not named for a test"
-    );
-    let list = "[\n  ./a\n  ./c\n]\n";
-    assert!(
-        super::super::would_stand_apart(
-            "flake.nix",
-            list,
-            "[\n  ./a\n  ./b\n  ./c\n]\n",
-            "[\n  ./0\n  ./a\n  ./c\n]\n"
-        ),
-        "a list of modules given a line by each side"
-    );
-}

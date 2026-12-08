@@ -236,10 +236,10 @@ Scope {
     // Whether a row it made, let go as a change told it, is made again ahead, a few a turn,
     // while the launcher is open and these rows aren't wanted, rather than all at the step back
     // to them. A step back to Now made 31 to 37 of Quests' rows after 20 minutes of changes to
-    // their sessions, and 224 after its daemon started again (2026-11-23). Never while shut,
-    // with nothing drawn to step back to, nor for a launcher with no frames to pace them by,
-    // and only rows made before. A place whose rows change each second leaves it off, since
-    // each change would be made with nobody seeing it.
+    // their sessions, and 224 after its daemon started again (2026-11-23). Never for a
+    // launcher with no frames to pace them by, and only rows made before. Shut, they're made
+    // on a slow clock instead (`makingShut`). A place whose rows change each second leaves it off,
+    // since each change would be made with nobody seeing it.
     property bool madeAhead: false
     // The rows owed so, by key, and how many are made a turn, at least one, which a case sets
     // lower to see a batch span turns; no place sets it.
@@ -258,8 +258,56 @@ Scope {
     onMakingAheadChanged: aheadSoon()
 
     function owe(key) {
-        if (madeAhead && key in made)
-            owedAhead[key] = true;
+        if (!(madeAhead && key in made))
+            return;
+        owedAhead[key] = true;
+        shutSoon();
+    }
+
+    // Shut, the rows owed are made too, off any frame, so an opening's waking finds them
+    // made: told while shut, each was made as the launcher woke its place, in the turns an
+    // opening keeps short: with 50 of Quests' rows owed a waking took 5.5 to 6.3 ms on a cloud
+    // machine, and 1.3 to 2.2 with them made shut before (2026-12-08). They wait
+    // `aheadShutAfter` from the first owed, so a burst of tellings is made as one batch,
+    // and an opening owes only the rows told since they were last made. It is kept short:
+    // a row told again once made is made again whatever the while, about 0.07 ms each on
+    // that machine, and a longer one only leaves more owed at an opening (Joel's shut
+    // launcher once made 184 rows in 240 s, 2026-11-10, which a minute's while would leave
+    // 46 of). Then a turn's worth go each `aheadShutTurn`, the shell's other work between
+    // them. An opening stops it as it begins, before its first frame, the rest still owed,
+    // and one that ends unopened starts their while again: the launcher's `open` follows
+    // that frame, 81 to 258 ms on in a VM under load (Launcher.qml), and a turn in that
+    // while would make its rows in the turns an opening keeps shortest. Shut is read from
+    // `drawn`, the place's own word for the launcher's open, and only by a place that makes
+    // its rows ahead, so no other place's binding hears an opening for it.
+    property int aheadShutAfter: 10000
+    property int aheadShutTurn: 50
+    readonly property bool makingShut: madeAhead && active && !drawn
+        && maker?.launcher?.opening !== true
+    onMakingShutChanged: {
+        aheadShut.stop();
+        aheadShutMore = false;
+        shutSoon();
+    }
+    // Whether a turn's worth made shut left more owed, which go a turn on, and whether any
+    // waits its while or its turn now.
+    property bool aheadShutMore: false
+    readonly property bool aheadShutWaiting: aheadShut.running
+    Timer {
+        id: aheadShut
+
+        interval: ready.aheadShutMore ? ready.aheadShutTurn : ready.aheadShutAfter
+        onTriggered: ready.makeShut()
+    }
+    function shutSoon() {
+        if (makingShut && !aheadShut.running && Object.keys(owedAhead).length > 0)
+            aheadShut.start();
+    }
+    function makeShut() {
+        if (!makingShut)
+            return;
+        aheadShutMore = makeOwed();
+        shutSoon();
     }
 
     // Each turn after the launcher's next frame (its afterFrame), so no one frame makes them
@@ -290,12 +338,16 @@ Scope {
     function makeAhead() {
         if (!makingAhead || maker?.launcher?.open === false)
             return;
+        if (makeOwed())
+            aheadSoon();
+    }
+
+    // A turn's worth of the rows owed, made; whether more are owed after.
+    function makeOwed() {
         let count = 0;
         for (const key of Object.keys(owedAhead)) {
-            if (count >= Math.max(1, aheadEachTurn)) {
-                aheadSoon();
-                return;
-            }
+            if (count >= Math.max(1, aheadEachTurn))
+                return true;
             delete owedAhead[key];
             if (key in made || served(key) === null)
                 continue;
@@ -312,6 +364,7 @@ Scope {
                 unmade(key);
             }
         }
+        return false;
     }
 
     // Not watched, nothing is held, so nothing it made stands.
@@ -550,6 +603,13 @@ Scope {
     property var found: Found.foundOf(null, null)
     readonly property var foundMade: ({})
     property string asking: ""
+    // When the words asked were asked, for a place to tell an answer come within a frame of
+    // its key from one come late. Stamped once, as the ask is made: a place stamping it at each
+    // search of words still asked took a late answer as its key's own wherever anything
+    // searched again meanwhile, as the answer to the letters before does, and the cursor left
+    // a row moved to for the first (a council, 2026-12-08). Words asked again at a hello keep
+    // their key's time, as those typed inside a row do (`typedAt`).
+    property double askedAt: 0
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
     property int searchesEnded: 0
@@ -578,6 +638,10 @@ Scope {
     readonly property int searchlessFor: 60000
     // Said once an answer to `words` is held, for the place to show it.
     signal searched(string words)
+    // Said as an ask for words typed inside a row is let go unanswered (typedTaken): its answer
+    // is dropped once it comes and `searched` never says it, so whoever marked a key as waiting
+    // on it has nothing else to end the mark by.
+    signal typedLetGo
     // The keys found before their rows were served, each said once.
     readonly property var unserved: ({})
 
@@ -596,6 +660,8 @@ Scope {
         if (asking !== words && lostTwice !== words && asks && link) {
             asking = words;
             lost = null;
+            if (reasked !== words)
+                askedAt = Date.now();
             const ask = { ask: "search", place: ready.place, words: words };
             const ending = searchesEnded;
             link.find(most > 0 ? Object.assign(ask, { most: most }) : ask,
@@ -708,25 +774,67 @@ Scope {
     // key, as the search is.
     property var typedLost: null
     property string typedReasked: ""
+    // What was last listed inside a row, as `within` and its words, which tells words typed
+    // back to from the same words listed again (typedIn).
+    property string typedListed: ""
 
     // The rows made of `words` typed inside `within`'s row, or null where it
-    // can't answer; its last answer there stays till the next (`searched`).
+    // can't answer; its last answer there stays till the next (`searched`). Listing words
+    // other than those last listed is a key's doing; the same again is a refresh's, a late
+    // answer's take-in or the rows let go, which may come while the next key is held for its
+    // answer and lets no ask go: let go there, that key's answer was dropped, the key listed
+    // without it and its words asked a second time (a council, 2026-12-08).
     function typedIn(within, words) {
+        const asked = `${within}\n${words}`;
+        const rows = typedTaken(within, words, typedListed !== asked);
+        typedListed = asked;
+        return rows;
+    }
+
+    // typedIn's rows, asking the daemon where the words aren't answered or asked. `typedBack`
+    // says a key brought these words, by its weighing (typedAwaits) or its listing.
+    function typedTaken(within, words, typedBack) {
         const asked = `${within}\n${words}`;
         if (typedLost !== null && `${typedLost.within}\n${typedLost.words}` !== asked)
             typedLost = null;
         if (typedReasked !== asked)
             typedReasked = "";
-        if (typedAsking !== asked && !(typing.within === within && typing.words === words)) {
+        const answered = typing.within === within && typing.words === words;
+        if (typedAsking !== asked && !answered) {
             if (!link)
                 return null;
             typedAt = Date.now();
             typedAsk(within, words);
+        } else if (answered && !typing.refused && typedBack && typedAsking !== asked) {
+            // Typed back to words already answered, as a letter and a Backspace are, the ask
+            // for the words typed over is let go: taken, its answer stood as these words',
+            // which were then asked and taken a second time, so a group of Emoji listed gra's
+            // few for gr, the cursor sent to the first, until gr's own came back (a council,
+            // 2026-12-08). Words the daemon refused aren't answered: the ask typed over is
+            // kept, since its answer coming is what has them asked again.
+            const owed = typedAsking !== "";
+            typedAsking = "";
+            if (owed)
+                typedLetGo();
         }
         if (typing.within !== within)
             return [];
         return typing.refused ? null
             : typing.keys.map(key => rowAt(key)).filter(row => row !== null);
+    }
+
+    // Whether `words` typed inside `within`'s row wait on the daemon's answer, asked now if they
+    // aren't yet, as typedIn asks them, so a place can have the launcher hold a key's list for
+    // it a moment (Provider.qml's awaits). None waits once answered, or with no daemon to ask:
+    // its wire gone, nothing is asked here, since the link answers such an ask at once, with
+    // nothing, and that answer tells the launcher its rows changed (`searched`) from inside the
+    // very weighing of whether to hold the key (a council, 2026-12-08). The search asks it then,
+    // as it did before any key here was held.
+    function typedAwaits(within, words) {
+        if (!link || link.wire === null)
+            return false;
+        typedTaken(within, words, true);
+        return typedAsking === `${within}\n${words}`;
     }
 
     function typedAsk(within, words) {
@@ -737,7 +845,8 @@ Scope {
 
     // What was typed inside a row as the daemon went, asked once more as it comes back. It's
     // still timed from its key (`typedAt`), so its answer says how long after the key it
-    // came, and Emoji keeps its rows in place, as for a search asked again.
+    // came, and Emoji takes it as an answer come late, never as its key's own search, as for
+    // a search asked again.
     function typedReask() {
         const was = typedLost;
         typedLost = null;
@@ -791,6 +900,7 @@ Scope {
         typedAsking = "";
         typedLost = null;
         typedReasked = "";
+        typedListed = "";
     }
 
     // The rows an answer found, in its order, each as the place made it.

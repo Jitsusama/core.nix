@@ -567,7 +567,7 @@ fn stacked(name: &str, levels: &[&str]) -> (std::path::PathBuf, Vec<String>) {
     (repo, heads)
 }
 
-/// Lands the branch `lower` as the train does once main has moved:
+/// Lands the branch `lower` as a stack's lower change lands once main has moved:
 /// rebased onto main, so its head is no longer the one its round read,
 /// then merged by a merge commit. Then rebases `upper` onto main from
 /// `read`, the lower head the round read, giving the upper's new head.

@@ -151,6 +151,32 @@ impl Words {
         self.word("nothingToDo", &[])
     }
 
+    /// `find` given no words to type.
+    pub fn nothing_to_find(&self) -> String {
+        self.word("nothingToFind", &[])
+    }
+
+    /// Words that found nothing, said back.
+    pub fn unfound(&self, typed: &str) -> String {
+        self.word("unfound", &[("words", typed)])
+    }
+
+    /// The launcher still open once `find` waited for it, so asked nothing.
+    pub fn launcher_open(&self) -> String {
+        self.word("launcherOpen", &[])
+    }
+
+    /// Collections whose answer hadn't come once `find` waited for it,
+    /// by name, so what the words find may be more than was told.
+    pub fn find_awaits(&self, names: &str, typed: &str) -> String {
+        self.word("findAwaits", &[("names", names), ("words", typed)])
+    }
+
+    /// An answer to `find` this program doesn't know, never a miss.
+    pub fn strange_found(&self) -> String {
+        self.word("strangeFound", &[])
+    }
+
     /// `completion` given no shell to write it for.
     pub fn no_shell(&self) -> String {
         self.word("noShell", &[])

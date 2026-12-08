@@ -5,7 +5,7 @@
 //! saw them fail, and said every head passed. An entry naming `subtests`
 //! excuses a failed run only when every subtest that failed in it is one
 //! of them, so a new failure in the same test is searched for and
-//! reverted like any other. An entry naming none excuses the whole test,
+//! held like any other. An entry naming none excuses the whole test,
 //! as every entry did before.
 //!
 //! A test may have several entries, one for each time the net listed it,
@@ -26,14 +26,6 @@ use serde_json::{Value, json};
 pub fn whole(list: &Value) -> Vec<String> {
     entries(list)
         .filter(|entry| named(entry).is_empty())
-        .filter_map(|entry| entry["test"].as_str().map(str::to_owned))
-        .collect()
-}
-
-/// Every test `list` has an entry for, whole or by its subtests.
-#[must_use]
-pub fn tests(list: &Value) -> BTreeSet<String> {
-    entries(list)
         .filter_map(|entry| entry["test"].as_str().map(str::to_owned))
         .collect()
 }
@@ -415,7 +407,14 @@ mod tests {
             r#"[{"test": "vm-a", "subtests": ["test_x"]}, {"test": "vm-a"}]"#,
         );
         let both = at(&shown(&[old, a]), "main").unwrap();
-        assert_eq!(tests(&both), set("vm-a"), "the folder wasn't read alone");
+        let read: BTreeSet<&str> = entries(&both)
+            .filter_map(|entry| entry["test"].as_str())
+            .collect();
+        assert_eq!(
+            read,
+            BTreeSet::from(["vm-a"]),
+            "the folder wasn't read alone"
+        );
         assert_eq!(entries(&both).count(), 2, "a file's entries were dropped");
         assert_eq!(
             at(&shown(&[]), "main"),

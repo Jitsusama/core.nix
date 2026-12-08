@@ -17,8 +17,13 @@
 //!
 //! It keeps out of Joel's calls: it asks `a-call-is-on --here`, which hears
 //! a call on this machine by its microphone, before it starts and every five seconds after,
-//! and the calendar, keeping ten minutes clear of any meeting there. A run
-//! stopped or skipped writes nothing.
+//! and the calendar, keeping ten minutes clear of any meeting there. It
+//! keeps off while Joel is at the keys too, since its Chromiums load his
+//! apps' own slice, but for every other hour, so cadence still has one to
+//! read (src/gate.rs says how, and what it costs). A run its timer starts
+//! off its minute, as one started after a stop does at once, or one
+//! whose machine slept over the minute, is skipped too. A run stopped
+//! or skipped writes nothing.
 //!
 //! `call-under-load watch` watches Joel's own calls as they happen, and
 //! each hour's figures carry the worst of those since the hour before
@@ -90,9 +95,12 @@ fn help() -> Help {
             Help::new("run", "the hour's test call, as its timer runs it")
                 .example(
                     "call-under-load run",
-                    "measures the hour, unless Joel is in a call",
+                    "measures the hour, unless Joel is in a call; every other hour at the keys",
                 )
-                .exit(Exit::Done, "measured, or skipped for a call or a meeting")
+                .exit(
+                    Exit::Done,
+                    "measured, or skipped: a call, a meeting, Joel at the keys, a late tick",
+                )
                 .exit(
                     Exit::Unavailable,
                     "Chromium, the calendar or the call check isn't there",
@@ -418,6 +426,20 @@ fn cache() -> PathBuf {
     env_dir("XDG_CACHE_HOME", ".cache").join("call-under-load")
 }
 
+/// Where the run's unit names the minute past each hour, UTC, that its
+/// timer ticks at.
+const MINUTE: &str = "CALL_UNDER_LOAD_MINUTE";
+
+/// Why this run isn't the hour's, if its timer started it off its
+/// minute (`gate::off_the_tick`): systemd tells what a timer starts
+/// when it ticked, and the unit names its minute. A run started by hand
+/// is told neither, and runs.
+fn off_the_tick() -> Option<String> {
+    let ticked = std::env::var("TRIGGER_TIMER_REALTIME_USEC").ok();
+    let minute = std::env::var(MINUTE).ok();
+    gate::off_the_tick(ticked.as_deref(), minute.as_deref())
+}
+
 /// The hour's test call, and the figures written for cadence.
 fn run(context: &Context) -> Result<(), Failure> {
     unmanaged()?;
@@ -431,6 +453,11 @@ fn run(context: &Context) -> Result<(), Failure> {
             .say(&format!("no test call this hour: {why}\n"))
             .map_err(|error| unwritten(&error))
     };
+    // Before anything is asked or started: a tick made as the timer
+    // started lands in a switch's own minute.
+    if let Some(why) = off_the_tick() {
+        return skip(why);
+    }
     // Asked up to three times, as the watch does during the call, since
     // one slow answer under the heaviest load would drop just that hour.
     let mut asked = gate::a_call();
@@ -461,6 +488,9 @@ fn run(context: &Context) -> Result<(), Failure> {
     })?;
     let started = seconds_now();
     if let Some(why) = gate::kept_clear(&calendar, started * 1000, LONGEST * 1000) {
+        return skip(why);
+    }
+    if let Some(why) = gate::kept_off(&calendar, &runtime, &state(), started, LONGEST * 1000) {
         return skip(why);
     }
     // Chromium, never Google Chrome, which a managed machine enrols with

@@ -367,6 +367,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         collect = script "collect" ../../modules/linux-builder/collect.sh { };
         console-setup = script "console-setup" ../../modules/console/setup.sh { };
         declared-last = script "declared-last" ../../modules/git/declared-last.sh { };
+        disk-dirtiers-as-root =
+          script "disk-dirtiers-as-root" ../../modules/disk-dirtiers/dirtiers-as-root.sh
+            { };
         disk-guard-merged-on-github =
           script "disk-guard-merged-on-github" ../../modules/disk-guard/merged-on-github.sh
             { };
@@ -394,6 +397,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
           script "loader-first-in-boot-order" ../../modules/lanzaboote/loader-first.sh
             { };
         lock-follows = script "lock-follows" ../../modules/lock-follows/lock-follows.sh { };
+        lock-follows-lands = script "lock-follows-lands" ../../modules/lock-follows/lands.sh { };
         lock-for-sleep = script "lock-for-sleep" ../../modules/swayidle/lock-for-sleep.sh { };
         lock-screen = script "lock-screen" ../../modules/swayidle/lock-screen.sh { };
         mpv-command = script "mpv-command" ../../modules/mpv/command.sh { };
@@ -679,6 +683,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
               orchestrator = "O";
               owners.crashes = "A";
               checkouts.mycelium = "/src/mycelium";
+              openWork = "/kept/open-work-counts.json";
               revive = {
                 restart = "pi";
                 orchestrators = [ "R" ];

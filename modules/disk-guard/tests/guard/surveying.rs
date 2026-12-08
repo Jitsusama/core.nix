@@ -15,7 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 /// A tick `seconds` after `start`, in a boot an hour old then.
-fn after(start: f64, seconds: f64) -> Tick {
+pub(crate) fn after(start: f64, seconds: f64) -> Tick {
     Tick {
         wall: start + seconds,
         monotonic: 3600.0 + seconds,
@@ -201,6 +201,7 @@ fn a_producers_pass_leaves_what_a_boot_spent_to_be_judged() {
             every: Some(Span(std::time::Duration::from_hours(6))),
             from: None,
             watch: vec![stamp.clone()],
+            leaves_files: false,
             timeout: Span(std::time::Duration::from_secs(10)),
         },
     );

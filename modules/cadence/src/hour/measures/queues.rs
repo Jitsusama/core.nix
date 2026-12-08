@@ -10,18 +10,14 @@
 //!
 //! The priority workflow and nix-offload write a wait only once it ends,
 //! so a turn or a send still waiting shows only when it ends; the card
-//! says their flow as how many ended. The train keeps each rider aboard in
-//! a file of its own from when it boarded, so a rider still aboard counts
-//! its wait so far, and a stuck train shows at once; a rider that left
-//! without landing, refused or stepped off, counts its wait to when it
-//! left, so a train shedding riders doesn't read better than it is.
+//! says their flow as how many ended. Core's merge train was read here
+//! until the merge net stopped running one: its record is written no
+//! more, so its row read quiet for good and its ask could never close.
 //!
 //! A queue is quiet when nothing went through it, and quiet keeps its
 //! ask: a turn or a send is written only once it ends, so a queue wedged
 //! all day reads as one that held no work. One that let work through
 //! without saying how long it waited is unjudged and keeps its ask too.
-//! The train's quiet keeps it too: one that can't start turns each change
-//! away to merge alone and keeps no record of it, so it reads as idle.
 //! Each is judged by its p90 however few its waits: with fewer than
 //! seventeen that is the worst or the second worst, so the card says they
 //! were few, but a stuck wait on a quiet day was still waited.
@@ -72,8 +68,7 @@ pub const QUEUE: &str = "queue:";
 
 /// Said after a queue that let nothing through in the day: it says
 /// nothing of its wait, and its ask stays open, since a record written as
-/// each wait ends can't tell a queue that held no work from a wedged one,
-/// nor the train's record an idle train from one that can't start.
+/// each wait ends can't tell a queue that held no work from a wedged one.
 pub const QUIET: &str = ": none through in a day";
 
 /// Said after a queue whose record couldn't be read: it says nothing, and
@@ -118,8 +113,7 @@ const HOLDS: &str = "which keeps its ask open";
 /// nothing (#8262's round, F22).
 const TURNED_AWAY: [i64; 2] = [75, 64];
 
-/// The net's keeper keeps the sends and the train, whose records
-/// nix-offload and merge-net's train write.
+/// The net's keeper keeps the sends, whose record nix-offload writes.
 const KEEPER: &str = crate::hour::NET_RULES;
 
 /// The harness's owner keeps its priority workflow, whose record gives
@@ -145,7 +139,7 @@ pub struct Queue {
 /// Every queue the card reads, so its targets can be checked against the
 /// definition of good.
 #[cfg(test)]
-pub const ALL: [&Queue; 4] = [&WALKS, &BUILDS, &SENDS, &TRAINS];
+pub const ALL: [&Queue; 3] = [&WALKS, &BUILDS, &SENDS];
 
 /// A World git run waits for a turn so runs don't collide; a turn longer
 /// than a minute is work held for nothing most of the time, since the
@@ -174,15 +168,6 @@ const SENDS: Queue = Queue {
     key: "sends",
     name: "a VM run's builder",
     target: 120.0,
-    owner: KEEPER,
-};
-
-/// A train's rider waits from boarding to landed; docs/delivery.md wants a
-/// change merged 20 minutes after its last commit, which boarding follows.
-const TRAINS: Queue = Queue {
-    key: "trains",
-    name: "core's merge train, aboard",
-    target: 1200.0,
     owner: KEEPER,
 };
 
@@ -409,51 +394,6 @@ fn sent(text: &str, now: i64, kept: &mut Sent) -> Measure {
     }
 }
 
-/// Each rider's wait on the train: each still `aboard`, by when it
-/// boarded, so far, and each that landed, fell or stepped off within the
-/// day before `now`, from when it boarded to then, where the line says so. Its flow
-/// is the riders, since a landing can carry several.
-fn trains(landed: &str, aboard: &[i64], now: i64) -> Passed {
-    let landings: Vec<serde_json::Value> = lines(landed)
-        .filter(|line| {
-            line["at"]
-                .as_i64()
-                .is_some_and(|at| at > now - DAY && at <= now)
-        })
-        .collect();
-    let riders = |field: &str| -> usize {
-        landings
-            .iter()
-            .map(|line| line[field].as_array().map_or(0, Vec::len))
-            .sum()
-    };
-    let (landed, left) = (riders("heads"), riders("fell") + riders("off"));
-    let mut waits: Vec<f64> = landings
-        .iter()
-        .flat_map(|line| {
-            let at = line["at"].as_i64().unwrap_or_default();
-            line["boarded"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(serde_json::Value::as_i64)
-                .map(move |boarded| at - boarded)
-        })
-        .chain(aboard.iter().map(|boarded| now - boarded))
-        .map(|waited| count(usize::try_from(waited).unwrap_or_default()))
-        .collect();
-    waits.sort_by(f64::total_cmp);
-    let flow = format!(
-        "{landed} landed in a day, {left} left unlanded, {} aboard",
-        aboard.len()
-    );
-    Passed {
-        waits,
-        through: landed + left + aboard.len(),
-        flow,
-    }
-}
-
 /// `queue`'s measure saying `says` and judged by nothing.
 fn unjudged(queue: &Queue, says: String) -> Measure {
     Measure {
@@ -508,26 +448,19 @@ fn measure(queue: &Queue, waits: Option<Passed>) -> Measure {
 }
 
 /// What the hour read of each queue's record: the text of each, or none
-/// where it couldn't be read, and when each rider aboard the train
-/// boarded. The sends' comes with the moment just before it was read,
-/// in seconds, which they are judged at.
+/// where it couldn't be read. The sends' comes with the moment just
+/// before it was read, in seconds, which they are judged at.
 pub struct Records<'a> {
     pub outcomes: Option<&'a str>,
     pub sends: Option<(&'a str, i64)>,
-    pub landed: Option<&'a str>,
-    pub aboard: Option<&'a [i64]>,
 }
 
 /// Each queue's measure at `now`, the sends' at their own read, from the
-/// priority workflow's outcomes, nix-offload's sends and the merge
-/// train's landings and riders, and what the last hour `kept` of the
-/// sends' use, brought up to this read where their record was read.
+/// priority workflow's outcomes and nix-offload's sends, and what the
+/// last hour `kept` of the sends' use, brought up to this read where
+/// their record was read.
 #[must_use]
 pub fn queues(read: &Records, now: i64, kept: &mut Sent) -> Vec<Measure> {
-    let train = read
-        .landed
-        .zip(read.aboard)
-        .map(|(landed, aboard)| trains(landed, aboard, now));
     vec![
         measure(&WALKS, read.outcomes.map(|o| turns(o, "world-walk", now))),
         measure(&BUILDS, read.outcomes.map(|o| turns(o, "build", now))),
@@ -535,7 +468,6 @@ pub fn queues(read: &Records, now: i64, kept: &mut Sent) -> Vec<Measure> {
             || measure(&SENDS, None),
             |(text, read_at)| sent(text, read_at, kept),
         ),
-        measure(&TRAINS, train),
     ]
 }
 

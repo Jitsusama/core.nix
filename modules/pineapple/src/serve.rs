@@ -25,7 +25,8 @@
 //! would send to Joel's own Slack, which nothing sends yet either.
 //!
 //! Long because the cases of a notice tried again drive its private look
-//! with a clock of their own, so they live beside it.
+//! with a clock of their own, so they live beside it, as does the case of
+//! the look at what a stop paused, private too and driven the same way.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -194,9 +195,20 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
     let mut unknocked = BTreeMap::new();
     let mut looked: Option<Vec<(String, u64, u128)>> = None;
     let mut made = Instant::now();
+    let mut tending = pause::Tending::default();
     loop {
         if let Some(plan) = pause.as_ref() {
-            hold_paused(plan, &state, &host);
+            let mut runs = pause::System { limit: STEP };
+            let mut journal = |line| eprintln!("{line}");
+            hold_paused(
+                plan,
+                &state,
+                &host,
+                now_ms(),
+                &mut tending,
+                &mut runs,
+                &mut journal,
+            );
         }
         let mark = mark(&state);
         // Looked at each time while a notice is to be sent again, so its
@@ -229,28 +241,31 @@ pub fn serve(serving: Serving) -> std::io::Result<()> {
     }
 }
 
-/// While a stop on everything stands, freezes agents' work started since;
-/// once it's resumed, undoes what it paused. Each is journalled.
-fn hold_paused(plan: &pause::Plan, state: &Path, host: &str) {
-    let mut runs = pause::System { limit: STEP };
-    match pause::tend(plan, state, host, now_ms(), &mut runs) {
-        Ok(tended) => {
-            if !tended.froze.is_empty() {
-                eprintln!(
-                    "paused agents' work started since: {}",
-                    tended.froze.join(", ")
-                );
-            }
-            if !tended.took.is_empty() {
-                eprintln!("{}", pause::said("resuming", &tended.took, None));
-            }
-        }
-        Err(error) => eprintln!("<4>couldn't tend what a stop paused: {error}"),
+/// One look at `at`, in milliseconds: while a stop on everything
+/// stands, freezes agents' work started since and refuses agents' starts
+/// found open; once it's resumed, undoes what it paused. It asks `runs`
+/// for each thing done on the machine and tells `tell` each line, a
+/// failure that lasts as `tending` rations it, a tend that fails whole
+/// among them. The daemon gives it the time, the machine's programs and
+/// its journal; it reads no clock and builds no runner or journal, so a
+/// case drives a look with each of its own.
+fn hold_paused(
+    plan: &pause::Plan,
+    state: &Path,
+    host: &str,
+    at: u64,
+    tending: &mut pause::Tending,
+    runs: &mut dyn Runs,
+    tell: &mut dyn FnMut(String),
+) {
+    for line in tending.tend(plan, state, host, at, runs) {
+        tell(line);
     }
 }
 
 /// Gives the other machines the stops they lack, as long as the daemon
-/// serves, journalling what each look says (src/pause/carry/look.rs).
+/// serves, journalling each line a look says as it says it
+/// (src/pause/carry/look.rs).
 fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
     let (mut looking, unread) = pause::carry::Looking::kept(state, now_ms());
     if let Some(line) = unread {
@@ -258,9 +273,9 @@ fn carry_each(plan: &pause::Plan, state: &Path, host: &str) {
     }
     loop {
         let mut runs = pause::System { limit: CARRY_STEP };
-        for line in looking.look(plan, state, host, now_ms(), &mut runs) {
+        looking.look(plan, state, host, now_ms(), &mut runs, &mut |line| {
             eprintln!("{line}");
-        }
+        });
         std::thread::sleep(CARRY_EVERY);
     }
 }
@@ -277,6 +292,22 @@ fn paused(
     if let Err(refused) = from_joel(PAUSE, stream) {
         return refused.answer();
     }
+    let mut runs = pause::System { limit: STEP };
+    pause_all(state, said, plan, host, now_ms(), &mut runs)
+}
+
+/// What Pause All Agents is answered once it is known to be Joel's, at
+/// `at`: the stop's line, or why none was made, which the journal is
+/// told too. A stop that failed is told first as [`pause::unwritten`]
+/// reads it, since one whose own record was kept stands all the same.
+fn pause_all(
+    state: &Path,
+    said: &Value,
+    plan: Option<&pause::Plan>,
+    host: &str,
+    at: u64,
+    runs: &mut dyn Runs,
+) -> Value {
     let refuse = |code: &'static str, message: String| {
         eprintln!("<4>refused pause: {message}");
         Refused { code, message }.answer()
@@ -290,19 +321,21 @@ fn paused(
     if let Some(id) = pause::stands(state) {
         return refuse(
             "paused-already",
-            format!("agents are already stopped, by {id}"),
+            format!("a stop on everything already stands, by {id}"),
         );
     }
-    let at = now_ms();
-    let mut runs = pause::System { limit: STEP };
-    match pause::stop(plan, state, &pause::id(at), host, at, &mut runs) {
+    let id = pause::id(at);
+    match pause::stop(plan, state, &id, host, at, runs) {
         Ok(took) => {
-            let sessions = pause::sessions(plan, &pause::recorded(&took), &mut runs);
+            let sessions = pause::sessions(plan, &pause::recorded(&took), runs);
             let line = pause::said("stopping", &took, sessions);
             eprintln!("Joel paused all agents: {line}");
             json!({"said": line})
         }
-        Err(error) => refuse("failed", format!("couldn't write the stop: {error}")),
+        Err(error) => refuse(
+            "failed",
+            format!("{}: {error}", pause::unwritten(state, &id)),
+        ),
     }
 }
 
@@ -685,9 +718,172 @@ fn dm(row: &Value) -> String {
     })
 }
 
+// The file every test binary names, so one hand writes each stand-in.
+// It is named out here since a path inside `mod tests` would start in
+// a folder of that module's own, which this crate has none of.
+#[cfg(test)]
+#[path = "../tests/shell_written/mod.rs"]
+mod shell_written;
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A machine with nothing running, answering each thing asked with
+    /// nothing said.
+    struct Idle;
+
+    impl Runs for Idle {
+        fn run(&mut self, _: &Path, _: &[String]) -> Result<String, String> {
+            Ok(String::new())
+        }
+    }
+
+    /// A machine that answers each thing asked with nothing said, and
+    /// keeps each: the program and what it was given.
+    #[derive(Default)]
+    struct Asked(Vec<(PathBuf, Vec<String>)>);
+
+    impl Runs for Asked {
+        fn run(&mut self, program: &Path, given: &[String]) -> Result<String, String> {
+            self.0.push((program.to_owned(), given.to_vec()));
+            Ok(String::new())
+        }
+    }
+
+    /// A plan that names systemd alone: no mycelium, timer, machine or
+    /// realm. Its systemctl is at a path no machine has, so a case that
+    /// got past its stand-in would ask nothing real.
+    fn names_systemd_alone() -> pause::Plan {
+        pause::Plan {
+            systemctl: PathBuf::from("/no/such/systemctl"),
+            mycelium: None,
+            timers: Vec::new(),
+            machines: Vec::new(),
+            realms: Vec::new(),
+            keep: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn a_look_takes_the_time_the_tending_the_machine_and_the_journal_it_is_given() {
+        const HOUR: u64 = 3_600_000;
+        let root = std::env::temp_dir().join(format!("pineapple-look-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("a state folder");
+        let plan = names_systemd_alone();
+        let (mut tending, mut machine) = (pause::Tending::default(), Asked::default());
+        let mut looked = |at: u64| {
+            let mut told = Vec::new();
+            let tell = &mut |line| told.push(line);
+            hold_paused(&plan, &root, "here", at, &mut tending, &mut machine, tell);
+            told
+        };
+        let failed = |told: &[String]| {
+            told.len() == 1 && told[0].starts_with("<4>couldn't tend what a stop paused: ")
+        };
+        fs::write(root.join("paused"), "").expect("a file where the pause folder goes");
+        let told = [looked(8), looked(9), looked(8 + HOUR)];
+        assert!(
+            failed(&told[0]) && told[1].is_empty() && failed(&told[2]),
+            "a look that fails whole tells why where it is told to, and the tending it was \
+             given holds that back until the time it was given is an hour on: {told:?}"
+        );
+        fs::remove_file(root.join("paused")).expect("the file in the way goes");
+        let said = json!({"scope": "all"});
+        let made = pause_all(&root, &said, Some(&plan), "here", 8 + HOUR, &mut Idle);
+        assert!(made["error"].is_null(), "a stop is made: {made}");
+        // Taking it waits until the stop's hold is gone, with any copy of it a child
+        // that another case forked keeps until it runs its program. It is let go below
+        // with unlock and not by closing it, since unlock frees it for each copy of
+        // this handle too: so the look after that can't find it held.
+        let lock = fs::File::create(root.join("paused/.lock")).expect("its lock");
+        lock.lock().expect("held, as by a stop that hangs");
+        let mut passed: Vec<Vec<String>> = (1..=11)
+            .map(|half| looked(8 + HOUR + half * 30_000))
+            .collect();
+        let eleventh = passed.pop().expect("eleven looks");
+        assert!(
+            passed.iter().all(Vec::is_empty)
+                && eleventh.len() == 1
+                && eleventh[0].starts_with("<4>what a stop paused has gone unlooked"),
+            "looks passed over are told at the first made five minutes of the time given \
+             after the first of them, and at none before: {passed:?} {eleventh:?}"
+        );
+        lock.unlock().expect("let go");
+        assert_eq!(
+            looked(8 + HOUR + 360_000),
+            [
+                "what a stop paused is no longer passed over",
+                "what a stop paused is tended again"
+            ],
+            "a look tells each of its lines, in the order they were answered"
+        );
+        let listed = |(program, given): &(PathBuf, Vec<String>)| {
+            program == &plan.systemctl && given.iter().any(|word| word == "list-units")
+        };
+        assert!(
+            machine.0.len() == 1 && listed(&machine.0[0]),
+            "of those looks only the last, which found a stop standing and wasn't passed \
+             over, asks anything, and it asks the machine it was given what runs: {:?}",
+            machine.0
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn pause_all_answers_a_stop_that_stands_as_standing_and_a_failed_one_by_its_record() {
+        let root = std::env::temp_dir().join(format!("pineapple-pause-all-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let plan = names_systemd_alone();
+        let asked = |state: &Path, at: u64| {
+            let answer = pause_all(
+                state,
+                &json!({"scope": "all"}),
+                Some(&plan),
+                "here",
+                at,
+                &mut Idle,
+            );
+            let error = &answer["error"];
+            let message = error["message"].as_str().unwrap_or_default().to_owned();
+            (error["code"].as_str().map(str::to_owned), message)
+        };
+        let unlocked = root.join("unlocked");
+        fs::create_dir_all(&unlocked).expect("a state folder");
+        fs::write(unlocked.join("paused"), "").expect("a file where the pause folder goes");
+        let (code, message) = asked(&unlocked, 7);
+        assert!(
+            code.as_deref() == Some("failed") && message.starts_with("couldn't write the stop: "),
+            "a stop that kept no record is told as one that couldn't be written: {message}"
+        );
+        let unnoted = root.join("unnoted");
+        fs::create_dir_all(unnoted.join("paused/stop-all-7.new"))
+            .expect("its record's way blocked");
+        let (code, message) = asked(&unnoted, 7);
+        assert!(
+            code.as_deref() == Some("failed")
+                && message.starts_with(
+                    "the stop stands, but not all of it was written: couldn't write what it \
+                     pauses here"
+                ),
+            "a stop whose own record was kept is told first as standing: {message}"
+        );
+        let whole = root.join("whole");
+        assert_eq!(
+            (asked(&whole, 7).0, asked(&whole, 8)),
+            (
+                None,
+                (
+                    Some("paused-already".to_owned()),
+                    "a stop on everything already stands, by stop-all-7".to_owned()
+                )
+            ),
+            "a stop is made, and one asked while it stands is told that it stands, and \
+             not that agents are stopped"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn a_notice_that_cant_be_sent_is_tried_again_then_told_unknocked() {
@@ -838,7 +1034,6 @@ mod tests {
 
     #[test]
     fn a_look_writes_every_new_row_down_before_it_knocks_any() {
-        use std::os::unix::fs::PermissionsExt;
         let state =
             std::env::temp_dir().join(format!("pineapple-written-first-{}", std::process::id()));
         let _ = fs::remove_dir_all(&state);
@@ -851,8 +1046,7 @@ mod tests {
             "#!/bin/sh\ncase $(cat {}) in *slack:C5:1.0*slack:C6:1.0*) exit 0 ;; esac\nexit 1\n",
             would.display()
         );
-        fs::write(&notify, script).expect("a stand-in is written");
-        fs::set_permissions(&notify, fs::Permissions::from_mode(0o755)).expect("it runs");
+        shell_written::program(&notify, &script);
         let knocking = Knocking {
             notify: Some(&notify),
             busctl: None,

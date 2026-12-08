@@ -1,7 +1,8 @@
 //! What wakes the daemon in a folder kept for the shell, his word's or
 //! the looks': a name there wakes a judging only while a to-do waits
-//! toward that folder, his word's own among them. What wakes it in a
-//! folder of its own is in `hears.rs`.
+//! toward that folder, his word's own among them, and what a receptor
+//! caught wakes none. What wakes it in a folder of its own is in
+//! `hears.rs`.
 
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -12,9 +13,11 @@ use std::time::{Duration, Instant};
 
 mod common;
 mod said;
+mod started;
 mod wakes;
-use common::{Running, command, state, to_dos, until};
+use common::{Running, state, to_dos, until};
 use said::{heard, refusal};
+use started::{command, written};
 use wakes::{lines_in_a_second, waits_on};
 
 /// The daemon laid out as its unit lays it, its verdicts and Joel's
@@ -37,14 +40,16 @@ fn beside_the_looks(dir: &Path) -> (Running, mpsc::Receiver<String>) {
     for_the_shell(dir, command)
 }
 
-/// The daemon over `dir` as its unit has it whole: Joel's word and
-/// the looks' folder both in `dir`, served and heard as
+/// The daemon over `dir` as its unit has it whole: Joel's word, the
+/// looks' folder and the receptors' all in `dir`, served and heard as
 /// `beside_his_word` is.
 fn as_its_unit_has_it(dir: &Path) -> (Running, mpsc::Receiver<String>) {
     fs::create_dir_all(dir.join("looks")).unwrap();
+    fs::create_dir_all(dir.join("receptors")).unwrap();
     let mut command = command(dir, Path::new("none"));
     command.arg("--settled").arg(dir.join("settled.json"));
     command.arg("--looks").arg(dir.join("looks"));
+    command.arg("--caught").arg(dir.join("receptors"));
     for_the_shell(dir, command)
 }
 
@@ -382,6 +387,24 @@ fn a_name_beside_joels_word_wakes_nothing_while_a_to_do_waits_among_the_looks() 
     );
     fs::write(dir.path().join("looks/x"), "").unwrap();
     until(&running, |v| state(v, "QEST-1:f") == Some("done"));
+}
+
+#[test]
+fn what_a_receptor_caught_wakes_no_judging() {
+    let dir = tempfile::tempdir().unwrap();
+    fs::create_dir_all(dir.path().join("waiting")).unwrap();
+    to_dos(dir.path(), "QEST-1", &waits_on(&dir.path().join("x")));
+    let (mut running, told) = as_its_unit_has_it(dir.path());
+    until(&running, |v| state(v, "QEST-1:f") == Some("waiting"));
+    assert!(falls_quiet(&mut running, &told), "it never fell quiet");
+    // A receptor writes at a rate of its own: what it caught is told
+    // to the shell, and no to-do is judged again for it.
+    written(
+        &dir.path().join("receptors/github.items.json"),
+        r#"{"source":"github","realm":"work","items":[]}"#,
+    );
+    let ticks = ticks_in_a_second(&mut running, &told);
+    assert_eq!(ticks, 0, "what a receptor caught woke a judging: {ticks}");
 }
 
 #[test]

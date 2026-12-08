@@ -102,7 +102,7 @@ impl Guard {
         }
         // A clear that found nothing inside its folder ran no pass to end
         // the telling, and its disk would say it clears until the next.
-        self.stop_telling(tick);
+        self.end_survey(tick, "clear", surveyed);
         ended?;
         self.remeasure = true;
         Ok(true)
@@ -140,10 +140,80 @@ impl Guard {
         let (mut scan, offers, surveyed) = self
             .offers(tick, Some(&producers))
             .inspect_err(|_| self.stop_telling(tick))?;
+        // Rested before any pass, on why its survey offered it nothing as
+        // the survey ends: a pass may run the others' commands for
+        // minutes, and a folder gone at the survey and back by then read
+        // as kept.
+        self.forget_offered(&offers);
+        let unoffered = self.unoffered(&names, &offers);
+        self.rest_unoffered(tick, unoffered);
         let produced = self.produce_on(tick, &offers, (Why::Producers, surveyed), &mut scan);
         // One that offered nothing ran no pass to end the telling.
-        self.stop_telling(tick);
+        self.end_survey(tick, "producers", surveyed);
         produced.map(|()| true)
+    }
+
+    /// Each of `names` its survey offered nothing among `offers`, with
+    /// why, as the survey found it: the keep that held it off, or what
+    /// its folder was. One the survey has no word for is rested all the
+    /// same, or the look would survey it each minute.
+    fn unoffered(&mut self, names: &[String], offers: &[Offer]) -> Vec<(String, String)> {
+        let offered = |name: &String| {
+            offers.iter().any(|offer| match &offer.action {
+                Action::Run { source, .. } => source == name,
+                _ => false,
+            })
+        };
+        let mut found = std::mem::take(&mut self.unoffered);
+        names
+            .iter()
+            .filter(|name| !offered(name))
+            .map(|name| {
+                let why = found.remove(name);
+                let why = why.unwrap_or_else(|| "its survey offering it nothing".to_owned());
+                (name.clone(), why)
+            })
+            .collect()
+    }
+
+    /// Rests each producer its survey offered nothing, by name with why,
+    /// so the owners' look hears it again only an hour on: news is spent
+    /// only by a run, and the look a minute on would otherwise survey for
+    /// nothing each minute. What it heard is kept rather than spent, so
+    /// it runs on it once its folder is back and free of keeps, an hour
+    /// on at most. Each survey that still offers it nothing rests it an
+    /// hour more, and the log says so when why isn't what it last said.
+    /// One a pass left untried is offered, so it isn't rested, and is
+    /// heard again a minute on.
+    fn rest_unoffered(&mut self, tick: &Tick, unoffered: Vec<(String, String)>) {
+        self.forget_wont_run();
+        for (name, why) in unoffered {
+            self.memory.unrun.insert(name.clone(), tick.wall);
+            if self.memory.unrun_why.get(&name) == Some(&why) {
+                continue;
+            }
+            if let Some(Source::Producer { path, .. }) = self.config.sources.get(&name) {
+                let path = path.display();
+                say!(
+                    "disk-guard: producer {name} on {path} didn't run, {why}; heard again an \
+                     hour on"
+                );
+            }
+            self.memory.unrun_why.insert(name, why);
+        }
+    }
+
+    /// Ends the telling of a survey's passes, journalling its walk when a
+    /// start it told has no pass line after it, its disk offering nothing
+    /// or no pass running there: a start with neither was cut short.
+    fn end_survey(&mut self, tick: &Tick, step: &'static str, surveyed: Walked) {
+        if !self.started.is_empty() {
+            // Stamped with the step, as its start and any pass are, so the
+            // journal's stable sort keeps it after its start and before
+            // the next step's lines.
+            self.journal_walk(tick.wall, step, surveyed, None);
+        }
+        self.stop_telling(tick);
     }
 
     /// Tells a pass for `why` at work on the first watched disk any of
@@ -179,6 +249,9 @@ impl Guard {
     ) -> io::Result<()> {
         let devices: BTreeSet<u64> = offers.iter().map(|offer| offer.device).collect();
         for device in devices {
+            // A folder that came onto a disk of its own since the step's
+            // start is watched from the next, which runs it: offered, it
+            // isn't rested.
             let Some(watched) = self.watched.get(&device) else {
                 continue;
             };
@@ -266,8 +339,9 @@ impl Guard {
             })
             .collect();
         let cleared = self.produce_on(tick, &inside, (Why::Ended, surveyed), &mut scan);
-        // One that found nothing inside ran no pass to end the telling.
-        self.stop_telling(tick);
+        // A tree with no builds left is common, and runs no pass to end
+        // the telling.
+        self.end_survey(tick, "ended", surveyed);
         cleared
     }
 
@@ -312,6 +386,13 @@ impl Guard {
         };
         for (path, band, responder) in asked {
             let reply = match self.collect(tick, &path, band) {
+                // One that ran out while the store is listed again may have
+                // left garbage only that listing names: on 7 December an
+                // asker told twice that the garbage ran out rested its
+                // disk six hours.
+                Ok(End::Exhausted) if self.relisting() => {
+                    Reply::Collected(crate::pass::RELISTING.to_owned())
+                }
                 Ok(end) => Reply::Collected(ending(&end)),
                 Err(why) => Reply::Error(why),
             };
@@ -361,11 +442,5 @@ impl Guard {
 /// not the path itself: a store root is a link into the store, which
 /// lies in the tree that holds the link.
 fn lies_in(path: &Path, tree: &Path) -> bool {
-    let resolved = match (path.parent(), path.file_name()) {
-        (Some(folder), Some(name)) => fs::canonicalize(folder).map(|folder| folder.join(name)),
-        _ => fs::canonicalize(path),
-    };
-    resolved
-        .unwrap_or_else(|_| path.to_path_buf())
-        .starts_with(tree)
+    super::surveying::where_it_lies(path).starts_with(tree)
 }

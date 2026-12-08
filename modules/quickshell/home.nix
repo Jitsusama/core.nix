@@ -902,13 +902,26 @@ let
     # the quest it says it runs under, read by its name alone, so the shell
     # never holds the secrets beside it (asker-says/src/main.rs).
     "POLKIT_ASKER_SAYS=${lib.getExe (pkgs.callPackage ./asker-says/package.nix { })}"
-  ];
+  ]
+  # The pi the machine's account names (modules/pi's program), which every
+  # session the shell starts on this machine runs (Sessions.qml's piWord).
+  # An account naming none, or with no pi, says nothing, and its sessions
+  # start pi by name. Quoted, as systemd splits an unquoted entry at its
+  # spaces and reads a quote as its own, with each % doubled so it reads
+  # none as a specifier.
+  ++
+    lib.optional (machinesPi != null)
+      ''"${lib.replaceStrings [ "%" ] [ "%%" ] (lib.escape [ "\\" "\"" ] "MACHINES_PI=${machinesPi}")}"'';
+  machinesPi = config.jitsusama.pi.program or null;
   # What the shell's environment never holds, whatever sets it, each name's
   # reason given where the unit takes them (UnsetEnvironment, below).
   shellUnsets = [
     "QT_QPA_PLATFORMTHEME"
     "QV4_PROFILE_WRITE_PERF_MAP"
-  ];
+  ]
+  # Where the account names no pi the shell hears none, whatever the
+  # login's environment holds under the name.
+  ++ lib.optional (machinesPi == null) "MACHINES_PI";
 in
 {
   imports = [
@@ -1653,13 +1666,14 @@ in
       };
       # A quick question to a model, asked last so any other answer comes
       # first, through the pi module's pi-ask, which picks the machine's
-      # plan, where the account has the pi module; and carried on in pi.
+      # plan, where the account has the pi module; and carried on in the
+      # machine's pi, as every session the shell starts is (Sessions.qml's
+      # piWord), unless a machine names another program as `session`.
       ask = {
         order = 130;
         source = "ask";
         enable = lib.hasAttrByPath [ "pi" "ask" ] config.jitsusama;
         command = "pi-ask";
-        session = "pi";
       };
       # A keyboard's layout and what can be done to it, where a keyboard's
       # module describes one (KeyboardLayout.qml), and empty elsewhere.
@@ -1803,9 +1817,10 @@ in
         label = "notices";
         tier = "when";
       };
-      # The one mark for what waits on Joel, while For You holds any: a
-      # session wanting him, a to-do, a look, a landing to try or a
-      # critical notice (pieces/ForYou.qml).
+      # The one mark for what needs Joel now, while anything does: a
+      # session wanting him, a to-do, a critical notice, sessions to
+      # reopen, or a look or landing to try once it presses
+      # (pieces/ForYou.qml).
       forYou = {
         order = 55;
         source = "forYou";

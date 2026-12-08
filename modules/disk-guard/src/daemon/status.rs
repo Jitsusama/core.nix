@@ -8,10 +8,11 @@ use crate::journal::Line;
 use crate::pass::{Disk, Goal, Learned, Outcome, Reclaimer, pass};
 use crate::plan::Candidate;
 use crate::state;
+use crate::state::paths::shown;
 use crate::units::{Size, float, whole};
 use serde::Serialize;
 use std::cell::Cell;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, PoisonError};
@@ -59,6 +60,7 @@ pub struct Status {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub failed: Option<LastPass>,
     /// The writers frozen now, for the desktop to offer to thaw.
+    #[serde(serialize_with = "crate::writers::told")]
     pub frozen: Vec<crate::writers::Frozen>,
     /// Who wrote most of the last minute's writes, while a disk is below
     /// healthy and one process did.
@@ -74,6 +76,11 @@ pub struct Status {
     /// given its disks to watch: the machine's.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub disks: Vec<crate::disks::DiskStatus>,
+    /// Why each cleanup command the guard won't run now won't, by the
+    /// name its offer goes by: what its log said once, while it holds,
+    /// a keep's hold judged again as the keeps or those reasons change.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub wont_run: BTreeMap<String, String>,
 }
 
 /// A process writing most of what's written, as the status file says it.
@@ -91,6 +98,10 @@ pub struct ClearedStatus {
     /// When, in wall seconds.
     pub at: f64,
     pub kind: String,
+    // Serde's own refuses a path that isn't UTF-8, so a trashed folder
+    // named in another encoding would keep the status file unwritten
+    // until twenty more things were cleared.
+    #[serde(serialize_with = "shown")]
     pub path: PathBuf,
     pub bytes: u64,
     pub says: String,
@@ -98,6 +109,7 @@ pub struct ClearedStatus {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct FilesystemStatus {
+    #[serde(serialize_with = "shown")]
     pub path: PathBuf,
     pub band: Band,
     pub free: u64,
@@ -230,6 +242,7 @@ pub struct Preview {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Passing {
     pub since: f64,
+    #[serde(serialize_with = "shown")]
     pub path: PathBuf,
     pub band: Band,
     pub why: String,
@@ -238,6 +251,7 @@ pub struct Passing {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct LastPass {
     pub at: f64,
+    #[serde(serialize_with = "shown")]
     pub path: PathBuf,
     pub band: Band,
     pub end: String,
@@ -525,7 +539,6 @@ impl Guard {
     }
 
     pub fn status(&self, now: f64) -> Status {
-        let bands = &self.config.bands;
         let home = self.home.as_deref();
         let nix_floor = self.nix_floor();
         let filesystems = self
@@ -533,7 +546,7 @@ impl Guard {
             .iter()
             .filter_map(|(&device, watched)| {
                 let space = watched.space?;
-                let thresholds = Thresholds::new(bands, space.total);
+                let thresholds = Thresholds::new(&self.config.bands, space.total);
                 let next = match watched.band {
                     Band::Healthy => Some(thresholds.filling),
                     Band::Filling => Some(thresholds.nearly_full),
@@ -627,6 +640,7 @@ impl Guard {
                 .disks
                 .as_ref()
                 .map_or_else(Vec::new, crate::disks::Watch::status),
+            wont_run: self.wont_run(now),
         };
         status.notice = crate::notices::standing(&status);
         if let Some((at, measured, grew)) =

@@ -99,6 +99,10 @@ fn a_critical_finding_nobody_decided_stands_until_it_is() {
         "a critical finding raised at an earlier head of the change, undecided, didn't \
          stand, a medium one did, or its subject ran past its first line"
     );
+    assert!(
+        found.in_doubt(),
+        "a critical finding nobody decided left no doubt of what its round found"
+    );
     let said = refusal("aaaaaaaaaaaa", &found);
     for part in [
         "1 finding a review round marked critical stands undecided",
@@ -175,6 +179,11 @@ fn a_pull_requests_finding_stands_through_a_push_no_round_read() {
             && found.unread[0].contains("pr-3.json lists no rounds as the harness keeps them"),
         "a rounds file listing no rounds held a head it can't be told to count for, \
          or went unsaid: {found:?}"
+    );
+    assert!(
+        found.in_doubt() && !Found::default().in_doubt(),
+        "a record that couldn't be read left no doubt of what its round found, or \
+         no record at all left some"
     );
     fs::remove_dir_all(&root).expect("the folder wasn't cleared");
 }

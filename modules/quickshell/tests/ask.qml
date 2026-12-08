@@ -107,6 +107,19 @@ ShellRoot {
         const question = ask.answer("what is a fjord?");
         expect("a question is answered", question.fallback !== true
             && question.note === "a quick answer, in a sentence or two", question);
+        // A question by its first word alone, with no "?": "what's" is one however its
+        // apostrophe is written, since a phone's keyboard and a pasted line curl it.
+        for (const [written, typed] of [["a keyboard's", "what's a fjord made of"],
+            ["a curled", "What\u2019s a fjord made of"], ["no", "whats a fjord made of"]]) {
+            const worded = ask.answer(typed);
+            expect(`what's with ${written} apostrophe asks a question, after anything found`,
+                worded !== null && worded.fallback === true
+                && worded.note === "a quick answer, in a sentence or two", worded);
+        }
+        const possessed = ask.answer("fjord's water level");
+        expect("and a word that only holds an apostrophe is a request still",
+            possessed !== null && possessed.note === "done through the launcher, where it can be",
+            possessed);
     }
 
     function answers() {
@@ -151,6 +164,12 @@ ShellRoot {
         until("the request is done", () => ask.stage === "answered", () => {
             const said = ask.answer("open kitty");
             expect("it says only what was done", said.copy === "It's open.", said);
+            // Carried on, it's told to a session under no program of its
+            // own, so Sessions starts the machine's pi for it.
+            ask.onward("open kitty", "It's open.").run();
+            expect("carried on, the session is told it under no program of its own",
+                Sessions.told.length === 1 && Sessions.told[0][1] === Sessions.home
+                && Sessions.told[0][2] === undefined, Sessions.told);
             Qt.callLater(() => Qt.exit(0));
         });
     }

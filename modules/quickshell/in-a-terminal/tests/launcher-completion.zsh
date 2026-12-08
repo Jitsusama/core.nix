@@ -80,7 +80,7 @@ refuse() {
   done
 }
 
-expect 'launcher ' show do
+expect 'launcher ' show do find
 expect 'launcher show ' now machine sessions-to-reopen
 expect 'launcher show m' machine
 refuse 'launcher show m' now
@@ -96,4 +96,12 @@ refuse 'launcher show zebra ' disk now
 expect 'launcher do machine ' disk power
 expect 'launcher do machine -' --yes
 refuse 'launcher do machine -- ' disk power
+# find's words are typed, never a row's name, so none is offered: not at
+# its first word, which fails only if its arm asks for names as show's
+# does, nor after a word naming a place whose rows the stand-in knows,
+# which its arm's return holds. Its flag is what fails without the arm at
+# all.
+refuse 'launcher find ' now machine sessions-to-reopen
+refuse 'launcher find machine ' disk power
+expect 'launcher find -' --json
 exit $failed

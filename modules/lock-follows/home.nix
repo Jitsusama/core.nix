@@ -2,13 +2,16 @@
 # itself: every 15 minutes, lock-follows (lock-follows.sh) opens a pull
 # request moving each to the commit its upstream's green branch names,
 # the newest whose checks all passed, once main's lock is behind, and
-# closes a draft it replaces. It opens it ready, for the merge train that
-# boards each by itself and lands it once its checks pass, with no person
-# reading it, and opens no other while one of its own is open ready. It
-# never merges itself; `ready = false` puts a person back before each
-# lands, and closing one by hand declines only its rev. Cadence's
-# mycelium-to-lock measure bars the wait at an hour, and a bump by hand
-# waits on someone noticing.
+# closes a draft it replaces. It opens it ready and opens no other while
+# one of its own is open ready, and it is that pull request's writer, so
+# it lands it as a writer does: each run gates its own open one once at
+# its head and merges it once `merge-net ready` passes there, with no
+# person reading it. A merge train landed these until 7 December 2026;
+# with none, one opened ready stood until a hand merged it. `merge =
+# false` leaves each to a hand, `ready = false` puts a person back
+# before each lands, and closing one by hand declines only its rev.
+# Cadence's mycelium-to-lock measure bars the wait at an hour, and a
+# bump by hand waits on someone noticing.
 #
 # It works in a clone of its own under the account's state folder, and
 # runs git, gh and nix as the account does, with the account's settings,
@@ -24,15 +27,21 @@
 let
   cfg = config.jitsusama.lock-follows;
   program = pkgs.callPackage ./package.nix { };
+  net = pkgs.callPackage ../../tools/merge-net/package.nix { };
   state = "${config.xdg.stateHome}/lock-follows";
-  # The account's own tools come first, the machine's next, and gh last,
-  # for an account without its own.
+  merging = cfg.ready && cfg.merge;
+  # The account's own tools come first, the machine's next, and gh and
+  # merge-net last, for an account without its own. nix-offload, which
+  # runs its gate, is the account's alone, as its settings are.
   path = lib.concatStringsSep ":" [
     "/etc/profiles/per-user/${config.home.username}/bin"
     "${config.home.homeDirectory}/.nix-profile/bin"
     "/run/wrappers/bin"
     "/run/current-system/sw/bin"
-    (lib.makeBinPath [ pkgs.gh ])
+    (lib.makeBinPath [
+      pkgs.gh
+      net
+    ])
   ];
 in
 {
@@ -81,10 +90,24 @@ in
     };
     ready = lib.mkOption {
       description = ''
-        Whether each pull request opens ready, for a merge train that boards
-        each new one by itself and lands it with no person reading it,
-        rather than as a draft. While one of its own is open ready, no
-        other opens; it is the train's until it merges or is closed.
+        Whether each pull request opens ready, to land with no person
+        reading it, rather than as a draft. While one of its own is open
+        ready, no other opens, until it merges or is closed.
+      '';
+      type = lib.types.bool;
+      default = true;
+    };
+    merge = lib.mkOption {
+      description = ''
+        Whether it lands each pull request it opened ready itself, as
+        its writer: it runs the gate once at its head, with each VM
+        test `merge-net needs` names to run first, and merges it once
+        `merge-net ready` passes there. It merges only its own commit,
+        moving the input's rev, narHash and lastModified alone, to a
+        rev at or behind `green`'s on the first-parent line of the
+        branch flake.lock follows, or on that line where `green` is
+        null. False leaves each one opened ready to a hand. It merges
+        nothing while `ready` is false.
       '';
       type = lib.types.bool;
       default = true;
@@ -112,7 +135,7 @@ in
     home.packages = [ program ];
 
     systemd.user.services.lock-follows = {
-      Unit.Description = "Opens a pull request moving core's lock on each followed input forward";
+      Unit.Description = "Opens, and lands, a pull request moving core's lock on each followed input forward";
       Service = {
         Type = "oneshot";
         ExecStart = lib.escapeShellArgs (
@@ -134,13 +157,16 @@ in
             cfg.green
           ]
           ++ lib.optional cfg.ready "--ready"
+          ++ lib.optional merging "--merge"
           ++ [ "--" ]
           ++ cfg.inputs
         );
         Environment = [ "PATH=${path}" ];
-        # A run takes seconds, so one hung on the network is stopped well
-        # before the next quarter's, not after core's three hours.
-        TimeoutStartSec = "10min";
+        # A run that only opens takes seconds, so one hung on the network
+        # is stopped well before the next quarter's. One that lands its
+        # own runs a gate, which waits its turn for up to an hour and
+        # then builds what the lock moved, and a VM test after it.
+        TimeoutStartSec = if merging then "3h" else "10min";
         # Whatever the account runs comes first.
         Slice = "background.slice";
       };

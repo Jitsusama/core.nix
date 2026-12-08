@@ -20,6 +20,8 @@
 //! - `file`: files another program writes whole, heard as each lands.
 //! - `inputs`: what every source last said, and every record made of it.
 //! - `sources`: each source followed on its own thread, heard in one loop.
+//! - `makings`: what making the rows takes of its thread, said each hour.
+//! - `floor`: the least time between makings that only the fleet asks.
 //! - `acts`: a session's acts, done by asking the node as the shell asks.
 //! - `sprout`: Start New Work, asked of the node as the shell asks.
 //! - `places`: where Start New Work can begin, as the node lists them.
@@ -28,6 +30,7 @@
 //! - `reopen`: the sessions there are to reopen, and what Joel said of them.
 //! - `recent`: the sessions closed this boot that Recent lists.
 //! - `landed`: what the sessions landed, and what of it Joel has read.
+//! - `seen`: the landings seen in a presence, kept past the five it holds.
 //! - `closed`: the closed orchestrators, and what reopening each needs.
 //! - `top`: Agents' top level, one row for each orchestration.
 //! - `networks`: the mycelium's other networks, one row after the tree.
@@ -61,11 +64,13 @@ pub mod drawer;
 pub mod feedback;
 pub mod figures;
 pub mod file;
+pub mod floor;
 pub mod inboxes;
 pub mod inputs;
 pub mod joels;
 pub mod kept_places;
 pub mod landed;
+pub mod makings;
 pub mod network_drawer;
 pub mod networks;
 pub mod offers;
@@ -74,6 +79,7 @@ pub mod recent;
 pub mod reopen;
 pub mod row;
 pub mod said;
+pub mod seen;
 pub mod served;
 pub mod session;
 pub mod shape;

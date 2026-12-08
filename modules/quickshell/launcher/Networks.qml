@@ -630,14 +630,10 @@ Provider {
         glanceSoon();
     }
 
-    Connections {
-        target: provider.launcher
-
-        function onOpenChanged() {
-            if (provider.launcher.open) {
-                provider.feltOpening(() => provider.look());
-                glancing.restart();
-            }
+    onLauncherFollowed: {
+        if (provider.launcherOpen) {
+            provider.feltOpening(() => provider.look());
+            glancing.restart();
         }
     }
 

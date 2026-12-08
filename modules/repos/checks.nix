@@ -15,8 +15,9 @@
   # as git lays them out, a reftable's included, read into one
   # repository for each remote, each checkout's store weighed and judged
   # due, every view of them fitting each width, and the GitHub receptor
-  # said with its counts, the changes asking review and the realm's
-  # owners, none of them while a read failed; and Code's homes, as the
+  # said with its counts, the changes asking review, each with the
+  # person who wrote it, and the realm's owners, none of them while a
+  # read failed; and Code's homes, as the
   # daemon writes them.
   repos-reads-the-disk = pkgs.callPackage ./package.nix { };
   # clippy finds nothing in repos, its tests included.

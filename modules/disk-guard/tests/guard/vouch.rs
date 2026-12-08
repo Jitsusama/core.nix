@@ -5,6 +5,29 @@ use std::path::{Path, PathBuf};
 
 const ASKER: u32 = 1000;
 
+// An asker from before reads a path that isn't UTF-8 as one naming
+// nothing, so an answer holding one anywhere is kept from it: one open
+// file so named is the likeliest, with the folder sat in named plainly.
+#[test]
+fn an_answer_is_plain_only_while_every_path_it_holds_is_utf8() {
+    let told = |process: Process| Answer {
+        vouched: vec![],
+        touching: vec![process],
+    };
+    assert!(told(root_process()).plain(), "an answer of UTF-8 paths");
+    let odd = crate::odd(b"/home/u/src/caf\xe9");
+    for place in ["exe", "cwd", "open file", "mapped file"] {
+        let mut process = root_process();
+        match place {
+            "exe" => process.exe = Some(odd.clone()),
+            "cwd" => process.cwd = Some(odd.clone()),
+            "open file" => process.files.push(odd.clone()),
+            _ => process.maps.push(odd.clone()),
+        }
+        assert!(!told(process).plain(), "an odd {place} passed as plain");
+    }
+}
+
 fn mine(path: &Path) -> bool {
     !path.starts_with("/home/u/src/shared")
 }

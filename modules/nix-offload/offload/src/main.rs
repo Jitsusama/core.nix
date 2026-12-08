@@ -173,6 +173,7 @@ mod changed;
 mod cloud;
 mod command;
 mod decide;
+mod door;
 mod ended;
 mod finishing;
 mod freeing;
@@ -472,6 +473,9 @@ fn main() -> ExitCode {
     // SAFETY: nothing has started a thread yet, and no dependency starts
     // one before `main`.
     unsafe { asking::never_ask() };
+    // Before anything that takes time, so a run that waits its turn
+    // behind can tell when the program that started it has ended.
+    changed::turns::note_asker();
     // Read lossily only to see whether help is asked: a word that isn't
     // text reaches the kit whole, which refuses it as asked wrongly (64)
     // where `env::args` would panic.
@@ -520,6 +524,7 @@ fn ran(arguments: &[String]) -> Result<(), Failure> {
         Some("outside") => return outside::outside(&arguments[1..]),
         Some("scoped") => return gate::fence::scoped(&arguments[1..]),
         Some("busy") => return busy::busy(&arguments[1..]),
+        Some("door") => return door::door(&arguments[1..]),
         Some("cargo") => {
             let dir =
                 env::var_os("NIX_OFFLOAD_DIR").map_or_else(|| PathBuf::from(DIR), PathBuf::from);
@@ -3705,21 +3710,29 @@ impl Sent<'_> {
     /// held until it ends (`changed/turns.rs`), so only so many evaluate
     /// here at once; with none free it's nowhere too, saying where the
     /// machine's file sends it, rather than waiting, unless it asks to
-    /// wait (`there::WAITS_HERE`), when it does, for so long. It says it
+    /// wait (`there::WAITS_HERE`), when it does, for so long, a gate
+    /// that builds behind the runs kept to this machine
+    /// (`there::WAITS_BEHIND`). One told to be turned away rather
+    /// than wait takes no turn a gate waits behind for
+    /// (`there::declines_the_wait`). It says it
     /// runs here only once it has its turn: said before, a run turned
     /// away read as one that ran. What changed-checks keeps of the run
     /// joins the runs brought home from builders (`changed/runs.rs`).
     fn here(&self, arguments: &[String]) -> Option<Finished> {
-        let turn =
-            there::turns_folder().map(|turns| changed::turns::here(&turns, there::waits_here()));
+        let elsewhere = || {
+            gate::config()
+                .and_then(|config| changed::itself::elsewhere(&config))
+                .unwrap_or_else(|| "another machine that builds for itself".to_owned())
+        };
+        let turn = there::turns_folder().map(|turns| match there::waits_here(&elsewhere) {
+            None if there::declines_the_wait() => changed::turns::declined(&turns),
+            waits => changed::turns::here(&turns, waits),
+        });
         // Held until the run ends, which gives the turn back.
         let _held = match turn {
             Some(changed::turns::Here::Had(held)) => held,
             Some(changed::turns::Here::Away(why)) => {
-                let elsewhere = gate::config()
-                    .and_then(|config| changed::itself::elsewhere(&config))
-                    .unwrap_or_else(|| "another machine that builds for itself".to_owned());
-                eprintln!("nix-offload: {why}: take it to {elsewhere}");
+                eprintln!("nix-offload: {why}: take it to {}", elsewhere());
                 return None;
             }
             None => Vec::new(),

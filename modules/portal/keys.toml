@@ -11,11 +11,13 @@
 # once the keys are taken from the cell. `act` is the key language's act
 # it does (../keys/language.toml), where Vim has one; `group` is the
 # launcher's group for it. A key the leader takes says its verb too, and
-# what the float says the verb does, in the order the float lists them.
+# what the float says the verb does, in the order the float lists them;
+# a key that does one of those verbs outright says which in `goes`.
 #
-# The portal takes its first two from whatever runs in the cell: Neovim's
-# own terminal mode gives Shift+Escape and Ctrl+\ Ctrl+N the same meaning,
-# and a cell's program that wants either never hears it.
+# The portal takes its first three from whatever runs in the cell:
+# Neovim's own terminal mode gives Shift+Escape and Ctrl+\ Ctrl+N the same
+# meaning, Alt+n is one neither pi nor his Neovim has, and a cell's
+# program that wants any of them never hears it.
 
 [[key]]
 chord = "Shift+Escape"
@@ -29,6 +31,15 @@ chord = "Ctrl+\\ Ctrl+N"
 does = "Take the keys from the cell"
 when = "while the cell has the keys"
 group = "cells"
+
+# One press for two: the keys are taken, and the leader's n is done, so
+# the next cell that needs him is a key away from inside a cell.
+[[key]]
+chord = "Alt+n"
+does = "Take the keys and open the next cell that needs you"
+when = "while the cell has the keys"
+group = "cells"
+goes = "next"
 
 [[key]]
 chord = "i"
@@ -50,23 +61,43 @@ group = "cells"
 [[key]]
 chord = "Space b"
 does = "Open the cell shown before"
-group = "cells"
+group = "cells/going"
 verb = "back"
 says = "the cell shown before"
 
 [[key]]
 chord = "Space f"
 does = "Find any cell by name"
-group = "cells"
+group = "cells/going"
 verb = "find"
 says = "any cell, by name"
 
 [[key]]
 chord = "Space n"
 does = "Open the next cell that needs you"
-group = "cells"
+group = "cells/going"
 verb = "next"
 says = "the next cell that needs you"
+
+# The same chord as from a cell, so one key goes on from cell to cell.
+[[key]]
+chord = "Alt+n"
+does = "Open the next cell that needs you"
+group = "cells/going"
+goes = "next"
+
+# His own keys for `:bn` and `:bp`, the cells being the portal's buffers.
+[[key]]
+chord = "] b"
+does = "Open the next cell by name, as :bn does"
+act = "next-file"
+group = "cells/going"
+
+[[key]]
+chord = "[ b"
+does = "Open the cell before by name, as :bp does"
+act = "previous-file"
+group = "cells/going"
 
 [[key]]
 chord = "Space w"
@@ -84,12 +115,94 @@ group = "cells"
 
 [[key]]
 chord = "Escape"
-does = "Cancel a waiting key, a cell being opened, the finder or the command line"
+does = "Cancel a waiting key, a cell being opened, a command or a search; stop typing in the finder"
 act = "back"
 group = "cells"
 
-# Normal has no cursor yet, so it has the keys Vim scrolls a window by,
-# over what the cell's screen has scrolled off its top.
+# Normal's cursor stands on the cell's screen and goes through what has
+# scrolled off its top, by the letters Vim moves one by, each after a
+# count where one is typed. A count is no key of its own, so none is
+# listed.
+
+[[key]]
+chord = "h"
+does = "Left a square"
+act = "left"
+group = "moving"
+
+[[key]]
+chord = "j"
+does = "Down a line"
+act = "down"
+group = "moving"
+
+[[key]]
+chord = "k"
+does = "Up a line"
+act = "up"
+group = "moving"
+
+[[key]]
+chord = "l"
+does = "Right a square"
+act = "right"
+group = "moving"
+
+[[key]]
+chord = "w"
+does = "To the next word's start"
+act = "word-on"
+group = "moving"
+
+[[key]]
+chord = "b"
+does = "Back to a word's start"
+act = "word-back"
+group = "moving"
+
+[[key]]
+chord = "e"
+does = "To a word's end"
+act = "word-end"
+group = "moving"
+
+# Vim's bigger words, each whatever stands between two blanks, which the
+# key language has no act for.
+[[key]]
+chord = "W"
+does = "To the next start after a blank"
+group = "moving"
+
+[[key]]
+chord = "B"
+does = "Back to a start after a blank"
+group = "moving"
+
+[[key]]
+chord = "E"
+does = "To an end before a blank"
+group = "moving"
+
+[[key]]
+chord = "0"
+does = "To the line's start"
+act = "line-start"
+group = "moving"
+
+[[key]]
+chord = "$"
+does = "To the line's end"
+act = "line-end"
+group = "moving"
+
+# The keys Vim scrolls a window by take the cursor with them, over what
+# the cell's screen has scrolled off its top, as his Neovim's do with
+# its margin of four lines: the cursor is kept that far from the
+# view's first and last rows, in its column, and a screen is two rows
+# short of one. A line on and a screen on go past the cell's last
+# line as his editor's go past a buffer's end, to that line on the
+# view's first row with rows of nothing under it, which fill as the
+# cell goes on.
 
 [[key]]
 chord = "Ctrl+E"
@@ -151,12 +264,196 @@ does = "To the bottom, where the cell is now"
 act = "last"
 group = "scrolling"
 
-# The finder's keys are the ones his own finder takes: Ctrl+J and Ctrl+K
-# move the choice there too, which the key language has no act for.
+# The line Normal's cursor is on is put at a row of the view, the
+# cursor left on it, as his editor puts one: first and last are as
+# near those rows as his margin lets a cursor be, and each is as near
+# its row as the screen's oldest line lets it be. A line near the
+# newest is put first or in the middle all the same, with rows of
+# nothing under the cell's last line as his editor shows them past a
+# buffer's end.
+# The three are a group of their own inside scrolling, which would
+# otherwise list more rows than a level of Shortcuts may.
+[[key]]
+chord = "z t"
+does = "The cursor's line first in view"
+act = "place-top"
+group = "scrolling/placing"
+
+[[key]]
+chord = "z z"
+does = "The cursor's line in the middle of the view"
+act = "place-middle"
+group = "scrolling/placing"
+
+[[key]]
+chord = "z b"
+does = "The cursor's line last in view"
+act = "place-bottom"
+group = "scrolling/placing"
+
+# The boxes a session draws what it was told and what its tools did in
+# are the folds of its screen, each run of them one, as the outline
+# lists them, and each box of a run of more than one a fold within
+# it, as his editor nests folds: closing closes the box the cursor is
+# in and, from that box's closed row, its run, and opening opens the
+# run onto its boxes as they were. Closed, a fold is the one row his editor shows a closed
+# fold as and the rows under it come up to it, so what the session
+# answered is read without what it ran between. Every fold closed or
+# opened holds for the boxes yet to be drawn, as his editor's fold
+# level does, until one is closed or opened by itself. They're shown
+# closed while the keys are the portal's: a cell that has the keys is
+# shown its screen as it drew it.
+[[key]]
+chord = "z c"
+does = "Close the fold the cursor is in"
+act = "fold-close"
+group = "scrolling/folding"
+
+[[key]]
+chord = "z o"
+does = "Open the fold the cursor is in"
+act = "fold-open"
+group = "scrolling/folding"
+
+[[key]]
+chord = "z a"
+does = "Close the fold the cursor is in, or open it if it's closed"
+act = "fold-toggle"
+group = "scrolling/folding"
+
+[[key]]
+chord = "z M"
+does = "Close every fold of the cell's screen"
+act = "fold-close-all"
+group = "scrolling/folding"
+
+[[key]]
+chord = "z R"
+does = "Open every fold of the cell's screen"
+act = "fold-open-all"
+group = "scrolling/folding"
+
+# The cell's screen is listed in the finder by the parts it falls into,
+# as his editor lists a page's headings: what the cell wrote on its
+# plain ground a row each, by its first line, and the boxes between a
+# row together, as a closed fold is said. The keys are the list's from
+# the first, and Return goes to the part chosen.
+[[key]]
+chord = "g O"
+does = "List the parts of the cell's screen, to go to one"
+act = "outline"
+group = "scrolling"
+
+# From part to part of the cell's screen, as his editor goes from
+# heading to heading of a page: to the first line of the next part
+# under Normal's cursor, or of the part it's in and then the one
+# before, as many parts on as a count says. Past the last part it's the
+# screen's last line, and past the first its first. The view goes
+# after the cursor as his editor's does after a jump: not at all where
+# the line is shown, and by the middle where it's far off.
+[[key]]
+chord = "] ]"
+does = "To the start of the next part of the cell's screen"
+act = "heading-on"
+group = "scrolling"
+
+[[key]]
+chord = "[ ["
+does = "To the start of this part of the cell's screen, then the one before"
+act = "heading-back"
+group = "scrolling"
+
+# The cell's screen and all that scrolled off it are searched as his
+# editor searches a buffer: each match shows as the pattern is typed,
+# case counts only once a capital is typed, and a search that passes
+# an end goes round to the other. The pattern is a regular expression
+# as Rust writes one, which a word, a path or a figure is in Vim too.
+
+[[key]]
+chord = "/"
+does = "Search on from the cursor"
+act = "search-forward"
+group = "searching"
+
+[[key]]
+chord = "?"
+does = "Search back from the cursor"
+act = "search-backward"
+group = "searching"
 
 [[key]]
 chord = "Return"
-does = "Open the cell chosen"
+does = "Go to the match shown and keep the pattern"
+when = "on the search line"
+group = "searching"
+
+[[key]]
+chord = "n"
+does = "To the next match, the way it was searched"
+act = "next"
+group = "searching"
+
+[[key]]
+chord = "N"
+does = "To the next match, the other way"
+act = "previous"
+group = "searching"
+
+# Selecting on the cell's screen, as Vim's visual mode selects in a
+# buffer: every key that moves Normal's cursor, a search among them, then
+# moves the selection's end. The key that began it ends it, and the other
+# makes it the other kind. What's copied stays lit a moment, as his
+# editor lights what it yanked, and goes to his clipboard through the
+# window's terminal. The keys that give the cell the keys, i, a and
+# Return, are refused while one stands: `viw` is in his hand, and its i
+# must not hand the w to the cell.
+
+[[key]]
+chord = "v"
+does = "Select from the cursor, by letters"
+act = "select"
+group = "selecting"
+
+[[key]]
+chord = "V"
+does = "Select whole lines, from the cursor's"
+act = "select-lines"
+group = "selecting"
+
+[[key]]
+chord = "y"
+does = "Copy what's selected"
+when = "while selecting"
+act = "copy-selection"
+group = "selecting"
+
+[[key]]
+chord = "Ctrl+C"
+does = "Copy what's selected"
+when = "while selecting"
+act = "copy-selection"
+group = "selecting"
+
+[[key]]
+chord = "Escape"
+does = "End the selection"
+when = "while selecting"
+act = "back"
+group = "selecting"
+
+# The finder's keys are the ones his own finder takes: Ctrl+J and Ctrl+K
+# move the choice there too, which the key language has no act for.
+# Escape stops the typing as it does in his editor, and the list is then
+# moved through by the keys he moves a cursor by, each after a count
+# where one is typed: a count before G or g g names a row. Every row
+# answers what was typed, so n and N go from one to the next. Escape
+# closes nothing there, as it closes nothing of his (the key language:
+# Escape only steps back): Z Z and :q close the finder, as they close a
+# window of his editor's, and leave the portal's window on its cell.
+
+[[key]]
+chord = "Return"
+does = "Open the cell chosen, or go in to the list chosen"
 when = "in the finder"
 act = "open"
 group = "finder"
@@ -202,8 +499,162 @@ when = "in the finder"
 group = "finder"
 
 [[key]]
+chord = "j"
+does = "Choose the next cell"
+when = "in the finder's list"
+act = "down"
+group = "finder/list"
+
+[[key]]
+chord = "k"
+does = "Choose the cell before"
+when = "in the finder's list"
+act = "up"
+group = "finder/list"
+
+[[key]]
+chord = "g g"
+does = "Choose the first cell"
+when = "in the finder's list"
+act = "first"
+group = "finder/list"
+
+[[key]]
+chord = "G"
+does = "Choose the last cell"
+when = "in the finder's list"
+act = "last"
+group = "finder/list"
+
+[[key]]
+chord = "Ctrl+D"
+does = "Choose the cell half a page down"
+when = "in the finder's list"
+act = "half-down"
+group = "finder/list"
+
+[[key]]
+chord = "Ctrl+U"
+does = "Choose the cell half a page up"
+when = "in the finder's list"
+act = "half-up"
+group = "finder/list"
+
+[[key]]
+chord = "Ctrl+F"
+does = "Choose the cell a page down"
+when = "in the finder's list"
+act = "screen-down"
+group = "finder/list"
+
+[[key]]
+chord = "Page_Down"
+does = "Choose the cell a page down"
+when = "in the finder's list"
+act = "screen-down"
+group = "finder/list"
+
+[[key]]
+chord = "Ctrl+B"
+does = "Choose the cell a page up"
+when = "in the finder's list"
+act = "screen-up"
+group = "finder/list"
+
+[[key]]
+chord = "Page_Up"
+does = "Choose the cell a page up"
+when = "in the finder's list"
+act = "screen-up"
+group = "finder/list"
+
+[[key]]
+chord = "n"
+does = "Choose the next cell, round to the first"
+when = "in the finder's list"
+act = "next"
+group = "finder/list"
+
+[[key]]
+chord = "N"
+does = "Choose the cell before, round to the last"
+when = "in the finder's list"
+act = "previous"
+group = "finder/list"
+
+[[key]]
+chord = "-"
+does = "Go out a level, to the list that holds this one"
+when = "in the finder's list"
+act = "out"
+group = "finder/list"
+
+[[key]]
+chord = "i"
+does = "Type into the finder again"
+when = "in the finder's list"
+act = "insert"
+group = "finder/leaving"
+
+[[key]]
+chord = "a"
+does = "Type into the finder again"
+when = "in the finder's list"
+act = "append"
+group = "finder/leaving"
+
+[[key]]
+chord = "I"
+does = "Type into the finder again"
+when = "in the finder's list"
+act = "insert-at-start"
+group = "finder/leaving"
+
+[[key]]
+chord = "A"
+does = "Type into the finder again"
+when = "in the finder's list"
+act = "append-at-end"
+group = "finder/leaving"
+
+[[key]]
+chord = "/"
+does = "Find afresh, with nothing typed"
+when = "in the finder's list"
+act = "search-forward"
+group = "finder/leaving"
+
+[[key]]
+chord = "?"
+does = "Find afresh, with nothing typed"
+when = "in the finder's list"
+act = "search-backward"
+group = "finder/leaving"
+
+[[key]]
 chord = ":"
-does = "Name a command: q closes the window"
+does = "Name a command over the list: q closes the finder, b, bn and bp leave it for a cell"
+when = "in the finder's list"
+act = "command-line"
+group = "finder/leaving"
+
+[[key]]
+chord = "Z Z"
+does = "Close the finder, leaving the window on its cell"
+when = "in the finder's list"
+act = "close"
+group = "finder/leaving"
+
+[[key]]
+chord = "Escape"
+does = "Cancel a waiting key or a count"
+when = "in the finder's list"
+act = "back"
+group = "finder/list"
+
+[[key]]
+chord = ":"
+does = "Name a command: q closes, ls lists the cells, b, bn and bp open one, noh unlights"
 act = "command-line"
 group = "commands"
 
@@ -216,35 +667,83 @@ group = "commands"
 
 [[key]]
 chord = "Backspace"
-does = "Delete a letter, or leave an empty command line"
-when = "in the finder or on the command line"
+does = "Delete a letter, or leave an empty command or search line"
+when = "typing in the finder, or on the command or search line"
 act = "delete-letter"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+H"
-does = "Delete a letter, or leave an empty command line"
-when = "in the finder or on the command line"
+does = "Delete a letter, or leave an empty command or search line"
+when = "typing in the finder, or on the command or search line"
 act = "delete-letter"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+W"
 does = "Delete the word before"
-when = "in the finder or on the command line"
+when = "typing in the finder, or on the command or search line"
 act = "delete-word"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+U"
 does = "Delete everything typed"
-when = "in the finder or on the command line"
+when = "typing in the finder, or on the command or search line"
 act = "delete-to-start"
 group = "commands"
 
 [[key]]
 chord = "Ctrl+C"
-does = "Cancel the line"
-when = "in the finder or on the command line"
+does = "Leave the line, as Escape does"
+when = "typing in the finder, or on the command or search line"
 act = "leave"
 group = "commands"
+
+# The menu his editor's command line has: what could finish the line,
+# a command's name or after `:b` a cell, each written on the line in
+# its turn. Where nothing could finish the line the keys do nothing,
+# and on an empty line all but Tab and Shift+Tab do nothing: there his
+# editor's Ctrl+N and Ctrl+P recall what he typed before, which this
+# line doesn't keep. Up and Down recall there too, and aren't listed.
+[[key]]
+chord = "Tab"
+does = "Write the next thing that could finish the line"
+when = "in the command line's menu"
+act = "next-row"
+group = "commands/menu"
+
+[[key]]
+chord = "Ctrl+N"
+does = "Write the next thing that could finish the line"
+when = "in the command line's menu"
+act = "next-row"
+group = "commands/menu"
+
+[[key]]
+chord = "Shift+Tab"
+does = "Write the thing before that could finish the line"
+when = "in the command line's menu"
+act = "previous-row"
+group = "commands/menu"
+
+[[key]]
+chord = "Ctrl+P"
+does = "Write the thing before that could finish the line"
+when = "in the command line's menu"
+act = "previous-row"
+group = "commands/menu"
+
+[[key]]
+chord = "Ctrl+Y"
+does = "Keep what the menu wrote, or its first where it wrote nothing yet"
+when = "in the command line's menu"
+act = "take-name"
+group = "commands/menu"
+
+[[key]]
+chord = "Ctrl+E"
+does = "Put the line back as typed before the menu wrote on it"
+when = "in the command line's menu"
+act = "menu-away"
+group = "commands/menu"

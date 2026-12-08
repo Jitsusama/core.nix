@@ -51,6 +51,7 @@ import "Asking.js" as Asking
 import "HeldWindows.js" as HeldWindows
 import "Member.js" as Member
 import "Numbers.js" as Numbers
+import "RowsTold.js" as RowsTold
 
 Scope {
     id: provider
@@ -107,24 +108,49 @@ Scope {
     // begins as the binding is worked out, which is why it stamps the
     // time: nothing else runs as the launcher's open reaches a source
     // and before what's bound here. So it must read nothing that changes
-    // but the launcher's open; a second thing read would work it out
-    // again and move the span's start. It ends in a function connected
-    // to its change, which Qt tells after everything bound to it has run,
-    // and nothing else may write it. The launcher's
+    // but the launcher's open and `followsOpen`, below; anything else read
+    // would work it out again and move the span's start. It ends in a
+    // function connected to its change, which Qt tells after everything
+    // bound to it has run, and nothing else may write it. The launcher's
     // own handler runs before any source, as it always did, so through it
     // this still says the old state: read alone that harms nothing, and
     // beside something else that must hold, a binding asks openHere.
     readonly property var launcherTurn: ({ from: 0 })
     readonly property bool launcherOpen: {
         launcherTurn.from = KeyTimes.now();
-        return provider.launcher?.open === true;
+        return provider.launcher?.open === true && provider.followsOpen;
     }
+    // Whether it follows the launcher's open as that turns, which every
+    // source does but one waiting its turn to wake as a kept opening fills
+    // in (`asleep`, below): that one follows as it wakes, in its slice,
+    // so what's bound to `launcherOpen` runs there and is felt there,
+    // rather than every source's in the one turn the launcher opened in.
+    // That turn began 4 to 58 ms into Joel's openings and held 49 of 82
+    // longest stalls on 2026-12-07, 571 ms of them in sources' following,
+    // so none of those was usable before it ended. Only the launcher
+    // writes it, false before it opens and true just before it wakes the
+    // source, so the turn comes before `wanted` does, and never while
+    // what's bound here runs. Read only once the launcher's open says
+    // open, so written while it's shut it works nothing out.
+    property bool followsOpen: true
     function launcherTurned() {
         if (provider.launcher?.spansHeard === true) {
             const what = provider.launcherOpen ? "opening" : "shutting";
             provider.launcher.feltSpan(`${provider.settings.name} ${what}`, launcherTurn.from);
         }
+        provider.launcherFollowed();
     }
+    // Told once it has followed the launcher's open or its shutting and
+    // that span is said, for what a source does of its own as the launcher
+    // opens (a read, a look, a file loaded again): done from here, through
+    // feltOpening, one waiting its turn to wake does it in its slice, as
+    // what's bound to `launcherOpen` is, where done on the launcher's own
+    // open it ran in the turn every opening waits on. The launcher's own
+    // open stays what a source hears shutting by, since one that never
+    // followed an opening must still let go of what that opening set.
+    // It's told as it follows the shutting too, so a handler asks
+    // `launcherOpen` first, or it does its opening work at a shut.
+    signal launcherFollowed
     Component.onCompleted: launcherOpenChanged.connect(provider.launcherTurned)
     // Whether the launcher is open and this source has followed it there,
     // for a binding that needs something else to hold beside it (a step
@@ -190,14 +216,43 @@ Scope {
     // a key's search is when `fresh`, come so soon after the key that it
     // was hardly seen, else in place.
     signal foundMore(bool fresh)
+    // An ask it made of its daemon is let go unanswered, so no foundMore will say that answer
+    // came: a key the launcher listed without it is no longer late for it (Launcher.qml's
+    // askLetGo). Emoji says it where a key typed in a group goes back to letters already
+    // answered.
+    signal askLetGo
+    // Whether what its place lists while its answer is asked only stands
+    // for that answer, as the emoji of Emoji's last one do
+    // (EmojiSearch.js's whileAsked). An answer come late then takes their
+    // place rather than coming in under them (Launcher.qml's moreFoundNow).
+    property bool standsForItsAnswer: false
     // Whether its search of these letters waits on an answer it asks a
     // daemon for, asked now if it isn't yet, so the launcher holds the
     // key's list for it a moment (Launcher.qml's answersWaitedFor) and
     // all of the key's rows land at once; it says so with foundMore once
     // the answer comes. Asked of every source at home, and inside a
-    // place of the place's own.
+    // place of the place's own; inside a row of its own that finds
+    // what's typed, the row is asked (its `awaits`), as Emoji's groups.
     function awaits(letters) {
         return false;
+    }
+    // Whether an answer to its search of these letters is still on its
+    // way, for a terminal's `launcher find`, which asks again while one
+    // is rather than tell what stood before it (Launcher.qml's foundFor):
+    // a search it awaits, or one through its ReadyRows still asked. One
+    // that asks a daemon another way says so itself, as People does.
+    function findingStill(letters) {
+        return awaits(letters) === true || (searchedThrough?.asking ?? "") !== "";
+    }
+    // The name a find says its answer is coming by, for a source that is
+    // no collection and so has no title: the collection its answer adds
+    // rows to, as the launcher names it. None, for a collection.
+    property string findingFor: ""
+    // Lets go of what a search left it holding, as the launcher closing
+    // does, for a search no closing follows: a terminal's `launcher find`
+    // (Launcher.qml's foundResting). Nothing, for one that holds nothing
+    // past a closing.
+    function searchRests() {
     }
     // The ReadyRows its search of a daemon goes through, where it searches
     // one, so the launcher's calls say how that search stands.
@@ -281,6 +336,12 @@ Scope {
     // what the launcher draws for it can't be read here, as Windows'
     // agents' fold isn't among its things.
     property bool changedUnseen: false
+    // Whether its rows are held back while the launcher is shut, heard
+    // only once a pace, so each change soon after its place opens is it
+    // catching up with what went on meanwhile: the place still being
+    // made, said as it stands, not a change under the owner's eyes
+    // (Steady.js's making, which says how far that reaches).
+    property bool catchesUp: false
     // What the held row and what it holds said last, and each row's own
     // line then by its key, so a step compares the held row's own line
     // with what it read before the step, its crumb drawn from it.
@@ -380,11 +441,7 @@ Scope {
     function saysEach(rows, held, things, shown) {
         let open = held.length > 0;
         return rows.map(row => {
-            const side = typeof row.counts === "function" ? row.sideWidest ?? "" : row.side ?? "";
-            const own = [row.is ?? "", row.key ?? "", row.name ?? "", row.verb ?? "",
-                side, row.count ?? "", row.note ?? "", row.glyph ?? "",
-                row.depth ?? 0]
-                .join("\u241f");
+            const own = RowsTold.own(row);
             if (!open || row.key !== held[0])
                 return own;
             open = false;
@@ -483,6 +540,14 @@ Scope {
     // launcher to ask, as a check's, always is.
     readonly property bool wanted: typeof launcher?.wants !== "function"
         || launcher.wants(provider)
+    // Wanted in an open launcher whose open it hasn't followed yet, its
+    // rows are made as a shut source makes them, which the launcher's
+    // order keeps from happening (followsOpen, above): said if it does.
+    onWantedChanged: {
+        if (wanted && !followsOpen && launcher?.open === true)
+            console.warn(`launcher: ${settings.name}'s rows were wanted before it followed`
+                + " the launcher's open");
+    }
     // Whether its rows, asked now while it isn't wanted, are laid out as
     // they stand, as Agents' are while its own rows are read, rather than
     // kept from when it was last wanted, as whileWanted keeps them and

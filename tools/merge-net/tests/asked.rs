@@ -33,7 +33,6 @@ fn each_subcommand_answers_its_own_help_before_it_reads_a_word() {
         (&["watch", "--help"], "merge-net watch", "--follow"),
         (&["status", "--help"], "merge-net status", "status"),
         (&["run-again", "--help"], "merge-net run-again", "COMMIT"),
-        (&["ride", "--help"], "merge-net ride", "train"),
     ] {
         let output = ran(asked);
         let help = said(&output.stdout);
@@ -53,6 +52,32 @@ fn each_subcommand_answers_its_own_help_before_it_reads_a_word() {
             output.stderr.is_empty(),
             "{asked:?}'s help said {:?} on stderr",
             said(&output.stderr)
+        );
+    }
+}
+
+// Until 7 December `ready --wait` waited out a hold for an earlier
+// gate's turn. Nothing holds a head so now, and the flag is refused as
+// any the command doesn't take is, wherever it stands and before git is
+// read. A refusal written for it in merge-net's own words was never
+// reached, since the kit refuses a flag no command declares first.
+#[test]
+fn ready_takes_no_flag_to_wait_out_a_turn() {
+    for asked in [
+        &["ready", "--wait", "abc123"][..],
+        &["ready", "abc123", "--wait"],
+    ] {
+        let output = ran(asked);
+        let why = said(&output.stderr);
+        assert_eq!(
+            output.status.code(),
+            Some(64),
+            "{asked:?} ended {:?}, saying {why}",
+            output.status
+        );
+        assert!(
+            why.contains("merge-net ready takes no --wait"),
+            "{asked:?} wasn't refused for its flag: {why}"
         );
     }
 }
@@ -103,7 +128,6 @@ fn a_subcommand_short_of_its_word_or_given_one_too_many_is_refused() {
         &["run-again"],
         &["watch", "--from"],
         &["status", "now"],
-        &["ride", "now"],
     ] {
         let output = ran(asked);
         assert_eq!(

@@ -113,7 +113,50 @@ nix flake check --keep-going           # every check at once; no merge needs it
 
 A check built as you go goes to a builder, with the working tree's changes,
 and builds here only while this machine is idle; never `nix build` it here,
-where each evaluates the flake beside Joel's work.
+where each evaluates the flake beside Joel's work. `merge-net ready` is the
+one that does, on x86_64-linux alone: it builds the few checks
+`tools/merge-net/at-the-merge.txt` names at what a head lands as, each
+reading the tree's text or no more of the flake than its checks' names,
+in seconds where the store holds code-health and minutes where it
+doesn't. That build is stopped at fifteen minutes, or at thirty seconds for each
+check it builds where that is longer, up to an hour, however many nix build it at
+once, and a head whose
+checks fail has main built the same way. Where a builder fails, at the merge or at
+main, the same checks are built once more there first, under that limit anew
+(`tools/merge-net/src/ready/merged/again.rs`). Where a builder fails at main too, each
+check is built alone there, fifteen minutes at most over all of them, and a head
+that fails only what main fails, and the same way, merges with main's red named:
+main's own red holds no head. On a Mac it builds none of them, says so,
+and the head passes unweighed. On any machine, a `merge-net` older than the one
+origin's main builds, asked of a head main doesn't hold yet, first builds main's and hands
+it the ask
+(`tools/merge-net/src/ready/handed.rs`): one crate, in seconds where the store
+holds it and minutes where it doesn't, stopped at fifteen, again where main moves
+merge-net under the ask, four times at the most, and only in a checkout
+whose origin is the repository merge-net watches. Where no `needs` line kept names what
+a head runs, it asks `merge-net needs` of the head itself, stopped at a minute
+(`tools/merge-net/src/ready/own/asks.rs`). Asked of a head whose run of changed-checks
+it started itself, from the tree that run goes in, it builds nothing and waits for the
+run to end before it answers, 45 minutes at the longest, saying so as it begins and
+each five minutes (`tools/merge-net/src/ready/turn.rs`): a caller that stops the ask
+while it waits stops only the wait, and a run stopped under it ends the ask with no
+yes and starts none. On a machine that builds its own checks it
+builds more for a head whose pass main's moves left stale: each check that
+pass named, VM tests apart, which takes minutes where main's moves reach them
+(`tools/merge-net/src/ready/overlap.rs`), and where main moved a nix file among
+them it evaluates the checks' names at the pass and at the merge, to build each
+check main has added (`tools/merge-net/src/ready/added.rs`). Once that build passes it isn't
+made again while main moves nothing that reaches the change, as any pass is judged, and no
+lock or `flake.nix`
+(`tools/merge-net/src/ready/weighed.rs`). For such a head behind main whose
+`needs` named VM tests, and that nothing cheaper refuses, it evaluates those
+tests too, at the head and at the merge, to say whether each is the same build
+there (`tools/merge-net/src/ready/carried.rs`). Where such a head is behind main and
+isn't weighed at the merge, `ready` commits in the asking tree: at the head asked of,
+on a branch other than main, asked from its top, with nothing uncommitted and no run
+going, where the merge clashes nowhere and writes over no file that isn't committed,
+it merges origin's main in, starts the run at the head that makes and pushes
+nothing (`tools/merge-net/src/ready/brought.rs`).
 
 Prove a change with the cheapest check that shows it while editing, and run
 everything once, before pushing, never after each edit:
@@ -139,15 +182,17 @@ A change is done when the checks it touched pass locally: those
 a file it touches, which `merge-net needs` names, with `run-subtests --there`;
 and the VM tests
 `merge-net needs` names, whole. Its machine builds with core pointed at the
-checkout too. The net runs the other VM tests after the merge and reverts a
-merge that breaks one. A `flake.lock` change runs those too: its VM tests
-first unless it moves only inputs `tools/merge-net/lock-after.txt` names.
+checkout too. The net runs the other VM tests after the merge and tells
+whoever merged since the last green of one that breaks. A `flake.lock` change
+runs those too: its VM tests first unless it moves only inputs
+`tools/merge-net/lock-after.txt` names.
 None needs `nix flake check`: a whole run evaluates every check, about 15
 minutes and over 20 GB on a machine other work shares. There's no CI, and nothing runs
-on a schedule but the net, which follows main ([docs/testing.md][1]). A
+on a schedule but the net, which follows main ([docs/net.md][30]). A
 refactor is done when the machine repositories' machines evaluate to the same
 derivations as before. A new check has to earn its place. All of
-it is in [docs/testing.md][1]. How to spend the shared builders, and the
+it is in [docs/testing.md][1], and what stands before a merge and the net
+after it in [docs/net.md][30]. How to spend the shared builders, and the
 targets that keep the cycle fast, are in [docs/delivery.md][21]: read it
 before sending a VM run. Every session holds those targets: a merge on the
 machine in a median 18 minutes, a non-boot change merged 20 minutes after
@@ -218,3 +263,4 @@ Renaming or removing an output or a `jitsusama.*` option is breaking: mark it
 [27]: modules/margin-cat/AGENTS.md
 [28]: modules/local-sites/AGENTS.md
 [29]: modules/net/AGENTS.md
+[30]: docs/net.md

@@ -96,14 +96,17 @@ pub fn owner(landings: &str, pr: u64) -> Option<String> {
 }
 
 /// The merges already told, by the PR that ended each and its owner's, and
-/// when; and the merges told that their Mac checks went uncompared (unrun.rs), by
-/// commit.
+/// when; the merges told that their Mac checks went uncompared (unrun.rs), by
+/// commit; and the breaks of main told (broke.rs), by the last green head
+/// and the merge asked.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Told {
     #[serde(default)]
     pub reverts: BTreeMap<String, i64>,
     #[serde(default)]
     pub unrun: BTreeMap<String, i64>,
+    #[serde(default)]
+    pub broke: BTreeMap<String, i64>,
 }
 
 impl Told {
@@ -132,6 +135,10 @@ pub struct Tell {
     /// What it is remembered under in [`Told`].
     pub key: String,
     pub text: String,
+    /// Whether the owner is asked it as a question, which starts its turn
+    /// though it sits idle, as a red main wants; else it is a finding,
+    /// read with the owner's next turn.
+    pub asks: bool,
 }
 
 /// The merges not yet told, each once, remembered in `told`.
@@ -147,7 +154,12 @@ pub fn due(reverts: &[Revert], landings: &str, told: &mut Told, now: i64) -> Vec
         told.reverts.insert(key.clone(), now);
         let to = owner(landings, revert.owner_pr);
         let text = said_to(revert, to.is_some());
-        out.push(Tell { to, key, text });
+        out.push(Tell {
+            to,
+            key,
+            text,
+            asks: false,
+        });
     }
     out
 }
@@ -187,7 +199,7 @@ fn said_to(revert: &Revert, named: bool) -> String {
 }
 
 /// Names read as a list: "a", "a and b", "a, b and c".
-fn said(names: &[String]) -> String {
+pub(crate) fn said(names: &[String]) -> String {
     match names.split_last() {
         None => String::new(),
         Some((last, [])) => last.clone(),

@@ -181,13 +181,15 @@ Provider {
     Connections {
         target: provider.launcher
 
+        // Shut, no drawer shows, so none is watched ahead.
         function onOpenChanged() {
-            if (provider.launcher.open)
-                provider.feltOpening(() => provider.refresh());
-            // Shut, no drawer shows, so none is watched ahead.
-            else
+            if (!provider.launcher.open)
                 provider.drawerWanted = "";
         }
+    }
+    onLauncherFollowed: {
+        if (provider.launcherOpen)
+            provider.feltOpening(() => provider.refresh());
     }
 
     // Sets the screen to a share, for :set brightness= and "brightness

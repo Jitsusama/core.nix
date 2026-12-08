@@ -1,17 +1,19 @@
 //! Whether this merge-net is the one origin's main builds, asked by
-//! `ready` before anything else. A lane lands its own change by what
+//! `ready` before anything but whether main holds the head already,
+//! which git says and no rule. A writer lands its own change by what
 //! `ready` says on its own machine, and `ready` holds a head to main's
 //! rules only as far as the program asked knows them: on 4 December a
 //! merge-net from before the rule that a change to the desktop's shell
 //! runs its pace test answered `needs` with no, and nothing but the
 //! machine's keeper knew the program was old. So the program knows what
 //! it was built from (`build.rs` names each source file as git does),
-//! and one main holds otherwise says which files and refuses.
+//! and one main holds otherwise says which files, and has main's own built
+//! and asked in its place (`handed.rs`), refusing where that can't be done.
 //!
 //! Only this crate's own files are held: the rules, the lists and what
 //! `ready` refuses live here. The crates it reads (the terminal kit, the
 //! quarantine list's reader, which crates read which) aren't, so one of
-//! them moving on main sends no lane to build again, and what it changed
+//! them moving on main sends no writer to build again, and what it changed
 //! of an answer isn't held either.
 //!
 //! git is asked with `--full-tree`: the first round over this found that
@@ -21,21 +23,22 @@
 
 use std::collections::BTreeMap;
 
+use crate::git;
 use crate::state::short;
-use crate::{SYSTEM, git};
 
 /// What this program was built from, as `build.rs` wrote it: a line for
 /// each file, `NAME PATH`, or nothing where git couldn't name them.
 const BUILT_FROM: &str = include_str!(concat!(env!("OUT_DIR"), "/built-from.txt"));
 
 /// The crate's folder in the repository.
-const FOLDER: &str = "tools/merge-net/";
+pub(super) const FOLDER: &str = "tools/merge-net/";
 
 /// The files beside `src` the program is built from, as `build.rs` names
 /// them too.
-const BESIDE: [&str; 5] = [
+const BESIDE: [&str; 6] = [
     "Cargo.lock",
     "Cargo.toml",
+    "at-the-merge.txt",
     "build.rs",
     "lock-after.txt",
     "must-run.txt",
@@ -90,14 +93,46 @@ pub fn moved(built: &str, mains: &str) -> Vec<String> {
     moved
 }
 
-/// How a lane gets the merge-net `main` builds without moving its tree,
-/// given the repository's `root`.
-fn step(root: &str, main: &str) -> String {
+/// The system nix names this machine by. It is said here rather than
+/// read by nix from the machine, which takes an evaluation that isn't
+/// pure, one main's flake could read the asker's files in.
+pub(super) fn system() -> String {
+    use std::env::consts::{ARCH, OS};
+    let os = if OS == "macos" { "darwin" } else { OS };
+    format!("{ARCH}-{os}")
+}
+
+/// What nix evaluates to the merge-net `main` holds, from the
+/// repository at `root`, for `system`.
+pub(super) fn expression(root: &str, main: &str, system: &str) -> String {
     format!(
-        "build main's with nix build --impure --expr 'let f = builtins.getFlake \
-         \"git+file://{root}?rev={main}\"; in f.inputs.nixpkgs.legacyPackages.{SYSTEM}.callPackage \
-         (f.outPath + \"/{FOLDER}package.nix\") {{ }}' and ask again with its \
-         result/bin/merge-net, asking merge-net needs with it first"
+        "let f = builtins.getFlake \"git+file://{root}?rev={main}\"; in \
+         f.inputs.nixpkgs.legacyPackages.{system}.callPackage \
+         (f.outPath + \"/{FOLDER}package.nix\") {{ }}"
+    )
+}
+
+/// Whether the path `root` holds what nix would read as its own
+/// language, written into an expression: a quote, a backslash, a
+/// dollar or a line's end.
+pub(super) fn unwritable(root: &str) -> bool {
+    root.contains(['"', '\\', '$', '\n'])
+}
+
+/// How a writer gets the merge-net `main` builds without moving its
+/// tree, given the repository's `root`: the build `handed.rs` makes
+/// itself where it can, for `system`. A root nix or a shell would read
+/// as its own is given no command to paste.
+fn step(root: &str, main: &str, system: &str) -> String {
+    if unwritable(root) || root.contains('\'') {
+        return "no command to build main's is printed, as this checkout's path holds a quote, \
+                backslash, dollar or line's end"
+            .to_owned();
+    }
+    format!(
+        "build main's with nix build --expr '{}' and ask again with its \
+         result/bin/merge-net, asking merge-net needs with it first",
+        expression(root, main, system)
     )
 }
 
@@ -139,7 +174,7 @@ fn older_by(
         return None;
     }
     let root = git(&["rev-parse", "--show-toplevel"]).unwrap_or_else(|_| "REPOSITORY".to_owned());
-    let step = step(&root, main);
+    let step = step(&root, main, &system());
     let listed = git(&["ls-tree", "-r", "-z", "--full-tree", main, "--", folder]);
     match listed {
         Ok(mains) if mains.split('\0').any(|line| line.contains('\t')) => {
@@ -222,14 +257,26 @@ mod tests {
 
     #[test]
     fn the_step_builds_mains_package_from_the_repository_as_it_is() {
-        let said = step("/repo", "0123456789abcdef");
+        let said = step("/repo", "0123456789abcdef", "a-system");
         for part in [
             "git+file:///repo?rev=0123456789abcdef",
             "/tools/merge-net/package.nix",
             "result/bin/merge-net",
             "merge-net needs",
+            "legacyPackages.a-system.callPackage",
         ] {
             assert!(said.contains(part), "the step lacks {part:?}: {said}");
+        }
+        assert!(
+            !said.contains("--impure"),
+            "the step builds impurely, where main's flake could read the asker's files: {said}"
+        );
+        for root in ["/re'po", "/re\"po", "/re$po", "/re\\po", "/re\npo"] {
+            let said = step(root, "0123456789abcdef", "a-system");
+            assert!(
+                !said.contains("nix build") && !said.contains(root),
+                "a path a shell or nix reads as its own is in a command to paste: {said}"
+            );
         }
     }
 

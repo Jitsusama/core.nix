@@ -1,14 +1,27 @@
 ''
   the launcher reads the open and ended quests the node serves, each with its own kind rather
-  than the node's, lists open ones driving first, finds finished ones and ids, opens pi on one
+  than the node's, lists open ones driving first, finds finished ones and ids, lets go of the
+  answer it found and the words it still asked when told its search rests, tells a terminal's
+  find an answer is coming only while a search is asked, opens pi on one
   in the folder the harness names or goes to its session, offers the machines the node places on,
   each saying how it stands as Machines does, makes a quest's row told while it's open elsewhere
   ahead of the step back, after a frame, and one told while already there once its sources have
   woken, making no row on the step back, a turn's worth a frame, one at least, felt as Quests'
   ahead, one that throws once made let go, not left made, and made whole at its step back, and
   the rest made still, though none as an opening fills in at home, holds another place's step
-  or wakes its sources, under a viewer's command line, shut with a step held, owing a row told
-  then, or as a close runs a batch waiting on its frame, and sees one made since, remaking only
+  or wakes its sources, under a viewer's command line, or as a close runs a batch waiting on its
+  frame; shut, a row told is owed and made once its while is up, a turn's worth at a time by
+  its own clock and none from the moment an opening begins, their while started again where
+  one ends unopened, so opening there again makes none;
+  and sees one made since, remaking only
   the quests a change names and none a list written again leaves the same, and breaking each
-  title into the pieces A to Z reads once, again only when it changes
+  title into the pieces A to Z reads once, again only when it changes; and a quest that moved is
+  its own row with its counts, asked again with nothing told the row it was, none made, and made anew once its side would
+  say another day; and slept and woken with nothing told it works out no row's line again and
+  tells the launcher nothing, a row told has its own worked out and the launcher told, what a
+  row is read at each telling, so a session's new window is told with its line alone worked
+  out, each line it keeps the line its row would say now, and a step below a row and its
+  letting go said whole from what was told last, telling nothing where nothing moved, a row that
+  moved told at the first telling after, and a step below a row told since, as another's moved,
+  told as out of sight
 ''

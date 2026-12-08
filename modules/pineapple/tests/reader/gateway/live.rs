@@ -19,8 +19,9 @@ use serde_json::{Value, json};
 use super::cut::{a_gap, nothing, result, stop};
 use super::{
     OWN, PATIENCE, an_alert_waits, decisions_in, each, gateway, home, journal, kept_stops, reading,
-    said, serving, sign_in, stand_in, tools, until_decided_in,
+    said, serving, sign_in, stand_in, tools, until_a_line, until_decided_in,
 };
+use crate::live::torn_first;
 
 mod let_go;
 mod twice;
@@ -53,18 +54,15 @@ fn a_reader_over_a_gateway_live_stops_agents_and_tells_joel_alone() {
     let mut reader = live(&home, &origin, &url);
     let kept = home.join("state/pineapple");
     until_decided_in(&kept, 1);
-    let began = test_pace::Timed::start();
-    while !kept.join("phoned.jsonl").exists() {
-        assert!(
-            began.within(PATIENCE),
-            "Joel's phone was never told: it {}; the journal: {}",
-            began.said(PATIENCE),
+    until_a_line(&kept.join("phoned.jsonl"), || {
+        format!(
+            "Joel's phone was never told; the journal: {}",
             journal(&home)
-        );
-        thread::sleep(Duration::from_millis(50));
-    }
+        )
+    });
     // Rounds go on, none telling his phone again.
     let rounds = tools(&called).len();
+    let began = test_pace::Timed::start();
     while tools(&called).len() < rounds + 6 {
         assert!(
             began.within(PATIENCE),
@@ -226,10 +224,14 @@ fn sent_to_self(called: &super::Called) -> Vec<String> {
 
 /// What Joel's phone was told, line by line.
 fn phoned(home: &Path) -> Vec<Value> {
-    std::fs::read_to_string(home.join("state/pineapple/phoned.jsonl"))
-        .unwrap_or_default()
+    // A case may have set a torn line in the log, which is no line told;
+    // any other line is held to being one.
+    let kept = std::fs::read(home.join("state/pineapple/phoned.jsonl")).unwrap_or_default();
+    let torn = String::from_utf8_lossy(crate::TORN);
+    String::from_utf8_lossy(&kept)
         .lines()
-        .filter_map(|line| serde_json::from_str(line).ok())
+        .filter(|line| *line != torn)
+        .map(|line| serde_json::from_str(line).expect("a line told is JSON"))
         .collect()
 }
 
@@ -503,6 +505,9 @@ fn an_alert_untold_for_its_ten_minutes_is_said_let_go_once() {
         ],
     );
     in_shadow(&home, "shadowed");
+    // Each log opens on a torn line: read as holding nothing, what was
+    // told would be let go too, each round, and what waits never.
+    torn_first(&home.join("state/pineapple/would-tell.jsonl"));
     let kept = |key: &str, sent: Value| {
         json!({
             "at": minutes_ago(3),
@@ -523,6 +528,7 @@ fn an_alert_untold_for_its_ten_minutes_is_said_let_go_once() {
         ),
     )
     .expect("sends that may have gone, and one told");
+    torn_first(&home.join("state/pineapple/phoned.jsonl"));
     live_for_rounds(&home, &url, &called, 12);
     assert!(
         sent_to_self(&called).is_empty(),
@@ -710,16 +716,12 @@ fn an_alert_the_gateway_refuses_goes_again_with_its_words_left_at_the_link() {
     an_alert_waits(&home);
     let mut reader = live(&home, &origin, &url);
     let phoned = home.join("state/pineapple/phoned.jsonl");
-    let began = test_pace::Timed::start();
-    while !phoned.exists() {
-        assert!(
-            began.within(PATIENCE),
-            "Joel's phone was never told: it {}; the journal: {}",
-            began.said(PATIENCE),
+    until_a_line(&phoned, || {
+        format!(
+            "Joel's phone was never told; the journal: {}",
             journal(&home)
-        );
-        thread::sleep(Duration::from_millis(50));
-    }
+        )
+    });
     reader.kill().expect("the reader stops");
     reader.wait().expect("the reader is gone");
     let sent: Vec<String> = called

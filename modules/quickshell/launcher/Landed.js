@@ -47,3 +47,15 @@ function sideOf(one, sides, day, said) {
     const saying = String(one?.saying ?? "");
     return saying !== "" ? saying : landedSide(sides, one?.at, day, said);
 }
+
+// The landing he's on, by the key its rows name it with (`readsLanding`),
+// or none: the one whose drawer is out, `drawn` the row it's out on or
+// null, or else the one whose step he stands in, `steps` those the
+// launcher holds. The drawer goes in as a row is stepped into, which read
+// the landing as though he'd left it and took its row from To Try while he
+// stood in its step, so the step, its fold then holding nothing, went from
+// under him.
+function on(drawn, steps) {
+    const stood = steps.length > 0 ? steps[steps.length - 1].row : null;
+    return String(drawn?.readsLanding ?? "") || String(stood?.readsLanding ?? "");
+}

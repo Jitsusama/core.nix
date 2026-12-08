@@ -1,7 +1,7 @@
 //! What the shaped queues on a link hold, read from `tc -s -j qdisc show
 //! dev`, and how long the VPN's packets wait behind it: whether a queue
 //! stands, what was lost, and the wait the controller is told. The queues
-//! themselves, as tc commands, are qdisc.rs's.
+//! themselves, as tc commands, are src/qdisc/'s.
 
 use crate::qdisc::shaping;
 use serde_json::Value;

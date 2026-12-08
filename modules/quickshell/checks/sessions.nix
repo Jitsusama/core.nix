@@ -194,6 +194,7 @@ in
         "Places.js"
         "Reopening.js"
         "SessionLines.js"
+        "SessionStarts.js"
         "Viewers.js"
       ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
@@ -208,7 +209,11 @@ in
   # id it opened with, or for one opened without, through the kitty it runs
   # in (modules/quickshell/tests/sessions.qml), with the node, the agents
   # daemon, niri and kitten stood in over what
-  # modules/quickshell/tests/stand-ins/sessions-state.sh lays out.
+  # modules/quickshell/tests/stand-ins/sessions-state.sh lays out. Then two
+  # shells over the same state: one puts two asks off a moment apart, and
+  # the next starts with both (modules/quickshell/tests/sessions-kept.qml).
+  # The first may let go of no write, which Quickshell says as a dropped
+  # operation: one let go ends unheard, and a later write could cross it.
   a-session-is-known-by-its-own-record =
     let
       # Three windows of the same title, one of kitty 500's and two of 600's,
@@ -283,6 +288,10 @@ in
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       timeout 60 ${qs} -p shell.qml
+      cp -f ${../tests/sessions-kept.qml} shell.qml
+      KEPT=put timeout 30 ${qs} -p shell.qml 2>&1 | tee put.log
+      [ "$(grep -c 'dropped operation' put.log)" = 0 ]
+      KEPT=read timeout 30 ${qs} -p shell.qml
       touch $out
     '';
 
@@ -525,6 +534,9 @@ in
       cp ${notices} Notices.qml
       export SPAWN_DECIDE=${../tests/stand-ins/spawn-decide.sh} DECIDED=$PWD/decided
       touch $DECIDED
+      # The pi the machine names, as the shell's unit tells it, with a
+      # quote and a space in it for the shell's quoting to carry.
+      export MACHINES_PI="/a/machine's own/pi"
       mkdir -p $HOME/.config/pi/agentic-harness.pi
       # The harness keeps each extension's settings under sections
       # (lib/internal/config/loader.ts), as Joel's own file does.

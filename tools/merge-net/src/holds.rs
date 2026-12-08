@@ -602,9 +602,8 @@ pub fn standing(folder: &Path, since: u64) -> Option<Held> {
             };
             let text = plain(hold["text"].as_str().unwrap_or_default(), 240);
             let id = plain(id, 40);
-            // Written rather than printed: the train reads its holds too,
-            // and a full disk under its log would panic eprintln with its
-            // riders aboard.
+            // Written rather than printed: a full disk under a log would
+            // panic eprintln.
             let _ = writeln!(
                 std::io::stderr(),
                 "merge-net: passing by hold {id}, not about its work: {text}"

@@ -16,7 +16,7 @@ release. So core.nix takes every input to its newest each weekend, and at
 once when a fix for something its machines run is announced. A bump moves
 inputs every check reads, so `changed-checks` and `merge-net needs` name
 nearly every check and VM test, and step 6 builds them all on the builders
-before it merges ([docs/testing.md][testing]). Only a lock moving just the
+before it merges ([docs/net.md][net]). Only a lock moving just the
 inputs `tools/merge-net/lock-after.txt` names runs its VM tests after the
 merge, and a weekly bump moves nixpkgs, which that list leaves out. The
 machine repositories take it afterwards with `nix flake update core`
@@ -64,9 +64,12 @@ judgement, which is why this is a skill and not a script.
      is a fault.
    - When this branch is dropped, move mycelium's lock back to core's
      nixpkgs through its gate, or every later mycelium lock in core fails
-     the check. When the net reverts its merge, the revert restores both
-     locks; move mycelium's back only once the move is dropped, rather
-     than for a revert that lands again.
+     the check. The net reverts nothing: it tells whoever merged the
+     break, and holds switches where its search settled on that merge
+     and the machine doesn't run it yet.
+     When that merge is reverted, the revert
+     restores both locks; move mycelium's back only once the move is
+     dropped, rather than for a revert that lands again.
 
 3. **Fix what breaks.** Evaluate before building anything:
    `changed-checks --name-only --no-vm` fails at once on a removed option, a
@@ -81,6 +84,29 @@ judgement, which is why this is a skill and not a script.
      workaround, and its comment with it. A patch nixpkgs now carries
      itself is dropped, and a patch that no longer applies is rebased on
      the new source.
+   - The patch naming the waits of the shell's Qt
+     (`qtdeclarative-qml-compiled-after-what-it-imports.patch`) fails
+     Qt's configure on every target it names that the new Qt lacks, all
+     in one run and each in a block of its own, so read them in the
+     whole log (`nix log` on the failed derivation) rather than in the
+     lines a failed build ends with. Cut those names first, then build
+     `qt-compiles-qml-after-what-it-imports`, which prints the lines to
+     add for the waits the new Qt lacks. If it says instead that Qt's
+     graph isn't as it reads it, the reader
+     (`modules/quickshell/tests/qt_qml_waits.py`) needs teaching the new
+     graph's shape, with a case for it, before any wait is believed.
+     `qt-as-it-comes-is-refused-for-its-waits` holds the waits Qt lacks
+     without the patch to the waits the patch names. When it names a wait
+     the patch alone has, the wait's target may be one the new Qt no
+     longer has, which the failed configure above named: those are cut
+     already once that passes. For any other, or when it says Qt
+     passed, either Qt needs the wait no longer, its file importing
+     the module no more, or gives it itself now, or the reader has
+     stopped seeing it, and the check can't tell which. Cut such a
+     wait, or the patch and its checks, only once the change in Qt that
+     dropped the import or orders the compile is found, or Qt built
+     twice without the patch on a busy machine comes out the same; a
+     wait cut while Qt still lacks it reopens a race that says nothing.
    - Breaks are independent of each other more often than not: a
      terminal's patch, a test's stand-in module, a unit's new name. Give
      each a tree and a builder of its own and run them side by side,
@@ -150,8 +176,11 @@ there what fails, as step 2 says. There's no way past it, and the check
 refuses a mycelium handed any nixpkgs but core's, as a dropped follows
 hands it: any way past would ship either a mycelium no gate built on the
 new nixpkgs, or one on the old nixpkgs, which may lack the fix. The bump
-carries every mycelium change on main since core last locked it, so a VM
-test one of them breaks has the net revert the fix with it. Land the lock
+carries every mycelium change on main since core last locked it, so where
+one of them breaks a VM test the net tells whoever merged the bump, and
+holds switches where its search settled on the bump and the machine
+doesn't run it yet; a revert of it takes the fix out too.
+Land the lock
 move on mycelium's main as a commit of its own, before any queued work.
 A move of nixpkgs runs every VM test `merge-net needs` names before the
 merge, mycelium's among them, since lock-after.txt lets a lock move put
@@ -163,4 +192,5 @@ test ([docs/delivery.md][delivery]).
 [delivery]: ../../../docs/delivery.md
 [kernel]: ../../../docs/kernel.md
 [machines]: ../../../docs/machines.md
+[net]: ../../../docs/net.md
 [testing]: ../../../docs/testing.md

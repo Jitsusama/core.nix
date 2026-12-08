@@ -1,0 +1,17 @@
+// An account in wheel may start the count of who dirties the disk's pages,
+// and nothing else of it, without a password: modules/disk-dirtiers/nixos.nix
+// says why the count gives it no more than counts by cgroup and command
+// name, which the file it leaves gives every account anyway. The unit takes
+// nothing from whoever starts it. polkit's own engine reads this, in the
+// JavaScript it knows.
+polkit.addRule(function (action, subject) {
+  if (
+    action.id === "org.freedesktop.systemd1.manage-units" &&
+    action.lookup("verb") === "start" &&
+    action.lookup("unit") === "disk-dirtiers.service" &&
+    subject.isInGroup("wheel")
+  ) {
+    return polkit.Result.YES;
+  }
+  return polkit.Result.NOT_HANDLED;
+});

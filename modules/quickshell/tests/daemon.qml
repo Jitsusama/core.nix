@@ -959,8 +959,12 @@ ShellRoot {
             // Joel's Super+N stalled 61, 80 and 161 ms "hearing a line from
             // notices" (2026-12-05), which four connections were, and no
             // part of what the line's reader did was named under it.
-            what: "a connection watching a place notes its lines by the place too, and what"
-                + " a reader says it did with one, only while the launcher listens",
+            // And "hearing a line from mycelium/work" led the longest stall
+            // of 5 of his 7 openings on 2026-12-08, which six connections
+            // were, none watching a place.
+            what: "a connection watching a place notes its lines by the place too, one that"
+                + " watches none by who reads it, and what a reader says it did with one,"
+                + " only while the launcher listens",
             holds: () => {
                 const unfelt = unlinked.noting();
                 unlinked.watching = { place: "notices-desktop" };
@@ -972,9 +976,17 @@ ShellRoot {
                 unlinked.noted("keeping", unlinked.noting());
                 const spans = Hearing.listen(false);
                 unlinked.watching = ({});
+                unlinked.readBy = "sessions";
+                const read = root.notedOf(true, '{"changed":[{"key":"row:a","n":6}]}');
+                unlinked.readBy = "";
                 const by = "a line from noted-child for notices-desktop";
                 return unfelt === -1 && Hearing.notedAs("b", {}) === "b"
                     && Hearing.notedAs("b", { place: "a\nb\u001b[c" }) === "b for ab[c"
+                    && Hearing.notedAs("b", {}, "se\nssions") === "b for sessions"
+                    && Hearing.notedAs("b", { place: "a" }, "sessions") === "b for a"
+                    && read.map(span => span.name).join(", ") === ["parsing", "comparing",
+                        "hearing"].map(what => `${what} a line from noted-child for sessions`)
+                        .join(", ")
                     && unlinked.heardAs === "noted-child"
                     && heard.map(span => span.name).join(", ")
                         === `parsing ${by}, comparing ${by}, hearing ${by}`
@@ -984,9 +996,14 @@ ShellRoot {
                 unlinked.watching = { place: "notices-desktop" };
                 const heard = root.notedOf(true, '{"changed":[{"key":"row:a","n":5}]}');
                 unlinked.watching = ({});
+                unlinked.readBy = "sessions";
+                const read = root.notedOf(true, '{"changed":[{"key":"row:a","n":7}]}');
+                unlinked.readBy = "";
                 return `unfelt ${unlinked.noting()}, named ${Hearing.notedAs("b", {
                     place: "a\nb"
-                })}, heard ${JSON.stringify(heard.map(span => span.name))}`;
+                })}, by who reads it ${Hearing.notedAs("b", {}, "sessions")}, heard ${
+                    JSON.stringify(heard.map(span => span.name))}, read ${
+                    JSON.stringify(read.map(span => span.name))}`;
             }
         },
         {

@@ -5,17 +5,22 @@
 mod asked;
 mod deletes;
 mod hearing;
+mod holds;
+mod keeps_now;
 mod nix_garbage;
 mod passes;
 mod put_off;
+mod relist;
 mod revived;
 mod runaways;
+mod spacing;
 mod status;
 mod steps;
 mod surveying;
+mod wont_run;
 
 use crate::band::{Band, Space};
-use crate::config::{Config, Source};
+use crate::config::{Config, GARBAGE, Source};
 use crate::decide::{Decision, Fill};
 use crate::disk_reads::Walked;
 use crate::finished::{Answers, Predicate};
@@ -88,13 +93,14 @@ struct Rest {
     /// (`passes::emptied_rest`) and the status says it has
     /// cleared all it may, whatever passes run on other disks meanwhile.
     emptied: bool,
+    /// How many passes in a row, up to this rest, ran out short of
+    /// emptying the disk since one was told Nix's garbage was listed
+    /// again, those spared among them (`relist::row_after`).
+    row: u8,
 }
 
 /// How far back writes are weighed when choosing what to freeze.
 const WRITING_WINDOW: f64 = 60.0;
-
-/// What the garbage's commands and candidates are named for.
-const GARBAGE: &str = "garbage";
 
 type DedupeOut = (f64, Arc<AtomicBool>, Receiver<Result<Option<u64>, String>>);
 
@@ -225,10 +231,14 @@ pub struct Guard {
     /// Whether the last listing failed, which rests however full the store:
     /// it freed nothing, and the locked one held Nix's lock all along.
     listing_failed: bool,
-    /// Whether a writers' hold's mark stood when the step began: no pass,
-    /// listing or collection starts short of nearly full while one does.
+    /// Whether a writers' hold stood when the step began, by a mark or
+    /// by a call: no pass, listing, collection, measure of what holds the
+    /// disks or hourly marks starts short of nearly full while one does.
     /// Not `held_ended`, a process that held store paths having ended.
     writers_held: bool,
+    /// When an account's calls-heard last said a call is on, on the
+    /// monotonic clock, so one that says nothing for a moment ends none.
+    call_heard: Option<f64>,
     /// Since when a listing that's due has waited for the machine to have
     /// room.
     room_awaited: Option<f64>,
@@ -250,9 +260,8 @@ pub struct Guard {
     /// For a user daemon, whether the system daemon answered its last
     /// heartbeat.
     system_heard: bool,
-    /// Whether garbage is to be listed again at once, generations having
-    /// expired since the listing began, or a batch having found it stale.
-    relist: bool,
+    /// Whether garbage is to be listed again, and how soon.
+    relist: relist::Relist,
     /// What this round's passes have tried, so the pass on the disk beneath
     /// an image doesn't try again what the image's own pass did: a target
     /// taken stays an empty folder, a trimmed log stays, and a command
@@ -290,6 +299,9 @@ pub struct Guard {
     /// What held the store at the last look: the processes with temporary
     /// roots, and the results Nix's roots link to that are still there.
     holding: Option<Holding>,
+    /// What the status last told of the commands that won't run, kept
+    /// so the keeps are read again only once they change.
+    told_wont_run: std::cell::RefCell<Option<wont_run::Judged>>,
     /// When owners were last looked at, in monotonic seconds.
     owners_at: Option<f64>,
     /// The producers whose watched files said something new at that look,
@@ -384,6 +396,11 @@ pub struct Guard {
     /// What the daemon has said of them and not seen mended, each said once
     /// when first noted, so its log isn't told it every survey.
     ledgers_said: BTreeMap<PathBuf, crate::survey::LedgerNote>,
+    /// Why each command the last survey offered nothing has none, by
+    /// the name its offer goes by: what the survey found of its folder,
+    /// or the keep that held it off. For the daemon's own surveys to
+    /// say: a plan's survey finds them too, and says nothing.
+    unoffered: BTreeMap<String, String>,
     /// What the last survey offered, less what passes took since, so a
     /// holder can say how much of it the guard may clear, and how much a
     /// clear would take now; none before the first survey, which a disk
@@ -551,7 +568,7 @@ fn ending(end: &End) -> String {
 mod tests {
     use super::deletes::ends_waiting;
     use super::nix_garbage::min_free_again;
-    use super::passes::{pressed, survey_spacing};
+    use super::passes::pressed;
     use super::revived::{GaveUp, held_at, judged, revived_hold};
     use super::surveying::upkept_after;
     use super::{Band, Decision, Goal, Walked, Why, aim};
@@ -595,20 +612,6 @@ mod tests {
         }
         let reached = ends_waiting(&End::Reached, ask, rested, &none);
         assert!(!reached, "an ask that reached its room waits");
-    }
-
-    #[test]
-    fn a_survey_shorter_than_five_seconds_spaces_nothing() {
-        let spaced: Vec<f64> = [4.9, 5.0, 600.0, 1800.0]
-            .into_iter()
-            .map(survey_spacing)
-            .collect();
-        assert_eq!(
-            spaced,
-            [0.0, 60.0, 7200.0, 10800.0],
-            "a survey was spaced other than not at all under five seconds, then twelve \
-             times its walk up to three hours"
-        );
     }
 
     #[test]

@@ -2,11 +2,13 @@
 // the opening its root span, and each step in, step back, act and search a
 // span under it, ended once the list has settled and holding where its
 // first row was laid. The last spans are kept in memory, read with
-// `qs ipc call launcher traced`, and each opening is sent whole to the
-// collector as it closes, as one line on its socket; with no collector, it's
-// kept here alone. A list settled with space above its first row is said
-// in the journal with its trace's id, so the void Joel saw can be found in
-// the trace that holds it. Work already done when it's heard of, as a
+// `qs ipc call launcher traced` where the shell reports, as a check's does
+// (Launcher.qml's traced says why nowhere else), and each opening is sent
+// whole to the collector as it closes, as one line on its socket; with no
+// collector, it's kept here alone. A list settled with space above its
+// first row is said in the journal with its trace's id, so the void Joel
+// saw can be found in the trace that holds it, which on his own shell is
+// the collector's. Work already done when it's heard of, as a
 // refresh of what a source changed is, is a span kept ended at once.
 import Quickshell
 import Quickshell.Io
@@ -84,13 +86,14 @@ Scope {
         spans = Traces.kept(spans, span, remember);
     }
 
-    // The spans kept, as JSON, for `qs ipc call launcher traced`.
+    // The spans kept, as JSON, for `qs ipc call launcher traced`, which
+    // says them only where the shell reports.
     function traced() {
         return JSON.stringify(spans);
     }
 
-    // One opening's spans, as JSON, for `qs ipc call launcher tracedLatest`:
-    // the one under way, or with none, the last to close.
+    // One opening's spans, as JSON, for `qs ipc call launcher tracedLatest`,
+    // gated as traced is: the one under way, or with none, the last to close.
     function tracedLatest() {
         return JSON.stringify(Traces.latest(spans, opening === null ? null : opening.trace));
     }

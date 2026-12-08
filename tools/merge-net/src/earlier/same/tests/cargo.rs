@@ -159,3 +159,57 @@ fn each_path_is_taken_as_its_layout_says(repo: &Path, commits: (&str, &str)) {
         );
     }
 }
+
+// The tests left out of a change's id are named from the repository's
+// top, a crate's own by their whole paths, so a head past its round by
+// tests alone is the same change wherever the ask is made.
+#[test]
+fn tests_are_left_out_of_a_change_wherever_in_the_tree_it_is_asked_of() {
+    let repo = env::temp_dir().join(format!("merge-net-tests-below-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&repo);
+    for folder in ["a", "b", "relay/tests"] {
+        fs::create_dir_all(repo.join(folder)).unwrap();
+    }
+    for (file, words) in [
+        ("w", "a\n"),
+        ("a/tests.rs", "one\n"),
+        ("a/x.test.ts", "one\n"),
+        ("a/test_x.py", "one\n"),
+        ("b/kept", "one\n"),
+        ("relay/Cargo.toml", "[package]\n"),
+        ("relay/tests/relay.rs", "one\n"),
+    ] {
+        fs::write(repo.join(file), words).unwrap();
+    }
+    git_in(&repo, &["init", "-q", "-b", "main"]);
+    git_in(&repo, &["add", "."]);
+    git_in(&repo, &["commit", "-qm", "base"]);
+    let base = git_in(&repo, &["rev-parse", "HEAD"]);
+    let moved = |files: &[&str]| {
+        for file in files {
+            fs::write(repo.join(file), "one\ntwo\n").unwrap();
+        }
+        git_in(&repo, &["commit", "-qam", "moved"]);
+        git_in(&repo, &["rev-parse", "HEAD"])
+    };
+    let read = moved(&["w"]);
+    let named = moved(&["a/tests.rs"]);
+    let scripts = moved(&["a/x.test.ts"]);
+    let pythons = moved(&["a/test_x.py"]);
+    let cargos = moved(&["relay/tests/relay.rs"]);
+    let below = repo.join("b");
+    let ids = [
+        untested_patch_id(&repo, &base, &read),
+        untested_patch_id(&repo, &base, &cargos),
+        untested_patch_id(&below, &base, &named),
+        untested_patch_id(&below, &base, &scripts),
+        untested_patch_id(&below, &base, &pythons),
+        untested_patch_id(&below, &base, &cargos),
+    ];
+    fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        ids[0].is_some() && ids.iter().all(|id| *id == ids[0]),
+        "a head past its round by a test named so, or by a crate's own, isn't the \
+         change its round read at the top, or isn't below it: {ids:?}"
+    );
+}

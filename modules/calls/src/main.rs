@@ -168,6 +168,14 @@ fn cautions(peers: &calls::elsewhere::Heard) -> Vec<String> {
          mycelium --realm REALM machines, for each realm here, lists it"
             .to_owned()
     });
+    // Said before what follows from it, so the lines under no name read as
+    // this machine listed twice rather than as a peer gone nameless.
+    let here_twice = peers.here_twice.then(|| {
+        "a node lists more than one record written as this machine, so none can be told \
+         for its own and each counts under no host name; mycelium --realm REALM machines, \
+         for each realm here, lists them"
+            .to_owned()
+    });
     // May, since one machine in two realms is two records, and the other
     // may say what this one doesn't.
     let nameless = (peers.nameless > 0).then(|| match peers.nameless {
@@ -189,8 +197,9 @@ fn cautions(peers: &calls::elsewhere::Heard) -> Vec<String> {
             calls::elsewhere::MACHINES_AT_MOST
         )
     });
-    a_nameless_call
+    here_twice
         .into_iter()
+        .chain(a_nameless_call)
         .chain(unseen)
         .chain(untold)
         .chain(undated)

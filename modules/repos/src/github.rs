@@ -111,7 +111,7 @@ fragment open on Repository {{
       orderBy: {{field: UPDATED_AT, direction: DESC}}) {{
     nodes {{
       number title url isDraft headRefName baseRefName headRefOid updatedAt
-      author {{ login }}
+      author {{ __typename login }}
       reviewDecision
       reviewRequests(first: {REVIEWERS}) {{ nodes {{ requestedReviewer {{
         ... on User {{ login }} }} }} }}
@@ -243,6 +243,8 @@ fn change(node: &Value) -> Option<Change> {
             url: node["url"].as_str()?.to_owned(),
         }),
         review_asked_of: asked_of(&node["reviewRequests"]),
+        // An App's author is its bare slug here, shaped as a login.
+        author_is_person: node["author"]["__typename"].as_str() == Some("User"),
         asks_your_review: false,
     })
 }

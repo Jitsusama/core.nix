@@ -3,5 +3,23 @@
   say, never found by a window's title, each with its window found by the app id it opened with,
   or else through the kitty it runs in, and gone once its record or its process is; and those to reopen are the last boot's until
   put off, then those another machine carried here, newest first, never put off; and Reopen
-  Them All's lists given before niri says its screens count what they find gone as one walk
+  Them All's lists given before niri says its screens count what they find gone as one walk;
+  and a session's folder is named at once past a long run of slashes inside its path;
+  and an ask Joel put off stays among those put off, rung for no more, while its session stands
+  on that ask, though the daemon no longer says so, kept with the kind the daemon says it
+  is, and a new ask there never is, nor one begun after he left its window, one of
+  its kind raised anew staying out through his going there and the next after it needing
+  him; and two
+  asks put off a moment apart are written one at a time, the second following the first
+  with no wait on the disk and no write let go unheard, and the next shell starts with both,
+  read before anything asks; and an ask he put off that the daemon says is put off no longer
+  is asked of it again by that name, once, as its records move and nothing else does, and
+  one raised anew under another is not, nor one whose session he has been to since, and one
+  the daemon wasn't there to hear is asked again once it next says anything;
+  and Super+S's thread's key on one running on another machine with no window here opens the
+  Portal on it under an app id of its address, raises that window at a second press rather
+  than open another, and joins it as any Go To does where no Portal is installed; and a Go
+  To, and an act of his steered to a session, say he was at it; and a session's line heard
+  while the launcher listens is noted as the node's for sessions, with its sorting and what
+  Sessions worked out and then set each a part of their own under it
 ''

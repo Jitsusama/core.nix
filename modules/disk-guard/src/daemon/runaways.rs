@@ -4,7 +4,7 @@
 use super::put_off::{Silences, Turn, forget, owed_since, turn_for};
 use super::steps::save_memory;
 use super::surveying::{pinned_trees, spent_trees};
-use super::{Guard, WRITING_WINDOW, Watched};
+use super::{Guard, WRITING_WINDOW, Watched, held_off};
 use crate::band::Band;
 use crate::clock::Tick;
 use crate::config::Source;
@@ -438,6 +438,12 @@ impl Guard {
         if !pressed || !(self.remeasure || unmeasured || crate::holders::due(last, now, &used)) {
             return;
         }
+        // Asked for or due, it keeps for the hold's end: it sizes every
+        // holder whole, 23 GB read in seventeen minutes on 8 December,
+        // begun three minutes into a call.
+        if held_off(self.writers_held, self.worst_band()) {
+            return;
+        }
         self.remeasure = false;
         // Said, since restarts closer together than a measure lasts each
         // throw one away.
@@ -623,28 +629,14 @@ impl Guard {
         journaled(&mut self.journal, &line);
     }
 
-    /// Notes whether any writers' hold's mark stands, as another program
-    /// leaves one while the disk's writes must wait for what Joel is using,
-    /// and says so in the log as a hold begins and ends. Only its presence
-    /// counts, never what it says.
-    pub(super) fn heed_holds(&mut self) {
-        let mark = self
-            .config
-            .writer_holds
-            .iter()
-            .find(|mark| fs::symlink_metadata(mark).is_ok());
-        let held = mark.is_some();
-        if held != self.writers_held {
-            match mark {
-                Some(mark) => say!(
-                    "disk-guard: {} stands, so no pass, listing or collection starts short of \
-                     nearly full",
-                    mark.display()
-                ),
-                None => say!("disk-guard: the writers' hold is over"),
-            }
-        }
-        self.writers_held = held;
+    /// The worst band any watched disk was last measured in, which a
+    /// writers' hold on what serves them all gives way to.
+    pub(super) fn worst_band(&self) -> Band {
+        self.watched
+            .values()
+            .map(|watched| watched.band)
+            .max()
+            .unwrap_or(Band::Healthy)
     }
 
     /// Makes upkeep due at once when a boot has ended every program, and so
@@ -682,21 +674,7 @@ impl Guard {
                 .filter(|tree| tree.exists())
                 .collect(),
         };
-        self.produced = self
-            .config
-            .sources
-            .iter()
-            .filter(|(name, source)| match source {
-                Source::Producer { watch, .. } => crate::survey::news(
-                    watch,
-                    self.memory.ran.get(*name).copied(),
-                    self.memory.said.get(*name).copied(),
-                    tick.wall,
-                ),
-                _ => false,
-            })
-            .map(|(name, _)| name.clone())
-            .collect();
+        self.hear_producers(tick);
         // A snapshot cut since the last look, or every one at the guard's
         // start, may hold a build no survey has timed yet, so it's looked
         // at again an hour on.
@@ -762,5 +740,48 @@ impl Guard {
             }
         }
         self.memory.owners = Some(seen);
+    }
+
+    /// Notes the producers whose watched files said something new, for
+    /// `produce` to survey and run, and forgets the rest of any the
+    /// configuration names no longer: only a run ended one, so it stayed
+    /// for good.
+    fn hear_producers(&mut self, tick: &Tick) {
+        let sources = &self.config.sources;
+        let named = |name: &String| matches!(sources.get(name), Some(Source::Producer { .. }));
+        self.memory.unrun.retain(|name, _| named(name));
+        // Why a command was held off is kept for podman's prunes too.
+        self.memory
+            .unrun_why
+            .retain(|name, _| self.config.names_command(name));
+        self.produced = self
+            .config
+            .sources
+            .iter()
+            .filter(|(name, source)| match source {
+                // One its survey offered nothing within the hour keeps what
+                // it heard, and is not walked for it again until the hour
+                // is up. One with no window on a healthy disk is never
+                // heard, since a producers' pass plans as healthy upkeep
+                // and could not take it: the whole survey of the band it
+                // runs from reads its news for itself.
+                Source::Producer {
+                    watch, every, from, ..
+                } => {
+                    let every = every.map(|span| span.0.as_secs_f64());
+                    let unrun = self.memory.unrun.get(*name).copied();
+                    crate::plan::producer_window(every, *from, Band::Healthy).is_some()
+                        && crate::survey::rested(unrun, tick.wall)
+                        && crate::survey::news(
+                            watch,
+                            self.memory.ran.get(*name).copied(),
+                            self.memory.said.get(*name).copied(),
+                            tick.wall,
+                        )
+                }
+                _ => false,
+            })
+            .map(|(name, _)| name.clone())
+            .collect();
     }
 }

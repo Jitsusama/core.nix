@@ -120,6 +120,9 @@ class Shell:
         # Where the log stood as the shell last started, so a wait for what it says once a
         # start is done reads that start's alone, past a restart.
         self.launched = 0
+        # What the shell said of the bound it made a place by as it started, before any case
+        # asked it for another (launch).
+        self.making_shipped = ""
         self.daemons: dict[str, subprocess.Popen[bytes]] = {}
 
     def start(self) -> None:
@@ -245,6 +248,11 @@ class Shell:
             with contextlib.suppress(ValueError):
                 shown = json.loads(said) if status == 0 else None
                 if isinstance(shown, dict) and "threw" not in shown and shown.get("open") is False:
+                    # A place still being made as it opens is bounded by a time (Steady.js's
+                    # making), which no case may hang on: it's off for every case but the one
+                    # that holds it, which sets the bound far out. What the shell went by
+                    # until now is kept, for that case to hold it ships switched on.
+                    self.making_shipped = self.as_account(self.ipc("makingWithin", "0")).strip()
                     return
             time.sleep(POLL * 2)
         last = f"last exiting {status} and saying {said!r}"
@@ -270,7 +278,9 @@ class Shell:
     def to_do(self) -> None:
         """Start the to-do daemon the check gives as TO_DO, over the looks folder, with no to-do.
 
-        The folder is made first, since a case writes its looks there once the shell is up.
+        The folder is made first, since a case writes its looks there once the shell is up. It
+        serves what a receptors' folder keeps too (`receptors`), as the account's does, which
+        holds nothing until a case writes an items file there.
         """
         state = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
         looks = state / "pi/agentic-harness.pi/looks"
@@ -295,10 +305,18 @@ class Shell:
                     str(looks),
                     "--settled",
                     str(own / "settled.json"),
+                    "--caught",
+                    str(self.receptors()),
                 ],
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
+
+    def receptors(self) -> Path:
+        """Give the receptors' folder the to-do daemon serves what was caught from, made."""
+        folder = self.log.parent / "to-do" / "receptors"
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
 
     def machine(self) -> None:
         """Start the machine daemon the check gives as MACHINE, in MACHINE_WORDS' words."""
@@ -991,14 +1009,23 @@ def notices_daemon() -> int:
 
 
 @contextlib.contextmanager
-def notices_stopped() -> Iterator[None]:
-    """Hold the notices daemon stopped while what's done inside it runs, so it answers late."""
-    daemon = notices_daemon()
-    os.kill(daemon, signal.SIGSTOP)
+def stopped(process: int) -> Iterator[None]:
+    """Hold a process stopped while what's done inside it runs, and let it go on after."""
+    os.kill(process, signal.SIGSTOP)
     try:
         yield
     finally:
-        os.kill(daemon, signal.SIGCONT)
+        os.kill(process, signal.SIGCONT)
+
+
+def notices_stopped() -> contextlib.AbstractContextManager[None]:
+    """Hold the notices daemon stopped while what's done inside it runs, so it answers late."""
+    return stopped(notices_daemon())
+
+
+def history_stopped(shell: Shell) -> contextlib.AbstractContextManager[None]:
+    """Hold the clipboard's history stopped while what's done inside runs, so it answers late."""
+    return stopped(shell.daemons["clipboard-history"].pid)
 
 
 def niri_pid(socket: str) -> int:
@@ -1010,17 +1037,12 @@ def niri_pid(socket: str) -> int:
     return int(Path(socket).name.split(".")[-2])
 
 
-@contextlib.contextmanager
-def niri_held() -> Iterator[None]:
+def niri_held() -> contextlib.AbstractContextManager[None]:
     """Hold the nested niri stopped while what's done inside it runs, so it answers no frame."""
     held = niri_pid(os.environ["NIRI_SOCKET"])
     named = Path(f"/proc/{held}/comm").read_text().strip()
     assert named == "niri", f"NIRI_SOCKET names {held}, which is {named}, not niri"
-    os.kill(held, signal.SIGSTOP)
-    try:
-        yield
-    finally:
-        os.kill(held, signal.SIGCONT)
+    return stopped(held)
 
 
 @contextlib.contextmanager

@@ -229,6 +229,7 @@ Scope {
             source.answered.connect(() => root.reanswer(source));
             source.changed.connect(() => root.refreshed(source));
             source.foundMore.connect(fresh => root.foundMore(fresh, source));
+            source.askLetGo.connect(() => root.askLetGo(source));
             source.thingsChanged.connect(root.stale);
             // Counted, so a closing can say which sources changed since
             // the last (madeSaid).
@@ -351,6 +352,34 @@ Scope {
         return false;
     }
 
+    // The rows found (`listed`) and each collection's best (`gathered`) as
+    // one list in the order it's shown, given the key latched for what's
+    // typed, the answer above them and whether it's home. The list's own
+    // placing, which `launcher find` reads too (foundToTerminal).
+    function placedOf(listed, gathered, { latched, answer, atHome }) {
+        // A category named as a thing is, or as an answer asks, gives way to
+        // it, so "sound" is Sound and "weather" the weather; its word and a
+        // space still step into it.
+        // At home, every category is listed, to be browsed.
+        const things = new Set(listed.filter(row => !row.category && !row.byMeaning)
+            .map(row => Fuzzy.plainly(row.name)));
+        const found = listed.filter(row => !row.category || atHome
+            || !(things.has(Fuzzy.plainly(row.name)) || (answer && !answer.question)));
+        // A thing shows once: a collection found whole stands for what's in
+        // it, so neither its own rows, nor the things that live in it
+        // (`inside` names it), nor a shortcut that opens it, whose chord its
+        // row already draws, are listed beside it.
+        const whole = new Set(found.filter(row => row.key.startsWith("collection:"))
+            .map(row => row.opens));
+        const once = row => row.key.startsWith("collection:")
+            || !(whole.has(row.inside ?? "") || whole.has(row.opens ?? ""));
+        // And a thing found more than one way is one row, as the one
+        // with the most to say.
+        // A program's own keys named as it is are the program's, a step in.
+        return Rank.keysHeld(Rank.once(Rank.placed(found.filter(once),
+            gathered.filter(row => !whole.has(row.from.settings.name)), latched)));
+    }
+
     // An answer with detail is one row above what was found, named by what
     // it says, its detail a step in, so a question never lists a column of
     // bare figures. A sum's, with none, is said in the field. Asked afresh,
@@ -380,33 +409,14 @@ Scope {
         // the aside saying Open-Meteo didn't answer (VKCF3Z, 2026-11-02).
         const missed = !!answer && answer.missed === true;
         const rows = parted(answer) || holds || missed ? [answered(answer)] : [];
-        // A category named as a thing is, or as an answer asks, gives way to
-        // it, so "sound" is Sound and "weather" the weather; its word and a
-        // space still step into it.
-        // At home, every category is listed, to be browsed.
-        const things = new Set(listed.filter(row => !row.category && !row.byMeaning)
-            .map(row => Fuzzy.plainly(row.name)));
-        const found = listed.filter(row => !row.category || atHome
-            || !(things.has(Fuzzy.plainly(row.name)) || (answer && !answer.question)));
-        // A thing shows once: a collection found whole stands for what's in
-        // it, so neither its own rows, nor the things that live in it
-        // (`inside` names it), nor a shortcut that opens it, whose chord its
-        // row already draws, are listed beside it.
-        const whole = new Set(found.filter(row => row.key.startsWith("collection:"))
-            .map(row => row.opens));
-        const once = row => row.key.startsWith("collection:")
-            || !(whole.has(row.inside ?? "") || whole.has(row.opens ?? ""));
         // The row it was on, by what it is, so rows that come late, as a
         // collection's or an answer's do, never move it.
         const was = !fresh && current >= 0 && matches[current]
             ? Rank.identity(matches[current]) : "";
         // The second of two alike stays the second (Steady.selection).
         const nth = was === "" ? 0 : Steady.alikeAbove(matches, current, Rank.identity);
-        // And a thing found more than one way is one row, as the one
-        // with the most to say.
-        // A program's own keys named as it is are the program's, a step in.
-        const below = underFirst(Rank.keysHeld(Rank.once(Rank.placed(found.filter(once),
-            gathered.filter(row => !whole.has(row.from.settings.name)), latch))));
+        const below = underFirst(placedOf(listed, gathered,
+            { latched: latch, answer: answer, atHome: atHome }));
         // Searched again only to say what's there now, it keeps the order
         // it's shown in (reshow), unless a place still being made is said
         // again in its own order (ordering).
@@ -1277,6 +1287,12 @@ Scope {
     // when - climbs back onto it. Listing Landed's 2,600 landings on the
     // way to one took about 40 of To Try's 84 ms Return (2026-11-14).
     function walkTo(spot) {
+        // A walk a source begins by itself, as Sound's to a stream it has
+        // moved, comes with no key, click or place entered before it, and
+        // its first step reads its row's source before anything's held, so
+        // each source still waiting to wake follows the open first (a
+        // round's finding, 2026-12-08).
+        followRest("a walk");
         // Put somewhere from outside, it's no landing a leave guessed.
         guessed = Held.unguessed();
         const came = placeLeft();
@@ -1331,11 +1347,6 @@ Scope {
     // for the walk too.
     property bool cataloguing: false
 
-    // Whether Agents, a session's row or its drawer is on screen (Showing.js),
-    // so pi's source catches up on what it held back only then, not
-    // inside an opening of On or a notice (shell.qml).
-    readonly property bool sessionShown: Showing.sessionShown(matches, held)
-
     // The place a line from outside opened this opening into, by `qs ipc
     // call launcher collection` or the launcher's socket, which any process
     // of the account's can write; empty once it closes. A place that asks
@@ -1369,6 +1380,31 @@ Scope {
 
         interval: 3000
         onTriggered: root.terminalSees = { walked: [], listed: [] }
+    }
+
+    // A terminal's `launcher find` asks each collection as a key does, but
+    // no closing follows it to end their searches, so an answer taken for
+    // its words would stand at the next opening for what's typed on from
+    // them (ReadyRows.qml's ended). They're ended a moment after it last
+    // asked, long past the 300 ms and a qs start it asks again in while
+    // an answer is coming, or as the launcher opens, whichever is first.
+    // One that fires between two asks of the same find costs that find a
+    // search asked again, never a wrong row.
+    Timer {
+        id: foundResting
+
+        interval: 2000
+        onTriggered: root.foundRested()
+    }
+    function foundRested() {
+        for (const source of sources)
+            source.searchRests?.();
+    }
+    function foundRestsNow() {
+        if (!foundResting.running)
+            return;
+        foundResting.stop();
+        foundRested();
     }
 
     function catalogue() {
@@ -2204,6 +2240,97 @@ Scope {
         const seen = trail.concat(listed);
         return sources.some(source => source.stillReading === true
             && seen.some(one => one?.live === source || one?.from === source));
+    }
+
+    // What typing `letters` at the top finds, for `launcher find` in a
+    // terminal, with the launcher left shut: every place and thing the
+    // words find by the search's own rule (choiceFound, orderedOf) and
+    // each collection's best (gathering), in the list's own order
+    // (placedOf), shaped as a place's rows are for `launcher show`, but
+    // for each row's `id`, which is the row's own and no path from home:
+    // `show` and `do` walk it only for a row at home.
+    // It's walked from outside as the catalogue is, so a place that holds
+    // nothing for a walk from outside, as Passwords, is found nothing in.
+    // Never an answer made of the words, as a sum is, a spot a level
+    // inside a thing, what a source finds by meaning, what the first row
+    // lists under it, nor the row that ends a search, each made only for
+    // a list that's open; `launcher find` says so. No answer is asked
+    // for, so a place the words name is told even where the open list
+    // gives it way to their answer, as "weather" lists the weather.
+    //
+    // Only with the launcher shut: each collection is asked as a key asks
+    // it, and one searched by a daemon tells the launcher once its answer
+    // comes, which searches an open list again and puts its selection on
+    // the first row. Open or opening, nothing is asked, and it says so
+    // (`open`) with `reading`, so the terminal asks again until it's shut.
+    // An answer still coming is `reading` too, as a collection's first
+    // ask finds only what stood before it, with the collections it's
+    // coming from by name (`awaits`).
+    function foundToTerminal(letters) {
+        const typedNow = String(letters ?? "");
+        if (open || opening)
+            return { reading: true, open: true, awaits: [], found: typedNow, in: [], path: [],
+                row: null, rows: [], acts: [] };
+        cataloguing = true;
+        try {
+            freshen();
+            return foundFor(typedNow);
+        } finally {
+            cataloguing = false;
+            foundResting.restart();
+        }
+    }
+
+    function foundFor(letters) {
+        const typedWords = Fuzzy.words(letters);
+        const need = Fuzzy.letters(typedWords);
+        // What's been picked, as it stands now: the search's own is taken
+        // as the launcher opens, and shut it's the last opening's, or none
+        // in a shell that hasn't opened yet.
+        const pickedOften = picks.counts();
+        const pickedLately = picks.lately();
+        const found = [];
+        for (const choice of typedWords.length === 0 ? [] : choices) {
+            const as = choiceFound(choice, typedWords, need, letters, pickedLately);
+            if (as !== null && as !== keptForMore)
+                found.push(as);
+        }
+        // What each collection took is the last key's to say, never this.
+        const took = listsTook;
+        const best = typedWords.length === 0 ? [] : gathering(letters);
+        listsTook = took;
+        // The collections whose answer is still on its way, so whoever
+        // asked can say what it waited on: only those gathering asks
+        // here, each once by the name the launcher shows it by
+        // (Showing.awaited, which tests/showing.qml holds).
+        const coming = Showing.awaited(sources, letters);
+        const { learned, latched, ordered } = orderedOf(found, best, letters, pickedOften);
+        const made = ordered.map(f => Member.copied(f.choice, {
+            byWord: f.byWord === true,
+            times: (learned[f.choice.key] ?? { times: 0 }).times,
+            grade: f.grade,
+            tier: f.tier,
+            kept: !!learned[f.choice.key]
+        }));
+        const rows = placedOf(made, best, { latched: latched, answer: null, atHome: false })
+            .filter(one => !!one && !one.gone && (one.name ?? "") !== "");
+        // Built before `reading` is reckoned, as a place's rows are.
+        const shown = {
+            found: letters,
+            in: [],
+            path: [],
+            row: null,
+            rows: rows.map(one => Showing.shaped(one, {
+                id: steadyId(one),
+                kind: Catalogue.kindOf(one),
+                verb: verbOf(one),
+                holds: showsMore(one),
+                drawer: null
+            })),
+            acts: []
+        };
+        return Object.assign({ reading: seenByTerminal([], rows, false) || coming.length > 0,
+            awaits: coming }, shown);
     }
 
     // The rows steps name from home, each by its steady id or its name as
@@ -3645,15 +3772,16 @@ Scope {
     // drawn furthest, then the operators' d and y, which Space ? lists,
     // so - up and : outlast them: in a step such as a filter of For You,
     // - is the one way back (VKCF3Z, 2026-11-08, on a look's foot at 2
-    // saying only "Space ? keys \u00b7 \u21b5 open"). Other modes give way
-    // furthest from Return first.
+    // saying only "Space ? keys \u00b7 \u21b5 open"). A d marked as lasting
+    // gives way after the colon instead (Standing.restYielding). Other
+    // modes give way furthest from Return first.
     readonly property var footYielding: {
         const hints = Words.field.hints ?? {};
         if (prompt.mode === "find")
             return [hints.complete, hints.enough, hints.nextTime].filter(word => !!word);
         if (prompt.modal && prompt.mode === "normal" && !visual)
-            return [hints.in, ...(selected ? operatorKeys(selected) : []).map(key => key[1])]
-                .filter(word => !!word);
+            return Standing.restYielding(hints.in, selected ? operatorKeys(selected) : [],
+                hints.commands);
         return [];
     }
 
@@ -3736,9 +3864,11 @@ Scope {
         const keys = [];
         // d says what it ends by, as the pending operator's room does
         // (pendingSaid): a window's close, a notice's read or forget, never
-        // the verb a row's own action may lack.
+        // the verb a row's own action may lack. Marked where it lasts on a
+        // foot short of room (Standing.endingKey).
         if (ending !== null && ending !== choice)
-            keys.push([keyOf("ending"), ending.ends || verbOf(ending)]);
+            keys.push(Standing.endingKey(keyOf("ending"), ending.ends || verbOf(ending),
+                ending));
         // A row whose own act is the copy says y only where Return goes in
         // instead, as an answer holding parts does, since there y is the one
         // way to copy it.
@@ -4084,13 +4214,22 @@ Scope {
     // property read and written as they're fitted would fit them again.
     // Several tells an opening said give way a whole tell at a time first
     // (ToldShut.fitting), so one's why never stands beside another's what.
+    // What the foot says (say), still too wide then, is cut at a whole word
+    // behind an ellipsis, its name first (Standing.toldCut): keys give way
+    // whole, and a tell, which has nothing to give way, ran over the facts
+    // and past the card, loose or in Return's place as a refusal's is.
+    // Anything the foot says in place of the keys is cut so, a key's word
+    // ("not here") as a tell is, since each is words that would otherwise
+    // run over; a row's own keys, which say nothing, are never cut.
     readonly property var footFitted: ({ keys: 0, facts: 0 })
     function keysFittedIn(told, loose, room) {
         footFitted.keys += 1;
         const wide = keys => keysWide(keys, loose);
         const whole = toldSaid.tells.length > 1 && ToldShut.sameWords(told, toldSaid.said)
             ? ToldShut.fitting(toldSaid.tells, keys => wide(keys) <= room) : told;
-        return Standing.keysFitted(whole, wide, room, footYielding);
+        const fitted = Standing.keysFitted(whole, wide, room, footYielding);
+        const said = loose === true || (sayingNow && told === saying);
+        return said ? Standing.toldCut(fitted, wide, room) : fitted;
     }
 
     // How wide a row's keys are, Return in its place, or loose (say) at
@@ -4393,26 +4532,14 @@ Scope {
 
     // The word that found a row by what else it's called ("sleep" for
     // Suspend the machine), shown after its name, so a row is never named
-    // by a word it doesn't say and Joel can see why it's there: the run of
-    // its other words that each word typed starts, or the first one.
+    // by a word it doesn't say and Joel can see why it's there. Its
+    // keywords hold its name too, so a search can say some words of each;
+    // only the others are shown (Fuzzy.js saidAs), read as the find made
+    // them ready rather than made ready again on each key.
     function saidAs(row) {
-        const typedWords = Fuzzy.words(typed);
-        // Its keywords hold its name too, and a hyphened word of it closed
-        // up, so a search can say some words of each; only the others are
-        // shown.
-        const named = new Set(Fuzzy.words(row ? row.name : "")
-            .reduce((all, word) => all.concat([word, word.replace(/-/g, "")]), []));
-        const own = row && row.keywords
-            ? Fuzzy.words(row.keywords.text ?? "").filter(word => !named.has(word)) : [];
-        const inName = word => Array.from(named).some(one => one.startsWith(word));
-        const typedOwn = typedWords.filter(word => !inName(word));
-        if (typedOwn.length === 0 || own.length === 0)
-            return "";
-        for (let at = 0; at + typedOwn.length <= own.length; at++) {
-            if (typedOwn.every((word, i) => own[at + i].startsWith(word)))
-                return own.slice(at, at + typedOwn.length).join(" ");
-        }
-        return own.find(word => word.startsWith(typedOwn[0])) ?? "";
+        const words = row?.keywords ?? null;
+        return Fuzzy.saidAs(typed, row ? row.name : "",
+            words && words.folded !== undefined ? words : words?.text ?? "");
     }
 
     // The fewest letters that reach a row from what's typed: the shortest
@@ -6060,6 +6187,14 @@ Scope {
         const pushed = Date.now();
         if (row.from)
             row.from.opened();
+        // A step into a place opens it as an opening does, the place made
+        // then too: its frame is the opening's while one is awaited, and
+        // otherwise taken as now, a step drawing in the frame after.
+        if (row.from) {
+            const steppedAt = Steady.unawaited(openAsked, KeyTimes.now());
+            placeOpened = Steady.opened(prompt.keysTaken, steppedAt, row.from.settings.name,
+                steppedAt);
+        }
         // A row that marks what it holds once Joel's looked inside, as
         // For You's notices count as seen, says so only on a step in,
         // never when `:` lists its acts (Now.qml's noticesRow).
@@ -6277,6 +6412,21 @@ Scope {
     // The source `enter` steps into, only while it puts the step in
     // `held`, when no step held that source before (Wanted.readByStep).
     property var newlyHeld: null
+    // The opening a place may still be being made for (Steady.js's
+    // making): the launcher's own, or a step into a place. And the
+    // sources whose refresh under way is their catching up with it, whose
+    // place is said in its own order with the rows gone left out.
+    property var placeOpened: null
+    property var refreshMaking: []
+    // How long after an opening a catch-up is still its making, where a
+    // check sets it (the IPC's makingWithin): a builder under load
+    // answers later than any bound that suits a desk, and no check judges
+    // a time. Steady.js's own otherwise.
+    property int makingWithin: -1
+    // The bound a check set, or none, for Steady.js's own.
+    function makingSet() {
+        return makingWithin >= 0 ? makingWithin : undefined;
+    }
     // A change told from a daemon's line is timed from it, on the
     // monotonic clock, to the frame niri presents with it (Hearing.js).
     // It's heard when the launcher takes the change its line is timed
@@ -6611,6 +6761,13 @@ Scope {
             freshen();
         }
         const due = refreshing;
+        // Those of them catching up with an opening, where the place
+        // shown is theirs, are said in their own order, the place still
+        // being made (Steady.making, which says how far that reaches).
+        refreshMaking = !open ? [] : due.filter(source => Steady.shownPlace(held, source)
+            && Steady.making(placeOpened, source.settings.name, {
+                catches: source.catchesUp === true, now: KeyTimes.now(),
+                keys: prompt.keysTaken, within: makingSet() }));
         // When each began, by the shell's clock, which the pacing goes by:
         // a report said as one ends is moved by its own work.
         if (open)
@@ -6652,11 +6809,17 @@ Scope {
             });
             if (done.some(one => one.shown || one.threw)) {
                 const reshown = KeyTimes.now();
-                reshow(held.length);
+                // In their own order only where every source that changed
+                // what's shown is still making its place: one that isn't
+                // holds its rows still, and they're all one list.
+                const shown = done.filter(one => one.shown || one.threw);
+                reshow(held.length, shown.every(one => !one.threw
+                    && refreshMaking.includes(one.source)) ? "afresh" : false);
                 feltSpan("showing again", reshown);
             }
         } finally {
             refreshListed = null;
+            refreshMaking = [];
         }
         for (const one of done)
             updateDrawn(one.source.settings.name, one.shown, begun);
@@ -6995,7 +7158,10 @@ Scope {
                 return Held.offers(inside(thing, things),
                     things && thing.from ? partsOf(thing.from).length : 0, thing.empty);
             },
-            keep: (step, into) => Steady.kept(step.rows, into, pairedId)
+            // A place still being made as its source catches up with the
+            // opening takes its rows as offered, in its own order.
+            keep: (step, into) => source && refreshMaking.includes(source) ? into
+                : Steady.kept(step.rows, into, pairedId)
         };
     }
 
@@ -7128,32 +7294,43 @@ Scope {
     // people daemon answers, and only then, never on its other changes:
     // what's typed is searched again, ranked as the key's own search when
     // the answer came fresh, so soon that its first frame hardly showed
-    // without it, and otherwise in place, holding still what's shown.
+    // without it, and otherwise in place, holding still what's shown,
+    // unless what's shown only stood for the answer (standsForItsAnswer).
     // A key held for this source's answer (awaits) is searched once every
     // source it waits on has answered; one that answers after its key was
-    // searched without it says so in the journal, with how late.
+    // searched without it says so in the journal, with how late, whether
+    // or not another key is held by then (Awaited.answerTakes says why).
     function foundMore(fresh, source) {
+        const took = Awaited.answerTakes(answersAwaited, answersLate, source);
+        if (took.late !== null) {
+            const late = Date.now() - took.late.began;
+            console.info(`launcher: ${Presented.answeredLateSaid(source.settings?.name ?? "",
+                took.late.text, { late, waited: answersWaitedFor, whole: Options.reports })}`);
+            Report.say(`answered late ${source.settings?.name ?? ""}`);
+        }
+        answersLate = took.lateLeft;
         if (answersAwaited !== null) {
-            const waiting = answersAwaited.sources.filter(one => one !== source);
-            if (waiting.length === answersAwaited.sources.length)
+            if (took.waiting === null)
                 return;
-            answersAwaited.sources = waiting;
-            if (waiting.length === 0)
+            answersAwaited.sources = took.waiting;
+            if (took.waiting.length === 0)
                 searchAwaited();
             return;
-        }
-        if (answersLate !== null && answersLate.sources.includes(source)) {
-            const late = Date.now() - answersLate.began;
-            console.info(`launcher: ${Presented.answeredLateSaid(source.settings?.name ?? "",
-                answersLate.text, { late, waited: answersWaitedFor, whole: Options.reports })}`);
-            Report.say(`answered late ${source.settings?.name ?? ""}`);
-            answersLate.sources = answersLate.sources.filter(one => one !== source);
-            if (answersLate.sources.length === 0)
-                answersLate = null;
         }
         if (!open || asking || typed.trim() === "")
             return;
         lateAnswers.found(fresh, typed);
+    }
+
+    // A source let an ask go unanswered (Provider's askLetGo), so the key
+    // listed without its answer is late for it no longer, and nothing is
+    // said: kept, the mark stood till that source next answered anything,
+    // which was then said late by all the seconds since. A letter typed in
+    // a group of Emoji with the history slow, then Backspace, left one,
+    // and the next letter's answer, come on time, was journalled as late
+    // by however long Joel had paused (a council, 2026-12-08).
+    function askLetGo(source) {
+        answersLate = Awaited.answerTakes(null, answersLate, source).lateLeft;
     }
 
     // What sources found after a key's search is taken in once, all
@@ -7170,12 +7347,34 @@ Scope {
         if (fresh && !holdingRows)
             search(typed);
         else
-            reshow(held.length);
+            reshow(held.length, !holdingRows && standsForItsAnswer() ? "afresh" : false);
+    }
+    // Whether the place held lists, while its answer is asked, only what
+    // stands for it (Provider's standsForItsAnswer). Its answer come late
+    // is then listed in the place's own order, the selection on the first
+    // row unless Joel moved it to one that still stands: kept in place,
+    // what stood for it stayed above it, gone, with the cursor on it.
+    // The place is the deepest step held that has a source, since a row
+    // of its own stepped into, as a group of Emoji is, has none and is
+    // searched by that source all the same (SearchStands.js's placeTurns):
+    // asked of the last step alone, a late answer inside a group came in
+    // under what stood for it, each still listed as found, since the
+    // group offers it, so gr led with Goblin (2026-12-08).
+    function standsForItsAnswer() {
+        return sourceHeld()?.standsForItsAnswer === true;
+    }
+    // The source of the place held: the deepest step's that has one, or
+    // null at home.
+    function sourceHeld() {
+        return Awaited.deepestSource(held);
     }
 
     // Given `ordered`, a place's rows take its own order rather than the
     // order they were shown in, as a place still being made does
-    // (placesRead); the selection stays on its row either way.
+    // (placesRead); the selection stays on its row either way. Given it
+    // as "afresh", a place caught up with as it opened (Steady.making)
+    // or one whose late answer takes the place of what stood for it,
+    // a selection on the first row, or one whose row went, is on the first.
     function reshow(count, ordered) {
         const was = current >= 0 && selected ? pairedId(selected) : "";
         const at = current;
@@ -7185,7 +7384,7 @@ Scope {
         // A provider that throws mid-search mustn't leave every later search
         // keeping its rows as a refresh does.
         steadying = true;
-        ordering = ordered === true;
+        ordering = ordered === true || ordered === "afresh";
         list.afresh = false;
         try {
             search(typed);
@@ -7201,7 +7400,8 @@ Scope {
             row: was,
             at: at,
             lowest: lowest,
-            nth: nth
+            nth: nth,
+            first: ordered === "afresh"
         }, pairedId);
         // The list stays where it stands: Qt keeps the rows in view still as
         // rows above them come or go. Put back to where it had been scrolled,
@@ -7566,6 +7766,75 @@ Scope {
             }));
     }
 
+    // One choice as the words typed find it at the top, by its name or else
+    // by its other words, with its score, grade and tier for Rank.order;
+    // `keptForMore` for one kept for a letter more, and null for one they don't
+    // find. The search's own rule, which `launcher find` reads too
+    // (foundToTerminal), so a terminal is told what typing finds and never
+    // what a rule of its own would.
+    // What's been opened lately is the opening's (`lately`) unless it's
+    // given, as a find made with the launcher shut gives it.
+    readonly property string keptForMore: "kept for more"
+    function choiceFound(choice, words, need, letters, opened) {
+        // A part whose whole is all that's named is found in it, and kept
+        // for a word past the whole's name.
+        if (choice.of && partHidden(choice, words))
+            return keptForMore;
+        const byName = (choice.prepared.mask & need) === need
+            ? Fuzzy.match(choice.prepared, words, false) : { score: -1 };
+        if (byName.score >= 0)
+            return {
+                item: choice.prepared,
+                score: byName.score * choice.weight,
+                grade: byName.grade,
+                tier: Rank.rowTier(choice, letters, opened ?? lately),
+                choice: choice
+            };
+        if (!choice.keywords || (choice.keywords.mask & need) !== need)
+            return null;
+        const byWord = Fuzzy.match(choice.keywords, words, false);
+        if (byWord.score < 0)
+            return null;
+        // A collection's own words are found by their start from three
+        // letters, and below that only whole, so "pi" is pi's sessions and
+        // not the Clipboard's pictures.
+        if (choice.named && Fuzzy.plainly(letters).length < 3
+                && !Rank.says(choice.keywords.text ?? "", letters))
+            return keptForMore;
+        return {
+            item: choice.prepared,
+            score: byWord.score * choice.weight / (choice.named ? 1 : 4),
+            grade: byWord.grade,
+            tier: choice.named ? 1
+                : Rank.wordTier(choice.keywords.text ?? "", letters, oldNames(choice)),
+            choice: choice,
+            byWord: true
+        };
+    }
+
+    // What was found, in Rank.js's order for what's typed: what's been
+    // picked for it (`learned`), who's there to count, the collections'
+    // matches among them (`here`), the key latched for it (`latched`) and
+    // the rows in order (`ordered`). The search's own, as choiceFound is, and
+    // as it, counted by the opening's picks (`often`) unless they're given.
+    function orderedOf(found, gathered, letters, counted) {
+        const learned = picks.weights(letters);
+        const here = {};
+        for (const f of found)
+            here[f.choice.key] = Rank.leastOf(f.choice);
+        for (const row of gathered)
+            for (const member of row.verbs())
+                here[member.key] = Rank.leastOf(member);
+        const latched = picks.latched(letters, Rank.foundNow(here),
+            namedAs[Rank.plainly(letters)] ?? []);
+        const ordered = Rank.order(found, {
+            latched: latched,
+            picked: learned,
+            often: counted ?? often
+        });
+        return { learned, here, latched, ordered };
+    }
+
     function search(letters) {
         const searchBegan = Date.now();
         lateAnswers.drop();
@@ -7775,64 +8044,19 @@ Scope {
             const looked = !narrowing || widened ? choices : !steadying ? candidates
                 : candidates.map(choice => onOffer(choice.key)).filter(choice => !!choice);
             for (const choice of looked) {
-                // A part whose whole is all that's named is found in it,
-                // and kept for a word past the whole's name.
-                if (choice.of && partHidden(choice, words)) {
+                const as = choiceFound(choice, words, need, letters);
+                if (as === keptForMore)
                     early.push(choice);
-                    continue;
-                }
-                const byName = (choice.prepared.mask & need) === need
-                    ? Fuzzy.match(choice.prepared, words, false) : { score: -1 };
-                if (byName.score >= 0) {
-                    found.push({
-                        item: choice.prepared,
-                        score: byName.score * choice.weight,
-                        grade: byName.grade,
-                        tier: Rank.rowTier(choice, letters, lately),
-                        choice: choice
-                    });
-                    continue;
-                }
-                if (!choice.keywords || (choice.keywords.mask & need) !== need)
-                    continue;
-                const byWord = Fuzzy.match(choice.keywords, words, false);
-                // A collection's own words are found by their start from
-                // three letters, and below that only whole, so "pi" is pi's
-                // sessions and not the Clipboard's pictures.
-                const tooShort = choice.named && Fuzzy.plainly(letters).length < 3
-                    && !Rank.says(choice.keywords.text ?? "", letters);
-                if (byWord.score >= 0 && tooShort)
-                    early.push(choice);
-                else if (byWord.score >= 0)
-                    found.push({
-                        item: choice.prepared,
-                        score: byWord.score * choice.weight / (choice.named ? 1 : 4),
-                        grade: byWord.grade,
-                        tier: choice.named ? 1
-                            : Rank.wordTier(choice.keywords.text ?? "", letters, oldNames(choice)),
-                        choice: choice,
-                        byWord: true
-                    });
+                else if (as !== null)
+                    found.push(as);
             }
             candidates = found.map(f => f.choice).concat(early);
             if (looked === choices)
                 candidatesJoined = choicesJoined;
             const matchedAll = Date.now();
-            const learned = picks.weights(letters);
-            const here = {};
-            for (const f of found)
-                here[f.choice.key] = Rank.leastOf(f.choice);
-            for (const row of gathered)
-                for (const member of row.verbs())
-                    here[member.key] = Rank.leastOf(member);
+            const { learned, here, latched, ordered } = orderedOf(found, gathered, letters);
             foundHere = here;
-            latch = picks.latched(letters, Rank.foundNow(here),
-                namedAs[Rank.plainly(letters)] ?? []);
-            const ordered = Rank.order(found, {
-                latched: latch,
-                picked: learned,
-                often: often
-            });
+            latch = latched;
             const orderedAll = Date.now();
             // Made a kind at a time, so a slow key's line says whose rows
             // its making spent on; an answer's rows say no kind. Each
@@ -8529,11 +8753,15 @@ Scope {
     // Only in normal and visual, where the foot names d and y, and never a row whose
     // verbs are the things inside it (nested), since reading those asks
     // for them: Search Slack's asked Slack with each letter typed, which
-    // Slack allows only a few times a minute.
+    // Slack allows only a few times a minute. One that says its operands
+    // is read all the same, so the foot says d on a row of For You's that
+    // holds rows: a nested row's operands must stay plain fields, made
+    // with none of what it holds, or this reads its inside at every move
+    // onto it, the fault nested keeps out.
     property var selectedActions: ({ row: null, actions: [] })
     function readSelectedActions() {
         const reads = selected && prompt.modal && ["normal", "visual"].includes(prompt.mode)
-            && !selected.nested;
+            && (!selected.nested || typeof selected.operands === "function");
         selectedActions = { row: selected, actions: reads ? actionsOf(selected) : [] };
     }
     // d and y as they stand, worked out again as what they're read from
@@ -8953,16 +9181,11 @@ Scope {
         searchedNow(waited.due, waited);
     }
     // The sources whose search of `text` awaits an answer, each asked now:
-    // every source at home, as a search there gathers each collection, or
-    // inside a place, the place's own.
+    // at home, inside a place and inside a row of one, which
+    // Awaited.awaitedOf tells apart, so each is held by a case in Qt's own
+    // engine rather than on niri alone.
     function awaitedFor(text) {
-        if (held.length === 0) {
-            if (text.replace(/\s+/g, "").length < 2)
-                return [];
-            return sources.filter(source => source.awaits?.(text) === true);
-        }
-        const from = held[held.length - 1].row.from;
-        return from && from.awaits?.(text) === true ? [from] : [];
+        return Awaited.awaitedOf(held, sources, text);
     }
     // How many searches of what's typed have run, refreshes aside, for the
     // check that a burst is searched once.
@@ -9459,6 +9682,20 @@ Scope {
             root.askDone();
         }
 
+        // Sets how long after an opening a source's catch-up is still the
+        // place being made, for the checks, which judge no time: none
+        // switches it off, so no case hangs on how soon a builder heard
+        // its change, and less than none puts Steady.js's own back. It
+        // answers with the bound it went by until now, so a check holds
+        // that a shell nobody asked goes by Steady.js's own.
+        function makingWithin(ms: int): string {
+            if (!Options.reports)
+                return "refused";
+            const was = Steady.makingBound(root.makingSet());
+            root.makingWithin = Math.max(ms, -1);
+            return `was ${was}`;
+        }
+
         // Holds every making of the spots where it stands, for a test to
         // open the launcher before a closing's making, as a quick reopening
         // does, and to search before the making ends; let go, it goes on as
@@ -9630,6 +9867,13 @@ Scope {
             return JSON.stringify(root.shownToTerminal(path, false, false));
         }
 
+        // What typing words at the top finds, with the launcher left shut,
+        // for `launcher find` in a terminal, as JSON shaped as `show`'s
+        // (foundToTerminal).
+        function found(words: string): string {
+            return JSON.stringify(root.foundToTerminal(words));
+        }
+
         // The same for completion, which wants names alone, so it's read
         // for nothing (shownToTerminal's namesOnly).
         function names(path: string): string {
@@ -9790,10 +10034,14 @@ Scope {
         // source nobody sees makes none, the list refreshes no sooner than
         // its pace lets, and an arrow takes no change as its own, composes
         // nothing and draws no row afresh. The last rows each source made
-        // (lately) say which a count past its bar was.
+        // (lately) say which a count past its bar was, only where reports
+        // are read: a row is said by its key or its name, which may be what
+        // Joel searched for or opened, long after the launcher shut, and a
+        // shell that doesn't report tells no process of his that.
         function made(): string {
             return JSON.stringify({ rows: root.tallies(), looked: root.tallies("looked"),
-                sought: root.tallies("sought"), lately: root.tallies("lately"),
+                sought: root.tallies("sought"),
+                lately: Options.reports ? root.tallies("lately") : {},
                 refreshes: root.refreshesDone, paced: root.refreshesPaced,
                 keyed: root.refreshesKeyed, walked: root.livesMade, composed: root.rowsMade,
                 drawn: root.rowsDrawn, built: root.rowsBuilt });
@@ -9838,16 +10086,19 @@ Scope {
 
         // The spans of the last openings (Traces.qml), oldest first, as
         // JSON: each opening, and each step, back, act and search in it
-        // with where its list laid its first row.
+        // with where its list laid its first row. Each step and act names
+        // its row's key and they're kept long past the shut, so both calls
+        // say none but where reports are read, as made's lately does; the
+        // collector is still sent each opening whole (Traces.qml).
         function traced(): string {
-            return traces.traced();
+            return Options.reports ? traces.traced() : "[]";
         }
 
         // One opening's spans alone, as JSON: the one under way, or with
         // none, the last to close. Every span kept runs past 350 KB, which
         // came back cut short.
         function tracedLatest(): string {
-            return traces.tracedLatest();
+            return Options.reports ? traces.tracedLatest() : "[]";
         }
     }
 
@@ -11270,6 +11521,10 @@ Scope {
                 verb: root.verbOf(row),
                 chord: (row.chord ?? []).map(key => key.text).join(" "),
                 side: row.side ?? "",
+                // The word that found it, as its drawn row was handed it to
+                // say in quotes after its name, so a row that lost its
+                // word is seen to have; null while no row is drawn for it.
+                also: list.itemAtIndex(root.current)?.drawnRow.also ?? null,
                 // What's drawn after its name, what a row holds.
                 count: row.count ?? "",
                 // Its glyph's role, and whether what it says at its right
@@ -11314,6 +11569,9 @@ Scope {
             keysRoom: { held: Math.round(Math.min(root.footKeysWidest, foot.keysRoom)),
                 said: Math.round(root.keysWide(foot.kept)), left: Math.round(foot.keysRoom),
                 told: Math.round(root.keysWide(foot.told, foot.loose)),
+                // What's drawn, measured as it's drawn: a tell at its own width,
+                // which `said` measures with Return's place held.
+                drawn: Math.round(root.keysWide(foot.kept, foot.loose)),
                 // Return's place beside what its hint says, wider only
                 // while the place is held for keys.
                 place: Math.round(foot.returnPlace),
@@ -11918,6 +12176,9 @@ Scope {
 
     function intoWhole(name, passing) {
         openInto = "";
+        // Asked where they lead before the place is entered, so any still
+        // waiting to wake follow the open first.
+        followRest("a place entered");
         // A name a source leads somewhere deeper, as Now leads "notices"
         // to Desktop (`leadsTo`), opens on its place and steps
         // through those rows as Joel would, so - climbs back out the same
@@ -12224,6 +12485,10 @@ Scope {
         // own work, which is no part of an opening still watched.
         if (!open)
             feltHeard(lapped);
+        // An opening that never drew from what it kept ends here what a
+        // terminal's find left the collections holding (foundResting).
+        if (open)
+            foundRestsNow();
         const parts = { before: open && openAsked >= 0 ? lapped - openAsked : 0 };
         if (open)
             leaveOpeningRoom();
@@ -12235,6 +12500,12 @@ Scope {
             prompt.unlinked();
             answersLate = null;
         }
+        // Every place is opened with the launcher, for a source catching
+        // up with what went on while it was shut (Steady.making); one a
+        // step opened as it was asked for keeps its own. Its time is its
+        // frame's where one is awaited, and now where none is.
+        placeOpened = open ? placeOpened ?? Steady.opened(prompt.keysTaken,
+            Steady.unawaited(openAsked, KeyTimes.now())) : null;
         tallyMarked();
         // An opening's selection rests anew, never on the last opening's.
         restsOn = null;
@@ -12833,6 +13104,7 @@ Scope {
         wakingEach = false;
         for (const source of sources) {
             const began = KeyTimes.now();
+            source.followsOpen = true;
             source.asleep = false;
             took[source.settings?.name ?? ""] = KeyTimes.now() - began;
         }
@@ -13299,6 +13571,7 @@ Scope {
         spotsLater.stop();
         spotsFreshened.stop();
         leavingLater.stop();
+        foundRestsNow();
         openLap("stopping");
         opening = true;
         openLap("showing");
@@ -13456,6 +13729,11 @@ Scope {
     // the key acts on what's there and nothing moves the cursor after it.
     function keyPressing() {
         filled("key");
+        // Whatever the key does, it does to sources that have followed the
+        // open: the line, a mode, an act and a step each read a row's
+        // source, some before anything says rows are wanted (a round's
+        // findings, 2026-12-08).
+        followRest("a key");
         fillFound("key");
         cursorTaken();
     }
@@ -13490,8 +13768,14 @@ Scope {
         const joinedBefore = choicesJoined;
         const ordering = KeyTimes.now();
         wakeQueue = wakingOrder();
-        for (const source of wakeQueue)
+        // Each follows the open as it wakes, not in the turn the launcher
+        // opens in (Provider.qml's followsOpen), unless its rows are wanted
+        // before then, as a place a chord opens wants them as it's entered.
+        const late = !wantedEarly && openInto === "" && by !== "key" && by !== "click";
+        for (const source of wakeQueue) {
+            source.followsOpen = !late;
             source.asleep = true;
+        }
         feltSpan("ordering waking", ordering);
         wakeSlices = [];
         waking = true;
@@ -13660,6 +13944,7 @@ Scope {
             const source = wakeQueue[0];
             wakeQueue = wakeQueue.slice(1);
             const at = KeyTimes.now();
+            source.followsOpen = true;
             source.asleep = false;
             slice.push({ name: source.settings.name, took: KeyTimes.now() - at });
         }
@@ -13761,10 +14046,48 @@ Scope {
     // waking line say so where they're read, not only the warning.
     property bool fillFoundThrew: false
 
+    // Whether something wants a source's rows before its turn to wake: a
+    // word typed, a step held, a place entered, an act waiting to be
+    // agreed or a walk from outside (launcher/Wanted.js). Each source
+    // still waiting follows the open then, at once, so none makes rows
+    // for a find or a step while it still reads as shut. This is told of
+    // each before any source's `wanted` is, as the launcher's own bindings
+    // are, which a source says if it ever isn't (Provider.qml's wanted).
+    // Every one is read each time, never stopping at the first that holds:
+    // a binding hears only what it last read, in the order it first read
+    // it, so one that stopped at a word typed would hear of a step anew
+    // once the word went, after every source's `wanted` (a round's
+    // finding, 2026-12-08). A step reads its row's source before it's
+    // held (enter), and a place entered asks each where its name leads, so
+    // a key, a click, a place entered and a walk each have them follow
+    // first by their own call (keyPressing, the card's click, intoWhole,
+    // walkTo).
+    readonly property bool wantedEarly: [typing, held.length > 0, entering !== null,
+        cataloguing, Object.keys(becoming).length > 0].some(wants => wants)
+    onWantedEarlyChanged: {
+        if (wantedEarly)
+            followRest("rows wanted at once");
+    }
+    // Has every source still waiting to wake follow the open now, saying
+    // how many did, for what, and which, as the waking's own line names
+    // each; said for nothing where nothing's said why, as an opening shut
+    // before it opened, whose sources followed no open.
+    function followRest(why) {
+        const late = wakeQueue.filter(source => !source.followsOpen);
+        for (const source of late)
+            source.followsOpen = true;
+        if (late.length === 0 || why === undefined)
+            return;
+        console.info(`launcher: ${late.length} sources followed its open before their`
+            + ` turn to wake, for ${why}: ${late.map(source => source.settings.name).join(" ")}`);
+    }
+
     // Every source still asleep woken at once, as a closing wants none.
     function wakeRest() {
-        for (const source of wakeQueue)
+        for (const source of wakeQueue) {
+            source.followsOpen = true;
             source.asleep = false;
+        }
         wakeQueue = [];
         waking = false;
         wakeTurn += 1;
@@ -13844,6 +14167,12 @@ Scope {
             say([]);
         }
         opening = false;
+        // Nor does a source told to follow as it wakes wait into the next.
+        // A fill opens in the call that tells it so, so only one that threw
+        // before opening leaves any; it follows again here, working
+        // nothing out while the launcher is shut (Provider.qml's
+        // followsOpen). No case reaches it.
+        followRest();
         // Nor does a look link it was opened for wait into the next, nor
         // its word, which waited for this opening.
         lookLetGo();
@@ -14423,6 +14752,9 @@ Scope {
         if ((!open && !opening) || asked < 0)
             return;
         const sized = swappedAt ?? KeyTimes.now();
+        // A source catching up with this opening is making its place only
+        // soon after this frame (Steady.making).
+        placeOpened = Steady.drawnAt(placeOpened ?? Steady.opened(prompt.keysTaken, sized), sized);
         const drawn = openFirstDrawn < 0 ? sized : openFirstDrawn;
         const took = Math.round(sized - asked);
         // Joel's wait runs from his chord to the frame niri shows at the
@@ -15665,12 +15997,16 @@ Scope {
             // what it holds, this included, so filling that held the card at
             // its tallest, and a card kept on a screen that then shrank ran
             // off its foot (vm-desktop-says-what-happens, 2026-11-10).
+            // It stays on while sources still wake, so a click then has
+            // each still waiting follow the open before the row beneath
+            // acts on its source (a round's finding, 2026-12-08).
             MouseArea {
                 anchors.fill: cardBands
                 z: 1
-                enabled: root.opening || root.fillFinding
+                enabled: root.opening || root.fillFinding || root.waking
                 onPressed: mouse => {
                     root.filled("click");
+                    root.followRest("a click");
                     root.fillFound("click");
                     mouse.accepted = false;
                 }
@@ -16611,7 +16947,6 @@ Scope {
                                             hue: Theme[commandRow.modelData?.hue
                                                 || (commandRow.act?.hue ?? "")] ?? Theme.text
                                             name: commandRow.named
-                                            plainName: commandRow.named
                                             count: commandRow.modelData?.title ?? ""
                                             side: commandRow.modelData?.key ?? ""
                                         }
@@ -17533,10 +17868,9 @@ Scope {
                                         && root.askedOver.includes(entry.index)
                                     // A flashed row's name is plain in the
                                     // flash's ink, as a selected one is.
-                                    name: selected || quiet || flashed || covered
-                                        ? entry.modelData.name
-                                        : root.marked(entry.modelData, matched)
-                                    plainName: entry.modelData.name
+                                    name: entry.modelData.name
+                                    markedName: selected || quiet || flashed || covered
+                                        ? "" : root.marked(entry.modelData, matched)
                                     finds: covered ? [] : Fuzzy.runs(matched)
                                     chord: entry.modelData.chord
                                     side: typeof entry.modelData.counts === "function"

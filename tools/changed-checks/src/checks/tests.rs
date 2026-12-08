@@ -155,6 +155,21 @@ fn the_available_memory_is_read_from_meminfo() {
 }
 
 #[test]
+fn memory_is_said_in_gib_to_the_tenth_and_cut() {
+    assert_eq!(gib(24 << 30), "24.0");
+    assert_eq!(
+        gib((24 << 30) - 1),
+        "23.9",
+        "a figure is cut, never rounded up"
+    );
+    assert_eq!(
+        gib(u64::MAX),
+        "17179869183.9",
+        "a figure past any machine's overflowed"
+    );
+}
+
+#[test]
 fn work_done_at_once_is_answered_in_its_items_order() {
     let items: Vec<usize> = (0..7).collect();
     let answered = each_at_once(&items, AT_ONCE, || true, |item| Ok::<_, ()>(item * 10));
@@ -352,6 +367,41 @@ fn runs_wanting_one_commit_at_once_evaluate_it_once() {
             .iter()
             .all(|found| *found == Ok(derivations(&[("a", Some("a.drv"))]))),
         "a run didn't get the one evaluation's checks: {found:?}"
+    );
+}
+
+#[test]
+fn a_run_that_waits_for_anothers_evaluation_says_so_while_it_waits() {
+    // A keep gives way to gates, but not to one that waits for the
+    // record it evaluates, which holds the gates' lock while it waits.
+    let scratch = Scratch::new("awaited");
+    let path = scratch.join("abc-x86_64-linux.json");
+    let mut waited_on = false;
+    let found = thread::scope(|scope| {
+        kept(&path, || {
+            let other = scope.spawn(|| kept(&path, || panic!("it evaluated again")));
+            // The other run says it waits within moments of starting;
+            // a while allows for a loaded machine, and the case fails
+            // rather than waits on where it never says so.
+            waited_on = crate::scratch::soon(|| {
+                crate::gating::awaited() && crate::gating::is_awaited(&path)
+            });
+            drop(other);
+            Ok(derivations(&[("a", Some("a.drv"))]))
+        })
+    });
+    assert_eq!(found, Ok(derivations(&[("a", Some("a.drv"))])));
+    assert!(
+        waited_on,
+        "a run waited a while for a record this one evaluated and was never seen to"
+    );
+    // A program another test starts meanwhile holds a copy of the
+    // marker's file until it runs, and the lock with it, so it's let go
+    // once that copy is.
+    let let_go = crate::scratch::soon(|| !crate::gating::is_awaited(&path));
+    assert!(
+        let_go,
+        "the record was still seen awaited a while after the run that waited had it"
     );
 }
 

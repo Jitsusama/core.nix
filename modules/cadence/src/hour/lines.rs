@@ -7,8 +7,8 @@
 use std::collections::BTreeSet;
 
 use super::measures::{
-    Class, HELD_BY_A_HOLD, Measure, PAINS_OPEN, SAID_FIXED, SAID_NONE, heavy, queues, rounds,
-    ruled, spent, wear, wifi,
+    BY_CLASS, Class, HELD_BY_A_HOLD, Measure, PAINS_OPEN, SAID_FIXED, SAID_NONE, heavy, queues,
+    rounds, ruled, spent, uncarried, wear, wifi,
 };
 use super::owing::RULED_HOURLY;
 
@@ -29,11 +29,14 @@ pub fn figure(x: f64) -> String {
 /// unjudged queue has no figure, quiet or unread, nor does the drive's
 /// wear unjudged, which is only ever unread, nor a switch hold's line
 /// unjudged, which says what the hour couldn't read or judge, so each
-/// reads its words alone, which say why.
+/// reads its words alone, which say why. So does a count of the open
+/// work nobody carries gone unread: never judged, a read one ends in
+/// "unjudged" too, and a figure of nought beside it read as none dropped.
 fn line(m: &Measure) -> String {
     match m.target {
         None if m.key.starts_with(queues::QUEUE)
             || wear::unread_alone(&m.key)
+            || uncarried::unread_alone(m)
             || m.key == HELD_BY_A_HOLD =>
         {
             format!("· {}", m.says)
@@ -67,19 +70,25 @@ fn line(m: &Measure) -> String {
 /// class on, never judged, since which radio held it is what that measure
 /// is shown for; and the heavy runs started here, since a run left out
 /// as sent elsewhere, or one an hour couldn't judge, is shown for that
-/// to be read. So is what is behind his open pains once their count
+/// to be read. So is each class of the sessions' count, never judged,
+/// since the classes are what that count is shown for. So is what is
+/// behind his open pains once their count
 /// is judged, each on a line of its own and none counted away, since
 /// each is a thing of its own kind: the cells that left a pain
 /// unanswered are named there, and a pain said in the void isn't in the
 /// count, so a row within its target can hold one.
 /// The claims of his rule are one a message, not one a cell, so only some
 /// senders are named, as [`ruled_named`] picks them, and the rest counted.
+/// A day's writes to the drive name every line they hold, each being of
+/// its own kind: counting the last away would hide the slices that wrote
+/// most behind who dirtied its pages.
 fn behind(m: &Measure) -> Vec<String> {
     if m.key == spent::KEY || m.key == SAID_NONE || m.key == SAID_FIXED {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
     let pains = m.key == PAINS_OPEN && m.target.is_some();
-    let named_within = pains || [rounds::KEY, wifi::KEY, heavy::KEY].contains(&m.key.as_str());
+    let named_within =
+        pains || [rounds::KEY, wifi::KEY, heavy::KEY, BY_CLASS].contains(&m.key.as_str());
     if matches!(m.class, Class::Miss | Class::Clean)
         || (m.past().is_none() && !named_within)
         || m.behind.is_empty()
@@ -98,8 +107,13 @@ fn behind(m: &Measure) -> Vec<String> {
     if pains {
         return m.behind.iter().map(|line| format!("  {line}")).collect();
     }
-    let mut named: Vec<String> = m.behind.iter().take(NAMED).cloned().collect();
-    let rest = m.behind.len().saturating_sub(NAMED);
+    let most = if m.key == wear::WRITTEN {
+        wear::SAID
+    } else {
+        NAMED
+    };
+    let mut named: Vec<String> = m.behind.iter().take(most).cloned().collect();
+    let rest = m.behind.len().saturating_sub(most);
     if rest > 0 {
         named.push(format!("and {rest} more"));
     }
@@ -195,8 +209,6 @@ mod tests {
         let read = queues::Records {
             outcomes: Some(""),
             sends: None,
-            landed: Some(""),
-            aboard: Some(&[]),
         };
         let measures = queues::queues(&read, 1_795_262_400, &mut queues::Sent::default());
         let shown = shown_lines(Class::Queues, &measures.iter().collect::<Vec<_>>());
@@ -206,7 +218,6 @@ mod tests {
                 "· seconds waiting for a World git turn: none through in a day",
                 "· seconds waiting for a build on this machine: none through in a day",
                 "· p90 seconds waiting for a VM run's builder (its record unread)",
-                "· seconds waiting for core's merge train, aboard: none through in a day",
             ],
             "a queue with no figure read as a measured 0"
         );
@@ -226,6 +237,79 @@ mod tests {
                 .iter()
                 .all(|line| line.contains("unread") && !line.contains(": 0")),
             "the drive's wear unread read as a measured 0: {shown:?}"
+        );
+    }
+
+    #[test]
+    fn open_work_unread_reads_its_words_with_no_figure_and_a_line_past_its_target() {
+        // 7 December 2026 at 01:00 UTC, the counts dated a minute before.
+        let now = 1_796_605_200;
+        let counts = serde_json::json!({
+            "at": "2026-12-07T00:59:00Z",
+            "open_work_no_live_owner": {"count": 390},
+            "asks_no_live_owner": {"count": 0, "as_of": "2026-12-06"},
+        })
+        .to_string();
+        // Each class's lines as the card lists them: the two counts with
+        // the sessions, and whether they were read with what works.
+        let shown = |lines: &[Measure]| -> Vec<String> {
+            [Class::Cells, Class::Functional]
+                .into_iter()
+                .flat_map(|class| {
+                    let of_class: Vec<&Measure> =
+                        lines.iter().filter(|m| m.class == class).collect();
+                    shown_lines(class, &of_class)
+                })
+                .collect()
+        };
+        let read = uncarried::lines(Ok(&counts), now, "O");
+        assert_eq!(
+            shown(&read),
+            [
+                "· open work no live session carries: 390, unjudged",
+                "· Joel's asks no live session carries, last checked 2026-12-06: 0, unjudged",
+                "✓ open-work counts the hour couldn't read: 0, at most 0",
+            ],
+            "counts read, none among them, didn't show their figures"
+        );
+        let unread = uncarried::lines(Err("the sweep stopped".to_owned()), now, "O");
+        assert_eq!(
+            shown(&unread),
+            [
+                "· open work no live session carries (unread: the sweep stopped)",
+                "· Joel's asks no live session carries (unread: the sweep stopped)",
+                "✕ open-work counts the hour couldn't read (the sweep stopped): 1, at most 0",
+            ],
+            "counts unread read as a measured 0, or showed no line past its target"
+        );
+        // Stale counts, read from their file as the hour reads them, say
+        // under their line where they are kept and when they were last
+        // written, on one row.
+        let scratch = tempfile::tempdir().expect("a scratch folder");
+        let kept = scratch.path().join("counts.json").display().to_string();
+        let stale = counts.replace("2026-12-07T00:59:00Z", "2026-12-06T22:00:00Z");
+        std::fs::write(&kept, stale).expect("the stale counts");
+        let stale = uncarried::read(&uncarried::Source::File(kept.clone()), false, now, "O");
+        assert_eq!(
+            shown(&stale)[2..],
+            [
+                "✕ open-work counts the hour couldn't read (the open-work counts are 3 h 00 \
+                 min old): 1, at most 0"
+                    .to_owned(),
+                format!("  read from {kept}; last written 2026-12-06T22:00:00Z"),
+            ],
+            "stale counts didn't say where they are kept and when they were last written"
+        );
+        // An hour that sends, told nothing of the file, says so in words
+        // alone: a nought beside it would read as counts read.
+        let untold = uncarried::read(&uncarried::Source::Untold, true, now, "O");
+        assert_eq!(
+            shown(&untold),
+            [
+                "· open-work counts the hour couldn't read (unread: this hour was handed no \
+              --open-work naming their file, which the timer's always is)"
+            ],
+            "an hour told nothing of the counts' file showed a figure, or no line"
         );
     }
 
@@ -250,6 +334,29 @@ mod tests {
             owner: "OWNER".to_owned(),
             behind: behind.iter().map(|b| (*b).to_owned()).collect(),
         }
+    }
+
+    #[test]
+    fn a_days_writes_past_the_target_name_all_four_of_their_lines() {
+        let lines = [
+            "2.0 TB in the 24.0 hours since",
+            "of 9 pages dirtied in a 180 s count: nix in build.slice 100%",
+            "1.5 TB of the kernel's 2.0 TB charged to no slice",
+            "most after it: build.slice 0.3 TB",
+        ];
+        let mut day = measure(Class::Functional, 2.0, &lines);
+        day.key = wear::WRITTEN.to_owned();
+        day.target = Some(wear::WRITTEN_TARGET);
+        assert_eq!(
+            shown_lines(Class::Functional, &[&day])[1],
+            format!("  {}", lines.join("; ")),
+            "a day's writes past the target counted one of its four lines away"
+        );
+        day.behind.push("a fifth".to_owned());
+        assert!(
+            shown_lines(Class::Functional, &[&day])[1].ends_with("0.3 TB; and 1 more"),
+            "a fifth line behind a day's writes wasn't counted"
+        );
     }
 
     #[test]
@@ -306,6 +413,24 @@ mod tests {
                 "a heavy run left out, or one an hour couldn't judge, went off the card"
             );
         }
+    }
+
+    #[test]
+    fn the_sessions_count_names_each_class_in_its_order_though_never_judged() {
+        let classes = ["3 at work", "2 idle with a step: ORCH 2", "at work: 1 of 5"];
+        let mut count = measure(Class::Cells, 5.0, &classes);
+        count.key = BY_CLASS.to_owned();
+        count.target = None;
+        assert_eq!(
+            shown_lines(Class::Cells, &[&count]),
+            [
+                "· merges the net reverted: 5, unjudged",
+                "  3 at work",
+                "  2 idle with a step: ORCH 2",
+                "  at work: 1 of 5",
+            ],
+            "the classes of the sessions' count went off the card, or out of their order"
+        );
     }
 
     #[test]

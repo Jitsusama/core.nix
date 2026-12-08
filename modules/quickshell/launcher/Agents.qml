@@ -157,6 +157,7 @@ Provider {
         socket: Quickshell.env("XDG_RUNTIME_DIR") && Sessions.realm !== ""
             ? `${Quickshell.env("XDG_RUNTIME_DIR")}/mycelium/${Sessions.realm}.sock` : ""
         kind: "carry"
+        readBy: "carries"
         live: false
         connects: socket !== ""
     }
@@ -305,9 +306,17 @@ Provider {
     // left null for an ask that isn't a carry, the act fell through to
     // ReadyRows' own row, whose Return asked the daemon it whole
     // (council-20261130T163541066-000002, F1).
+    // Carry Home inside an orchestration is served on an act's own row,
+    // whose key and name every such row shares, so its session's row is
+    // the one that reads as carrying and is named, as on its own step:
+    // the session at the address served beside the ask, where the shell
+    // holds one.
     function topCarryBack(key, one, row) {
-        if (one.key !== "verb:carry:back")
+        if (one.key !== "verb:carry:back" && one.key !== "verb:agent:carry")
             return null;
+        const session = one.key === "verb:agent:carry" ? sessionAt(one.ask?.address) : null;
+        const its = session ? { row: { name: session.title },
+            shown: `agent:${session.address}` } : { row };
         return thing({
             key: KeysServed.keyServed(one.key, top.servedBy),
             verb: Words.verb(one.key),
@@ -315,18 +324,74 @@ Provider {
             glyph: Words.glyph(one.key),
             hue: "action",
             stays: true,
-            run: () => provider.carryBack(key, row, one.ask)
+            note: CarryBack.sends(one.ask, Words.of(one.key).said ?? {}),
+            run: () => provider.carryBack(Object.assign({ key, ask: one.ask,
+                daemon: top.servedBy }, its,
+                one.key === "verb:agent:carry" ? { home: homes() } : {}), one.key)
         });
     }
 
-    function carryBack(key, row, ask) {
-        CarryBack.carry({ row, key, ask, daemon: top.servedBy },
-            Words.of("verb:carry:back").said ?? {}, {
+    // This machine, as the node names it on a session it says is here,
+    // read from the shell's own watch of the node: where Carry Home may
+    // send a quest, and nowhere else (CarryBack.carry). None where the
+    // node holds no session here, so nothing is carried.
+    function homes() {
+        const home = Sessions.machineByNode();
+        return home === "" ? [] : [home];
+    }
+
+    // The carries asked of the node and not yet answered, by quest and
+    // machine, so none is asked twice while it runs (CarryBack.carry).
+    readonly property var carriesAsked: ({})
+
+    // `served` carried as its act `verb` words it: Carry Back on a carry,
+    // or Carry Home on a session of a quest on another machine, whose
+    // foot says where it went once the node has carried it, as the
+    // launcher next opens if it's shut by then. Only Joel's own Return
+    // carries, as only his starts new work (Sprouting.fromJoel): the node
+    // takes whatever the shell asks for his own, so a walk from outside
+    // is told why and only the journal says it.
+    function carryBack(served, verb) {
+        const asked = Object.assign({ asking: carriesAsked }, served);
+        CarryBack.carry(asked, Words.of(verb).said ?? {}, {
+            own: () => Sprouting.fromJoel(provider.launcher ?? null),
+            outside: why => {
+                provider.launcher?.walkRefused?.(why);
+                console.info(`launcher: a quest wasn't carried: ${why}`);
+            },
             becomes: (shown, side, name, doing, until) =>
                 provider.becomes(shown, side, name, doing, until),
-            refused: (shown, why) => provider.refused(shown, why),
-            find: (asked, answered) => node.find(asked, answered)
+            refused: (shown, why, named) => provider.refused(shown, why, named),
+            find: (asked, answered) => node.find(asked, answered),
+            says: tells => provider.launcher?.tellOnOpen(tells),
+            settled: () => provider.launcher?.heldAgreed?.([provider])
         });
+    }
+
+    // Carry Home on a session's own row: its quest carried to this machine
+    // from the one it runs on, in one press, whoever started it there
+    // (Joel, 2026-12-08, told to type the node's command: "why are you
+    // telling me to type commands in windows?"). The ask is the one its
+    // row was served (row.rs's act), sent to the node by the shell itself
+    // as Carry Back's is, and its row reads as carrying home until the
+    // node answers, a refusal said on it in the node's own words: a quest
+    // whose sessions run on two machines is the node's to refuse.
+    // `served` is the ask its act was made with, so what its row said it
+    // sends is what goes.
+    function carryHome(session, served) {
+        carryBack({
+            row: { name: session.title },
+            shown: `agent:${session.address}`,
+            ask: served,
+            home: homes()
+        }, "verb:agent:carry");
+    }
+
+    // The ask a session's row was served with its Carry Home, as its row
+    // stands now; undefined where it serves none.
+    function carryServed(session) {
+        return CarryBack.servedWith(rowsKind?.held?.[`row:agents:${session.address}`]?.row?.acts,
+            "verb:agent:carry");
     }
 
     // Go To on a served orchestration is the shell's, as a session's own is
@@ -364,7 +429,8 @@ Provider {
                 const acts = top.actsOf(row);
                 const steps = acts.some(one => one.step === "rows");
                 const drawer = provider.drawerOf(address);
-                // Those that stand on its line: Map is a step inside (SessionRow.lined).
+                // Those that stand on its line: Map and Carry Home are a step inside
+                // (SessionRow.lined).
                 const lined = steps ? top.actsNamed(drawer, [], null) : SessionRow.linedOnly(
                     top.actsNamed(drawer, acts, null), acts.map(one => one.key));
                 // None marked as Return's where Return does none of them.
@@ -378,13 +444,17 @@ Provider {
         };
     }
 
-    // An orchestration's act served as a row inside it that its drawer's
-    // line leaves to the step inside, Map (SessionRow.lined): the drawer
-    // names a row stepping into rows by what's inside it (Showing.acted),
-    // so the row says so itself.
+    // What's served inside an orchestration that its drawer's line leaves
+    // to the step inside: Map and Carry Home, of its acts (SessionRow.lined), and each
+    // talk Joel had with it. The drawer names a row stepping into rows by
+    // what's inside it (Showing.acted), so the row says so itself. A talk
+    // is no act: the Void's line of acts ran on into every line he had
+    // said to it, twenty under "Talk Go To Pause Close" with no gap,
+    // reading as the drawer's own words (WCJQSG's ruling [d769b455]).
     function topStepOnly(row) {
-        return row?.kind === "act" && !SessionRow.lined(String(row.thing ?? ""))
-            ? { stepOnly: true } : {};
+        const stepped = row?.kind === "talk"
+            || (row?.kind === "act" && !SessionRow.lined(String(row.thing ?? "")));
+        return stepped ? { stepOnly: true } : {};
     }
 
     // A network's row in Networks, whose y copies its short name, the one
@@ -493,6 +563,10 @@ Provider {
     // brought up to now a frame later, its fill not waiting on the line.
     readonly property var rowsKind: rowsLink.item
     readonly property int shutPace: 10000
+    // So an opening draws what it held then, and each change soon after
+    // is it catching up: Agents opened just after sessions ended and one
+    // began showed the ended dimmed on top and the one begun last.
+    catchesUp: true
     LazyLoader {
         id: rowsLink
         active: !!Quickshell.env("XDG_RUNTIME_DIR")
@@ -1045,7 +1119,9 @@ Provider {
     // Only a Go To asked for this session moments ago opens it; any other
     // waits in the foot, and one a wake reopens is unsaid
     // (SessionRow.refusalTold). Not Provider's refused, which takes back a
-    // row by its key.
+    // row by its key. One asked from the void's line's thread (refusalQuiet)
+    // is said there, on the thread's foot, so the launcher is told nothing
+    // and stays shut: the why is only kept for goToFor to hand back.
     function refusedGoing(session, why) {
         const told = provider.refusalTold(session);
         if (told === "unsaid")
@@ -1053,6 +1129,9 @@ Provider {
         const name = provider.footName(session);
         const said = provider.elsewhere(why, session);
         provider.refusedWhy = `${name}: ${said}`;
+        provider.refusedSaid = said;
+        if (provider.refusalQuiet)
+            return;
         provider.launcher?.tellOnOpen([[name, said, Theme.alert]]);
         provider.openedForPress(told);
     }
@@ -1064,6 +1143,8 @@ Provider {
     // Opens the launcher on what the foot was just told, where `told` says a
     // Go To Joel pressed moments ago asked for it, once for that press.
     function openedForPress(told) {
+        if (provider.refusalQuiet)
+            return;
         if (told === "opens" && provider.launcher?.toldHere?.())
             provider.refusalOpened = Sessions.goneTo.at;
     }
@@ -1074,6 +1155,17 @@ Provider {
     // outside answers with the why it was given (goToFor), never one read
     // back from the launcher's foot, which its opening has taken.
     property string refusedWhy: ""
+    // Its why alone, without the session's name, for the void's line's
+    // thread, whose pinned step already names the session it goes to.
+    property string refusedSaid: ""
+    // Whether the Go To being asked right now came from that thread, which
+    // says a refusal on its own foot and keeps Joel in it (goToFor's
+    // `quiet`): true only while Sessions answers the press, so a refusal
+    // that comes later, the line by then put away, is told as any other.
+    property bool refusalQuiet: false
+    // What a wake refused at once told while a thread asked (refusalQuiet),
+    // the foot's name and words, until that press says whether it went.
+    property var refusalKept: null
 
     // What the foot names a session by (SessionRow.footNameOf): its row's
     // name, else its quest's title, its address only when neither is known.
@@ -1132,8 +1224,11 @@ Provider {
                 Words.of("agents:machine").said ?? {}, {
                 act, actName: SessionRow.actName(act, Words.name), why,
                 address: session.address, name: called === session.address ? "" : called,
-                called, held: Boolean(provider.launcher?.becoming?.[`agent:${session.address}`])
+                called, held: Boolean(provider.launcher?.becoming?.[`agent:${session.address}`]),
+                quiet: provider.refusalQuiet
             }, Theme.alert);
+            if (provider.refusalQuiet && told !== null)
+                provider.refusalKept = told;
             // A Wake a Go To asked for is refused only once goTo has gone
             // back, so Sessions' waking no longer holds it: the press that
             // woke it is answered as any Go To's refusal is, rather than
@@ -1141,8 +1236,10 @@ Provider {
             // Its words are kept as refusedWhy too, so a link's Go To whose
             // wake was refused at once answers why, not "" (#6519's F147).
             if (act === "wake") {
-                if (told !== null)
+                if (told !== null) {
                     provider.refusedWhy = `${told[0]}: ${told[1]}`;
+                    provider.refusedSaid = told[1];
+                }
                 provider.openedForPress(provider.refusalTold(session));
             }
         }
@@ -1165,6 +1262,9 @@ Provider {
                 provider.refused(key, provider.elsewhere("unfencedWhy", session));
                 return;
             }
+            // Said so to the launcher's foot whoever asked: the node's
+            // answer that shows it comes after a press has gone back, so the
+            // void's line's thread, asking no longer, can't say it itself.
             provider.launcher?.tellOnOpen([[provider.footName(session),
                 provider.elsewhere("unfenced", session), Theme.alert]]);
             provider.openedForPress(provider.refusalTold(session));
@@ -1606,6 +1706,7 @@ Provider {
     function say(heard, text, now) {
         const said = Object.assign({ ask: "talk", address: heard.to, text },
             now ? { now: true } : {});
+        Sessions.visit(heard.to);
         if (rowsKind)
             rowsKind.ask(said, answer => Sessions.steered(heard.to, answer));
         else
@@ -1644,11 +1745,12 @@ Provider {
         return { whom, act };
     }
 
-    // The session running or parked at `address`, in capitals, as a link names it; null for
-    // none here.
+    // The session running or parked at `address`, in capitals, as a link names it: the one
+    // whose own address it is, else one that goes by it (TalkTo.js's sessionAt), since the
+    // void names a cell by the address its owner's reply gave, which needn't be its first
+    // (8GYNJ6 [fe9ee10c]), and Super+S says a cell not found ended. Null for none here.
     function heldAt(address) {
-        return Sessions.running.concat(Sessions.parked)
-            .find(one => String(one.address).toUpperCase() === address) ?? null;
+        return TalkTo.sessionAt(Sessions.running.concat(Sessions.parked), address);
     }
 
     // Goes to the session whom `said` names, as `qs ipc call launcher goTo` asks it
@@ -1657,8 +1759,12 @@ Provider {
     // first where it's parked, as a look's Go To does. Only the first word said names one
     // (TalkTo.goesTo), and nothing is typed or sent. Gives the session and whether it went
     // (Sessions.wakeToGo), with the why it was told where it didn't (refusedGoing), or null for
-    // nobody here: the void and a network have no window to go to.
-    function goToFor(said) {
+    // nobody here: the void and a network have no window to go to. `quiet`, the void's line's
+    // thread asking, keeps a refusal off the launcher's foot and the launcher shut, and the
+    // thread says `said`, the why without the name, on its own foot (TalkLine's goFollowed);
+    // and a session on another machine with no window here opens in the portal rather than
+    // by a bare join (Sessions.portalOn).
+    function goToFor(said, quiet) {
         const address = TalkTo.goesTo(said, {
             isVoid: address => provider.isVoid(address),
             session: address => heldAt(address) !== null,
@@ -1669,9 +1775,29 @@ Provider {
         const session = heldAt(address);
         heard(session.address);
         provider.refusedWhy = "";
-        const went = Sessions.wakeToGo(Sessions.parkedAs(session.address),
-            sessionAt(session.address) ?? session);
-        return { session, went, why: went ? "" : provider.refusedWhy };
+        provider.refusedSaid = "";
+        provider.refusalQuiet = quiet === true;
+        provider.refusalKept = null;
+        let went = false;
+        try {
+            // Woken where the session found is itself parked, as the thread
+            // says of it before the press (TalkLine's followsSaid): another
+            // parked one that only goes by its address isn't the one asked.
+            went = Sessions.wakeToGo(Sessions.parked.includes(session) ? session : null,
+                sessionAt(session.address) ?? session, quiet === true);
+        } finally {
+            provider.refusalQuiet = false;
+        }
+        // A wake refused at once, kept off the launcher's foot for the thread
+        // to say, on a press that still went: the thread puts its line away
+        // and says nothing, so the launcher's foot holds it for its next
+        // opening, as it holds any refusal on a press that went.
+        const kept = provider.refusalKept;
+        provider.refusalKept = null;
+        if (went && kept !== null)
+            provider.launcher?.tellOnOpen([[kept[0], kept[1], Theme.alert]]);
+        return { session, went, why: went ? "" : provider.refusedWhy,
+            said: went ? "" : provider.refusedSaid };
     }
 
     // The key the daemon serves a network's row by, among the rows the Networks row holds
@@ -1778,13 +1904,18 @@ Provider {
         const items = now ? now.sideItems.map(item => (item.said === asleep
             ? Object.assign({}, item, { said: awake }) : item))
             : SessionRow.side(awake, "");
-        const full = SessionRow.full(session.presence?.usage, Words.of("agents").said ?? {});
+        // How full it is, as its row from the agents daemon says it: the
+        // shell isn't told what a session used (PiSource.qml). One whose
+        // row isn't among these, as a member's inside an orchestration
+        // while the top level is served, wakes in a program's hue until
+        // the daemon's row says how it stands.
+        const warns = SessionRow.saysFull(now?.sideItems, Words.of("agents").said?.full);
         provider.becomes(key, {
             side: items.map(item => item.said).join(" \u00b7 "),
             sideItems: items,
             // Woken, one waiting on Joel still waits on him, so his mark
             // keeps the alert's hue rather than a program's.
-            hue: SessionRow.hue(now?.waitsOnJoel ? "needs" : "listening", full !== "")
+            hue: SessionRow.hue(now?.waitsOnJoel ? "needs" : "listening", warns)
         }, provider.footName(session), "wake", {
             done: () => !Sessions.parked.some(one => String(one.presence?.session ?? "") === id),
             within: Sessions.startsWithin
@@ -1793,11 +1924,15 @@ Provider {
         // shell's to do, as Go To is; the daemon's wake reaches a holder.
         // One the node refuses, since no holder keeps it this boot, is
         // reopened where it left off, as Sessions' own Wake does.
-        if (Sessions.wokenByViewing(session))
+        // Either way it's his being at it, which the shell's wake, the
+        // walk's too, doesn't say.
+        if (Sessions.wokenByViewing(session)) {
+            Sessions.visit(session.address);
             Sessions.wake(session);
-        else
+        } else {
             provider.actOn(session, "wake", null,
                 answer => Sessions.reopensUnwoken(session, answer));
+        }
     }
 
     // Does one of a session's acts as the daemon serves it: its row's ask
@@ -1812,6 +1947,9 @@ Provider {
         const ask = acts.find(one => one.key === `verb:agent:${id}`)?.ask
             ?? { ask: id, address: session.address };
         const said = Object.assign({}, ask, fields ?? {});
+        // An act of his on a session is his being at it (Sessions.qml's
+        // visit), as one the shell steers itself says.
+        Sessions.visit(session.address);
         if (!rowsKind) {
             Sessions.steered(session.address, null, id);
             return;
@@ -1933,6 +2071,19 @@ Provider {
             // since the session wakes in its own window without the focus.
             wake: () => act("wake", { stays: true, run: () => provider.wakeNow(current()) }),
             pause: () => act("pause", { run: steered("pause") }),
+            // Carry Home keeps the launcher, its row reading as carrying
+            // home at once, since the node takes minutes to end its
+            // sessions there and start them here.
+            // It says the quest and the machine it sends, so what he
+            // presses is what goes.
+            carry: () => {
+                const served = provider.carryServed(session);
+                return act("carry", {
+                    stays: true,
+                    note: CarryBack.sends(served, Words.of("verb:agent:carry").said ?? {}),
+                    run: () => provider.carryHome(current(), served)
+                });
+            },
             resume: () => act("resume", { run: steered("resume") }),
             // Stop ends the turn under way, which nothing puts back, so it's
             // an ending: Return writes :interrupt and a second runs it, as d
@@ -3062,9 +3213,11 @@ Provider {
             // For You's filter knows it as a session's, to be done.
             forYou: { kind: "do", source: "sessions" }
         }, () => (reopenable.length === 0 ? [] : [themAll()]).concat(lost.map(closed),
-            Sessions.lastBoot.length === 0 ? [] : [act("notNow", {
+            // Its ending, so d on the row in For You takes it out of what
+            // needs Joel as Not Now does (Operators.js's endingOf).
+            Sessions.lastBoot.length === 0 ? [] : [act("notNow", Object.assign({
             run: () => Sessions.putOffLastBoot()
-        })]));
+        }, Words.ending("verb:agents:to-reopen:notNow")))]));
     }
 
     Connections {
@@ -3264,6 +3417,7 @@ Provider {
     // Only answerKept sends one, having refused a walk or a second answer first.
     function answerWant(address, fields, then) {
         const said = Object.assign({ ask: "answer", address: String(address) }, fields);
+        Sessions.visit(address);
         if (!rowsKind) {
             then(Sessions.steered(address, null));
             return;
@@ -3638,10 +3792,11 @@ Provider {
     // presses Return on it), wherever its row is, in Landed or For You.
     // It's read once the drawer leaves it, for another row's or as the
     // launcher closes, so the row he's on stays there for his Return,
-    // which a row gone dimmed would not take.
+    // which a row gone dimmed would not take. Stepped into, he's on it
+    // still, though its drawer goes in (Landed.js's on).
     readonly property string landingDrawn: provider.openHere()
-        && provider.launcher?.drawerOut === true
-        ? String(provider.launcher.drawerRow?.readsLanding ?? "") : ""
+        ? Landed.on(provider.launcher?.drawerOut === true ? provider.launcher.drawerRow : null,
+            provider.launcher?.held ?? []) : ""
     property string landingShown: ""
     onLandingDrawnChanged: {
         if (landingShown !== "" && landingShown !== landingDrawn)

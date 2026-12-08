@@ -1422,41 +1422,59 @@ mod tests {
         executable(
             &ssh,
             &format!(
-                "#!/bin/sh\nsleep 30 &\necho $! > '{}'\nsleep 30\n",
+                "#!/bin/sh\nsleep 120 &\necho $! > '{}'\nsleep 120\n",
                 pid.display()
             ),
         );
-        // Two seconds, so even a loaded machine's sh writes the pid first.
-        let began = Instant::now();
-        let reached = ssh_reaches(&ssh.display().to_string(), "mac", Duration::from_secs(2));
-        assert!(
-            began.elapsed() < Duration::from_secs(6),
-            "the ask outlasted its deadline: {:?}",
-            began.elapsed()
-        );
-        assert!(
-            matches!(&reached, Reached::Away(why) if why.contains("didn't answer")),
-            "an ssh that never answered isn't away: {reached:?}"
-        );
-        let started = fs::read_to_string(&pid).unwrap();
+        // A deadline that ends sh before it writes the pid proves nothing
+        // of what it started, so it's tried again at twice the deadline:
+        // on 7 December a Mac building its whole system didn't get sh to
+        // its second line within two seconds. The ask is what starts sh,
+        // so the retry shortens the odds rather than closing the race. A
+        // file echo opened and was ended before writing holds no number,
+        // and counts as unwritten.
+        let mut started = None;
+        for within in [2, 4, 8, 16].map(Duration::from_secs) {
+            let began = Instant::now();
+            let reached = ssh_reaches(&ssh.display().to_string(), "mac", within);
+            let took = began.elapsed();
+            assert!(
+                took >= within && took < within + Duration::from_secs(4),
+                "the ask didn't end at its deadline of {within:?}: {took:?}"
+            );
+            assert!(
+                matches!(&reached, Reached::Away(why) if why.contains("didn't answer")),
+                "an ssh that never answered isn't away: {reached:?}"
+            );
+            started = fs::read_to_string(&pid)
+                .ok()
+                .filter(|said| said.trim().parse::<libc::pid_t>().is_ok());
+            if started.is_some() {
+                break;
+            }
+        }
+        let started = started.expect("sh never wrote the pid of what it started");
         assert!(
             ended(started.trim()),
             "what ssh started outlived it: {started}"
         );
 
         // One that ends at once, leaving a child holding its standard
-        // error, is read without waiting on that child.
+        // error, is read without waiting on that child. Held, the ask
+        // would last REACHING's twenty seconds, so fifteen tells that apart
+        // from a loaded machine's slow sh. Each stub's sleep outlasts the
+        // longest try by far, so none ends of itself before it's checked.
         executable(
             &ssh,
             &format!(
-                "#!/bin/sh\nsleep 30 &\necho $! > '{}'\necho gone >&2\nexit 1\n",
+                "#!/bin/sh\nsleep 120 &\necho $! > '{}'\necho gone >&2\nexit 1\n",
                 pid.display()
             ),
         );
         let began = Instant::now();
         let reached = ssh_reaches(&ssh.display().to_string(), "mac", REACHING);
         assert!(
-            began.elapsed() < Duration::from_secs(5),
+            began.elapsed() < Duration::from_secs(15),
             "a child holding ssh's standard error held the ask: {:?}",
             began.elapsed()
         );
@@ -1488,7 +1506,7 @@ mod tests {
         executable(
             &ssh,
             &format!(
-                "#!/bin/sh\nsetsid sh -c \"echo \\$\\$ > '{pid}'; exec sleep 30\" &\n\
+                "#!/bin/sh\nsetsid sh -c \"echo \\$\\$ > '{pid}'; exec sleep 120\" &\n\
                  while [ ! -s '{pid}' ]; do sleep 0.01; done\n\
                  echo 'Host key verification failed.' >&2\nexit 255\n",
                 pid = pid.display()
@@ -1508,7 +1526,7 @@ mod tests {
             "the proxy never ran, or had ended, so nothing held ssh's error open: {started:?}"
         );
         assert!(
-            took < Duration::from_secs(5),
+            took < Duration::from_secs(15),
             "a proxy holding ssh's error held the ask {took:?}"
         );
         assert_eq!(
@@ -1519,13 +1537,16 @@ mod tests {
     }
 
     /// Whether process `pid` has ended, or is left only to be reaped,
-    /// within two seconds: gone, as signalling it says, or a zombie.
+    /// within ten seconds: gone, as signalling it says, or a zombie by
+    /// Linux's /proc. A Mac has no /proc, so there it must be reaped too,
+    /// which a loaded one may take seconds over; a passing run returns as
+    /// soon as it's gone.
     fn ended(pid: &str) -> bool {
         let Ok(pid) = pid.parse::<libc::pid_t>() else {
             return false;
         };
         let began = Instant::now();
-        while began.elapsed() < Duration::from_secs(2) {
+        while began.elapsed() < Duration::from_secs(10) {
             // SAFETY: signal 0 only asks whether the process is there.
             let gone = unsafe { libc::kill(pid, 0) } != 0
                 && std::io::Error::last_os_error().raw_os_error() == Some(libc::ESRCH);

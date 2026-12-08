@@ -525,13 +525,15 @@ Provider {
     Connections {
         target: provider.launcher
 
+        // Shut, no drawer shows, so none is read ahead.
         function onOpenChanged() {
-            if (provider.launcher.open)
-                provider.feltOpening(() => Taken.read());
-            // Shut, no drawer shows, so none is read ahead.
-            else
+            if (!provider.launcher.open)
                 provider.takenWanted = "";
         }
+    }
+    onLauncherFollowed: {
+        if (provider.launcherOpen)
+            provider.feltOpening(() => Taken.read());
     }
 
     // Capture's Recent: a part stepped into, as a program's Recent is

@@ -33,5 +33,54 @@
   made, their Desktop row stepped into and its drawer drawn, read of a held notice only its id,
   when it came and who sent it; and the
   margin's own Notices piece, with as many waiting at another line, keeps its drawer, and Now
-  its rows, and has none once none wait
+  its rows, and has none once none wait; and What Moved, told again with the same quests moved,
+  is the row it was, made anew once another moves; and every row For You holds as Joel's to do
+  says an ending for d, a to-do's and a session's ask's being Put It Off, and a row another
+  source gives with none being Clear It, which keeps it out while it says the same, u putting
+  it back; and Agents and To Look At there go on d too, by Clear It alone, read with none of
+  the rows inside made, what each holds off For You's rows, its counts and the tray's alike at
+  every step, an ask answered meanwhile taken off once, the row back on an ask of a
+  session that wasn't there holding that one alone, what he cleared out still and home's
+  row naming none of it, d taking that one out beside the rest and u putting it back
+  alone, two d's undone newest first each giving back their own, a link to a look putting
+  that look back alone,
+  out still as a session it held asks again, as the launcher takes him on from the
+  window he cleared from or shuts over it, through a stay too short without the launcher's
+  time over it, after a stay in a window two sessions share, and while no window has the
+  keys, back on what that session asks after the keys stayed in its own window, parked or
+  not, and left, another row taken out from over that window leaving the stay counted, on
+  an ask raised after they left, or after a Go To from here, Agents' own d that cleared
+  only another session leaving the stay counted too, an ask back after its twelve hours
+  and cleared from its own window out as it asks again, one back so left in as he's at
+  its session, a session whose ask he put off told he was there as the keys leave its own
+  window having stayed and not from a stay begun again as he put it off there,
+  a look or a session's to-do taken out back alone once it says something
+  else under its id and out again saying what it did, one kept out before names said what
+  it says out whatever it says until the looks are read whole, and a to-do so kept that
+  was found ready where its owner wrote it isn't out through the first whole read of its own,
+  a look taken out back when pointed at again once it stood unlisted half a
+  minute of whole reads, each back once a whole read lists none, and none back for a
+  daemon that hasn't read its looks or has gone, one only to read or answered and
+  waiting in its file listed still, one ended with a row of Lately's out too, the
+  counts saying the same
+  with For You's rows unasked, a filter finding
+  what it holds all the while, and the margin's in-tray saying how many need him now
+  and dark at none, lit by no look or landing to try that only waits, though For You's row
+  and home's count them, and lit as a to-do comes, as a look's deadline comes within the
+  day, in the minute its bands were made in too, and for sessions to reopen whose row
+  Agents hasn't made, once with the row made and dark with the last of them back though
+  Agents gives the row it last made; and Desktop standing there
+  for a critical notice unread goes on d by
+  Clear It, out of For You at once and back among Now's own rows with nothing read, off For
+  You's count, home's row and the in-tray's, out still as the notice it went out for is said
+  again in place, back on a critical notice that wasn't there or one raised again, or on u,
+  which puts it back though its notice was read since, but not from under him inside it;
+  cleared while its notice's card is up it is back once the card rests; Slack's row goes
+  the same way among its own acts; and with the launcher shut a new critical notice lets
+  the row go, so that one read leaves the first counted; and
+  Sessions to Reopen holding a session another machine carried here goes on d, out of For
+  You, home's row and every count, Agents' row made or not, by Not Now while it holds the
+  last boot's too, which puts those off as ever, and by Clear It without them, which puts
+  nothing off and goes back on u, and it's back on a session that wasn't there, the same
+  one left by a later boot or carried here again
 ''

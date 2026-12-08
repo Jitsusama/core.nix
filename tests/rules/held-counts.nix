@@ -58,13 +58,64 @@
 # 10772 main counted at 7d4691e5, below the figure it was held at, then
 # to 10750 that day as the screens cases took their shared steps into a
 # file of their own and their checks into one builder, and VM tests' lines
-# lowered that day to the 45993 counted, below the figure they were held at.
+# lowered that day to the 45993 counted, below the figure they were held at,
+# then raised by 27 on 7 December for the disk guard's store test saying
+# why when its wait fails: it twice waited out five minutes on a loaded
+# machine with nothing in the log to tell a slow listing from a held path,
+# and what tells is read from the machine only then, then both raised that
+# day for the agents' download cap's VM test, the only proof a call stays
+# whole beside agents held to their cap: VM tests' lines by 310 for its
+# own, and duplicated lines by 18 for its machines' opening lines, router
+# and server, the same as the call's test's: folding them into a shared
+# file would change the call's test while a case of it is quarantined,
+# and VM tests' lines by 38 more: 5 for the call's test telling a second
+# held in Joel's CAKE from one passed by it, since the cap keeps the
+# download turned with nothing limiting it, 1 for the cap's test
+# waiting out an IFB not yet made rather than failing on it, and 19 for
+# it reading agents' policer, the one thing that holds the cap on an
+# empty line, and waiting for the line to be empty before it reads one,
+# and 2 for its downloads ending by a bound, since one waited 18 minutes
+# for good, and 11 for the network's test: a burst of a call's datagrams
+# on each try until the status says a call, since one burst in the second
+# the last test's typed turn ended in reads as the turn's, by design, and
+# twice failed its wait, and the bulk an IFB's CAKE takes past agents'
+# cap counted apart, so a cap that holds only part of a download fails,
+# then VM tests' lines by 17 more that day for the held arrow's test
+# saying how each turn went: where the selection began and ended and
+# which rows stood whole in view. Its frozen turn drew rows afresh on
+# the net with the list composed no times, the run said neither, and
+# only a VM's shell under niri lays the list out to be asked; the lines
+# come back out with that flake's mend, then by 25 for the cameras'
+# driver check stopped by a restart as it runs, as a switch and a
+# camera's start both ask, which said it failed though the run after
+# passed; only a VM's systemd shows a stop, then by 38 on 8 December for
+# a builders' door's unit ending clean where its caller is killed
+# mid-build: what the door's socket unit, its fence and Nix's
+# daemon do together at a caller's leaving, which only a VM's systemd
+# shows, then by 22 that day for the cap's review: the network's test
+# failing an IFB without agents' class, holding what passes the cap to a
+# few stray packets, bounding a call's bursts inside a typed hold and
+# seeing agents' policer kept by a restart and gone at a stop, read from
+# tc's JSON since its plain listing names no index, and the
+# cap's test reading only what the journal says after its switch; only a
+# VM's tc and shaper show them, then by 19 that day for an account's
+# pipes: a stand-in that holds two thousand open and asks for one more,
+# whole and grown at the machine's limit, small and refused at the
+# kernel's own. On 8 December every new pipe of an account past that
+# limit was made small, and only a booted kernel, an account with no
+# privilege and a real pipe show which it hands out, then by 36 that
+# day for a call's brake: agents.slice read held to a share of its own
+# beside builds and jobs, a quota a hand laid on jobs before the call
+# read put back at its end, and one laid on the agents through the call
+# read left there. That day a call's end wrote such a quota to none,
+# and only a VM's systemd, PipeWire and cgroups show a call braking and
+# letting go.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
 # reads both from this file as the ref it counts holds it, where a
 # machine names it as the repository's `heldIn`, so the hour holds core
-# where its own check does from the hour a raise here is merged. Given
+# where its own check does from the read after a raise here is merged. Given
 # only as `core.lib.heldCounts`, they reached the hour as a copy from the
 # machine's last build, which a raise here left behind. code-health reads
 # the file line by line rather than as Nix does, so each figure and day
@@ -73,13 +124,13 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 10750;
+    duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 45993;
+    vm-test-lines = 46525;
   };
   setOn = {
-    duplicated-lines = "2026-12-06";
+    duplicated-lines = "2026-12-07";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-06";
+    vm-test-lines = "2026-12-08";
   };
 }

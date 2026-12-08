@@ -112,12 +112,14 @@ it("a name in a command is quoted so pasting it runs nothing else", () => {
     ["`reboot`", "'`reboot`'"],
     ["Joel's | sh", "'Joel'\\''s | sh'"],
     ["=ls", "'=ls'"],
+    ["%self", "'%self'"],
     ["a&b", "'a&b'"],
     ["*?", "'*?'"],
     ["~", "'~'"],
     ["hi!", "'hi!'"],
     ["<in >out", "'<in >out'"],
-    ["back\\slash", "'back\\slash'"],
+    ["back\\slash", "'back'\\\\'slash'"],
+    ["a\\';id;#", "'a'\\\\''\\'';id;#'"],
     ["", "''"],
   ]) {
     assert.equal(
@@ -152,6 +154,16 @@ function named(name: string, id: string, addresses: readonly string[] = []): Dev
   };
 }
 
+/** The tags that spell `code`: U+E0000 past each of its ASCII letters. */
+function tags(code: string): string {
+  return [...code].map((c) => String.fromCodePoint(0xe_00_00 + (c.codePointAt(0) ?? 0))).join("");
+}
+
+/** The waving flag, the tags that spell `code` and the one that ends them. */
+function flag(code: string): string {
+  return `\u{1f3f4}${tags(code)}\u{e007f}`;
+}
+
 it("a device's command names it by a name that pastes as it reads and finds it alone", () => {
   const id = "mac:02:00:00:00:00:01";
   const byId = `net devices ${id}`;
@@ -181,6 +193,7 @@ it("a device's command names it by a name that pastes as it reads and finds it a
     named("Play\froom", "mac:02:00:00:00:00:16"),
     named("Bed\rroom", "mac:02:00:00:00:00:17"),
     named("\u03aa\u0301 room", "mac:02:00:00:00:00:14"),
+    named("\u{1f3f4} porch", "mac:02:00:00:00:00:18"),
   ];
   for (const [name, command] of [
     ["Hall", "net devices Hall"],
@@ -197,10 +210,7 @@ it("a device's command names it by a name that pastes as it reads and finds it a
       "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
       "net devices '\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645'",
     ],
-    [
-      "\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f} den",
-      "net devices '\u{1f3f4}\u{e0067}\u{e0062}\u{e0073}\u{e0063}\u{e0074}\u{e007f} den'",
-    ],
+    [`${flag("gbsct")} den`, `net devices '${flag("gbsct")} den'`],
     ["\u1100\u1160 room", "net devices '\u1100\u1160 room'"],
     ["\u1100\u1161 room", "net devices '\u1100\u1161 room'"],
     ["\u1820\u180b desk", "net devices '\u1820\u180b desk'"],
@@ -211,7 +221,12 @@ it("a device's command names it by a name that pastes as it reads and finds it a
       "net devices '\u1820\u180c\u1821\u180d\u1822\u180e\u1823\u180f'",
     ],
     ["\u845b\ufe00 \u845b\u{e01ef}", "net devices '\u845b\ufe00 \u845b\u{e01ef}'"],
-    ["\u{1f3f4}\u{e0020}\u{e007f} den", "net devices '\u{1f3f4}\u{e0020}\u{e007f} den'"],
+    // The other two flags a font draws by tags, England's and Wales's;
+    // two flags in one name, and one straight after a flag alone.
+    [`${flag("gbeng")} den`, `net devices '${flag("gbeng")} den'`],
+    [`${flag("gbwls")} den`, `net devices '${flag("gbwls")} den'`],
+    [`${flag("gbsct")} to ${flag("gbwls")}`, `net devices '${flag("gbsct")} to ${flag("gbwls")}'`],
+    [`\u{1f3f4}${flag("gbsct")} den`, `net devices '\u{1f3f4}${flag("gbsct")} den'`],
     // Beside Hangul's ranges that take no cell: the letter just past the
     // first, the last syllable, and the code point just below the second.
     ["a \u1200x", "net devices 'a \u1200x'"],
@@ -245,11 +260,44 @@ it("a device's command names it by a name that pastes as it reads and finds it a
     ["x \ud7b0vowel", byId],
     ["a \u11ffx", byId],
     ["x \ud7ffv", byId],
-    // Just past each kept range: a tag that opens a language, a tag and a
-    // selector nothing assigns.
+    // Beside what's kept: a tag that opens a language, and the code point
+    // past the tags and past the selectors, which nothing assigns.
     ["a\u{e0001}b", byId],
     ["a\u{e0080}b", byId],
     ["a\u{e01f0}b", byId],
+    // A tag where it spells no flag, which draws nothing and spells words
+    // all the same: with no flag before it, and after a flag that's ended.
+    [`Hall${tags("hi")}`, byId],
+    [`Hall${tags("hiy")}\u{e007f}`, byId],
+    ["Hall\u{e007f}", byId],
+    [`Hall${tags("gbsct")}\u{e007f}`, byId],
+    [`${flag("gbsct")}${tags("hi")} den`, byId],
+    [`${flag("gbsct")}${tags("hiy")}\u{e007f} den`, byId],
+    // After a flag, a run no flag is drawn for, though each is a region's
+    // code as the standard writes one: the shortest and the longest,
+    // Texas's, and one a letter from Scotland's. A row of such flags
+    // would spell a sentence.
+    [`${flag("usa")} den`, byId],
+    [`${flag("091azbc")} den`, byId],
+    [`${flag("ustx")} den`, byId],
+    [`${flag("gbsco")} den`, byId],
+    // Scotland's run a tag short, a tag long, never ended, with no tags
+    // at all, and parted by a letter.
+    [`${flag("gbsc")} den`, byId],
+    [`${flag("gbsctt")} den`, byId],
+    [`den \u{1f3f4}${tags("gbsct")}`, byId],
+    ["\u{1f3f4}\u{e007f} den", byId],
+    [`\u{1f3f4}${tags("gb")}x${tags("sct")}\u{e007f} den`, byId],
+    // Another tag inside it: a blank, a capital of its own letter, and
+    // the tag that ends a run, come early.
+    [`${flag("gb sct")} den`, byId],
+    [`${flag("gbSct")} den`, byId],
+    [`${flag("gb\u007fsct")} den`, byId],
+    // A flag between the two lone halves of one, which would read as a
+    // flag were the one between them taken out with its tags.
+    [`\ud83c${flag("gbsct")}\udff4 den`, byId],
+    // Another's name once a flag's tags are read past.
+    [`${flag("gbsct")} porch`, byId],
     // Another's name once what shapes it is set aside.
     ["Den\u200d", byId],
     ["D\u00aden", byId],

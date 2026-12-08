@@ -359,7 +359,13 @@ fn what_a_refresh_saw_reads_back_as_it_was_written() {
     };
     let written = serde_json::to_string(&seen).expect("it writes");
     let back: Seen = serde_json::from_str(&written).expect("it reads back");
-    assert_eq!(back, seen);
+    // What kind of account wrote a change is held for a refresh's own
+    // receptor and never kept.
+    let mut kept = seen.clone();
+    for change in kept.changes.values_mut().flatten() {
+        change.author_is_person = false;
+    }
+    assert_eq!(back, kept, "what was kept isn't what the refresh saw");
     for field in [r#""review":"changes_asked""#, r#""state":"failing""#] {
         assert!(
             written.contains(field),
@@ -377,6 +383,65 @@ fn each_change_asks_whose_review_is_asked_in_the_one_query_and_still_only_reads(
         "the shared query doesn't ask each change's review requests once:\n{text}"
     );
     assert_eq!(reads_only(&text), Ok(()), "the query no longer only reads");
+}
+
+#[test]
+fn a_changes_author_is_a_person_only_where_github_says_a_user_wrote_it() {
+    let text = query(&[one("Jitsusama/core.nix")]);
+    assert_eq!(
+        text.matches("author { __typename login }").count(),
+        1,
+        "the shared query doesn't ask what kind of account wrote each change:\n{text}"
+    );
+    // GraphQL gives an App's author as its bare slug, a person's shape.
+    let authors = [
+        (
+            serde_json::json!({"__typename": "User", "login": "osprey"}),
+            true,
+        ),
+        (
+            serde_json::json!({"__typename": "Bot", "login": "osprey"}),
+            false,
+        ),
+        (
+            serde_json::json!({"__typename": "Mannequin", "login": "osprey"}),
+            false,
+        ),
+        (
+            serde_json::json!({"__typename": "Organization", "login": "osprey"}),
+            false,
+        ),
+        (
+            serde_json::json!({"__typename": "EnterpriseUserAccount", "login": "osprey"}),
+            false,
+        ),
+        (serde_json::json!({"login": "osprey"}), false),
+        (
+            serde_json::json!({"__typename": "user", "login": "osprey"}),
+            false,
+        ),
+        (Value::Null, false),
+    ];
+    for (author, person) in authors {
+        let mut node = answer()["data"]["r0"]["pullRequests"]["nodes"][0].clone();
+        node["author"] = author.clone();
+        let read = change(&node).expect("the change reads");
+        assert_eq!(
+            read.author_is_person, person,
+            "{author} was read as a person's account, or a person's wasn't"
+        );
+        let kept: Change = serde_json::from_str(&serde_json::to_string(&read).expect("it writes"))
+            .expect("it reads back");
+        assert!(
+            !kept.author_is_person,
+            "what kind of account wrote a change was kept: {author}"
+        );
+    }
+    let (changes, _) = parsed();
+    assert!(
+        changes["github:Jitsusama/core.nix"][0].author_is_person,
+        "the answer's own author, a User, wasn't read as a person"
+    );
 }
 
 #[test]

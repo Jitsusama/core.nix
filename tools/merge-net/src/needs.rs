@@ -13,7 +13,9 @@ use std::process::{Command, ExitCode, Stdio};
 
 use crate::rules::lock;
 use crate::state::{self, short};
-use crate::{SYSTEM, comments, gated, git, macs, owners, ready, rules};
+use crate::{SYSTEM, gated, git, macs, owners, ready, rules};
+
+mod files;
 
 /// Say whether the branch's change runs VM tests before merging, and which,
 /// then each of a Mac's comparisons its gate passed without (`macs.rs`).
@@ -33,14 +35,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     let began = state::now();
     let head = git(&["rev-parse", "HEAD"])?;
     let merge_base = git(&["merge-base", "HEAD", base])?;
-    let mut files: Vec<String> = git(&["diff", "--name-only", &merge_base])?
-        .lines()
-        .chain(git(&["ls-files", "--others", "--exclude-standard"])?.lines())
-        .map(str::to_owned)
-        .collect();
-    files.sort();
-    files.dedup();
-    let files = comments::reaching(files, |file| git(&["diff", &merge_base, "--", file]).ok());
+    let files = files::changed(Path::new("."), &merge_base)?;
     let areas = rules::areas();
     let known = known_vm_tests();
     let root = git(&["rev-parse", "--show-toplevel"])?;
@@ -48,7 +43,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
     let owning = owning(&root, &files);
     let clean = git(&["status", "--porcelain"]).is_ok_and(|status| status.is_empty());
     let came_before = |commit: &str| {
-        Command::new("git")
+        crate::gits::git()
             .args(["merge-base", "--is-ancestor", commit, &merge_base])
             .status()
             .is_ok_and(|status| status.success())
@@ -72,14 +67,14 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         println!("no: nothing here needs its VM tests before merging; the net runs them after");
         let none = the_heads(&git, clean, base, gated::Named::default());
         say_unkept(none.is_some(), base);
-        gated::keep(&head, began, gated::Asked::Nothing, none.as_ref());
+        gated::keep(&head, began, gated::Asked::Nothing, none.as_ref(), &[]);
         return Ok(ExitCode::SUCCESS);
     }
     // Only a test whose derivation moved from main can give a result main
     // hasn't, so changed-checks is asked which moved; it costs an
     // evaluation, which only a change touching an area or a VM test's
     // files pays, and none whose gate already passed at its head.
-    let (said, asked) = gated::moved(kept, || moved_from(base));
+    let (said, asked) = gated::moved(kept, gated::asked_by_ready(), || moved_from(base))?;
     say_asked(asked, &head);
     if said.is_none() {
         println!("(changed-checks couldn't say which VM tests moved, so every one named runs)");
@@ -93,7 +88,7 @@ fn answer(base: &str) -> Result<ExitCode, String> {
         .collect();
     let named = the_heads(&git, clean, base, named_to_run(&found.tests, &owning));
     say_unkept(named.is_some(), base);
-    gated::keep(&head, began, asked, named.as_ref());
+    gated::keep(&head, began, asked, named.as_ref(), &found.there);
     // The list is read from the base, main, so a branch can't quarantine
     // its own failure.
     let list = crate::quarantine::at(&git, base).unwrap_or_else(|why| {

@@ -92,7 +92,14 @@ into kinds at a quiet moment its owner chooses, not alongside other work.
   that held it, and asks `openHere()` where something else must hold
   beside it, or `heldKeysHere()` for the steps held below it;
   `every-source-follows-the-launchers-open` fails one that
-  reads the launcher's own `open`. What it can do is asked from outside through
+  reads the launcher's own `open`. Work a provider does as the launcher
+  opens, wanted only once its rows are, goes in `onLauncherFollowed`,
+  behind `if (launcherOpen)`, so it runs in the provider's own slice of
+  a kept opening rather than in the turn the launcher opens in. What must
+  be read in that turn, as the window the launcher opened over, and what
+  a provider lets go of as the launcher shuts stay on the launcher's own
+  `open`; several providers' opening work is still there too.
+  What it can do is asked from outside through
   its catalogue, `qs ipc call launcher list`, `run` and `runWith`, which
   walks the same rows Return takes by `launcher/Catalogue.js`'s rules, so
   pi-ask acts by what the launcher holds and gains whatever it gains.
@@ -132,7 +139,9 @@ into kinds at a quiet moment its owner chooses, not alongside other work.
   shell's `show`, so every integration has a command line at once; zsh
   completes its steps by asking the shell the same way. `launcher do`
   does what a row offers through `doing`, asking the launcher's question
-  on the terminal before an act that ends something.
+  on the terminal before an act that ends something. `launcher find`
+  prints what typing its words at the top finds, through `found`, by the
+  search's own rule and with the launcher left shut.
 - [`pieces/`][pieces]: the pieces the margin and the launcher's foot show,
   each starting from `Piece.qml`.
 - [`clipboard/`][clipboard]: the clipboard's history, a Rust daemon.

@@ -20,7 +20,8 @@ a folder.
 | `fenced-runs.nix`, `-vm-test.py`                 | an agent's run reaching no socket, secret or home past its fence |
 | `firmware-asks.nix`, `-vm-test.py`               | writing firmware asking an administrator, even at the seat       |
 | `libvirt.nix`, `-vm-test.py`                     | libvirt's daemon stopping at once while its udev thread waits    |
-| `memory-tune.nix`, `-vm-test.py`                 | nine memory settings an administrator sets with no password      |
+| `memory-tune.nix`, `-vm-test.py`                 | nine memory settings set with no password; a busy account's new pipe whole |
+| `memory-tune-pipes.py`                           | that test's stand-in account, holding pipes open and asking for one more |
 | `niri-off-cpu.nix`, `-vm-test.py`                | an account in wheel tracing its own niri, and nobody else        |
 | `offload-lines.nix`, `-vm-test.py`               | root's Nix given only the builders nix-offload's lines trust     |
 | `offload-lines-gcloud.sh`                        | that test's stand-in gcloud, saying what it lent                 |
@@ -49,5 +50,5 @@ a folder.
   floors to agents' work shared by quest and by tier (`default.nix`, with
   its foreground program timing how late it wakes), a disk named with a
   model shared by it (`measured-disk.nix`), and a pi host's busy command
-  sent to jobs while a session beside it wakes on time, and builds and jobs
-  braked through a call PipeWire hears (`hosts.nix`).
+  sent to jobs while a session beside it wakes on time, and builds, jobs
+  and agents braked through a call PipeWire hears (`hosts.nix`).

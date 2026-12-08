@@ -308,6 +308,29 @@ why = "the map draws cells, and none of his looks"
 file = "modules/quickshell/launcher/words/on.json"
 holds = '"id": "for-you:kind:look"'
 
+[[act]]
+name = "carry"
+says = "carry a cell's quest from the machine it runs on to another, as home from a room"
+through = "the node's carry of a quest to a machine, from his own login, as mycelium carry asks it"
+
+[act.cli.has]
+command = "carry"
+holds = "The machine it goes to"
+
+[act.session.owed]
+by = "XL4N3E"
+due = "2026-12-10 18:00"
+why = "a session carries by running mycelium carry, with no tool of its own"
+
+[act.map.owed]
+by = "KP0L6A"
+due = "2026-12-10 18:00"
+why = "a cell's drawer offers no carry"
+
+[act.launcher.has]
+file = "modules/quickshell/launcher/words/agents.json"
+holds = '"id": "verb:agent:carry"'
+
 # The acts a surface lists in a file of its own, each its word there and
 # the act of the table it is, or set apart with why it is no act on a cell.
 # The launcher's are its session row's verbs, verb:agent:; its verbs under
@@ -326,6 +349,7 @@ resume = "hold"
 wake = "park"
 stop = "stop"
 close = "close"
+carry = "carry"
 
 [offered.apart]
 take-back = "it undoes what the talk line's void did, an act on his own words, not on a cell"

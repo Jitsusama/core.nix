@@ -20,7 +20,11 @@ use daemon_client::{Client, Daemon};
 use serde_json::{Value, json};
 
 mod common;
-use common::{Running, command, state, to_dos, until, written};
+mod started;
+mod watching;
+use common::{Running, state, to_dos, until};
+use started::{begun, command, open, written};
+use watching::{take, told};
 
 /// Starts the daemon over `dir`, whose `root/proc/stat` says the boot,
 /// asking no user manager for a session's environment.
@@ -31,7 +35,7 @@ fn start(dir: &Path) -> Running {
 /// Starts the daemon over `dir`, asking `systemctl` for a session's
 /// environment.
 fn start_with(dir: &Path, systemctl: &Path) -> Running {
-    let child = command(dir, systemctl).spawn().unwrap();
+    let child = begun(&mut command(dir, systemctl));
     Running {
         child,
         verdicts: dir.join("verdicts.json"),
@@ -52,19 +56,7 @@ fn served(dir: PathBuf) -> Daemon {
         .arg(dir.join("settled.json"))
         .arg("--words")
         .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/words.json"));
-    Daemon::start(&mut command, socket, dir)
-}
-
-/// What a watch holds once `wanted` holds of it, taking in each line the
-/// daemon says: its records, those that changed and the keys gone.
-fn told(
-    client: &mut Client,
-    held: &mut BTreeMap<String, Value>,
-    wanted: impl Fn(&BTreeMap<String, Value>) -> bool,
-) {
-    while !wanted(held) {
-        take(held, &client.heard());
-    }
+    Daemon::served(begun(&mut command), socket, dir)
 }
 
 /// The answer to `asked`, asked on a watching client, taking in each line
@@ -72,22 +64,6 @@ fn told(
 /// the watch before it answers, so a `told` after never misses the change.
 fn answered(client: &mut Client, held: &mut BTreeMap<String, Value>, asked: &Value) -> Value {
     client.ask_hearing(asked, |said| take(held, said))
-}
-
-/// Takes in one line a watch is told: its records, those that changed and
-/// the keys gone.
-fn take(held: &mut BTreeMap<String, Value>, said: &Value) {
-    for record in said["records"]
-        .as_array()
-        .or_else(|| said["changed"].as_array())
-        .into_iter()
-        .flatten()
-    {
-        held.insert(record["key"].as_str().unwrap().to_owned(), record.clone());
-    }
-    for key in said["gone"].as_array().into_iter().flatten() {
-        held.remove(key.as_str().unwrap());
-    }
 }
 
 /// How the verdicts written in `folder` say `key` stands now.
@@ -112,15 +88,18 @@ fn shell() -> PathBuf {
 }
 
 /// Makes `path` a program anyone may run, made runnable as it's made, so
-/// nothing finds it there and not yet runnable.
+/// nothing finds it there and not yet runnable; and closed before any
+/// daemon next starts, so none holds it open while another runs it.
 fn runnable(path: &Path, text: &str) {
-    let mut file = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(0o755)
-        .open(path)
-        .unwrap();
-    file.write_all(text.as_bytes()).unwrap();
+    open(|| {
+        let mut file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o755)
+            .open(path)
+            .unwrap();
+        file.write_all(text.as_bytes()).unwrap();
+    });
 }
 
 #[test]
@@ -320,7 +299,7 @@ fn a_slow_fetch_of_cores_history_holds_up_no_check() {
         .arg("--git")
         .arg(&git);
     let running = Running {
-        child: command.spawn().unwrap(),
+        child: begun(&mut command),
         verdicts: dir.path().join("verdicts.json"),
     };
     to_dos(

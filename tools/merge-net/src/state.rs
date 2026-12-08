@@ -11,9 +11,20 @@
 //!   commit runs there again, and a round starts its longest checks first.
 //!   A failure a quarantine excused is `passed` for blame and `excused`
 //!   too; lines before 19 November lack `excused`, and there a `passed`
-//!   with a `code` other than 0 says the same.
-//! - `hold.json`: while a merge broke a test and its revert isn't on main,
-//!   the bad commit and the revert, which a switch reads to stay put.
+//!   with a `code` other than 0 says the same. A pass that ended 0 says
+//!   whether its run `built` anything (`watch/built.rs`): one that
+//!   built nothing says nothing of how long its check runs, and lines
+//!   before 8 December lack the mark.
+//! - `hold.json`: while a merge broke a test that hasn't passed at a head
+//!   of main since, the test and the bad commit, which a switch reads to
+//!   stay put; a hold on another test that it took the place of is kept
+//!   behind it.
+//! - `unwritten.json`: each failure of a held test still owed to its
+//!   hold, a test, a head and when it was first owed, until a write of
+//!   the hold places it or a day gives it up.
+//! - `mac-unweighed.json`: since which head main has moved files a
+//!   Mac's checks read in merges the net asked no Mac to compare, for a
+//!   reader; nothing clears it yet (`macs.rs`).
 //! - `unsettled.json`: a held test whose search couldn't tell which merge
 //!   broke it, kept like a hold but leaving switches alone.
 //! - `already-runs.json`: a hold whose bad merge the machine already runs,
@@ -30,6 +41,14 @@
 //! - `pin-caches/`: a fetcher cache for each ask `ready` makes of Nix
 //!   about a pin, gone when the ask ends; one an ask ended early left
 //!   goes at the next ask or round, an hour on (`earlier/pins/afresh.rs`).
+//! - `first-weighed/`: when `ready` first weighed a VM test's pass
+//!   that may stand at a head behind main, a file for each head; one goes three hours
+//!   on, as the next head's is kept (`ready/carried.rs`).
+//! - `weighed/`: the main at which `ready` last built the checks a
+//!   head's stale pass named, with their names and the program that
+//!   built them, a file for each head, so they aren't built again
+//!   while main moves nothing that reaches the change; one speaks for
+//!   a day, and goes as the next head's is kept (`ready/weighed.rs`).
 //! - `pause`: while it's there, the net starts nothing.
 //! - `at-once.json`: the count of VM tests the net last started at, and
 //!   what was wrong with the count its environment said, for `status`.
@@ -38,7 +57,7 @@
 //! excused run, is read from those same files, so the budget that ages
 //! logs out reads them beside the code that writes them.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -50,6 +69,7 @@ use serde_json::{Value, json};
 
 use journal::{Lines, names, sought};
 
+mod holds;
 mod journal;
 
 /// The net's state folder and what it holds.
@@ -363,6 +383,77 @@ impl State {
         )
     }
 
+    /// Each failure of a held test not yet written to its hold
+    /// (`Settler::owe`). A list that doesn't read is said, since nothing
+    /// of it is then written. So is each entry that doesn't, by what it
+    /// holds, and the file is written again without them: left there,
+    /// they were said by every build that owed nothing else.
+    pub fn unwritten(&self) -> Vec<Owed> {
+        let unread = |why: &str| {
+            self.say(&format!(
+                "what was owed the holds doesn't read, so nothing of it is written: {why}"
+            ));
+            Vec::new()
+        };
+        let text = match fs::read_to_string(self.root.join("unwritten.json")) {
+            Ok(text) => text,
+            // No file is nothing owed.
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Vec::new(),
+            Err(error) => return unread(&error.to_string()),
+        };
+        let Ok(Value::Array(kept)) = serde_json::from_str(&text) else {
+            return unread("it is no list");
+        };
+        let read: Vec<Owed> = kept.iter().filter_map(owed_in).collect();
+        let unread: Vec<String> = kept
+            .iter()
+            .filter(|entry| owed_in(entry).is_none())
+            .map(|entry| entry.to_string().chars().take(200).collect())
+            .collect();
+        if !unread.is_empty() {
+            self.say(&format!(
+                "entries of what was owed the holds don't read: {}, and nothing of them is \
+                 written: {}",
+                unread.len(),
+                unread.join("; ")
+            ));
+        }
+        // A time filled in, or brought back to now, is kept as it was
+        // read: in memory alone, each build read it anew and counted
+        // its day again, so a net replaced within the day never gave
+        // the failure up.
+        let refilled = kept
+            .iter()
+            .any(|entry| entry["at"].as_u64().is_none_or(|at| at > now()));
+        if (!unread.is_empty() || refilled)
+            && let Err(why) = self.set_unwritten(&read)
+        {
+            self.say(&format!(
+                "what was owed the holds stays on disk as it was, not as it was read: {why}"
+            ));
+        }
+        read
+    }
+
+    /// Keep the failures not yet written to their holds for the build
+    /// after this one, or no file once there are none.
+    pub fn set_unwritten(&self, owed: &[Owed]) -> Result<(), String> {
+        let path = self.root.join("unwritten.json");
+        if owed.is_empty() {
+            return match fs::remove_file(&path) {
+                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                    Err(format!("removing {}: {error}", path.display()))
+                }
+                _ => Ok(()),
+            };
+        }
+        let owed: Vec<Value> = owed
+            .iter()
+            .map(|owed| json!({ "test": owed.test, "head": owed.head, "at": owed.at }))
+            .collect();
+        write_json(&path, &json!(owed))
+    }
+
     /// Each run of `check` at `commit` so far, oldest first.
     pub fn runs(&self, commit: &str, check: &str) -> Vec<Ran> {
         let mut lines = self.results_naming(commit);
@@ -419,43 +510,74 @@ impl State {
         log: &Path,
         seconds: u64,
     ) -> Result<(), String> {
-        let line = json!({
-            "at": now(),
-            "commit": commit,
-            "check": check,
-            "passed": ran == Ran::Passed,
-            // A pass that failed, which a quarantine excused, so whoever
-            // counts real passes needn't read its code.
-            "excused": ran == Ran::Passed && code != Some(0),
-            "stalled": ran == Ran::Stalled,
-            "code": code,
-            "log": log.display().to_string(),
-            "seconds": seconds,
-        });
+        let mut line = ran_line(commit, check, ran, code, log, seconds);
+        if ran == Ran::Passed && code == Some(0) {
+            line["built"] = true.into();
+        }
         append(&self.root.join("results.jsonl"), &line)
     }
 
-    /// How many seconds each check's newest pass took, by check.
+    /// Keep that `check` passed at `commit` in `seconds` by a run that
+    /// built nothing (`watch/built.rs`): a pass as any other to whoever
+    /// asks what the check came to, and one `lasted` leaves out.
+    pub fn record_unbuilt(
+        &self,
+        commit: &str,
+        check: &str,
+        log: &Path,
+        seconds: u64,
+    ) -> Result<(), String> {
+        let mut line = ran_line(commit, check, Ran::Passed, Some(0), log, seconds);
+        line["built"] = false.into();
+        append(&self.root.join("results.jsonl"), &line)
+    }
+
+    /// How many seconds each check takes, by check: the middle of its
+    /// newest [`NEWEST`] passes known to have built something, by how
+    /// long they took, and the longer middle of an even count. A pass
+    /// says how long the net waited for it, which is seconds where its
+    /// run built nothing, and more than the check takes where builders
+    /// were busy.
+    ///
+    /// A check with fewer than [`KNOWN`] such passes is read as every
+    /// check was before a pass said what it built: by its passes not
+    /// known to have built nothing, leaving out each that took under a
+    /// third of the longest of its newest [`AMONG`] (`middle`).
+    ///
+    /// On 8 December vm-desktop-keeps-pace, 24 minutes long, was run
+    /// again at a head it had passed at and took 5 s; read by its
+    /// newest pass alone, it began last in the next round and that
+    /// round stood 22 minutes for it. The round ran under a load of
+    /// 168, and fourteen tests passed in fifteen minutes or more that
+    /// take ten: the longest of a test's passes would have kept that
+    /// figure for each until five passes on.
     pub fn lasted(&self) -> HashMap<String, u64> {
         // A failure may end early, an excused one too, and a stall at its
         // limit, so only a run that passed says how long a check takes.
         let mut lines = self.results();
-        let lasted = lines
+        let mut newest: HashMap<String, Passes> = HashMap::new();
+        let passes = lines
             .by_ref()
             .filter_map(|line| serde_json::from_str::<Value>(&line).ok())
-            .filter(|line| line["passed"] == true && line["code"] == 0)
-            .filter_map(|line| {
-                Some((
-                    line["check"].as_str()?.to_owned(),
-                    line["seconds"].as_u64()?,
-                ))
-            })
-            .collect();
-        if lines.failed() {
-            HashMap::new()
-        } else {
-            lasted
+            .filter(|line| line["passed"] == true && line["code"] == 0 && line["built"] != false);
+        for line in passes {
+            let (Some(check), Some(seconds)) = (line["check"].as_str(), line["seconds"].as_u64())
+            else {
+                continue;
+            };
+            let of = newest.entry(check.to_owned()).or_default();
+            if line["built"] == true {
+                keep(&mut of.built, NEWEST, seconds);
+            }
+            keep(&mut of.any, AMONG, seconds);
         }
+        if lines.failed() {
+            return HashMap::new();
+        }
+        newest
+            .into_iter()
+            .map(|(check, of)| (check, of.lasted()))
+            .collect()
     }
 
     /// The hold a broken merge put on switching, if one stands.
@@ -514,13 +636,29 @@ impl State {
     pub fn find(&self, finding: &Value) -> Result<PathBuf, String> {
         let commit = finding["commit"].as_str().unwrap_or_default();
         let check = finding["test"].as_str().unwrap_or("net");
-        if let Some(kept) = self.kept(finding["kind"].as_str().unwrap_or_default(), check, commit) {
+        let kind = finding["kind"].as_str().unwrap_or_default();
+        if let Some(kept) = self.kept(kind, check, commit) {
             return Ok(kept);
         }
-        let path =
-            self.root
-                .join("findings")
-                .join(format!("{}-{}-{check}.json", now(), short(commit)));
+        self.find_anew(finding)
+    }
+
+    /// Write a finding whatever is written already: for one that tells of
+    /// a while, as the net's rounds not ending, which may come again at
+    /// the same commit and is then told again.
+    pub fn find_anew(&self, finding: &Value) -> Result<PathBuf, String> {
+        let commit = finding["commit"].as_str().unwrap_or_default();
+        let check = finding["test"].as_str().unwrap_or("net");
+        let kind = finding["kind"].as_str().unwrap_or_default();
+        let findings = self.root.join("findings");
+        let named = format!("{}-{}-{check}", now(), short(commit));
+        let mut path = findings.join(format!("{named}.json"));
+        // Two kinds for one test at one commit in one second, as a hold
+        // cleared for a test that then fails in quarantine, would write
+        // over each other, so the second is named for its kind too.
+        if path.exists() {
+            path = findings.join(format!("{named}-{kind}.json"));
+        }
         write_json(&path, finding)?;
         Ok(path)
     }
@@ -710,6 +848,104 @@ const LOGS_READ: Duration = Duration::from_hours(24);
 /// keep them all. On 30 November the net held 16 such logs, 8.7 MB.
 const EXCUSED_KEPT: usize = 3;
 
+/// How many of a check's newest passes that built something say how
+/// long it takes, by the middle of them (`State::lasted`): five, so
+/// that two passes slowed by busy builders change nothing, and a check
+/// that came to take more or less reads so at its third such pass.
+pub const NEWEST: usize = 5;
+
+/// How many passes known to have built a check needs before they
+/// alone say how long it takes: three, the fewest whose middle one
+/// slow pass doesn't move. Until then the passes kept before a pass
+/// said what it built are read with them, by their length (`AMONG`).
+const KNOWN: usize = 3;
+
+/// How many of a check's newest passes its longest is taken from, to
+/// tell by length (`SHARE`) the passes that built nothing among those
+/// kept before 8 December, which don't say. A search wrote two such
+/// for each merge it tried that left its test as it was, twenty-four
+/// where it tried twelve, so fewer would hold nothing else after one
+/// search. This and `SHARE` go once no check is read by them.
+const AMONG: usize = 50;
+
+/// A pass not known to have built that took under one part in so many
+/// of its check's longest says nothing of how long the check takes: a
+/// third. On 8 December the passes that built nothing took 5 s of a
+/// test's 1450. Length tells them poorly, which is why a pass now
+/// says what it built: a test of nine minutes passed once in 1750 s
+/// and read as that long for fifty passes, and a clippy check took a
+/// place behind a round on one pass of 1325 s.
+const SHARE: u64 = 3;
+
+/// One check's newest passes, oldest first, by the seconds each took.
+#[derive(Default)]
+struct Passes {
+    /// Those known to have built something, [`NEWEST`] at the most.
+    built: VecDeque<u64>,
+    /// Those not known to have built nothing, [`AMONG`] at the most.
+    any: VecDeque<u64>,
+}
+
+impl Passes {
+    /// How long the check takes by them (`State::lasted`).
+    fn lasted(&self) -> u64 {
+        if self.built.len() < KNOWN {
+            return middle(&self.any);
+        }
+        let mut built: Vec<u64> = self.built.iter().copied().collect();
+        built.sort_unstable();
+        built[built.len() / 2]
+    }
+}
+
+/// Keep `seconds` as the newest of `passes`, of which `most` are kept.
+fn keep(passes: &mut VecDeque<u64>, most: usize, seconds: u64) {
+    if passes.len() == most {
+        passes.pop_front();
+    }
+    passes.push_back(seconds);
+}
+
+/// The middle of the newest [`NEWEST`] of one check's `passes`, oldest
+/// first, that took its share of the longest of them or more: the
+/// longer middle of an even count.
+fn middle(passes: &VecDeque<u64>) -> u64 {
+    let longest = passes.iter().copied().max().unwrap_or(0);
+    let mut real: Vec<u64> = passes
+        .iter()
+        .rev()
+        .copied()
+        .filter(|seconds| seconds.saturating_mul(SHARE) >= longest)
+        .take(NEWEST)
+        .collect();
+    real.sort_unstable();
+    real.get(real.len() / 2).copied().unwrap_or(longest)
+}
+
+/// The line kept of a run of `check` at `commit` that came to `ran`.
+fn ran_line(
+    commit: &str,
+    check: &str,
+    ran: Ran,
+    code: Option<i32>,
+    log: &Path,
+    seconds: u64,
+) -> Value {
+    json!({
+        "at": now(),
+        "commit": commit,
+        "check": check,
+        "passed": ran == Ran::Passed,
+        // A pass that failed, which a quarantine excused, so whoever
+        // counts real passes needn't read its code.
+        "excused": ran == Ran::Passed && code != Some(0),
+        "stalled": ran == Ran::Stalled,
+        "code": code,
+        "log": log.display().to_string(),
+        "seconds": seconds,
+    })
+}
+
 /// How many bytes of runs' logs are kept, the newest first. Three days
 /// of logs grew to 14 GiB by 17 November on a disk 83% full, 13 GiB of
 /// them a day or more old, which a session reads seldom.
@@ -726,6 +962,27 @@ pub struct Aged {
 /// A commit's first twelve characters, as names and logs give it.
 pub fn short(commit: &str) -> &str {
     commit.get(..12).unwrap_or(commit)
+}
+
+/// The failure owed that `entry` of the kept list says, where it reads
+/// as one. One kept with no time, as an earlier build's, or with a time
+/// still to come, is owed from now: the day it may stay owed is counted
+/// from it, and one in the future never came of age.
+fn owed_in(entry: &Value) -> Option<Owed> {
+    Some(Owed {
+        test: entry["test"].as_str()?.to_owned(),
+        head: entry["head"].as_str()?.to_owned(),
+        at: entry["at"].as_u64().map_or_else(now, |at| at.min(now())),
+    })
+}
+
+/// A failure of a held test owed to its hold: the `test`, the `head` it
+/// failed at, and when it was first owed, `at`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Owed {
+    pub test: String,
+    pub head: String,
+    pub at: u64,
 }
 
 /// Remove a file the hold is kept in, which may not be there.
@@ -852,5 +1109,7 @@ impl Drop for Scratch {
     }
 }
 
+#[cfg(test)]
+mod lasting;
 #[cfg(test)]
 mod tests;

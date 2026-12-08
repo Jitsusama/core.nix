@@ -68,6 +68,10 @@ const AT_MOST: &[(&str, f64)] = &[
     ("broken", 0.0),
     (measures::locked::KEY, measures::locked::AT_MOST_MIN),
     (measures::apps::UNREAD, measures::apps::LOST),
+    (
+        measures::apps::timer::KEY,
+        measures::apps::timer::AT_MOST_MIN,
+    ),
     (measures::load::SLOWED, measures::load::SLOWED_TARGET),
     (measures::load::HELD, measures::load::HELD_TARGET),
     (measures::load::DRIVE, measures::load::DRIVE_TARGET),
@@ -76,6 +80,7 @@ const AT_MOST: &[(&str, f64)] = &[
     (measures::wear::WRITTEN, measures::wear::WRITTEN_TARGET),
     ("reports-unasked", 0.0),
     ("map-cells", 0.0),
+    (measures::uncarried::UNREAD, 0.0),
     ("cells-idle", 0.0),
     ("cells-parked-done", 0.0),
     ("quests-without-cells", 0.0),
@@ -88,7 +93,15 @@ const AT_MOST: &[(&str, f64)] = &[
     ("commit-to-merge", 20.0),
     ("apps:launcher-open", 50.0),
     ("clean:core:long-files", 0.0),
+    (measures::CLEAN_OLD, measures::CLEAN_OLD_DAYS),
+    (measures::CLEAN_LEFT_OUT, measures::CLEAN_LEFT_OUT_MOST),
 ];
+
+/// The test call's timer as it reads while it runs, so the target it
+/// really carries is held to good.md.
+fn timer_running() -> Option<Measure> {
+    measures::apps::timer::timer("LoadState=loaded\nActiveState=active\n", "", NOW)
+}
 
 /// Both of the drives' measures judged, so the targets they really carry
 /// are held to good.md, not only their keys.
@@ -128,6 +141,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         measures::cited::unread(""),
         measures::ruled::unsourced(&[], NOW),
         measures::cited::answered::answered(&[], &[], "OWNER"),
+        measures::to_see::in_a_row(&[], "OWNER"),
         super::super::falling::falling(&[], falling_hour(NOW, 0)),
         super::super::falling::falling(&[falling_hour(NOW - 7 * 86_400, 3)], falling_hour(NOW, 0)),
         super::super::stuck::a_week(
@@ -141,6 +155,7 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         ),
     ];
     shown.extend(measures::apps::apps(None, NOW));
+    shown.extend(timer_running());
     shown.extend(measures::load::load("", NOW));
     shown.extend(judged_drives());
     // Each of the relay's four judged, the share between two tallies.
@@ -185,7 +200,26 @@ fn every_measure_the_hour_shows_has_a_line_that_holds_it_to_its_target() {
         "balance",
         measures::spent::KEY,
         measures::wifi::KEY,
+        measures::BY_CLASS,
+        measures::uncarried::OPEN_WORK,
+        measures::uncarried::ASKS,
     ];
+    // One shown and never judged is left out of the fall's counts unless
+    // it was in them from the first hour kept: a new one in neither list
+    // leaves the red lines unjudged for the week after it first shows.
+    let from_the_start = [
+        "landed",
+        "balance",
+        measures::spent::KEY,
+        measures::wifi::KEY,
+    ];
+    for key in unjudged {
+        assert!(
+            from_the_start.contains(&key) != super::super::falling::SHOWN_ONLY.contains(&key),
+            "{key}, shown and never judged, is neither left out of the fall nor one shown \
+             from the start, or is both"
+        );
+    }
     shown.extend(unjudged.map(|key| held(key, None)));
     let undefined = undefined(&shown);
     assert_eq!(

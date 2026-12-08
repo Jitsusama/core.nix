@@ -36,7 +36,11 @@ Provider {
     // open, so Super+E opens on rows already made. Its answer to what's
     // typed, in Emoji, in a group or in Desktop's list, is searched again
     // once it comes (Launcher.qml's foundMore), ranked as the key's own
-    // search where it came within a frame of the key, as Code's are.
+    // search where it came within a frame of the key, as Code's are. One
+    // come later takes the place of the emoji that stood for it in Emoji
+    // or a group (standsForItsAnswer): taken in place, as one is at home,
+    // tada's Party popper came in thirty-third, under 32 emoji of t's
+    // answer gone and the first still selected (the net, 2026-12-06).
     ReadyRows {
         id: ready
         socket: `${Quickshell.env("XDG_RUNTIME_DIR")}/clipboard-history.sock`
@@ -46,12 +50,13 @@ Provider {
         maker: provider
         drawn: provider.launcherOpen
         onSearched: words => provider.foundMore(
-            Date.now() - Math.max(provider.askedAt, ready.typedAt) < provider.freshFor)
+            Date.now() - Math.max(ready.askedAt, ready.typedAt) < provider.freshFor)
+        onTypedLetGo: provider.askLetGo()
     }
     // What the history serves, for a reader told of each change it hears.
     readonly property alias served: ready
-    property real askedAt: 0
     readonly property int freshFor: 50
+    standsForItsAnswer: true
     // What an emoji's drawer names its lines, made from its row as it's drawn (EmojiDrawer.js).
     readonly property var drawerWords: ({
         keywords: Words.name("emoji:keywords"),
@@ -74,7 +79,8 @@ Provider {
     function made(served, key) {
         if (served.kind === "emoji-group")
             return ready.thing(served, key,
-                { hue: "text", nested: true, finds: provider.findsIn(key) });
+                { hue: "text", nested: true, finds: provider.findsIn(key),
+                    awaits: provider.awaitsIn(key) });
         const held = served.held ?? {};
         // Keyed by ready.thing's keyMade, its thing as every served row's,
         // so one claiming the launcher's own kind is kept under `row:`.
@@ -108,6 +114,9 @@ Provider {
     function findsIn(key) {
         return letters => provider.typedInGroup(key, letters);
     }
+    function awaitsIn(key) {
+        return letters => provider.awaitsInGroup(key, letters);
+    }
 
     // What's typed in a group, as the history answers it. While the answer
     // to these letters is asked, the last answer's emoji stand only where
@@ -115,6 +124,14 @@ Provider {
     function typedInGroup(key, letters) {
         const rows = ready.typedIn(key, letters) ?? [];
         return ready.typing.words === letters ? rows : Search.holding(rows, letters);
+    }
+
+    // Whether letters typed in a group wait on the history's answer,
+    // asked now if they aren't yet, so the launcher holds the key's list
+    // for it a moment there too (Launcher.qml's awaitedFor), as it does in
+    // Emoji itself (`awaits`).
+    function awaitsInGroup(key, letters) {
+        return letters.trim() !== "" && ready.typedAwaits(key, letters);
     }
 
     // The emoji the history finds for what's typed, best first, and how
@@ -131,8 +148,6 @@ Provider {
                 grade: answer.keys.length > 0 ? answer.grade : 3,
                 found: answer.found
             };
-        if (ready.asking === typed)
-            provider.askedAt = Date.now();
         const goesOn = Search.goesOn(ready.found.words, typed);
         return Search.whileAsked(goesOn ? ready.foundRows(ready.found) : [], typed);
     }
@@ -160,11 +175,13 @@ Provider {
         target: provider.launcher
 
         function onOpenChanged() {
-            if (provider.launcher.open)
-                return;
-            ready.ended();
-            ready.letGoInside();
+            if (!provider.launcher.open)
+                provider.searchRests();
         }
+    }
+    function searchRests() {
+        ready.ended();
+        ready.letGoInside();
     }
 
     // Every emoji's name, and how many there are, as Desktop's row for

@@ -144,6 +144,7 @@ pub fn ask(predicate: &Predicate, dir: &Path, checkout: &Checkout) -> bool {
 /// round trip each.
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Answers {
+    #[serde(with = "crate::state::paths::keys")]
     known: HashMap<PathBuf, (String, bool, f64)>,
 }
 

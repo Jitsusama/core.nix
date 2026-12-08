@@ -206,6 +206,11 @@ in
         # an old build loaded after a switch is said too.
         wantedBy = [ "multi-user.target" ];
         after = cameraUnits;
+        # A switch, each camera's start and a relay starting again can ask
+        # for more than systemd's five starts in ten seconds, and the start
+        # refused would say this failed and leave the camera unchecked; a run
+        # takes milliseconds, so it may start as often as it's asked.
+        startLimitIntervalSec = 0;
         path = [
           pkgs.findutils
           pkgs.kmod
@@ -214,6 +219,15 @@ in
           Type = "oneshot";
           RemainAfterExit = true;
           ExecStart = "${isCurrent} ${cfg.package}";
+          # A switch that restarts both this and a camera's service restarts
+          # this twice in a second, the camera's start asking again while the
+          # switch's run goes. The run the second restart stops is ended by
+          # its TERM, which systemd counts clean for every type but a oneshot,
+          # and would say this failed though the run after it passed. A TERM
+          # from anything else counts clean too, a run that compared nothing
+          # then reading as finished, which systemd can't tell apart; it stays
+          # TERM alone, since the script's own failures are exit codes.
+          SuccessExitStatus = "SIGTERM";
         };
       };
     }

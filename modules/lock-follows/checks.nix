@@ -12,7 +12,8 @@
 }:
 onLinux {
   # lock-follows runs against a bare origin, an upstream git reaches in
-  # GitHub's place, and stand-ins for gh and nix (lock-follows-test.sh):
+  # GitHub's place, and stand-ins for gh, nix, merge-net and nix-offload
+  # (lock-follows-test.sh):
   # up to date it does nothing; behind it opens one draft pull request
   # locking mycelium alone, each upstream subject in a code span so a
   # "Fixes #12" closes nothing; behind with that one open it does
@@ -35,8 +36,25 @@ onLinux {
   # commit with the move in full on a line of its own, replacing its own
   # older draft and its own ready one moving from a rev main no longer
   # locks; waits on its own ready one, says it's stuck past two hours and
-  # ends 1, and replaces it once a hand moves main's lock under it; and
-  # stops before pushing, naming the step, when nix moves more than the rev.
+  # ends 1, and replaces it once a hand moves main's lock under it;
+  # stops before pushing, naming the step, when nix moves more than the
+  # rev; and given --merge too, lands its own open ready one: it waits,
+  # saying why, with no merge-net on its PATH, with its gate failed, run
+  # once for a head and naming the mark to remove and how it ended,
+  # with subtests needs names for a hand, with a needs line naming no
+  # tests, with a VM test failed, and with ready refusing a head whose
+  # gate passed, gated no more and naming its mark; tries next run a
+  # gate that found nowhere to run or no builder answered, and four
+  # times one whose command wasn't found or a signal ended, or a VM
+  # test nix-offload's own fault ended, then marks the head as failed;
+  # gates again a head an older tool marked with no words; merges it at
+  # its head
+  # once its gate, the VM test needs names and ready pass, saying both
+  # revs and a line for the person, the one it waited on while green
+  # moved on too; says a refused merge and merges on the next run with
+  # no gate run again; merges none whose lock writes a revCount too,
+  # whose node's repo moved, or whose rev is past the green it now
+  # follows; and takes no --merge without --ready.
   lock-follows-opens-one-change-per-rev =
     pkgs.runCommandLocal "lock-follows-opens-one-change-per-rev"
       {
@@ -54,9 +72,11 @@ onLinux {
       '';
 
   # An account importing lock-follows runs it every 15 minutes in the
-  # background, catching up on a quarter slept through, stopped after 10
-  # minutes, for mycelium alone unless it names more, following its
-  # upstream's green branch with ready pull requests; one naming no input
+  # background, catching up on a quarter slept through, for mycelium
+  # alone unless it names more, following its upstream's green branch
+  # with ready pull requests it lands itself, stopped after three hours,
+  # as a gate takes; one saying it merges none, or opens drafts, is
+  # given no --merge and stopped after 10 minutes; one naming no input
   # is refused.
   lock-follows-runs-every-quarter-hour =
     let
@@ -73,6 +93,10 @@ onLinux {
         ]);
       followed = importing { };
       service = followed.systemd.user.services.lock-follows.Service;
+      serviceOf = settings: (importing settings).systemd.user.services.lock-follows.Service;
+      unmerged = serviceOf { jitsusama.lock-follows.merge = false; };
+      drafted = serviceOf { jitsusama.lock-follows.ready = false; };
+      endsWith = suffix: service: lib.all (lib.hasSuffix suffix) (lib.toList service.ExecStart);
       timer = followed.systemd.user.timers.lock-follows.Timer;
       refused =
         home:
@@ -81,15 +105,17 @@ onLinux {
         ) home.assertions;
     in
     holds "lock-follows-runs-every-quarter-hour"
-      "lock-follows runs other than every 15 minutes, misses a quarter slept through, runs outside background.slice, runs past 10 minutes, follows more than mycelium by default, follows other than its green branch with ready pull requests by default, or takes no input unrefused."
+      "lock-follows runs other than every 15 minutes, misses a quarter slept through, runs outside background.slice, runs past three hours, follows more than mycelium by default, follows other than its green branch with ready pull requests it merges itself by default, is given --merge or over 10 minutes where it merges none or opens drafts, or takes no input unrefused."
       (
         timer.OnCalendar == "*:0/15"
         && timer.Persistent
         && service.Slice == "background.slice"
-        && service.TimeoutStartSec == "10min"
-        && lib.all (lib.hasSuffix " --green refs/heads/green --ready -- mycelium") (
-          lib.toList service.ExecStart
-        )
+        && service.TimeoutStartSec == "3h"
+        && endsWith " --green refs/heads/green --ready --merge -- mycelium" service
+        && unmerged.TimeoutStartSec == "10min"
+        && endsWith " --green refs/heads/green --ready -- mycelium" unmerged
+        && drafted.TimeoutStartSec == "10min"
+        && endsWith " --green refs/heads/green -- mycelium" drafted
         && !refused followed
         && refused (importing {
           jitsusama.lock-follows.inputs = [ ];

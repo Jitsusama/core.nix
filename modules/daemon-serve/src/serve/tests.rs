@@ -412,6 +412,40 @@ fn a_daemon_hears_each_watch_begin_and_end() {
 }
 
 #[test]
+fn a_daemon_hears_a_paced_watch_drop_its_pace_and_nothing_else_of_it() {
+    let (shared, mut client, _folder) = served("unpaced", Box::new(|_| None));
+    let (telling, told) = channel();
+    shared.on_unpaced(Box::new(move || {
+        let _ = telling.send(());
+    }));
+    let watch = json!({"id": "all", "ask": "watch", "kind": "row", "place": "agents"});
+    // Asks are answered in turn, so once health is, what came before it
+    // was heeded or wasn't.
+    client.ask(&watch);
+    let mut kept_on = |asked: &Value| {
+        client.send(asked);
+        client.ask(&json!({"id": "after", "ask": "health"}));
+    };
+    kept_on(&watch);
+    assert!(
+        told.try_recv().is_err(),
+        "begun with no pace and kept on so, it dropped none"
+    );
+    let mut shut = watch.clone();
+    shut["every"] = json!(60_000);
+    kept_on(&shut);
+    shut["every"] = json!(30_000);
+    kept_on(&shut);
+    assert!(
+        told.try_recv().is_err(),
+        "paced, and at another pace, nothing looks at it yet"
+    );
+    kept_on(&watch);
+    assert!(told.try_recv().is_ok(), "told as it drops its pace");
+    assert!(told.try_recv().is_err(), "and once");
+}
+
+#[test]
 fn the_daemons_own_asks_are_its_to_answer() {
     let (telling, told) = channel();
     let own: Own = Box::new(move |said| {

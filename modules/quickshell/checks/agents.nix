@@ -154,9 +154,48 @@
       touch $out
     '';
 
+  # The rows of what the receptors caught (../../to-do/Caught.qml), over
+  # a stand-in for the to-do daemon's caught records with the launcher shut:
+  # a review is one row typing finds, For You given none, drawn from what it
+  # names, its Return opening its page,
+  # and a line that changes nothing makes no row, while one change caught or
+  # changed makes its row alone, and a review asked on another host is a row
+  # of its own beside GitHub's of its name, opening at its own place
+  # (modules/quickshell/tests/caught-rows-kept.qml).
+  what-the-receptors-caught-keeps-each-row-it-can =
+    # Kept in Nix because each line copies a file Nix gives it beside the
+    # cases, or sets what Quickshell runs them with.
+    pkgs.runCommandLocal "what-the-receptors-caught-keeps-each-row-it-can" { } ''
+      mkdir -p launcher runtime/daemons && chmod -R 700 runtime
+      cp ${../../../tests/lib/Expect.js} Expect.js
+      cp ${../../../tests/lib/Watch.js} Watch.js
+      ${copied [
+        "Daemon.qml"
+        "Words.qml"
+        "launcher/ForYou.js"
+        "launcher/Provider.qml"
+        "launcher/words.json"
+      ]}
+      cp ${../../to-do/Caught.qml} launcher/Caught.qml
+      cp ${../../to-do/Caught.js} launcher/Caught.js
+      cp ${(account graphical).xdg.configFile."quickshell/Theme.qml".source} Theme.qml
+      cp ${singleton "Niri.qml" ''
+        property var spawned: []
+        function spawn(command) { spawned = spawned.concat([command]); }
+      ''} Niri.qml
+      cp ${singleton "Report.qml" "function say(text) {}"} Report.qml
+      cp ${../tests/caught-rows-kept.qml} shell.qml
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      export FONTCONFIG_FILE=${noFonts}
+      ${shellFolderLint}
+      timeout 60 ${qs} -p shell.qml
+      touch $out
+    '';
+
   # pi, as an agent source, sorts the node's sessions into those running,
   # parked and closed this boot, and says each as the agent source
-  # contract's record, leaving out what pi didn't say, as
+  # contract's record, leaving out what pi didn't say and what the shell
+  # is no longer told (a session's step, what it used and since when), as
   # modules/quickshell/tests/pi-source.qml holds PiSource.js to it in Qt's own
   # engine.
   pi-tells-of-its-sessions-as-an-agent-source =
@@ -177,7 +216,8 @@
   # does, and go only once his talk says they were delivered, never on Return
   # (Joel, 2026-11-12 16:00, through QCXZEB's e23364f8), as
   # modules/quickshell/tests/drafts.qml holds launcher/Drafts.js to it in Qt's
-  # own engine.
+  # own engine, and two shells over one state folder hold Drafts.qml to
+  # writing words sent while a write goes (tests/drafts-kept.qml).
   a-talks-words-outlive-the-shell =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -185,11 +225,13 @@
     pkgs.runCommandLocal "a-talks-words-outlive-the-shell" { } ''
       cp ${../tests/drafts.qml} drafts.qml
       cp ${../../../tests/lib/Expect.js} Expect.js
-      ${copied [ "launcher/Drafts.js" ]}
+      ${copied [ "Drafts.qml" ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml drafts.qml
+      cp ${../tests/drafts-kept.qml} shell.qml
+      ${lib.getExe pkgs.bash} ${../tests/kept-twice.sh} ${qs}
       touch $out
     '';
 
@@ -425,8 +467,8 @@
     pkgs.callPackage ../mycelium-link/package.nix { }
   );
 
-  # pi's sessions, as many and as large as Joel's, each changing its step
-  # with the launcher shut and then showing them, sorted and lived again as
+  # pi's sessions, as many and as large as Joel's, half their changes
+  # moving a step alone and half what the shell reads, sorted and lived again as
   # Sessions.qml does, start a garbage collection in well under one change
   # in five, as QV4's own report of each collection counts them. Told apart
   # as text they had started one nearly every change (99 in 100), each a
@@ -528,13 +570,14 @@
   # modules/quickshell/tests/talk-line.qml holds TalkLine.js to in Qt's own
   # engine, with a session's talk under the launcher's field, which
   # SessionTalks.js says, and a line opened as its thread, which TalkThread.js
-  # makes.
+  # makes and tests/talk-thread.qml holds it to.
   the-talk-line-says-what-became-of-its-words =
     let
       qt = pkgs.qt6.qtdeclarative;
     in
     pkgs.runCommandLocal "the-talk-line-says-what-became-of-its-words" { } ''
       cp ${../tests/talk-line.qml} talk-line.qml
+      cp ${../tests/talk-thread.qml} talk-thread.qml
       ${copied [
         "SessionTalks.js"
         "TalkLine.js"
@@ -545,6 +588,7 @@
       export FONTCONFIG_FILE=${noFonts}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-line.qml
+      QML_IMPORT_PATH=${qt}/lib/qt-6/qml timeout 60 ${qt}/bin/qml talk-thread.qml
       touch $out
     '';
 
@@ -638,7 +682,8 @@
       sessions = singleton "Sessions.qml" ''
         readonly property string home: Quickshell.env("HOME")
         property var running: []
-        function tell(words, folder, program) {}
+        property var told: []
+        function tell(words, folder, program) { told = told.concat([[words, folder, program]]); }
         function talk(address, words) { return true; }
       '';
     in

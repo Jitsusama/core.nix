@@ -100,6 +100,10 @@ ShellRoot {
 
     property var before: []
     property int counted: 0
+    // When skiff is told measured next, a minute on, and its drawer as it
+    // was asked before that.
+    property string measuredNext: ""
+    property var drawnBefore: null
     // When the change Machines wasn't wanted for was heard, so the case
     // gives it a moment to make what it would before counting.
     property real heardAt: 0
@@ -133,6 +137,8 @@ ShellRoot {
     function step() {
         if (root.waiting === "the first rows")
             first();
+        else if (root.waiting === "skiff measured again")
+            measuredAgain();
         else if (root.waiting === "skiff's change")
             skiffChanged();
         else if (root.waiting === "lantern's change, unwanted")
@@ -146,12 +152,66 @@ ShellRoot {
     function first() {
         if (root.watch === null || rows().length < 4)
             return;
-        root.waiting = "skiff's change";
+        root.waiting = "skiff measured again";
         Expect.expect("this machine first, then reached, then out of reach",
             rows().map(row => row.name).join(" ") === "anchor lantern skiff hermit",
             rows().map(row => row.name).join(" "));
+        // Each row's drawer waits to be asked for: this machine's and
+        // another's give the machine's own, the same one asked again, and
+        // stepping into another reads its figures from it.
+        const drawers = ["anchor", "skiff"].map(name => {
+            const row = named(name);
+            const drawn = typeof row.drawer === "function" ? row.drawer() : null;
+            return [typeof row.drawer, drawn?.title, drawn !== null && row.drawer() === drawn];
+        });
+        const stepped = named("skiff").verbs().map(row => row.name);
+        const facts = named("skiff").drawer().facts.map(fact => fact.label);
+        Expect.expect("a row's drawer is worked out as it's asked for, and a step in reads its"
+            + " figures from it", JSON.stringify(drawers) === JSON.stringify([
+                ["function", "anchor", true], ["function", "skiff", true]]) && facts.length > 0
+            && JSON.stringify(stepped.slice(0, facts.length)) === JSON.stringify(facts),
+            JSON.stringify([drawers, facts, stepped]));
+        // A row is made with no drawer worked out: a machine no node
+        // lists, counting each reading of its disk, which only a drawer
+        // says, is read by none until its drawer is asked for.
+        let read = 0;
+        const ghost = machine("ghost", { disk_band: "healthy", disk_free: 2 ** 30 });
+        Object.defineProperty(ghost, "disk", { enumerable: true, get: () => {
+                read += 1;
+                return 2 ** 32;
+            } });
+        const place = theMachines.placeNow([]);
+        const ghostRow = theMachines.made(ghost, place, theMachines.rowSays(ghost, place));
+        const unasked = read;
+        ghostRow.drawer();
+        Expect.expect("a row is made with no drawer worked out, which waits to be asked for",
+            unasked === 0 && read > 0, JSON.stringify([unasked, read]));
+        // Skiff measured again, a minute on, which nothing its row says
+        // tells of.
         root.before = rows().slice();
         root.counted = theMachines.tally.rows;
+        root.drawnBefore = named("skiff").drawer();
+        root.measuredNext = new Date(Date.now() + 60000).toISOString();
+        Watch.tell(root.watch, { changed: [{ key: "machine:skiff", kind: "machine",
+                    measured_at: root.measuredNext }] });
+    }
+
+    // Measured again with nothing its row says moved, skiff's row stands,
+    // no row made, and its drawer, asked again, says the new measuring.
+    function measuredAgain() {
+        if (!theMachines.records.some(record => record.name === "skiff"
+            && record.measured_at === root.measuredNext))
+            return;
+        root.waiting = "skiff's change";
+        const skiff = named("skiff");
+        const drawn = skiff.drawer();
+        const measured = one => one.facts.find(fact => fact.label === "Measured")?.value;
+        Expect.expect("measured again, skiff's row stands and no row is made",
+            skiff === root.before[2] && made() === 0, `${made()} rows`);
+        Expect.expect("its drawer, asked again, says the machine as it's measured now",
+            drawn !== root.drawnBefore && measured(drawn) !== measured(root.drawnBefore)
+            && skiff.drawer() === drawn,
+            JSON.stringify([measured(root.drawnBefore), measured(drawn)]));
         Watch.tell(root.watch, { changed: [{ key: "machine:skiff", kind: "machine",
                     power: { on_battery: true, charge: 55 } }] });
     }
@@ -171,6 +231,9 @@ ShellRoot {
                 named(name) === root.before.find(row => row.name === name), "made anew");
         }
         Expect.expect("one row made as one machine changed", made() === 1, `${made()} rows`);
+        const charge = skiff.drawer().facts.find(fact => fact.label === "Charge")?.value ?? "";
+        Expect.expect("the row made again draws the machine as it changed",
+            charge.includes("55"), charge);
         root.before = rows().slice();
         root.counted = theMachines.tally.rows;
         theLauncher.wanting = false;

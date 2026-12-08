@@ -5,8 +5,9 @@ use std::process::ExitCode;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn main() -> ExitCode {
-    use disk_guard::cli::{Env, help, parse, run};
-    terminal_kit::main(&help(), env!("CARGO_PKG_VERSION"), |context| {
+    use disk_guard::cli::{Env, arguments, help, parse, run};
+    let words = arguments(std::env::args_os().skip(1));
+    terminal_kit::main_on(&help(), env!("CARGO_PKG_VERSION"), words, |context| {
         run(
             parse(&context.args)?,
             &Env::from_environment(),

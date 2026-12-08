@@ -456,14 +456,14 @@ fn what_wont_parse_says_why() {
     }
 }
 
-struct Machine {
+pub(crate) struct Machine {
     _dir: tempfile::TempDir,
-    root: PathBuf,
-    env: Env,
+    pub(crate) root: PathBuf,
+    pub(crate) env: Env,
 }
 
 impl Machine {
-    fn new() -> Machine {
+    pub(crate) fn new() -> Machine {
         let dir = tempfile::tempdir().unwrap();
         let root = fs::canonicalize(dir.path()).unwrap();
         let env = Env {
@@ -487,18 +487,19 @@ impl Machine {
 
     /// Runs a command line as the kit would, into a pipe: its exit, its
     /// answer, and its notes with the failure's words after them.
-    fn run(&self, line: &str) -> (i32, String, String) {
+    pub(crate) fn run(&self, line: &str) -> (i32, String, String) {
         self.run_in(line, Room::Unbounded)
     }
 
     /// Runs a command line as `run` does, laid out for `room`.
     fn run_in(&self, line: &str, room: Room) -> (i32, String, String) {
-        let (mut out, mut err) = (Vec::new(), Vec::new());
-        let mut context = Context::new(Environment::of([false; 3], &[]), words(line), &[]).unwrap();
-        context.room = room;
-        let command = parse(&context.args).unwrap();
-        let ended = run(command, &self.env, &context, &mut out, &mut err);
-        let mut err = String::from_utf8(err).unwrap();
+        self.run_words(words(line), room)
+    }
+
+    /// Runs a command's words as `run_in` runs a line's, one the reader
+    /// refuses ending as it would at the kit.
+    pub(crate) fn run_words(&self, words: Vec<String>, room: Room) -> (i32, String, String) {
+        let (ended, out, mut err) = self.ended(words, room);
         let code = match ended {
             Ok(()) => 0,
             Err(failure) => {
@@ -507,12 +508,27 @@ impl Machine {
                 i32::from(failure.exit.code())
             }
         };
-        (code, String::from_utf8(out).unwrap(), err)
+        (code, out, err)
+    }
+
+    /// How a command's words ended, with its answer and its notes: a
+    /// failure whole, so a case reads what it says to try.
+    pub(crate) fn ended(&self, words: Vec<String>, room: Room) -> (Ended, String, String) {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        let mut context = Context::new(Environment::of([false; 3], &[]), words, &[]).unwrap();
+        context.room = room;
+        let ended = parse(&context.args)
+            .and_then(|command| run(command, &self.env, &context, &mut out, &mut err));
+        let text = |bytes| String::from_utf8(bytes).unwrap();
+        (ended, text(out), text(err))
     }
 }
 
+/// How a command ended.
+pub(crate) type Ended = Result<(), Failure>;
+
 /// Writes `text` to `path`, making the directory it goes in.
-fn write_file(path: &Path, text: &str) {
+pub(crate) fn write_file(path: &Path, text: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, text).unwrap();
 }
@@ -741,6 +757,33 @@ fn status_says_what_holds_the_most_in_words() {
     .join("\n");
     assert!(out.contains(&said), "{out}");
     assert!(!out.contains("~/d"), "three at most: {out}");
+}
+
+// Why a cleanup command isn't run was said once in the guard's log, at
+// the minute it was first held, and `status` said nothing of it.
+#[test]
+fn status_says_which_commands_wont_run_and_why() {
+    let machine = Machine::new();
+    let at = wall() - 5.0;
+    write_file(
+        &machine.env.status,
+        &format!(
+            r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [],
+                 "wont_run": {{ "gc": "held by 2 keeps, first the one on /home/u/src",
+                               "podman:unused": "its folder gone" }} }}"#
+        ),
+    );
+    let (code, out, _) = machine.run("status");
+    let said = [
+        "  WON'T RUN",
+        "  gc             held by 2 keeps, first the one on /home/u/src",
+        "  podman:unused  its folder gone",
+    ]
+    .join("\n");
+    assert!(
+        code == 0 && out.contains(&said),
+        "status ended {code} without each command that won't run and why: {out}"
+    );
 }
 
 // Its sentences ran to 200 characters and its paths to 120, so in a
@@ -1001,9 +1044,15 @@ fn the_journal_says_a_pass_started_and_on_which_disk() {
         "event": "pass", "at": step, "band": "filling", "end": "reached", "freed": 0,
         "seconds": 60.0, "why": "reach"
     });
+    // As a guard before `began` wrote one, which journals on disk hold,
+    // stamped half an hour inside its unit's hour either way.
+    let older = serde_json::json!({
+        "event": "start", "at": wall() - 5400.0, "band": "filling", "path": "/srv",
+        "why": "reach"
+    });
     fs::write(
         machine.env.state.join("journal.jsonl"),
-        format!("{start}\n{pass}\n"),
+        format!("{start}\n{pass}\n{older}\n"),
     )
     .unwrap();
     let (code, out, _) = machine.run("journal");
@@ -1023,9 +1072,25 @@ fn the_journal_says_a_pass_started_and_on_which_disk() {
         }),
         "a pass's start should say its band, what set it going and its disk: {out}"
     );
+    // Read to its largest unit, so a busy builder's slow start can't tip
+    // a row into the next one's words; step time would say 3 h.
+    let when = |row: &str| row.split_whitespace().take(2).collect::<Vec<_>>().join(" ");
+    assert_eq!(
+        (
+            started.map(|at| when(rows[at])),
+            passed.map(|at| when(rows[at]))
+        ),
+        (Some("2 h".to_owned()), Some("3 h".to_owned())),
+        "a start should say when it began, and its pass its step's time: {out}"
+    );
     assert!(
-        started.is_some_and(|at| rows[at].contains("2 h ago") && Some(at) < passed),
-        "a start should say when it began, and come before its pass: {out}"
+        started < passed,
+        "a start should come before its pass: {out}"
+    );
+    let older = rows.iter().find(|row| row.ends_with("/srv"));
+    assert!(
+        older.is_some_and(|row| when(row) == "1 h"),
+        "a start with no began should say its own time: {out}"
     );
 }
 

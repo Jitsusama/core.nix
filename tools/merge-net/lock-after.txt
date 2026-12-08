@@ -1,7 +1,8 @@
 # The flake inputs whose lock may move alone with no VM test run before the
 # merge: a flake.lock change that moves only these nodes is gated by
-# changed-checks, and the net runs its VM tests after, reverting a merge
-# that breaks one. Any other node moving, another node reading one of these,
+# changed-checks, and the net runs its VM tests after, holding machines off
+# a merge that breaks one until whoever merged it fixes it forward or
+# reverts it. Any other node moving, another node reading one of these,
 # or a lock that doesn't read, keeps must-run.txt's `flake.lock => vm-*`;
 # so does one changed-checks can't compare, and one that moves a machine's
 # initrd still runs the boot tests first.
@@ -40,7 +41,7 @@
 # because every test machine carries the node. The net now builds them
 # after the merge, about an hour of its round at twelve at once. A second
 # bump landing before that round ends rewrites the same lock lines, so the
-# first won't revert, and a test it broke is quarantined, owned by its PR.
+# first no longer reverts cleanly, and whoever merged it fixes it forward.
 # A route of omni's written onto a bump holds it in the same way: with
 # the route on main the bump's revert fails omni's check, so such a route
 # merges only once the net's round over the bump has passed.

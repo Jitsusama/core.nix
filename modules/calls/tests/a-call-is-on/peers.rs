@@ -63,6 +63,35 @@ fn this_machines_own_record_is_no_peers_call() {
         Some(1),
         "this machine's own record was heard as a peer's call: {told:?}"
     );
+    assert!(
+        told.stderr.is_empty(),
+        "this machine's own record alone was cautioned on: {told:?}"
+    );
+    // Listed twice, neither is its own, and the cause is said first.
+    let world = World::new();
+    world.account("1000", "[]");
+    node(&world, "1000", "work", &format!("{own},{own}"));
+    let told = world.told(&[world.runtimes()]);
+    let lines: Vec<String> = String::from_utf8_lossy(&told.stderr)
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        (told.status.code(), lines),
+        (
+            Some(0),
+            vec![
+                "a node lists more than one record written as this machine, so none can be \
+                 told for its own and each counts under no host name; mycelium --realm REALM \
+                 machines, for each realm here, lists them"
+                    .to_owned(),
+                "a record under no host name says a call is on, so it counts as one; mycelium \
+                 --realm REALM machines, for each realm here, lists it"
+                    .to_owned(),
+            ]
+        ),
+        "this machine listed twice wasn't said before the call under no name it makes"
+    );
 }
 
 #[test]

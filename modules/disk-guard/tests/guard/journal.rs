@@ -1,3 +1,4 @@
+use crate::odd;
 use disk_guard::band::Band;
 use disk_guard::journal::{Journal, Journaled, Line};
 use disk_guard::pass::{Outcome, Reclaimer};
@@ -205,6 +206,253 @@ fn what_was_begun_and_never_ended_is_found_across_both_files() {
     assert_eq!(begun["root"], "/u");
 }
 
+// Serde refuses a path that isn't UTF-8, and each line panicked on its
+// refusal, so a folder so named stopped the guard at every pass that came
+// to it, before it was moved.
+#[test]
+fn a_path_that_isnt_utf8_is_journalled_and_read_again_as_it_was() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut journal = Journal::new(&path, 1 << 20);
+    let (folder, root) = (odd(b"/t\xff/caf\xe9"), odd(b"/t\xff"));
+    journal
+        .write(&Line::Begin {
+            at: 1.0,
+            path: folder.clone(),
+            root: root.clone(),
+        })
+        .unwrap();
+    assert_eq!(
+        journal.unfinished().unwrap(),
+        [(folder.clone(), root.clone())],
+        "a folder begun by a name that isn't UTF-8 wasn't found again as it was"
+    );
+    // A sibling whose name reads the same as text stays apart from it.
+    let sibling = odd(b"/t\xff/caf\xe8");
+    journal
+        .write(&Line::Begin {
+            at: 1.5,
+            path: sibling.clone(),
+            root: root.clone(),
+        })
+        .unwrap();
+    journal
+        .write(&Line::Action {
+            at: 2.0,
+            band: Band::Filling,
+            path: folder.clone(),
+            kind: "trash".to_owned(),
+            size: 4096,
+            outcome: Outcome::Reclaimed,
+        })
+        .unwrap();
+    assert_eq!(
+        journal.unfinished().unwrap(),
+        [(sibling, root)],
+        "its action didn't end what it began alone, apart from a sibling read alike"
+    );
+    let cleared = journal.cleared();
+    assert!(
+        cleared.first().is_some_and(|one| one.path == folder),
+        "what was cleared isn't remembered by its own name: {cleared:?}"
+    );
+    let read = lines(&path);
+    assert_eq!(
+        (
+            &read[0]["path"],
+            &read[0]["root"],
+            &read[1]["path"],
+            &read[2]["path"]
+        ),
+        (
+            &serde_json::json!("/t\u{fffd}/caf\u{fffd}"),
+            &serde_json::json!("/t\u{fffd}"),
+            &serde_json::json!("/t\u{fffd}/caf\u{fffd}"),
+            &serde_json::json!("/t\u{fffd}/caf\u{fffd}"),
+        ),
+        "a path that isn't UTF-8 isn't told as the text every reader shows: {read:?}"
+    );
+}
+
+// A line a power cut tore can end inside a character, and a guard from
+// before paths were told as text wrote their bytes as they were: read as
+// UTF-8 or not at all, one such byte anywhere in the journal ended the
+// read, and the guard starting emptied nothing of what the last left
+// moved aside.
+#[test]
+fn a_journal_holding_bytes_that_arent_utf8_still_says_what_was_begun() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let starts = |folder: &str| {
+        format!(r#"{{"event":"begin","at":1.0,"path":"{folder}","root":"/u"}}"#).into_bytes()
+    };
+    let mut written = starts("/u/first");
+    written.extend(b"\n{\"event\":\"action\",\"path\":\"/u/caf\xe9\"}\n");
+    written.extend(starts("/u/second"));
+    // Torn inside the two bytes of an e with an acute accent.
+    written.extend(b"\n{\"event\":\"begin\",\"at\":2.0,\"path\":\"/u/caf\xc3");
+    fs::write(&path, written).unwrap();
+    let begun = Journal::new(&path, 1 << 20)
+        .unfinished()
+        .unwrap_or_else(|error| panic!("the journal wasn't read for what was begun: {error}"));
+    assert_eq!(
+        begun,
+        [
+            (PathBuf::from("/u/first"), PathBuf::from("/u")),
+            (PathBuf::from("/u/second"), PathBuf::from("/u")),
+        ],
+        "the lines around a torn one, and one holding a byte that isn't UTF-8, \
+         weren't read"
+    );
+}
+
+// A line a power cut or a full disk tore has no newline after it, and
+// the next line written joined it. The two read as one line that says
+// nothing, and that next line may be a guard's `begin`, on the disk
+// before its move: what it moved aside was then never found again.
+#[test]
+fn a_line_written_after_a_torn_one_stands_on_its_own() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut written = br#"{"event":"begin","at":1.0,"path":"/u/first","root":"/u"}"#.to_vec();
+    written.extend(b"\n{\"event\":\"action\",\"at\":2.0,\"pa");
+    fs::write(&path, written).unwrap();
+    let mut journal = Journal::new(&path, 1 << 20);
+    journal.write(&begin("/u/second", "/u")).unwrap();
+    journal.write(&begin("/u/third", "/u")).unwrap();
+    assert_eq!(
+        journal.unfinished().unwrap(),
+        [
+            (PathBuf::from("/u/first"), PathBuf::from("/u")),
+            (PathBuf::from("/u/second"), PathBuf::from("/u")),
+            (PathBuf::from("/u/third"), PathBuf::from("/u")),
+        ],
+        "a line written after a torn one wasn't read"
+    );
+    let text = fs::read_to_string(&path).unwrap();
+    assert_eq!(
+        (text.lines().count(), text.contains("\n\n")),
+        (4, false),
+        "a line that ended whole was given a newline too: {text:?}"
+    );
+}
+
+// A whole line holding a byte that isn't UTF-8 is none the guard wrote:
+// it writes such a path as text with its bytes beside it. Read with a
+// replacement character where the byte was, its path is another
+// folder's name, and what a guard starting finds begun it empties.
+#[test]
+fn a_line_whose_own_bytes_arent_utf8_begins_and_ends_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut written =
+        b"{\"event\":\"begin\",\"at\":1.0,\"path\":\"/u/caf\xe9\",\"root\":\"/u\"}\n".to_vec();
+    written.extend(
+        "{\"event\":\"begin\",\"at\":1.0,\"path\":\"/u/caf\u{fffd}\",\"root\":\"/u\"}\n".as_bytes(),
+    );
+    written.extend(b"{\"event\":\"action\",\"at\":2.0,\"path\":\"/u/caf\xe9\"}\n");
+    fs::write(&path, written).unwrap();
+    assert_eq!(
+        Journal::new(&path, 1 << 20).unfinished().unwrap(),
+        [(PathBuf::from("/u/caf\u{fffd}"), PathBuf::from("/u"))],
+        "a line holding a byte that isn't UTF-8 was read as another folder's"
+    );
+}
+
+// A line's bytes are read only as an array of bytes. One holding anything
+// else names no path, so it neither begins nor ends anything, rather than
+// naming the folder its text reads as, which may be a sibling's; where
+// the key holds no array at all, the text is the path, as in every line
+// from before bytes were kept.
+#[test]
+fn bytes_a_line_holds_out_of_shape_name_no_path_and_none_at_all_leaves_its_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    fs::write(
+        &path,
+        [
+            r#"{"event":"begin","at":1.0,"path":"/u/kept","root":"/u"}"#,
+            r#"{"event":"begin","at":1.0,"path":"/u/odd","path_raw":[47,117,300],"root":"/u"}"#,
+            r#"{"event":"action","at":2.0,"path":"/u/kept","path_raw":[47,"u"]}"#,
+            r#"{"event":"begin","at":3.0,"path":"/u/text","path_raw":"L3U=","root":"/u"}"#,
+        ]
+        .join("\n")
+            + "\n",
+    )
+    .unwrap();
+    assert_eq!(
+        Journal::new(&path, 1 << 20).unfinished().unwrap(),
+        [
+            (PathBuf::from("/u/kept"), PathBuf::from("/u")),
+            (PathBuf::from("/u/text"), PathBuf::from("/u")),
+        ],
+        "a begin whose bytes were out of shape was taken up, an action's ended what \
+         its text named, or a line with no array of them lost its text"
+    );
+}
+
+// The lines no pass's reclaim reads again take such a path too, told as
+// its text with its bytes beside it, and one that is UTF-8 carries no
+// bytes.
+#[test]
+fn every_line_naming_a_path_takes_one_that_isnt_utf8() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut journal = Journal::new(&path, 1 << 20);
+    let disk = odd(b"/mnt/d\xe9");
+    for line in [
+        Line::Start {
+            at: 1.0,
+            began: 1.0,
+            band: Band::Filling,
+            path: disk.clone(),
+            why: "reach",
+        },
+        Line::Rest {
+            at: 2.0,
+            band: Band::Filling,
+            path: disk.clone(),
+            seconds: 60.0,
+            ripens: false,
+        },
+        Line::Replaced {
+            at: 3.0,
+            band: Band::Filling,
+            target: disk.clone(),
+            count: 1,
+            bytes: 5,
+        },
+    ] {
+        journal.write(&line).unwrap();
+    }
+    journal.write(&reclaimed("/t/plain")).unwrap();
+    let read = lines(&path);
+    let bytes = serde_json::json!(b"/mnt/d\xe9".to_vec());
+    let told: Vec<_> = read
+        .iter()
+        .map(|line| {
+            let key = if line["event"] == "replaced" {
+                "target"
+            } else {
+                "path"
+            };
+            (line[key].clone(), line[format!("{key}_raw")].clone())
+        })
+        .collect();
+    let text = serde_json::json!("/mnt/d\u{fffd}");
+    assert_eq!(
+        told,
+        [
+            (text.clone(), bytes.clone()),
+            (text.clone(), bytes.clone()),
+            (text, bytes),
+            (serde_json::json!("/t/plain"), serde_json::Value::Null),
+        ],
+        "a line didn't tell its path as its text and, only where it isn't UTF-8, \
+         its bytes: {read:?}"
+    );
+}
+
 /// Reads the journal from inside each reclaim, as a guard dying there
 /// would leave it.
 struct Peeking {
@@ -365,6 +613,33 @@ fn a_journal_opened_again_remembers_what_was_cleared_across_its_earlier_file() {
     let again = Journal::new(&path, 400);
     let paths: Vec<_> = again.cleared().into_iter().map(|one| one.path).collect();
     assert_eq!(paths, ["/t/3", "/t/2", "/t/1", "/t/0"].map(PathBuf::from));
+}
+
+// A journal opened again remembers nothing from a whole line holding a
+// byte that isn't UTF-8, which no guard writes: read with a replacement
+// character there, the status told of a folder cleared that never was,
+// while `journal` and what was left unfinished skipped the same line.
+#[test]
+fn a_journal_opened_again_remembers_nothing_from_a_line_that_isnt_text() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("journal.jsonl");
+    let mut journal = Journal::new(&path, 1 << 20);
+    journal.write(&reclaimed("/t/before")).unwrap();
+    journal.write(&reclaimed("/t/cafX")).unwrap();
+    journal.write(&reclaimed("/t/after")).unwrap();
+    let odd: Vec<u8> = fs::read(&path)
+        .unwrap()
+        .into_iter()
+        .map(|byte| if byte == b'X' { 0xe9 } else { byte })
+        .collect();
+    fs::write(&path, odd).unwrap();
+    let again = Journal::new(&path, 1 << 20);
+    let paths: Vec<_> = again.cleared().into_iter().map(|one| one.path).collect();
+    assert_eq!(
+        paths,
+        ["/t/after", "/t/before"].map(PathBuf::from),
+        "a line that isn't text was remembered as a folder cleared, or cost another line"
+    );
 }
 
 #[test]

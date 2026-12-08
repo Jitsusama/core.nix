@@ -2,6 +2,7 @@
 # its opening comment says what each kind of check proves.
 {
   lib,
+  onLinux,
   passesClippy,
   pkgs,
   self,
@@ -77,11 +78,38 @@ in
   # with --proposes ahead of any word typed, a hypha is listed and shown
   # by mycelium's hyphae and started by its sprout, watching the flumen runs
   # mycelium's watch, holding a machine's link off runs mycelium's
-  # hold-off, help after an action alone is omni's, a flag before
+  # hold-off, going to a session runs the portal with no word added,
+  # help after an action alone is omni's, a flag before
   # the action that would seem to hold is refused, each action answers
   # help under its part saying what it runs, the root, each part and each
   # noun typed bare answer their help on a screen, a mistyped word is put
   # right at each level, and a renamed noun or action answers by its old
   # word.
   omni-routes-every-word = pkgs.callPackage ./package.nix { };
+}
+# The portal's tests run on a pseudo-terminal, which the checks'
+# builders, all Linux, have, so it builds for a check only there.
+// onLinux {
+  # omni's tests hold what it becomes on Tab past a route to a command
+  # that completes, and no test of its own runs that command. Here the
+  # omni and the portal built from this tree are joined: asked as the
+  # kit's script asks about `omni mycelium session go -`, omni answers
+  # the portal's own options, which only the portal knows. A table that
+  # that says the portal completes when it doesn't, or an omni that
+  # stopped handing Tab on, offers none of them. What was offered is
+  # printed first, so a failure's log says which it was.
+  omni-hands-tab-to-the-portal =
+    pkgs.runCommandLocal "omni-hands-tab-to-the-portal"
+      {
+        nativeBuildInputs = [
+          (pkgs.callPackage ./package.nix { })
+          (pkgs.callPackage ../portal/package.nix { })
+        ];
+      }
+      ''
+        omni __complete -- mycelium session go - > offered
+        cat offered
+        grep -q '^--hold' offered
+        touch $out
+      '';
 }

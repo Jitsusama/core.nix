@@ -37,6 +37,7 @@ use crate::networks;
 use crate::recent;
 use crate::reopen::{self, Kept};
 use crate::row::{self, Known, Row, Shown, Words};
+use crate::seen::Seen;
 use crate::served;
 use crate::session::{self, Lives, Session};
 use crate::shape;
@@ -162,6 +163,9 @@ pub struct Inputs {
     pub jobs: Held,
     /// The node's `landing` records, what the realm's sessions landed.
     pub landings: Held,
+    /// The landings seen in a session's presence, which outlive it
+    /// (seen.rs).
+    pub seen: Seen,
     /// The node's `quest` records, which say how a closed orchestrator
     /// reopens.
     pub quests: Held,
@@ -277,6 +281,7 @@ struct LandedMade {
 #[derive(PartialEq)]
 struct LandedFrom {
     landings: u64,
+    seen: u64,
     quests: u64,
     /// Read only while Joel's words were sent on a landing, else none.
     talks: u64,
@@ -523,6 +528,16 @@ impl Inputs {
         let_go
     }
 
+    /// This machine, as the node names it: the machine of a session it
+    /// says is here, since the node says its own name nowhere else this
+    /// daemon hears. None while no session here names one.
+    fn home(&self) -> Option<&str> {
+        self.sessions
+            .records()
+            .filter(|(_, one)| one["here"] == true)
+            .find_map(|(_, one)| one["machine"].as_str().filter(|name| !name.is_empty()))
+    }
+
     /// Every session there is to reopen, by the sessions running or
     /// parked here now, each worded as its row says it, with Sessions to
     /// Reopen's own record last while any is. One pi's host runs
@@ -636,6 +651,7 @@ impl Inputs {
             .collect();
         let from = LandedFrom {
             landings: self.landings.taken(),
+            seen: self.seen.moved(),
             quests: self.quests.taken(),
             talks: if self.fed_back.is_empty() {
                 0
@@ -676,6 +692,7 @@ impl Inputs {
             .landings
             .records()
             .map(|(_, one)| one)
+            .chain(self.seen.records())
             .chain(carried)
             .filter_map(|one| clock::ms_of(&one["at"]))
             .map(|at| at.saturating_add(landed::TRY_FOR_MS))
@@ -721,7 +738,10 @@ impl Inputs {
 
     fn landed_from(&self, live: &[Session], now: i64) -> (Vec<Value>, HashSet<String>) {
         let (mut records, held) = landed::landed(
-            self.landings.records().map(|(_, one)| one),
+            self.landings
+                .records()
+                .map(|(_, one)| one)
+                .chain(self.seen.records()),
             live,
             &self.read,
             now,
@@ -846,6 +866,7 @@ impl Inputs {
             shape: &shaped,
             put_off: &put_off,
             map: self.map.as_deref(),
+            home: self.home(),
         };
         let mut reopens = self.reopens();
         let recent = self.recent(&reopens);
@@ -1101,6 +1122,57 @@ mod tests {
         inputs
     }
 
+    /// This machine is named by a session the node says is here, never by
+    /// one elsewhere or one that doesn't say, whichever the node lists
+    /// first, and by none while no session here names its machine: a carry
+    /// home goes only to a name the node itself gave this machine, and the
+    /// row of a session elsewhere is served it so.
+    #[test]
+    fn home_is_the_machine_of_a_session_the_node_says_is_here() {
+        let mut inputs = inputs();
+        inputs.sessions.took(&json!({"records": []}));
+        assert_eq!(inputs.home(), None, "with no session it has no name");
+        let sessions = |here: &Value| {
+            json!({"records": [
+                {"key": "session:a", "standing": "running", "here": false, "machine": "tern",
+                 "presence": {"addresses": ["A"], "session": "s-a",
+                              "questInfo": {"id": "QEST-20261115-HARBOR"}}},
+                {"key": "session:u", "standing": "running", "machine": "heron",
+                 "presence": {"addresses": ["U"], "session": "s-u"}},
+                {"key": "session:n", "standing": "running", "here": true, "machine": here,
+                 "presence": {"addresses": ["N"], "session": "s-n"}}
+            ]})
+        };
+        inputs.sessions.took(&sessions(&json!("")));
+        assert_eq!(
+            inputs.home(),
+            None,
+            "one elsewhere, one that doesn't say and one here unnamed name none"
+        );
+        inputs.sessions.took(&sessions(&json!("skiff")));
+        assert_eq!(inputs.home(), Some("skiff"), "the one here names it");
+        let served = served(&inputs);
+        let carries = |address: &str| -> Vec<Value> {
+            served
+                .get(&format!("row:agents:{address}"))
+                .expect("its row")["row"]["acts"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter(|act| act["key"] == "verb:agent:carry")
+                .cloned()
+                .collect()
+        };
+        assert_eq!(
+            carries("A"),
+            [json!({"key": "verb:agent:carry",
+                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff",
+                    "address": "A"}})],
+            "the one elsewhere is served the carry of its quest to this machine"
+        );
+        assert_eq!(carries("N"), [] as [Value; 0], "and the one here none");
+    }
+
     /// How many landings Landed's records hold.
     fn landings_in(records: &[Value]) -> usize {
         records.iter().filter(|one| one["kind"] == "landed").count()
@@ -1195,6 +1267,41 @@ mod tests {
                 "at": NOON - landed::TRY_FOR_MS + 30_000}]});
         let change = json!({"changed": [{"key": "session:p", "presence": presence}]});
         inputs.sessions.took(&change);
+        inputs.landed_at(NOON);
+        assert_eq!(
+            inputs.landed_due(NOON),
+            Some(Duration::from_mins(1)),
+            "at the minute after it leaves"
+        );
+    }
+
+    // A session that's closed is none of those Landed reads the presence
+    // of, so only what's kept of its landings says one came.
+    #[test]
+    fn landed_is_made_again_once_a_landing_seen_in_a_presence_is_kept() {
+        let mut inputs = inputs();
+        let (before, _) = inputs.landed_at(NOON);
+        let closed = json!({"key": "session:x", "standing": "closed",
+            "presence": {"addresses": ["X"], "session": "s-x", "landings": [
+                {"ref": "o#9", "what": "Nine", "at": NOON - 30_000}]}});
+        inputs.seen.take(Session(&closed), NOON);
+        let (after, _) = inputs.landed_at(NOON);
+        assert_eq!(
+            (landings_in(&before), landings_in(&after)),
+            (0, 1),
+            "a landing kept in the minute Landed was made in waited for the next"
+        );
+    }
+
+    // One kept from a presence that says it no more (seen.rs) leaves To
+    // Try's day as any does.
+    #[test]
+    fn landed_is_due_again_as_a_landing_seen_in_a_presence_leaves_its_day() {
+        let mut inputs = inputs();
+        let said = json!({"key": "session:p", "standing": "running", "here": true,
+            "presence": {"addresses": ["P"], "session": "s-p", "landings": [
+                {"ref": "o#9", "what": "Nine", "at": NOON - landed::TRY_FOR_MS + 30_000}]}});
+        inputs.seen.take(Session(&said), NOON);
         inputs.landed_at(NOON);
         assert_eq!(
             inputs.landed_due(NOON),

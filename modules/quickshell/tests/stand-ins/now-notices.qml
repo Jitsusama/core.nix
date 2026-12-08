@@ -15,9 +15,19 @@ Singleton {
     // None in front, as Notices.qml's noFront, so Super+N's own rows read.
     property var front: ({ id: null, critical: null, waiting: 0, order: [] })
 
-    function markRead(ids) {}
-    function seen() {}
-    function mark(id, read) {}
+    // How many times anything asked for a notice to be read, unread or
+    // seen, so a case holds that an act asked for none.
+    property int marked: 0
+
+    function markRead(ids) {
+        marked += 1;
+    }
+    function seen() {
+        marked += 1;
+    }
+    function mark(id, read) {
+        marked += 1;
+    }
 
     function senderWindow(app) {
         return null;

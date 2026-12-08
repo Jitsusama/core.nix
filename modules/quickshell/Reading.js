@@ -382,18 +382,33 @@ function crumbsLeast(steps, width, between) {
 // even the first word fits, nothing is said, rather than a piece of one.
 function wholeWords(words, room, width) {
     return fitted(width, `whole\u241f${room}\u241f${words}`,
-        () => wholeWordsFitted(words, room, width));
+        () => wordsFitted(words, room, width, "\u2026"));
 }
-function wholeWordsFitted(words, room, width) {
-    if (width(words) <= room) {
-        return words;
+// Words whole where they fit, or their longest cut at a whole word that
+// does with `mark` after it, only the cuts it asks the width of made.
+function wordsFitted(words, room, width, mark) {
+    const parts = words.split(" ");
+    const fits = count => width(cutAt(parts, count, mark)) <= room;
+    return width(words) <= room ? words
+        : cutAt(parts, mostFitting(parts.length - 1, fits), mark);
+}
+
+// The most of `most` that `fits`, nothing past one that doesn't fitting,
+// or 0: asked from one, doubling, then halfway between the last that fit
+// and the first that didn't. A note naming 58 quests asked each of its
+// 456 cuts' widths from the whole down, 96 ms of an arrow (2026-12-06).
+function mostFitting(most, fits) {
+    let low = 0;
+    let high = 1;
+    for (; high <= most && fits(high); high *= 2) {
+        low = high;
     }
-    for (const cut of wordCuts(words)) {
-        if (width(cut) <= room) {
-            return cut;
-        }
+    high = Math.min(high, most + 1);
+    while (high - low > 1) {
+        const middle = Math.floor((low + high) / 2);
+        [low, high] = fits(middle) ? [middle, high] : [low, middle];
     }
-    return "";
+    return low;
 }
 
 // Words said as items between dots, given way by whole items from their
@@ -414,10 +429,9 @@ function wholeItemsFitted(words, room, width, between) {
     if (items.length === 1) {
         return wholeWords(words, room, width);
     }
-    while (items.length > 0 && width(items.join(between)) > room) {
-        items.pop();
-    }
-    return items.join(between);
+    const kept = count => items.slice(0, count).join(between);
+    return width(words) <= room ? words
+        : kept(mostFitting(items.length - 1, count => width(kept(count)) <= room));
 }
 
 // A line of items under a drawer's name, as a person's title and team,
@@ -467,29 +481,18 @@ function wholeNamesFromEnd(words, room, width) {
 // word fits, nothing is said.
 function wordsFromEnd(words, room, width) {
     return fitted(width, `ends\u241f${room}\u241f${words}`,
-        () => wordsFromEndFitted(words, room, width));
+        () => wordsFitted(words, room, width, ""));
 }
-function wordsFromEndFitted(words, room, width) {
-    if (width(words) <= room) {
-        return words;
-    }
-    const parts = words.split(" ");
-    for (let count = parts.length - 1; count > 0; count -= 1) {
-        const kept = parts.slice(0, count).join(" ").replace(DANGLING, "");
-        if (width(kept) <= room) {
-            return kept;
-        }
-    }
-    return "";
+
+// `parts` to their `count`th word, what dangles there gone and `mark`
+// after it, or nothing for none of them.
+function cutAt(parts, count, mark) {
+    return count > 0 ? parts.slice(0, count).join(" ").replace(DANGLING, "") + mark : "";
 }
 
 // Words cut at each whole word but the last, longest first, an ellipsis
 // after each.
 function wordCuts(words) {
     const parts = words.split(" ");
-    const cuts = [];
-    for (let count = parts.length - 1; count > 0; count -= 1) {
-        cuts.push(`${parts.slice(0, count).join(" ").replace(DANGLING, "")}\u2026`);
-    }
-    return cuts;
+    return parts.slice(1).map((_, at) => cutAt(parts, parts.length - 1 - at, "\u2026"));
 }

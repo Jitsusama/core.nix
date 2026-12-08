@@ -43,6 +43,7 @@ fn change(branch: &str, number: Option<u64>) -> Change {
             url: format!("https://github.com/Jitsusama/core.nix/pull/{number}"),
         }),
         review_asked_of: Vec::new(),
+        author_is_person: false,
         asks_your_review: false,
     }
 }

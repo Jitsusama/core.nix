@@ -38,6 +38,15 @@ holding a space, as one broken across two lines does, is counted too.
 - Over costs him: nothing watches his apps, so a call or a window going slow under load goes
   unseen until he finds it himself.
 
+## The Test Call's Timer Off
+
+- Measures: `apps-under-load-timer`
+- Target: 10 minutes stopped or masked.
+- Joel, 19 Nov: "have everything be very quick to respond ... run insanely high quality video
+  and audio while the machine is totally under all the pressures"
+- Over costs him: no hour of his apps is measured while the timer is off, and nothing else says
+  so for two hours. On 7 December it lay stopped for most of seven.
+
 ## Joel Slowed
 
 - Measures: `joel-slowed`
@@ -106,7 +115,12 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 25 Nov: "i want this laptop to be less loaded overall."
 - Over costs him: the drive wears out sooner than five years, and a writer that starts today
   shows on the card today, where the share used moves a percent in about two and a half weeks at
-  that rate.
+  that rate. A day past the target says who the kernel charged its writes to: the share charged
+  to no slice first, then the slices that wrote most, since on 8 December the units running
+  accounted for under a third of a day's 2 TB. Where the machine left a count of who dirtied
+  the pages written, the day names the three commands that dirtied most before those, each with
+  its slice and its share of the count, and a count left that can't be read is said after them
+  with why. The card names all of these lines and counts none away.
 
 ## Sessions Here
 
@@ -155,7 +169,7 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: set where it's read: the median the tick's card names for merge to on.
 - Joel, 14 Nov: "ship more and faster"
 - Over costs him: fixes merged but kept off his machine on purpose, asked of whoever holds them
-  rather than of the train that merged them on time.
+  rather than of the sessions that merged them on time.
 
 ## Commit to Merge
 
@@ -178,6 +192,17 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: none, since an hour's count swings with the clock.
 - Joel, 14 Nov: "ship more and faster"
 - Over costs him: nothing judged. It shows how much reached the three mains in the hour.
+
+## Landings With Nothing to See
+
+- Measures: `landings-nothing-to-see`
+- Target: 2 landings in a row, by one session in the last day, that gave him nothing to see; a
+  landing gave him something where its line says what after `For the person:`, and words there
+  that open with none, nothing, no, not, nil, n/a, na or nope say it gave him nothing.
+- Joel, 6 Dec 16:10: "we need to mix delivering plubming with delivering stuff i can seea nd
+  work with."
+- Over costs him: work landing change after change that he can't see, try or steer, with
+  nothing to tell him it is the work he wants.
 
 ## Council Rounds per Merge
 
@@ -234,14 +259,6 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 20 Nov: "what is better than a queue is when work just works without one. when a queue
   is still needed, the best queue is self regulating and allows maximal flow."
 - Over costs him: a change's VM tests wait for a lent builder rather than running.
-
-## Core's Merge Train
-
-- Measures: `queue:trains`
-- Target: 1200 seconds for the day's p90 wait, from boarding to landed.
-- Joel, 20 Nov: "what is better than a queue is when work just works without one. when a queue
-  is still needed, the best queue is self regulating and allows maximal flow."
-- Over costs him: a change ready to land rides for over 20 minutes before it does.
 
 ## Misses
 
@@ -460,10 +477,43 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: 0 sessions idle with work they could do, or parked on finished quests, and 0 moving
   quests with no cell, with their cells ended, or parked past a step's start. A parent's
   children that no cell took up count once, as one line to the parent's cell, which starts,
-  benches or closes each.
+  benches or closes each. A quest whose cell is listed nowhere an hour after one sat on it
+  waits one read, since a machine starting again drops its cells from the list until each is
+  back.
 - Joel, 23 Oct: "i need for them to all run autonomously ... make as much progress as possible
   ... without stopping unless they literally have nothing left to do"
 - Over costs him: work he expects done overnight that nobody is doing.
+
+## Sessions by How They Stand
+
+- Measures: `cells-by-class`
+- Target: none, shown and never judged.
+- Joel, 6 Dec 18:43: "why do we have so many idle cells? it worries me that we have a lot of
+  work that got auto-paused and is slowing down progress."
+- Over costs him: nothing judged. It shows what a count of idle sessions is made of: those
+  between turns, waiting, holding a step, a day without a turn, parked, or on a benched quest.
+
+## Open Work Nobody Carries
+
+- Measures: `open-work-uncarried`, `asks-uncarried`
+- Target: none, shown and never judged. The keeper of the open work counts them and holds
+  them to its own target.
+- Joel, 6 Dec 19:00: "we have to not drop any balls"
+- Over costs him: nothing judged. It shows the plan items and the asks of his that were left
+  open on quests no live session carries, which a count of idle sessions never names.
+
+## The Open-Work Counts Read
+
+- Measures: `open-work-unread`
+- Target: 0 hours whose count of open work nobody carries said nothing: its file missing,
+  torn, undated, more than two hours old, dated ahead, no plain file, far past its size, or
+  naming no such count. Shown each hour a file is named, so the hour it is read again says so
+  and closes its ask, with no fix to name: the sweep writing again is the fix. Each stop
+  after a read is asked of anew, up to three in a day; a stop past those is owed, its line
+  open, and asked of once one of the day's asks is a day old. It never leads the hour's drag.
+- Joel, 6 Dec 19:00: "we have to not drop any balls"
+- Over costs him: the sweep that counts dropped work has itself stopped, and the two lines
+  above say unread, which asks no one.
 
 ## Cells the Map Draws Wrongly
 
@@ -486,6 +536,23 @@ holding a space, as one broken across two lines does, is counted too.
 - Target: set where it's read: each measure's own, as code-health writes it in its hour.
 - Joel, 14 Nov: "delivering insane quality, both functionally, and by maintaining clean zones"
 - Over costs him: code that gets harder to change, so every later fix is slower to land.
+
+## Clean Zones Read Long Ago
+
+- Measures: `clean-zones-old`
+- Target: 2 days since code-health last read the repositories.
+- Joel, 14 Nov: "delivering insane quality, both functionally, and by maintaining clean zones"
+- Over costs him: the card goes on saying an old read's figures as now's, so a zone getting
+  messier isn't asked of anyone. The read is made once a day and a start a call stops ends
+  unfailed, so nothing else says when reads have stopped.
+
+## Repositories Left Out of the Read
+
+- Measures: `clean-zones-left-out`
+- Target: 0 repositories code-health's last read left out.
+- Joel, 14 Nov: "delivering insane quality, both functionally, and by maintaining clean zones"
+- Over costs him: a repository left out has no figures at all, so none of its lines says it is
+  getting messier, and every later start that day reads all the others again for it.
 
 ## Red Lines Falling
 

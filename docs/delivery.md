@@ -58,6 +58,23 @@ his side, and readings in spec in an area his pains named that week.
 Last, it holds the newest day's figures against the day a week before,
 saying which moved by more than a fifth and their floor.
 
+Where one session leads sessions fanned out over other machines,
+`jitsusama.cadence.fanOut.lead` names it and `cadence fan-out` reads,
+every ten minutes, what slows them from outside their own work: a
+machine over its room while they work on it, a seat asked for and not
+seated ten minutes on, an answer waited on from outside the lead's
+orchestration, and the records `fanOut.copies` holds of shared machines
+booked, heads waiting on a reader and changes that share files. Given
+`fanOut.merges`, a table of their merge requests, it also says a request
+that stands in the queue forty minutes with nothing left to approve, and
+one refused and left thirty minutes with no new head. Given
+`fanOut.runs`, the table a run road's placer keeps of the runs asked of
+it, it says an ask still waiting for a room ten minutes on, and one
+refused, with the road's own words. It reads records
+and asks no session anything. Each thing is said once for its
+spell, to the session leading the one slowed, and to the lead only where
+it costs three or more; it says nothing while nothing slows them.
+
 It keeps the sessions up too. Given `jitsusama.cadence.revive.restart`,
 the words that start a session, each tick first starts again every
 orchestrator and every orchestrator's session whose pi died, on its own
@@ -110,18 +127,54 @@ filled them was runs that told nobody anything new.
   What it asks of `nix-offload there` to build, it builds as `--here`
   would. Four gates run there at once, as a lent builder took four of
   one machine's: with no turn, a gate that took nine minutes alone took
-  14 to 33 beside three more. A fifth isn't run and doesn't wait: it
-  ends 75 at once, saying where to take it, which is the first line of
-  the machine's file where it has one, so the load is spread rather
-  than queued. One run with `NIX_OFFLOAD_WAITS_HERE=1` waits its turn
-  instead, as the merge train's candidate, `merge-net ready`'s run
-  again and main's keeper are: no session reads their words to take
-  them elsewhere. While it waits a session's run is turned away though
-  a turn is free, so the next turn let go is the waiting run's. It
-  says which runs hold the turns, by pid and for how long, as it
-  starts to wait and each minute after, and past an hour
+  14 to 33 beside three more. A fifth that builds nothing
+  (`--name-only`, as `merge-net needs` and the net's comparison ask)
+  isn't run and doesn't wait: it ends 75 at once, saying where to take
+  it, which is the first line of the machine's file where it has one.
+  A run that builds, with `NIX_OFFLOAD_WAITS_HERE=1`, waits its turn
+  instead, as the merge train's candidate, `merge-net ready`'s run again and
+  main's keeper are: no session reads their words to take them
+  elsewhere. While it waits a run that doesn't wait is turned away
+  though a turn is free, so the next turn let go is the waiting run's.
+  It says which
+  runs hold the turns, by pid and for how long, as it starts to wait
+  and each minute after, and past an hour
   (`NIX_OFFLOAD_WAITS_HERE_LONGEST`, in seconds) it ends 75 too,
   naming them, so four runs that hang don't stall the train unheard.
+  A gate that builds waits too, behind those: changed-checks sets
+  `NIX_OFFLOAD_WAITS_HERE=after` for it where its asker set nothing
+  and `there --takes` says `waits-behind`, since on 8 December each
+  gate that met four held turns ended 75 to a script that read no
+  words and was asked again by hand. It takes no turn while a run
+  kept to the machine waits, nor while a gate that began to wait
+  before it does: each of the first four waiting writes when it came
+  into its mark, with its pid, and a fifth takes the mark the first
+  to go lets go, with the time it came. Beside who holds the turns it
+  says how many waiting behind came before it, by pid.
+  A run that doesn't wait is not turned away for those marks: one
+  that builds nothing takes a turn that is free as it looks, ahead of
+  the gates queued, since needs and the net's comparison read its
+  answer within a minute. The gate says as it starts to wait where
+  else it could go, and with `NIX_OFFLOAD_WAITS_HERE=0` set by its
+  asker it is turned away at once as before. A run so told not to
+  wait is turned away while a gate waits behind as well, though a
+  turn is free: that turn is the waiting gate's, and declining the
+  wait is a way out of the line and none past it. changed-checks
+  passes what its asker set on only to a run that builds: one that
+  builds nothing waits for nothing, so it carries none of it, and a
+  session that set `0` still has `merge-net needs` answered from a
+  free turn. On a machine that builds for itself it says so where the
+  word dropped was `1`, and a run that builds with `1` is told it
+  waits. A base kept ahead is sent `1` whatever was set. The
+  variable set to no word asks nothing and is handed to no run, and
+  a gate so started waits behind as one that set none does. A
+  waiting gate ends
+  75 once the program that started its nix-offload has ended, which
+  is changed-checks: a deadline or a stop that ends changed-checks
+  ends the wait. A script that ends alone and leaves its changed-checks
+  running is not seen, and that gate waits, up to the hour, and
+  builds. A gate sent `--first` is left as it was, turned away with
+  every turn held.
   `--lent-only` alone doesn't wait, as it did until 5 December: a
   fenced session's gate carries it too, and is told where to go.
   `there --takes` ends with `builds-itself` on such a machine, so
@@ -167,7 +220,7 @@ filled them was runs that told nobody anything new.
   no gate asks for it: on 2026-11-06 one run for a change to the shell
   alone held every VM builder for 66 minutes. The one case for it is a
   test `merge-net needs` names whole whose quarantined subtest fails every
-  time, which keeps a pass no other way (docs/testing.md).
+  time, which keeps a pass no other way (docs/net.md).
 - A flake.lock bump of one input that moves no VM test, by `merge-net
   needs`, is gated by `changed-checks` alone, and so is one moving only
   inputs [`lock-after.txt`][6] names, whose VM tests the net runs after
@@ -184,8 +237,8 @@ filled them was runs that told nobody anything new.
   move rather than go: the net builds them itself after the merge, about
   an hour of its round at the rate below. A second bump of the same input
   that lands before that round ends rewrites the same lock lines, so the
-  first won't revert, and a test it breaks goes on the quarantine list
-  with its PR as owner instead. Every other
+  first no longer reverts cleanly, and whoever merged it fixes it forward
+  instead. Every other
   flake.lock change runs `changed-checks` and the VM tests `merge-net
   needs` names, whole, first.
 
@@ -211,7 +264,7 @@ the measurement that shows it. A rule that no longer holds a number goes.
   build: the guide's takes 2.3, and moving it would cost the install's VM
   tests.
 - The net runs twelve VM tests at once, three builders' room, or the
-  count a machine sets as `MERGE_NET_AT_ONCE` (docs/testing.md). At four on
+  count a machine sets as `MERGE_NET_AT_ONCE` (docs/net.md). At four on
   2026-11-06 a round of 33 tests took 85 minutes and filled one builder of
   six, while 13 merges landed behind it untested, finishing 35 runs in 81
   minutes; at twelve the next round finished 29 in its first 33.

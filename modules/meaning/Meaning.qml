@@ -199,19 +199,25 @@ Provider {
     // before the first key, and let go as it closes, with every answer:
     // the things may change while it's closed, and asking again costs the
     // daemon a few milliseconds.
+    // Felt by its own name: making the reader was the largest part of a
+    // lab's opening turn that no name held, 0.5 to 0.6 ms of 3.8
+    // (2026-12-05). Made as it follows the launcher's open, so in its
+    // slice where it waits its turn to wake.
+    onLauncherFollowed: {
+        if (!provider.launcherOpen)
+            return;
+        provider.feltOpening(() => {
+            reader.active = true;
+            Qt.callLater(provider.tell);
+        });
+    }
     Connections {
         target: provider.launcher
 
-        // Felt by its own name: making the reader was the largest part
-        // of a lab's opening turn that no name held, 0.5 to 0.6 ms of
-        // 3.8 (2026-12-05).
         function onOpenChanged(): void {
+            if (provider.launcher.open)
+                return;
             provider.feltOpening(() => {
-                if (provider.launcher.open) {
-                    reader.active = true;
-                    Qt.callLater(provider.tell);
-                    return;
-                }
                 reader.active = false;
                 settled.stop();
                 provider.pending = [];

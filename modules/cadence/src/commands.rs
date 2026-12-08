@@ -13,12 +13,18 @@ pub fn help() -> Help {
     )
     .example("cadence axes", "the axes the machine is held to")
     .example("cadence axes speed", "one of them, stepped into")
+    .example(
+        "cadence landed",
+        "the last day's landings, and what each gave Joel to see",
+    )
     .subcommand(tick())
     .subcommand(day())
     .subcommand(units())
     .subcommand(axes())
     .subcommand(review())
     .subcommand(hour())
+    .subcommand(landed())
+    .subcommand(fan_out())
     .subcommand(owe())
     .exit(Exit::Usage, "it was asked wrongly")
     .exit(Exit::Failed, "its records couldn't be read or kept")
@@ -161,8 +167,65 @@ fn hour() -> Help {
             "--owner PREFIX=ADDRESS",
             "who is asked of a one-owner measure whose key, after hour:, starts so",
         )
-        .exit(Exit::Usage, "a flag it doesn't take, or one with no value")
+        .option(
+            "--open-work PATH|none",
+            "the file of open work and asks no live session carries, asked of when unread",
+        )
+        .exit(
+            Exit::Usage,
+            "a flag it doesn't take, one with no value, or a word after --open-work that \
+             is neither a path from the root nor `none`",
+        )
         .exit(Exit::Failed, "the hour couldn't be read, kept or sent")
+}
+
+fn fan_out() -> Help {
+    Help::new(
+        "fan-out",
+        "tells a lead when something outside slows the sessions under it",
+    )
+    .example(
+        "cadence fan-out --lead L --rooms-owner R --show",
+        "what it would send now, sending and keeping nothing",
+    )
+    .option("--lead ADDRESS", "the session that leads them all")
+    .option(
+        "--rooms-owner ADDRESS",
+        "who keeps the rooms and the seats' queue",
+    )
+    .option("--realm NAME", "the realm whose node is asked")
+    .option("--no-room MACHINE", "a machine that is no room")
+    .option("--seats PATH", "the record of the seats asked for")
+    .option("--copies PATH", "where the rooms' records are copied")
+    .option("--merges PATH", "the table of its merge requests")
+    .option("--runs PATH", "the table of the runs asked for")
+    .option(
+        "--keeper RECORD=ADDRESS",
+        "who keeps bookings, heads, shares, merges or runs",
+    )
+    .option("--show", "say what is due; send and keep nothing")
+    .exit(
+        Exit::Usage,
+        "a flag it doesn't take, or no lead or rooms' owner",
+    )
+    .exit(Exit::Failed, "the node couldn't be read, or the state kept")
+}
+
+fn landed() -> Help {
+    Help::new(
+        "landed",
+        "what landed in the last day, and what each gave Joel to see",
+    )
+    .example(
+        "cadence landed",
+        "each change that gave him something, then each run that gave him none",
+    )
+    .example("cadence landed --format json", "the same, for a script")
+    .exit(Exit::Usage, "a word it doesn't take")
+    .exit(
+        Exit::Failed,
+        "the mesh's messages couldn't be read, or the answer said",
+    )
 }
 
 fn owe() -> Help {
@@ -229,7 +292,7 @@ mod tests {
 
     /// The words each unit runs cadence with, as home.nix spells them, and
     /// cadence-spec's ask for Spec's rows (spec/src/main.rs).
-    const UNITS: [&[&str]; 6] = [
+    const UNITS: [&[&str]; 7] = [
         &[
             "tick",
             "--watcher",
@@ -269,8 +332,31 @@ mod tests {
             "work",
             "--owner",
             "hour:apps:=A",
+            "--open-work",
+            "/kept/open-work-counts.json",
         ],
         &["axes", "--served", "/run/words.json"],
+        &[
+            "fan-out",
+            "--lead",
+            "L",
+            "--rooms-owner",
+            "R",
+            "--realm",
+            "work",
+            "--no-room",
+            "main",
+            "--seats",
+            "/kept/seats-status.json",
+            "--copies",
+            "/kept/room-files",
+            "--merges",
+            "/kept/merge-asks.tsv",
+            "--runs",
+            "/kept/ask-runs.state.tsv",
+            "--keeper",
+            "bookings=B",
+        ],
         &[
             "axes",
             "--asked",
@@ -338,6 +424,51 @@ mod tests {
     }
 
     #[test]
+    fn an_hours_unit_words_are_read_as_they_mean() {
+        use crate::hour::measures::uncarried::Source;
+        let words = |unit: &[&str]| -> std::vec::IntoIter<String> {
+            let owned: Vec<String> = unit[1..].iter().map(|word| (*word).to_owned()).collect();
+            owned.into_iter()
+        };
+        let Ok(asked) = crate::hour::asking(words(UNITS[3])) else {
+            panic!("the hour's unit words were refused");
+        };
+        assert_eq!(
+            asked,
+            crate::hour::Asked {
+                to: Some("O".to_owned()),
+                checkouts: vec!["mycelium=/src/mycelium".to_owned()],
+                realms: vec!["work".to_owned()],
+                owning: vec![("hour:apps:".to_owned(), "A".to_owned())],
+                open_work: Source::File("/kept/open-work-counts.json".to_owned()),
+            },
+            "a word the hour's unit passes was read as another, or dropped"
+        );
+        // The timer's hour on a machine that names no file is handed
+        // `none`, and one typed by hand with no such flag is told nothing.
+        let told = |unit: &[&str]| crate::hour::asking(words(unit)).map(|asked| asked.open_work);
+        assert!(
+            matches!(told(&["hour", "--open-work", "none"]), Ok(Source::Unkept))
+                && matches!(told(&["hour", "--to", "O"]), Ok(Source::Untold)),
+            "`none` wasn't read as no file kept, or no flag as nothing told"
+        );
+        // A flag with no value, one it doesn't take, or a word after
+        // `--open-work` that is no path from the root ends the hour
+        // before any card, so each is refused by the parse alone.
+        for wrong in [
+            &["hour", "--open-work"][..],
+            &["hour", "--sideways", "x"],
+            &["hour", "--open-work", "kept/counts.json"],
+            &["hour", "--open-work", ""],
+        ] {
+            assert!(
+                crate::hour::asking(words(wrong)).is_err(),
+                "{wrong:?} was taken"
+            );
+        }
+    }
+
+    #[test]
     fn a_command_asked_wrongly_ends_64_naming_its_help() {
         for (words, named) in [
             (&[][..], "cadence --help"),
@@ -346,7 +477,14 @@ mod tests {
             (&["day", "--to", "O"], "cadence day --help"),
             (&["units", "--at", "soon"], "cadence units --help"),
             (&["axes", "speed", "again"], "cadence axes"),
+            // A flag of another command's that takes no value would
+            // otherwise stand where an axis's name does.
+            (&["axes", "--show"], "cadence axes --help"),
             (&["review", "--watcher", "W"], "cadence review --help"),
+            // A flag another command declares reaches the command itself,
+            // where a word alone is refused by the kit before it.
+            (&["landed", "--to", "O"], "cadence landed --help"),
+            (&["fan-out", "--lead", "L"], "cadence fan-out --help"),
             (&["owe", "K", "--axis"], "cadence owe --help"),
             (&["owe", "--done"], "cadence owe --help"),
         ] {

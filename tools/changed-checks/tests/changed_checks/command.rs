@@ -306,7 +306,153 @@ fn only_a_base_kept_ahead_asks_to_wait_for_its_turn_where_it_runs() {
     assert_eq!(waits(), "1\n", "a base kept ahead didn't ask to wait");
     let ran = stand_in.run(&["--system", "x86_64-linux"]);
     assert!(ran.status.success(), "{}", text(&ran.stderr));
-    assert_eq!(waits(), "\n", "a session's run asked to wait for its turn");
+    assert_eq!(
+        waits(),
+        "unset\n",
+        "a session's run asked to wait for its turn"
+    );
+}
+
+#[test]
+fn a_run_that_builds_where_the_machine_builds_for_itself_waits_behind_the_kept() {
+    // 8 December: a gate that met four held turns on a machine that
+    // builds for itself ended 75, and the script that asked for it read
+    // no words, so each was asked again by hand. A run that builds asks
+    // to wait behind the kept; one that only names what it would build
+    // doesn't, since needs and the net's comparison read it in a minute.
+    let stand_in = StandIn::elsewhere("gate-waits");
+    stand_in.checks("base", BASE);
+    fs::create_dir_all(stand_in.path("repo")).expect("the repository");
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
+    let waits = || fs::read_to_string(stand_in.path("changed-waits")).expect("it was sent");
+    // Council 000046, F5: an older nix-offload reads the value as not
+    // waiting, so beside one the run was told it waits and was turned
+    // away. It is asked only of one that says it takes it.
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert_eq!(
+        waits(),
+        "unset\n",
+        "a run asked to wait behind of a nix-offload that doesn't say it takes that"
+    );
+    assert!(
+        !said.contains("which it waits for"),
+        "a run an older nix-offload turns away was told it waits: {said}"
+    );
+    fs::write(stand_in.path("takes-waits-behind"), "").expect("written");
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert_eq!(waits(), "after\n", "a run that builds didn't ask to wait");
+    assert!(
+        said.contains("which it waits for where every turn is held")
+            && said.contains("NIX_OFFLOAD_WAITS_HERE=0 has it turned away"),
+        "a run that waits wasn't told so, or how to decline: {said}"
+    );
+    let ran = stand_in.run(&["--system", "x86_64-linux", "--name-only"]);
+    let said = text(&ran.stderr);
+    assert!(ran.status.success(), "{said}");
+    assert_eq!(
+        waits(),
+        "unset\n",
+        "a run that builds nothing asked to wait"
+    );
+    assert!(
+        !said.contains("which it waits for"),
+        "a run that builds nothing was told it waits: {said}"
+    );
+    fs::remove_file(stand_in.path("takes-builds-itself")).expect("removed");
+    let ran = stand_in.run(&["--system", "x86_64-linux"]);
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    assert_eq!(
+        waits(),
+        "unset\n",
+        "a run sent to a lent builder asked to wait"
+    );
+}
+
+#[test]
+fn a_word_about_waiting_reaches_only_a_run_it_can_mean_something_to() {
+    // Council 000046, F20: a gate's own value reaches what the gate
+    // starts, and a run among those that builds nothing waited an hour
+    // behind for it. Council 000053. F1: a session that set 0, as a
+    // waiting gate's line tells one to, had `merge-net needs` turned
+    // away for a gate's mark with a turn free. F2: set to no word, a
+    // gate was sent with no wait and took a free turn ahead of every
+    // gate waiting behind. F3: a wait behind that was inherited was said
+    // of a nix-offload that turns such a run away. So a run that builds
+    // nothing carries no word, a base kept ahead its own whatever was
+    // set, and no run the variable set to nothing.
+    let stand_in = StandIn::elsewhere("asker-set");
+    stand_in.checks("base", BASE);
+    fs::create_dir_all(stand_in.path("repo")).expect("the repository");
+    fs::write(stand_in.path("clean"), "").expect("written");
+    fs::write(stand_in.path("takes-never-ask"), "").expect("written");
+    let dropped = std::cell::Cell::new(false);
+    let told = |more: &[&str], value: &str| {
+        let words = [&["--system", "x86_64-linux"], more].concat();
+        // Council 000059, F5: what an earlier run was sent is taken away,
+        // so a run that was never sent can't pass on that one's word.
+        fs::write(stand_in.path("changed-waits"), "not sent\n").expect("written");
+        let ran = stand_in.run_told(&words, &[("NIX_OFFLOAD_WAITS_HERE", value)]);
+        let said = text(&ran.stderr);
+        assert!(ran.status.success(), "{value:?} {more:?}: {said}");
+        dropped.set(said.contains("isn't passed on"));
+        let sent = fs::read_to_string(stand_in.path("changed-waits")).expect("it was sent");
+        (sent, said.contains("which it waits for"))
+    };
+    let lent = ((told(&["--name-only"], "1"), dropped.get()), told(&[], "1"));
+    assert_eq!(
+        lent,
+        (
+            (("unset\n".to_owned(), false), false),
+            ("1\n".to_owned(), false)
+        ),
+        "sent to a lent builder, a run was told of a wait here its asker's `1` never meant"
+    );
+    fs::write(stand_in.path("takes-builds-itself"), "").expect("written");
+    assert_eq!(
+        (told(&[], "after"), told(&[], ""), told(&[], "1")),
+        (
+            ("after\n".to_owned(), false),
+            ("unset\n".to_owned(), false),
+            ("1\n".to_owned(), true)
+        ),
+        "beside a nix-offload that turns such a run away, one given a wait behind lost \
+         it or was told it waits, one given no word was sent the variable, or one whose \
+         asker has it wait with the kept wasn't told it waits"
+    );
+    fs::write(stand_in.path("takes-waits-behind"), "").expect("written");
+    for (value, built) in [
+        ("after", ("after\n", true)),
+        ("0", ("0\n", false)),
+        ("", ("after\n", true)),
+        ("no", ("no\n", false)),
+        ("1", ("1\n", true)),
+    ] {
+        assert_eq!(
+            (told(&[], value), dropped.get()),
+            ((built.0.to_owned(), built.1), false),
+            "{value:?}: a run that builds was sent another word than its asker's, where \
+             the asker set one, was told wrongly whether it waits for a turn, or was told \
+             its word isn't passed on"
+        );
+        assert_eq!(
+            (told(&["--name-only"], value), dropped.get()),
+            (("unset\n".to_owned(), false), value == "1"),
+            "{value:?}: a run that builds nothing was sent the variable, for a wait it \
+             never makes, was told it waits, or wasn't told alone where its asker's \
+             word to wait was dropped"
+        );
+        assert_eq!(
+            (told(&["--keep-base"], value), dropped.get()),
+            (("1\n".to_owned(), false), false),
+            "{value:?}: a base kept ahead didn't ask to wait with the kept, whatever its \
+             asker set, or was told it waits or that its word isn't passed on"
+        );
+    }
 }
 
 #[test]

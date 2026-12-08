@@ -1,0 +1,18 @@
+// Counts each page a task dirties, by the task's cgroup and its command's
+// name, until it is interrupted, and prints the counts as it ends. A dirtied
+// page is one the disk is later asked to write, so the counts say whom the
+// disk's writes are for where the block layer charges them to nobody, as it
+// does for what a filesystem's own workers submit.
+//
+// It reads the kernel's word that a page was dirtied and nothing of the page:
+// no file's name, no argument, nothing written. dirtiers-as-root.sh runs it,
+// for the span its unit gives, and dirtiers.py names each cgroup by its id.
+// A count is one dirtying, of a page or of a folio of several, so the counts
+// say each dirtier's share and no bytes.
+//
+// usage: bpftrace dirtied.bt
+
+tracepoint:writeback:writeback_dirty_folio
+{
+  @dirtied[cgroup, comm] = count();
+}

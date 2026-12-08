@@ -404,12 +404,15 @@ mod tests {
         holding.arrive(notice(1, "Tokens at 80%"));
         holding.arrive(notice(2, "other"));
         holding.mark(&[1], true, None, 50);
+        let came = holding.get(1).expect("held").at;
         holding.arrive(Notice {
             actions: vec![Action {
                 id: "default".into(),
                 text: "Open".into(),
             }],
             missed: false,
+            at: came + 60,
+            raised_at: Some(came + 60),
             ..notice(1, "Tokens at 90%")
         });
         assert_eq!(held(&holding), [2, 1]);
@@ -417,6 +420,21 @@ mod tests {
         assert_eq!(said.summary, "Tokens at 90%");
         assert_eq!(said.actions.len(), 1);
         assert!(said.read, "one said again stays read");
+        // The launcher keeps a row he cleared out by when its notice came
+        // and was last raised (ForYouGone.js's noticeNamed): one said
+        // again in place is the same notice by both, and one raised isn't.
+        assert_eq!(
+            (said.at, said.raised_at),
+            (came, None),
+            "one said again keeps when it came and was last raised"
+        );
+        holding.raise(1, came + 90);
+        let raised = holding.get(1).expect("held");
+        assert_eq!(
+            (raised.at, raised.raised_at),
+            (came, Some(came + 90)),
+            "one raised says when, and came when it did"
+        );
     }
 
     #[test]

@@ -1,4 +1,4 @@
-# How messy each repository is getting, read each hour: code-health, a
+# How messy each repository is getting, read once a day: code-health, a
 # program of core's own (src/main.rs), reads every repository named in
 # `jitsusama.code-health.repos` as its ref holds it in a checkout already on
 # the machine, fetching nothing, and writes the day's figures to
@@ -17,10 +17,14 @@
 # figure the hour before, with the first files counted, those of a file
 # holding more than the day before's counts by file first, and each of
 # those files' entries by the owner `folders` gives its folder;
-# `cadence hour` reads it at ten past. A read takes about half a minute,
-# so hourly costs little. It runs before `cadence day`, which holds each
-# figure against the days before it, so a repository getting messier is
-# named the day it does.
+# `cadence hour` reads it at ten past, the same figures each hour until
+# the next day's read. A read keeps about two thirds of a core busy for a
+# minute and a half, so it's made once a day and none is started while a
+# call is on in the account (see the timer). It runs before `cadence
+# day`, which holds each figure against the days before it; the day's
+# read is most often its first start's, in the morning, so a repository
+# getting messier is named at the read after, up to a day on, and a
+# figure a merge raises with its reason, or lowers, holds from then too.
 # jitsusama.code-health.path puts a machine's own programs ahead of core's
 # git, for a repository kept by a git of its own that stock git refuses;
 # core's coreutils come after, for such a git that is a script.
@@ -33,6 +37,8 @@
 let
   cfg = config.jitsusama.code-health;
   package = pkgs.callPackage ./package.nix { };
+  # Says whether a call is on, by its exit (modules/calls).
+  callIsOn = pkgs.callPackage ../calls/package.nix { };
   # A target, its day, a note or an owner as its flag takes it,
   # NAME/MEASURE=VALUE.
   byMeasure =
@@ -139,7 +145,7 @@ in
             type = lib.types.nullOr lib.types.str;
             default = null;
             example = "tests/rules/held-counts.nix";
-            description = "The file of the repository that says the figures it holds itself at and the day each was set, as core's tests/rules/held-counts.nix does, by its path as the repository's files are said. Each figure it gives is read at the ref and judged by ahead of the measure's target here, so a figure raised in the repository holds from the hour it's merged rather than from the machine's next build; with none, or a file that can't be read, the targets here hold alone.";
+            description = "The file of the repository that says the figures it holds itself at and the day each was set, as core's tests/rules/held-counts.nix does, by its path as the repository's files are said. Each figure it gives is read at the ref and judged by ahead of the measure's target here, so a figure raised in the repository holds from the read after it's merged rather than from the machine's next build; with none, or a file that can't be read, the targets here hold alone.";
           };
           targets = lib.mkOption {
             type = lib.types.attrsOf lib.types.number;
@@ -191,7 +197,7 @@ in
       }
     );
     default = { };
-    description = "The repositories read each hour, by the name cadence says them by.";
+    description = "The repositories read once a day, by the name cadence says them by.";
   };
 
   options.jitsusama.code-health.path = lib.mkOption {
@@ -211,8 +217,9 @@ in
     systemd.user.services.code-health = {
       Unit = {
         Description = "Reads how messy each repository is getting";
-        # A laptop asleep at both times starts both on waking; the day is
-        # read once its figures are written.
+        # A laptop asleep at both times starts both on waking; cadence's
+        # day is read once this start has ended, having read or been
+        # stopped by one of its conditions.
         Before = [ "cadence-day.service" ];
       };
       Service = {
@@ -247,22 +254,74 @@ in
             )
           }"
         ];
+        # Each of the day's starts reads only where both of these pass, and
+        # a start one of them stops ends unfailed, having read nothing. The
+        # first is code-health's own word on whether a read is due
+        # (src/due.rs): none once the day's is made, so the first start of
+        # a day clear of a call is the day's one read, but one more where
+        # that read left a repository out or never wrote its hour, which
+        # the next start then mends. Only its no, which it ends at 1 to
+        # say, stops a start: ended any other way, as by a fault of its
+        # own, it stops nothing, so the read starts and fails aloud if it's
+        # broken too, where a start stopped would end unfailed each day
+        # with nothing said. It's asked first, as it costs a file's
+        # read where the second asks PipeWire. The second stops a start
+        # while a call is on in this account, since a read's core and the
+        # pages it pulls in are taken from beside the call, as one was on
+        # 8 December. a-call-is-on exits 0 while one is on, so it's turned
+        # about: one that can't tell, or hasn't answered in ten seconds,
+        # stops nothing, or no read would ever be made, and a start held
+        # on PipeWire would hold cadence's day behind it. A call that
+        # begins once a read is under way isn't seen: the read's minute and
+        # a half then runs beside it, held to its core and its mark.
+        ExecCondition = [
+          "${pkgs.runtimeShell} -c '${lib.getExe package} due; [ $$? -ne 1 ]'"
+          "${pkgs.runtimeShell} -c '! ${pkgs.coreutils}/bin/timeout 10 ${lib.getExe callIsOn} --here'"
+        ];
         Slice = "background.slice";
+        # A read keeps about two thirds of a core busy for a minute and a
+        # half, and at the top of the hour on 7 December Joel's apps waited
+        # for CPU past their bar beside it, at a load of 34. So it takes at
+        # most one core. Its slice already sits below his apps, so its weight
+        # orders it only among the background: half another's, not so
+        # little that it starves.
+        CPUQuota = "100%";
+        CPUWeight = 50;
+        # A read of seven repositories peaked at 6.9 GiB on the main machine
+        # on 8 December, by the unit's own count; how much of that was the
+        # repositories' packs passing through as file pages wasn't read
+        # apart, though cadence's hour, which reads the same history, held
+        # 7.1 of its 7.6 GiB so (modules/cadence/home.nix). Past this mark
+        # the kernel takes pages back from the read rather than from what
+        # Joel is using. What it holds of its own is far under the mark:
+        # reading core's repository alone, the largest it reads whole, it
+        # peaked at 0.3 GiB on a Mac that day. No hard limit: a kill would
+        # lose the day's figures, and the timeout below ends a read the
+        # mark has slowed too far; systemd-oomd may still end it, as any
+        # group, while the account stays short of memory (modules/memory).
+        MemoryHigh = "2G";
         # No git it asks is timed, and a timed run saying no bound of its
         # own is ended only after three hours (home-manager/home.nix), so
-        # one that hung held back the next two hours' reads unsaid. The
-        # longest of two days' runs on the main machine took 66 s
-        # (6 December), so twenty minutes ends only a hang, in time for
-        # the next hour's.
+        # one that hung held back the reads after it unsaid. The longest of
+        # two days' runs on the main machine took 66 s (6 December), so
+        # twenty minutes ends only a hang, or a read its memory mark has
+        # all but stopped, in time for the day's next start.
         TimeoutStartSec = "20min";
       };
     };
     systemd.user.timers.code-health = {
-      Unit.Description = "Reads how messy each repository is getting, each hour";
+      Unit.Description = "Reads how messy each repository is getting, once a day";
       Timer = {
-        # On the hour, so the hour's file is fresh when `cadence hour` reads
-        # it at ten past, and the 17:00 read is in before cadence's day.
-        OnCalendar = "hourly";
+        # Once a day, not each hour: its figures are held to targets a week
+        # of days ratchets, so an hour's read says nothing the day's doesn't,
+        # and each took a core and gigabytes of pages from a machine Joel
+        # works at. Three starts, since a call may be on at one: before his
+        # day, at its middle, and twenty minutes before cadence's day reads
+        # the figures at 18:00; the service reads at the first clear of a
+        # call and the rest find the day's read made. At forty past,
+        # clear of the hour's first minutes, when most timers fire, and of
+        # cadence's own at :37 and :42.
+        OnCalendar = "*-*-* 05,11,17:40:00";
         Persistent = true;
       };
       Install.WantedBy = [ "timers.target" ];

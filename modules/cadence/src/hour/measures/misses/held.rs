@@ -450,7 +450,12 @@ mod tests {
                 pains(None, 0, ""),
             ])
             .collect();
-        for m in made {
+        // The count of sessions by class is never judged, so no check is
+        // held on it more than on any other measure the hour only shows.
+        for m in made
+            .into_iter()
+            .filter(|m| m.key != crate::hour::measures::BY_CLASS)
+        {
             assert!(
                 JUDGES.contains(&m.key.as_str()),
                 "{} is made by the hour but a check naming it wouldn't be held on an hour \

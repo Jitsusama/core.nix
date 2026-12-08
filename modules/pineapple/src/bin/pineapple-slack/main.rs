@@ -335,9 +335,8 @@ fn credentials() -> PathBuf {
 /// The newest decisions, in the form asked for.
 fn heard(context: &terminal_kit::Context) -> Result<(), Failure> {
     let log = state().join("decisions.jsonl");
-    let text = match std::fs::read_to_string(&log) {
+    let text = match pineapple::record::text(&log) {
         Ok(text) => text,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(error) => {
             return Err(
                 Failure::new(Exit::BadInput, "the log can't be read").because(error.to_string())

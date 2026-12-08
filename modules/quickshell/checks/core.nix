@@ -115,6 +115,8 @@ in
       given = clipboard ++ [
         "LAUNCHER_SAY=${lib.getExe (pkgs.callPackage ../launcher-say/package.nix { })}"
         "HANDS_OVER=${lib.getExe (import ../hands-over.nix { inherit pkgs; })}"
+        # A virtual pointer, to click a row as a kept opening's sources wake.
+        "WLRCTL=${lib.getExe pkgs.wlrctl}"
       ];
     in
     (launcherOnNiri {
@@ -122,10 +124,18 @@ in
       tests = ../tests/opening-on-niri-test.py;
       inherit given;
       # The portal's ask what to open a file with, as the account's shell
-      # holds it (../../open-with/home.nix), asked by a case.
+      # holds it (../../open-with/home.nix), asked by a case, with what it
+      # imports beside it.
       shell.launcher.providers.openWith = {
         order = 5;
         source = ../../open-with/OpenWith.qml;
+      };
+      beside."quickshell/launcher/Asked.js" = ../../open-with/Asked.js;
+      # A source that walks the launcher somewhere by itself when a case
+      # asks it to, as Sound does to a stream it has moved.
+      shell.launcher.providers.walksItself = {
+        order = 99;
+        source = ../tests/stand-ins/walks-itself.qml;
       };
       parts = [
         "test_a_first_letter_after_a_restart_is_drawn_on_the_rows_it_lets_go"
@@ -222,7 +232,8 @@ in
   # drawer says its desktop entry's id, never its name; pacing.qml holds the
   # ids said as program. Asked to say every arrow's move, or to hold open the
   # quiet Agents' wrapping gives a key, it refuses, the second in its journal,
-  # as it refuses to say how a source's search stands, its head saying none
+  # as it refuses to say how a source's search stands, its head saying none,
+  # and it names no row its sources made and gives no trace of his steps
   # (modules/quickshell/tests/lagging-keys-on-niri-test.py).
   the-launcher-says-a-lagging-keys-kind-on-niri = launcherOnNiri {
     name = "the-launcher-says-a-lagging-keys-kind-on-niri";
@@ -259,8 +270,9 @@ in
   # modules/quickshell/tests/fuzzy.qml the right thing comes first, few rows are
   # left, or nothing answers, and a query keeps within its budget in at least
   # one of five processes, all in Qt's own JavaScript engine, the one the shell
-  # runs the matcher in; and every case of fuzzy.json, which the daemons'
-  # matcher is held to too, scores and marks as it says.
+  # runs the matcher in; every case of fuzzy.json, which the daemons'
+  # matcher is held to too, scores and marks as it says; and a row shows after
+  # its name the word that found it only when its name doesn't say it.
   the-launcher-finds-what-is-meant = pkgs.runCommandLocal "the-launcher-finds-what-is-meant" { } ''
     cp ${../tests/fuzzy.qml} fuzzy.qml
     ${copied [ "Fuzzy.js" ]}

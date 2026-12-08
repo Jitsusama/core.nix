@@ -1,14 +1,19 @@
 //! The node, asked over its socket in the daemon interface (mycelium's
 //! PROTOCOL.md, The Daemon Interface): a watch of its `cell` kind, held
-//! open for as long as the window is, and one session's record when a
-//! cell is joined. Nothing is polled: the node says each cell that moved
-//! as it moves, and the portal mends what it holds (daemon-serve's
-//! `watch`).
+//! open for as long as the window is, one session's record when a cell
+//! is joined, its sessions listed with since when each wants its
+//! person, when who needs Joel changes, a watch of one session's
+//! record, held open while the finder's choice rests on its cell, and
+//! a watch of its `said` kind, what he said to cells through it.
+//! Nothing is polled: the node says each cell that moved as it moves,
+//! and the portal mends what it holds (daemon-serve's `watch`).
 
 use std::io::{self, BufRead, BufReader, Write};
+use std::net::Shutdown;
 use std::os::unix::net::UnixStream;
-use std::path::PathBuf;
-use std::sync::mpsc;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, mpsc};
 use std::thread;
 use std::time::Duration;
 
@@ -27,6 +32,14 @@ const ASKING: Duration = Duration::from_secs(5);
 pub struct Node {
     pub socket: PathBuf,
     pub realm: Option<String>,
+}
+
+/// Whether a realm's name is a plain one: some letters, figures, - and
+/// _ and nothing else, so it names one file in a folder, and neither
+/// the folder itself nor a path out of it.
+pub fn plain(realm: &str) -> bool {
+    let plain = |c: char| c.is_ascii_alphanumeric() || c == '-' || c == '_';
+    !realm.is_empty() && realm.chars().all(plain)
 }
 
 /// What names the node, each as the process was given it.
@@ -76,10 +89,7 @@ impl Named {
                 .try_this("portal --realm REALM CELL")
         };
         let realm = realm.ok_or_else(|| unnamed("nothing says which realm this is"))?;
-        let plain = realm
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-        if !plain {
+        if !plain(&realm) {
             return Err(unnamed("a realm's name is letters, figures, - and _"));
         }
         let runtime = self.runtime.ok_or_else(|| {
@@ -102,6 +112,8 @@ impl Named {
 pub enum Heard {
     /// An answer to the watch, to mend the cells held with.
     Answer(Value),
+    /// An answer to the watch of what he said, to mend those held.
+    Said(Value),
     /// The node hung up; it's asked again until it answers.
     Silent,
 }
@@ -148,25 +160,9 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
         if first.send(answer).is_err() || !answered {
             return;
         }
-        let mut watch = Some(watch);
-        loop {
-            let answer = match watch.as_mut() {
-                Some(open) => open.answer(),
-                None => Watch::open(&socket, "cell").and_then(|mut open| {
-                    let answer = open.answer();
-                    watch = Some(open);
-                    answer
-                }),
-            };
-            if let Ok(answer) = answer {
-                hear(Heard::Answer(answer));
-            } else {
-                if watch.take().is_some() {
-                    hear(Heard::Silent);
-                }
-                thread::sleep(AGAIN);
-            }
-        }
+        follows(&socket, "cell", Some(watch), |answer| {
+            hear(answer.map_or(Heard::Silent, Heard::Answer));
+        });
     });
     let first = opened.recv_timeout(ASKING).unwrap_or_else(|_| {
         Err(io::Error::new(
@@ -182,44 +178,239 @@ pub fn cells(node: &Node, hear: impl Fn(Heard) + Send + 'static) -> Result<Held,
     Ok(held)
 }
 
+/// Follows a watch of one kind for as long as the portal runs, handing
+/// `hear` each answer, and nothing once where the node hangs up or
+/// refuses it; it's then asked again every two seconds, and its first
+/// answer is every record whole.
+fn follows(socket: &Path, kind: &str, mut watch: Option<Watch>, hear: impl Fn(Option<Value>)) {
+    loop {
+        let answer = match watch.as_mut() {
+            Some(open) => open.answer(),
+            None => Watch::open(socket, kind).and_then(|mut open| {
+                let answer = open.answer();
+                watch = Some(open);
+                answer
+            }),
+        };
+        if let Ok(answer) = answer {
+            hear(Some(answer));
+        } else {
+            if watch.take().is_some() {
+                hear(None);
+            }
+            thread::sleep(AGAIN);
+        }
+    }
+}
+
+/// Opens a watch of what Joel said to cells through this node, on a
+/// thread of its own, handing `hear` each answer as it comes. Nothing
+/// waits on it: a node that holds no such kind, or isn't answering, is
+/// asked again until it does, and until then nothing he said is held.
+/// Only this machine's node holds them, and only his account reads its
+/// socket, so they come by no wider a door than the cells do.
+pub fn talks(node: &Node, hear: impl Fn(Heard) + Send + 'static) {
+    let socket = node.socket.clone();
+    thread::spawn(move || {
+        follows(&socket, "said", None, |answer| {
+            // What was held stands while the node is silent: his own
+            // words don't change for its going.
+            if let Some(answer) = answer {
+                hear(Heard::Said(answer));
+            }
+        });
+    });
+}
+
 /// One session's record, as the node holds it now.
 ///
 /// # Errors
 ///
-/// Unavailable, 69, where the node doesn't answer in time; not found,
-/// 66, where it holds no such session.
+/// Unavailable, 69, where the node doesn't answer in time; refused,
+/// 77, where it answers that it won't say this session, which says
+/// nothing of any other; not found, 66, where it holds no such session.
 pub fn session(node: &Node, id: &str) -> Result<Value, Failure> {
-    let asked = || -> io::Result<Option<Value>> {
-        let mut stream = UnixStream::connect(&node.socket)?;
-        stream.set_read_timeout(Some(ASKING))?;
-        let hello = json!({"id": 1, "ask": "hello"});
-        let get = json!({"id": 2, "ask": "get", "keys": [format!("session:{id}")]});
-        writeln!(stream, "{hello}\n{get}")?;
-        for line in BufReader::new(stream).lines() {
-            let Some(answer) = spoken(&line?)? else {
-                continue;
-            };
-            if answer.get("id") == Some(&json!(2)) {
-                if let Some(refused) = answer.get("error") {
-                    return Err(io::Error::other(format!(
-                        "it refused to say the session: {refused}"
-                    )));
-                }
-                return Ok(answer["records"].get(0).cloned());
-            }
-        }
-        Err(io::Error::new(
-            io::ErrorKind::UnexpectedEof,
-            "the node hung up",
-        ))
-    };
-    asked()
+    let get = json!({"id": 2, "ask": "get", "keys": [format!("session:{id}")]});
+    asked(node, &get)
         .map_err(|why| unavailable(node, &why))?
+        .map(|answer| answer["records"].get(0).cloned())
+        .map_err(|refused| {
+            Failure::new(
+                Exit::Refused,
+                format!("the node refused to say session {id}"),
+            )
+            .because(format!("it answered: {}", reason(&refused)))
+            .try_this("mycelium sessions")
+        })?
         .ok_or_else(|| {
             Failure::new(Exit::NotFound, "the node holds no session for that cell")
                 .because(format!("it answered nothing for session {id}"))
                 .try_this("mycelium sessions")
         })
+}
+
+/// A watch of one session's record, open until this is dropped: the
+/// thread that follows it then reads the connection's end and goes,
+/// saying nothing more of a session nobody looks at.
+#[derive(Debug)]
+pub struct Watched {
+    stream: UnixStream,
+    dropped: Arc<AtomicBool>,
+}
+
+impl Drop for Watched {
+    fn drop(&mut self) {
+        self.dropped.store(true, Ordering::Relaxed);
+        // A connection the node ended already has nothing left to shut.
+        let _ = self.stream.shutdown(Shutdown::Both);
+    }
+}
+
+/// Watches one session's record on a connection and a thread of its
+/// own, handing `hear` the record whole when the node first says it
+/// and again each time the node says it changed, mended; and nothing
+/// where the node holds no such session, or once the watch ends under
+/// it, as when the node hangs up or refuses it. Nothing is heard once
+/// what this gives is dropped.
+///
+/// # Errors
+///
+/// Nothing listens at the node's socket.
+pub fn watching(
+    node: &Node,
+    id: &str,
+    hear: impl Fn(Option<Value>) + Send + 'static,
+) -> io::Result<Watched> {
+    let key = format!("session:{id}");
+    let watch = json!({"id": 2, "ask": "watch", "kind": "session", "keys": [key]});
+    let stream = said(node, &watch)?;
+    let watched = Watched {
+        stream: stream.try_clone()?,
+        dropped: Arc::default(),
+    };
+    let dropped = Arc::clone(&watched.dropped);
+    thread::spawn(move || {
+        let mut held = Held::default();
+        let mut reader = BufReader::new(stream);
+        let mut lines = (&mut reader).lines();
+        // The watch reads with no bound, since a session with nothing
+        // moving says nothing, and ends at the connection's end, at a
+        // line from outside the interface or where the node refuses.
+        while let Some(Ok(answer)) = lines.next().map(|line| spoken(&line?)) {
+            let Some(answer) = answer.filter(|answer| answer.get("id") == Some(&json!(2))) else {
+                continue;
+            };
+            if answer.get("error").is_some() {
+                break;
+            }
+            held.took(&answer);
+            if dropped.load(Ordering::Relaxed) {
+                return;
+            }
+            hear(held.get(&key).cloned());
+        }
+        // A watch given up from this side is shut at the node too,
+        // which would else keep saying changes to nobody until what
+        // holds the watch is dropped. One the node ended has nothing
+        // left to shut.
+        let _ = reader.get_ref().shutdown(Shutdown::Both);
+        if !dropped.load(Ordering::Relaxed) {
+            hear(None);
+        }
+    });
+    Ok(watched)
+}
+
+/// A connection to the node with the hello every client opens with
+/// said on it, and one ask after, whose id is 2.
+fn said(node: &Node, ask: &Value) -> io::Result<UnixStream> {
+    let mut stream = UnixStream::connect(&node.socket)?;
+    let hello = json!({"id": 1, "ask": "hello"});
+    writeln!(stream, "{hello}\n{ask}")?;
+    Ok(stream)
+}
+
+/// One thing asked of the node on a connection of its own, and what
+/// it answered: its answer whole, or its own words where it refused.
+fn asked(node: &Node, ask: &Value) -> io::Result<Result<Value, Value>> {
+    let stream = said(node, ask)?;
+    stream.set_read_timeout(Some(ASKING))?;
+    for line in BufReader::new(stream).lines() {
+        let Some(answer) = spoken(&line?)? else {
+            continue;
+        };
+        if answer.get("id") == Some(&json!(2)) {
+            return Ok(match answer.get("error") {
+                Some(refused) => Err(refused.clone()),
+                None => Ok(answer),
+            });
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::UnexpectedEof,
+        "the node hung up",
+    ))
+}
+
+/// Every session the node holds, each with since when it has wanted
+/// its person (`wants.since`) and nothing else of it but its key: a
+/// session's record is hundreds of fields, and the list is asked
+/// whenever who needs Joel changes. A session that wants nothing is
+/// listed with no time.
+///
+/// # Errors
+///
+/// Unavailable, 69, where the node doesn't answer in time; refused,
+/// 77, where it answers that it won't list them so, as a node from
+/// before a list took `fields` does, or with no list at all: an
+/// answer that names no record isn't every session saying no time.
+pub fn waits(node: &Node) -> Result<Vec<Value>, Failure> {
+    let fields = ["wants.since"];
+    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
+    asked(node, &list)
+        .map_err(|why| unavailable(node, &why))?
+        .map(|answer| answer["records"].as_array().cloned())
+        .map_err(|refused| unlisted().because(format!("it answered: {}", reason(&refused))))?
+        .ok_or_else(|| unlisted().because("it answered with no list of them"))
+}
+
+/// Every session the node holds, each with the three lines it keeps
+/// above its prompt (`presence.strip`), what it says it did lately
+/// (`events`) and nothing else of it but its key, as the node lists
+/// them cut to those: what a search across the cells reads, which
+/// the cells' own records don't hold. None where
+/// the node isn't answering, or won't list them so: nothing is then
+/// known of what any cell says, which isn't that they say nothing.
+pub fn lines(node: &Node) -> Option<Vec<Value>> {
+    let fields = ["presence.strip", "events"];
+    let list = json!({"id": 2, "ask": "list", "kind": "session", "fields": fields});
+    let answer = asked(node, &list).ok()?.ok()?;
+    answer.get("records")?.as_array().cloned()
+}
+
+/// The failure where the node gave no list of its sessions' waits,
+/// still to be told why.
+fn unlisted() -> Failure {
+    Failure::new(
+        Exit::Refused,
+        "the node refused to say how long its sessions have waited",
+    )
+    .try_this("mycelium health")
+}
+
+/// Why the node refused, in the words Joel reads in the window held:
+/// its message, as the daemons' interface gives an error one
+/// (docs/daemons.md), or an error that is only words, else its code,
+/// and never the error's JSON. Words that say nothing are passed
+/// over for the next that do, so the window never reads "it
+/// answered:" with nothing after it.
+fn reason(refused: &Value) -> &str {
+    [refused.get("message"), Some(refused), refused.get("code")]
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .find(|words| !words.trim().is_empty())
+        .unwrap_or("no reason")
 }
 
 #[cfg(test)]
@@ -234,6 +425,25 @@ mod tests {
             realm: realm.map(str::to_owned),
             runtime: Some(PathBuf::from("/run/user/1000")),
             state: None,
+        }
+    }
+
+    #[test]
+    fn a_refusal_is_said_by_its_message_its_words_or_its_code_and_never_its_json() {
+        for (refused, said) in [
+            (
+                json!({"code": "refused", "message": "not yours to read"}),
+                "not yours to read",
+            ),
+            (json!("the node is starting"), "the node is starting"),
+            (json!({"code": "unknown-kind"}), "unknown-kind"),
+            (json!({"detail": [1, 2]}), "no reason"),
+            // Words that say nothing aren't the reason.
+            (json!({"code": "refused", "message": ""}), "refused"),
+            (json!({"code": " ", "message": " "}), "no reason"),
+            (json!(""), "no reason"),
+        ] {
+            assert_eq!(reason(&refused), said, "the reason for {refused}");
         }
     }
 

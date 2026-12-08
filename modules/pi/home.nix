@@ -319,9 +319,27 @@ in
         Folders put ahead of the PATH the Ask row's pi starts with, in this
         order, for what its extensions run, such as the program a work
         machine's proxy gets its token from. The launcher starts it from a
-        user service, whose PATH isn't a login shell's.
+        user service, whose PATH isn't a login shell's. On pi's own plan a
+        pi in one of them is never the one started.
       '';
     };
+  };
+
+  options.jitsusama.pi.program = lib.mkOption {
+    type = lib.types.nullOr (lib.types.pathWith { absolute = true; });
+    default = null;
+    example = "/run/current-system/sw/bin/pi";
+    description = ''
+      The machine's pi, by its whole path, never a bare name, which the
+      PATH would answer: the one its sessions run. A machine whose PATH
+      leads with another pi names it here. The Ask row's pi-ask starts it
+      on pi's own plan; null is the pi on the PATH pi-ask is started with,
+      found before the folders `jitsusama.pi.ask.path` names go ahead of
+      it. The shell starts every session with it too, and a held session
+      keeps the path it was started with for as long as it lives, so name
+      one that outlives a switch: a profile's link rather than a store
+      path that a later collection takes.
+    '';
   };
 
   config = {
@@ -369,7 +387,7 @@ in
       ++ [
         (import ./ask.nix {
           inherit pkgs lib piClaude;
-          inherit (config.jitsusama.pi) ask;
+          inherit (config.jitsusama.pi) ask program;
         })
       ]
       ++ [ piCarry ]

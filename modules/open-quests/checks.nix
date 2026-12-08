@@ -1,0 +1,183 @@
+# The checks of open-quests, which checks.nix gathers with every other
+# folder's; its opening comment says what each kind of check proves.
+{
+  account,
+  bareNixos,
+  holds,
+  lib,
+  onLinux,
+  pkgs,
+  self,
+  workstation,
+  ...
+}:
+let
+  # An account that names a folder for the list. Each call of bareNixos
+  # evaluates a whole system, so the checks here share this one.
+  named = account (bareNixos [
+    self.nixosModules.workstation
+    { home-manager.users.someone.jitsusama.open-quests.into = "/kept/ledger"; }
+  ]);
+in
+onLinux {
+  # A pass lists each open quest with its unticked lines, each under its
+  # heading with the lines that carry it on, cut where it runs long; lists
+  # an ended quest by its id alone and counts an ended document's lines
+  # apart; names a quest by its folder whatever its README claims; says of
+  # a quest that keeps its documents home, by any word or by front matter
+  # that can't be read, only how much it leaves open; withholds a title,
+  # heading or line shaped like a secret; takes a box inside a fence as no
+  # open line; lists what fits of a quest larger than a part and counts
+  # the rest; lists the sessions its record calls active, a room's laid
+  # over the README's; lays parts no larger than a part may be, named by
+  # an index whose sizes and hashes they match, under the letter the last
+  # pass didn't use, so a pass that stops midway leaves the last list
+  # whole; reads again only a file that moved, a ticked box among them;
+  # follows no link and waits on no pipe, naming in its index a quest it
+  # can't read and counting a document; and fails where there are no
+  # quests to read (tests/open-quests-test.py), as the command itself,
+  # built.
+  open-quests-lists-what-each-quest-leaves-open =
+    pkgs.runCommandLocal "open-quests-lists-what-each-quest-leaves-open"
+      { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        python3 ${./tests/open-quests-test.py} ${pkgs.callPackage ./package.nix { }}/bin/open-quests
+        touch $out
+      '';
+
+  # A machine Joel writes code on that names a folder writes the list into
+  # it each hour, in the background, under a bound on its memory and its
+  # time, able to write that folder and its own state alone and reaching
+  # no network, only where the account keeps quests, catching up on an
+  # hour slept through, by a timer that starts with the account's others;
+  # one that names none lays neither the unit nor the timer.
+  open-quests-are-listed-each-hour =
+    let
+      unnamed = (account workstation).systemd.user;
+      inherit (named.systemd.user) services timers;
+      line = toString services.open-quests.Service.ExecStart;
+    in
+    holds "open-quests-are-listed-each-hour"
+      "A workstation's account that names a folder for the list of open quests doesn't write it there each hour from the account's quests, fails each hour where the account keeps none, writes it outside background.slice or with no bound on its memory or its time, can write more of the account's than that folder and its own state, reaches a network, misses an hour slept through, or has a timer nothing starts; or one that names none lays the unit or the timer all the same."
+      (
+        services.open-quests.Service.Slice == "background.slice"
+        && services.open-quests.Service.MemoryHigh == "256M"
+        && services.open-quests.Service.RuntimeMaxSec == "5min"
+        &&
+          services.open-quests.Unit.ConditionPathExists
+          == "${named.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests"
+        && services.open-quests.Service.ProtectHome == "read-only"
+        &&
+          services.open-quests.Service.ReadWritePaths == [
+            "-/kept/ledger"
+            "%S/open-quests"
+          ]
+        && services.open-quests.Service.StateDirectory == "open-quests"
+        && services.open-quests.Service.StateDirectoryMode == "0700"
+        && services.open-quests.Service.PrivateNetwork
+        && services.open-quests.Service.PrivateUsers
+        && lib.hasInfix " write --quests ${named.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests --into /kept/ledger --seen %S/open-quests/seen.json" line
+        && timers.open-quests.Timer.OnCalendar == "*:10"
+        && timers.open-quests.Timer.Persistent
+        && timers.open-quests.Install.WantedBy == [ "timers.target" ]
+        && !(unnamed.services ? open-quests)
+        && !(unnamed.timers ? open-quests)
+      );
+
+  # A record lays as a page that shows its words as text, each character
+  # escaped, loading and running nothing, without control and format
+  # characters, and says when the record came and, from a minute past
+  # two hours on, that none has come since; a page nobody changed isn't
+  # written again; the last whole record is kept as it came; a record
+  # caught half-written or empty, one whose last line ends a longer one,
+  # one that is a link, no plain file or too large, and one dated before
+  # any came or over ten minutes ahead of the clock each fail the pass
+  # and lay the last whole record with why the one sent since can't be
+  # shown and how old it is, or with none kept a page that says why; a
+  # record that is gone lays the kept one, or a page that says none has
+  # come, and passes; a kept record that can't be read is said beside
+  # the record's own fault, with where it is, and fails the pass until a
+  # whole record takes its place; a record that can't be kept is laid
+  # and fails the pass; a link laid where the page goes or where the
+  # record is kept, or left by a pass that was stopped, is replaced and
+  # never written through; and no folder for the page fails saying what
+  # makes one
+  # (tests/open-work-page-test.py), as the command itself, built.
+  open-work-page-shows-the-record-as-text =
+    pkgs.runCommandLocal "open-work-page-shows-the-record-as-text"
+      { nativeBuildInputs = [ pkgs.python3 ]; }
+      ''
+        python3 ${./tests/open-work-page-test.py} ${pkgs.callPackage ./page.nix { }}/bin/open-work-page
+        touch $out
+      '';
+
+  # An account that names the folder and serves local sites lays the
+  # record that comes back into it as their open-work page every quarter
+  # of an hour, in the background, under a bound on its memory and its
+  # time, by the program the other check runs, given of the account's
+  # home only the record's folder, which it reads and may be missing,
+  # the page's, which it writes, and its own state's, which it writes
+  # and the account alone reads, reaching no network, with a record
+  # there or none, into a folder made for it; one that serves no sites,
+  # or names no folder, lays neither the unit nor the timer.
+  open-work-is-laid-as-a-page-as-it-comes =
+    let
+      served = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone = {
+            imports = [ self.homeModules.local-sites ];
+            jitsusama.open-quests.into = "/kept/ledger";
+          };
+        }
+      ]);
+      # One that serves the sites and names no folder, which no other
+      # machine here is.
+      unnamed =
+        (account (bareNixos [
+          self.nixosModules.workstation
+          { home-manager.users.someone.imports = [ self.homeModules.local-sites ]; }
+        ])).systemd.user;
+      inherit (served.systemd.user) services timers tmpfiles;
+      page = "${served.xdg.dataHome}/jitsusama/sites/open-work";
+      line = toString services.open-work-page.Service.ExecStart;
+      unit = services.open-work-page.Unit;
+      unstarted = key: lib.hasPrefix "Condition" key || lib.hasPrefix "Assert" key;
+      program = "${pkgs.callPackage ./page.nix { }}/bin/open-work-page";
+    in
+    holds "open-work-is-laid-as-a-page-as-it-comes"
+      "An account that names a folder for the list of open quests and serves local sites doesn't lay the record that comes back into it as their open-work page every quarter of an hour, runs no pass while no record is there, lays it by another program, outside background.slice or with no bound on its memory or its time, keeps the last whole record where another account reads it, is given more of the account's home than the record's folder to read, the page's to write and its own state's to write, fails to start where the record's folder is not there, reaches a network, misses a quarter slept through, has a timer nothing starts or a folder nothing makes, or an account that serves no sites or names no folder lays the unit or its timer."
+      (
+        served.jitsusama.local-sites.documents == "${served.xdg.dataHome}/jitsusama/sites"
+        && services.open-work-page.Service.Slice == "background.slice"
+        && services.open-work-page.Service.MemoryHigh == "64M"
+        && services.open-work-page.Service.RuntimeMaxSec == "1min"
+        # No condition or assertion of any spelling keeps a pass from starting:
+        # on the service, on its timer, or as a command run before the pass.
+        && !lib.any unstarted (lib.attrNames unit)
+        && !lib.any unstarted (lib.attrNames (timers.open-work-page.Unit or { }))
+        && !(services.open-work-page.Service ? ExecCondition)
+        && services.open-work-page.Service.StateDirectory == "open-work-page"
+        && services.open-work-page.Service.StateDirectoryMode == "0700"
+        && services.open-work-page.Service.ProtectSystem == "strict"
+        && services.open-work-page.Service.ProtectHome == "tmpfs"
+        && services.open-work-page.Service.PrivateTmp
+        && services.open-work-page.Service.BindReadOnlyPaths == [ "-/kept/ledger" ]
+        && services.open-work-page.Service.BindPaths == [ "-${page}" ]
+        && !(services.open-work-page.Service ? ReadWritePaths)
+        && services.open-work-page.Service.PrivateNetwork
+        && services.open-work-page.Service.PrivateUsers
+        &&
+          line
+          == "${program} lay --from /kept/ledger/open-work.txt --into ${page} --kept %S/open-work-page/open-work.txt"
+        && timers.open-work-page.Timer.OnCalendar == "*:07/15"
+        && timers.open-work-page.Timer.Persistent
+        && timers.open-work-page.Install.WantedBy == [ "timers.target" ]
+        && lib.elem "d ${page} 0755 - - -" tmpfiles.rules
+        && services ? open-quests
+        && !(named.systemd.user.services ? open-work-page)
+        && !(named.systemd.user.timers ? open-work-page)
+        && !(unnamed.services ? open-work-page)
+        && !(unnamed.timers ? open-work-page)
+      );
+}

@@ -2,26 +2,33 @@
 //! first on its path: git names a repository and a merge base, and nix
 //! names each side's checks and their derivations from files the test
 //! writes, and records what it's asked to build. The stand-ins and what
-//! the tests share are here; the tests are beside this, a file to each of
-//! building, evaluating, keeping a base, carrying one past a record, what
-//! each check read alone, and the command.
+//! the tests share are here, but nix-store's, which is in `nix_store.rs`;
+//! the tests are beside this, a file to each of building, evaluating, a
+//! base got beside its tree, keeping a base, carrying one past a record,
+//! what each check read alone, and the command.
 
 mod alone;
+mod beside;
 mod building;
 mod carrying;
 mod command;
+mod costing;
 mod evaluating;
 mod holding;
 mod keeping;
 mod lending;
+mod nix_store;
 mod obtaining;
 mod pinning;
+mod probing;
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use nix_store::NIX_STORE;
 
 /// Held while a stand-in is written and while a program is started. The
 /// tests run on threads of one process, and a program started while another
@@ -49,7 +56,15 @@ fn starting() -> MutexGuard<'static, ()> {
 /// `flake.lock` is `lock.<commit>`, once a test writes it. The commit a
 /// clean tree is holds what the tree does: the change to it is `diff`
 /// too, a folder is in it where the tree has one, and its lock is the
-/// tree's. Each change asked for is kept in `diffs`, from and to.
+/// tree's. Each change asked for is kept in `diffs`, from and to. Asked
+/// with `ls-tree -d` whether a commit holds a folder, it names the
+/// folder or says nothing, and once a test writes `probe-fails` it
+/// fails to say, in git's words for a tree it can't read: of every
+/// commit where the file is empty, else of the commit it names. Asked
+/// with `ls-files -z` what the tree tracks under a folder, it names a
+/// file where the tree has the folder, and fails once that file names
+/// `tree`. A test writes `diff` a change a line, and it is given as
+/// git gives it with `-z`.
 const GIT: &str = r#"#!/bin/sh
 case "$1" in
   rev-parse)
@@ -59,6 +74,9 @@ case "$1" in
   branch) if [ -e "$STAND_IN/pushed" ]; then echo "  origin/topic"; fi ;;
   remote) echo https://github.com/someone/thing.git ;;
   -C)
+    if [ "$3" = --literal-pathspecs ]; then
+      root="$2"; shift 3; set -- -C "$root" "$@"
+    fi
     case "$3" in
       merge-base)
         case "$4 $5" in
@@ -69,9 +87,26 @@ case "$1" in
           "--is-ancestor 9876543210fedcba9876") ;;
           *) exit 1 ;;
         esac ;;
-      ls-files) ;;
+      ls-files)
+        if [ "$4 $5" = "-z --" ]; then
+          if grep -qxF tree "$STAND_IN/probe-fails" 2>/dev/null; then
+            echo "fatal: index file corrupt" >&2; exit 128
+          elif [ -d "$STAND_IN/repo/$6" ]; then printf '%s/file\0' "$6"; fi
+        fi ;;
       ls-tree)
-        if [ -e "$STAND_IN/quarantine.json" ]; then
+        if [ "$4 $5" = "-d --full-tree" ]; then
+          if [ -e "$STAND_IN/probe-fails" ]; then
+            if [ ! -s "$STAND_IN/probe-fails" ] || grep -qxF "$6" "$STAND_IN/probe-fails"; then
+              echo "fatal: not a tree object" >&2; exit 128
+            fi
+          fi
+          held=no
+          case "$6" in
+            fedcba9876543210fedc) if [ -d "$STAND_IN/repo/$8" ]; then held=yes; fi ;;
+            *) if grep -qxF "$8" "$STAND_IN/based" 2>/dev/null; then held=yes; fi ;;
+          esac
+          if [ "$held" = yes ]; then printf '040000 tree 0000\t%s\n' "$8"; fi
+        elif [ -e "$STAND_IN/quarantine.json" ]; then
           printf 'tools/merge-net/quarantine.json\0'
         fi ;;
       rev-parse)
@@ -80,15 +115,10 @@ case "$1" in
           cat "$STAND_IN/tree.$commit" 2>/dev/null || echo "tree-of-$commit"
         else cat "$STAND_IN/tree" 2>/dev/null || echo basetree; fi ;;
       diff)
-        echo "$6 ${7:-the tree}" >> "$STAND_IN/diffs"
-        if [ -n "$7" ] && [ "$7" != fedcba9876543210fedc ]; then
+        echo "$7 ${8:-the tree}" >> "$STAND_IN/diffs"
+        if [ -n "$8" ] && [ "$8" != fedcba9876543210fedc ]; then
           cat "$STAND_IN/diff.between" 2>/dev/null
-        else cat "$STAND_IN/diff" 2>/dev/null; fi ;;
-      cat-file)
-        case "$5" in
-          fedcba9876543210fedc:*) [ -d "$STAND_IN/repo/${5#*:}" ] ;;
-          *) grep -qxF "${5#*:}" "$STAND_IN/based" 2>/dev/null ;;
-        esac ;;
+        else cat "$STAND_IN/diff" 2>/dev/null; fi | tr '\t\n' '\0\0' ;;
       show)
         case "$4" in
           fedcba9876543210fedc:flake.lock)
@@ -110,6 +140,20 @@ esac
 /// evaluation of
 /// derivations waits for another to be under way beside it before
 /// answering, and fails if none comes within ten seconds. Once a test
+/// writes `apart`, an evaluation of derivations dwells a moment and fails
+/// if another is under way beside it then; once one writes `counted`, it
+/// dwells so and fails none, and either way how many were under way then
+/// is kept in `under-way`, a line an evaluation. Once a test writes
+/// `base-fails`, the base's names fail to evaluate, leaving `base-failed`,
+/// and an evaluation of derivations answers a second after that file is
+/// there; once one writes `slow-base`, the base's derivations take a
+/// second and a half longer; once one writes `base-names-first`, the
+/// tree's names answer only once the base's are asked, which take half a
+/// second; once one writes `base-chunk-fails`, the tree's first chunk
+/// leaves `tree-began` and waits for the base to fail, the base's first
+/// is killed once a second is under way, leaving `base-failed`, and that
+/// second goes on a second and a half more. Each chunk begun is kept in
+/// `chunks`, a line naming its side. Once a test
 /// writes `vm-beside-build`, the working tree's VM tests answer only once a
 /// build has begun, failing if none begins within ten seconds. Once a test
 /// writes `builds-meet`, a build waits for another under way beside it,
@@ -140,6 +184,16 @@ esac
 /// checks each system has, it answers `systems.json`, or x86_64-linux's
 /// alone. Every evaluation and build must be pure and take no flake's
 /// config, since a fenced session's flake is evaluated on a lent builder.
+/// Each evaluation asked with reads of built paths refused is named in
+/// `refusing` by its side. A base's fails unless a test wrote
+/// `reads-built`, since a base is asked so only of a read its tree was
+/// refused. Once a test writes `reads-built`, a tree's chunk asked so
+/// that holds the words the file gives, or any chunk where it gives
+/// none, fails in the words Nix 2.35.6 said of such a read on 7
+/// December, after a line of its trace where that is asked for; a base's
+/// does once a test writes `base-reads-built`. A tree's chunk fails
+/// otherwise once a test writes `tree-chunk-fails`, and once one writes
+/// `holds`, a chunk holding the words it gives waits for `let-go`.
 /// The flake's source is `source`, and evaluated from it as a plain path
 /// it gives the base's checks.
 const NIX: &str = r#"#!/bin/sh
@@ -260,9 +314,67 @@ case "$3" in
   *'?rev='*|path:*) side=base ;;
 esac
 under_way() { find "$STAND_IN" -maxdepth 1 -name 'evaluating.*' | wc -l; }
+awaited() {
+  tries=0
+  until [ -e "$STAND_IN/$1" ] || [ "$tries" -ge 200 ]; do tries=$((tries + 1)); sleep 0.05; done
+}
 case "$5" in
-  builtins.attrNames) cat "$STAND_IN/$side-names.json" ;;
+  builtins.attrNames)
+    if [ -e "$STAND_IN/base-fails" ] && [ "$side" = base ]; then
+      echo "the base can't be evaluated" >&2; : > "$STAND_IN/base-failed"; exit 1
+    fi
+    if [ -e "$STAND_IN/base-names-first" ] && [ "$side" = base ]; then
+      : > "$STAND_IN/base-naming"; sleep 0.5
+    elif [ -e "$STAND_IN/base-names-first" ]; then
+      awaited base-naming
+    fi
+    cat "$STAND_IN/$side-names.json" ;;
   *)
+    echo "$side" >> "$STAND_IN/chunks"
+    printf '%s %s\n' "$side" "$5" >> "$STAND_IN/chunks-asked"
+    case " $* " in
+      *" --option allow-import-from-derivation false "*)
+        if [ "$side" = base ] && [ ! -e "$STAND_IN/reads-built" ]; then
+          echo "asked the base with reads of built paths refused" >&2; exit 1
+        fi
+        echo "$side" >> "$STAND_IN/refusing"
+        reads=
+        if [ "$side" = base ]; then
+          if [ -e "$STAND_IN/base-reads-built" ]; then reads=1; fi
+        elif [ -e "$STAND_IN/reads-built" ]; then
+          case "$5" in *"$(cat "$STAND_IN/reads-built")"*) reads=1 ;; esac
+        fi
+        if [ -n "$reads" ]; then
+          case " $* " in
+            *" --show-trace "*) echo "while calling the 'pathExists' builtin" >&2 ;;
+          esac
+          echo "error: cannot build '/nix/store/0-built.drv^out' during evaluation" \
+            "because the option 'allow-import-from-derivation' is disabled" >&2
+          exit 1
+        fi ;;
+    esac
+    if [ -e "$STAND_IN/tree-chunk-fails" ] && [ "$side" = working ]; then
+      echo "the tree's chunk was killed" >&2; exit 1
+    fi
+    if [ -e "$STAND_IN/holds" ]; then
+      case "$5" in *"$(cat "$STAND_IN/holds")"*) awaited let-go ;; esac
+    fi
+    if [ -e "$STAND_IN/base-chunk-fails" ] && [ "$side" = working ]; then
+      : > "$STAND_IN/tree-began"; awaited base-failed; sleep 0.3
+    elif [ -e "$STAND_IN/base-chunk-fails" ] && mkdir "$STAND_IN/base-chunk-began"; then
+      awaited base-second-began; sleep 0.2
+      echo "the base's chunk was killed" >&2; : > "$STAND_IN/base-failed"; exit 1
+    elif [ -e "$STAND_IN/base-chunk-fails" ]; then
+      : > "$STAND_IN/base-second-began"; awaited base-failed; sleep 1.5
+    fi
+    if [ -e "$STAND_IN/base-fails" ]; then
+      tries=0
+      until [ -e "$STAND_IN/base-failed" ] || [ "$tries" -ge 200 ]; do
+        tries=$((tries + 1)); sleep 0.05
+      done
+      sleep 1
+    fi
+    if [ -e "$STAND_IN/slow-base" ] && [ "$side" = base ]; then sleep 1.5; fi
     if [ -e "$STAND_IN/meet" ]; then
       mkdir "$STAND_IN/evaluating.$$"
       tries=0
@@ -273,6 +385,16 @@ case "$5" in
         sleep 0.05
       done
       rmdir "$STAND_IN/evaluating.$$"
+    fi
+    if [ -e "$STAND_IN/apart" ] || [ -e "$STAND_IN/counted" ]; then
+      mkdir "$STAND_IN/evaluating.$$"
+      sleep 0.3
+      beside=$(under_way)
+      echo "$beside" >> "$STAND_IN/under-way"
+      rmdir "$STAND_IN/evaluating.$$"
+      if [ -e "$STAND_IN/apart" ] && [ "$beside" -ge 2 ]; then
+        echo "evaluated beside another" >&2; exit 1
+      fi
     fi
     if [ -e "$STAND_IN/vm-beside-build" ] && [ "$side" = working ]; then
       case "$5" in
@@ -295,10 +417,12 @@ esac
 /// it was given, and journals the build as sent from the lent builder, as
 /// `nix-offload there` does. Once a test writes `takes-changed`, it says
 /// it takes `--changed`, `takes-never-ask` adds `--never-ask`,
-/// `takes-first` adds `--first`, and `takes-builds-itself` adds that
-/// this machine builds for itself. A run
+/// `takes-first` adds `--first`, `takes-builds-itself` adds that
+/// this machine builds for itself, and `takes-waits-behind` that it has
+/// a run told to wait behind do so. A run
 /// sent so is recorded with the folder it started in, and whether it
-/// asked to wait for its turn in `changed-waits`, and exits with
+/// asked to wait for its turn in `changed-waits`, which reads `unset`
+/// where the variable wasn't handed to it at all, and exits with
 /// `changed-exit`'s number, or 0. Once a test writes `sends-once`, no
 /// builder takes a build after the first it was sent. The flake of each
 /// build sent is kept in `sent-each`, and once one is sent the tree's
@@ -313,12 +437,13 @@ if [ "$2" = --takes ]; then
   [ -f "$STAND_IN/takes-changed" ] && printf 'tree\nchanged\n'
   [ -f "$STAND_IN/takes-never-ask" ] && printf 'never-ask\n'
   [ -f "$STAND_IN/takes-first" ] && printf 'first\n'
+  [ -f "$STAND_IN/takes-waits-behind" ] && printf 'waits-behind\n'
   [ -f "$STAND_IN/takes-builds-itself" ] && printf 'builds-itself\n'
   exit 0
 fi
 if [ "$2" = --changed ] || [ "$3" = --changed ] || [ "$4" = --changed ]; then
   { pwd; printf '%s\n' "$@"; } > "$STAND_IN/changed"
-  printf '%s\n' "${NIX_OFFLOAD_WAITS_HERE-}" > "$STAND_IN/changed-waits"
+  printf '%s\n' "${NIX_OFFLOAD_WAITS_HERE-unset}" > "$STAND_IN/changed-waits"
   exit "$(cat "$STAND_IN/changed-exit" 2>/dev/null || echo 0)"
 fi
 [ -f "$STAND_IN/sends-once" ] && [ -f "$STAND_IN/sent" ] && exit 75
@@ -331,83 +456,6 @@ if [ -f "$STAND_IN/dirty-once-sent" ]; then rm -f "$STAND_IN/clean"; fi
 mkdir -p "$XDG_STATE_HOME/nix-offload"
 echo "{\"flake\":\"$4\",\"on\":\"lent\",\"sent\":4321}" \
   >> "$XDG_STATE_HOME/nix-offload/there.jsonl"
-"#;
-
-/// nix-store as changed-checks asks it what takes the flake's source in:
-/// what `referrers` lists, once a test writes it, and else nothing; and,
-/// once asked of the copy of the source `nix store add` names, what
-/// `copy-referrers` lists too. Asked where a source with a NAR hash sits,
-/// it says `fixed.<hash>`, once a test writes it. Asked whether it holds
-/// paths as valid, it answers as nix-store 2.35.6 was seen to on 6
-/// December, and records what it was asked in `validity-asked`, a line
-/// an ask:
-/// - its store's folder is the stand-in's own, and a path is in it by
-///   the folder its file is in, however that is spelled; a path within
-///   a folder there is answered of as that folder; a path elsewhere,
-///   or not written from the root, is not in the store, which fails
-///   the ask whole;
-/// - it holds each path that is a file but those `invalid` lists, once a
-///   test writes it; told to `--print-invalid`, it names each it doesn't
-///   hold as the store spells it and ends well, and otherwise says of
-///   the first what Nix says and fails;
-/// - a word beginning `-` before a `--` is an option taken, which it
-///   records in `flags-taken`, and one after it is an unknown flag;
-/// - once a test writes `store-down`, it can't be asked, and says so;
-/// - once a test writes `store-slow`, it dwells a moment before it
-///   answers, so asks made beside each other are under way together;
-/// - once a test writes `names-also`, it names each path that lists
-///   too, as it would a path asked of under another spelling.
-const NIX_STORE: &str = r#"#!/bin/sh
-if [ "$1" = --print-fixed-path ]; then
-  cat "$STAND_IN/fixed.$4" 2>/dev/null || exit 1
-  exit 0
-fi
-if [ "$1" = --check-validity ]; then
-  shift
-  echo "$@" >> "$STAND_IN/validity-asked"
-  [ -e "$STAND_IN/store-slow" ] && sleep 0.3
-  if [ -e "$STAND_IN/store-down" ]; then
-    echo "error: cannot connect to socket at '/nix/var/nix/daemon-socket/socket': \
-No such file or directory" >&2
-    exit 1
-  fi
-  listed=
-  while [ $# -gt 0 ] && [ "$1" != -- ]; do
-    case "$1" in
-      --print-invalid) listed=yes ;;
-      -*) echo "$1" >> "$STAND_IN/flags-taken" ;;
-      *) break ;;
-    esac
-    shift
-  done
-  [ "$1" = -- ] && shift
-  for path in "$@"; do
-    case "$path" in
-      -*) echo "error: unknown flag '$path'" >&2; exit 1 ;;
-      /*) ;;
-      *) echo "error: path \"$path\" is not in the Nix store" >&2; exit 1 ;;
-    esac
-    in=$(cd "$(dirname "$path")" 2>/dev/null && pwd)
-    case "$in" in
-      "$STAND_IN") path="$in/$(basename "$path")" ;;
-      "$STAND_IN"/*) within=${in#"$STAND_IN"/}; path="$STAND_IN/${within%%/*}" ;;
-      *) echo "error: path '$path' is not in the Nix store" >&2; exit 1 ;;
-    esac
-    if grep -qxF "$path" "$STAND_IN/invalid" 2>/dev/null || [ ! -e "$path" ]; then
-      [ -n "$listed" ] || { echo "error: path '$path' is not valid" >&2; exit 1; }
-      echo "$path"
-    fi
-  done
-  [ -n "$listed" ] && cat "$STAND_IN/names-also" 2>/dev/null
-  exit 0
-fi
-[ "$1 $2" = "--query --referrers-closure" ] || exit 1
-shift 2
-cat "$STAND_IN/referrers" 2>/dev/null
-for path in "$@"; do
-  [ "$path" = "$STAND_IN/copy" ] && cat "$STAND_IN/copy-referrers" 2>/dev/null
-done
-exit 0
 "#;
 
 /// strace as changed-checks asks it: the trace it writes is `trace`, each
@@ -579,6 +627,9 @@ impl StandIn {
             // The stand-in nix-store's store is its folder, as Nix is
             // told of a store elsewhere than /nix/store.
             .env("NIX_STORE_DIR", &self.folder)
+            // Unset, whatever the run of the tests was itself told, so a
+            // case reads only what changed-checks sets.
+            .env_remove("NIX_OFFLOAD_WAITS_HERE")
             .envs(told.iter().copied())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())

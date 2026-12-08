@@ -23,11 +23,12 @@ let
   # bat finds a theme of its own only in its cache, which home-manager
   # rebuilds at every activation: 0.7 s of each switch on the laptop, and
   # 0.9 s of a test machine's boot, on the path to signing in. It's built
-  # here once instead, and the account's cache folder is it.
+  # here once instead, and the account's cache folder is it. cache.sh
+  # builds it, and takes out of it the moment bat says it was built, so two
+  # builds of it are the same bytes.
   cache = pkgs.runCommandLocal "bat-cache" { } ''
-    mkdir -p source/themes
-    cp ${themeFile}/Jitsusama.tmTheme source/themes/
-    ${lib.getExe config.programs.bat.package} cache --build --source source --target $out
+    ${lib.getExe pkgs.bash} ${./cache.sh} ${lib.getExe config.programs.bat.package} \
+      ${themeFile}/Jitsusama.tmTheme $out
   '';
   cacheFolder = "${config.xdg.cacheHome}/bat";
 in

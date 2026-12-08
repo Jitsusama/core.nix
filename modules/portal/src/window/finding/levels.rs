@@ -1,0 +1,212 @@
+//! The levels of the finder's tree: what each list holds as the node
+//! now says it, and the way out of one and in to another, as `-` and
+//! Return go through the folders of his file buffer.
+
+use std::io::Write;
+
+use super::super::Window;
+use crate::cells::{self, Cell, Standing};
+use crate::finder::{self, Found, Lists};
+use crate::lines::{self, Under};
+use crate::modes::Step;
+use crate::outline;
+use crate::quests::{self, Quest};
+use crate::receptors;
+use crate::talks;
+
+impl<Out: Write> Window<Out> {
+    /// Finds again over what's typed and what the node now holds, in
+    /// the order the list was last laid in.
+    pub(super) fn find(&mut self) {
+        // Another window of the realm's may have shown a cell since
+        // the list was last found, and what it wrote is a small file.
+        self.seen.read();
+        let Some(typed) = self.sought() else {
+            return;
+        };
+        let all = cells::sessions(&self.held);
+        let needs = |cell: &Cell| cell.standing == Standing::NeedsYou;
+        // The cell shown is never one: each turn it takes is seen as
+        // the node says it.
+        let changed = |cell: &Cell| {
+            let turn = self.order.turns.get(&cell.address).map(String::as_str);
+            self.seen.changed(&cell.address, turn)
+        };
+        let ordered = |typed: &str| finder::matching(&all, typed, &self.finding.order);
+        // A quest stands where the worst of its cells does in the list
+        // of every cell, so the first row is the quest of that list's.
+        let grouped = || quests::among(&ordered(""));
+        let within = |quest: &Quest| quests::answers(quest, typed);
+        let quest = self.finding.quest.as_ref().map(|(id, _)| id);
+        let works = |cell: &Cell| Some(&cell.quest) == quest;
+        // The node keeps a receptor among its cells, beside the
+        // sessions, so the watch that holds them holds these.
+        let sensing = || receptors::among(self.held.records().map(|(_, record)| record));
+        // What he said is held by a watch of its own, each named by
+        // what the cell it went to is called now, as that cell's own
+        // row calls it.
+        let named = |address: &str| cells::at(&self.held, address).map(|cell| cell.name);
+        let talked = || talks::among(self.said.records(), cells::now(), named);
+        let lists = self.finding.lists;
+        // The screen of the cell shown is read once, and only where
+        // its parts are listed or counted: it holds ten thousand rows.
+        let parted = match lists {
+            Lists::Outline | Lists::All => self.joined.outline().0,
+            _ => Vec::new(),
+        };
+        // What each cell says of itself is as the node last listed
+        // it, under the cells in the order the list of every cell has
+        // them; a quest's name stands for its cells there. Until it
+        // has listed them no cell is a row, one that asks neither:
+        // what the cells ask alone would read as all they say.
+        let every = || {
+            let listed = self.finding.lines.as_ref()?;
+            Some(lines::among(
+                &ordered(""),
+                listed,
+                &cells::wants(&self.held),
+            ))
+        };
+        let said = |typed: &str| {
+            let quests = grouped();
+            let quested = |cell: &Cell| {
+                let named = quests.iter().find(|quest| quest.id == cell.quest);
+                named.map(|quest| quest.name.clone()).unwrap_or_default()
+            };
+            lines::answering(every().unwrap_or_default(), typed, quested)
+        };
+        let rows = |(cell, lines): Under| {
+            let lines = lines.into_iter().map(Found::Line);
+            std::iter::once(Found::Cell(cell)).chain(lines)
+        };
+        let holds = |lists: Lists| match lists {
+            Lists::Needing => all.iter().filter(|cell| needs(cell)).count(),
+            Lists::Changed => all.iter().filter(|cell| changed(cell)).count(),
+            Lists::Cells => all.len(),
+            Lists::Quests => grouped().len(),
+            Lists::Quest => all.iter().filter(|cell| works(cell)).count(),
+            Lists::Receptors => sensing().len(),
+            Lists::Said => talked().len(),
+            Lists::Outline => parted.len(),
+            // Every row a word could find, the older things a cell
+            // did among them, which nothing typed doesn't list: a
+            // word then never finds more than the list is said to hold.
+            Lists::Search => every().into_iter().flatten().flat_map(rows).count(),
+            Lists::All => Lists::WITHIN.len(),
+        };
+        let cells = || ordered(typed).into_iter();
+        let found = match lists {
+            Lists::All => finder::lists(typed, holds),
+            Lists::Cells => cells().map(Found::Cell).collect(),
+            // In the order the list of every cell has them at its
+            // head, so the first row is the same cell in both.
+            Lists::Needing => cells().filter(needs).map(Found::Cell).collect(),
+            Lists::Changed => cells().filter(changed).map(Found::Cell).collect(),
+            Lists::Quests => {
+                let answering = grouped().into_iter().filter(within);
+                answering.map(Found::Quest).collect()
+            }
+            Lists::Quest => cells().filter(works).map(Found::Cell).collect(),
+            Lists::Receptors => {
+                let answering = |receptor: &_| receptors::answers(receptor, typed);
+                let answering = sensing().into_iter().filter(answering);
+                answering.map(Found::Receptor).collect()
+            }
+            Lists::Said => {
+                let answering = |talk: &_| talks::answers(talk, typed);
+                let answering = talked().into_iter().filter(answering);
+                answering.map(Found::Said).collect()
+            }
+            Lists::Outline => {
+                let answering = |part: &&_| outline::answers(part, typed);
+                let answering = parted.iter().filter(answering).cloned();
+                answering.map(Found::Part).collect()
+            }
+            Lists::Search => said(typed).into_iter().flat_map(rows).collect(),
+        };
+        // A quest's name follows its cells, so the title over them
+        // does; one whose last cell has gone keeps the name it had.
+        let named = |held: &Quest| Some(&held.id) == quest;
+        let renamed = match lists {
+            Lists::Quest => grouped().into_iter().find(named),
+            _ => None,
+        };
+        self.finding.all = holds(lists);
+        self.finding.found = found;
+        if let (Some(now), Some((_, name))) = (renamed, self.finding.quest.as_mut()) {
+            *name = now.name;
+        }
+    }
+
+    /// Goes out a level from the finder's list, as `-` goes up to the
+    /// folder that holds the one his file buffer shows: to the list
+    /// that holds the one he is in, the choice on the row he came out
+    /// of, with what he typed there. From the list that names every
+    /// other there's no further out, which it says, changing nothing.
+    pub(in crate::window) fn out(&mut self) {
+        if !self.floats() {
+            return;
+        }
+        let from = self.finding.lists;
+        let Some(to) = from.parent() else {
+            self.modes.note = Some(vec!["nothing is further out".to_owned()]);
+            return;
+        };
+        // A quest's row is known by the quest's id, a list's by its
+        // title.
+        let quest = self.finding.quest.take().filter(|_| from == Lists::Quest);
+        let left = quest.map_or_else(|| from.title().to_owned(), |(id, _)| id);
+        let mut outer = std::mem::take(&mut self.finding.outer);
+        let typed = outer.pop().unwrap_or_default();
+        self.leaves(outer);
+        self.modes.relisted(typed);
+        self.finding.lists = to;
+        self.finding.order.clone_from(&self.order);
+        self.find();
+        let choice = &mut self.finding.choice;
+        choice.rest_on(&left, &self.finding.found);
+        self.read_lines();
+    }
+
+    /// Forgets the list he leaves for another level, but what the
+    /// finder keeps through every level: what was typed at each
+    /// level `outer`, and the lines the node last listed it.
+    fn leaves(&mut self, outer: Vec<String>) {
+        let lines = std::mem::take(&mut self.finding.lines);
+        self.forgets();
+        self.finding.outer = outer;
+        self.finding.lines = lines;
+    }
+
+    /// Goes in to a list from the one that names it, as Return goes
+    /// into a folder: nothing is typed over it, the choice is on its
+    /// first row, and the keys stay the prompt's or the list's. Where
+    /// it's a quest's cells he goes in to, `quest` is its id and name.
+    /// The outline is gone in to on the part he stands in, as `g O`
+    /// floats it: its first row is the oldest the screen keeps, as
+    /// far from what he reads as the list goes.
+    pub(super) fn goes_in(&mut self, lists: Lists, quest: Option<(String, String)>) {
+        let mut outer = std::mem::take(&mut self.finding.outer);
+        outer.push(self.sought().unwrap_or_default().to_owned());
+        self.leaves(outer);
+        self.finding.lists = lists;
+        self.finding.quest = quest;
+        self.modes.relisted(String::new());
+        self.choose(Step::First);
+        self.read_lines();
+        if lists == Lists::Outline {
+            self.rests_where_he_stands();
+        }
+    }
+
+    /// Rests the outline's choice on the part the window's own cursor
+    /// is in, or the nearest above it, and leaves it on the first
+    /// where the cursor is over every part.
+    pub(super) fn rests_where_he_stands(&mut self) {
+        let (parts, stands) = self.joined.outline();
+        if let Some(part) = outline::holding(&parts, stands) {
+            let choice = &mut self.finding.choice;
+            choice.rest_on(&part.key, &self.finding.found);
+        }
+    }
+}

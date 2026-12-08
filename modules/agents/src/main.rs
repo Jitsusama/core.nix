@@ -23,7 +23,8 @@
 //! file of what Joel said of those (where each session's window sat is
 //! kept beside it, in arrangement.json, and where those moving onto pi's
 //! host sat, in kept-places.json), LANDED its file of the landings he
-//! has read, STEER the harness's steer folders, which keep each
+//! has read (those it saw in a session's presence are kept beside it, in
+//! landings-seen.json), STEER the harness's steer folders, which keep each
 //! session's talks, SHELLS the launcher's own folders, where it kept them
 //! before the daemon did, SWITCHED update-to-main's answer to its last
 //! ask and CLONE a clone of core's, which together say what of core's
@@ -43,7 +44,7 @@ use std::process::ExitCode;
 use std::rc::Rc;
 use std::sync::mpsc::RecvTimeoutError;
 use std::sync::{Arc, mpsc};
-use std::time::{Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use terminal_kit::{Exit, Failure, Help};
 
@@ -53,14 +54,17 @@ use agents::asker;
 use agents::cells;
 use agents::clock;
 use agents::feedback::{self, Landings};
+use agents::floor::Floor;
 use agents::inputs::Inputs;
 use agents::kept_places::KeptPlaces;
 use agents::landed::Reading;
+use agents::makings::Makings;
 use agents::offers;
 use agents::places;
 use agents::reopen::Kept;
 use agents::row::Words;
 use agents::said::Said;
+use agents::seen::Seen;
 use agents::served::Served;
 use agents::session::Session;
 use agents::sources::{self, Heard, Paths};
@@ -279,8 +283,19 @@ fn own(
             let _ = told.send(Heard::Opened(address.to_owned(), now));
             return Some(json!({"heard": address}));
         }
+        // What a line told, a want answered or a row's act changes comes
+        // back through the node's watches, so the loop is told he asked,
+        // and makes the rows at once for a moment after (floor.rs): as
+        // the ask comes, and again once the node has taken it, since the
+        // node is given five seconds to answer and his moment, counted
+        // from the ask alone, could be over before it had.
         if said["ask"] == "tell" {
-            return Some(tell::answer(said, &routes, node.as_deref(), now));
+            let _ = told.send(Heard::Asked);
+            let answer = tell::answer(said, &routes, node.as_deref(), now);
+            if answer.get("sent").is_some_and(node_took) {
+                let _ = told.send(Heard::Asked);
+            }
+            return Some(answer);
         }
         // Joel's words on a landing, sent to whoever landed it, and the
         // line kept of a talk told the loop, whose drawer says how it went.
@@ -304,15 +319,37 @@ fn own(
                 Err(why) => json!({"error": {"code": "not-an-ask", "message": why}}),
             });
         }
+        if said["ask"] == "answer" {
+            let _ = told.send(Heard::Asked);
+        }
         if let Some(answered) = wants.answer(said, node.as_deref(), now) {
+            if node_took(&answered) {
+                let _ = told.send(Heard::Asked);
+            }
             return Some(answered);
         }
-        acts::steer_of(said, now).map(|steer| match &node {
-            Some(node) => acts::done(steer, node),
-            None => json!({"error": {"code": "unsteered",
-                "message": "this machine runs no node to steer it through"}}),
+        acts::steer_of(said, now).map(|steer| {
+            let _ = told.send(Heard::Asked);
+            let answer = match &node {
+                Some(node) => acts::done(steer, node),
+                None => json!({"error": {"code": "unsteered",
+                    "message": "this machine runs no node to steer it through"}}),
+            };
+            if node_took(&answer) {
+                let _ = told.send(Heard::Asked);
+            }
+            answer
         })
     })
+}
+
+/// Whether the node may have taken the ask `answer` is to: it answered
+/// with no error, or was sent it and fell silent, so what came of it may
+/// yet come back through its watches.
+fn node_took(answer: &Value) -> bool {
+    answer
+        .get("error")
+        .is_none_or(|error| error["code"] == "unanswered")
 }
 
 /// Start New Work, where it can begin, whether the cloud can take it, and
@@ -416,6 +453,24 @@ fn sprouts_for_the_shell(
     ]);
 }
 
+/// The launcher opening on Agents asks the daemon nothing: its watch,
+/// paced while it's shut, is kept on with no pace. That's Joel looking,
+/// so the loop hears it as his and makes what the floor still owed
+/// (floor.rs): the rows he reads and acts on are then a making old, not
+/// up to a second, and what he does next that the shell sends the node
+/// itself, a wake or Deal With It, shows at once inside his three
+/// seconds. The shell drops the pace for a program walking the launcher
+/// from outside too, so a walk lifts the floor as he does, until the
+/// shell tells the daemon of his acts and an opening need lift nothing.
+/// What the watch held back is told before this making, and what the
+/// launcher takes of the two as an opening's rows being made is its own
+/// to say (Steady.js's making).
+fn openings_for_the_shell(shared: &Shared, told: mpsc::Sender<Heard>) {
+    shared.on_unpaced(Box::new(move || {
+        let _ = told.send(Heard::Asked);
+    }));
+}
+
 /// Follows the node: every kind of record it holds that Agents reads.
 fn follow_node(node: &Path, to: &mpsc::Sender<Heard>) {
     sources::follow(node.to_owned(), "session", Heard::Sessions, to.clone());
@@ -447,26 +502,31 @@ fn follow_windows(windows: &Path, to: &mpsc::Sender<Heard>) {
     );
 }
 
-/// Everything said, waiting at most a minute for it, or less where
-/// places are to be kept once the windows are still, or a want's hour, a
-/// landing's day or Joel's day ends ([`clock::wait_for`]); none once
-/// that wait ends, and an error once nothing can be said any more.
-fn hear(
-    heard: &mpsc::Receiver<Heard>,
-    still: &Still,
-    inputs: &Inputs,
-) -> Result<Vec<Heard>, RecvTimeoutError> {
+/// How long the loop waits at `at` for something to be said: a minute at
+/// most, or less where places are to be kept once the windows are still,
+/// a making owed is held by the floor between them (floor.rs), or a
+/// want's hour, a landing's day or Joel's day ends ([`clock::wait_for`]).
+fn wait((still, floor): (&Still, &Floor), inputs: &Inputs, at: Instant) -> Duration {
     let now = clock::now_ms();
     let ms = i64::try_from(now).unwrap_or(i64::MAX);
-    let wait = clock::wait_for(
-        still.wait(Instant::now()),
+    clock::wait_for(
+        [still.wait(at), floor.wait(at)].into_iter().flatten().min(),
         &[
             inputs.put_off.wait(now),
             inputs.landed_due(ms),
             clock::day_ends_in(ms),
         ],
-    );
-    let first = match heard.recv_timeout(wait) {
+    )
+}
+
+/// Everything said, waiting for it as long as [`wait`] says; none once
+/// that wait ends, and an error once nothing can be said any more.
+fn hear(
+    heard: &mpsc::Receiver<Heard>,
+    waits: (&Still, &Floor),
+    inputs: &Inputs,
+) -> Result<Vec<Heard>, RecvTimeoutError> {
+    let first = match heard.recv_timeout(wait(waits, inputs, Instant::now())) {
         Ok(first) => Some(first),
         Err(RecvTimeoutError::Timeout) => None,
         Err(gone) => return Err(gone),
@@ -496,6 +556,7 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
         kept_places: KeptPlaces::read(&paths.kept_places)
             .unwrap_or_else(|| KeptPlaces::from_shell(&paths.shells)),
         fed_back: feedback::kept(&paths.landed.with_file_name(FEEDBACK)),
+        seen: Seen::read(&Seen::beside(&paths.landed)),
         put_off: PutOff::read(
             &paths.kept.with_file_name(wants::PUT_OFF_FILE),
             clock::now_ms(),
@@ -523,6 +584,23 @@ fn vocabulary(path: &Path) -> Result<Words, Failure> {
             )
             .because(why)
         })
+}
+
+/// Takes the shell's connections on the daemon's socket from here on.
+///
+/// # Errors
+///
+/// 1 when it can't listen on its socket.
+fn listening(shared: &Arc<Shared>, socket: &Path) -> Result<(), Failure> {
+    let listener = serve::listen(socket).map_err(|why| {
+        Failure::new(
+            Exit::Failed,
+            format!("agents can't listen on {}", socket.display()),
+        )
+        .because(why.to_string())
+    })?;
+    serve::accept(Arc::clone(shared), listener);
+    Ok(())
 }
 
 /// Serves the rows until the sources it hears from are gone.
@@ -562,16 +640,8 @@ fn serve(args: Args) -> Result<(), Failure> {
         to.clone(),
         (Arc::clone(&starts_told), starts_said),
     );
-    match serve::listen(&args.socket) {
-        Ok(listener) => serve::accept(Arc::clone(&shared), listener),
-        Err(why) => {
-            return Err(Failure::new(
-                Exit::Failed,
-                format!("agents can't listen on {}", args.socket.display()),
-            )
-            .because(why.to_string()));
-        }
-    }
+    openings_for_the_shell(&shared, to.clone());
+    listening(&shared, &args.socket)?;
     if let Some(node) = args.node {
         follow_node(&node, &to);
         starts_stopped::follow(node.clone(), starts_told);
@@ -611,17 +681,24 @@ fn serve(args: Args) -> Result<(), Failure> {
     let mut served = Served::default();
     let mut held_landed = Rc::clone(served.landed());
     let mut still = Still::default();
-    while let Ok(said) = hear(&heard, &still, &inputs) {
+    let mut makings = Makings::from(Instant::now());
+    let mut floor = Floor::default();
+    while let Ok(said) = hear(&heard, (&still, &floor), &inputs) {
         // The rows are made again only once something they read may have
         // moved, or a time came due, as a want put off needs Joel again:
         // the node says each live session again as its presence is
         // written, and making them at each kept the daemon at 57 to 85%
         // of a core (perf, 2026-12-02).
         let ms = i64::try_from(clock::now_ms()).unwrap_or(i64::MAX);
-        if !inputs.heard_all(said, &mut still, &paths, (Instant::now(), ms)) {
+        let began = Instant::now();
+        // What the fleet says of itself is made at most once a second;
+        // what Joel asks, and all that's heard just after, at once.
+        let heard = (&mut still, &mut floor);
+        let Some(ahead) = inputs.weighed(said, heard, &paths, (began, ms)) else {
             continue;
-        }
+        };
         let moved = served.take(inputs.made());
+        let any_moved = !moved.is_empty();
         // The landings are read again only once they were made again, and
         // only what moved is told: 4,997 of them, read and cloned at every
         // move, kept the daemon at 49% of a core (perf, 2026-11-16). Made
@@ -635,15 +712,20 @@ fn serve(args: Args) -> Result<(), Failure> {
             }
         }
         if !moved.is_empty() {
-            wants.hold(served.all());
+            wants.hold(served.but_landed());
             shared.mend(moved.changed, &moved.gone, json!({}));
         }
-        // A quest can change whom a line reaches with no row moving.
+        // A quest can change whom a line reaches with no row moving. No
+        // window's record is among Landed's, so those aren't read.
         routes.hold(
             inputs.sessions.records().map(|(_, one)| Session(one)),
             inputs.quests.records().map(|(_, one)| one),
-            served.all(),
+            served.but_landed(),
         );
+        makings.made(began.elapsed(), any_moved, ahead);
+        if let Some(line) = makings.said(Instant::now()) {
+            eprintln!("{line}");
+        }
     }
     Ok(())
 }

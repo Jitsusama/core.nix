@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::DAY;
 use crate::card::one_line;
 use crate::findings::Entry;
+use crate::mesh::stamped_at;
 use crate::owe::{self, Owed};
 
 pub mod shown;
@@ -26,7 +27,7 @@ use super::measures::way_out::{calls, path, relay};
 use super::measures::{
     BLIND, Class, FINDINGS, FIRST_WORK, HELD, HELD_BY_A_HOLD, Measure, UNRUN, UNSEEN, UNTAKEN,
     UNTESTED, WORLD_HERE, apps, causes, childless_of, heavy, held_for_good, held_unseen, rounds,
-    ruled, site, spared, wear, worst,
+    ruled, site, spared, to_see, uncarried, wear, worst,
 };
 
 /// How long a queue's ask has before it goes late, as the queues say it,
@@ -87,10 +88,11 @@ const DRAG: &str = "drag";
 /// Text from outside cadence, a finding's or a miss's words, a file's or
 /// a cell's line, quoted, with what can't be said flattened and its own
 /// quotes turned, so it can't close its quote and read as cadence's, nor
-/// forge a numbered line of the question.
+/// forge a numbered line of the question. A direction mark is flattened
+/// as the card's lines flatten it (`one_line`), so a title can't turn
+/// the words after it either.
 fn quoted(text: &str) -> String {
-    let flat = text
-        .replace(char::is_control, " ")
+    let flat = one_line(text)
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ");
@@ -229,6 +231,31 @@ struct Filed {
     says: String,
     names: Vec<String>,
     text: String,
+}
+
+impl Filed {
+    /// Whether it asks its owner of their changes behind a median
+    /// (`asks_of_changes`).
+    fn of_changes(&self) -> bool {
+        self.key
+            .strip_prefix("hour:")
+            .is_some_and(|key| asks_of_changes(key, &self.owner))
+    }
+
+    /// The time its owner has to answer, filed of a measure of `class`,
+    /// before the day judges whether they're on it. A queue's ask is
+    /// answered by a change weighed against others, which takes longer.
+    /// An ask of changes closes by its age a day after it's asked, so due
+    /// then it could be said late by a day read before the hour that
+    /// closes it, beside an owner with nothing left to do: it is given a
+    /// week, as a claim's is ([`RULED_DUE`]).
+    fn due_in(&self, class: Class) -> i64 {
+        match class {
+            Class::Queues => QUEUE_DUE,
+            _ if self.of_changes() => RULED_DUE,
+            _ => DAY,
+        }
+    }
 }
 
 /// What a miss's owner is asked, by what holds it open, `held`: nothing yet
@@ -443,14 +470,23 @@ fn filed_by_kind(
     if m.key.starts_with(QUEUE) {
         return vec![queue_asked(m, says)];
     }
+    if m.key == to_see::KEY {
+        return vec![landings_asked(m, says)];
+    }
     if m.key == UNTESTED {
         return untested_asked(m, &says);
     }
     if let Some(what) = on_the_way(&m.key) {
         return vec![on_the_way_asked(m, &what, says)];
     }
+    if unowned(m) {
+        return Vec::new();
+    }
     let owners = by_owner(m);
     let (is, yours) = told_as(rank);
+    if m.key == uncarried::UNREAD {
+        return vec![counts_asked(m, yours, says)];
+    }
     if !owners.is_empty() {
         return owners
             .into_iter()
@@ -602,6 +638,31 @@ fn on_the_way_asked(m: &Measure, what: &str, says: String) -> Filed {
         ),
         says,
         names: Vec::new(),
+    }
+}
+
+/// The ask to the keeper of the open work about its counts gone unread.
+/// It names the file, which only the machine's settings say. The sweep
+/// running again is the fix itself, so it closes the hour the counts
+/// are read with no fix to name: held to a fix shown, a sweep back
+/// stayed open, marked back, until its keeper named a fix or a week
+/// passed. It names no stop: each after a read is asked of anew
+/// (`unheard`).
+fn counts_asked(m: &Measure, yours: &str, says: String) -> Filed {
+    let from = uncarried::file(m).map_or_else(String::new, |file| {
+        format!(" They are read from {}.", quoted(file))
+    });
+    Filed {
+        key: format!("hour:{}", m.key),
+        owner: m.owner.clone(),
+        names: Vec::new(),
+        text: format!(
+            "cadence hour: {yours}, {says}.{from} Until they're read the card can't say \
+             how much open work no live session carries. Please reply with what stopped \
+             the sweep that writes them and its fix, taking it in his order of importance \
+             and never by a date. It closes by itself once the counts are read again."
+        ),
+        says,
     }
 }
 
@@ -791,12 +852,51 @@ fn queue_asked(m: &Measure, says: String) -> Filed {
     }
 }
 
+/// The ask of landings in a row that gave him nothing to see. The
+/// measure's own words name no session, so the ask names each run past
+/// his rule, where he sees them, and what closes it, since nothing the
+/// orchestrator fixes itself brings the figure in: a session named lands
+/// something for him, or its run leaves the day.
+fn landings_asked(m: &Measure, says: String) -> Filed {
+    let runs = m
+        .behind
+        .iter()
+        .map(|run| quoted(run))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let most = to_see::IN_A_ROW;
+    Filed {
+        key: format!("hour:{}", m.key),
+        owner: m.owner.clone(),
+        names: Vec::new(),
+        text: format!(
+            "cadence hour: his rule on landings is past, and yours to steer: {says}. Past it: \
+             {runs}. `cadence landed` on this machine lists each landing and what it gave him. \
+             Please have each session named land next something he can see or use, saying \
+             what after `For the person:` in its landing's line. It closes by itself once no \
+             session's run is past {most}: when one lands something for him, or its run leaves \
+             the day."
+        ),
+        says,
+    }
+}
+
 /// A routed measure's lines, a clean measure's files or a cell measure's
 /// cells, by the owner each is said with; empty for every other class.
+/// A line said with no owner is no one's, as a measure owned by no one
+/// is (`asked_whole`), and is left out: filed, it was an ask no one was
+/// told of and no answer could close, which each reader of these owners
+/// then had to tell from an ask of someone's. Where every line is no
+/// one's the measure files nothing (`unowned`).
 pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
     let mut owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
     if routed(m) {
-        for (file, owner) in m.behind.iter().filter_map(|line| line.rsplit_once(" · ")) {
+        let owned = m
+            .behind
+            .iter()
+            .filter_map(|line| line.rsplit_once(" · "))
+            .filter(|(_, owner)| !owner.is_empty());
+        for (file, owner) in owned {
             owners
                 .entry(owner.to_owned())
                 .or_default()
@@ -804,6 +904,20 @@ pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
         }
     }
     owners
+}
+
+/// Whether a routed measure's lines are all said with no owner, which
+/// `by_owner` then leaves empty. It files nothing: asked of the whole,
+/// its own owner was woken for lines that woke nobody before they were
+/// left out. One with no lines at all is still its owner's, whole.
+fn unowned(m: &Measure) -> bool {
+    let said: Vec<&str> = m
+        .behind
+        .iter()
+        .filter_map(|line| line.rsplit_once(" · "))
+        .map(|(_, owner)| owner)
+        .collect();
+    routed(m) && !said.is_empty() && said.iter().all(|owner| owner.is_empty())
 }
 
 /// Whether a measure's lines each name their own owner, after ` · `, so
@@ -822,9 +936,11 @@ const OF_CHANGES: [&str; 2] = ["edit-to-merge", "files-per-change"];
 const CHANGES_CLOSE: &str =
     "its figure is back in or it names none of yours, or a day after it's asked";
 
-/// How long a change its owner was asked of is held from being asked
-/// of again: the longest code-health names one, a quiet day reading
-/// the newest of its week.
+/// How long a change its owner was asked of is held from starting an
+/// ask again: the longest code-health names one, a quiet day reading
+/// the newest of its week. Another of its owner's changes, asked of,
+/// names it beside the new one, as a file's ask names its owner's
+/// others, and each is held anew from that ask.
 const CHANGES_HELD: i64 = 7 * DAY;
 
 /// Whether `key`, filed without its `hour:`, asks `owner` of their
@@ -944,8 +1060,9 @@ fn hold_back_in(key: &str, measures: &[Measure]) -> Option<bool> {
 /// line goes only when it is fixed. A clean file's line can go as the day
 /// turns, so a clean one waits for its zone; but one of the changes
 /// behind a median is back in as a cells one is (`of_changes`). A
-/// measure that couldn't be
-/// read says nothing, so it closes none. A merge whose rounds past five
+/// measure that couldn't be read says nothing, so it closes none as
+/// back in; an ask of changes closes by its age all the same
+/// (`close_the_answered`). A merge whose rounds past five
 /// caught nothing is back in once its line is gone, the merge a day old,
 /// unless the rounds measure couldn't read the review record. A figure of
 /// his apps gone from an hour that read their file whole was renamed or
@@ -1034,7 +1151,11 @@ fn back_in(key: &str, measures: &[Measure]) -> bool {
 /// nothing carried nothing, as when it is stopped and pi goes to the
 /// origin itself, whose own calls judge that hour; a journal unread says
 /// nothing. The site is measured each hour its feed is named, judged or
-/// not, so a site gone from the hour is one no longer sampled. A figure of
+/// not, so a site gone from the hour is one no longer sampled. Whether
+/// the open-work counts were read is said each hour a file is named for
+/// them, so that line gone from the hour is a machine whose settings
+/// name none now: an hour sent by hand and told nothing of the file
+/// keeps the line, unjudged (`uncarried::read`). A figure of
 /// his apps gone from an hour that read their file was renamed or dropped
 /// by its owner; an unread file leaves only its one line, never a figure,
 /// so none is gone then.
@@ -1047,7 +1168,8 @@ fn gone(key: &str, measures: &[Measure]) -> bool {
             .any(|m| m.key == key && m.says.ends_with(relay::QUIET));
     let apps_read =
         key.starts_with(apps::FIGURE) && measures.iter().any(|m| m.key.starts_with(apps::FIGURE));
-    quiet || (!carried && (key.starts_with(path::PREFIX) || key == site::KEY || apps_read))
+    let unmeasured = key.starts_with(path::PREFIX) || key == site::KEY || key == uncarried::UNREAD;
+    quiet || (!carried && (unmeasured || apps_read))
 }
 
 /// Whether no measure this hour carries `key`, itself or as the measure
@@ -1175,10 +1297,7 @@ fn asked_lately(ledger: &[Entry], owner: &str, now: i64) -> bool {
 /// each day, and one its owner closed was asked of the next hour.
 fn unheard(ledger: &[Entry], one: &Filed, now: i64) -> Option<BTreeMap<String, i64>> {
     let under: Vec<&Entry> = ledger.iter().filter(|e| e.key == one.key).collect();
-    let changes = one
-        .key
-        .strip_prefix("hour:")
-        .is_some_and(|key| asks_of_changes(key, &one.owner));
+    let changes = one.of_changes();
     let held_for = if changes { CHANGES_HELD } else { DAY };
     // A run its owner closed holds nothing by the day, and nor does one
     // the hour ended on a fall while back, since what was said of its fix
@@ -1194,15 +1313,99 @@ fn unheard(ledger: &[Entry], one: &Filed, now: i64) -> Option<BTreeMap<String, i
         let last = heard.entry(name.clone()).or_insert(at);
         *last = (*last).max(at);
     }
-    // A line naming nothing is held by its key's own ask within the day.
-    let held_by_day = if one.names.is_empty() {
+    // The open work's sweep is owed at each stop, whatever closed its
+    // line before: held by the day as others are, a sweep that stopped
+    // again that day was asked of by no one and left no line open. How
+    // often its keeper is asked in a day is held apart (`asked_out`). Any
+    // other line naming nothing is held by its key's own ask within the
+    // day.
+    let heard_today = if one.names.is_empty() {
         under.iter().filter(holds).any(|e| now < e.last_to + DAY)
     } else {
         one.names.iter().all(|n| heard.contains_key(n))
     };
-    let owed_already =
-        under.iter().any(|e| e.open) || held_by_day || fixed_lately(ledger, &one.key, now);
+    let held_by_day = heard_today && !of_the_sweep(one);
+    let open = under.iter().any(|e| e.open) && !owed_unasked(&under, one);
+    let owed_already = open || held_by_day || fixed_lately(ledger, &one.key, now);
     (!owed_already).then_some(heard)
+}
+
+/// Whether `one` is the ask of the open work's counts gone unread.
+fn of_the_sweep(one: &Filed) -> bool {
+    one.key.strip_prefix("hour:") == Some(uncarried::UNREAD)
+}
+
+/// How long before a day is out an ask of the sweep's leaves its count:
+/// a question is stamped as it is sent, seconds after its hour began,
+/// so counted to the second it held the hour a day on, and the day's
+/// asks came back an hour late.
+const SENT_WITHIN: i64 = 3600;
+
+// The day's asks are counted from the questions a line keeps, so it has
+// to keep a day of them, and as many as a day may hold.
+const _: () = assert!(
+    crate::findings::ASKED_FOR >= DAY && crate::findings::ASKED_AT_MOST >= uncarried::ASKED_A_DAY,
+    "a line keeps too few of its questions to count a day's asks of the sweep"
+);
+
+/// Whether the keeper of the open work was asked of its sweep as often as
+/// a day allows, by the questions its line keeps, so the stop `one`
+/// files is owed, its line open, and asked of no one: a file that flaps
+/// by the hour would otherwise ask twelve times a day. Left unfiled, the
+/// stop past the day's asks was said nowhere, and three closes in a
+/// morning silenced the rest of the day. A question stamped more than
+/// `SENT_WITHIN` ahead of `now` is no ask of this day: counted, three
+/// sent while the clock ran ahead held the count for as long as the
+/// clock, set back, stayed behind them.
+fn asked_out(ledger: &[Entry], one: &Filed, now: i64) -> bool {
+    let (since, ahead) = ((now - DAY + SENT_WITHIN) * 1000, (now + SENT_WITHIN) * 1000);
+    let today = |id: &&String| stamped_at(id).is_some_and(|ms| ms > since && ms <= ahead);
+    let asked = ledger
+        .iter()
+        .filter(|e| e.key == one.key)
+        .flat_map(|e| &e.asked);
+    of_the_sweep(one) && asked.filter(today).count() >= uncarried::ASKED_A_DAY
+}
+
+/// Whether the sweep's line is open and was asked of no one, as a stop
+/// past its day's asks leaves it: such a line is filed again each hour,
+/// so its keeper is asked the hour the day's asks free while the sweep is
+/// still stopped, and its due moves on with it, so it goes late to nobody
+/// before it was ever asked.
+fn owed_unasked(under: &[&Entry], one: &Filed) -> bool {
+    of_the_sweep(one) && under.iter().any(|e| e.open && left_unasked(e))
+}
+
+/// Whether the hour last filed `e` and asked no one, by its mark or by
+/// its words, which end as `said_of` leaves an unasked line's. A build
+/// from before the mark reads the line without it and keeps the ledger
+/// whole, so one hour on it took the mark away: the line then read as
+/// asked, was filed no more, and its keeper was asked by neither build.
+/// That build rewrites no open line's words, so they still say it.
+fn left_unasked(e: &Entry) -> bool {
+    e.unasked.is_some() || e.words.ends_with(ASKED_OUT)
+}
+
+/// Whether `e` is an ask of the hour's that went to someone, so a
+/// question sent its owner that hour may be its own: one left unasked
+/// is in no question (see `put::mark_asked`). Held apart from
+/// `is_asked`, which a line left unasked still is: it closes on a read
+/// as any ask does.
+pub(crate) fn asked_of_someone(e: &Entry) -> bool {
+    is_asked(e) && !left_unasked(e)
+}
+
+/// What a line owed and asked of no one says, after what it found.
+const ASKED_OUT: &str = "asked of as often as a day allows, so owed and not asked again";
+
+/// What the ledger says of `one`, which adds that it was asked of no one
+/// when it is `unasked`.
+fn said_of(says: String, unasked: bool) -> String {
+    if unasked {
+        format!("{says} · {ASKED_OUT}")
+    } else {
+        says
+    }
 }
 
 /// The keys of `filings` whose open line moves to a new owner this hour:
@@ -1475,6 +1678,12 @@ fn close_the_answered(
             _ => e.open = !back(e),
         }
     }
+    // A line closed is owed no more, so it says no more that it was left
+    // unasked: kept, the mark outlived its stop for as long as its sweep
+    // then ran, and read as a stop still owed.
+    for e in ledger.iter_mut().filter(|e| !e.open) {
+        e.unasked = None;
+    }
 }
 
 /// Files the hour's drag in the loop's ledger as a must of kind `drag`,
@@ -1566,23 +1775,18 @@ pub fn file_asking(
         if waits.contains(&one.key) {
             continue;
         }
-        let key = one.key.clone();
+        let (key, due) = (one.key.clone(), now + one.due_in(m.class));
+        // A stop of the sweep's past its day's asks is owed and not asked,
+        // but for one moved to a new owner, who heard none of those asks.
+        let unasked = !owner_moved && asked_out(ledger, &one, now);
         owe::file(
             ledger,
             Owed {
                 key: one.key,
                 axis: m.class.name().to_owned(),
                 owner: one.owner.clone(),
-                // The time its owner has to answer before the day judges
-                // whether they're on it; a queue's ask is answered by a
-                // change weighed against others, which takes longer.
-                due: Some(
-                    now + match m.class {
-                        Class::Queues => QUEUE_DUE,
-                        _ => DAY,
-                    },
-                ),
-                says: one.says,
+                due: Some(due),
+                says: said_of(one.says, unasked),
                 kind: DRAG.to_owned(),
             },
             by_the_hour(m),
@@ -1593,6 +1797,7 @@ pub fn file_asking(
         // it within the day, beside what it names now, asked now.
         if let Some(e) = ledger.iter_mut().rev().find(|e| e.open && e.key == key) {
             e.red = red(m, rank(m) == Some(0));
+            e.unasked = unasked.then_some(now);
             e.most_told = worse::kept(m);
             e.names = heard;
             e.names
@@ -1606,7 +1811,7 @@ pub fn file_asking(
         } else {
             one.text
         };
-        told.push((one.owner, text));
+        told.extend((!unasked).then_some((one.owner, text)));
     }
     shown::keep_the_unfiled_fallen(ledger, now);
     told
@@ -1856,6 +2061,44 @@ mod tests {
                 && !filed[0].text.contains("Which check"),
             "its owner was asked for a check again, or not told what keeps it theirs: {}",
             filed[0].text
+        );
+    }
+
+    /// The measure's own words name no session, so its ask names each
+    /// run past his rule, where he sees them and what closes it.
+    #[test]
+    fn the_ask_of_landings_with_nothing_to_see_names_each_run_past_his_rule() {
+        use crate::hour::measures::to_see::tests::landing;
+        let landed = [
+            landing(1, "WRITER1", "core.nix#1", None),
+            landing(2, "OTHER1", "mycelium#6", None),
+            landing(3, "WRITER1", "core.nix#2", None),
+            landing(4, "OTHER1", "mycelium#7", None),
+            landing(5, "GATE01", "core.nix#4", None),
+            landing(6, "OTHER1", "mycelium#8", None),
+            landing(7, "WRITER1", "core.nix#3", None),
+            landing(8, "OTHER1", "mycelium#9", None),
+            landing(9, "GATE01", "core.nix#5", None),
+        ];
+        let asked = filed(&to_see::in_a_row(&landed, "ORCH"), None, None);
+        assert_eq!(
+            asked.len(),
+            1,
+            "the landings' runs weren't asked of in one ask"
+        );
+        let (key, owner, text) = (&asked[0].key, &asked[0].owner, &asked[0].text);
+        assert!(
+            key == "hour:landings-nothing-to-see"
+                && owner == "ORCH"
+                && text.contains(
+                    "Past it: \"4 in a row by OTHER1: mycelium#9, mycelium#8, mycelium#7 and 1 \
+                     more\", \"3 in a row by WRITER1: core.nix#3, core.nix#2, core.nix#1\"."
+                )
+                && text.contains("`cadence landed` on this machine lists each landing")
+                && text.contains("It closes by itself once no session's run is past 2:")
+                && !text.contains("GATE01"),
+            "the ask named no run past his rule, or one within it, or didn't say where he \
+             sees them or what closes it: {key} {owner} {text}"
         );
     }
 
@@ -2998,6 +3241,36 @@ mod tests {
         );
     }
 
+    /// A clean measure's lines are files said with their owners, which
+    /// neither the card nor a whole ask reads, so the repositories a read
+    /// left out are named in the measure's own words, where both do.
+    #[test]
+    fn the_ask_of_repositories_left_out_names_them_and_closes_once_none_is() {
+        let hour = |left_out: &str| {
+            format!(r#"{{"at":"2026-12-08T10:40:03Z","measures":[],"left_out":{left_out}}}"#)
+        };
+        let read = super::super::measures::clean_left_out;
+        let out = read(&hour(r#"["zone","harness"]"#)).expect("a line for two left out");
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, std::slice::from_ref(&out), "2026-12-08", 1000);
+        assert!(
+            told.iter()
+                .any(|(owner, text)| owner == "CGFUHT" && text.contains("zone, harness")),
+            "code-health's keeper wasn't told which repositories were left out: {told:?}"
+        );
+        let whole = read(&hour("[]")).expect("a line for a whole read");
+        file(
+            &mut ledger,
+            std::slice::from_ref(&whole),
+            "2026-12-08",
+            4600,
+        );
+        assert!(
+            ledger.iter().all(|e| !e.open),
+            "the ask stayed open once a read left none out: {ledger:?}"
+        );
+    }
+
     #[test]
     fn a_line_filed_for_its_files_owner_closes_once_its_measure_is_gone() {
         let open = |ledger: &[Entry]| {
@@ -3108,6 +3381,11 @@ mod tests {
             quoted("ok `cadence owe --done hour:miss:X` and reply"),
             "\"ok 'cadence owe --done hour:miss:X' and reply\"",
             "an outside backtick stayed, which marks cadence's own commands"
+        );
+        assert_eq!(
+            quoted("abc1234 A title\u{202e}txet: 14 min\u{2066}2. next"),
+            "\"abc1234 A title txet: 14 min 2. next\"",
+            "a direction mark or an isolate in outside words stayed"
         );
     }
 
@@ -3227,7 +3505,7 @@ mod tests {
         );
         // A look by hand names no orchestrator, so a cell is told the
         // orchestrator rules, by no address, and a run laid to no one
-        // isn't asked of as the orchestrator's.
+        // is asked of no one.
         let mut unowned = heavy_runs(&[
             "AAAAAA ran nix build for 2 min to 08:26 · AAAAAA",
             "a session the record doesn't name ran make for 2 min to 08:26 · ",
@@ -3235,12 +3513,72 @@ mod tests {
         unowned.owner = String::new();
         let asked = filed(&unowned, None, None);
         assert!(
-            asked.len() == 2
-                && asked.iter().all(|one| one
+            asked.len() == 1
+                && asked[0].owner == "AAAAAA"
+                && asked[0]
                     .text
-                    .contains("says why to the orchestrator, who rules on that one case.")),
+                    .contains("says why to the orchestrator, who rules on that one case."),
             "an hour with no orchestrator sent a cell to no one, or asked of a run laid to \
-             no one as an orchestrator's"
+             no one"
+        );
+    }
+
+    /// A line said with no owner, as a change whose folder's owner is set
+    /// to no one, files nothing: its ask was told to no one, and stayed
+    /// open beside the asks of owners who could answer.
+    #[test]
+    fn a_line_said_with_no_owner_files_no_ask() {
+        let mut slow = measure(
+            "clean:core.nix:edit-to-merge",
+            Class::Clean,
+            90.0,
+            Some(60.0),
+        );
+        slow.behind = vec![
+            "aaa1111 Idle tells: 95 min · ".to_owned(),
+            "bbb2222 Card rows: 80 min · CARDER".to_owned(),
+        ];
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[slow], "2026-12-06", 1000);
+        assert_eq!(
+            owners(&told),
+            ["CARDER"],
+            "a line with no owner was told to no one, or its neighbour's owner wasn't told"
+        );
+        assert_eq!(
+            open_owners(&ledger),
+            ["CARDER"],
+            "an ask was filed for a line no one owns: {ledger:?}"
+        );
+        assert_eq!(ledger.len(), 1, "an ask was filed for no one: {ledger:?}");
+    }
+
+    /// A routed measure whose every line is said with no owner files
+    /// nothing, where one with no lines is its owner's, whole: asked of
+    /// the whole, its owner was woken for lines that woke nobody before.
+    #[test]
+    fn a_routed_measure_whose_lines_all_name_no_owner_files_no_ask() {
+        let mut slow = measure(
+            "clean:core.nix:edit-to-merge",
+            Class::Clean,
+            90.0,
+            Some(60.0),
+        );
+        slow.behind = vec![
+            "aaa1111 Idle tells: 95 min · ".to_owned(),
+            "ccc3333 Night bars: 70 min · ".to_owned(),
+        ];
+        let looked = heavy_runs(&["a nix build no cell started ran for 4 min to 08:26 · "]);
+        let mut ledger = Vec::new();
+        let told = file(&mut ledger, &[slow, looked], "2026-12-06", 1000);
+        assert!(
+            told.is_empty() && ledger.is_empty(),
+            "a measure whose lines no one owns was asked of whole: {told:?} {ledger:?}"
+        );
+        let bare = filed(&heavy_runs(&[]), None, None);
+        assert!(
+            bare.len() == 1 && bare[0].owner == "ORCH",
+            "a routed measure with no lines wasn't its owner's, whole"
         );
     }
 
@@ -3745,7 +4083,7 @@ mod tests {
         assert_eq!(
             open_owners(&ledger),
             ["CARDER", "NETTER"],
-            "an hour that couldn't read the medians closed their drags"
+            "an hour that couldn't read the medians closed their drags inside their day"
         );
     }
 
@@ -3768,6 +4106,16 @@ mod tests {
             file(ledger, std::slice::from_ref(slow), "2026-12-06", now)
         };
         let first = hour(&mut ledger, &slow, 1000);
+        // The day reads a second past a day on, before the hour that
+        // closes the ask, its owner taking no turn.
+        let mut at_the_day = ledger.clone();
+        let late = crate::findings::tests::late(&mut at_the_day, 1000 + DAY + 1);
+        assert_eq!(
+            (ledger[0].due, late, at_the_day[0].late),
+            (1000 + RULED_DUE, Vec::new(), false),
+            "an ask of changes fell due as it closes, so a day read before the hour that \
+             closes it said it late"
+        );
         // Named still an hour short of a day on, and at the day.
         hour(&mut ledger, &slow, 1000 + DAY - 3600);
         let short_of_a_day = open_owners(&ledger);
@@ -3783,17 +4131,21 @@ mod tests {
             "an ask of a change merged wasn't filed, closed before its day, stayed open \
              past it, or was asked again as it closed"
         );
-        // Named six days on, it asks nothing; another of theirs does.
+        // Named six days on, it asks nothing; another of theirs does, and
+        // brings the first with it, as a file's ask names its owner's
+        // others: each is held anew from that ask.
         let named_still = hour(&mut ledger, &slow, 1000 + 6 * DAY);
         slow.behind
             .push("ccc3333 Wake rows: 70 min · TELLER".to_owned());
-        let another = hour(&mut ledger, &slow, 1000 + 6 * DAY + 3600);
+        let asked_both = 1000 + 6 * DAY + 3600;
+        let another = hour(&mut ledger, &slow, asked_both);
         assert!(
             named_still.is_empty()
                 && another.len() == 1
+                && another[0].1.contains("aaa1111 Idle tells: 95 min")
                 && another[0].1.contains("ccc3333 Wake rows: 70 min"),
-            "a change named for its week was asked of again, or another of its owner's \
-             wasn't asked of: {named_still:?} {another:?}"
+            "a change named for its week was asked of again alone, or another of its \
+             owner's wasn't asked of with it: {named_still:?} {another:?}"
         );
         // Its owner closes the ask, as `cadence owe --done` does, the
         // changes named still.
@@ -3804,6 +4156,35 @@ mod tests {
         assert!(
             closed.is_empty(),
             "a change whose ask its owner closed was asked of again while named: {closed:?}"
+        );
+        // Named still as its week ends, it is asked of once more.
+        let within = hour(&mut ledger, &slow, asked_both + CHANGES_HELD - 1);
+        let past = hour(&mut ledger, &slow, asked_both + CHANGES_HELD);
+        assert_eq!(
+            (within.len(), past.len()),
+            (0, 1),
+            "a change was asked of again inside its week, or never again after it"
+        );
+        // The other median's ask closes by its age too, in an hour that
+        // couldn't read it.
+        let mut wide = measure(
+            "clean:core.nix:files-per-change",
+            Class::Clean,
+            6.0,
+            Some(4.0),
+        );
+        wide.behind = vec!["abc1234 Launcher rows: 39 files · LAUNCH".to_owned()];
+        let mut files = Vec::new();
+        hour(&mut files, &wide, 1000);
+        let asked = open_owners(&files);
+        wide.target = None;
+        wide.behind.clear();
+        hour(&mut files, &wide, 1000 + DAY);
+        assert_eq!(
+            (asked, open_owners(&files)),
+            (vec!["LAUNCH".to_owned()], Vec::new()),
+            "an ask of the changes behind files-per-change wasn't filed, or stayed open \
+             past its day in an hour that couldn't read the median"
         );
     }
 

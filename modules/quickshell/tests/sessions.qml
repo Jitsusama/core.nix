@@ -47,7 +47,9 @@ import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "Hearing.js" as Hearing
 import "Reopening.js" as Reopening
+import "WantsLeft.js" as WantsLeft
 
 ShellRoot {
     id: root
@@ -78,8 +80,13 @@ ShellRoot {
     property var retold: ({ parked: 0, closed: 0 })
     property var retoldBefore: null
 
+    // Each session Sessions said Joel was at, in order.
+    property var visits: []
     Connections {
         target: Sessions
+        function onVisited(address) {
+            root.visits = root.visits.concat([address]);
+        }
         function onRunningChanged() {
             Qt.callLater(root.check);
         }
@@ -151,6 +158,8 @@ ShellRoot {
                 reopening();
             else if (stage === "forgetting")
                 forgetting();
+            else if (stage === "unheard")
+                unheard();
             else if (stage === "forgotten")
                 forgotten();
             else if (stage === "differing")
@@ -229,11 +238,86 @@ ShellRoot {
         expect("known as the daemon knows it, and rung for, being new",
             Sessions.key(live) === "LIVE01 question-1" && Sessions.ringing === live,
             `${Sessions.key(live)} ${Sessions.ringing?.address}`);
+        // One he puts off stays put off while its session stands on that
+        // ask, though the daemon, whose hour for it is over or never began,
+        // says nothing of it (this stand-in never does): among those put off,
+        // which what waits on him leaves out, and rung for no more. An ask
+        // of another name there is held by nothing, and each comes back as
+        // it's let go.
+        const clockWas = Sessions.wantsClock;
+        const putAt = Date.now();
+        Sessions.wantsClock = () => putAt;
+        Sessions.putOffWant("live01", Sessions.wantKnown("LIVE01"));
+        expect("an ask put off is kept with the kind the daemon says it is and when",
+            JSON.stringify(Sessions.wantsLeft.LIVE01) === JSON.stringify({
+                known: "LIVE01 question-1", kind: "question", visited: false, at: putAt }),
+            JSON.stringify(Sessions.wantsLeft.LIVE01));
+        const leftOff = [Sessions.putOff.LIVE01 === true,
+            Sessions.stopped.some(session => session.address === "LIVE01")];
+        // Asked of the daemon just now, so the shell asks it nothing more
+        // of that ask until it has said it's put off (WantsLeft.js's again).
+        expect("an ask just put off is held as asked of the daemon, so it's asked once",
+            Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
+            JSON.stringify(Sessions.wantsAgain));
+        Sessions.wantsLeave({ LIVE01: "LIVE01 question-0" });
+        const otherAsk = [Sessions.putOff.LIVE01 === true,
+            Sessions.stopped.some(session => session.address === "LIVE01")];
+        Sessions.wantsLeave({});
+        expect("an ask Joel put off stays out past the daemon's hour, and a new one never is",
+            JSON.stringify([leftOff, otherAsk]) === "[[true,false],[false,true]]"
+                && Sessions.ringing === live,
+            JSON.stringify([leftOff, otherAsk, Sessions.ringing?.address ?? null]));
+        // One of its kind that its session raised anew since, so named
+        // otherwise, is the ask he put off until he has been to the
+        // session: by a going there the one standing becomes the one put
+        // off, staying out, and what it raises after needs him.
+        const earlier = been => ({ LIVE01: { known: "LIVE01 question-0", kind: "question",
+            visited: been, at: putAt } });
+        Sessions.wantsLeave(earlier(false));
+        const raisedAnew = [Sessions.putOff.LIVE01 === true, Sessions.rang(live) === null,
+            Sessions.wantsUnvisited];
+        Sessions.visit("live01");
+        const beenTo = [Sessions.putOff.LIVE01 === true, Sessions.wantsLeft.LIVE01,
+            Sessions.wantsUnvisited];
+        Sessions.wantsLeave(earlier(true));
+        const raisedAfter = [Sessions.putOff.LIVE01 === true, Sessions.rang(live) === null];
+        // Where he was there only until before the ask standing began,
+        // it is none he saw: the name he put off is kept, and it needs him.
+        Sessions.wantsLeave(earlier(false));
+        Sessions.wantSeen("live01", 1);
+        const leftBefore = [Sessions.wantsLeft.LIVE01.known, Sessions.putOff.LIVE01 === true];
+        Sessions.wantsLeave({});
+        // Put off by the name of an ask its row showed, which the session
+        // has since left for another: held to that name alone, the kind
+        // standing now being none of its, so the one standing needs him.
+        Sessions.putOffWant("live01", "LIVE01 question-0");
+        const namedEarlier = [Sessions.wantsLeft.LIVE01, Sessions.putOff.LIVE01 === true];
+        Sessions.wantsLeave({});
+        Sessions.wantsClock = clockWas;
+        expect("an ask put off by a name its session no longer stands on keeps no kind, "
+            + "and the one standing needs him",
+            JSON.stringify(namedEarlier) === JSON.stringify([
+                { known: "LIVE01 question-0", kind: "", visited: false, at: putAt }, false]),
+            JSON.stringify(namedEarlier));
+        expect("an ask put off stays out as its session raises it anew, and through his going "
+            + "there, and the next it raises after that needs him",
+            JSON.stringify([raisedAnew, beenTo, raisedAfter, leftBefore]) === JSON.stringify([
+                [true, true, ["LIVE01"]],
+                [true, { known: "LIVE01 question-1", kind: "question", visited: true,
+                    at: putAt }, []],
+                [false, false], ["LIVE01 question-0", false]]),
+            JSON.stringify([raisedAnew, beenTo, raisedAfter, leftBefore]));
+        putOffAgain();
         expect("its label shown, cut at its folder",
             live.title === "Live One" && live.folder === "core.nix", `${live.title} ${live.folder}`);
         expect("its quest's title and its folder as its record says them, not its label",
             other.title === "Lighthouse - Keep It Lit" && other.folder === "lamp",
             `${other.title} ${other.folder}`);
+        // A record's folder is named at once however many slashes run
+        // inside its path: walked from its end (Viewers.js's unslashed).
+        const slashed = Sessions.named({ cwd: `/tmp${"/".repeat(2000000)}lamp//` });
+        expect("a folder is named past a long run of slashes inside its path",
+            slashed.folder === "lamp", slashed.folder);
         expect("of a kitty's several windows, the one opened with its app id",
             other.window.id === 21, other.window.id);
         expect("its kitty from its record's terminal",
@@ -262,6 +346,9 @@ ShellRoot {
         Sessions.goTo(other);
         expect("Go To focuses its window", JSON.stringify(Niri.acted) === '{"FocusWindow":{"id":21}}',
             JSON.stringify(Niri.acted));
+        expect("and says Joel was at it, for what he took out of For You for it",
+            root.visits[root.visits.length - 1] === String(other.address).toUpperCase(),
+            root.visits.join(" "));
         const unseen = find("NOWIN6");
         expect("with no window niri shows, none", unseen.window === null,
             JSON.stringify(unseen.window));
@@ -303,6 +390,7 @@ ShellRoot {
             opened?.reference?.Id === 8 && opened?.app_id === asked(joined)?.classed,
             JSON.stringify(Niri.acted));
         expect("and keeps niri's token", !joined.includes("XDG_ACTIVATION_TOKEN"), joined);
+        portals(far, out);
         const outWent = Sessions.goTo(out);
         expect("one out of reach isn't joined", root.unjoined === "OUTRCH", root.unjoined);
         // Said false, so a Go To from a link with the launcher shut opens it to say why, rather
@@ -323,10 +411,130 @@ ShellRoot {
         Sessions.steer("farawy", { act: "pause" }, (put, answer, sent) => {
             root.farawyTold = [put, answer?.error?.message ?? null, sent];
         });
+        expect("an act of his steered to a session says he was at it, refused or not",
+            root.visits[root.visits.length - 1] === "FARAWY", root.visits.join(" "));
     }
     // What the refused steer's caller was told: not put, the node's
     // refusal, and sent, so a caller tells it from one never sent.
     property var farawyTold: null
+
+    // The void's line's Ctrl+] on a session elsewhere (goTo's `byPortal`,
+    // which the line reaches through wakeToGo): the portal on it, by the
+    // Portal entry's words and its address, under a session's app id
+    // written from the address, where its join would open; once, while
+    // it's coming; its window raised rather than a second once niri lists
+    // it; and with no Portal installed, or no words to join by, as Go To.
+    // A Go To from anywhere else joins it as before, Portal or none.
+    function portals(far, out) {
+        // The node's sessions are heard once the source sorts them, never as
+        // the lists are only made again, which a window's coming does too
+        // and says nothing of the node (Sessions' heard).
+        Sessions.heard = false;
+        Sessions.relive();
+        const remade = Sessions.heard;
+        PiSource.sorted();
+        expect("the node's sessions are heard as the source sorts them, not as lists are remade",
+            remade === false && Sessions.heard === true, `${remade} ${Sessions.heard}`);
+        // The join made a moment ago is let go, so each press here is judged
+        // by itself, never passed as still coming.
+        Sessions.attaching = ({});
+        let before = Niri.spawns.length;
+        Sessions.portalWords = [];
+        const joins = Sessions.wakeToGo(null, far, true);
+        const bare = Niri.spawned.join(" ");
+        expect("with no Portal installed the key joins as Go To does",
+            joins === true && Niri.spawns.length === before + 1
+            && inSessions(bare) === "sessions zsh -lic mycelium attach r-far"
+            && /^pi-session\.[1-9]\d*$/.test(asked(bare)?.classed ?? ""), bare);
+        Sessions.attaching = ({});
+        before = Niri.spawns.length;
+        Sessions.portalWords = ["/bin/portal", "--hold"];
+        const plain = Sessions.wakeToGo(null, far);
+        const plainly = Niri.spawned.join(" ");
+        expect("with a Portal installed a Go To that isn't the key's still joins",
+            plain === true && Niri.spawns.length === before + 1
+            && inSessions(plainly) === "sessions zsh -lic mycelium attach r-far", plainly);
+        before = Niri.spawns.length;
+        Niri.acted = null;
+        const opened = Sessions.wakeToGo(null, far, true);
+        const ported = Niri.spawned.join(" ");
+        expect("the key opens the portal on one elsewhere, its address behind a --",
+            opened === true && Niri.spawns.length === before + 1
+            && inSessions(ported) === "sessions /bin/portal --hold -- FARAWY", ported);
+        // f, a, r, a, w and y by their codes, five digits each, behind the 0 no
+        // counted number opens with.
+        const named = "pi-session.0001020009700114000970011900121";
+        const placed = Niri.acted?.OpenNextWindowOn;
+        expect("under a session's app id written from the address, on its orchestrator's "
+            + "workspace", asked(ported)?.classed === named && placed?.app_id === named
+            && placed?.reference?.Id === 8,
+            JSON.stringify([asked(ported), Niri.acted]));
+        const again = Sessions.wakeToGo(null, far, true);
+        expect("a second press while it's coming opens no second",
+            again === true && Niri.spawns.length === before + 1,
+            Niri.spawns.slice(before).join("\n"));
+        // Still coming long past a join's five seconds, as a viewer is waited for.
+        Sessions.attaching = Object.assign({}, Sessions.attaching,
+            { [named]: Date.now() - Sessions.viewPatience + 5000 });
+        const slow = Sessions.wakeToGo(null, far, true);
+        expect("nor a press while it has been coming for most of a viewer's wait",
+            slow === true && Niri.spawns.length === before + 1,
+            Niri.spawns.slice(before).join("\n"));
+        // Its window listed: coming no longer, raised, and no second opened.
+        const listed = Niri.windows;
+        const window = { id: 77, pid: Number(Sessions.sessionsKittyPid || 600), title: "Far",
+            opened: named };
+        Niri.windows = Object.assign({}, listed, { "77": window });
+        Sessions.windowHeard(window);
+        expect("its window listed, it's coming no longer",
+            Sessions.attaching[named] === undefined, JSON.stringify(Sessions.attaching));
+        // Listing it focused it once, as any Go To's window is (focusOpened):
+        // forgotten, so what the press itself asks of niri is what's read.
+        Niri.acted = null;
+        const raised = Sessions.wakeToGo(null, far, true);
+        expect("a press with its portal's window listed raises that window",
+            raised === true && Niri.acted?.FocusWindow?.id === 77
+            && Niri.spawns.length === before + 1,
+            `${JSON.stringify(Niri.acted)} ${Niri.spawns.slice(before).join("\n")}`);
+        // Closed, the next press opens it again at once.
+        Niri.windows = listed;
+        const reopened = Sessions.wakeToGo(null, far, true);
+        expect("a press after its window closed opens the portal again",
+            reopened === true && Niri.spawns.length === before + 2
+            && asked(Niri.spawned.join(" "))?.classed === named,
+            Niri.spawns.slice(before).join("\n"));
+        // No kitty took it, as the script says with when it began: an ask
+        // made since is left coming, as is one whose time doesn't read, one
+        // whose kitty only didn't answer, its window maybe on its way, and
+        // that give-up's repeat without its cause; one made no later than
+        // the script began is let go, so the next press opens it afresh
+        // rather than going nowhere for the wait.
+        const askedAt = Sessions.attaching[named];
+        const kept = [];
+        for (const [began, cause] of [[String(askedAt - 1), "none"], ["soon", "none"],
+            [String(askedAt), "unanswered"], [String(askedAt), ""],
+            [String(askedAt), "none"]]) {
+            Sessions.untaken(named, began, cause);
+            kept.push(Sessions.attaching[named] === askedAt);
+        }
+        const afresh = Sessions.wakeToGo(null, far, true);
+        expect("only a name a portal is given is a portal's", Sessions.aPortalsName(named)
+            && !Sessions.aPortalsName(`${named}1`) && !Sessions.aPortalsName("pi-session.0")
+            && !Sessions.aPortalsName("pi-session.12"), named);
+        expect("a portal no kitty took is coming no longer, and the next press asks afresh",
+            kept.join() === "true,true,true,true,false" && afresh === true
+            && Niri.spawns.length === before + 3
+            && asked(Niri.spawned.join(" "))?.classed === named,
+            `${kept} ${JSON.stringify(Sessions.attaching)} ${Niri.spawns.length - before}`);
+        root.unjoined = "";
+        const refused = Sessions.wakeToGo(null, out, true);
+        expect("one with no words to join by is refused as Go To refuses it",
+            refused === false && root.unjoined === "OUTRCH"
+            && Niri.spawns.length === before + 3, `${refused} ${root.unjoined}`);
+        root.unjoined = "";
+        Sessions.portalWords = null;
+        Sessions.attaching = ({});
+    }
 
     // A node out of reach refuses a wake at once, inside wake(), so that
     // refusal comes while its press decides and is held (SessionRow's
@@ -988,7 +1196,8 @@ ShellRoot {
     function reopening() {
         const kitties = Niri.spawns.map(command => inSessions(command))
             .filter(command => command.startsWith("sessions ") && !command.includes("attach r-far")
-                && !command.includes("attach --host") && !command.includes('attach "$1"'));
+                && !command.includes("attach --host") && !command.includes('attach "$1"')
+                && !command.startsWith("sessions /bin/portal "));
         // Six reopened at once, the three woken that no holder keeps, and
         // the one joined again whose id is no plain word.
         if (kitties.length < 11 || unopened.length < 3 || !steered || !talked()
@@ -1059,16 +1268,22 @@ ShellRoot {
         // One no kitty took is asked for again once, by the id it was first.
         const asks = Niri.spawns.map(command => asked(command)).filter(one => one !== null);
         const untaken = asks.filter(one => one.classed === "pi-hosted.s-untaken").length;
-        const named = asks.filter(one => one.classed !== "pi-hosted.s-untaken")
-            .map(one => [one.classed]);
+        // The portal opened on a cell goes by that cell's address, a session's
+        // number behind a 0: asked for once, once more after its window
+        // closed, and again after no kitty took it (portals).
+        const portal = "pi-session.0001020009700114000970011900121";
+        const ported = asks.filter(one => one.classed === portal).length;
+        const named = asks.filter(one => one.classed !== "pi-hosted.s-untaken"
+            && one.classed !== portal).map(one => [one.classed]);
         const socket = `${Quickshell.env("XDG_RUNTIME_DIR")}/pi-sessions/kitty.sock`;
         const viewed = "hosted|sleeper|dreamer|stale|row-waiting|row-listed|row-stale|untaken"
             + "|pressed|row-led";
         const own = new RegExp(`^pi-((session|spawned)\\.\\d+|hosted\\.s-(${viewed}))$`);
         expect("each window is asked of the sessions' socket with an app id of its own",
             asks.every(one => one.socket === socket && own.test(one.classed))
-            && new Set(named.map(([told]) => told)).size === named.length && untaken === 2,
-            `${untaken} ${JSON.stringify(asks.map(one => [one.socket, one.classed]))}`);
+            && new Set(named.map(([told]) => told)).size === named.length && untaken === 2
+            && ported === 3,
+            `${untaken} ${ported} ${JSON.stringify(asks.map(one => [one.socket, one.classed]))}`);
         // What the script does with them is its own case's
         // (the-sessions-kitty-is-asked-only-its-own-way).
         expect("each is opened by the script beside the shell's files",
@@ -1125,7 +1340,72 @@ ShellRoot {
         // Forgetting one, the daemon is asked, which keeps it, by pi's id
         // for it, since the ask's own id is the interface's.
         stage = "forgetting";
+        // As a shell started past the daemon's hour stands: LIVE01's ask
+        // held as its file is read, which asks nothing, and which this
+        // daemon never says is put off. Only the daemon's records moving
+        // asks it, as at an hour's end, when nothing else moves: its next
+        // words, of the one forgotten, do, and those of the last boot's
+        // ask nothing more.
+        Sessions.wantsAgain = {};
+        Sessions.wantsLeft = { LIVE01: { known: Sessions.wantKnown("LIVE01"), kind: "question",
+            visited: false, at: Date.now() } };
         Sessions.forgetReopen({ id: "s-ferried" });
+    }
+
+    // Past the daemon's hour for an ask he put off, it says the ask is put
+    // off no longer, and Agents' own row for it needed him again while For
+    // You stayed quiet: the shell asks the daemon to put that ask off
+    // again, once for each time it's let go (WantsLeft.js's again). What
+    // the shell itself then asks is read as the daemon's records next move
+    // (forgetting).
+    function putOffAgain() {
+        const asks = (left, records, asked) =>
+            JSON.stringify(WantsLeft.again(left, records, asked));
+        const stands = { A: { known: "A ask-1", wants: "question" } };
+        const held = { A: { known: "A ask-1", putOff: true } };
+        const left = { A: { known: "A ask-1", kind: "question", visited: false, at: 1 } };
+        const named = { A: "A ask-1" };
+        expect("an ask put off that the daemon says isn't is asked of it again, once",
+            JSON.stringify([asks(left, stands, {}), asks(left, stands, named)])
+                === JSON.stringify([
+                    '{"ask":[{"address":"A","known":"A ask-1"}],"asked":{"A":"A ask-1"}}',
+                    '{"ask":[],"asked":{"A":"A ask-1"}}']),
+            JSON.stringify([asks(left, stands, {}), asks(left, stands, named)]));
+        // One of its kind raised anew stays out of For You until he has
+        // been to its session, yet is asked of nothing, as the one
+        // standing once he has been there is, and one kept as a bare
+        // name, which says no "not been to": Agents shows each.
+        const none = '{"ask":[],"asked":{}}';
+        const anew = { A: { known: "A ask-2", wants: "question", since: "1970-01-01T00:00:00Z" } };
+        const been = { A: Object.assign({}, left.A, { visited: true }) };
+        // Each session's ask is its own: one asked for already stays so
+        // as another comes due, and both due are both asked for.
+        const both = { A: left.A,
+            B: { known: "B ask-1", kind: "question", visited: false, at: 1 } };
+        const others = Object.assign({ B: { known: "B ask-1", wants: "question" } }, stands);
+        expect("an ask due is asked for and one of another session asked already is not again",
+            JSON.stringify([asks(both, others, { B: "B ask-1" }), asks(both, others, {})])
+                === JSON.stringify([
+                    '{"ask":[{"address":"A","known":"A ask-1"}],'
+                        + '"asked":{"A":"A ask-1","B":"B ask-1"}}',
+                    '{"ask":[{"address":"A","known":"A ask-1"},{"address":"B","known":"B ask-1"}],'
+                        + '"asked":{"A":"A ask-1","B":"B ask-1"}}']),
+            JSON.stringify([asks(both, others, { B: "B ask-1" }), asks(both, others, {})]));
+        // One the daemon wasn't there to hear is held as asked no longer,
+        // by its session in either case and by that name alone.
+        const unheard = [WantsLeft.unheard({ A: "A ask-1", B: "B ask-1" }, "a", "A ask-1"),
+            WantsLeft.unheard({ A: "A ask-2" }, "A", "A ask-1"), WantsLeft.unheard(null, "A", "")];
+        expect("an ask unheard is held as asked no longer, and one of another name still is",
+            JSON.stringify(unheard) === '[{"B":"B ask-1"},{"A":"A ask-2"},{}]',
+            JSON.stringify(unheard));
+        const quiet = [asks(left, held, named), asks(left, anew, {}),
+            asks(left, {}, named), asks({}, stands, named),
+            WantsLeft.isLeft(left, "A", anew.A) ? none : "not held",
+            asks(been, stands, {}), asks(named, stands, {})];
+        expect("one the daemon says is put off, one whose session asks something else or "
+            + "nothing, one he didn't put off, one raised anew, one whose session he has "
+            + "been to and one kept by name alone are asked of nothing, and forgotten",
+            quiet.every(each => each === none), JSON.stringify(quiet));
     }
 
     // Forgotten, one carried is offered no more, as the daemon says; put
@@ -1133,8 +1413,11 @@ ShellRoot {
     function forgetting() {
         const asked = agentsAsked;
         const ids = Sessions.toReopen.map(one => one.id).join(" ");
-        if (asked.length === 1 && ids === "s-before s-fresh s-given-back s-hosted s-far "
-            + "s-ferry s-freed") {
+        if (asked.length === 1 && !lastBootAsked && ids === "s-before s-fresh s-given-back "
+            + "s-hosted s-far s-ferry s-freed") {
+            // Once: a check that comes before the daemon has read the ask
+            // below, as one does at each not-now it reads, asks no second.
+            lastBootAsked = true;
             expect("forgetting asks the daemon, naming the session",
                 asked[0].session === "s-ferried" && asked[0].id.startsWith("ask-"),
                 JSON.stringify(asked[0]));
@@ -1148,20 +1431,62 @@ ShellRoot {
             expect("Not Now asks the daemon to put the last boot off",
                 asked[1].ask === "put-off" && Sessions.lastBoot.length === 0,
                 JSON.stringify(asked[1]));
-            stage = "forgotten";
-            tell({ gone: ["session:s-LIVE01"] });
+            // Asked before that on the same socket, so heard by now: his
+            // own two, then the one the shell asked again as the daemon's
+            // records moved, and no second for their moving twice.
+            expect("the shell asks the daemon to put off again the ask he put off, once",
+                JSON.stringify(notNowAsked) === JSON.stringify(["live01 LIVE01 question-1",
+                    "live01 LIVE01 question-0", "LIVE01 LIVE01 question-1"])
+                    && Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
+                JSON.stringify([notNowAsked, Sessions.wantsAgain]));
+            // Had the daemon not been there to hear that, as it isn't
+            // while it starts again, the ask is held as asked no longer
+            // and nothing asks until the daemon says something: here its
+            // answer to an ask of nobody's, which moves no record.
+            Sessions.wantsHeard("LIVE01", "LIVE01 question-1", null);
+            Sessions.wantsRenew();
+            expect("an ask the daemon wasn't there to hear is held as asked no longer, and "
+                + "nothing asks it until the daemon speaks",
+                JSON.stringify(Sessions.wantsAgain) === "{}" && Sessions.wantsUnheard,
+                JSON.stringify([Sessions.wantsAgain, Sessions.wantsUnheard]));
+            stage = "unheard";
+            Sessions.wantsAsk("nobody", "NOBODY ask");
         }
+    }
+
+    // The daemon's next words have the ask it didn't hear asked again.
+    function unheard() {
+        if (notNowAsked.length < 5)
+            return;
+        expect("the daemon speaking again is asked what it wasn't there to hear, once",
+            JSON.stringify(notNowAsked.slice(3)) === JSON.stringify(["nobody NOBODY ask",
+                "LIVE01 LIVE01 question-1"]) && !Sessions.wantsUnheard
+                && Sessions.wantsAgain.LIVE01 === "LIVE01 question-1",
+            JSON.stringify([notNowAsked, Sessions.wantsAgain, Sessions.wantsUnheard]));
+        Sessions.wantsLeave({});
+        stage = "forgotten";
+        tell({ gone: ["session:s-LIVE01"] });
     }
 
     // One the node says is gone goes.
     function forgotten() {
         if (addresses() !== "FARAWY NOWIN6 OTHER2 OUTRCH")
             return;
+        // The daemon's records moved again while the ask he put off stood,
+        // and by now it has heard whatever each move asked of it; and with
+        // that ask let go since, what was asked of the daemon is forgotten,
+        // so the next he puts off there is asked of it anew.
+        expect("the daemon's records moving again asks nothing more of an ask asked again, "
+            + "and one let go is held as asked no longer",
+            notNowAsked.length === 5 && JSON.stringify(Sessions.wantsAgain) === "{}",
+            JSON.stringify([notNowAsked, Sessions.wantsAgain]));
         // Told only that it's working now, it keeps the rest of what the
         // node said of it: running here, now in kitty 600's first window,
         // which nothing named.
         // Its terminal is read shut, so the node tells a new digest.
+        // Heard as an opening listens, as the next case reads.
         stage = "differing";
+        Hearing.listen(true);
         tell({
             changed: [{
                 key: "session:s-NOWIN6",
@@ -1176,6 +1501,18 @@ ShellRoot {
         const unseen = find("NOWIN6");
         if (!unseen || !unseen.presence.busy || !unseen.window)
             return;
+        // "hearing a line from mycelium/work" led the longest stall of 5
+        // of Joel's 7 openings on 2026-12-08, 14 to 65 ms, and named
+        // neither which of the shell's six connections to the node heard
+        // it nor any part of what it ran.
+        const by = " a line from mycelium/harbour for sessions";
+        const noted = Hearing.listen(false).map(span => span.name)
+            .filter(name => name.endsWith(by)).map(name => name.slice(0, -by.length));
+        expect("a session's line heard as an opening listens says whose it was, its sorting,"
+            + " and what Sessions did with it in two parts",
+            noted.filter((name, at) => noted.indexOf(name) === at).join(", ")
+                === "parsing, comparing, sorting, sessions' reliving after,"
+                    + " sessions' telling after, hearing", JSON.stringify(noted));
         expect("a change saying only what differs keeps the rest", unseen.here
             && JSON.stringify(unseen.kitty) === '{"socket":"unix:@kitty-600","window":1}',
             JSON.stringify(unseen));
@@ -1184,14 +1521,15 @@ ShellRoot {
         expect("of a kitty's several windows, one unnamed by kitty's own list",
             unseen.window.id === 20, unseen.window.id);
         // Then it rests, as a session's own work moves it, its window
-        // the same, with the launcher showing it, since a shut one holds
-        // a turn between working and listening back (PiSource.js).
+        // the same: a turn between working and listening moves what the
+        // node tells of it, so the change carries a new digest
+        // (PiSource.js).
         stage = "resting";
         retoldBefore = Object.assign({}, retold);
-        PiSource.showing = true;
         tell({
             changed: [{
                 key: "session:s-NOWIN6",
+                told: "0000000000000003",
                 presence: { session: "s-NOWIN6", addresses: ["NOWIN6"], busy: false,
                     terminal: root.terminal("unix:@kitty-600", "1") }
             }]
@@ -1201,18 +1539,17 @@ ShellRoot {
     // Only a running session moved, so what reads the parked and the
     // closed isn't told they did.
     function resting() {
-        if (find("NOWIN6")?.presence.busy !== false || !whens.includes(null))
+        if (find("NOWIN6")?.presence.busy !== false)
             return;
-        // Shut, it watched only what moves a session's `told`, and shown,
-        // it asked again under the same watch for every change.
-        expect("a shut launcher's watch asks for what it reads, a shown one's for all",
-            JSON.stringify(whens[0]) === '["told"]' && rewatched,
+        // It watches only what moves a session's `told`, and never asks
+        // again for the rest, which nothing of the shell's shows.
+        expect("its watch asks only for what the shell reads, and is asked once",
+            whens.length === 1 && JSON.stringify(whens[0]) === '["told"]' && !rewatched,
             `${JSON.stringify(whens)}, asked again under its id: ${rewatched}`);
         expect("a running session moving alone tells no parked or closed one",
             retold.parked === retoldBefore.parked && retold.closed === retoldBefore.closed,
             `parked told ${retold.parked - retoldBefore.parked}, closed `
             + `${retold.closed - retoldBefore.closed}`);
-        PiSource.showing = false;
         // niri opening OTHER2's window anew, by the app id its record names,
         // is told by the windows daemon, and the session's window follows.
         const windows = Niri.windows;
@@ -1256,15 +1593,28 @@ ShellRoot {
             focused: false })] });
         expect("a window retitled makes no session's window again", root.windowsMade === made,
             `made ${root.windowsMade - made} times`);
+        // A session's step moving alone, which a node that holds none
+        // back still sends, is heard and sorted into nothing; the change
+        // after it, moving what the node tells of one, is taken.
+        sortsBefore = Object.assign({}, PiSource.sorts);
+        tell({ changed: [{ key: "session:s-NOWIN6", step: "edit",
+            presence: Object.assign({}, find("NOWIN6").presence, { step: "edit" }) }] });
         stage = "ended";
         tell({ changed: [{ key: "session:s-OTHER2", state: "ended", standing: "closed",
             told: "0000000000000002" }] });
     }
+    property var sortsBefore: null
 
     // One the node says has ended goes, though its record stays.
     function ended() {
         if (addresses() !== "FARAWY NOWIN6 OUTRCH")
             return;
+        const sorts = [PiSource.sorts.heard - sortsBefore.heard,
+            PiSource.sorts.taken - sortsBefore.taken];
+        expect("a change moving only a session's step is heard and not taken, the next is",
+            sorts[0] === 2 && sorts[1] === 1, `heard ${sorts[0]}, taken ${sorts[1]}`);
+        expect("and the one passed over is placed anew by the change taken after it",
+            find("NOWIN6").presence.step === "edit", JSON.stringify(find("NOWIN6").presence));
         stage = "lost";
         node.active = false;
         root.answering.connected = false;
@@ -3360,9 +3710,10 @@ ShellRoot {
                         && ask.keys === undefined) {
                         root.whens = root.whens.concat([ask.when ?? null]);
                         if (root.answering === asked && ask.id === root.watchId) {
-                            // Asked again under its id, as the launcher
-                            // showing or shutting asks: the watch keeps on,
-                            // and sends what it held back, here nothing.
+                            // Asked again under its id, which nothing
+                            // does now: the shell once asked so as the
+                            // launcher showed a session, for all the node
+                            // had held back.
                             root.rewatched = true;
                             Qt.callLater(root.check);
                             return;
@@ -3403,6 +3754,12 @@ ShellRoot {
     // What the shell asked of the agents daemon, past its hello and watch,
     // each ask whole.
     property var agentsAsked: []
+    // Each ask the shell asked it to put off, its session's address and
+    // the ask's name.
+    property var notNowAsked: []
+    onNotNowAskedChanged: Qt.callLater(check)
+    // Whether forgetting has asked for the last boot's to be put off.
+    property bool lastBootAsked: false
     // What the shell told the daemon of the places kept, apart from what
     // Joel says of the sessions to reopen.
     property var placesAsked: []
@@ -3447,7 +3804,8 @@ ShellRoot {
             // one stopped on his keys since now, which rings, and one whose
             // run is stuck, which For You lists but never rings for.
             { key: "want:agents:LIVE01", kind: "want", address: "LIVE01",
-                since: new Date().toISOString(), rings: true, known: "LIVE01 question-1" },
+                since: new Date().toISOString(), rings: true, known: "LIVE01 question-1",
+                wants: "question" },
             { key: "want:agents:OTHER2", kind: "want", address: "OTHER2",
                 since: new Date().toISOString(), rings: false, known: "OTHER2 blocked",
                 answers: { offers: [{ label: "Try Again" }] } },
@@ -3498,6 +3856,14 @@ ShellRoot {
                     if (ask.ask === "keep-places") {
                         root.placesAsked = root.placesAsked.concat([ask]);
                         said([{ id: ask.id, kept: Object.keys(ask.places ?? {}).length }]);
+                        return;
+                    }
+                    // An ask Joel puts off, answered as the daemon does and
+                    // told of in no record: Sessions keeps it itself.
+                    if (ask.ask === "not-now") {
+                        root.notNowAsked = root.notNowAsked
+                            .concat([`${ask.address} ${ask.known}`]);
+                        said([{ id: ask.id, "not-now": ask.known }]);
                         return;
                     }
                     root.agentsAsked = root.agentsAsked.concat([ask]);

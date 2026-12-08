@@ -12,6 +12,17 @@
 //! drive the old reading doesn't have, the day is unread, never nought.
 //! A reading is dated when UDisks2 last read the drive's log, which it
 //! keeps between reads, and one whose log is an hour old is unread too.
+//!
+//! A day's writes say who made them as well: each reading keeps the
+//! kernel's count of the bytes each slice wrote, as `slices` reads it,
+//! and the day's lines name the share charged to no slice and the slices
+//! that wrote most. Before those, a day judged names who dirtied most of
+//! the pages written, from the count a workstation leaves each hour, as
+//! `dirtiers` reads it, since the kernel charges most bytes to no slice.
+//! The card names all four of those lines, each being of its own kind.
+
+mod dirtiers;
+mod slices;
 
 use crate::whole::write_whole;
 use std::collections::BTreeMap;
@@ -41,6 +52,11 @@ pub const WORN_TARGET: f64 = 80.0;
 /// plugged in, as a Thunderbolt enclosure is, isn't the machine's and is
 /// left out of both measures.
 pub const WRITTEN_TARGET: f64 = 0.9;
+
+/// The most lines a day's writes hold behind its figure, which the card
+/// names in full: its total, who dirtied its pages, the share the kernel
+/// charged to no slice, and the slices that wrote most.
+pub const SAID: usize = 4;
 
 /// Who keeps the machine's drive, and moves its writers.
 const OWNER: &str = "16V6F4";
@@ -96,10 +112,22 @@ pub struct Drive {
 
 /// The hour's two measures, keeping this hour's reading beside the last
 /// day's in `folder` when `keeps`, as only the hour that files does: a
-/// look by hand keeps nothing.
+/// look by hand keeps nothing. A day judged says who dirtied its pages,
+/// from the count this machine last left.
 #[must_use]
 pub fn hour(folder: &Path, now: i64, keeps: bool) -> [Measure; 2] {
-    hour_of(folder, now, keeps, read)
+    with_dirtiers(
+        hour_of(folder, now, keeps, read),
+        Path::new(dirtiers::LEFT),
+        now,
+    )
+}
+
+/// The hour's two `measures`, the day's writes saying who dirtied its
+/// pages from the count left at `left`, and the share used as it was.
+fn with_dirtiers(mut measures: [Measure; 2], left: &Path, now: i64) -> [Measure; 2] {
+    dirtiers::say(&mut measures[1], left, now);
+    measures
 }
 
 /// `hour`, with the drives as `drives` reads them.
@@ -179,7 +207,13 @@ fn hour_of(
         .as_ref()
         .is_some_and(|f| whole(&f.drives, &f.missed, now));
     let (mut measures, keep) = match &found {
-        Some(found) => judged_missing(Some(&found.drives), &found.missed, &kept, now),
+        Some(found) => judged_missing(
+            Some(&found.drives),
+            &found.missed,
+            &kept,
+            now,
+            found.from.as_ref(),
+        ),
         None => judged(None, &kept, now),
     };
     if let Some(why) = blocked
@@ -214,16 +248,21 @@ fn whole(drives: &[Drive], missed: &[String], now: i64) -> bool {
 }
 
 /// The NVMe drives UDisks2 holds: those whose health log read, and the
-/// path of each whose log didn't, so the card can name it.
+/// path of each whose log didn't, so the card can name it. With them,
+/// the kernel's count of who wrote, where it read.
 #[derive(Debug, Default, PartialEq)]
 pub struct Found {
     pub drives: Vec<Drive>,
     pub missed: Vec<String>,
+    pub from: Option<slices::Slices>,
 }
 
-/// Each NVMe drive UDisks2 holds, as busctl reads them.
+/// Each NVMe drive UDisks2 holds, as busctl reads them, with the
+/// kernel's count of who wrote to them.
 fn read() -> Option<Found> {
-    read_with(busctl)
+    let mut found = read_with(busctl)?;
+    found.from = slices::read();
+    Some(found)
 }
 
 /// Each NVMe drive UDisks2 holds, with each call to UDisks2 answered by
@@ -451,13 +490,14 @@ pub fn health(said: &str, serial: String, updated: i64) -> Option<Drive> {
 /// `judged_missing` with no drive's log missed.
 #[must_use]
 pub fn judged(drives: Option<&[Drive]>, kept: &str, now: i64) -> ([Measure; 2], String) {
-    judged_missing(drives, &[], kept, now)
+    judged_missing(drives, &[], kept, now, None)
 }
 
 /// The two measures from `drives`, with `missed` the drives whose logs
 /// didn't read, and what to keep: the readings in `kept` a later hour may
 /// still judge a day against, at most `KEPT_FOR` old now, with this
-/// hour's after them, dated when its oldest log was read.
+/// hour's after them, dated when its oldest log was read, holding `from`,
+/// the kernel's count of who wrote, which the day's lines are said from.
 ///
 /// With a drive's log missed or an hour old, the share used is judged
 /// only when the drives whose logs ever read are already past the target,
@@ -475,6 +515,7 @@ pub fn judged_missing(
     missed: &[String],
     kept: &str,
     now: i64,
+    from: Option<&slices::Slices>,
 ) -> ([Measure; 2], String) {
     let within = |r: &Reading| r.at >= now - KEPT_FOR;
     let mut readings: Vec<Reading> = kept
@@ -517,7 +558,7 @@ pub fn judged_missing(
             }
             if whole(drives, missed, now) {
                 let at = fresh.iter().map(|d| d.updated).min().unwrap_or(now);
-                let written = written(&fresh, &readings, at);
+                let written = written(&fresh, &readings, at, from);
                 // A log read once and judged in two hours is kept once.
                 if !readings.iter().any(|r| r.at == at) {
                     readings.push(Reading {
@@ -526,6 +567,7 @@ pub fn judged_missing(
                             .iter()
                             .map(|d| (d.serial.clone(), d.written))
                             .collect(),
+                        from: from.cloned(),
                     });
                 }
                 [worn, written]
@@ -580,8 +622,15 @@ fn worn(drives: &[Drive]) -> Measure {
 
 /// The terabytes written in the day to `now`, from the reading closest to
 /// a day old, or unread where none is 23 to 25 hours old, a drive is new
-/// since, or a total went down, as a drive replaced would.
-fn written(drives: &[Drive], readings: &[Reading], now: i64) -> Measure {
+/// since, or a total went down, as a drive replaced would. With `from`,
+/// the kernel's count of who wrote read this hour, the day's lines go on
+/// to say who wrote it, against the count that reading kept.
+fn written(
+    drives: &[Drive],
+    readings: &[Reading],
+    now: i64,
+    from: Option<&slices::Slices>,
+) -> Measure {
     let then = readings
         .iter()
         .filter(|r| now - r.at >= DAY_FROM && now - r.at <= DAY_TO)
@@ -617,11 +666,15 @@ fn written(drives: &[Drive], readings: &[Reading], now: i64) -> Measure {
     }
     // Judged readings are 23 to 25 hours apart, well inside an i32.
     let hours = f64::from(i32::try_from(now - then.at).unwrap_or(i32::MAX)) / 3600.0;
+    let mut behind = vec![format!(
+        "{:.1} TB in the {hours:.1} hours since",
+        terabytes(bytes)
+    )];
+    if let Some(from) = from {
+        behind.extend(slices::day(from, then.from.as_ref()));
+    }
     Measure {
-        behind: vec![format!(
-            "{:.1} TB in the {hours:.1} hours since",
-            terabytes(bytes)
-        )],
+        behind,
         now: terabytes(bytes) * 24.0 / hours,
         target: Some(WRITTEN_TARGET),
         ..measure(WRITTEN, WRITTEN_SAYS, "")
@@ -656,11 +709,14 @@ fn terabytes(bytes: u64) -> f64 {
     f64::from(u32::try_from(bytes / 1_000_000_000).unwrap_or(u32::MAX)) / 1e3
 }
 
-/// One hour's reading: when, and each drive's bytes written by serial.
+/// One hour's reading: when, each drive's bytes written by serial, and
+/// the kernel's count of who wrote them, where it read. A line kept
+/// before the count was, or holding another shape there, reads with none.
 #[derive(Debug, PartialEq)]
 struct Reading {
     at: i64,
     written: BTreeMap<String, u64>,
+    from: Option<slices::Slices>,
 }
 
 impl Reading {
@@ -674,11 +730,16 @@ impl Reading {
         Some(Self {
             at: said["at"].as_i64()?,
             written,
+            from: said.get("from").and_then(slices::Slices::from_kept),
         })
     }
 
     fn line(&self) -> String {
-        json!({"at": self.at, "written": self.written}).to_string()
+        let mut said = json!({"at": self.at, "written": self.written});
+        if let Some(from) = &self.from {
+            said["from"] = from.kept();
+        }
+        said.to_string()
     }
 }
 

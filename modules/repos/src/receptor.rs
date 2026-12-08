@@ -6,12 +6,20 @@
 //! so it adds no query and no token: the review requests ride the one
 //! query every refresh sends (github.rs), on the token that reads that
 //! repository already. Only counts, fixed words and the changes asking
-//! Joel's review leave, each change as `owner/name#N` alone, with the
-//! realm's owners so mycelium can refuse any other: the node feeds each
-//! to the cell whose quest claims it (mycelium's PROTOCOL.md, Feeding). No
-//! title, branch, author or login is ever an argument, so nothing a
-//! change says of itself reaches the node. mycelium is run by its store
-//! path, by the speaker every daemon's receptors share (../receptor-say).
+//! Joel's review leave, each change as `owner/name#N`, with the realm's
+//! owners so mycelium can refuse any other: the node feeds each to the
+//! cell whose quest claims it (mycelium's PROTOCOL.md, Feeding). Who
+//! wrote a change follows it, as `owner/name#N@login`, so the node can
+//! feed one no cell claims to the desk Joel's own table names for its
+//! author; only where GitHub says a person's account wrote it and its
+//! word for the author has the shape of a person's login
+//! ([`is_login`]), and otherwise the change is named alone. The node
+//! takes that form from mycelium #1257 on, and a node from before it
+//! can't read a file of changes holding an author, so its feeding
+//! stands still until it is started again on a newer build. No title,
+//! branch or anything else a change says of itself is ever an
+//! argument. mycelium is run by its store path, by the speaker every
+//! daemon's receptors share (../receptor-say).
 //!
 //! Whose review counts, and which owners are the realm's, are declared by
 //! the machine's config alone, in `REPOS_RECEPTOR_LOGIN` and
@@ -45,6 +53,23 @@ const HOUR: u64 = 3_600;
 /// The most changes asking review that are named to mycelium, which keeps
 /// no more than this for a receptor.
 const MOST_ITEMS: usize = 200;
+
+/// The longest login GitHub gives a person's account.
+const LONGEST_LOGIN: usize = 39;
+
+/// Whether `login` is one GitHub gives a person's account, as mycelium
+/// holds one: letters and digits, with single `-` between them and none
+/// first or last, at most [`LONGEST_LOGIN`] characters. Any other, as a
+/// managed account's `name_org`, would make mycelium refuse the counts
+/// it's said beside, so it goes unsaid. The shape doesn't say whose the
+/// account is: an App's slug has it too, so [`asked`] also wants
+/// GitHub's word that a person's account wrote the change.
+fn is_login(login: &str) -> bool {
+    login.len() <= LONGEST_LOGIN
+        && login
+            .split('-')
+            .all(|part| !part.is_empty() && part.bytes().all(|each| each.is_ascii_alphanumeric()))
+}
 
 /// Whether the repository keyed `key` is one of `owners`', its owner
 /// matched as GitHub matches one, ASCII case aside.
@@ -116,9 +141,12 @@ pub fn told(seen: &Seen, owners: &Owners, login: &Declared, now: u64) -> Told {
 /// isn't GitHub's pull request of its number, whose owner isn't the
 /// realm's, or whose owner or name holds more than mycelium takes in one
 /// (letters, digits, `-`, `_` and `.`), is left out, so it can't make
-/// mycelium refuse the counts it's said beside.
+/// mycelium refuse the counts it's said beside. Each is followed by who
+/// wrote it, as `owner/name#N@login`, where GitHub says a person's
+/// account wrote it and that is a person's login ([`is_login`]), the
+/// newest copy's where two clones read one change.
 pub fn asked(seen: &Seen, owners: &Owners, login: &Declared) -> Vec<String> {
-    let mut asked: Vec<(u64, String)> = seen
+    let mut asked: Vec<(u64, String, Option<&str>)> = seen
         .changes
         .iter()
         .filter(|(key, _)| holds(owners, key))
@@ -127,17 +155,24 @@ pub fn asked(seen: &Seen, owners: &Owners, login: &Declared) -> Vec<String> {
         .filter_map(|change| {
             let github = change.github.as_ref()?;
             let item = spelled(&github.url, github.number)?;
-            holds(owners, &format!("github:{item}")).then_some((change.updated_at, item))
+            let by = change
+                .author
+                .as_deref()
+                .filter(|by| change.author_is_person && is_login(by));
+            holds(owners, &format!("github:{item}")).then_some((change.updated_at, item, by))
         })
         .collect();
     // Each change's newest first, so the one kept of two is the newest.
     asked.sort_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(&a.0)));
     asked.dedup_by(|a, b| a.1 == b.1);
-    asked.sort_by(|a, b| b.cmp(a));
+    asked.sort_by(|a, b| (b.0, &b.1).cmp(&(a.0, &a.1)));
     asked
         .into_iter()
         .take(MOST_ITEMS)
-        .map(|(_, item)| item)
+        .map(|(_, item, by)| match by {
+            Some(by) => format!("{item}@{by}"),
+            None => item,
+        })
         .collect()
 }
 

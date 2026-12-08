@@ -1,7 +1,7 @@
 //! Hearing opens: marking build folders for fanotify, taking what it
 //! heard, and the roots and holds that say a path is in use.
 
-use super::{Guard, Hearing, Holding};
+use super::{Guard, Hearing, Holding, held_off};
 use crate::clock::Tick;
 use crate::config::Source;
 use crate::discover;
@@ -230,6 +230,12 @@ impl Guard {
             return;
         }
         if self.marks.at.is_some_and(|at| tick.wall - at < MARK_EVERY) {
+            return;
+        }
+        // The hourly marks keep for a writers' hold's end, as on 8
+        // December two walked 2 GB each inside a call. Never a guard's
+        // first, without which it hears no build's use.
+        if self.marks.at.is_some() && held_off(self.writers_held, self.worst_band()) {
             return;
         }
         self.marks.at = Some(tick.wall);

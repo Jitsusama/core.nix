@@ -1,0 +1,27 @@
+--- a/src/apply/apply.go
++++ b/src/apply/apply.go
+@@ -4,6 +4,7 @@
+ 	"fmt"
+ 	"os"
+ 	"path/filepath"
++	"sort"
+ 	"strings"
+ 
+ 	"github.com/spicetify/cli/src/utils"
+@@ -260,8 +261,14 @@
+ 		}
+ 	}
+ 
+-	for k, v := range mergedScheme {
+-		parsed := utils.ParseColor(v)
++	names := make([]string, 0, len(mergedScheme))
++	for k := range mergedScheme {
++		names = append(names, k)
++	}
++	sort.Strings(names)
++
++	for _, k := range names {
++		parsed := utils.ParseColor(mergedScheme[k])
+ 		fmt.Fprintf(&variableList, "    --spice-%s: #%s;\n", k, parsed.Hex())
+ 		fmt.Fprintf(&variableRGBList, "    --spice-rgb-%s: %s;\n", k, parsed.RGB())
+ 	}

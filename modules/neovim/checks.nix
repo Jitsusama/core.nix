@@ -335,4 +335,25 @@ onLinux {
         -c 'set verbose=0' -c 'luafile ${probe}' -c 'qa!'
       touch $out
     '';
+
+  # Two builds of the list of what each waiting plugin brings, on one
+  # machine, are the same bytes, which two machines that each build it need
+  # before they can hold the same one. Lua walks a table in an order that
+  # changes from run to run, and the list is written with its names in
+  # order instead.
+  neovim-writes-its-waiting-list-the-same-twice =
+    let
+      list = (account workstation).xdg.configFile."nvim/lua/waiting.lua".source;
+      # The same build told one thing more, which makes it a second build.
+      again = list.overrideAttrs { again = true; };
+    in
+    # Were the second build the first, the two would agree whatever it wrote.
+    assert list.drvPath != again.drvPath;
+    pkgs.runCommandLocal "neovim-writes-its-waiting-list-the-same-twice" { } ''
+      cmp ${list} ${again} || {
+        echo "two builds of waiting.lua differ"
+        exit 1
+      }
+      touch $out
+    '';
 }

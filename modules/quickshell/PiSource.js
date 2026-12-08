@@ -74,6 +74,21 @@ function sorted(held) {
     return resorted(held, Object.create(null), Object.keys(held));
 }
 
+// This machine as the node itself names it: the machine of a session, of
+// those it holds, `held`, that it says is here, or "" where it holds none
+// here. The kernel's hostname is another name, which a node told its own
+// doesn't go by.
+function machineByNode(held) {
+    for (const key of Object.keys(held)) {
+        const one = held[key];
+        if (SESSION_KEY.test(key) && one?.here === true && typeof one.machine === "string"
+            && one.machine !== "") {
+            return one.machine;
+        }
+    }
+    return "";
+}
+
 // The node's records sorted again as `sorted` sorts them, placing anew
 // only the keys `heard` names, as Daemon.qml's `heard` names those a
 // change moved or let go. `kept` holds each key's place as last sorted,
@@ -101,18 +116,23 @@ function resorted(held, kept, heard) {
     return sorting;
 }
 
-// Whether a change the node told (Daemon.qml's `told`) moves anything a
-// shut launcher reads: a session new, gone, or carrying a new digest of
-// what's read shut (the node's `told`, which leaves out a session's step,
-// usage, times, and working against listening). A whole answer always
-// does. With the launcher shut, each change of a session's step had cost
-// the shell's main thread 20 to 370 ms of sorting and binding that
-// nothing on screen read; of Joel's 113 sessions' changes in 30 s on
-// 2026-11-09, 21 of 26 moved nothing else.
+// Whether a change the node told (Daemon.qml's `told`) moves anything
+// the shell reads: a session gone, or one carrying a digest of what it
+// reads, as a new one's whole record does and a changed one's only as
+// the digest moves (the node's `told`, which leaves out a session's
+// step, what it used and its times, shown only on rows the agents daemon
+// makes). Such a change brings all that moved since this watch was last
+// sent that session, what was held back with it (mycelium's
+// daemon/watching.rs), so when a session last changed, read here as
+// `changed`, is as of its digest's last move. A whole answer always
+// does. Each change of a session's step had cost the
+// shell's main thread 20 to 370 ms of sorting and binding that nothing
+// on screen read; of Joel's 113 sessions' changes in 30 s on 2026-11-09,
+// 21 of 26 moved nothing else.
 // Its lists are read by length and index, since one passed through a QML
 // signal, as Daemon.qml's `told` passes it, is a list Array.isArray
 // doesn't take for an array.
-function movesShut(answer) {
+function movesRead(answer) {
     const changed = answer?.changed;
     if ((answer?.gone?.length ?? 0) > 0 || answer?.records !== undefined) {
         return true;
@@ -186,10 +206,6 @@ function said(from, names) {
     return kept;
 }
 
-// The OpenTelemetry gen_ai names pi's usage carries, kept as pi says them.
-const USAGE = ["gen_ai.request.model", "gen_ai.response.model", "gen_ai.provider.name", "last",
-    "today", "context", "turns"];
-
 // How a session stands, in the contract's words: working, listening or
 // needs while it runs, unreachable while its machine can't be, parked or
 // closed.
@@ -207,12 +223,12 @@ function standing(one, how) {
 }
 
 // One session as the contract's record. `how` is live, parked or closed,
-// and `machine` this machine's name.
+// and `machine` this machine's name. Its step, what it used, what it
+// cost and since when aren't said: the shell isn't told of them
+// (PiSource.qml's watch), and the agents daemon serves them on its rows.
 function record(one, how, machine) {
     const { presence } = one;
     const id = String(presence.session ?? one.file);
-    const usage = presence.usage ?? null;
-    const cost = usage?.["pi.cost.usd"] ?? null;
     const quest = presence.questInfo ?? null;
     const kept = {
         key: `session:${id}`,
@@ -223,14 +239,9 @@ function record(one, how, machine) {
         here: one.here ?? true,
         state: standing(one, how)
     };
-    const step = presence.stepDetail ?? null;
     return Object.assign(kept,
         said({ title: quest?.title, folder: presence.cwd, repo: presence.repo,
-            since: presence.since, wants: presence.wants }, ["title", "folder", "repo", "since",
-            "wants"]),
-        step ? { step: said(step, ["kind", "name", "detail", "since"]) } : {},
-        usage ? { usage: said(usage, USAGE) } : {},
-        cost ? { "cost.usd": cost } : {},
+            wants: presence.wants }, ["title", "folder", "repo", "wants"]),
         quest ? { "pi.quest": said(quest, ["id", "title", "short", "status", "kind"]) } : {},
         said({ "pi.orchestratedBy": presence.orchestratedBy, "pi.held": one.held },
             ["pi.orchestratedBy", "pi.held"]));

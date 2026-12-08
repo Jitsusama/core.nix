@@ -125,6 +125,10 @@ Provider {
             side: stageSaid(talk),
             reads: talk.reply !== "" ? talk.reply : talk.why,
             nested: true,
+            // No act of the orchestrator's: its drawer's line names Reopen and
+            // leaves each talk to the step inside, as a live one's does
+            // (Agents' topStepOnly), rather than running on into them.
+            stepOnly: true,
             // A step's rows open by their targets, so it gives both, as a
             // part holding more does (Provider.qml's holderRow).
             verbs: () => provider.talkRows(address, talk.id),
@@ -182,14 +186,9 @@ Provider {
 
     // Read again as the launcher opens too, since a file that wasn't there
     // when the shell started can't be watched until it's read.
-    Connections {
-        target: provider.launcher
-        ignoreUnknownSignals: true
-
-        function onOpenChanged() {
-            if (provider.launcher.open)
-                provider.feltOpening(() => orchestrators.reload());
-        }
+    onLauncherFollowed: {
+        if (provider.launcherOpen)
+            provider.feltOpening(() => orchestrators.reload());
     }
 
     FileView {

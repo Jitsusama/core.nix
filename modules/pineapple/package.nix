@@ -7,8 +7,16 @@
 # and takes its shape from the terminal kit
 # (../terminal-kit), and its tests time their steps by the test pace
 # (../test-pace), so the source is cut from the modules folder holding them
-# all, and built from this one.
-{ lib, rustPlatform }:
+# all, and built from this one. The script another machine runs for a stop
+# (src/pause/stop.sh) has its cases run again under dash and under
+# busybox's sh (tests/pause/script.rs), which read sh as it is written
+# down and little more, where this build's own sh is bash.
+{
+  busybox,
+  dash,
+  lib,
+  rustPlatform,
+}:
 rustPlatform.buildRustPackage rec {
   pname = "pineapple";
   version = "0.1.0";
@@ -43,6 +51,7 @@ rustPlatform.buildRustPackage rec {
   };
   sourceRoot = "${src.name}/pineapple";
   cargoLock.lockFile = ./Cargo.lock;
+  env.PINEAPPLE_SCRIPT_SHELLS = "${dash}/bin/dash:${busybox}/bin/sh";
   meta = {
     description = "Judges whether a saying is the safe word that stops Joel's agents, and reads Slack and GitHub for it";
     license = lib.licenses.mit;

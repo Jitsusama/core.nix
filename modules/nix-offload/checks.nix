@@ -211,7 +211,14 @@ onLinux {
   # naming the lent builders that take any build and never the standing
   # ones, and alone passes the credentials a private fetch needs. A Nix
   # that renames a flag or a feature they need leaves a door shut, or
-  # worse, open to a trusted caller.
+  # worse, open to a trusted caller. And each door's command ends 0 for
+  # a caller that leaves before a word, where its daemon alone ends
+  # otherwise, and fails when its daemon is given a flag it doesn't know,
+  # so a caller's leaving isn't told as a failed unit and a door that
+  # can't start still is. A stand-in that ends 1 with its caller still
+  # there fails too, and one that prints its names has only those the
+  # door was given. A caller gone mid-build is the VM test's, through
+  # the unit itself (tests/vm/admin/offload-lines-vm-test.py).
   nix-offload-standing-door-trusts-no-one =
     let
       lender = {
@@ -237,7 +244,8 @@ onLinux {
       # The agents' door passes the credentials the daemon's names let
       # through, as the sandboxes' door does, or a private fetch through it
       # fails; the standing door passes none, since its builders get only
-      # public work. Read, never built, so its Nix needn't be.
+      # public work. Its doors' commands are also the ones run below for a
+      # caller's leaving, so the Nix that ends there is the machines' own.
       credited =
         (bareNixos [
           self.nixosModules.nix-daemon
@@ -251,7 +259,9 @@ onLinux {
       linesFolder = "/run/nix-offload-lines";
       # Whether the door `name` listens at `path`, one connection at a time,
       # opened by the lender's account alone, and runs as root through the
-      # daemon naming the builders in `list`.
+      # daemon naming the builders in `list`, left running by a switch:
+      # its unit changes with every nix-offload, and a switch that
+      # restarted it would end each build going through it.
       opens =
         name: path: list:
         let
@@ -263,6 +273,7 @@ onLinux {
         && socket.SocketUser == "someone"
         && socket.SocketMode == "0600"
         && !(door.serviceConfig ? User)
+        && !door.restartIfChanged
         && door.environment.NIX_REMOTE == "daemon"
         && lib.hasInfix " --option builders @${linesFolder}/${list} " door.serviceConfig.ExecStart;
       named =
@@ -270,7 +281,8 @@ onLinux {
           (
             "the door to the standing builders, or the agents' door, isn't root's, taking one "
             + "connection at a time, in a folder only root writes, opened by the lender's account "
-            + "alone, or it doesn't name its list of builders through the daemon."
+            + "alone, or it doesn't name its list of builders through the daemon, or a switch "
+            + "would restart it under the builds going through it."
           )
           (
             opens "nix-offload-standing" "/run/nix-offload-standing.sock" "machines-with-standing"
@@ -394,6 +406,10 @@ onLinux {
           ${lib.getExe' lined.config.nix.package "nix"} \
           ${(doorOf name).serviceConfig.ExecStart}
       '';
+      leftClean = name: ''
+        ${lib.getExe pkgs.bash} ${./tests/a-door-its-caller-left-ends-clean.sh} \
+          ${credited.systemd.services."${name}@".serviceConfig.ExecStart}
+      '';
     in
     # Kept in Nix because it only joins the store paths of the two doors'
     # starts and their held checks; the trust test itself is its own script.
@@ -406,8 +422,10 @@ onLinux {
       mkdir standing agents
       cd standing
       ${trustsNoOne "nix-offload-standing"}
+      ${leftClean "nix-offload-standing"}
       cd ../agents
       ${trustsNoOne "nix-offload-agents"}
+      ${leftClean "nix-offload-agents"}
       touch $out
     '';
 

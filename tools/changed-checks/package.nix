@@ -2,9 +2,11 @@
 # tests run as it builds. On Linux it traces a base's VM tests' evaluation
 # with strace, to see what they read; without it they evaluate every time.
 # It takes its shape from the terminal kit (../../modules/terminal-kit) and
-# reads merge-net's quarantine list by ../../modules/quarantine-list, so the
-# source is cut from the folder holding them all.
+# reads merge-net's quarantine list by ../../modules/quarantine-list, and its
+# tests bound a run that may hang by the test pace (../../modules/test-pace),
+# so the source is cut from the folder holding them all.
 {
+  git,
   lib,
   rustPlatform,
   stdenv,
@@ -24,10 +26,14 @@ rustPlatform.buildRustPackage rec {
       ../../modules/quarantine-list/src
       ../../modules/terminal-kit/Cargo.toml
       ../../modules/terminal-kit/src
+      ../../modules/test-pace/Cargo.toml
+      ../../modules/test-pace/src
     ];
   };
   sourceRoot = "${src.name}/tools/changed-checks";
   cargoLock.lockFile = ./Cargo.lock;
+  # The folder probe's cases ask a repo of their own what git answers.
+  nativeCheckInputs = [ git ];
   env = lib.optionalAttrs stdenv.hostPlatform.isLinux {
     CHANGED_CHECKS_STRACE = "${strace}/bin/strace";
   };

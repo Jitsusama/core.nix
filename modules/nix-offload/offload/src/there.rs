@@ -3370,9 +3370,11 @@ impl Source {
 /// one whose VM tests let others' go first, `--never-ask`, a run
 /// that asks the lender for no builder, `--first`, one that goes ahead of
 /// every other run waiting for room or for a turn, `--run`, a command
-/// run on a lent builder (`command.rs`), and `--lent-only`, a run that
-/// goes to a lent builder or nowhere ([`LENT_ONLY`]).
-pub const TAKES: [&str; 16] = [
+/// run on a lent builder (`command.rs`), `--lent-only`, a run that
+/// goes to a lent builder or nowhere ([`LENT_ONLY`]), and a run told to
+/// wait its turn behind those kept to this machine ([`WAITS_BEHIND`]),
+/// which an older nix-offload would turn away.
+pub const TAKES: [&str; 17] = [
     "tree",
     "apply",
     "out",
@@ -3389,6 +3391,7 @@ pub const TAKES: [&str; 16] = [
     "first",
     "run",
     "lent-only",
+    "waits-behind",
 ];
 
 /// The variable, with its value, that marks a run sent first, as
@@ -3439,12 +3442,41 @@ pub fn lent_only() -> bool {
 /// behind the four where they were meant to be told where to go.
 pub const WAITS_HERE: (&str, &str) = ("NIX_OFFLOAD_WAITS_HERE", "1");
 
+/// What [`WAITS_HERE`]'s variable holds for a run that waits its turn
+/// behind those: changed-checks sets it for a gate that builds, on a
+/// machine that builds for itself, where the asker set nothing. Any
+/// other value, `0` among them, has the run turned away as before,
+/// and from a turn free while a run waits behind too
+/// ([`declines_the_wait`]).
+pub const WAITS_BEHIND: &str = "after";
+
 /// How a run waits for its turn here, if it does: as [`WAITS_HERE`] asks,
-/// no longer than `NIX_OFFLOAD_WAITS_HERE_LONGEST` gives in seconds.
-pub fn waits_here() -> Option<crate::changed::turns::Waits> {
+/// or behind those as [`WAITS_BEHIND`] does, when it's told that
+/// `elsewhere` could take it instead; either way no longer than
+/// `NIX_OFFLOAD_WAITS_HERE_LONGEST` gives in seconds.
+pub fn waits_here(elsewhere: &dyn Fn() -> String) -> Option<crate::changed::turns::Waits> {
+    let asked = std::env::var_os(WAITS_HERE.0)?;
+    let behind = asked == WAITS_BEHIND;
+    if asked != WAITS_HERE.1 && !behind {
+        return None;
+    }
+    let longest = seconds_of("NIX_OFFLOAD_WAITS_HERE_LONGEST");
+    let waits = crate::changed::turns::Waits::within(longest);
+    Some(if behind {
+        waits.behind(elsewhere())
+    } else {
+        waits
+    })
+}
+
+/// Whether this run was told to be turned away rather than wait its
+/// turn here: [`WAITS_HERE`]'s variable set to a word that asks for
+/// neither wait, as `0` is. One that sets nothing, or no word, takes a
+/// turn that is free as it looks; this one takes none a run waits
+/// behind for.
+pub fn declines_the_wait() -> bool {
     std::env::var_os(WAITS_HERE.0)
-        .is_some_and(|value| value == WAITS_HERE.1)
-        .then(|| crate::changed::turns::Waits::within(seconds_of("NIX_OFFLOAD_WAITS_HERE_LONGEST")))
+        .is_some_and(|asked| !asked.is_empty() && asked != WAITS_HERE.1 && asked != WAITS_BEHIND)
 }
 
 /// Where a run waiting for a VM builder's room stands among the others:
@@ -4001,9 +4033,16 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
     } else {
         (RUNNING_ON, RAN_ON)
     };
+    // A run that can't be named would be read as none by the lender,
+    // which then gives back the builder under it: so it doesn't start,
+    // and says why. Written by `true`, as the claim below is, so every
+    // shell reaches the words: dash ended 2 with its own, and zsh ran
+    // on unnamed.
     let (named, unnamed) = if far == Far::Outlives {
         (
-            "outliving=\"${TMPDIR:-/tmp}/nix-offload-outliving-$$\"; : > \"$outliving\"; ",
+            "outliving=\"${TMPDIR:-/tmp}/nix-offload-outliving-$$\"; true > \"$outliving\" || \
+             { echo \"nix-offload: the run couldn't be named as outliving its callers, at \
+             $outliving, so it doesn't start\" >&2; exit 2; }; ",
             "rm -f \"$outliving\"; ",
         )
     } else {
@@ -4011,8 +4050,10 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
     };
     // A run ending as another sends it again can take the folder between
     // the new one's mkdir and its claim, so a claim that finds no folder
-    // is made once more.
-    let claim = "mkdir -p \"$claims\" && : > \"$claims/$PPID\"";
+    // is made once more. Written by `true`, never `:`: a shell that
+    // keeps to POSIX, as dash does, ends itself where a special
+    // builtin's file can't be opened, so the second was never tried.
+    let claim = "mkdir -p \"$claims\" && true > \"$claims/$PPID\"";
     // What says the builder is full holds the shell's stderr, and reads a
     // shell its caller hasn't reaped yet as still there, so a caller
     // reading to the end before it reaps would wait on it for ever: the
@@ -9587,6 +9628,75 @@ mod tests {
                 .map(|entry| entry.unwrap().file_name())
                 .collect();
             assert!(left.is_empty(), "{shell} left {left:?}");
+        }
+    }
+
+    #[test]
+    fn a_claim_that_finds_no_folder_is_made_again_in_dash_and_zsh() {
+        // On 8 December a gate's run of the case above ended 2 for 1 in
+        // dash, saying nothing: the run before it took the folder between
+        // this one's mkdir and its claim, and dash ends a shell whose
+        // `:` can't be redirected, so the second claim was never tried.
+        // A mkdir that makes nothing the first time leaves the same: a
+        // function of the shell's, so no PATH a shell sets itself as
+        // it starts decides which mkdir runs.
+        let beside = tempfile::tempdir().unwrap();
+        let missed = beside.path().join("missed");
+        let once_nothing = "mkdir() { if [ -e \"$MISSED\" ]; then command mkdir \"$@\"; \
+                            else true > \"$MISSED\"; fi; }; ";
+        // The command says who holds a claim on it as it runs: its
+        // shell's caller, this process, where the second claim was made.
+        let claimed = "ls \"$TMPDIR\"/nix-offload-run-*/; exit 3";
+        for shell in ["dash", "zsh"] {
+            let folder = tempfile::tempdir().unwrap();
+            let _ = fs::remove_file(&missed);
+            let sent = format!("{once_nothing}{}", far(claimed));
+            let ran = Command::new(shell)
+                .args(["-c", &sent])
+                .env("TMPDIR", folder.path())
+                .env("MISSED", &missed)
+                .process_group(0)
+                .output()
+                .unwrap();
+            assert!(missed.exists(), "{shell}'s first mkdir made its folder");
+            assert_eq!(
+                ran.status.code(),
+                Some(3),
+                "{shell} lost its command's status: {ran:?}"
+            );
+            assert_eq!(
+                String::from_utf8_lossy(&ran.stdout),
+                format!("{}\n", std::process::id()),
+                "{shell} ran its command with no claim of its caller's: {ran:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_run_that_cant_be_named_as_outliving_says_so_and_doesnt_start() {
+        // The round on the change above (F1, F8, F10, F16): the name was
+        // still written by `:`, so where it couldn't be, dash ended 2
+        // with its own words and zsh ran the command unnamed, for the
+        // lender to give back the builder under it.
+        let folder = tempfile::tempdir().unwrap();
+        let nowhere = folder.path().join("nowhere");
+        for shell in ["dash", "zsh"] {
+            let ran = Command::new(shell)
+                .args(["-c", &outliving("echo ran")])
+                .env("TMPDIR", &nowhere)
+                .process_group(0)
+                .output()
+                .unwrap();
+            assert_eq!(ran.status.code(), Some(2), "{shell} went on: {ran:?}");
+            assert_eq!(
+                String::from_utf8_lossy(&ran.stdout),
+                "",
+                "{shell} ran the command unnamed: {ran:?}"
+            );
+            assert!(
+                String::from_utf8_lossy(&ran.stderr).contains("couldn't be named as outliving"),
+                "{shell} didn't say why it ended: {ran:?}"
+            );
         }
     }
 

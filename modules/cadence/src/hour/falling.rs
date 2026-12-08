@@ -8,7 +8,7 @@
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
-use super::measures::{Class, HELD_BY_A_HOLD, Measure, count, rounds, wear};
+use super::measures::{BY_CLASS, Class, HELD_BY_A_HOLD, Measure, count, rounds, uncarried, wear};
 use crate::DAY;
 
 /// The measure's key, from one hour to the next.
@@ -49,17 +49,34 @@ pub struct Hour {
 /// The measures made only while they are red, so their going is a fall.
 const ONLY_RED: [&str; 1] = [rounds::FRUITLESS];
 
+/// The measures shown and never judged that came after the hours were
+/// first kept: none can be a red line, so none gone unjudged is a red
+/// line gone unread. Counted, each would leave this measure unjudged for
+/// the week after it first shows, with one more unjudged than the hour a
+/// week back, as the count of sessions by class would have. Those shown
+/// so from the start were in every kept hour's count and stay in it. The
+/// page's test holds each line it lists as never judged to this list or
+/// to those; one made by a reader of its own it doesn't see.
+pub(super) const SHOWN_ONLY: [&str; 3] = [BY_CLASS, uncarried::OPEN_WORK, uncarried::ASKS];
+
 /// This hour's count at `now`, in seconds, of `measures`, this one left
 /// out, since it can't count itself, and a worn drive left out, since it
 /// stays red until it's replaced and would keep the count from ever
 /// reaching none. A switch hold's holder's line left unjudged is left out
 /// too: it keeps its holder's ask open while the hold charges nothing, so
-/// it was read, and is no line gone unread.
+/// it was read, and is no line gone unread. Those [`SHOWN_ONLY`] are
+/// left out as well, and so is the line of a hand's hour told nothing of
+/// the open work's counts ([`uncarried::untold`]): no timer's hour makes
+/// it, so counted it was one more unjudged than any hour a week back.
 #[must_use]
 pub fn hour(measures: &[Measure], now: i64) -> Hour {
     let others = || {
         measures.iter().filter(|m| {
-            m.key != KEY && m.key != wear::WORN && !(m.key == HELD_BY_A_HOLD && m.target.is_none())
+            m.key != KEY
+                && m.key != wear::WORN
+                && !SHOWN_ONLY.contains(&m.key.as_str())
+                && !(m.key == HELD_BY_A_HOLD && m.target.is_none())
+                && !uncarried::untold(m)
         })
     };
     Hour {
@@ -303,6 +320,94 @@ mod tests {
             (hour(&[past("a")], NOW), 2, 2),
             "a hold's line kept unjudged was counted as one unread or seen, or its charge \
              went uncounted"
+        );
+    }
+
+    /// The count of sessions by class first showed on 7 December: every
+    /// hour of the week after held one more unjudged than its hour a week
+    /// back, which would have left the red lines unjudged all that week.
+    #[test]
+    fn a_line_only_ever_shown_leaves_the_fall_judged_the_week_it_first_shows() {
+        // Named here, not taken from the list: one dropped from it fails.
+        let shown = [BY_CLASS, uncarried::OPEN_WORK, uncarried::ASKS]
+            .map(|key| Measure::unjudged(key, Class::Cells, String::new(), "O"));
+        let before = hour(&[past("a")], NOW - WEEK);
+        let mut measures = vec![past("a")];
+        measures.extend(shown);
+        // The open-work lines as the hour makes them, read and unread.
+        let counts = r#"{"at": "1970-01-01T00:00:00Z", "open_work_no_live_owner": {"count": 3}}"#;
+        let read = uncarried::lines(Ok(counts), 60, "O");
+        assert!(
+            read.len() == 3
+                && read[..2]
+                    .iter()
+                    .all(|m| SHOWN_ONLY.contains(&m.key.as_str()))
+                && read[2].target.is_some(),
+            "the open-work lines the hour makes go by keys the fall still counts, or the \
+             one saying they were read is judged no more: {read:?}"
+        );
+        let this = hour(&measures, NOW);
+        assert_eq!(
+            (this.red, this.unjudged, this.seen),
+            (before.red, before.unjudged, before.seen),
+            "a line shown and never judged was counted as one unread or one made"
+        );
+        assert_eq!(
+            falling(&[before], this).target,
+            Some(0.0),
+            "the week a shown-only line first showed, the red lines went unjudged"
+        );
+        // Nor is the line of a hand's hour told nothing of the counts.
+        let mut by_hand = uncarried::read(&uncarried::Source::Untold, true, NOW, "O");
+        assert_eq!(by_hand.len(), 1, "an hour told nothing made no line");
+        by_hand.push(past("a"));
+        let counted = hour(&by_hand, NOW);
+        assert_eq!(
+            (counted.red, counted.unjudged, counted.seen),
+            (before.red, before.unjudged, before.seen),
+            "the line of an hour told nothing of the counts was counted"
+        );
+        // Any other line gone unjudged since still leaves it unjudged.
+        let mut unread = past("b");
+        unread.target = None;
+        measures.push(unread);
+        assert_eq!(
+            falling(&[before], hour(&measures, NOW)).target,
+            None,
+            "a line gone unread beside a shown-only one was taken for a line fixed"
+        );
+    }
+
+    /// An hour the open-work counts say nothing holds a red line for it,
+    /// which the hour they are read again still makes, within its target:
+    /// a line fixed, and no measure unmade.
+    #[test]
+    fn the_open_work_counts_read_again_is_a_line_fixed_and_none_unmade() {
+        let with = |counts: Vec<Measure>| {
+            let mut all = vec![past("a")];
+            all.extend(counts);
+            all
+        };
+        let stopped = with(uncarried::lines(
+            Err("the sweep stopped".to_owned()),
+            NOW,
+            "O",
+        ));
+        let then = hour(&stopped, NOW - WEEK);
+        let counts = r#"{"at": "1970-01-01T00:00:00Z", "open_work_no_live_owner": {"count": 3}}"#;
+        let this = hour(&with(uncarried::lines(Ok(counts), 60, "O")), NOW);
+        assert_eq!(
+            [
+                (then.red, then.unjudged, then.seen),
+                (this.red, this.unjudged, this.seen)
+            ],
+            [(2, 0, 2), (1, 0, 2)],
+            "the line saying the counts were read wasn't counted the same read or not"
+        );
+        assert_eq!(
+            falling(&[then], this).target,
+            Some(1.0),
+            "the counts read again left the fall unjudged, as a measure unmade would"
         );
     }
 

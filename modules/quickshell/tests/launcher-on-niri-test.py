@@ -991,6 +991,29 @@ def test_keep_awake_is_one_row_beside_power_found_by_awake_and_sleep(shell: Shel
         shell.close_launcher()
 
 
+def test_a_row_found_by_other_words_says_them_after_its_name(shell: Shell) -> None:
+    """A row found by words its name doesn't say is handed them to draw after its name.
+
+    So he sees why it's there. What's read is what the drawn row was given, so a row that
+    lost its word fails here. Found by its name, a row is given none: that pair holds only
+    that a find by name asks for no word. Which words a name says is the table's to hold
+    (tests/fuzzy.qml), and a plural typed over the reviews' rows is replayed where they are
+    served (found-from-a-terminal-on-niri-test.py).
+    """
+
+    def says(typed: str, also: str, shown: Json) -> bool:
+        return bool(
+            shown["typed"] == typed
+            and (shown["selected"] or {}).get("name") == "Keep Awake"
+            and shown["selected"]["also"] == also
+        )
+
+    for typed, also in (("let it", "let it"), ("keep aw", "")):
+        shell.answer(typed)
+        shell.launcher_until(functools.partial(says, typed, also))
+        shell.close_launcher()
+
+
 def test_power_profiles_drawer_still_unread_has_a_terminal_ask_again(shell: Shell) -> None:
     """Power Profile's drawer, not yet read, says so, so a terminal asks again for it.
 
@@ -2886,6 +2909,20 @@ def test_emoji_makes_a_row_only_for_an_emoji_it_shows(shell: Shell) -> None:
     shell.close_launcher()
 
 
+@contextlib.contextmanager
+def emojis_search_said(shell: Shell) -> Iterator[None]:
+    """Do what's inside, a failure of it saying how Emoji's search of the history stood.
+
+    Twice a wait on a word's emoji showed the rows held from its first letter and never the
+    word's own, with nothing in the journal to say why (2026-11-23).
+    """
+    try:
+        yield
+    except (AssertionError, launcher_on_niri.ShowingError) as failed:
+        said = f"{failed}; Emoji's search: {shell.searching('emoji')}"
+        raise type(failed)(said) from failed
+
+
 def test_emoji_finds_a_whole_word_typed_in_it(shell: Shell) -> None:
     """A word typed into Super+E is found by the clipboard's history, its emoji first.
 
@@ -2898,14 +2935,221 @@ def test_emoji_finds_a_whole_word_typed_in_it(shell: Shell) -> None:
     # Its groups listed, Emoji has heard from the history, so a case run alone types into a
     # search that can ask it, as one run after the rows case does.
     shell.launcher_until(lambda shown: shown["rows"][:1] == [FIRST_GROUP])
-    # Twice a failure here showed the rows held from "t" and never tada's, with nothing in the
-    # journal to say why (2026-11-23), so a failure says how Emoji's search of the history stood.
-    try:
+    with emojis_search_said(shell):
         shell.type_in("tada", selecting="Party popper")
-    except (AssertionError, launcher_on_niri.ShowingError) as failed:
-        said = f"{failed}; Emoji's search: {shell.searching('emoji')}"
-        raise type(failed)(said) from failed
     shell.close_launcher()
+
+
+# How long the history is held stopped from a word's last key at the least: well past the 50 ms
+# inside which Emoji takes an answer as its key's own search (launcher/Emoji.qml's freshFor),
+# which lists it in its own order whatever stood for it, so a case of a late answer passed
+# without one.
+EMOJI_ANSWERS_LATE = timedelta(milliseconds=200)
+
+
+@contextlib.contextmanager
+def emoji_asked_late(shell: Shell, more: str) -> Iterator[Json]:
+    """Type `more` on from what's typed in Emoji with the history stopped, and give what stands.
+
+    The history is held stopped until what's done inside is, so its answer to the letters comes
+    late whatever the builder's load. Given is what the launcher shows meanwhile: the key
+    listed without its answer, the last answer's emoji standing for it. In Emoji and inside a
+    group alike the key is held for its answer a moment (Launcher.qml's awaitedFor), and the
+    shell says once it lists it without, which only a key that was held says. The stop outlasts
+    EMOJI_ANSWERS_LATE, so the answer is never taken as the key's own search on a quick builder.
+    """
+    typed = cast("str", shell.showing()["typed"]) + more
+    since = shell.mark()
+    with launcher_on_niri.history_stopped(shell):
+        shell.send_chars(more)
+        # Read once the last letter is sent, the one whose ask the answer's lateness is told
+        # from: read before the first, a word's pacing ate most of the stop (a council,
+        # 2026-12-08).
+        sent = time.monotonic()
+        shell.reported("listed without answers", lambda rest: rest == "", since)
+        shell.launcher_until(lambda shown: shown["typed"] == typed)
+        yield shell.showing()
+        time.sleep(max(0.0, EMOJI_ANSWERS_LATE.total_seconds() - (time.monotonic() - sent)))
+
+
+def emoji_answered(shell: Shell, typed: str) -> Json:
+    """Wait until the history owes Emoji no answer to what's typed, and give what's then shown.
+
+    Read between two words of the search that agree nothing is asked, in Emoji or inside a
+    group, so what's given is listed from the answer: the launcher searches again a turn after
+    an answer lands (Gathering.qml's callLater), which the second word is asked after.
+    """
+    deadline = time.monotonic() + launcher_on_niri.WAITING.total_seconds()
+    while True:
+        before = json.loads(shell.searching("emoji"))
+        shown = shell.showing()
+        after = json.loads(shell.searching("emoji"))
+        owed = [(one["asking"], one["typedAsking"], one["awaiting"]) for one in (before, after)]
+        if shown["typed"] == typed and owed == [("", "", [])] * 2:
+            return shown
+        assert time.monotonic() < deadline, (
+            f"the history never answered {typed!r}: Emoji's search {after}, with"
+            f" {shown['typed']!r} typed"
+        )
+        time.sleep(launcher_on_niri.POLL)
+
+
+def emoji_opened(shell: Shell, group: str = "") -> None:
+    """Open Emoji on its groups, as Super+E does, and step into one where it's named."""
+    shell.as_account(shell.ipc("collection", "emoji"))
+    shell.launcher_ready()
+    shell.launcher_until(lambda shown: shown["rows"][:1] == [FIRST_GROUP])
+    if group:
+        shell.down_to(group)
+        shell.step_in()
+        shell.launcher_until(functools.partial(stands_in, group))
+
+
+def emoji_found(shell: Shell, word: str, group: str = "") -> tuple[list[str], int]:
+    """Give the emoji a word typed in Emoji lists once the history has answered it, best first.
+
+    Given with how many it lists in all, since the launcher names only its first twenty rows: a
+    list that agreed that far and then kept emoji its answer doesn't hold read as the answer.
+    """
+    emoji_opened(shell, group)
+    shell.type_in(word)
+    shown = emoji_answered(shell, word)
+    shell.close_launcher()
+    assert shown["went"] == 0, f"{word!r} listed {shown['went']} rows gone: {shown['rows']}"
+    return cast("list[str]", shown["rows"]), cast("int", shown["count"])
+
+
+def test_an_emoji_answer_come_late_takes_the_place_of_what_stood_for_it(shell: Shell) -> None:
+    """A word the history answers late in Super+E lists its own emoji, the best one selected.
+
+    While a word's answer is asked, the emoji the last answer found stand for it where they hold
+    every letter typed (launcher/EmojiSearch.js's whileAsked). An answer come past a frame was
+    taken in place, as one is at home: those emoji stayed above it, gone and still selected, and
+    the word's own came in under them, Party popper the thirty-third row of "tada" with Takeout
+    box selected (the net's desktop VM under load, 2026-12-06). The history is held stopped as
+    the word's last letters are typed, so its answers come late whatever the builder's load.
+    """
+    emoji_opened(shell)
+    shell.type_in("t")
+    # Emoji lists nothing for a t until the history answers, so these are its answer's.
+    shell.launcher_until(lambda shown: shown["count"] > 0)
+    with emoji_asked_late(shell, "ada") as stood:
+        pass
+    # A late answer never taken failed here as a bare wait, with no word of Emoji's search.
+    with emojis_search_said(shell):
+        shell.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Party popper")
+    shown = shell.showing()
+    shell.close_launcher()
+    # With none standing for it, a late answer has no rows to come in under, and shows nothing.
+    assert stood["count"] > 0, "no emoji of t's answer stood for tada's while it was asked"
+    assert stood["rows"][:1] != ["Party popper"], f"t's answer led with it: {stood['rows']}"
+    led = (shown["rows"][:1], shown["went"])
+    assert led == (["Party popper"], 0), (
+        f"tada's answer came in with {shown['went']} gone rows held, {shown['rows']}"
+    )
+
+
+def test_a_late_emoji_answer_leaves_the_cursor_on_a_row_moved_to_that_it_holds(
+    shell: Shell,
+) -> None:
+    """A row Joel moved to while a word was asked keeps the cursor where the late answer holds it.
+
+    An answer come late takes the place of what stood for it, the cursor on its first row, since
+    the best emoji is what a word typed is after. One he has moved off the first row is his,
+    though, so where the answer holds that emoji too the cursor stays on it, in the answer's
+    order with nothing gone held above it.
+    """
+    answer, _ = emoji_found(shell, "tr")
+    emoji_opened(shell)
+    shell.type_in("t")
+    shell.launcher_until(lambda shown: shown["count"] > 0)
+    with emoji_asked_late(shell, "r") as stood:
+        # Neither list's first row, so a cursor put on the answer's first is told from one kept.
+        both = [name for name in stood["rows"][1:] if name in answer[1:]]
+        assert both, f"none past the first stood for tr and is in its answer: {stood['rows']}"
+        shell.down_to(both[0])
+    shown = emoji_answered(shell, "tr")
+    shell.close_launcher()
+    on = (shown["selected"] or {}).get("name")
+    assert (shown["rows"], shown["went"], on) == (answer, 0, both[0]), (
+        f"tr's answer came in with {shown['went']} gone rows held and {on!r} selected,"
+        f" not {both[0]!r}: {shown['rows']}"
+    )
+
+
+def test_a_late_answer_inside_an_emoji_group_takes_the_place_of_what_stood_for_it(
+    shell: Shell,
+) -> None:
+    """Letters the history answers late inside a group of Emoji list their own emoji, best first.
+
+    Inside a group the history answers what's typed for that group alone (ReadyRows.qml's
+    typedIn), and the last answer's emoji stand for the next as they do in Emoji itself
+    (launcher/Emoji.qml's typedInGroup), so an answer come late there takes their place too.
+    It didn't: a group's row has no source of its own, and the launcher asked only the last
+    step held whether its rows stand for an answer, so inside a group a late answer was still
+    taken in place. What stood for it stayed above it, and not even dimmed, since the group
+    still offers each of those emoji: gr kept Goblin first and selected, over Grinning face.
+
+    A key in a group is held a moment for that answer too, as one in Emoji is (Launcher.qml's
+    answersWaitedFor), and this case holds it as well: typed with the history stopped, the
+    hold runs out and the shell says the key was listed without its answer, which only a key
+    that was held says. Before, none in a group was, a group's row having no source to ask,
+    so each listed twice. Who a key there waits on, and that the answer ends the wait, are
+    held where no clock is needed (tests/awaited.qml, tests/emoji.qml).
+    """
+    answer, count = emoji_found(shell, "gr", FIRST_GROUP)
+    emoji_opened(shell, FIRST_GROUP)
+    shell.type_in("g")
+    emoji_answered(shell, "g")
+    with emoji_asked_late(shell, "r") as stood:
+        pass
+    shown = emoji_answered(shell, "gr")
+    shell.close_launcher()
+    # One that stood and isn't in the answer is what stayed above it, kept in place.
+    going = [name for name in stood["rows"] if name not in answer]
+    assert going, f"every emoji that stood for gr is in its answer, so none could go: {answer}"
+    on = (shown["selected"] or {}).get("name")
+    # Counted rather than read for gone rows: the group still offers every emoji that stood, so
+    # none kept above the answer is marked gone, and the names say only the first twenty.
+    assert (shown["rows"], shown["count"], on) == (answer, count, answer[0]), (
+        f"gr's answer in {FIRST_GROUP} came in as {shown['count']} rows where it holds {count},"
+        f" {on!r} selected: stood {stood['rows']}, then {shown['rows']}"
+    )
+
+
+# How long a case holds the history stopped past a Backspace that let an ask go, in seconds, so
+# a mark kept for that ask says at least this long once Emoji next answers.
+HELD_PAST_LETTING_GO = 1.5
+# An answer of Emoji's come after its key was listed without it, with how late (Presented.js's
+# answeredLateSaid). Its end tells it from the line timing each answer typed in a group, which
+# opens the same way (ReadyRows.qml's typedAnswered).
+EMOJI_LATE = re.compile(r"launcher: emoji answered .+? (\d+) ms after its key, past the")
+
+
+def test_an_ask_let_go_inside_an_emoji_group_leaves_no_key_late(shell: Shell) -> None:
+    """A letter typed in a group and taken back before its answer came is late for nothing.
+
+    The letter's key is listed without the history's answer, which marks it as waiting on one.
+    Backspace goes back to letters already answered, so the ask is let go and its answer dropped
+    (ReadyRows.qml's typedTaken), and nothing told the launcher: the mark stood until Emoji next
+    answered anything, and that answer, come on time, was journalled as late by however long
+    Joel had paused (a council, 2026-12-08). Here the pause is the history's stop, and the next
+    answer is another letter's.
+    """
+    emoji_opened(shell, FIRST_GROUP)
+    shell.type_in("g")
+    emoji_answered(shell, "g")
+    since = shell.mark()
+    with emoji_asked_late(shell, "r"):
+        shell.send_key("backspace")
+        shell.launcher_until(lambda shown: shown["typed"] == "g")
+        time.sleep(HELD_PAST_LETTING_GO)
+    shell.type_in("a")
+    emoji_answered(shell, "ga")
+    shell.close_launcher()
+    lates = [int(late) for late in EMOJI_LATE.findall(launcher_on_niri.logged_since(shell, since))]
+    held = [late for late in lates if late >= HELD_PAST_LETTING_GO * 1000]
+    assert not held, f"Emoji's next answer came late for a key whose ask was let go: {held} ms"
 
 
 # How the head says a find the history answered only in part, in normal: those shown, of all it

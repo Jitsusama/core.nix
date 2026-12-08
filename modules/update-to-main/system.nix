@@ -619,7 +619,12 @@ in
         counts the heads as had ahead, said once, and the command isn't
         run again at them until the ask. Printing nothing still says none
         is built yet, so it's run again at the next look, ahead or at the
-        ask; `held` at the ask names nothing, and nothing is asked. Only
+        ask; `held` at the ask names nothing, and nothing is asked, though
+        the follower counts each such look whose last line on the error
+        stream names a check it waits on a while at most, from the first
+        of a stretch to the last, and its next ask names that many seconds
+        as `held`, which root counts toward each such check's longest
+        wait. Only
         `ahead` may hold a copy back: none, or
         any other word, is the ask, since a follower from before this sets
         none and a command run by hand hears none. None to have the

@@ -318,7 +318,11 @@ feed speaks.
   `budgets.json` while the daemon's socket still takes a connection and
   the file is within eleven minutes, as long as the daemon beats without
   a pass that worked, rather than a pass each that took 20 seconds under
-  load (2026-11-07). A period cut one way, `report today by budget`, is
+  load (2026-11-07). The lines a person asks for, `budgets` alone, are
+  laid out from that same file, since the pass they once made each time
+  took 135 seconds over a 2.9 GB history (2026-12-07); only
+  `budgets --session`, whose spend the file doesn't hold, still makes
+  one. A period cut one way, `report today by budget`, is
   laid out the same way from what the watch's last pass summed, each
   period under each cut, which the socket tells as a `tally` while that
   pass is within the same eleven minutes, and the report says which
