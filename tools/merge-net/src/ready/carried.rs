@@ -594,16 +594,7 @@ fn at_the_merge_by(
     );
     // What a revert comes too late for holds the head to main: a test
     // named whole, or one of an area main itself moved (`late.rs`).
-    let to_main = |why: String| {
-        Uncarried::owed(format!(
-            "{said}; {why}, so each passes only at a head that holds main"
-        ))
-    };
-    let mains = late::mains_moves(repo, commit, &lands)
-        .map_err(|why| to_main(format!("which files main moved couldn't be read ({why})")))?;
-    if let Some(early) = late::late(&crate::rules::areas(), named, &moved, &mains) {
-        return Err(to_main(early));
-    }
+    late::held(repo, (commit, main, &lands), named, (&moved, &said))?;
     // Read here, where a pass that may stand is weighed and not before:
     // an ask that nix didn't answer, or that main's moves don't reach,
     // begins no count.
