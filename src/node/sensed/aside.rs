@@ -12,8 +12,11 @@
 //! other is newly taken and told afresh how things stand, as a
 //! record that rested is ([`super::again`]): one whose unit another
 //! sense or a room held, and so moved while it waited, was told
-//! nothing of that move. None is put to rest, so a node that starts
-//! meanwhile takes each newly.
+//! nothing of that move. So is one a read passed: a cell that reads
+//! meanwhile and is shown a count that is not under the record's,
+//! by another of its records, goes on from that count, and would
+//! never read a record that stood again beneath it. None is put to
+//! rest, so a node that starts meanwhile takes each newly.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -70,5 +73,16 @@ impl Aside {
         let moved = |(unit, kept): (&Unit, &Kept)| sense.unit().holds(unit) && kept.moved > since;
         let stands = record.cell == cell && record.stands == Stands::Taken(sense.clone());
         (stands && !units.iter().any(moved)).then_some(record)
+    }
+
+    /// Lets go of each record set aside of the cell at `cell`, kept
+    /// by `session`, that a read after the count `after` has not
+    /// read and whose count the highest that read showed, `top`, is
+    /// not under: its reader goes on from `top`, and would never
+    /// read it where it stood again, so its sense is newly taken.
+    pub(super) fn passed(&mut self, session: &str, cell: &str, (after, top): (u64, u64)) {
+        self.0.retain(|(kept_by, _), (record, _)| {
+            kept_by != session || record.cell != cell || record.seq <= after || record.seq > top
+        });
     }
 }

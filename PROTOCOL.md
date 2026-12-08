@@ -18316,7 +18316,10 @@ as by a node's start, and reads what it has not read. Where a change
 beneath the sense moved meanwhile, held by another cell's sense or by
 a room, or the sense was refused first, said no longer or said in
 other words, or the gatherings stopped for a minute, it is newly
-taken and told afresh how things stand. The log says once whose fence
+taken and told afresh how things stand. So it is where the cell
+read meanwhile and was shown, by another of its senses, a count
+that is not under the one set aside, which it had not read: it reads
+on from the count it was shown. The log says once whose fence
 the look didn't
 tell, how many of its senses wait and how many seconds of the wait are
 left as it says so, counted up to a whole one: as the wait begins or,

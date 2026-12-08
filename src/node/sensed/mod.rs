@@ -45,7 +45,8 @@
 //! newly taken and told afresh how things stand. A sense lowered
 //! while its node still judges its cell to want it, as while a look
 //! leaves the cell out, keeps its record too, set aside and read by
-//! nobody, and at no count more ([`aside`]). Each unit held takes
+//! nobody, and at no count more, unless a read shows its cell a
+//! count past it meanwhile ([`aside`]). Each unit held takes
 //! the count too
 //! as it moves, the one its record moved at or the next where no
 //! record took the move, and rests with it, so which of the units
@@ -545,15 +546,22 @@ impl Tray {
         // Its session's own records sit together, so a read costs what
         // one cell holds and nothing of how many cells there are.
         let first = (session.to_owned(), String::new());
-        let held = self.lock();
+        let mut held = self.lock();
         let after = if after > held.seq { 0 } else { after };
-        held.records
+        let Held { records, aside, .. } = &mut *held;
+        let read: Vec<_> = records
             .range(first..)
             .take_while(|((kept_by, _), _)| kept_by == session)
             .filter(|(_, record)| record.cell == cell && record.seq > after)
             .filter(|(_, record)| proof == Proof::Alone || any_may(record))
-            .map(|((_, want), record)| record.shown(want, proof))
-            .collect()
+            .collect();
+        // A reader goes on from the highest count it was shown, so
+        // a record set aside under that count would never be read.
+        if let Some(top) = read.iter().map(|(_, record)| record.seq).max() {
+            aside.passed(session, cell, (after, top));
+        }
+        let shown = |((_, want), record): (&(String, String), &Record)| record.shown(want, proof);
+        read.into_iter().map(shown).collect()
     }
 
     /// What the person reads of the cell at `cell`: each record cut for
