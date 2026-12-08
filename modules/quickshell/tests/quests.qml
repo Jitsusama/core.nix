@@ -632,6 +632,18 @@ ShellRoot {
                 .filter(row => theQuests.ownSaid(row) !== Said.own(row));
             expect("each row's line as Quests says it is the line it would say now",
                 dishonest.length === 0, names(dishonest));
+            // The line itself, as every place's rows are compared by it:
+            // each thing a row shows in its place, nothing for what it
+            // lacks, and a side that counts by itself said by its widest.
+            const between = "\u241f";
+            const whole = Said.own({ is: "a", key: "b", name: "c", verb: "d", side: "e",
+                count: "f", note: "g", glyph: "h", depth: 2 });
+            const counting = Said.own({ key: "b", side: "e", sideWidest: "wide", counts: () => 1 });
+            expect("a row's line says each thing it shows in its place",
+                whole === ["a", "b", "c", "d", "e", "f", "g", "h", 2].join(between)
+                && Said.own({}) === ["", "", "", "", "", "", "", "", 0].join(between)
+                && counting === ["", "b", "", "", "wide", "", "", "", 0].join(between),
+                JSON.stringify([whole, Said.own({}), counting]));
 
             // Open at home as a kept opening fills in, Quests isn't wanted
             // before its turn to wake, and its session parks, as the node

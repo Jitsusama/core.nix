@@ -17,5 +17,6 @@
   say another day; and slept and woken with nothing told it works out no row's line again, a
   row told has its own worked out and the launcher told, what a row is read as it's asked, so
   a session's new window is told with no line worked out, a row not made of a record said as
-  it reads each time, and the line of a quest let go not kept
+  it reads each time, each row's line as it says it the line it would say now, with each thing
+  a row shows in its place, and the line of a quest let go not kept
 ''
