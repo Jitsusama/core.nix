@@ -710,3 +710,44 @@ async fn a_hosts_holds_end_ends_no_conversation_it_ran() {
         "and nothing is kept of it"
     );
 }
+
+// Our round on the second fix (000014 F6, F20): the same seat run
+// again by a process in no hold at all, as one started by hand on a
+// room is. The node sees it here and running, in no hold that could
+// end, so its old hold's end is not its end, and one kept as ended
+// is forgotten, as before seats were kept.
+#[tokio::test]
+async fn an_old_holds_end_ends_no_seat_that_runs_here_in_no_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 9);
+    let seat = minted(jiff::SignedDuration::from_secs(5), 14);
+    let store = Memory::default();
+    let held = dir.path().join("held");
+    let mut let_go = LetGo::default();
+    let skiff = room(dir.path(), &store);
+    let said = (seat.as_str(), &json!({}));
+    said_in((&store, &held), ("5e551090", &["pi"]), said, &mut let_go);
+    looks(&skiff);
+    over(dir.path(), &store, ("5e551090", &["pi"]), &seat);
+    let bare = || {
+        json!({"session": seat, "addresses": ["BARE"], "groups": [], "busy": false,
+               "state": "listening", "at": jiff::Timestamp::now().to_string(),
+               "owner": {"pid": std::process::id()}})
+    };
+    store.start_here(&seat, bare(), true);
+    looks(&skiff);
+    assert_eq!(
+        line_of(dir.path(), &seat),
+        None,
+        "it runs here, in no hold, so nothing is kept of it"
+    );
+    // And where a look falls while it runs nowhere, it is kept as
+    // ended until it runs again.
+    store.remove_own_presence(&seat).expect("it goes");
+    looks(&skiff);
+    let kept = line_of(dir.path(), &seat).expect("it is kept");
+    assert_eq!(kept["why"], json!("ended"), "as ended: {kept}");
+    store.start_here(&seat, bare(), true);
+    looks(&skiff);
+    assert_eq!(line_of(dir.path(), &seat), None, "it runs here again");
+}
