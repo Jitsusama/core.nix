@@ -13,7 +13,11 @@
 # stand-in cargo passes a test only where src/lib.rs names
 # it, and reads the code as it stands in the tree it's run in. A build
 # folder the caller shares with other trees is never the one main's
-# code is built into.
+# code is built into: it is laid and built in a place kept under that
+# folder, the same for every tree that asks, held by one run at a time
+# through a stand-in flock, and only the targets that hold the tests
+# added are built. A test that went with a commit reverted is built
+# nowhere, and the ends that left a writer no next step say one.
 #
 # Long because each way a pin's commit could carry code, and each way
 # a file of Rust misleads a reader of its lines, is a branch of its
@@ -45,7 +49,13 @@ failed=0
 # As cargo says a run: each filter after `--` a test, `ok` where the code
 # names it, else FAILED, beside a longer test the same filter matches that
 # always passes; where `BUILT_INTO` names a file it writes the build
-# folder it was given there; a file `broken` stops it compiling, a test listed in
+# folder it was given there, where `LAID_AT` does the folder it ran in,
+# and where `BUILT_FOR` does the targets it was asked, a line for each
+# run, `every target` for none; it says it compiled the tree it ran in,
+# as cargo does of a tree it builds, unless `BUILT_BEFORE` is set; a
+# file `silent` has it run no test, and a test listed in `elsewhere` is
+# named only where every target is built;
+# a file `broken` stops it compiling, a test listed in
 # `ignored` is said ignored, one in `unbuilt` goes unnamed, and one in
 # `panicking` is said as a `#[should_panic]` test, and one in `twin` has a
 # passing namesake in another module. A test that fails is said to
@@ -70,11 +80,32 @@ if [[ -e broken ]]; then
 fi
 [[ $1 == test ]] && shift
 [[ $1 == --no-fail-fast ]] && shift
-[[ $1 == -- ]] && shift
+targets=""
+while (($#)) && [[ $1 != -- ]]; do
+  targets+="${targets:+ }$1"
+  shift
+done
+[[ ${1:-} == -- ]] && shift
+if [[ -n ${BUILT_FOR:-} ]]; then
+  echo "${targets:-every target}" >> "${BUILT_FOR}"
+fi
+if [[ -n ${LAID_AT:-} ]]; then
+  pwd -P > "${LAID_AT}"
+fi
+if [[ -z ${BUILT_BEFORE:-} ]]; then
+  echo "   Compiling stand-in v0.1.0 ($(pwd -P))"
+fi
+if [[ -e silent ]]; then
+  echo "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out"
+  exit 0
+fi
 code=0
 blocks=""
 again=""
 for name in "$@"; do
+  if [[ -n ${targets} && -e elsewhere ]] && grep -qx "${name}" elsewhere; then
+    continue
+  fi
   echo "test tests::${name}_and_more ... ok"
   if [[ -e twin ]] && grep -qx "${name}" twin; then
     echo "test other::${name} ... ok"
@@ -131,6 +162,23 @@ exit "${code}"
 EOF
 chmod +x "${work}/cargo"
 export RED_FIRST_CARGO="${work}/cargo"
+
+# As flock says whether it holds the file a shell has open: it does,
+# but for as many of the next asks as the file `held` beside it counts,
+# each of which finds another run holding the place asked for.
+printf '#!%s\n' "${BASH}" > "${work}/flock"
+cat >> "${work}/flock" << 'EOF'
+beside=${0%/*}
+left=0
+[[ ! -e ${beside}/held ]] || left=$(< "${beside}/held")
+if ((left > 0)); then
+  echo $((left - 1)) > "${beside}/held"
+  exit 1
+fi
+exit 0
+EOF
+chmod +x "${work}/flock"
+export RED_FIRST_FLOCK="${work}/flock"
 
 git init -q -b main "${work}/tree"
 cd "${work}/tree"
@@ -226,8 +274,8 @@ RED_FIRST_CARGO="${work}/no-such-cargo" expect 2 main red "said no test's result
   "a cargo that never runs can't be judged"
 
 # Whether main's code was built into a folder under the shared one that
-# names this tree, never the shared one itself, whose next reader would
-# be another tree running this build as its own.
+# is the check's own, never the shared one itself, whose next reader
+# would be another tree running this build as its own.
 built_apart() {
   local why=$1 into
   into=$(< "${work}/built-into")
@@ -535,8 +583,8 @@ expect 1 main pinning "prove nothing of HEAD's change: plain" \
 git checkout -q -b not-a-test main
 add_test plain '#[test]'
 commit 'fix(src): pin that it is plain'
-expect 1 main not-a-test "prove nothing of HEAD's change: plain" \
-  "nor is a pin left out of a commit that is no test commit"
+expect 2 main not-a-test "holds none of the tests HEAD adds (plain)" \
+  "nor is a pin left out of a commit that is no test commit, which takes its test with it"
 
 # And only one that touches tests alone: a pin beside a line of code
 # could carry the change that makes it pass.
@@ -2819,6 +2867,220 @@ BUILT_INTO="${work}/built-into" expect 0 main pin-alone "Nothing judged" \
 if [[ -e ${work}/built-into ]]; then
   echo "FAIL a change of pins alone runs no cargo: it built into $(< "${work}/built-into")" >&2
   failed=1
+fi
+
+# Where main's code is laid and built, with a build folder named: a
+# place kept under it, the same whatever tree asks, since the compiler
+# keeps its work by the path a tree is built at and a fresh tree is
+# what every change is asked from. `kept_run TREE BASE BRANCH` asks the
+# check from TREE and leaves what it said in `said`, how it ended in
+# `got`, and what the stand-in cargo was given: the build folder in
+# `built-into`, the folder it ran in in `laid-at`, and the targets of
+# each run, a line apiece, in `built-for`.
+shared=$(cd "${work}" && pwd -P)/shared
+kept_run() {
+  local tree=$1 base=$2 branch=$3
+  rm -f "${work}/built-into" "${work}/laid-at" "${work}/built-for"
+  got=0
+  said=$(cd "${tree}" && BUILT_INTO="${work}/built-into" LAID_AT="${work}/laid-at" \
+    BUILT_FOR="${work}/built-for" CARGO_TARGET_DIR="${shared}" \
+    bash "${check}" "${base}" "${branch}" 2>&1) || got=$?
+}
+# Whether the last run ended `code`, said `words`, and left `file`
+# reading `wanted`.
+kept() {
+  local code=$1 words=$2 file=$3 wanted=$4 why=$5 read=""
+  [[ ! -e ${work}/${file} ]] || read=$(< "${work}/${file}")
+  if ((got != code)) || [[ ${said} != *"${words}"* || ${read} != "${wanted}" ]]; then
+    echo "FAIL ${why}: it exited ${got} with ${file} reading '${read}', saying: ${said}" >&2
+    failed=1
+  fi
+}
+git clone -q "${work}/tree" "${work}/second"
+kept_run "${work}/tree" main red
+kept 0 "red: holds" built-into "${shared}/red-first-kept/1/built" \
+  "main's code is built in a place kept under the build folder named"
+kept 0 "red: holds" laid-at "${shared}/red-first-kept/1/tree" \
+  "and laid in that place, at a path that stays"
+if [[ -e ${shared}/red-first-kept/1/tree ]]; then
+  echo "FAIL main's code is taken away as the run ends: it lies in ${shared}/red-first-kept/1/tree" >&2
+  failed=1
+fi
+kept_run "${work}/second" origin/main origin/red
+kept 0 "red: holds" built-into "${shared}/red-first-kept/1/built" \
+  "a second tree builds where the first did, so it builds on the first's work"
+kept 0 "red: holds" laid-at "${shared}/red-first-kept/1/tree" \
+  "and lays main's code at the path the first did"
+# Main's code is laid anew for every run: what a run left in its
+# place, were it left, is never the tree the next one builds.
+mkdir -p "${shared}/red-first-kept/1/tree/src"
+echo 'plain weak holds' > "${shared}/red-first-kept/1/tree/src/lib.rs"
+kept_run "${work}/tree" main red
+kept 0 "red: holds" laid-at "${shared}/red-first-kept/1/tree" \
+  "a tree left in the place is taken away and main's code laid anew"
+# One run holds a place at a time: a run that finds the first held
+# takes the second, and one that finds all four held, or no flock to
+# hold one by, builds as a tree's first run did before, in a folder
+# named for the asking tree with main's code laid under TMPDIR.
+echo 1 > "${work}/held"
+kept_run "${work}/tree" main red
+kept 0 "red: holds" built-into "${shared}/red-first-kept/2/built" \
+  "a run that finds the first place held builds in the second"
+kept 0 "red: holds" laid-at "${shared}/red-first-kept/2/tree" "and lays main's code there"
+apart() {
+  local why=$1 into at
+  into=$(< "${work}/built-into")
+  at=$(< "${work}/laid-at")
+  if ((got != 0)) || [[ ${said} != *"red: holds"* || ${into} != "${shared}/red-first-"[0-9]* ||
+    ${at} == "${shared}/"* || ${said} != *"no place under CARGO_TARGET_DIR could be held"* ]]; then
+    echo "FAIL ${why}: it exited ${got}, built into ${into} from ${at}, saying: ${said}" >&2
+    failed=1
+  fi
+}
+echo 4 > "${work}/held"
+kept_run "${work}/tree" main red
+apart "a run that finds every place held builds in a folder of its tree's own, and says so"
+rm "${work}/held"
+RED_FIRST_FLOCK="${work}/no-such-flock" kept_run "${work}/tree" main red
+apart "and so does one with no flock to hold a place by"
+# A run in which cargo says results but not that it compiled the tree
+# laid here read a build made of another tree, as one did on
+# 5 December: it is not judged.
+BUILT_BEFORE=1 kept_run "${work}/tree" main red
+kept 2 "cargo said results without saying it compiled main's code as laid here" \
+  laid-at "${shared}/red-first-kept/1/tree" "a build cargo didn't make of the tree laid is not judged"
+if [[ ${said##*$'\n'} != "Next: run this again"* ]]; then
+  echo "FAIL and its last line says what to run next: ${said##*$'\n'}" >&2
+  failed=1
+fi
+BUILT_BEFORE=1 expect 2 main red "without saying it compiled main's code as laid here" \
+  "nor is one judged where no build folder is named"
+expect 0 main red "CARGO_TARGET_DIR names no build folder" \
+  "a run with no build folder named says its build goes with it"
+
+# Only the targets that hold the tests added are built: the library's
+# tests for one added under `src`, a program under `tests` for one
+# added in its file, and every target for one added anywhere else, or
+# where the targets built name no result for a test main's code holds.
+kept 2 "" built-for "--lib" "a test added under src has the library's tests built alone"
+git checkout -q -b program main
+mkdir tests
+printf '%s\n' '#[test]' 'fn holds() {}' > tests/outside.rs
+commit 'test(tests): hold it from outside'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" main program
+kept 0 "red: holds" built-for "--test outside" \
+  "a test added in a program under tests has that program built alone"
+git checkout -q -b both main
+add_test holds '#[test]'
+mkdir tests
+printf '%s\n' '#[test]' 'fn stands() {}' > tests/outside.rs
+commit 'test: hold it within and without'
+echo 'plain weak holds stands' > src/lib.rs
+commit 'fix(src): make it hold and stand'
+kept_run "${work}/tree" main both
+kept 0 "2 red first" built-for "--lib --test outside" \
+  "tests added under src and in a program have both built"
+git checkout -q -b command main
+printf '%s\n' '#[test]' 'fn holds() {}' > src/main.rs
+commit 'test(cli): hold it at the command'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" main command
+kept 0 "red: holds" built-for "every target" \
+  "a test added in the command's own file has every target built"
+git checkout -q -b kit main
+mkdir -p tests/kit
+printf '%s\n' '#[test]' 'fn holds() {}' > tests/kit/mod.rs
+commit 'test(tests): hold it in what programs share'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" main kit
+kept 0 "red: holds" built-for "every target" \
+  "a test added in a folder under tests has every target built"
+git checkout -q -b elsewhere main
+add_test holds '#[test]'
+echo holds > elsewhere
+commit 'test(src): hold it where no target here names it'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+kept_run "${work}/tree" main elsewhere
+kept 0 "name no result for some of them (holds), so every target is built" built-for \
+  "--lib"$'\n'"every target" "a test the targets built never name has every target built"
+kept 0 "red: holds" built-for "--lib"$'\n'"every target" "and is judged by that run"
+
+# A test added by a commit reverted here went with the code it tests,
+# so no build names it: where that is every test added nothing is
+# built, and where it is some, the targets built aren't taken for the
+# wrong ones on its account. Each says what to do next.
+git checkout -q -b one-commit main
+add_test holds '#[test]'
+echo 'plain weak holds' > src/lib.rs
+commit 'feat(src): hold it, tests and all'
+RED_FIRST_CARGO="${work}/no-such-cargo" kept_run "${work}/tree" main one-commit
+kept 2 "main's code here holds none of the tests HEAD adds (holds)" built-into "" \
+  "tests that went with their commit can't be judged, and nothing is built to say so"
+if [[ ${said##*$'\n'} != "Next: put the tests in a \`test\` commit of their own"* ]]; then
+  echo "FAIL and its last line says what to do next: ${said##*$'\n'}" >&2
+  failed=1
+fi
+git checkout -q -b half-gone main
+add_test holds '#[test]'
+echo later > unbuilt
+commit 'test(src): hold it'
+add_test later '#[test]'
+echo 'plain weak holds later' > src/lib.rs
+commit 'fix(src): make it hold, with a test more'
+kept_run "${work}/tree" main half-gone
+kept 2 "named no result for later" built-for "--lib" \
+  "a test that went with its commit has no further target built"
+
+# The two ends that left a writer with no next step say one, last.
+ends() {
+  local base=$1 branch=$2 words=$3 why=$4 said
+  said=$(bash "${check}" "${base}" "${branch}" 2>&1) || true
+  if [[ ${said##*$'\n'} != "${words}"* ]]; then
+    echo "FAIL ${why}: its last line was: ${said##*$'\n'}" >&2
+    failed=1
+  fi
+}
+ends compiles fixed-build "Next: a test must build on the code its change starts from." \
+  "a tree that doesn't compile ends saying what its test commit needs"
+RED_FIRST_CARGO="${work}/no-such-cargo" ends main red "Next: cargo ran no test at all." \
+  "a cargo that never runs ends saying how to hear cargo's own words"
+git checkout -q -b silent main
+add_test holds '#[test]'
+touch silent
+commit 'test(src): hold it where the build leaves it out'
+echo 'plain weak holds' > src/lib.rs
+commit 'fix(src): make it hold'
+expect 2 main silent "the run said no test's result" "a run that names no test can't be judged"
+ends main silent "Next: cargo ran, and no test it built is one HEAD adds." \
+  "and ends saying where a test the build leaves out is to be looked for"
+
+# With the flock a host has, where it has one: a place another shell
+# holds is passed over for as long as that shell holds it, and taken
+# once it lets go.
+if command -v flock > /dev/null 2>&1; then
+  mkdir -p "${work}/real/red-first-kept/1"
+  exec {other}>> "${work}/real/red-first-kept/1/lock"
+  flock -n "${other}"
+  real_run() {
+    rm -f "${work}/built-into"
+    got=0
+    said=$(RED_FIRST_FLOCK=flock BUILT_INTO="${work}/built-into" CARGO_TARGET_DIR="${work}/real" \
+      bash "${check}" main red 2>&1) || got=$?
+  }
+  real_run
+  kept 0 "red: holds" built-into "${work}/real/red-first-kept/2/built" \
+    "a place another shell really holds is passed over"
+  exec {other}>&-
+  real_run
+  kept 0 "red: holds" built-into "${work}/real/red-first-kept/1/built" \
+    "and taken once that shell lets go"
+else
+  echo "red-first-test: no flock here, so the two cases of a place really held weren't run." >&2
 fi
 
 exit "${failed}"
