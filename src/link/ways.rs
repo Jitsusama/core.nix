@@ -203,6 +203,13 @@ pub struct Said {
 /// is written to beside its place from every other's.
 static WRITTEN: AtomicUsize = AtomicUsize::new(0);
 
+/// Whether `said`, a way heard as its file holds it, is no longer than
+/// a way's file is read within, so it is one [`keep_one`] keeps where
+/// its folder takes it.
+pub(super) fn fits(said: &str) -> bool {
+    u64::try_from(said.len()).is_ok_and(|bytes| bytes <= MOST_SAID)
+}
+
 /// Keeps `heard` in `file`, the account's alone, written beside it and
 /// then put in its place, in a folder made the account's alone where
 /// there is none. One longer than a way's file is read within is
@@ -210,7 +217,7 @@ static WRITTEN: AtomicUsize = AtomicUsize::new(0);
 /// against every word but its machine's own and never lapse.
 pub(super) fn keep_one(file: &Path, heard: &Heard) -> io::Result<()> {
     let said = heard.to_string();
-    if !u64::try_from(said.len()).is_ok_and(|bytes| bytes <= MOST_SAID) {
+    if !fits(&said) {
         let why = format!("it is longer than the {MOST_SAID} bytes a way's file is read within");
         return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
     }

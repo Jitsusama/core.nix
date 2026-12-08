@@ -14,6 +14,9 @@
 //! which machine this one's record names; the silence spares an end
 //! that has said its own the one line that would say the name
 //! outright, and no more.
+//!
+//! Long because its tests, over half of it, each stand in for an
+//! end that says a way under a name, the maker's among them.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -24,8 +27,8 @@ use std::time::{Duration, SystemTime};
 use jiff::{SignedDuration, Timestamp};
 
 use super::ways::{
-    AHEAD_AT_MOST, Heard, KEPT_IN, LAPSES_AFTER, MOST_HELD, MOST_SAID, Said, Unkept, Way, held_in,
-    keep_one, kept,
+    AHEAD_AT_MOST, Heard, KEPT_IN, LAPSES_AFTER, MOST_HELD, MOST_SAID, Said, Unkept, Way, fits,
+    held_in, keep_one, kept,
 };
 use crate::share::exchange::Places;
 
@@ -352,9 +355,14 @@ impl Passing {
             // made under the name stands where a file would under
             // another's: with none, or one a day old, the way is
             // noted under the record's own letters with a place
-            // left; one for another way is left as it is. And a
-            // note for the same way keeps the later of its time and
-            // this one, held or not.
+            // left, where it is one a file would hold, as one too
+            // long to keep is refused under another's and leaves
+            // neither file nor note; one for another way is left as
+            // it is. And a note for the same way keeps the later of
+            // its time and this one, held or not. Where the folder
+            // can't be written the two part: another's way is
+            // refused and no note laid, and this one is noted,
+            // nothing being written for it.
             held if makers => {
                 let own = matches!(maker, Maker::Another(by) if *by == name);
                 let before = (self.told.get(&name))
@@ -362,7 +370,7 @@ impl Passing {
                 let noted = match (held, before) {
                     (Some(held), _) => Some(at.max(held.at)),
                     (None, Some((told, _))) => (*told == way).then_some(at),
-                    (None, None) => (own && self.has_place()).then_some(at),
+                    (None, None) => (own && self.has_place() && self.fits(&way, at)).then_some(at),
                 };
                 let same = before.and_then(|(told, noted)| (*told == way).then_some(*noted));
                 if let Some(at) = noted {
@@ -384,13 +392,18 @@ impl Passing {
                         "its way to {name} is one more than the {MOST_HELD} a node holds"
                     ));
                 }
-                self.told.insert(name.clone(), (way.clone(), at));
                 let heard = Heard {
-                    way,
+                    way: way.clone(),
                     from: self.other.clone(),
                     at,
                 };
-                keep_one(&file, &heard).map_err(written)
+                // Noted once it is kept, so one that isn't leaves
+                // no note. A way not kept here and kept later from
+                // another end is then said to this one as any it
+                // never said.
+                keep_one(&file, &heard).map_err(written)?;
+                self.told.insert(name, (way, at));
+                Ok(())
             }
         }
     }
@@ -400,6 +413,17 @@ impl Passing {
     /// one more may be kept.
     fn has_place(&self) -> bool {
         fs::read_dir(&self.folder).map_or(0, Iterator::count) < MOST_HELD
+    }
+
+    /// Whether `way`, said by this link's end as of `at`, is one a file
+    /// would hold: no longer, as heard, than a way's file is read within.
+    fn fits(&self, way: &Way, at: Timestamp) -> bool {
+        let heard = Heard {
+            way: way.clone(),
+            from: self.other.clone(),
+            at,
+        };
+        fits(&heard.to_string())
     }
 
     /// Whether the other end's machine has said its own way over its own
