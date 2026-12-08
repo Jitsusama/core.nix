@@ -258,6 +258,27 @@ does = "To the bottom, where the cell is now"
 act = "last"
 group = "scrolling"
 
+# The line Normal's cursor is on is put at a row of the view, the
+# cursor left on it, as his editor puts one: as near that row as the
+# screen's ends let it be, since a screen has no rows under its newest.
+[[key]]
+chord = "z t"
+does = "The cursor's line first in view"
+act = "place-top"
+group = "scrolling"
+
+[[key]]
+chord = "z z"
+does = "The cursor's line in the middle of the view"
+act = "place-middle"
+group = "scrolling"
+
+[[key]]
+chord = "z b"
+does = "The cursor's line last in view"
+act = "place-bottom"
+group = "scrolling"
+
 # The cell's screen is listed in the finder by the parts it falls into,
 # as his editor lists a page's headings: what the cell wrote on its
 # plain ground a row each, by its first line, and the boxes between a
@@ -273,7 +294,9 @@ group = "scrolling"
 # heading to heading of a page: to the first line of the next part
 # under Normal's cursor, or of the part it's in and then the one
 # before, as many parts on as a count says. Past the last part it's the
-# screen's last line, and past the first its first.
+# screen's last line, and past the first its first. The view goes
+# after the cursor as his editor's does after a jump: not at all where
+# the line is shown, and by the middle where it's far off.
 [[key]]
 chord = "] ]"
 does = "To the start of the next part of the cell's screen"

@@ -20,11 +20,13 @@
 use std::collections::HashMap;
 
 use alacritty_terminal::event::EventListener;
-use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::grid::Dimensions;
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::vte::ansi::{Color, NamedColor};
+
+use crate::view;
 
 /// One part of what a cell's screen holds, with all that scrolled off
 /// it.
@@ -165,7 +167,10 @@ pub fn holding(parts: &[Part], row: usize) -> Option<&Part> {
 /// stands, or its `[[`, as many down from the first the screen keeps:
 /// the first line of the next part that begins under the cursor, or
 /// of the last that begins over it, which is the part it's in until
-/// it's on that line. `times` is how many parts on. Past the last
+/// it's on that line. A part begins for these keys at its first line
+/// that holds words, so from a box's blank top row `]]` goes a row
+/// down and `[[` to the part before, as Vim's go from the line over
+/// a heading. `times` is how many parts on. Past the last
 /// part it's the last row the screen keeps and past the first the
 /// first, where Vim goes to its page's ends.
 pub fn along<T>(screen: &Term<T>, back: bool, times: u32) -> usize {
@@ -183,16 +188,15 @@ pub fn along<T>(screen: &Term<T>, back: bool, times: u32) -> usize {
 
 /// Takes the window's own cursor to a row, as many down from the
 /// first the screen keeps, and to the first letter on it; a row past
-/// the last is the last. The view goes with it: the row is the first
-/// shown where the screen holds a window's rows from it on, as `zt`
-/// leaves a line, so a part gone to is read from its start, and the
-/// view is on the screen's newest where it doesn't.
+/// the last is the last. The view goes after it only as far as his
+/// editor's goes after a cursor that jumped, and not at all where the
+/// row is shown already: `zt` is the key that reads a part from its
+/// start.
 pub fn go<T: EventListener>(screen: &mut Term<T>, row: usize) {
     let down = i32::try_from(row).unwrap_or(i32::MAX);
     let line = Line(screen.topmost_line().0.saturating_add(down)).min(screen.bottommost_line());
-    let back = line.0.min(0).saturating_neg();
-    let now = i32::try_from(screen.grid().display_offset()).unwrap_or(i32::MAX);
-    screen.scroll_display(Scroll::Delta(back.saturating_sub(now)));
+    screen.vi_mode_cursor.point.line = line;
+    view::bring(screen);
     let squares = &screen.grid()[line];
     let held = |column: &usize| !squares[Column(*column)].c.is_whitespace();
     let first = (0..screen.columns()).find(held).unwrap_or(0);
@@ -381,17 +385,18 @@ mod tests {
     }
 
     #[test]
-    fn going_to_a_row_puts_it_first_in_view_and_the_cursor_on_its_first_letter() {
-        // Nine rows on a screen of six: three scrolled off.
+    fn going_to_a_row_brings_the_view_after_it_and_the_cursor_to_its_first_letter() {
+        // Nine rows on a screen of six: three scrolled off, and the
+        // view on the newest six.
         let mut screen = screen(&talked());
+        go(&mut screen, 2);
+        assert_eq!(left_at(&screen), (2, 1, 0), "a row over the view");
+        go(&mut screen, 3);
+        assert_eq!(left_at(&screen), (3, 1, 1), "a row shown already");
         go(&mut screen, 0);
         assert_eq!(left_at(&screen), (0, 3, 0), "the first row kept");
         go(&mut screen, 1);
-        assert_eq!(left_at(&screen), (1, 2, 0), "a row that holds nothing");
-        go(&mut screen, 3);
-        assert_eq!(left_at(&screen), (3, 0, 1), "a row on the screen's newest");
-        go(&mut screen, 2);
-        assert_eq!(left_at(&screen), (2, 1, 0), "back from the newest");
+        assert_eq!(left_at(&screen), (1, 3, 0), "a row that holds nothing");
         go(&mut screen, 8);
         assert_eq!(left_at(&screen), (8, 0, 0), "the last row");
         go(&mut screen, 400);
@@ -430,6 +435,8 @@ mod tests {
         assert_eq!(from(8, true, 2), 0, "two parts back");
         assert_eq!(from(0, true, 1), 0, "back from the first row");
         assert_eq!(from(8, true, 9), 0, "more parts back than there are");
+        assert_eq!(from(8, false, 1), 8, "on from the last part's start");
+        assert_eq!(from(0, false, 9), 8, "more parts on than there are");
     }
 
     #[test]
@@ -459,5 +466,8 @@ mod tests {
         go(&mut screen, 2);
         assert_eq!(along(&screen, false, 1), 3, "on from the box's first line");
         assert_eq!(along(&screen, true, 1), 0, "back over the box's blank row");
+        go(&mut screen, 1);
+        assert_eq!(along(&screen, false, 1), 2, "on from the box's blank row");
+        assert_eq!(along(&screen, true, 1), 0, "back from the box's blank row");
     }
 }

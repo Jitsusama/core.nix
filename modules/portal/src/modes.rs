@@ -104,6 +104,29 @@ pub enum Move {
     },
     Top,
     Bottom,
+    /// Not the cursor at all: the line it's on, put at a row of the
+    /// view.
+    Put(Put),
+}
+
+/// The row of the view a line is put on, each by Vim's own key for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Put {
+    Top,
+    Middle,
+    Bottom,
+}
+
+impl Put {
+    /// The row the second key of a pair begun by `z` names, if any.
+    fn by(letter: char) -> Option<Self> {
+        match letter {
+            't' => Some(Self::Top),
+            'z' => Some(Self::Middle),
+            'b' => Some(Self::Bottom),
+            _ => None,
+        }
+    }
 }
 
 /// How Normal's cursor moves, each as Vim's key of the same work
@@ -803,6 +826,18 @@ impl Modes {
         self.note = Some(vec![format!("{}{pair}", kept.unwrap_or_default())]);
     }
 
+    /// Gives the keys back to the cell, the view on its screen's
+    /// newest. Return is kept as the key that asked, since what a cell
+    /// does with a Return held nobody can know.
+    fn gives(&mut self, code: KeyCode, now: Instant) -> Vec<Does> {
+        self.mode = Mode::Cell;
+        self.gave = Some(code);
+        if code == KeyCode::Enter {
+            self.asked = Some((code, now, Pressed::Once));
+        }
+        vec![Does::Scroll(Move::Bottom)]
+    }
+
     /// Says that a key which made no pair with the one waiting isn't
     /// here, by both keys; Escape ends a pair and says nothing.
     fn spends(&mut self, pair: char, code: KeyCode, named: &str) {
@@ -882,10 +917,17 @@ impl Modes {
                 let (back, times) = (way == '[', count.unwrap_or(1));
                 vec![Does::Part { back, times }]
             }
+            // Vim's own keys for where in the view the cursor's line
+            // is, the cursor left on it.
+            (Some('z'), KeyCode::Char(row)) if plain && Put::by(row).is_some() => Put::by(row)
+                .map(Move::Put)
+                .map(Does::Scroll)
+                .into_iter()
+                .collect(),
             // A key that makes no pair with the one waiting ends the
             // pair and is spent with it, the count too, as Vim's is:
             // `3g5j` there goes down one line, not thirty-five.
-            (Some(pair @ ('g' | 'Z' | ']' | '[')), code)
+            (Some(pair @ ('g' | 'Z' | 'z' | ']' | '[')), code)
                 if !plain || code != KeyCode::Char(pair) =>
             {
                 self.spends(pair, code, &named(code, control, plain));
@@ -900,7 +942,7 @@ impl Modes {
                 vec![]
             }
             (Some('g'), KeyCode::Char('g')) if plain => vec![Does::Scroll(Move::Top)],
-            (_, KeyCode::Char(pair @ ('g' | 'Z' | ']' | '['))) if plain => {
+            (_, KeyCode::Char(pair @ ('g' | 'Z' | 'z' | ']' | '['))) if plain => {
                 self.waits_on(pair, count, now);
                 vec![]
             }
@@ -920,14 +962,7 @@ impl Modes {
                 self.selects = Span::begun_by(key);
                 self.selects.map(Does::Select).into_iter().collect()
             }
-            (_, KeyCode::Char('i' | 'a') | KeyCode::Enter) if plain => {
-                self.mode = Mode::Cell;
-                self.gave = Some(key.code);
-                if key.code == KeyCode::Enter {
-                    self.asked = Some((key.code, now, Pressed::Once));
-                }
-                vec![Does::Scroll(Move::Bottom)]
-            }
+            (_, KeyCode::Char('i' | 'a') | KeyCode::Enter) if plain => self.gives(key.code, now),
             (_, KeyCode::Char(':')) if plain => {
                 self.commands(None);
                 vec![]
@@ -2885,10 +2920,41 @@ mod tests {
     }
 
     #[test]
-    fn a_count_before_g_or_capital_z_goes_with_it() {
-        // No pair those two begin takes a count here, and the key
+    fn z_and_a_second_key_put_the_cursor_s_line_at_a_row_of_the_view() {
+        for (second, row) in [('t', Put::Top), ('z', Put::Middle), ('b', Put::Bottom)] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &[letter('z')]), []);
+            assert_eq!(noted(&modes), ["z"], "z waiting");
+            let put = [Does::Scroll(Move::Put(row))];
+            assert_eq!(pressed(&mut modes, &[letter(second)]), put, "z {second}");
+            assert_eq!((&modes.mode, &modes.note), (&Mode::Normal, &None));
+            // The pair is over: the second key alone is its own again.
+            let alone = pressed(&mut modes, &[letter(second)]);
+            assert_ne!(alone, put, "{second} alone went on as z's second");
+            // While he selects the pair is the same, and ends nothing.
+            pressed(&mut modes, &[key(KeyCode::Esc, NONE), letter('v')]);
+            assert_eq!(pressed(&mut modes, &[letter('z'), letter(second)]), put);
+            assert_eq!(modes.selects, Some(Span::Letters), "z {second} ended it");
+        }
+        // A key that's no second of z's is spent with it, and a
+        // second held with anything is none.
+        for spent in [letter('j'), letter('T'), key(KeyCode::Char('t'), CONTROL)] {
+            let mut modes = normal();
+            assert_eq!(pressed(&mut modes, &[letter('z'), spent]), []);
+            assert!(noted(&modes)[0].ends_with("not here"), "{:?}", modes.note);
+            assert_eq!(
+                pressed(&mut modes, &[letter('j')]),
+                [Does::Go(Motion::Down, 1)],
+                "z was left waiting"
+            );
+        }
+    }
+
+    #[test]
+    fn a_count_before_g_or_either_z_goes_with_it() {
+        // No pair those three begin takes a count here, and the key
         // waiting is said alone.
-        for first in ['g', 'Z'] {
+        for first in ['g', 'Z', 'z'] {
             let mut modes = normal();
             assert_eq!(pressed(&mut modes, &[letter('4'), letter(first)]), []);
             assert_eq!(noted(&modes), [first.to_string()], "4 {first} waiting");
