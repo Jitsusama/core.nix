@@ -524,7 +524,7 @@ fn a_main_that_fails_them_together_and_none_alone_is_quoted_and_said_as_unknown(
     let (repo, main, head) = apart("main-quoted", ("m", "main's\n"), ("h", "the head's\n"));
     let asked = RefCell::new(Vec::new());
     let weighed = weighed_by(&repo, &head, &main, &[], &|lands, checks| {
-        asked.borrow_mut().push(checks.join(" "));
+        asked.borrow_mut().push((lands == main, checks.len()));
         let script = if lands == main && checks.len() == 1 {
             "exit 0"
         } else if lands == main {
@@ -536,10 +536,14 @@ fn a_main_that_fails_them_together_and_none_alone_is_quoted_and_said_as_unknown(
         built(&|_| stand_in(script), "/a", lands, &["one"])
     });
     let said = weighed.expect_err("a merge whose checks fail passed");
-    let asked = asked.into_inner();
-    assert!(
-        asked.len() == 3 + checks().len() && asked[0] == asked[2] && !asked[0].is_empty(),
-        "main wasn't asked twice for the checks the merge was, then for each alone: {asked:?}"
+    let all = checks().len();
+    let mut each = vec![(false, all), (true, all), (true, all)];
+    each.extend(vec![(true, 1); all]);
+    assert_eq!(
+        asked.into_inner(),
+        each,
+        "the merge, where nix failed of itself, wasn't asked once for the checks, then \
+         main twice for them, a builder failing there, then for each alone"
     );
     assert!(
         said.contains(&format!(

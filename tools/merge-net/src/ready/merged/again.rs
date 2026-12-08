@@ -9,12 +9,23 @@
 //! tests pass when run again, and neither was the change's.
 //!
 //! So where a builder fails, the same checks are built once more at
-//! the same commit. What passed is in nix's store, so only what
-//! failed is built, beside an evaluation. Checks that pass then
-//! failed by chance, which is said with what the failure said, for
-//! the test's owner to hear; a failure that comes again is taken as
-//! one. Nix failing for a reason of its own isn't asked again, nor a
-//! build stopped or never begun: neither says anything of a check.
+//! the same commit. What the first build finished is in nix's store
+//! and isn't built twice; what it hadn't begun when it stopped at the
+//! failure is built now, a wide build's later parts among it, and the
+//! second build has the first's limit over again. Where every check
+//! passes then, what failed did so by chance, which is said with what
+//! the failure said, for the test's owner to hear. A second build
+//! that doesn't pass is the answer, however it ended, and what the
+//! first said is said beside it: a refusal for a build stopped at its
+//! limit otherwise sent its reader hunting a check that doesn't end,
+//! moments after a builder had failed by name. Nix failing for a
+//! reason of its own isn't asked again, nor a build stopped or never
+//! begun: neither says anything of a check.
+//!
+//! What this gives up: a head that makes a test fail one run in two
+//! is refused one ask in four, where it was one in two, and its pass
+//! is kept as any is (`weighed.rs`). A gate's run of the same test
+//! and the net's after the merge still stand between it and main.
 
 use super::{Build, Ended, Unbuilt};
 use crate::state::short;
@@ -43,14 +54,17 @@ fn built_saying(
          kept, and a test that fails by chance passes then",
         short(at)
     ));
-    build(at, checks).inspect(|()| {
-        say(&format!(
-            "built again at {}, each passes, so what failed did so by chance, which its \
-             owner should hear of: {}",
-            short(at),
-            first.said
-        ));
-    })
+    let again = build(at, checks);
+    let came = match again {
+        Ok(()) => "each passes, so what failed did so by chance, which its owner should hear of",
+        Err(_) => "they didn't pass then either, and the first build said",
+    };
+    say(&format!(
+        "built again at {}, {came}: {}",
+        short(at),
+        first.said
+    ));
+    again
 }
 
 #[cfg(test)]
@@ -69,6 +83,19 @@ mod tests {
         }
     }
 
+    /// The answer `answers` scripts for the build asked for `nth`, or
+    /// that none was scripted, so a case's own assertion says what an
+    /// unlooked-for build means.
+    fn scripted(answers: &[Result<(), Unbuilt>], nth: usize) -> Result<(), Unbuilt> {
+        let unscripted = || {
+            Err(unbuilt(
+                "a build the case scripted no answer for",
+                Ended::Unrun,
+            ))
+        };
+        answers.get(nth - 1).cloned().unwrap_or_else(unscripted)
+    }
+
     /// What `built_saying` answers where the builds asked for answer
     /// as `answers` in turn, with how many were asked for and what was
     /// said.
@@ -81,7 +108,7 @@ mod tests {
                 "a build was asked for at another commit, or of other checks"
             );
             *count.borrow_mut() += 1;
-            answers[*count.borrow() - 1].clone()
+            scripted(answers, *count.borrow())
         };
         let answer = built_saying(&build, "0123abcd0123abcd", &["one", "two"], &|line| {
             said.borrow_mut().push(line.to_owned());
@@ -111,16 +138,28 @@ mod tests {
     }
 
     #[test]
-    fn a_builder_that_fails_twice_is_refused_by_what_the_second_said() {
-        let (answer, count, said) = asked(&[
-            Err(unbuilt("first", Ended::Builder(7))),
-            Err(unbuilt("second", Ended::Builder(8))),
-        ]);
+    fn a_second_build_that_doesnt_pass_is_the_answer_with_what_the_first_said_beside_it() {
+        let mut came = Vec::new();
+        for ended in [Ended::Builder(8), Ended::Stopped, Ended::Itself] {
+            let (answer, count, said) = asked(&[
+                Err(unbuilt("the first's words", Ended::Builder(7))),
+                Err(unbuilt("second", ended)),
+                Ok(()),
+            ]);
+            came.push((answer, count, said.last().cloned()));
+        }
+        let beside = "built again at 0123abcd0123, they didn't pass then either, and the first \
+                      build said: the first's words";
+        let answered = |ended| (Err(unbuilt("second", ended)), 2, Some(beside.to_owned()));
         assert_eq!(
-            (answer, count, said.len()),
-            (Err(unbuilt("second", Ended::Builder(8))), 2, 1),
-            "a failure that came again wasn't the answer, was built a third time, or was \
-             said as chance"
+            came,
+            [
+                answered(Ended::Builder(8)),
+                answered(Ended::Stopped),
+                answered(Ended::Itself)
+            ],
+            "a second build that failed, was stopped or that nix failed of itself wasn't \
+             the answer, was built a third time, or what the first said wasn't said beside it"
         );
     }
 
@@ -165,7 +204,7 @@ mod tests {
             asked.borrow_mut().push((mains, checks.len()));
             let so_far = asked.borrow().iter().filter(|(at, _)| *at == mains).count();
             let answers = if mains { at_main } else { at_merge };
-            answers[so_far - 1].clone()
+            scripted(answers, so_far)
         });
         fs::remove_dir_all(&repo).unwrap();
         (weighed, asked.into_inner())

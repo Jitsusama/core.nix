@@ -24,8 +24,10 @@
 //! passed over, so a change that renames or drops one can land with the
 //! program main builds. Every other way the build fails refuses the
 //! head, and the refusal's last line says what to do on its own, since
-//! lock-follows keeps only that line. Where the build ended by itself
-//! main is then built too: a check that fails there as well is main's
+//! lock-follows keeps only that line. A builder's failure has the same
+//! checks built once more first, at the merge and at main alike, each
+//! build under the limit anew (`ready/merged/again.rs`). Where the
+//! build ended by itself main is then built too: a check that fails there as well is main's
 //! own red, which holds no head (`ready/merged/red.rs`), and a head
 //! that fails nothing else, and that the same way, merges, with main's
 //! red named. A build

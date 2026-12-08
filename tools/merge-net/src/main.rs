@@ -718,6 +718,8 @@ fn git_at(repo: &Path, arguments: &[&str]) -> Result<String, String> {
     let ran = Command::new("git")
         .arg("-C")
         .arg(repo)
+        // A diff names files from the top, whatever the asker's git is set to.
+        .args(["-c", "diff.relative=false"])
         .args(arguments)
         .output()
         .map_err(|error| format!("running git: {error}"))?;
