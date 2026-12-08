@@ -45645,6 +45645,9 @@ mod tests {
         /// That tern was given [`GIVEN`], and no machine that made
         /// skiff.
         Unmade,
+        /// That kestrel made skiff, kept on the first word of an end
+        /// that said it did, and nothing of tern.
+        SaidFirst,
         /// That tern itself made skiff, and nothing of what it was
         /// given.
         MadeByIt,
@@ -45695,7 +45698,10 @@ mod tests {
             };
             std::fs::write(shares.state.join("made-by"), maker).expect("its maker kept");
         }
-        if !matches!(word, Word::Ungiven | Word::MadeByIt) {
+        if word == Word::SaidFirst {
+            std::fs::write(shares.state.join("said-made-by"), "kestrel").expect("the mark");
+        }
+        if !matches!(word, Word::Ungiven | Word::SaidFirst | Word::MadeByIt) {
             let pair = shares.state.join("siblings").join("tern").join(GIVEN);
             std::fs::create_dir_all(&pair).expect("the pair's folder");
             let mark = if word == Word::Reaches {
@@ -46242,6 +46248,38 @@ mod tests {
                 &said[before..]
             );
         }
+    }
+
+    // A record of its maker kept on the first word of an end that
+    // said it made this machine is one a room beside says as readily
+    // as its maker, so it lets nothing: the node reads its maker by
+    // the same rule and would refuse the run, and the end is never
+    // looser than its node (VTE40Q f1a639de).
+    #[tokio::test]
+    async fn a_sibling_room_is_let_no_run_on_a_record_of_its_maker_kept_on_a_first_word() {
+        let before = crate::lines::said().len();
+        let runs = vec![packed(Some(GIVEN))];
+        let (failed, handed) =
+            runs_asked_by_a_room_saying(Word::SaidFirst, Reached::ByKey, &[Some("kestrel")], runs)
+                .await;
+        assert_eq!(
+            failed,
+            [
+                "skiff runs nothing for tern: skiff keeps no word of the machine that made it \
+              that tern was given QEST-20261124-GIVEN1"
+            ]
+        );
+        assert!(handed.is_empty(), "its node is asked nothing: {handed:?}");
+        let logged = format!(
+            "{NOT_ALIKE}skiff's record of which machine made it was kept on the first word of \
+             an end that said it did, not laid as skiff was made"
+        );
+        let said = crate::lines::said();
+        assert!(
+            said[before..].iter().any(|line| line.contains(&logged)),
+            "the log says why: {:?}",
+            &said[before..]
+        );
     }
 
     // Only the end that hands a run to its node says which word let
