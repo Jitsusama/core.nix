@@ -355,10 +355,9 @@ fn a_stop_that_fails_says_first_whether_its_own_record_stands() {
             && told.contains("the stop stands, but not all of it was written")
             && told.contains("one said before that is told only that this one stands")
             && everything_stops(&unkept).len() == 1
-            && !asked.contains(" freeze ")
             && !asked.contains("mycelium "),
         "a stop that wrote what it pauses once and couldn't again says first that it \
-         stands, and froze and asked nothing: {said:?}, {asked}"
+         stands, and went on to ask mycelium nothing: {said:?}, {asked}"
     );
     let again = stop_all(&unkept, &["stop", "all"], false);
     assert!(

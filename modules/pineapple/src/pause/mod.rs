@@ -711,10 +711,10 @@ fn lock_file(state: &Path) -> io::Result<File> {
 /// asked. Where what it pauses was `noted` once, a look goes on to
 /// freeze agents' work when it can write, and a minute on to ask the
 /// starts mycelium lists open refused, but none asks another machine,
-/// and a stop said again
-/// is answered only as standing already, which the failure says since
-/// that answer exits clean; where it never was, no look knows of the
-/// stop, and nothing here says one stands, so it can be said again.
+/// and a stop said again is answered only as standing already, which
+/// the failure says since that answer exits clean; where it never was,
+/// no look knows of the stop, and nothing here says one stands, so it
+/// can be said again.
 fn stood(error: &io::Error, noted: bool) -> io::Error {
     let after = if noted {
         "each look freezes agents' work once it can write that down and, from a minute \
