@@ -132,7 +132,9 @@ origin's main builds, asked of a head main doesn't hold yet, first builds main's
 it the ask
 (`tools/merge-net/src/ready/handed.rs`): one crate, in seconds where the store
 holds it and minutes where it doesn't, stopped at fifteen, and only in a checkout
-whose origin is the repository merge-net watches. On a machine that builds its own checks it
+whose origin is the repository merge-net watches. Where no `needs` line kept names what
+a head runs, it asks `merge-net needs` of the head itself, stopped at a minute
+(`tools/merge-net/src/ready/own/asks.rs`). On a machine that builds its own checks it
 builds more for a head whose pass main's moves left stale: each check that
 pass named, VM tests apart, which takes minutes where main's moves reach them
 (`tools/merge-net/src/ready/overlap.rs`), and where main moved a nix file among
