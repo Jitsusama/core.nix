@@ -28,10 +28,12 @@ const AWAY: &str = "#!/bin/sh\ncase \"$2\" in\n\
     stop) echo 'the node is away' >&2\nexit 3;;\n\
     *) echo '{\"Ok\":{\"Starts\":{\"stopped\":false}}}';;\nesac\n";
 
-/// A rename that says it is asked, waits to be told to go on, and is
-/// then the real one, which stands where `MV` does.
+/// A rename that says it is asked, waits to be told to go on, writes
+/// down what told it, and is then the real one, which stands where
+/// `MV` does.
 const MOVES: &str = "#!/bin/sh\n: >\"$HOME/moving\"\n\
-    IFS= read -r by <\"$HOME/moved\"\nexec 'MV' \"$@\"\n";
+    IFS= read -r by <\"$HOME/moved\"\necho \"$by\" >>\"$HOME/renamed\"\n\
+    exec 'MV' \"$@\"\n";
 
 /// What [`held`] does first: the first time it is asked in a run, it
 /// waits to be told to go on, and writes down what told it.
@@ -67,10 +69,22 @@ const ANSWERED: &str = "once the script answered";
 /// What lets a mycelium held at its first ask go on.
 const RECORD_BEGUN: &str = "once the record's sync had begun";
 
+/// What lets that mycelium go on where a sync of the folder alone
+/// has begun before it is asked anything, as none should.
+const MARKS_BEGUN: &str = "with the folder's own sync begun too soon";
+
+/// What lets a held rename go on with no sync begun before it.
+const NONE_BEGUN: &str = "with no sync begun before it";
+
+/// What lets a held rename go on where a sync has begun before it,
+/// as none should.
+const BEGUN_FIRST: &str = "after a sync that began before it";
+
 /// What lets go what has waited [`WAITED`] for the above.
 const BY_TIME: &str = "by time alone";
 
-/// How long, on an idle host and longer on a busy one, a mycelium is
+/// How long, on an idle host and longer on a busy one, and the slack
+/// [`Timed::within`] gives every wait besides, a mycelium is
 /// held for a record's sync that hasn't begun, and a script that
 /// waits for its sync is left waiting from when that sync began,
 /// before either is let go without it; and how long a sync let go
@@ -78,7 +92,11 @@ const BY_TIME: &str = "by time alone";
 const WAITED: Duration = Duration::from_secs(20);
 
 /// How long, on an idle host and longer on a busy one, a rename is
-/// held for a sync begun before it to write down what it found.
+/// held for a sync begun before it to write down what it found, and
+/// a mycelium whose record's sync has begun for one of the folder
+/// alone begun too soon. [`Timed::within`] gives every wait its
+/// slack besides, more than this is, and a right script waits all of
+/// both: a third of a second each time on an idle host.
 const LOOKED: Duration = Duration::from_millis(100);
 
 /// What a run left behind it.
@@ -86,6 +104,8 @@ const LOOKED: Duration = Duration::from_millis(100);
 struct Behind {
     /// What let its mycelium go on, where it asked one that is held.
     went_on: String,
+    /// What let each rename it asked go on, where its rename is held.
+    renamed: String,
     /// What its sync of the record and its folder wrote down.
     record: String,
     /// What its sync of the folder alone, begun as it exited, wrote
@@ -145,10 +165,15 @@ fn pipe(home: &Path, name: &str) -> File {
 
 /// Minds a run in `home` until it has `answered`. A rename held as
 /// it is asked is let go on once a sync begun before it has written
-/// down what it found, which is then no record in its place, or once
-/// [`LOOKED`] has passed with none begun. A mycelium held at
-/// its first ask is let go on once the record's sync has begun, which
-/// shows that sync begun before anything is asked. What has waited
+/// down what it found, or once [`LOOKED`] has passed with none
+/// begun, and is told which. What such a sync found is no record in
+/// its place where the record is new there, as a stop's and a copy's
+/// are; a resume's record is there already, so its rename shows only
+/// which let it go. A mycelium held at its first ask is let go on
+/// once the record's sync has begun, which shows that sync begun
+/// before anything is asked, and [`LOOKED`] has passed since with no
+/// sync of the folder alone begun, or at once where one has, which
+/// it is told. What has waited
 /// [`WAITED`] is let go by time alone, which what it writes down then
 /// says: that mycelium where no such sync begins, and, counted from
 /// when a sync began and so not from before the run had its turn
@@ -157,7 +182,7 @@ fn pipe(home: &Path, name: &str) -> File {
 fn minds(home: &Path, answered: &mpsc::Receiver<()>, gates: [&File; 2], held: [&File; 2]) {
     let [mut held, mut moved] = held;
     let (mut asked, mut begun, mut went_on) = (None, None, false);
-    let mut moving = None;
+    let (mut moving, mut seen) = (None, None);
     while matches!(answered.try_recv(), Err(mpsc::TryRecvError::Empty)) {
         if home.join("moving").exists() {
             let since = moving.get_or_insert_with(Timed::start);
@@ -165,21 +190,32 @@ fn minds(home: &Path, answered: &mpsc::Receiver<()>, gates: [&File; 2], held: [&
             let looked =
                 fs::read_to_string(home.join("synced2")).is_ok_and(|found| !found.is_empty());
             if looked || !since.within(LOOKED) {
+                let by = if looked { BEGUN_FIRST } else { NONE_BEGUN };
                 let _ = fs::remove_file(home.join("moving"));
-                let _ = writeln!(moved, "on");
+                let _ = writeln!(moved, "{by}");
                 moving = None;
             }
         }
-        let record = home.join("synced2").exists();
+        let (record, marks) = ["synced2", "synced1"]
+            .map(|file| home.join(file).exists())
+            .into();
         if !went_on && home.join("asked-once").exists() {
             let since = asked.get_or_insert_with(Timed::start);
-            if record || !since.within(WAITED) {
-                let by = if record { RECORD_BEGUN } else { BY_TIME };
+            let by = if marks {
+                Some(MARKS_BEGUN)
+            } else if record && !seen.get_or_insert_with(Timed::start).within(LOOKED) {
+                Some(RECORD_BEGUN)
+            } else if !record && !since.within(WAITED) {
+                Some(BY_TIME)
+            } else {
+                None
+            };
+            if let Some(by) = by {
                 let _ = writeln!(held, "{by}");
-                went_on = true;
+                (went_on, seen) = (true, None);
             }
         }
-        if record || home.join("synced1").exists() {
+        if record || marks {
             let since = begun.get_or_insert_with(Timed::start);
             if !since.within(WAITED) {
                 for mut gate in gates {
@@ -197,7 +233,9 @@ fn minds(home: &Path, answered: &mpsc::Receiver<()>, gates: [&File; 2], held: [&
 /// and what it left behind it, once its sync of the record, and of
 /// the `marks` where it is to leave one, has written down what it
 /// synced. A run that waits for a sync answers only once time alone
-/// has let that sync go, which the sync writes down.
+/// has let that sync go, which the sync writes down. Its pipes are
+/// taken away as it ends, so what comes to one late finds none and
+/// goes on, where it would wait for good on one nobody writes to.
 fn let_go<T>(home: &Path, marks: bool, run: impl FnOnce() -> T) -> (T, Behind) {
     let (gate1, gate2) = (pipe(home, "gate1"), pipe(home, "gate2"));
     let (held, moved) = (pipe(home, "held"), pipe(home, "moved"));
@@ -222,13 +260,18 @@ fn let_go<T>(home: &Path, marks: bool, run: impl FnOnce() -> T) -> (T, Behind) {
     while since.within(WAITED) && !(done("synced2") && (!marks || done("synced1"))) {
         std::thread::sleep(Duration::from_millis(10));
     }
-    let [went_on, record, marks] = ["went-on", "synced2", "synced1"].map(|file| {
-        let said = said(file);
-        let _ = fs::remove_file(home.join(file));
-        said
-    });
+    let [went_on, renamed, record, marks] =
+        ["went-on", "renamed", "synced2", "synced1"].map(|file| {
+            let said = said(file);
+            let _ = fs::remove_file(home.join(file));
+            said
+        });
+    for pipe in ["gate1", "gate2", "held", "moved"] {
+        let _ = fs::remove_file(home.join(pipe));
+    }
     let behind = Behind {
         went_on,
+        renamed,
         record,
         marks,
     };
@@ -264,6 +307,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
     );
     let synced = |record: &str, files: &str| Behind {
         went_on: format!("{RECORD_BEGUN}\n"),
+        renamed: format!("{NONE_BEGUN}\n"),
         record: format!(
             "begun: {record}.json in place\nlet go {ANSWERED}\nrecord: {record}.json {said}\n\
              folder: {files}\ndone\n"
@@ -274,9 +318,10 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
         behind,
         synced("stop-all-1", &marked),
         "a stop's record is synced whole in its place, with its folder, by a sync begun \
-         once it was there, though its rename waited for one begun sooner, and before \
-         mycelium was asked anything; and its folder again, with the marks made since, \
-         by one begun as the script exited; the script waited for neither"
+         once it was there, though its one rename was held for one begun sooner, and \
+         before mycelium was asked anything; and its folder again, with the marks made \
+         since, by one begun as the script exited and not while that mycelium was held \
+         for it; the script waited for neither"
     );
 
     let record = heard("slack:C1:1.000000");
@@ -294,6 +339,7 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
         behind,
         Behind {
             went_on: String::new(),
+            renamed: format!("{NONE_BEGUN}\n"),
             record: format!(
                 "begun: slack-C1-1.000000.json in place\nlet go {ANSWERED}\n\
                  record: slack-C1-1.000000.json {copy}\nfolder: {files}\ndone\n"
@@ -301,7 +347,8 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
             marks: String::new(),
         },
         "and so is the copy of a stop a reader gives it, by the one sync its script \
-         leaves, begun once the copy was in its place, nothing being marked after"
+         leaves, begun once the copy was in its place, its one rename held too, \
+         nothing being marked after"
     );
 
     let (resume, behind) = let_go(&home, true, || {
@@ -323,7 +370,8 @@ fn a_record_another_machine_keeps_is_in_place_at_once_and_synced_behind_the_scri
     assert_eq!(
         behind,
         synced("stop-all-1", &resumed),
-        "and the mark a resume leaves is synced as a stop's are"
+        "and the mark a resume leaves is synced as a stop's are, its rename held and \
+         its mycelium as a stop's"
     );
     let _ = fs::remove_dir_all(&home);
 }
@@ -337,13 +385,7 @@ fn a_stop_that_ends_badly_there_has_its_record_and_marks_synced_all_the_same() {
     // they were asked refused is made, which the exit's sync must find.
     let ends = [
         ("script kept unfound", "", 127, "no mycelium here", ""),
-        (
-            "script kept unasked",
-            AWAY,
-            70,
-            "the node is away",
-            "stopped",
-        ),
+        ("script kept away", AWAY, 70, "the node is away", "stopped"),
     ];
     for (name, mycelium, ended, told, mark) in ends {
         let home = scratch(name);
@@ -371,6 +413,7 @@ fn a_stop_that_ends_badly_there_has_its_record_and_marks_synced_all_the_same() {
             behind,
             Behind {
                 went_on: String::new(),
+                renamed: String::new(),
                 record: format!(
                     "begun: stop-all-1.json in place\nlet go {ANSWERED}\n\
                      record: stop-all-1.json {said}\nfolder: {files}\ndone\n"
