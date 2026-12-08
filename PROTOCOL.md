@@ -1062,7 +1062,9 @@ The lines are:
    of the sayer's own dial, so it stands only from the end that
    dialled the link: said by an end this machine's node dialled, which
    has no way in here by that link, it is taken as unsaid by all that
-   reads the hello, and the log says so. `updates` says
+   reads the hello, and the log says so. So is one said over a link
+   no key pinned to the sayer's name let in, since that name is its
+   own word alone (A Shared Quest). `updates` says
    it carries update asks, `runs` runs and `carries` carry asks; an end
    older than any of them is asked none of it. `shows` says it tells of
    the carries its node ordered and keeps those the other end tells of;
@@ -1353,8 +1355,9 @@ The lines are:
    here and declares itself a worker or has yet to say its machine,
    whatever else it says of itself. Which end made this machine is
    as the link takes it: the end's hello saying it `releases` this
-   machine, a word unsaid where this machine dialled, where the
-   key that let the link in came by a way passed on, and where
+   machine, a word unsaid where this machine dialled, where no
+   key pinned to that end's name let the link in, where the key
+   that did came by a way passed on, and where
    this machine's record names another as its maker, and standing
    where that record names none or can't be read, and where this
    machine shares no quests and so reads no record: the ways of
@@ -2348,7 +2351,8 @@ The lines are:
     with more sends its newest that fit, and an end told more refuses
     them and keeps what it held. They cross only where both hellos say
     `shows` and neither says `releases`, or says it to an end whose
-    record of which machine made it names another, which takes the
+    record of which machine made it names another, or over a link no
+    key pinned to its name let in, which takes the
     word as unsaid (see A Shared Quest), and never to or from a worker,
     since quest ids and reasons aren't work. So a lent machine's link
     and a worker's carry none either way, and a frame sent otherwise is
@@ -2375,7 +2379,11 @@ The lines are:
     it kept of an end whose hello says `releases` it lets go as
     a link to it next opens, whichever end it keeps as having
     made it, since that end tells again at once of any that
-    still go there; while no link to it stands, what it was
+    still go there; not so over a link no key pinned to that
+    end's name let in, whose word is unsaid: nothing such an end
+    says or tells lets go or takes the place of what the end that
+    made this machine told under that name, and no line says so;
+    while no link to it stands, what it was
     told stays kept, and lets an arrival within its hour. Not so
     an end its record names another against: that one's word is
     taken as unsaid, so what it tells is kept as any machine's
@@ -5225,7 +5233,8 @@ such a way in to a machine another node made is taken for its maker
 at both ends, and lets the machine go on that machine's word that it
 has handed over, whatever its maker has yet to take of it; but only
 at its own end where the machine's record of which machine made it
-names another (A Shared Quest), since the machine then takes the
+names another (A Shared Quest), or where no key pinned to that
+node's name let its link in, since the machine then takes the
 word as unsaid, weighs that node by what it declares and never tells
 it of a handover, and nothing says so at that node's end. Two
 workers so share nothing with each other but a carry's handover
@@ -5516,25 +5525,35 @@ under the same state. It takes `given` by that machine's word alone
 after: an end that says it later is one that made no machine, and the
 log says as its link opens that another machine's word is kept, and
 never whose. An end that says it
-first over a link no such key let in is not kept and made no machine
-either, and the log says so as its link opens: a provider's way in
-must let the maker in by a key pinned to its name for its word to be
-kept: that line says it is kept from the next link of its that such
-a key lets in, unless the record names another by then, since the
-record raises no link that stands: it is read again while one does
-only to end it, as below. Where the record already names it, such an
-end is the maker no more than that: the name is its hello's word,
-which any end so let in can say, so its word of `given` isn't kept,
-what it tells of its carries is refused, ways cross with it only as
-with a machine that made nobody here, and the log says so as its link
-opens: `NAME says it made this machine, and the record of which
-machine did names it, but no key pinned to its name let its link
-in, so the name is its own word alone`, with what isn't kept until
-a link of its is let in by such a key. So a record, an older
+over a link no such key let in made no machine, whatever the record
+holds, the name it says among it: the name is its hello's word,
+which any end so let in can say, so its `releases` is taken as
+unsaid from the link's opening. It is not kept, it is weighed by
+what it declares and shared with as that earns, it is told of no
+handover, its word of `given` isn't kept, what it tells of its
+carries is kept or refused as any machine's that made nobody here
+is, and ways cross with it only as with such a machine. The log says
+so as its link opens, in one line that is the same whatever the
+record holds, so an end that tries names reads nothing of the record
+by it: ``NAME says its way in releases this machine, over a link no
+key pinned to its name let in, so the name is its own word alone:
+that word is taken as unsaid, so it made nobody here, is weighed by
+what it declares and is told of no handover, so a machine it did
+make stands past its work's handing over; a key is pinned to a name
+where this end is started as `mycelium ssh --from` that name, as a
+line of this machine's key file does and a program that carries the
+link itself may``.
+So a provider's way in must let the maker in by a key pinned to its
+name for its word to be heard at all. A program that carries the
+link itself, with no SSH between, starts the far end as
+`mycelium --realm REALM ssh --from NAME`, with the link it asks,
+`mycelium link --realm REALM`, in `SSH_ORIGINAL_COMMAND`, as SSH
+sets it for a key's line; one that starts plain `mycelium link`
+there is told of no handover, so the machine it made stands past
+its work's handing over. And a record, an older
 build's or one a machine's making wrote, makes an end the maker
-only over a link a key pinned to the name it holds let in. What
-the link itself shares with such an end from its opening still goes
-by its hello, as below. The name is written through to
+only over a link a key pinned to the name it holds let in. The name
+is written through to
 the disk before it is put in place, and the log says which end is kept
 as it is written. A record that names no machine and holds nothing,
 no byte or only blank and zero ones, as a power loss could leave one
@@ -5552,8 +5571,8 @@ making does, below. So this stays open: a
 machine beside this one, let in by its own pinned key, that says
 `releases` before the maker has dialled a machine whose record names
 none is kept as the maker; and where the maker's way in is let in by
-no such key its first word is never kept, so that stands open until
-the record names it. It is closed by writing the record as the
+no such key its word is never heard, whatever the record names, until
+a key is pinned to its name. The first is closed by writing the record as the
 machine is made, before its node first starts: a plain file `made-by`
 in the node's state folder (`--state`) that the node's account reads,
 holding the maker's machine name alone, as its hello says it: ASCII
@@ -5624,16 +5643,15 @@ it, told no more of this machine's sessions than a room beside it
 is and carried no quest as the maker is; a lasting machine as any
 that didn't make it; and neither is told that this machine has
 handed over. Where the record names none or can't be read, and on a
-node that shares no quests and so keeps none, the hello's word
+node that shares no quests and so keeps none, the hello's word of
+an end let in by a key pinned to its name
 stands as it did for all but a take, which is weighed by the record
 as read at each (A Link, frame 21): what a worker shares from a
 link's opening goes by
-the hello of the end that dialled, as above. So an end let in by no
-pinned key that says `releases` to a machine whose record names
-none, or names the name it says, is shared with as the machine that
-made it is, though nothing it says is kept as the maker's, until
-the record
-comes to name another machine: a link whose `releases` stood reads
+the hello of the end that dialled, as above. An end let in by no
+pinned key is not among them: its `releases` is unsaid from the
+opening whatever the record holds, as above, so it is shared with
+only as what it declares earns. A link whose `releases` stood reads
 the record again each minute, and ends where it has come to name
 another, so the next one opens weighed by it. A record that can't
 be read then, or names none, ends no link. And one let in by its own
@@ -5694,7 +5712,8 @@ and only while it shares quests with that end, since it handed the
 other nothing; it shares with it whatever either declares, so a maker
 that declares a cost is told. A node that reached the machine through
 a provider's program without having made it is told as its maker is,
-unless the machine's record names another as the one that made it,
+unless the machine's record names another as the one that made it
+or no key pinned to that node's name let its link in,
 and releases the machine on that word, having been handed whatever
 it gave that machine to write, and having taken up each quest that
 machine named which it had no record of as one begun there, as a
