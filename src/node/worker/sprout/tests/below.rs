@@ -13,6 +13,10 @@ use super::*;
 use crate::declared::{Declared, Kind};
 use crate::share::exchange::Places;
 
+/// What a node refuses a strict start with where its machine declares
+/// that the strict fence holds no session of the agent's.
+const HOLDS_NONE: &str = "strictly fenced: it declares that no agent's session starts";
+
 /// Skiff as [`a_room`] stands it in `dir`, a worker by what it
 /// declares, but with its node started as any machine's is, not as
 /// one no person works on. Its node, and the file its stand-in
@@ -104,4 +108,152 @@ async fn a_sprout_below_its_hold_begins_at_its_fence_level_where_strict_holds_no
         Ok("FENCED=fence"),
         "on a machine that keeps no record of its maker and says strict holds no agent"
     );
+}
+
+/// Has `room`'s agent fence open a secret of the person's, or none
+/// once more.
+fn opens_a_secret(room: &Shared<Memory>, opens: bool) {
+    declares(room, |said| {
+        let fences = said.fence.as_mut().expect("its fences");
+        let agents = fences.get_mut(&Kind::Fence).expect("an agent fence");
+        agents.secrets.clear();
+        if opens {
+            agents.secrets.insert("a-key".to_owned());
+        }
+    });
+}
+
+// The reading that tells a room is the one a node grants its maker's
+// relay on, never the one that only denies: a record it shares
+// nothing to keep, kept on the first word of an end that said it made
+// this machine, missing, or past reading, and a declaration that is
+// no worker's, each leave the lane strict, as on any machine a person
+// may work at.
+#[tokio::test]
+async fn a_sprout_below_its_hold_is_strict_where_its_node_reads_no_maker_for_itself() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut room, given) = skiff(dir.path());
+    let strict = Ok("FENCED=strict");
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        strict,
+        "sharing nothing, so keeping no record of its maker"
+    );
+    let state = kestrel_made(&mut room, dir.path());
+    let (record, mark) = (state.join("made-by"), state.join("said-made-by"));
+    fs::write(&mark, "kestrel").expect("the mark is left");
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        strict,
+        "its record kept on the first word of an end that said it made it"
+    );
+    fs::remove_file(&mark).expect("the mark is taken away");
+    fs::remove_file(&record).expect("the record is taken away");
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        strict,
+        "keeping no record of its maker"
+    );
+    fs::create_dir(&record).expect("a folder where the record goes");
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        strict,
+        "its record past reading"
+    );
+    fs::remove_dir(&record).expect("the folder is taken away");
+    fs::write(&record, "kestrel").expect("who made the room");
+    declares(&room, |said| said.costs_money = false);
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        strict,
+        "declaring itself no worker"
+    );
+}
+
+// Neither word of a room makes a lane looser than its asker's hold
+// or lets it into a fence that opens something of the person's:
+// where the node reads its maker the lane is strict, as it was where
+// no person works.
+#[tokio::test]
+async fn a_sprout_below_its_hold_on_a_room_its_maker_made_is_no_looser_than_its_hold() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (mut room, given) = skiff(dir.path());
+    kestrel_made(&mut room, dir.path());
+    let strict = Ok("FENCED=strict");
+    opens_a_secret(&room, true);
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        strict,
+        "where the agent fence opens a secret"
+    );
+    opens_a_secret(&room, false);
+    fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        strict,
+        "from a hold whose fence was never said"
+    );
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        strict,
+        "from a hold started strict"
+    );
+}
+
+// Where the strict fence holds no session of the agent's, a lane
+// that may not begin in the agent fence begins nowhere and its asker
+// reads why: the machine's word that strict starts none never lets a
+// lane into a fence that opens a secret, or makes it looser than a
+// hold the node didn't say it started looser than strict.
+#[tokio::test]
+async fn a_sprout_below_its_hold_is_refused_where_strict_holds_none_and_it_may_be_no_looser() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given) = skiff(dir.path());
+    strict_holds_no_agent(&room);
+    opens_a_secret(&room, true);
+    let refused = sprouts_below(&room, &given)
+        .await
+        .expect_err("where the agent fence opens a secret");
+    assert!(refused.contains(HOLDS_NONE), "{refused}");
+    opens_a_secret(&room, false);
+    fs::remove_file(room.held.join("5e551011.fenced")).expect("its fence is said no more");
+    let refused = sprouts_below(&room, &given)
+        .await
+        .expect_err("from a hold whose fence was never said");
+    assert!(refused.contains(HOLDS_NONE), "{refused}");
+    crate::hold::say_fenced(&room.held, "5e551011", Kind::Strict).expect("said strict");
+    let refused = sprouts_below(&room, &given)
+        .await
+        .expect_err("from a hold started strict");
+    assert!(refused.contains(HOLDS_NONE), "{refused}");
+}
+
+// It is the strict fence's own word that is read. A machine saying
+// it of its agent fence alone, or declaring what can't be read, says
+// nothing of its strict one, so its lane is no looser than it was.
+#[tokio::test]
+async fn a_sprout_below_its_hold_is_strict_where_the_strict_fence_says_no_such_word() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, given) = skiff(dir.path());
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        Ok("FENCED=strict"),
+        "on a machine that says the word of no fence"
+    );
+    declares(&room, |said| {
+        let fences = said.fence.as_mut().expect("its fences");
+        fences
+            .get_mut(&Kind::Fence)
+            .expect("an agent fence")
+            .holds_no_agent = true;
+    });
+    assert_eq!(
+        sprouts_below(&room, &given).await,
+        Ok("FENCED=strict"),
+        "on a machine that says it of its agent fence alone"
+    );
+    fs::write(&room.declared, "{").expect("a declaration past reading");
+    let began = sprouts_below(&room, &given).await;
+    assert_ne!(began, Ok("FENCED=fence"), "past reading: {began:?}");
 }
