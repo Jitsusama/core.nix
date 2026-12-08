@@ -22,7 +22,7 @@ fn repo(name: &str) -> (PathBuf, String) {
 
 /// Commits `words` as `file` on the branch checked out, and gives
 /// the commit.
-fn add(repo: &Path, file: &str, words: &str) -> String {
+pub(in crate::ready) fn add(repo: &Path, file: &str, words: &str) -> String {
     fs::write(repo.join(file), words).unwrap();
     git_in(repo, &["add", file]);
     git_in(repo, &["commit", "-qm", file]);
