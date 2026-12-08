@@ -8,7 +8,8 @@
   on Linux, under a hard 524288, systemd's own default, and 10240 on a Mac, naming no hard limit;
   the home realm's node writes how it would ease the machine, naming each machine lent for
   agents it may ease onto, by a name the flag can't misread, asking the harness to park
-  sessions and making its carries only where told to, on Linux and a Mac alike, and a further
-  realm's doesn't; one naming none runs it dialling nothing, and one in no realm has neither a
+  sessions and making its carries only where told to, and told the most it carries in a day
+  only where its machine sets one, a whole number from 0 up, on Linux and a Mac alike, and a
+  further realm's doesn't; one naming none runs it dialling nothing, and one in no realm has neither a
   realm nor a node
 ''

@@ -1,6 +1,7 @@
 # What the home realm's node may do to ease the machine when it's over its
-# room and another has some (home.nix's `easesSleep`, `easesCarry` and
-# `easesOnto`), and the arguments that tell the node so. It changes only
+# room and another has some (home.nix's `easesSleep`, `easesCarry`,
+# `easesCarriesADay` and `easesOnto`), and the arguments that tell the
+# node so. It changes only
 # when what easing may act on does, apart from how the node is run.
 {
   config,
@@ -55,6 +56,23 @@ in
         stay where they went.
       '';
     };
+    easesCarriesADay = lib.mkOption {
+      type = lib.types.nullOr lib.types.ints.unsigned;
+      default = null;
+      example = 4;
+      description = ''
+        The most sessions the home realm's node carries away within a day
+        to ease this machine, for one that wants fewer than mycelium's own
+        48, and none at all where it is 0. Those it made count, and those
+        it only said it would, so a node told a small count after a day of
+        only saying may carry none until that day has passed. It still
+        waits five minutes after each, whatever the count. The node says
+        the count in its log once it eases. Unset, the node is told none
+        and keeps mycelium's own. It needs a mycelium that knows the flag,
+        as core's lock does: a node built from one that doesn't ends as it
+        starts, naming the flag.
+      '';
+    };
     easesOnto = lib.mkOption {
       # A name opening with a dash would read as the node's next flag.
       type = lib.types.listOf (lib.types.strMatching "[a-z0-9][a-z0-9-]*");
@@ -78,7 +96,9 @@ in
   # chooses. Where the machine says so, it asks the harness to park the
   # idle sessions it would put to sleep, in the folder each session's
   # harness reads. It names each machine lent for agents it may ease onto whether or not it
-  # carries, so the lines it writes say where it would have.
+  # carries, so the lines it writes say where it would have, and is told
+  # the most it carries in a day whether or not it carries, since what it
+  # only says it would counts in that day too.
   args = [
     "--eases"
   ]
@@ -87,6 +107,10 @@ in
     machine
   ]) cfg.easesOnto
   ++ lib.optional carries "--eases-carry"
+  ++ lib.optionals (cfg.easesCarriesADay != null) [
+    "--eases-carries-a-day"
+    (toString cfg.easesCarriesADay)
+  ]
   ++ lib.optionals cfg.easesSleep [
     "--eases-sleep"
     "${config.xdg.stateHome}/pi/agentic-harness.pi/park-workflow/ease"
