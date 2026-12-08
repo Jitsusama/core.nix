@@ -844,6 +844,111 @@ mod tests {
         );
     }
 
+    // Council 000050 (F1), 8 December 2026: a way one byte too long
+    // to keep, said first while none is held, stands in the way of
+    // no way said after it. Under another's name it is refused and
+    // no file stands, so the way said next is kept and noted; under
+    // the maker's its note stood, and the way said next was left as
+    // one that differs, so the maker's alone was said back.
+    #[test]
+    fn a_way_too_long_to_keep_stands_in_no_later_ways_way_under_the_makers_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        holds(dir.path(), "osprey", "osprey", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(
+            vec![
+                says_one_past("skiff", said, 1),
+                says("skiff", said),
+                says_one_past("tern", said, 1),
+                says("tern", said),
+            ],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        // Skiff and tern then say the second of those ways as their
+        // own word, each over its own link.
+        for name in ["skiff", "tern"] {
+            holds(dir.path(), name, name, said);
+        }
+        assert_eq!(
+            passing.say(now),
+            Vec::new(),
+            "neither is said back to the end that said it, the maker's among them"
+        );
+    }
+
+    // Council 000053 (F1, F4, F8, F9, F11): nor is a note left for
+    // it under any name. Under another's one was laid before the
+    // way was found too long: one more for each name an end made
+    // up, held as long as the link and read by nothing.
+    #[test]
+    fn a_way_too_long_to_keep_is_noted_under_no_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        holds(dir.path(), "osprey", "osprey", said);
+        let mut passing = with_osprey(dir.path());
+        passing.hear(
+            vec![
+                says_one_past("skiff", said, 1),
+                says_one_past("tern", said, 1),
+            ],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        let noted: Vec<_> = passing.told.keys().collect();
+        assert!(noted.is_empty(), "noted as told under {noted:?}");
+    }
+
+    // Council 000055 (F3, F8, F10, F15), 8 December 2026: a way is
+    // measured as its file would hold it, with the time its end
+    // said, which an end may say to a part of a second. One too
+    // long by that part alone is noted under no name either.
+    #[test]
+    fn a_way_too_long_by_the_length_of_its_time_is_noted_under_no_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        holds(dir.path(), "osprey", "osprey", said);
+        let at = said + SignedDuration::from_nanos(1);
+        assert!(
+            at.to_string().len() > now.to_string().len(),
+            "a time longer as it is written than a whole second's"
+        );
+        let mut passing = with_osprey(dir.path());
+        passing.hear(
+            vec![says_one_past("skiff", at, 1), says_one_past("tern", at, 1)],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        let noted: Vec<_> = passing.told.keys().collect();
+        assert!(noted.is_empty(), "noted as told under {noted:?}");
+    }
+
+    // Council 000055 (F2, F9, F14): nor is a note left under
+    // another's name for a way the folder couldn't keep, whatever
+    // kept it from being written: here, a folder nothing can be
+    // written in.
+    #[test]
+    fn a_way_the_folder_cannot_keep_is_noted_under_no_other_name() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let now = Timestamp::from_second(Timestamp::now().as_second()).expect("a second");
+        let said = now - SignedDuration::from_hours(2);
+        holds(dir.path(), "osprey", "osprey", said);
+        let mut passing = with_osprey(dir.path());
+        let unwritable = Unwritable::new(dir.path());
+        passing.hear(
+            vec![says("tern", said)],
+            now,
+            &Maker::Another("skiff".to_owned()),
+        );
+        drop(unwritable);
+        let noted: Vec<_> = passing.told.keys().collect();
+        assert!(noted.is_empty(), "noted as told under {noted:?}");
+    }
+
     // Council 000045 (F3), 8 December 2026: the same where none was
     // held under the maker's name as the end said it.
     #[test]
