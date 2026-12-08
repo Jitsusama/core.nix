@@ -35,10 +35,12 @@ fn an_end_stuck_past_its_kill_holds_health_by_its_own_bound() {
         );
         let _ = ended.send((returned, since.elapsed()));
     });
-    // Only a guard against a hang, long enough for a loaded builder: a
-    // whole system's build at load 55 left this thread unscheduled past a
-    // second. How long the end held health is the thread's own measure.
-    let guard = within + Duration::from_secs(30);
+    // Only a guard against a hang, so minutes long: it costs a passing
+    // run nothing, and half a minute was passed once, on a builder with a
+    // set of twenty-seven runs beside it, which failed another writer's
+    // change here. How long the end held health is the thread's own
+    // measure.
+    let guard = within + Duration::from_secs(300);
     let took = waited.recv_timeout(guard);
     assert!(
         took.is_ok(),

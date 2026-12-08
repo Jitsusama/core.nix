@@ -95,11 +95,12 @@ fn followers_that_wont_end_hold_health_only_its_bound() {
         drop(followers);
         let _ = dropped.send(since.elapsed());
     });
-    // Only a guard against a hang, long enough for a loaded builder: a
-    // whole system's build at load 44 left this thread unscheduled past
-    // its bound and two seconds more. How long the end held health is the
-    // thread's own measure, and short of a second bound.
-    let took = waited.recv_timeout(WRITES_WITHIN + Duration::from_secs(30));
+    // Only a guard against a hang, so minutes long, as the one in
+    // `follow/tests/ends.rs` is and for its reason: a loaded builder then
+    // fails by the thread's own measure below, which says how long, and
+    // never by this guard. How long the end held health is that measure,
+    // and short of a second bound.
+    let took = waited.recv_timeout(WRITES_WITHIN + Duration::from_secs(300));
     drop(held);
     assert!(
         took.is_ok_and(|took| took >= WRITES_WITHIN && took < 2 * WRITES_WITHIN),
