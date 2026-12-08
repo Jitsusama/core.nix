@@ -309,10 +309,11 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
 /// Freezes or thaws `units`, `verb` as systemd says it, and answers
 /// those still running that may not be as asked, with why: what
 /// systemctl said of the first of them it named, as [`of_one`] picks
-/// the line, since what it said first may be of another; what it said
-/// first where no line that says something names one of those asked;
-/// and where one names only others, that it said why of other work
-/// only and doesn't show this as asked.
+/// the line, since what it said first may be of another; where it
+/// named none of them, the first line that says something and names
+/// none of those asked, as [`free`] finds it; and where each line that
+/// says something names others, that it said why of other work only
+/// and doesn't show this as asked.
 /// One that ended meanwhile is as good as frozen or thawed, so it isn't
 /// a failure; only one systemd shows as `inactive` or `failed` has
 /// ended, so one it shows reloading or stopping still runs, and so
@@ -325,7 +326,9 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
 /// name, so such a unit is passed over only where what systemctl said
 /// names another and not it, by its whole name, so that one whose name
 /// ends another's isn't read as named with it; where it names none,
-/// nothing says which froze. Where systemd gave no answer, or won't
+/// nothing says which froze. Another is named only by a line that says
+/// something, since a title alone gives no why of the work it names;
+/// the unit itself by any line. Where systemd gave no answer, or won't
 /// show the units, it isn't known which are left, so every one is, and
 /// why says that it wouldn't show them where it wouldn't; one that gave
 /// no answer isn't asked to show them, as it would answer that no
@@ -348,7 +351,7 @@ pub fn settle(
         Err(unshown) => return Some((units.to_vec(), unshown_too(&why, &unshown))),
     };
     let freezes = verb == "freeze";
-    let unnamed = !any_of(&why, units);
+    let others = why.lines().any(|line| says(line) && any_of(line, units));
     let left = |unit: &&String| {
         let Some(shown) = now.iter().find(|shown| shown.id == **unit) else {
             return true;
@@ -357,7 +360,7 @@ pub fn settle(
             return false;
         }
         if freezes {
-            shown.freezer != "frozen" || unnamed || says_of(&why, unit)
+            shown.freezer != "frozen" || !others || says_of(&why, unit)
         } else {
             shown.freezer != "running"
         }
@@ -366,14 +369,13 @@ pub fn settle(
     if left.is_empty() {
         return None;
     }
-    let others = why.lines().any(|line| says(line) && any_of(line, units));
-    let said = match of_one(&why, &left, units) {
+    let said = match of_one(&why, &left, units).or_else(|| free(&why, units)) {
         Some(line) => line.to_owned(),
         None if others => {
             let asked = if freezes { "frozen" } else { "thawed" };
             format!("systemd said why of other work only, and doesn't show this {asked}")
         }
-        None => first(&why).to_owned(),
+        None => String::new(),
     };
     Some((left, said))
 }
@@ -382,19 +384,25 @@ pub fn settle(
 /// among those `asked`: the first that names one of them, as
 /// [`says_of`] reads a name, and says something once made plain. A
 /// line naming one that says nothing then, as a title alone does, is
-/// passed over for it. Where only such lines name one, the first line
-/// that says something and names none of those asked is told, so that
-/// another's cause isn't told of these; where there is none, a line of
-/// nothing, which is told as a failure with no cause. None where no
-/// line names one of those left.
+/// passed over for it. Where only such lines name one, the line
+/// [`free`] finds is told, so that another's cause isn't told of these;
+/// where there is none, a line of nothing, which is told as a failure
+/// with no cause, since systemd may well show these as asked. None
+/// where no line names one of those left.
 fn of_one<'a>(why: &'a str, left: &[String], asked: &[String]) -> Option<&'a str> {
     let names = |line: &&str| any_of(line, left);
-    let free = |line: &&str| says(line) && !any_of(line, asked);
     let told = why.lines().find(|line| names(line) && says(line));
     told.or_else(|| {
         why.lines().find(names)?;
-        Some(why.lines().map(str::trim).find(free).unwrap_or_default())
+        Some(free(why, asked).unwrap_or_default())
     })
+}
+
+/// The first line of what systemctl said, `why`, that says something
+/// and names none of the work `asked`: a cause of no work in particular.
+fn free<'a>(why: &'a str, asked: &[String]) -> Option<&'a str> {
+    let free = |line: &&str| says(line) && !any_of(line, asked);
+    why.lines().map(str::trim).find(free)
 }
 
 /// Whether `said` names one of `units`, as [`says_of`] reads a name.
@@ -629,169 +637,4 @@ pub fn user(act: &[&str], names: &[String]) -> Vec<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{of_one, says_of, user};
-
-    #[test]
-    fn a_unit_is_named_only_whole_whatever_is_set_around_its_name() {
-        for (said, named) in [
-            (
-                "Failed to freeze unit a.scope: Device or resource busy",
-                true,
-            ),
-            ("Unit a.scope not found.", true),
-            ("Failed to add reference to unit a.scope.", true),
-            ("a.scope", true),
-            ("Failed to freeze 'a.scope'", true),
-            ("Failed to freeze (a.scope), b.scope", true),
-            ("Failed to freeze b.scope, a.scope, c.scope", true),
-            (
-                "Failed to freeze unit x-a.scope: busy\nFailed to freeze unit a.scope: busy",
-                true,
-            ),
-            ("Failed to freeze x-a.scope, a.scope", true),
-            (
-                "Failed to freeze unit \u{1b}[1ma.scope\u{1b}[0m: busy",
-                true,
-            ),
-            ("Failed to freeze unit a.scope:\u{1b}[0mbusy", true),
-            // Only the reading without sequences names this one, and
-            // only while a title left open stops at its line's end.
-            (
-                "Failed to freeze unit b.scope\u{1b}]0;\n\
-                 busy\u{7}\u{1b}[1ma.scope\u{1b}[0m: busy",
-                true,
-            ),
-            // Both are drawn as one longer name. The first is named as
-            // it stands, where a mark ends the sequence, which is the
-            // telling too much that is taken; the second is named by
-            // neither reading, and would be were a sequence taken out
-            // to leave a blank.
-            ("Failed to freeze unit b\u{1b}[2~a.scope: busy", true),
-            ("\u{1b}[0;1;31mFailed to freeze b\u{1b}[0ma.scope", false),
-            (
-                "\u{1b}]8;;file:///run/a.scope\u{7}b.scope\u{1b}]8;;\u{7}",
-                true,
-            ),
-            (
-                "Failed to freeze unit x-a.scope: Device or resource busy",
-                false,
-            ),
-            (
-                "Failed to freeze unit a.scope.d: Device or resource busy",
-                false,
-            ),
-            (
-                "Failed to freeze unit a.scope:b: Device or resource busy",
-                false,
-            ),
-            ("Failed to freeze unit b@a.scope", false),
-            ("Failed to freeze unit x_a.scope", false),
-            ("Failed to freeze unit b:a.scope", false),
-            ("Failed to freeze unit b.a.scope", false),
-            ("Failed to freeze unit b\\a.scope", false),
-            ("Failed to freeze unit a.scope..", false),
-            ("Failed to freeze unit a.scope::", false),
-            ("Failed to freeze unit a.scopes", false),
-            ("Failed to freeze unit b.scope", false),
-        ] {
-            assert_eq!(
-                says_of(said, "a.scope"),
-                named,
-                "a unit is named where its whole name stands with nothing of a name \
-                 around it, a colon or a full stop that ends it apart, read as it \
-                 stands or without its terminal sequences: {said}"
-            );
-        }
-        assert!(
-            !says_of("Failed to freeze a.scope, b.scope", ""),
-            "and a unit with no name is named by nothing, though nothing of a name \
-             stands either side of a comma's blank"
-        );
-    }
-
-    #[test]
-    fn the_line_told_of_a_unit_is_the_first_that_names_it_and_says_something() {
-        let busy = "Failed to freeze unit a.scope: Device or resource busy";
-        let joined = "Failed to freeze unit a.scope:\u{1b}[0mDevice or resource busy";
-        let coloured = "Failed to freeze unit \u{1b}[1ma.scope\u{1b}[0m: busy";
-        let linked = "\u{1b}]8;;file:///run/a.scope\u{7}see the unit\u{1b}]8;;\u{7}";
-        let title = "\u{1b}]0;freeze a.scope\u{7}";
-        let unnamed = "Failed to freeze: Connection timed out";
-        let other = "Failed to freeze unit b.scope: busy";
-        let rows = [
-            (
-                format!("{busy}\nSee \"systemctl status a.scope\" for details."),
-                Some(busy),
-                "of two lines that name it and say something, the first is told",
-            ),
-            (
-                format!("{title}\n{busy}"),
-                Some(busy),
-                "a line naming it in a title alone says nothing once plain, and is passed over",
-            ),
-            (
-                format!("{joined}\nSee \"systemctl status a.scope\" for details."),
-                Some(joined),
-                "a line naming it only as it stands that says why is told ahead of a later one",
-            ),
-            (
-                format!("warning: b.scope\n{coloured}"),
-                Some(coloured),
-                "a line naming it in colour is found",
-            ),
-            (
-                format!("\u{1b}[0m\n{linked}"),
-                Some(linked),
-                "one naming it in a link's address alone is told for what it draws",
-            ),
-            (
-                format!("\u{1b}[0m\n  {unnamed}\n{title}\nlater"),
-                Some(unnamed),
-                "where only a line that says nothing names it, the first line that says \
-                 something and names none of the work asked is told, though it stands \
-                 ahead of that line",
-            ),
-            (
-                format!("{other}\n{title}\n{unnamed}"),
-                Some(unnamed),
-                "a line of other work that was asked is passed over there, not told of this",
-            ),
-            (
-                format!("{}\n{title}\n{unnamed}", coloured.replace("a.s", "b.s")),
-                Some(unnamed),
-                "as is one naming that work in colour",
-            ),
-            (
-                format!("{other}\n{title}"),
-                Some(""),
-                "where each line that says a thing names work asked, a line of nothing is told",
-            ),
-            (
-                other.to_owned(),
-                None,
-                "where no line names it, none is told of it",
-            ),
-        ];
-        let asked = ["a.scope", "b.scope"].map(str::to_owned);
-        for (why, line, holds) in rows {
-            assert_eq!(of_one(&why, &asked[..1], &asked), line, "{holds}");
-        }
-    }
-
-    #[test]
-    fn unit_names_follow_the_word_that_ends_systemctls_options() {
-        let names = ["-x.service".to_owned(), "work-1-2.scope".to_owned()];
-        assert_eq!(
-            user(&["freeze"], &names),
-            ["--user", "freeze", "--", "-x.service", "work-1-2.scope"],
-            "a unit named like an option is read as a name, as systemd 262 says to: \
-             without the word it answers `invalid option`"
-        );
-        assert_eq!(
-            user(&["list-units", "--no-pager"], &[]),
-            ["--user", "list-units", "--no-pager"],
-            "and with no names nothing ends the options"
-        );
-    }
-}
+mod tests;
