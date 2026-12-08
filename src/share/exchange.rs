@@ -37792,6 +37792,50 @@ mod tests {
         }
     }
 
+    // Council 000120: the log says a listing that can't be read
+    // each time an arrival is weighed by it, and nothing held that
+    // it says none where no mark stands: a stray file under no mark
+    // is never read, so no start a worker asks says a line for it.
+    #[test]
+    fn a_listing_that_cant_be_read_is_said_only_under_a_standing_mark() {
+        let skiff = skiff_asked_back();
+        let folder = skiff.places.carry_from("tern", QUEST);
+        fs::write(folder.join("asked-back.json"), "no listing").expect("a file that is none");
+        fs::remove_file(folder.join("carry-home")).expect("the mark taken away");
+        let before = crate::lines::said().len();
+        let name = "tern-0123456789abcdef";
+        assert!(
+            !lets_back(&skiff, "tern", "s-harbour", name),
+            "it lets nothing"
+        );
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains("lets no arrival"))
+            .count();
+        assert_eq!(said, 0, "and the log says nothing of a file under no mark");
+    }
+
+    // Council 000121: an ask dated far later than now, as one kept
+    // before the clock stepped back a long way reads, goes as the
+    // next ask is kept, so none lies in the file to let a year on.
+    #[test]
+    fn an_ask_dated_more_than_its_hour_ahead_goes_as_the_next_is_kept() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        let far = now + Duration::from_secs(3 * 60 * 60);
+        listed_back(&skiff, &["s-far"], far);
+        listed_back(&skiff, &["s-harbour"], now);
+        let file = skiff
+            .places
+            .carry_from("tern", QUEST)
+            .join(asked_back::FILE);
+        let kept = fs::read_to_string(&file).expect("what is kept");
+        assert!(
+            kept.contains("s-harbour") && !kept.contains("s-far"),
+            "only the ask of now is kept: {kept}"
+        );
+    }
+
     // Council 000120: the person whose carry back lost its link was
     // told what the ask listed stands by the mark alone, also for an
     // ask past its hour and a listing that can't be read, which let
