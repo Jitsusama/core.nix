@@ -114,6 +114,15 @@ let
     # One unit a connection, gone once it ends, even failed, as the
     # sandboxes' door's are (modules/nix-daemon/nixos.nix says why).
     unitConfig.CollectMode = "inactive-or-failed";
+    # A switch leaves each open connection to end by itself, on the
+    # door it was opened through, and the next gets the new one. Its
+    # unit changes with every nix-offload now, and a switch stops each
+    # running unit of a changed template, which would end every build
+    # an agent had going through a door. So a change to a door, a fix
+    # to its Nix or its settings among them, reaches a connection held
+    # open only once its caller ends it or someone stops its unit by
+    # hand (`systemctl stop 'nix-offload-*@*'`).
+    restartIfChanged = false;
     # Through the daemon, said rather than left to Nix finding the store
     # unwritable, since root could open the store itself and build here,
     # outside the daemon's slice and settings.
@@ -132,7 +141,13 @@ let
       NIX_CONFIG = "untrusted-impure-env-names = ${builtins.concatStringsSep " " impureNames}";
     };
     serviceConfig = {
-      ExecStart = command;
+      # Run by nix-offload, which ends clean where the daemon ended 1
+      # for its caller's leaving, as a build stopped mid-way leaves it:
+      # on 7 December two dozen such were told as failed units in a day.
+      # A daemon that ends 1 with its caller still there, or having said
+      # an error other than a caller's leaving, fails its unit as before,
+      # so a door shut to everyone is still told (offload/src/door.rs).
+      ExecStart = "${lib.getExe offload} door -- ${command}";
       StandardInput = "socket";
       StandardOutput = "socket";
       StandardError = "journal";

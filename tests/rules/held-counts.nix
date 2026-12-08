@@ -88,7 +88,11 @@
 # come back out with that flake's mend, then by 25 for the cameras'
 # driver check stopped by a restart as it runs, as a switch and a
 # camera's start both ask, which said it failed though the run after
-# passed; only a VM's systemd shows a stop.
+# passed; only a VM's systemd shows a stop, then by 38 on 8 December for
+# a builders' door's unit ending clean where its caller is killed
+# mid-build: what the door's socket unit, its fence and Nix's
+# daemon do together at a caller's leaving, which only a VM's systemd
+# shows.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -105,11 +109,11 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46410;
+    vm-test-lines = 46448;
   };
   setOn = {
     duplicated-lines = "2026-12-07";
     suppressions = "2026-11-30";
-    vm-test-lines = "2026-12-07";
+    vm-test-lines = "2026-12-08";
   };
 }
