@@ -1,5 +1,6 @@
 //! The steps of a head's own that stand before its merge, which no run
-//! of changed-checks ends: its pull request no draft, `needs` asked of
+//! of changed-checks ends: its pull request no draft that says it
+//! isn't to merge (any other the ask marks ready, `pulls.rs`), `needs` asked of
 //! the change, and each VM test it named passed at the head. `ready`
 //! asks them before it says a head may merge, and says them beside a
 //! run it starts again (`stale.rs`). They were a function in `main.rs`
@@ -16,7 +17,8 @@ use crate::{macs, pulls};
 /// What the steps ask of `ready` and its machine.
 pub trait Own {
     /// Why the head's pull request may not merge as a draft, if it is
-    /// one, or what its writer is told where GitHub couldn't be asked.
+    /// one this ask left so, or what its writer is told where GitHub
+    /// couldn't be asked.
     fn drafted(&self) -> Result<Option<String>, String>;
     /// What `needs` answered of the change, or what its writer is told
     /// where it was never asked.
@@ -35,7 +37,8 @@ pub trait Own {
 /// writer was told to run something at the head.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 pub struct Stands {
-    /// Its pull request is a draft, which its owner marks ready.
+    /// Its pull request is a draft this ask left one, which its owner
+    /// marks ready.
     pub draft: bool,
     /// Something is to be run at the head before it merges: `needs`, or
     /// a VM test it named.
@@ -59,8 +62,9 @@ pub fn done(own: &dyn Own) -> bool {
 
 /// What stands of the head's own steps, saying each.
 pub fn standing(own: &dyn Own) -> Stands {
-    // A draft is its owner's word that it isn't to land yet, and GitHub
-    // merges none, so it isn't told it may merge. It is said whatever
+    // A draft left one says it isn't to merge, or GitHub didn't mark
+    // it ready, and GitHub merges none, so it isn't told it may merge.
+    // It is said whatever
     // else stands: said only once the VM tests had passed, it was found
     // after them.
     // GitHub failing to say reads as no draft, since it merges none all
@@ -99,6 +103,20 @@ pub fn standing(own: &dyn Own) -> Stands {
     }
 }
 
+/// Why a head's pull request goes no further, as the draft this ask
+/// left it; one the ask marked ready is told with `tell`, and holds
+/// nothing.
+fn left_a_draft(draft: pulls::Draft, tell: &dyn Fn(&str)) -> Option<String> {
+    match draft {
+        pulls::Draft::No => None,
+        pulls::Draft::Lifted(said) => {
+            tell(&said);
+            None
+        }
+        pulls::Draft::Held(said) => Some(said),
+    }
+}
+
 /// The steps of `commit`, a head on `main` whose checks passed at
 /// `passes` and whose change is `files`.
 pub struct At<'a> {
@@ -112,7 +130,8 @@ impl Own for At<'_> {
     fn drafted(&self) -> Result<Option<String>, String> {
         let branch =
             crate::git(&["symbolic-ref", "--quiet", "--short", "HEAD"]).unwrap_or_default();
-        pulls::drafted(&branch, self.commit)
+        let draft = pulls::drafted(&branch, self.commit)?;
+        Ok(left_a_draft(draft, &|said| self.tell(said)))
     }
 
     fn heard(&self) -> Result<Heard, String> {
@@ -163,6 +182,26 @@ impl Own for At<'_> {
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn a_draft_the_ask_marked_ready_is_told_and_holds_nothing() {
+        let told = RefCell::new(Vec::new());
+        let tell = |said: &str| told.borrow_mut().push(said.to_owned());
+        let came = [
+            left_a_draft(pulls::Draft::No, &tell),
+            left_a_draft(pulls::Draft::Lifted("marked ready".to_owned()), &tell),
+            left_a_draft(pulls::Draft::Held("left a draft".to_owned()), &tell),
+        ];
+        assert_eq!(
+            (came, told.into_inner()),
+            (
+                [None, None, Some("left a draft".to_owned())],
+                vec!["marked ready".to_owned()]
+            ),
+            "a draft the ask marked ready held the head or went untold, or one left a \
+             draft didn't hold it"
+        );
+    }
 
     /// A head whose pull request is `drafted` or not, where GitHub
     /// could be asked, of which needs was asked or not, whose VM
