@@ -260,6 +260,24 @@ ShellRoot {
         }
     }
 
+    // The case waiting on an answer said as dropped, and what it does then.
+    property var whenDropped: null
+    Connections {
+        target: theQuests
+
+        function onAnswerDropped(came) {
+            const then = root.whenDropped;
+            if (then === null)
+                return;
+            root.whenDropped = null;
+            try {
+                then(came);
+            } catch (error) {
+                root.fail(error.message);
+            }
+        }
+    }
+
     // What `words` finds, once the daemon has answered it.
     function whenFound(words, then) {
         root.pending = { words: words, then: then };
@@ -501,7 +519,19 @@ ShellRoot {
                     the.length === 4 && names(the).endsWith(", Tune the banner"), names(the));
                 whenFound("20261003", byId => {
                     expect("found by its id", names(byId) === "Retune the prompt", names(byId));
-                    root.acts(laptop, prompt);
+                    // Typed back to the words answered, the ask for the
+                    // letter taken off is let go: its answer is searched
+                    // again for by nothing, so Quests says it was dropped,
+                    // or a key listed without it waited on it for good.
+                    expect("words not answered wait on the daemon",
+                        theQuests.awaits("2026100"), "they don't");
+                    expect("typed back to the words answered, nothing waits",
+                        !theQuests.awaits("20261003"), "it waits");
+                    root.whenDropped = came => {
+                        expect("an answer typed back from is said as dropped", came === true,
+                            came);
+                        root.acts(laptop, prompt);
+                    };
                 });
             });
         } catch (error) {

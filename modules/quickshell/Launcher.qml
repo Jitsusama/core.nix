@@ -229,7 +229,7 @@ Scope {
             source.answered.connect(() => root.reanswer(source));
             source.changed.connect(() => root.refreshed(source));
             source.foundMore.connect(fresh => root.foundMore(fresh, source));
-            source.askLetGo.connect(() => root.askLetGo(source));
+            source.answerDropped.connect(came => root.answerDropped(source, came));
             source.thingsChanged.connect(root.stale);
             // Counted, so a closing can say which sources changed since
             // the last (madeSaid).
@@ -7302,12 +7302,7 @@ Scope {
     // or not another key is held by then (Awaited.answerTakes says why).
     function foundMore(fresh, source) {
         const took = Awaited.answerTakes(answersAwaited, answersLate, source);
-        if (took.late !== null) {
-            const late = Date.now() - took.late.began;
-            console.info(`launcher: ${Presented.answeredLateSaid(source.settings?.name ?? "",
-                took.late.text, { late, waited: answersWaitedFor, whole: Options.reports })}`);
-            Report.say(`answered late ${source.settings?.name ?? ""}`);
-        }
+        lateTold(took.late, source);
         answersLate = took.lateLeft;
         if (answersAwaited !== null) {
             if (took.waiting === null)
@@ -7322,15 +7317,32 @@ Scope {
         lateAnswers.found(fresh, typed);
     }
 
-    // A source let an ask go unanswered (Provider's askLetGo), so the key
-    // listed without its answer is late for it no longer, and nothing is
-    // said: kept, the mark stood till that source next answered anything,
-    // which was then said late by all the seconds since. A letter typed in
-    // a group of Emoji with the history slow, then Backspace, left one,
-    // and the next letter's answer, come on time, was journalled as late
-    // by however long Joel had paused (a council, 2026-12-08).
-    function askLetGo(source) {
-        answersLate = Awaited.answerTakes(null, answersLate, source).lateLeft;
+    // An answer come late to a key listed without it (answerTakes' `late`,
+    // or null), said in the journal and counted in the reports.
+    function lateTold(late, source) {
+        if (late === null)
+            return;
+        const place = source.settings?.name ?? "";
+        console.info(`launcher: ${Presented.answeredLateSaid(place, late.text, {
+            late: Date.now() - late.began, waited: answersWaitedFor, whole: Options.reports })}`);
+        Report.say(`answered late ${place}`);
+    }
+
+    // A source's answer came and was dropped, its words typed over or typed
+    // back from (Provider's answerDropped): nothing is searched again, but
+    // a key listed without that source's answer waits on it no longer and
+    // says how late it came, as one taken does. Unsaid, the mark stood till
+    // that source next answered anything, which was then said late by all
+    // the seconds since: a letter typed with a daemon slow, then Backspace,
+    // left one in a group of Emoji, in Quests and in the notices, and the
+    // next letter's answer, come on time, was journalled as late by however
+    // long Joel had paused (councils, 2026-12-08). A key held is left be,
+    // its own answer still to come, and a daemon gone says no answer late.
+    function answerDropped(source, came) {
+        const took = Awaited.answerTakes(null, answersLate, source);
+        if (came)
+            lateTold(took.late, source);
+        answersLate = took.lateLeft;
     }
 
     // What sources found after a key's search is taken in once, all
