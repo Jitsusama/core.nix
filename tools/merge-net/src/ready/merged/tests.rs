@@ -668,7 +668,7 @@ fn a_build_is_allowed_what_its_count_of_checks_needs() {
         nix.arg(seconds.to_string());
         nix
     };
-    let said = built(&nix, "/a", "abc", &checks)
+    let said = built_by_one(&nix, "/a", "abc", &checks)
         .expect_err("a build that was stopped passed")
         .said;
     // A stand-in that wrote nothing is read as one given no limit.

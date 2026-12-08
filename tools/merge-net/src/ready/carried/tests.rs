@@ -40,7 +40,13 @@ fn a_pass_carries_where_the_merge_builds_each_test_as_the_head_does() {
         let named = named(&["vm-a"], &[]);
         // Asked long after main's merge, so no pass stands by its age.
         let nix = stand_in(script);
-        at_the_merge_by(&nix, (&repo, &top), (commit, &main), &named, u64::MAX)
+        at_the_merge_by(
+            &nix,
+            (&repo, &top),
+            (commit, &main),
+            &named,
+            (u64::MAX, u64::MAX),
+        )
     };
     let same = "echo '[\"/nix/store/a.drv\"]'";
     assert_eq!(
@@ -274,16 +280,26 @@ fn only_the_pace_tests_pass_stands_and_only_while_its_head_is_known_to_be_close(
         "[\"/nix/store/a.drv\",\"/nix/store/c.drv\"]",
         "[\"/nix/store/b.drv\",\"/nix/store/d.drv\"]",
     ]);
-    let asked = |tests: &[&str], script: &str, now: u64| {
+    let weighed = |tests: &[&str], script: &str, first: u64, now: u64| {
         let (nix, named) = (stand_in(script), named(tests, &[]));
-        at_the_merge_by(&nix, (&repo, &top), (&head, &main), &named, now)
+        at_the_merge_by(&nix, (&repo, &top), (&head, &main), &named, (first, now))
     };
+    let asked = |tests: &[&str], script: &str, now: u64| weighed(tests, script, now, now);
     let pace = ["vm-desktop-keeps-pace"];
     let half = asked(&pace, &one, PARTED + 30 * 60);
     assert!(
         matches!(&half, Ok(Some(said)) if said.contains("is 30 minutes behind origin's main")),
         "the pace test's pass at a head half an hour behind main didn't stand, or the \
          time wasn't counted from the first merge the head lacks: {half:?}"
+    );
+    // 8 December: 63 minutes behind at the first weighing, 93 at the
+    // third, half an hour on.
+    let (first, third) = (PARTED + 63 * 60, PARTED + 93 * 60);
+    let again = weighed(&pace, &one, first, third);
+    assert!(
+        matches!(&again, Ok(Some(said)) if said.contains("was 63 minutes behind")),
+        "a head inside ninety minutes at its first weighing was held to how far behind \
+         main a later one found it: {again:?}"
     );
     let early = asked(&["vm-a", "vm-desktop-keeps-pace"], &two, PARTED);
     assert!(
@@ -339,11 +355,12 @@ fn a_pass_stands_ninety_minutes_behind_main_and_is_owed_past_that() {
     // 7 December: a test of 26 minutes never passed at the main of
     // the minute for a change nearly every crate reads.
     let moved = "main reaches vm-a";
-    let came = |behind: Option<u64>| match stands("c1", moved, behind) {
+    let weighed = |behind: Option<u64>, weighing: u64| match stands("c1", moved, behind, weighing) {
         Ok(Some(said)) => (true, said),
         Ok(None) => (true, String::new()),
         Err(Uncarried { why, again }) => (again, format!("owed: {why}")),
     };
+    let came = |behind: Option<u64>| weighed(behind, 59);
     let (within, past, unsaid) = (
         came(Some(STANDS_FOR + 59)),
         came(Some(STANDS_FOR + 60)),
@@ -368,6 +385,59 @@ fn a_pass_stands_ninety_minutes_behind_main_and_is_owed_past_that() {
     assert!(
         !unsaid.0 && unsaid.1.starts_with("owed: ") && unsaid.1.contains("isn't known"),
         "a pass stood where git didn't say how far behind main its head is: {unsaid:?}"
+    );
+    // The first weighing's answer holds for ninety minutes of
+    // weighings and asks after it, and no longer.
+    let (held, lapsed) = (
+        weighed(Some(60 * 60), STANDS_FOR + 59),
+        weighed(Some(60 * 60), STANDS_FOR + 60),
+    );
+    assert_eq!(
+        held,
+        (
+            true,
+            "main reaches vm-a; c1 was 60 minutes behind origin's main, counted from the \
+             first merge it lacks, when ready first weighed it, 90 minutes ago, within \
+             the 90 a VM test's pass at the head stands for, so each one's pass there \
+             stands, and the net runs them after the merge"
+                .to_owned()
+        ),
+        "a pass that stood at its head's first weighing didn't stand ninety minutes on"
+    );
+    assert!(
+        !lapsed.0
+            && lapsed.1.starts_with("owed: ")
+            && lapsed
+                .1
+                .contains("91 minutes ago, past the 90 that weighing holds for"),
+        "a first weighing held for more than ninety minutes, or sent its writer to ask \
+         again: {lapsed:?}"
+    );
+}
+
+#[test]
+fn a_heads_first_weighing_is_kept_and_read_by_those_after() {
+    let root = std::env::temp_dir().join(format!("merge-net-weighed-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let head = "0123abcd";
+    let times = [
+        first_weighed(&root, head, 1000),
+        first_weighed(&root, head, 4000),
+        // A clock set back since reads no weighing ahead of it.
+        first_weighed(&root, head, 400),
+        first_weighed(&root, "4567cdef", 4000),
+        // No commit's name: nothing is kept under it.
+        first_weighed(&root, "../elsewhere", 5000),
+        first_weighed(&root, "../elsewhere", 6000),
+    ];
+    let kept = std::fs::read_to_string(root.join("first-weighed").join(head));
+    let beside = root.join("elsewhere").exists();
+    std::fs::remove_dir_all(&root).unwrap();
+    assert_eq!(
+        (times, kept.ok().as_deref(), beside),
+        ([1000, 1000, 400, 4000, 5000, 6000], Some("1000\n"), false),
+        "a head's first weighing wasn't kept for the next, was read as later than now, \
+         was another head's, or a name that is no commit's was written under"
     );
 }
 

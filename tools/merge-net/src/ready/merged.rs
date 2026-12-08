@@ -439,14 +439,29 @@ fn build_args(top: &str, lands: &str, checks: &[&str]) -> Vec<String> {
 pub(super) type Nix<'a> = &'a dyn Fn() -> Command;
 
 /// Makes the command that runs nix for a build, told how many seconds
-/// the build may take.
-type Bounded<'a> = &'a dyn Fn(u64) -> Command;
+/// the build may take; by several threads where a build goes in parts.
+type Bounded<'a> = &'a (dyn Fn(u64) -> Command + Sync);
 
-/// Build `checks` at `lands` with `nix`, giving the last lines of what
-/// it said where it fails, each run allowed what its count of checks
-/// needs. A check the flake at `lands` doesn't have is said and left
-/// out, and the rest built again.
+/// Build `checks` at `lands` with `nix`, in parts built at once where
+/// they are many (`parts.rs`), giving what the first part that failed
+/// said.
 fn built(nix: Bounded, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
+    let at_once = parts::at_once();
+    if checks.len() > parts::EACH {
+        eprintln!(
+            "merge-net: the {} of them are built {} to a nix, {at_once} nix at once",
+            checks.len(),
+            parts::EACH
+        );
+    }
+    parts::each(checks, at_once, &|part| built_by_one(nix, top, lands, part))
+}
+
+/// Build `checks` at `lands` with one `nix`, giving the last lines of
+/// what it said where it fails, each run allowed what its count of
+/// checks needs. A check the flake at `lands` doesn't have is said and
+/// left out, and the rest built again.
+fn built_by_one(nix: Bounded, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
     let mut checks = checks.to_vec();
     while !checks.is_empty() {
         // Said here, where the limit is handed over, so the line and
@@ -529,6 +544,7 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
     }
 }
 
+mod parts;
 mod red;
 #[cfg(test)]
 pub(super) mod tests;
