@@ -215,8 +215,8 @@ impl Tending {
     /// that took it for resumed, has what was told of its resume ended
     /// as [`Hourly::ended`] ends it: the same words are told when its
     /// resume comes, and its lines of the last hour still count, so the
-    /// resume of a stop whose record reads by turns is told four times
-    /// an hour, not at every other look, and once those are spent one
+    /// resume of a stop whose record is whole and torn by turns is told
+    /// four times an hour, not at every other look, and once those are spent one
     /// that can't finish goes untold, a real one too, until the oldest
     /// is an hour old; one that finishes is told as any is. That
     /// holds for this line alone: the look that took such a stop for

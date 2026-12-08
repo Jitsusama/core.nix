@@ -339,6 +339,37 @@ fn a_look_where_something_else_fails_still_says_what_is_held_again() {
     }
 }
 
+/// What each thing a stop couldn't hold is told as being of, but its
+/// own record unread, and how the end of each is said.
+const THINGS: [(&str, &str); 11] = [
+    ("work", UNNOTED),
+    ("timers", "none of agents' timers is left running"),
+    ("work's freeze", UNFROZEN),
+    ("work's show", SHOWN),
+    ("work's parts", ONE_ASK),
+    ("work's list", LISTED),
+    ("timers' list", "agents' timers are listed again"),
+    (
+        "record",
+        "what a stop notes of agents' starts can be written again",
+    ),
+    (
+        "record's sync",
+        "the folder a stop's record is kept in is synced again",
+    ),
+    ("starts", "agents' starts stand refused"),
+    ("starts in late", "agents' starts in late stand refused"),
+];
+
+#[test]
+fn a_look_that_couldnt_read_a_stops_own_record_says_no_end_of_anything_else() {
+    let read = "no stop's own record is left unread";
+    for (what, over) in THINGS {
+        rests(what, "stop's record", over, read);
+        rests_on_none_of("stop's record", what, read);
+    }
+}
+
 #[test]
 fn what_is_held_again_is_said_only_where_it_was_looked_at_and_told() {
     let mut tending = Tending::default();

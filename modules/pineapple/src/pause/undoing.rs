@@ -100,8 +100,8 @@ impl Unmarked {
 
     /// Forgets what was minded of the stop `id`, found standing: what
     /// it holds again is owed an undo whole, whatever was undone at a
-    /// look that took it for resumed, as one that couldn't read the
-    /// stop's own record does.
+    /// look that took it for resumed, as one that found its own record
+    /// torn does.
     pub(super) fn forget(&mut self, id: &str) {
         self.0.remove(id);
     }

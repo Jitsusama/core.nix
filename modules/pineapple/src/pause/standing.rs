@@ -545,6 +545,29 @@ fn note(
     Ok(())
 }
 
+/// What a stop is told as being of where the machine couldn't read its
+/// own record at a look, which then took it neither for standing nor
+/// for resumed. Each such stop tells its own under this.
+const UNREAD: &str = "stop's record";
+
+/// The stop `id`, whose own record a look couldn't read for `why`, as
+/// what that look couldn't hold.
+pub(super) fn unread(id: &str, why: &io::Error) -> Unheld {
+    let told = couldnt(
+        &format!("read the record of the stop {id}"),
+        &why.to_string(),
+    );
+    Unheld {
+        what: UNREAD.to_owned(),
+        why: format!(
+            "{told}; whether it stands is not known, so what it paused is left as it is: \
+             nothing agents start meanwhile is paused, and nothing a stop paused is \
+             undone, until a look reads it; pineapple resume all undoes what it paused \
+             on this machine all the same"
+        ),
+    }
+}
+
 /// What agents' work and timers started since the stop are told as being
 /// of where they couldn't be written down.
 pub(super) const WORK: &str = "work";
@@ -579,6 +602,7 @@ pub(super) fn each_look(what: &str) -> bool {
         TIMERS_LISTED,
         TIMERS,
         FROZEN,
+        UNREAD,
     ]
     .contains(&what)
 }
@@ -599,16 +623,21 @@ pub(super) fn each_look(what: &str) -> bool {
 /// shows a part says the list's failing ended, in words of
 /// [`held_again`] that say a part still goes unshown, so that the
 /// list failing after is told again and the last word isn't of a
-/// part held.
+/// part held. And each thing but a stop's own record rests on that
+/// record being read: a look that couldn't read one held nothing for
+/// that stop, so it says nothing of what any stop couldn't hold, one
+/// that stands beside it and was held among them, whose ends wait
+/// until each record reads.
 pub(super) fn rests_on(what: &str) -> &'static [&'static str] {
     match what {
-        WORK => &[WORK_LISTED, WORK_SHOWN, TIMERS_LISTED],
-        TIMERS => &[TIMERS_LISTED, WORK],
-        FROZEN => &[WORK_LISTED, WORK_SHOWN, WORK],
-        WORK_SHOWN => &[WORK_LISTED],
-        WORK_PARTED => &[WORK_LISTED, WORK_SHOWN],
-        RECORD | WORK_LISTED | TIMERS_LISTED => &[],
-        _ => &[RECORD],
+        WORK => &[WORK_LISTED, WORK_SHOWN, TIMERS_LISTED, UNREAD],
+        TIMERS => &[TIMERS_LISTED, WORK, UNREAD],
+        FROZEN => &[WORK_LISTED, WORK_SHOWN, WORK, UNREAD],
+        WORK_SHOWN => &[WORK_LISTED, UNREAD],
+        WORK_PARTED => &[WORK_LISTED, WORK_SHOWN, UNREAD],
+        UNREAD => &[],
+        RECORD | WORK_LISTED | TIMERS_LISTED => &[UNREAD],
+        _ => &[RECORD, UNREAD],
     }
 }
 
@@ -640,6 +669,7 @@ pub(super) fn held_again(what: &str, fails: impl Fn(&str) -> bool) -> Option<Str
         FROZEN => "none of agents' work systemd lists as running is left unfrozen",
         RECORD => "what a stop notes of agents' starts can be written again",
         SYNC => "the folder a stop's record is kept in is synced again",
+        UNREAD => "no stop's own record is left unread",
         starts if starts == "starts" || starts.starts_with("starts in ") => {
             return Some(format!("agents' {starts} stand refused"));
         }

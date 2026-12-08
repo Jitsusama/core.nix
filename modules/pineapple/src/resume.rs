@@ -68,30 +68,86 @@ pub struct Standing {
 /// read is left out, as it is wherever stops are acted on.
 #[must_use]
 pub fn standing(folder: &Path) -> Vec<Standing> {
-    let Ok(entries) = fs::read_dir(folder) else {
-        return Vec::new();
+    read(folder).0
+}
+
+/// What of the stops in a folder the machine couldn't read, which says
+/// nothing of whether they stand: the folder, where it couldn't be
+/// listed or its listing was cut short, and each record there that
+/// couldn't be read, by its file's name without the `.json`. A record
+/// that isn't there, or is there and isn't a record, is none of
+/// these: it was read, and stands for no stop.
+#[derive(Debug, Default)]
+pub struct Unread {
+    folder: Option<io::Error>,
+    records: Vec<(String, io::Error)>,
+}
+
+impl Unread {
+    /// Why the record kept under the file name `stem` couldn't be
+    /// read, where it couldn't: its own reason, and else the folder's,
+    /// since a record a listing didn't reach may be any.
+    #[must_use]
+    pub fn of(&self, stem: &str) -> Option<&io::Error> {
+        let own = self.records.iter().find(|(one, _)| one == stem);
+        own.map(|(_, why)| why).or(self.folder.as_ref())
+    }
+}
+
+/// Every stop standing in `folder`, as [`standing`] answers them, and
+/// what of the folder couldn't be read, for whoever would otherwise
+/// take a stop left out for one resumed.
+#[must_use]
+pub fn read(folder: &Path) -> (Vec<Standing>, Unread) {
+    let mut unread = Unread::default();
+    let gone = |why: &io::Error| why.kind() == io::ErrorKind::NotFound;
+    let entries = match fs::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(why) => {
+            unread.folder = Some(why).filter(|why| !gone(why));
+            return (Vec::new(), unread);
+        }
     };
-    let mut files: Vec<PathBuf> = entries
-        .flatten()
-        .map(|entry| entry.path())
-        .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
-        .collect();
+    let mut files = Vec::new();
+    for entry in entries {
+        match entry {
+            Ok(entry) => files.push(entry.path()),
+            Err(why) => unread.folder = Some(why),
+        }
+    }
+    files.retain(|path| path.extension().is_some_and(|kind| kind == "json"));
     files.sort();
-    files
-        .into_iter()
-        .filter_map(|file| {
-            let record: Value = serde_json::from_str(&fs::read_to_string(&file).ok()?).ok()?;
-            if !record.get("resumed").is_none_or(Value::is_null) {
-                return None;
+    let mut standing = Vec::new();
+    for file in files {
+        let Some(stem) = file
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().into_owned())
+        else {
+            continue;
+        };
+        let text = match fs::read_to_string(&file) {
+            Ok(text) => text,
+            // Bytes that are no text are what is there, as one torn
+            // is, and not the machine failing to read it.
+            Err(why) if gone(&why) || why.kind() == io::ErrorKind::InvalidData => continue,
+            Err(why) => {
+                unread.records.push((stem, why));
+                continue;
             }
-            let stem = file.file_stem()?.to_string_lossy().into_owned();
-            let id = record
-                .get("id")
-                .and_then(Value::as_str)
-                .map_or(stem, str::to_owned);
-            Some(Standing { id, file, record })
-        })
-        .collect()
+        };
+        let Ok(record) = serde_json::from_str::<Value>(&text) else {
+            continue;
+        };
+        if !record.get("resumed").is_none_or(Value::is_null) {
+            continue;
+        }
+        let id = record
+            .get("id")
+            .and_then(Value::as_str)
+            .map_or(stem, str::to_owned);
+        standing.push(Standing { id, file, record });
+    }
+    (standing, unread)
 }
 
 /// What a stop reaches, as its record says.

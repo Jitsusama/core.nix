@@ -568,8 +568,8 @@ fn a_stop_found_standing_has_its_own_resume_told_again_within_the_hours_lines() 
         "another stop found standing changes nothing of what was told of this one's \
          resume, which stays held back"
     );
-    // The stop's own record reads by turns: found standing at one
-    // look, taken for resumed at the next two.
+    // The stop's own record is whole and torn by turns: found standing
+    // at one look, taken for resumed at the next two.
     let by_turns: Vec<Vec<String>> = (0..5)
         .map(|turn| {
             let at = (3 + 3 * turn) * MINUTE;

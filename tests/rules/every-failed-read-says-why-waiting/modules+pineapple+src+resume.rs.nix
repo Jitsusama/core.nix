@@ -1,1 +1,1 @@
-{ "modules/pineapple/src/resume.rs" = 2; }
+{ "modules/pineapple/src/resume.rs" = 1; }
