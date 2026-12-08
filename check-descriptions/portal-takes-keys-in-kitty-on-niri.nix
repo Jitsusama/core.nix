@@ -22,7 +22,8 @@
   to keep the margin under the cursor, turns a page two rows short of the view at Ctrl+F with the cursor left the margin under its first row, where V and y put
   that line on the clipboard, closes the cell's boxes into one row where they are at z and M,
   the rows that leaves filled from over the view,
-  opens them at a search for a word in one, closes them at z and a,
+  opens the run and the box a word searched for is in and leaves the box beside it closed,
+  closes that box alone at z and a and the run it's in at z and c,
   holds the closed fold's lines whole at V and copies them at y, and opens them at z and R,
   gives a cell chosen the keys, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
