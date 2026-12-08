@@ -49,10 +49,14 @@
 # a test was added there or an old one changed, since an old test
 # changed to ask what only the change adds doesn't build on main's
 # code. For a file anywhere else, as `src/main.rs`, a folder under
-# `tests` or `Cargo.toml`, and where the targets built name no result
-# for a test, every target is built, as all were for every run until
-# that change; so a test of the same name in a target the change
-# touches nothing of is no longer run, and can't disagree.
+# `tests` or `Cargo.toml`, for one under `src` or `tests` that is no
+# Rust, for a program the commits remove, and where the targets built
+# name no result for a test, every target is built, as all were for
+# every run until that change; so a test of the same name in a target
+# the change touches nothing of is no longer run, and can't disagree.
+# Nor is a program said not to compile that the commits don't touch
+# and break all the same, by changing the library's own code: the
+# suite at HEAD builds every target.
 #
 # Main's code is judged by a compiler run as no build that ships is:
 # its checking on threads, which the compiler takes only where told
@@ -216,6 +220,7 @@ if [[ -n ${shell_hands} ]]; then
 fi
 
 usage="red-first.sh BASE HEAD"
+asked_in=${PWD}
 no_top=0
 top=$(git rev-parse --show-toplevel) || no_top=$?
 if ((no_top)); then
@@ -739,10 +744,11 @@ trap 'rm -rf "${red}" "${tree}"' EXIT
 flock=${RED_FIRST_FLOCK:-flock}
 place=""
 # A build folder named from where the run was asked is named whole,
-# from the top of the tree: cargo runs in the clone, where the same
-# words name another folder, one the compiler's program isn't in.
+# from that folder, as cargo asked there reads it: cargo runs in the
+# clone, where the same words name another folder, one the compiler's
+# program isn't in.
 if [[ -n ${CARGO_TARGET_DIR:-} && ${CARGO_TARGET_DIR} != /* ]]; then
-  export CARGO_TARGET_DIR="${top}/${CARGO_TARGET_DIR}"
+  export CARGO_TARGET_DIR="${asked_in}/${CARGO_TARGET_DIR}"
 fi
 if [[ -n ${CARGO_TARGET_DIR:-} ]]; then
   if command -v "${flock}" > /dev/null 2>&1; then
@@ -1225,24 +1231,34 @@ held_names=$(sort -u <<< "${held_names}" | sed '/^$/d')
 # changed to ask what only the change adds doesn't build here, and
 # until the change after 8 December 2026's second its target went
 # unbuilt and the run ended well. What the crate is built by, and
-# what tests share in a folder of their own, has every target built.
+# what tests share in a folder of their own, has every target built,
+# as has what names no one target: a file under `src` or `tests`
+# that is no Rust, which a test of any target may take in whole, a
+# name git quotes, and a program main's code here no longer holds,
+# which cargo can't be asked for by name.
 touched=$(git -c core.quotePath=false diff --no-color --no-ext-diff --no-renames \
   --name-only "${base}" "${main_code}") || every=1
 while IFS= read -r file; do
   [[ -n ${file} && -z ${every} ]] || continue
   case ${file} in
     Cargo.toml | Cargo.lock | build.rs | .cargo/* | rust-toolchain*) every=1 ;;
+    \"*) every=1 ;;
     *.rs)
       case ${file} in
         src/main.rs | src/bin/* | tests/*/*) every=1 ;;
         src/*) library=1 ;;
         tests/*)
-          program=${file#tests/}
-          programs+=("${program%.rs}")
+          if git cat-file -e "${main_code}:${file}" 2> /dev/null; then
+            program=${file#tests/}
+            programs+=("${program%.rs}")
+          else
+            every=1
+          fi
           ;;
         *) every=1 ;;
       esac
       ;;
+    src/* | tests/*) every=1 ;;
     *) ;;
   esac
 done <<< "${touched}"
@@ -1264,20 +1280,22 @@ fi
 # 5 December, so it isn't judged.
 broke='^ *error: (internal compiler error|the compiler unexpectedly panicked)'
 broke+='|^ *error: (the option .Z. is only accepted|unknown (unstable|debugging) option)'
-broke+='|^ *process didn.t exit successfully: .*\(signal: '
+died='^ *process didn.t exit successfully: .*\(signal: '
 run() {
   anothers
   ran=$(CARGO_TERM_QUIET=false CARGO_TERM_COLOR=never "${cargo}" test --no-fail-fast "$@" \
     -- "${asked[@]}" 2>&1) || true
   # A compiler that broke on its threads, or wouldn't take them, has
   # said nothing of the code: it is run once more as it comes. What
-  # it says of code it can't compile never opens as these lines do,
-  # and a test that dies by a signal, which cargo says in the same
-  # words, is no build cargo says it couldn't compile.
-  if [[ -n ${through} && ${ran} == *"error: could not compile"* ]] &&
-    grep -qE "${broke}" <<< "${ran}"; then
+  # it says of code it can't compile never opens as these lines do.
+  # One that takes no threads is refused before any crate is built,
+  # so cargo never says it couldn't compile one; a signal is the
+  # compiler's only where cargo does say so, since a test that dies
+  # by one is said in the same words.
+  if [[ -n ${through} ]] && { grep -qE "${broke}" <<< "${ran}" ||
+    { [[ ${ran} == *"error: could not compile"* ]] && grep -qE "${died}" <<< "${ran}"; }; }; then
     echo "red-first: the compiler broke building main's code on ${threads} threads, saying:" >&2
-    grep -E "${broke}" <<< "${ran}" | sed -n '1,3p' >&2
+    grep -E "${broke}|${died}" <<< "${ran}" | sed -n '1,3p' >&2
     echo "red-first: so it is built once more on one, which takes some minutes longer." >&2
     through=""
     unset RUSTC_WORKSPACE_WRAPPER
