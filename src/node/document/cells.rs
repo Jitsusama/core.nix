@@ -414,7 +414,7 @@ impl<S: Store> Shared<S> {
         }
         let procs = match self.processes.kernel() {
             Processes::Folder(procs) => Some(procs.clone()),
-            Processes::Listed | Processes::Unattended(_) => None,
+            Processes::Listed(_) | Processes::Unattended(_) => None,
         };
         // The look reads a folder and the kernel's list, which an
         // asker sizes, so it takes one of the turns this node reads
