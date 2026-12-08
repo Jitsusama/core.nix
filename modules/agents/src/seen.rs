@@ -86,6 +86,8 @@ impl Seen {
     /// writes over it.
     #[must_use]
     pub fn read(path: &Path) -> Self {
+        // A file not there truly holds nothing: none is written until the
+        // first landing is seen. One there that can't be read is said.
         let by = match fs::read(path) {
             Ok(bytes) => serde_json::from_slice::<Value>(&bytes)
                 .ok()
