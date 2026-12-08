@@ -586,6 +586,14 @@ fn an_ask_only_named_from_beneath_leaves_a_record_set_aside_unread_again() {
     assert_eq!(told[0]["want"], json!("sense@1"));
 }
 
+/// Has a gathering find AAAAAA saying neither of its two senses,
+/// each judged wanted still, so the records of both are set aside.
+fn set_both_aside(tray: &Tray) {
+    let neither = cells(&[("aaaaaa", cell("AAAAAA", &[]))]);
+    let wants = ["sense@1", "sense@2"].map(|want| ("aaaaaa".to_owned(), want.to_owned()));
+    tray.stand_asked(&neither, &BTreeSet::from(wants), 4_000);
+}
+
 // Pins of what an ask only named says on past a record. Under a
 // table its node read it speaks for a record set aside of a unit
 // open to every cell and for no other, as it does of those that
@@ -597,9 +605,7 @@ fn an_ask_only_named_on_past_what_is_set_aside_speaks_for_what_every_cell_may_re
     let (_dir, _table, tray, sensing) = told_of_tern_and_osprey();
     assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
 
-    let neither = cells(&[("aaaaaa", cell("AAAAAA", &[]))]);
-    let wants = ["sense@1", "sense@2"].map(|want| ("aaaaaa".to_owned(), want.to_owned()));
-    tray.stand_asked(&neither, &BTreeSet::from(wants), 4_000);
+    set_both_aside(&tray);
     assert_eq!(asked_by_name(&tray, 4).len(), 0, "one named asks on");
     tray.stand(&sensing, 5_000);
     let told = shown(&tray, 4);
@@ -626,18 +632,24 @@ fn an_ask_only_named_on_past_a_refusal_is_a_word_that_its_reader_has_it() {
         unshown: Vec::new(),
     };
     tray.stand(&cells(&[("aaaaaa", cell)]), 1_000);
-    assert_eq!(shown(&tray, 0).len(), 1, "an answer shows its cell why");
+    let named = asked_by_name(&tray, 0);
+    assert_eq!(named.len(), 1, "one named is shown it");
     assert_eq!(
-        asked_by_name(&tray, 0).len(),
-        1,
-        "and one named, in its words"
+        named[0]["why"],
+        json!("it is not taken"),
+        "in the words kept for a reader not known to be its cell"
+    );
+    assert_eq!(
+        resting(&dir, &tray)[0]["read"],
+        json!(false),
+        "shown, and not yet asked past"
     );
     assert_eq!(asked_by_name(&tray, 1).len(), 0, "which asks on");
 
     assert_eq!(
         resting(&dir, &tray)[0]["read"],
         json!(true),
-        "every asker is shown a refusal, so any ask on past it speaks for it"
+        "its cell's reader was shown nothing, and the ask on past it speaks for it all the same"
     );
 }
 
@@ -661,15 +673,42 @@ fn an_ask_only_named_on_past_what_is_set_aside_leaves_it_for_its_reader_to_have(
 #[test]
 fn an_ask_only_named_on_past_what_stands_leaves_it_for_its_reader_to_have() {
     let (dir, tray) = told_of_both();
+    let rests_read = || -> Vec<Value> {
+        let rested = resting(&dir, &tray);
+        rested.iter().map(|record| record["read"].clone()).collect()
+    };
     assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
     assert_eq!(asked_by_name(&tray, 4).len(), 0, "one named asks on");
-    assert_eq!(shown(&tray, 4).len(), 0, "and then its own reader");
-
-    let read = resting(&dir, &tray);
-    let read: Vec<&Value> = read.iter().map(|record| &record["read"]).collect();
     assert_eq!(
-        read,
-        [&json!(true), &json!(true)],
-        "the named ask did nothing to them, so its reader's ask on confirmed both"
+        rests_read(),
+        [json!(false), json!(false)],
+        "which confirms neither"
+    );
+    assert_eq!(shown(&tray, 4).len(), 0, "and then its own reader");
+    assert_eq!(
+        rests_read(),
+        [json!(true), json!(true)],
+        "the named ask left neither unread, so its reader's ask on confirmed both"
+    );
+}
+
+// Under a read table too, an ask only named does nothing to a
+// record set aside of a unit it may not be shown: it leaves it
+// neither read nor unread, so its cell's own reader, asking on
+// after it, has both.
+#[test]
+fn an_ask_only_named_on_past_what_is_set_aside_leaves_a_fenced_units_for_its_reader() {
+    let (_dir, _table, tray, sensing) = told_of_tern_and_osprey();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    set_both_aside(&tray);
+    assert_eq!(asked_by_name(&tray, 4).len(), 0, "one named asks on");
+    assert_eq!(shown(&tray, 4).len(), 0, "and then its own reader");
+    tray.stand(&sensing, 5_000);
+    let told = shown(&tray, 4);
+    assert_eq!(
+        told,
+        [json!(null); 0],
+        "the named ask left osprey's as it was shown, so its reader's ask on confirmed both"
     );
 }
