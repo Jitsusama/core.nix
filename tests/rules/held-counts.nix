@@ -98,7 +98,12 @@
 # seeing agents' policer kept by a restart and gone at a stop, read from
 # tc's JSON since its plain listing names no index, and the
 # cap's test reading only what the journal says after its switch; only a
-# VM's tc and shaper show them.
+# VM's tc and shaper show them, then by 19 that day for an account's
+# pipes: a stand-in that holds two thousand open and asks for one more,
+# whole and grown at the machine's limit, small and refused at the
+# kernel's own. On 8 December every new pipe of an account past that
+# limit was made small, and only a booted kernel, an account with no
+# privilege and a real pipe show which it hands out.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -115,7 +120,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46470;
+    vm-test-lines = 46489;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

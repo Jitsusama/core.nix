@@ -58,6 +58,7 @@ onLinux {
   vm-admins-tune-the-work-slices = import ./work-slices.nix { inherit self pkgs; };
   # Whether polkit lets an administrator tune the kernel's memory, and
   # only to the values listed, shows only with polkit, systemd and a kernel.
+  # So does what a new pipe holds for an account busy with two thousand.
   vm-admins-tune-memory = import ./memory-tune.nix { inherit self pkgs; };
   # Whether a focused window's memory comes back from swap, and nobody
   # else's, shows only with polkit, systemd, swap and a kernel to hint.
