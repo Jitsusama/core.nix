@@ -14494,6 +14494,7 @@ impl<S: Store> Shared<S> {
         if target.state == SessionState::Busy {
             return Err(format!("{address} is in a turn, so it isn't carried"));
         }
+        self.kept_parked(target, &address)?;
         let quest = self.quest_holding(session, &address)?;
         // The look judged whether its quest runs only here by the quest it
         // claims, so it is carried only where it claims the record's quest.
@@ -14540,6 +14541,35 @@ impl<S: Store> Shared<S> {
         });
         self.carry_from_here(target, &address, &said, (&by, ForWhom::Itself), extra)
             .await
+    }
+
+    /// Refuses a carry to ease this machine of `target`, standing here
+    /// by `address`, where it is parked in no host and its holder
+    /// doesn't keep it parked now, as its record says: a look chose it
+    /// as off the person's screen by its park, which a key or a focus in
+    /// its window ends at once, its presence saying parked until its pi
+    /// names itself; and one no holder keeps would be told into an inbox
+    /// nothing wakes it to read. One parked in a host is its host's to
+    /// wake, and one running is judged as before.
+    fn kept_parked(&self, target: &Session, address: &str) -> Result<(), String> {
+        if !parked_presence(target) || target.host.is_some() {
+            return Ok(());
+        }
+        let held = hold::held(&self.held);
+        let holder = target
+            .held
+            .as_deref()
+            .and_then(|id| held.iter().find(|one| one.id == id));
+        match holder {
+            Some(one) if one.pid == 0 => Ok(()),
+            Some(_) => Err(format!(
+                "{address} has woken since it parked, so it isn't carried"
+            )),
+            None => Err(format!(
+                "{address} is parked where no holder or host would wake it, so it isn't \
+                 carried"
+            )),
+        }
     }
 
     /// The one open quest the quests' record this node serves holds
