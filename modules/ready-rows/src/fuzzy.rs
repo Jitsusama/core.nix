@@ -70,7 +70,19 @@ fn kind_of(unit: u16) -> Kind {
         0x61..=0x7a => Kind::Lower,
         0x41..=0x5a => Kind::Upper,
         0x2f | 0x2c | 0x3a | 0x3b | 0x7c => Kind::Delimiter,
-        0..=0x7f => Kind::NonWord,
+        // The rest of ASCII, and past it General Punctuation's dashes,
+        // quotes and bullets and Latin-1's marks, as Fuzzy.js's `marks`
+        // names them: a word after one starts there.
+        0..=0x7f
+        | 0x2010..=0x2027
+        | 0x2030..=0x205e
+        | 0xa1
+        | 0xa7
+        | 0xab
+        | 0xb6
+        | 0xb7
+        | 0xbb
+        | 0xbf => Kind::NonWord,
         // Half of a pair is a letter too: no case changes it, and `\s`
         // isn't it.
         _ => match char::from_u32(unit.into()) {

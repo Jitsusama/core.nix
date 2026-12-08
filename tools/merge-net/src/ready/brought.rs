@@ -713,10 +713,20 @@ fn undone(git: &Git, commit: &str, why: &Unmade) -> Brought {
 
 /// What a writer is told once origin's main, `main`, was taken in on
 /// `branch` as `new`, with what `runs` says of the run started there,
-/// or nothing where that run is left to them.
+/// or nothing where that run is left to them. A run seen going is
+/// waited for by an ask made from this folder (`turn.rs`), so only one
+/// left to the writer is to have passed before they ask (council
+/// 000060, F31). What `runs` says may be of no run: a manager that
+/// gave no answer was sent no start. So the line promises a wait only
+/// for a run that goes (000063, F57).
 fn taken(main: &str, branch: &str, new: &str, runs: Option<&str>) -> String {
     let new = short(new);
     let branch = plainly(branch);
+    let asks = if runs.is_some() {
+        ", which waits for a run of merge-net's own seen going at it from this folder"
+    } else {
+        " once its run has passed"
+    };
     let runs = runs.map_or_else(
         || {
             format!(
@@ -728,9 +738,9 @@ fn taken(main: &str, branch: &str, new: &str, runs: Option<&str>) -> String {
     );
     format!(
         "merge-net took origin's main, {}, in here itself, as {new} on {branch}, a merge \
-         that isn't pushed: push {branch}, and ask merge-net ready of {new} once its run \
-         has passed; each VM test merge-net needs names runs at {new} too, in another \
-         tree or here once that run has ended; {runs}",
+         that isn't pushed: push {branch}, and ask merge-net ready of {new}{asks}; each \
+         VM test merge-net needs names runs at {new} too, in another tree or here once \
+         that run has ended; {runs}",
         short(main)
     )
 }
