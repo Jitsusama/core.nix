@@ -188,6 +188,12 @@ fn held_to(path: &Path, journal: bool, to: &mut dyn Write) -> String {
     read.unwrap_or_default()
 }
 
+/// Says `line` on the error output as a warning: marked as one where
+/// that output is the journal's, and bare at a terminal or a pipe.
+pub(crate) fn warned(line: &str) {
+    say(&mut std::io::stderr(), &marked(*JOURNAL, 4, line));
+}
+
 /// Writes `line` and its end to the error output `to` in one write,
 /// so nothing another process says there lands between the two. One
 /// that can't be written there is let go, since the command that
@@ -279,16 +285,17 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 /// into place ([`crate::placed`]), so nothing reading the folder finds
 /// one half written and a power loss leaves none empty. A record
 /// already there that reads is left as it stands, since a stop said
-/// again is the same stop; one that can't be read stands for no stop,
-/// so the stop said is kept over it.
+/// again is the same stop; what is there and isn't a record stands for
+/// no stop, so the stop said is kept over it.
 ///
 /// # Errors
 ///
-/// Why the record couldn't be written.
+/// Why the record couldn't be written, or why what is already there
+/// couldn't be read, which is then left: it may be the stop, whole.
 pub fn keep(folder: &Path, name: &str, record: &Value) -> std::io::Result<bool> {
     fs::create_dir_all(folder)?;
     let path = folder.join(format!("{}.json", file_name(name)));
-    if crate::placed::reads(&path) {
+    if crate::placed::whole(&path)? {
         return Ok(false);
     }
     crate::placed::place(&path, record)?;
