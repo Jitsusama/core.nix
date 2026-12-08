@@ -573,3 +573,24 @@ fn a_line_that_says_a_way_keeps_no_copies_whatever_else_it_says() {
         );
     }
 }
+
+// The word is read in the line's own words alone: a variable of the
+// like name, which more than the line may set, says nothing.
+#[test]
+fn a_link_whose_line_does_not_say_so_keeps_no_copies() {
+    let home = tempfile::tempdir().expect("the node's home");
+    let home = home.path();
+    let _node = kestrel(home);
+    for (machine, told) in [
+        ("tern", vec![]),
+        ("heron", vec![("MYCELIUM_KEEPS_COPIES", "1")]),
+        ("egret", vec![("MYCELIUM_KEEPS_COPIES", "")]),
+    ] {
+        let _far = linked_as(home, machine, &told);
+        let said = fs::read_to_string(said_by(home, machine)).expect("what it said is read");
+        assert!(
+            !said.contains("keeps copies of the quests shared with it"),
+            "{machine}, let in by a line that says nothing of it ({told:?}), said: {said}"
+        );
+    }
+}
