@@ -1552,7 +1552,14 @@ The lines are:
    can't be read is said by its name, as `what was held back
    from MACHINE from before its hour, kept in MACHINE.heldlong,
    can't be read, so none of that is judged again:` with why,
-   and the hour's record is read without it. A record whose
+   and the hour's record is read without it. Where that file
+   can't be opened for a cause that may pass, the record
+   answers its hour, says so, and stands as one unlisted does
+   below, and while it stands no keep writes over the file
+   until one has read it, or sixty keeps have found it shut: it
+   is then
+   taken as none, which is said, and written over. A record
+   whose
    hour's messages can't all be listed answers those it names
    and those that were listed, says so with the folder that
    wasn't, and stands: until a keep can list its hour each
@@ -1564,7 +1571,8 @@ The lines are:
    to read as no record by then is said and written over. A
    messages folder that isn't there is such a fault, a day's
    folder gone is none. A keep that can't list the hour names
-   each message it holds. The machine a
+   each message it holds, and the log says so with the folder,
+   once until a keep lists again. The machine a
    person works at
    keeps each such word as any of that worker's and sends it on
    where it can be used, to the room its peer lives on among them

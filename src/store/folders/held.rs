@@ -14,7 +14,14 @@
 //! nor what a link came to hold since is lost, and no keep waits
 //! on a fault to clear. One whose own file can't be opened, for a
 //! cause that may pass, stands too, and there a keep writes
-//! nothing, since it can't know what it would write over.
+//! nothing, since it can't know what it would write over. Where
+//! it is the file of what is older that can't be opened so, the
+//! record stands as one unlisted does, and while it stands that
+//! file is written over by none until a keep has read it, or
+//! until [`SHUT_FOR`]
+//! keeps have found it shut: a file that never opens, as one of
+//! another owner or mode doesn't, is then taken as none, said, and
+//! written over, so no record stands for good.
 
 use std::collections::BTreeSet;
 use std::io;
@@ -23,6 +30,12 @@ use serde_json::Value;
 
 use super::{Folders, HELD_LONG, fails_for_the_file, read_plain, safe, sent_since, write_whole};
 use crate::store::held_back::{Hour, Late, Record};
+
+/// How many keeps a file of what is older may be found shut by
+/// while its record stands for it: an hour of one link's keeps. A
+/// want of descriptors or a disk too busy passes within that, and
+/// what doesn't is mended only by writing the file again.
+const SHUT_FOR: usize = 60;
 
 /// Why a record wasn't read whole.
 enum Unread {
@@ -36,6 +49,10 @@ enum Unread {
     /// reason said: what it names and what was listed of the rest,
     /// and the record as it stands.
     Hour(BTreeSet<String>, Hour, String),
+    /// The file of what is older beside it couldn't be opened, for
+    /// the reason said, which may pass: what the record says of its
+    /// hour, and the record as it stands.
+    Older(BTreeSet<String>, Hour, String),
 }
 
 /// What a keep finds of the record written before it.
@@ -45,8 +62,9 @@ enum Standing {
     /// No link read it whole: what it held, to be written with what
     /// the link holds.
     Held(BTreeSet<String>),
-    /// No link read it whole and its hour can't be listed still: the
-    /// record, for what the link holds to be named beside.
+    /// No link read it whole and its hour can't be listed still,
+    /// or the file of what is older beside it can't be opened yet:
+    /// the record, for what the link holds to be named beside.
     Unlisted(Hour),
 }
 
@@ -85,12 +103,29 @@ impl Folders {
         };
         // A listing that fails is given as none, so each held is
         // named: one short of a folder would name as held whatever
-        // that folder holds that isn't.
+        // that folder holds that isn't. That costs a write of every
+        // id each keep, so it is said, once until a keep lists.
+        let mut made = None;
         let list = |from| match self.listed_since(from) {
-            (listed, None) => listed,
-            (_, Some(_)) => Vec::new(),
+            (listed, None) => {
+                made = Some(Ok(()));
+                listed
+            }
+            (_, Some(fault)) => {
+                made = Some(Err(fault));
+                Vec::new()
+            }
         };
         let (at, listed) = self.held_keeps.hour(now, list);
+        if let Some(made) = made
+            && self.held_keeps.faulted(made.is_err())
+            && let Err(why) = made
+        {
+            said!(
+                "the messages of the last hour can't all be listed, so each keep of what was \
+                 held back names every message it holds until they can: {why}"
+            );
+        }
         let (hour, older) = Hour::of(at, &listed, ids, since);
         if self.held_keeps.moved(name, &older, since) {
             let file = format!("{name}{HELD_LONG}");
@@ -103,6 +138,8 @@ impl Folders {
 
     /// What a keep finds of `name`'s record: read whole by a link,
     /// read by a keep since no link did, or standing unlisted still.
+    /// One that stands for a file of what is older that can't be
+    /// opened stands for [`SHUT_FOR`] keeps and no more.
     /// It is an error where the record's file can't be opened, which
     /// may pass, so the record stands as it is. One that has come to
     /// read as no record holds nothing to keep, which is said.
@@ -116,6 +153,22 @@ impl Folders {
                     Ok(Standing::Held(held))
                 }
                 Err(Unread::Hour(_, stands, _)) => Ok(Standing::Unlisted(stands)),
+                Err(Unread::Older(hours, stands, why)) => {
+                    if self.held_keeps.shut_again(name) < SHUT_FOR {
+                        return Ok(Standing::Unlisted(stands));
+                    }
+                    // Shut too long to be passing: the hour's is
+                    // read without it, and it is written anew.
+                    said!(
+                        "what was held back from {name} from before its hour, kept in \
+                         {name}{HELD_LONG}, couldn't be opened by any of {SHUT_FOR} keeps, so \
+                         it is taken as none, none of that is judged again, and it is \
+                         written over: {why}"
+                    );
+                    self.held_keeps.unwrote(name);
+                    self.held_keeps.read_late(name, Late::Held(hours.clone()));
+                    Ok(Standing::Held(hours))
+                }
                 Err(Unread::Record(why)) => {
                     self.held_keeps.read_whole(name);
                     said!(
@@ -133,13 +186,18 @@ impl Folders {
     }
 
     /// What `name`'s record holds from before its hour, or why it
-    /// can't be read: none where none was written.
-    fn held_before_its_hour(&self, name: &str) -> Result<Vec<String>, String> {
+    /// can't be read: none where none was written. One that is no
+    /// list of ids fails as a file refused for what it is does
+    /// ([`fails_for_the_file`]), since only writing it again mends
+    /// either.
+    fn held_before_its_hour(&self, name: &str) -> io::Result<Vec<String>> {
         match read_plain(&self.claims.join(format!("{name}{HELD_LONG}"))) {
             Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
-            Err(error) => Err(error.to_string()),
-            Ok(text) => serde_json::from_slice(&text)
-                .map_err(|error| format!("it is no list of ids: {error}")),
+            Err(error) => Err(error),
+            Ok(text) => serde_json::from_slice(&text).map_err(|error| {
+                let why = format!("it is no list of ids: {error}");
+                io::Error::new(io::ErrorKind::InvalidData, why)
+            }),
         }
     }
 
@@ -171,24 +229,36 @@ impl Folders {
             Record::Hour(hour) => hour,
         };
         // What is older lies in a file of its own, and one that
-        // can't be read takes none of the hour with it.
-        let older = self.held_before_its_hour(name).unwrap_or_else(|why| {
-            said!(
-                "what was held back from {name} from before its hour, kept in \
-                 {name}{HELD_LONG}, can't be read, so none of that is judged again: {why}"
-            );
-            Vec::new()
-        });
+        // can't be read takes none of the hour with it. One that is
+        // no such file is none for good, and said; one that can't
+        // be opened may open yet, so the record stands for it.
+        let older = match self.held_before_its_hour(name) {
+            Ok(older) => Ok(older),
+            Err(why) if fails_for_the_file(&why) => {
+                said!(
+                    "what was held back from {name} from before its hour, kept in \
+                     {name}{HELD_LONG}, can't be read, so none of that is judged again: {why}"
+                );
+                Ok(Vec::new())
+            }
+            Err(why) => Err(why.to_string()),
+        };
         let mut fault = None;
         let mut ids = hour.held(|from| {
             let (listed, failed) = self.listed_since(from.max(since));
             fault = failed;
             listed
         });
-        ids.extend(older);
-        match fault {
-            None => Ok(within(ids)),
-            Some(error) => Err(Unread::Hour(within(ids), hour, error.to_string())),
+        match (fault, older) {
+            (None, Ok(older)) => {
+                ids.extend(older);
+                Ok(within(ids))
+            }
+            (None, Err(why)) => Err(Unread::Older(within(ids), hour, why)),
+            (Some(error), older) => {
+                ids.extend(older.unwrap_or_default());
+                Err(Unread::Hour(within(ids), hour, error.to_string()))
+            }
         }
     }
 
@@ -224,6 +294,18 @@ impl Folders {
                      it is read: {why}"
                 );
                 BTreeSet::new()
+            }
+            // One read without what is older, which may open yet,
+            // stands for the keep that can read both.
+            Err(Unread::Older(ids, _, why)) => {
+                self.held_keeps.read_late(name, Late::Unread);
+                said!(
+                    "what was held back from {name} from before its hour, kept in \
+                     {name}{HELD_LONG}, can't be opened, so what is older is judged again by \
+                     none yet, and its record stands until that is read, a keep before then \
+                     only naming beside it what its link holds: {why}"
+                );
+                ids
             }
             // One read short of its hour's messages stands, unread,
             // for the keep that can list them.
