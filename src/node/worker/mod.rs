@@ -461,7 +461,7 @@ pub(super) async fn serve<S: Store>(
         }
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
-        Ok(Asked::CarryOwn(asked)) => carry::carry(&shared, client, asked, writing).await,
+        Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
         Ok(Asked::Cells(named)) => {
             let reply = cells::here(&shared, client, &named);
             let _ = write(&mut writing, &reply).await;
