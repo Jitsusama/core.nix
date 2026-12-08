@@ -322,3 +322,12 @@ it has nothing to join; and the list gone in to again, holding
 the other alone. From the kept check as it stands at that commit,
 run once. Its own README has the table, the keys and what the run
 doesn't show.
+
+## folds-1
+
+Core's branch `jitsusama/portal-folds` at 400e4d6c2048 (pull
+request 8902): a cell's two boxes closed into one row where they
+are at `z` and `M`; opened by a search that found a word inside
+them; and closed again at `z` and `a`. From the kept check as it
+stands at that commit, run once. Its own README has the table,
+the keys and what the run doesn't show.
