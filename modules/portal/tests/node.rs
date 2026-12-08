@@ -1,7 +1,8 @@
 //! The node's socket, asked as the portal asks it: a watch of its cells
 //! heard whole and then mended by each change, a node that hangs up said
-//! once and heard again, one session got by its id, and one of several
-//! cells asked in a row told apart from a node that isn't answering.
+//! once and heard again, one session got by its id, one of several
+//! cells asked in a row told apart from a node that isn't answering,
+//! and since when the cells that need Joel have, read from its sessions.
 
 mod support;
 
@@ -13,7 +14,7 @@ use std::time::Duration;
 
 use portal::cells;
 use portal::node::{self, Heard, Named, Node};
-use portal::reach::Reach;
+use portal::reach::{self, Reach};
 use serde_json::{Value, json};
 use support::{Folder, cell, start};
 use terminal_kit::Exit;
@@ -220,6 +221,61 @@ fn a_cell_asked_among_several_is_told_apart_from_a_node_that_isn_t_answering() {
         .joins(&at("GATE01"))
         .expect_err("a node that isn't there was taken as answering");
     assert_eq!(silent.code(), Exit::Unavailable.code());
+}
+
+#[test]
+fn since_when_the_cells_that_need_him_have_is_read_from_the_node_s_sessions() {
+    let held = json!([
+        gate("needs-you"),
+        cell("MIRROR", "π - The Mirror Builds - world", "needs-you"),
+        cell("QUIET1", "π - A Room at Rest - world", "quiet"),
+    ]);
+    // A session's record is hundreds of fields; the node is asked for
+    // the one, and the stand-in gives what it is asked for: every
+    // field where none is named.
+    let sessions = json!([
+        {"key": "session:id-GATE01", "held": "h1",
+            "wants": {"kind": "question", "since": "2026-12-08T09:30:00.250Z", "said": "Which?"}},
+        {"key": "session:id-MIRROR", "wants": {"kind": "question", "said": "Which?"}},
+        {"key": "session:id-QUIET1", "wants": {"since": "2026-12-08T08:00:00Z"}},
+    ]);
+    let stand_in = start(held, sessions);
+    let node = node_of(&stand_in);
+    let listed = node::waits(&node).expect("the stand-in lists them");
+    assert_eq!(
+        listed[0],
+        json!({"key": "session:id-GATE01", "kind": "session",
+            "wants": {"since": "2026-12-08T09:30:00.250Z"}})
+    );
+    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
+    // The mirror's session says no time, and the room at rest doesn't
+    // need him, whatever its session wants.
+    let read = [(
+        "GATE01".to_owned(),
+        "2026-12-08T09:30:00.250000000".to_owned(),
+    )];
+    assert_eq!(reach::waits(&node, &held), Some(cells::Waits::from(read)));
+    // A node that isn't there gives none, which isn't waits read as
+    // empty; and where no cell needs him none is asked for.
+    let folder = Folder::new();
+    let nowhere = Node {
+        socket: folder.0.join("node.sock"),
+        realm: None,
+    };
+    assert_eq!(reach::waits(&nowhere, &held), None);
+    let resting = start(json!([gate("quiet")]), json!({}));
+    let held = node::cells(&node_of(&resting), |_| {}).expect("the stand-in answers");
+    assert_eq!(reach::waits(&nowhere, &held), Some(cells::Waits::new()));
+    // An answer with no list of them is no word that none says a time.
+    let unlisting = start(
+        json!([gate("needs-you")]),
+        json!({"key": "session:id-GATE01", "unlisted": true}),
+    );
+    let node = node_of(&unlisting);
+    let failure = node::waits(&node).expect_err("it read waits out of no list");
+    assert_eq!(failure.code(), Exit::Refused.code(), "{failure:?}");
+    let held = node::cells(&node, |_| {}).expect("the stand-in answers");
+    assert_eq!(reach::waits(&node, &held), None);
 }
 
 #[test]

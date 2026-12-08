@@ -5476,7 +5476,21 @@ def to_do_now(shell: Shell) -> int:
     shell.launcher_ready()
     shell.launcher_until(lambda shown: shown["held"] == ["now"] and "For You" in shown["rows"])
     shell.down_to("For You")
-    side = str(shell.showing()["selected"]["side"])
+    return to_do_said(shell.showing())
+
+
+def still_out(shell: Shell, out: int) -> None:
+    """See For You count `out` to do and hold no Agents row, as with the row taken out."""
+    to_do_now(shell)
+    shell.launcher_until(lambda shown: to_do_said(shown) == out)
+    into_for_you(shell)
+    assert "Agents" not in shell.showing()["rows"], shell.showing()["rows"]
+    shell.close_launcher()
+
+
+def to_do_said(shown: Json) -> int:
+    """Give how many the selected row's side says are to do, none where it says none."""
+    side = str((shown["selected"] or {}).get("side", ""))
     return int(side.split(" to do", maxsplit=1)[0]) if " to do" in side else 0
 
 
@@ -5519,9 +5533,10 @@ def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(she
     Every row at For You's top goes on one key and stays gone (Joel, 2026-12-06), a row that
     holds rows too: its foot says d clears it, dd takes it out with nothing it holds ended, and
     For You's row counts what it held no longer, since a count he can't clear demands him as
-    the row did. u puts it back. Out, each session is still found in Agents, asking as it was.
-    A session that wasn't there asking brings the row back holding that one alone, and the count
-    is one more: what he cleared stays out, whoever else asks (WCJQSG, 2026-12-07).
+    the row did. u puts it back. Out, it stays out through the shell's restart, and each session
+    is still found in Agents, asking as it was. A session that wasn't there asking brings the
+    row back holding that one alone, and the count is one more: what he cleared stays out,
+    whoever else asks (WCJQSG, 2026-12-07).
     """
     fold = "on:waitingOnYou:kind:agent"
     since = datetime.now(UTC).isoformat()
@@ -5556,14 +5571,14 @@ def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(she
         shell.send_chars("dd")
         shell.launcher_until(lambda shown: gone_from(shown, fold))
         shell.close_launcher()
-        out = to_do_now(shell)
-        assert out == both - 2, (both, out)
-        into_for_you(shell)
-        assert "Agents" not in shell.showing()["rows"], shell.showing()["rows"]
-        shell.close_launcher()
-        # Nothing it held is ended: each is found in Agents by typing, asking as it was.
+        still_out(shell, both - 2)
+        # The row out is kept through the shell's restarts, as a switch restarts it: started
+        # again, it hears the sessions asking as they were, found in Agents by typing, so
+        # nothing it held is ended, and For You still counts neither and holds no Agents.
+        shell.restart()
         found = asking_in_agents(shell, "out one", "Out One Quest")
         assert found == ("Which one?", "alert"), found
+        still_out(shell, both - 2)
         # A third asks, one that wasn't there: the row is back with it alone, and it's counted.
         in_for_you(shell)
         lay("OUTMORE", "Out More Quest", wanting("Which more?"))
@@ -5573,7 +5588,7 @@ def test_dd_on_agents_in_for_you_takes_the_row_out_until_a_session_asks_anew(she
         shell.launcher_until(on_agents("1"))
         shell.close_launcher()
         back = to_do_now(shell)
-        assert back == out + 1, (out, back)
+        assert back == both - 1, (both, back)
     finally:
         for laid in ("outone", "outtwo", "outmore"):
             (PRESENCE / f"{laid}.json").unlink(missing_ok=True)

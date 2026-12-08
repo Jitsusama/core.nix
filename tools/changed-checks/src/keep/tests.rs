@@ -1,4 +1,5 @@
 use super::*;
+use crate::scratch::a_while;
 
 const ONE: Option<&str> = Some("one");
 
@@ -35,13 +36,6 @@ fn runs(pid: &str) -> bool {
         .is_ok_and(|told| told.success())
 }
 
-/// How long a busy host is allowed for what takes an idle one a
-/// moment: a process to start and write a line, or one killed to be
-/// gone. A case waits it out only where it fails.
-fn a_while() -> Duration {
-    test_pace::Timed::start().allowed(Duration::from_secs(10))
-}
-
 /// Whether `pid`, killed, is gone within a while. The aside's group is
 /// killed and only the aside itself waited for, so what it started may
 /// still show as running for a moment after the next keep begins, and
@@ -50,14 +44,7 @@ fn a_while() -> Duration {
 /// VM tests beside it. On a Mac kill can't tell a zombie from a live
 /// process, so the while is also launchd's to reap what the aside left.
 fn gone_soon(pid: &str) -> bool {
-    let deadline = Instant::now() + a_while();
-    while runs(pid) {
-        if Instant::now() > deadline {
-            return false;
-        }
-        std::thread::sleep(Duration::from_millis(20));
-    }
-    true
+    crate::scratch::soon(|| !runs(pid))
 }
 
 /// What `file` holds once something has written it, within a while.

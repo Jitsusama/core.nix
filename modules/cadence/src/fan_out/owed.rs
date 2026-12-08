@@ -6,6 +6,7 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
+use super::copies::asked_a_last_time;
 use super::{Line, State};
 use crate::hour::measures::ruled::clean;
 use crate::mesh::Mesh;
@@ -149,11 +150,18 @@ pub(super) const UNSENT_AT_MOST: usize = 50;
 /// reads that went unsent again stay owed, and count for neither: a
 /// read with nothing new due is kept as it moved, whatever they did.
 /// A question that went unsent is never kept as owed, since it says
-/// counts the next read moves on: what the keeper was asked of each
-/// record still unread is put back as it stood `before`, so the next
-/// read finds the question due and asks it with the counts of then.
-/// A record that read at this read was let go by it and stays so: put
-/// back, its next spell would be asked of a doubling late.
+/// counts the next read moves on. A read asks at most two, and each
+/// is asked again only where it went unsent itself. Where the one of
+/// the records unread did, what the keeper was asked of each record
+/// still unread is put back as it stood `before`, so the next read
+/// finds that question due and asks it with the counts of then. A
+/// record that read at this read was let go by it and stays so: put
+/// back, its next spell would be asked of a doubling late. The copies
+/// let go are asked of in the other, which is told from the first by
+/// its words, the same state giving the same words within one run.
+/// They stay to be asked of at the next read only while that question
+/// went unsent: once it has gone they are asked of no more, since its
+/// words say it is asked once.
 /// The newest [`UNSENT_AT_MOST`] are kept, each older said on stderr.
 pub(super) fn to_keep(
     before: State,
@@ -167,7 +175,9 @@ pub(super) fn to_keep(
         (before, Vec::new())
     } else {
         let mut moved = moved;
-        if unsent.iter().any(|line| line.asks) {
+        let last = asked_a_last_time(&moved);
+        let of_records = |line: &Line| line.asks && Some(line) != last.as_ref();
+        if unsent.iter().any(of_records) {
             moved.asked = moved
                 .asked
                 .into_keys()
@@ -176,6 +186,9 @@ pub(super) fn to_keep(
                     Some((record, at))
                 })
                 .collect();
+        }
+        if !last.is_some_and(|question| unsent.contains(&question)) {
+            moved.let_go.clear();
         }
         let told: Vec<Line> = unsent.into_iter().filter(|line| !line.asks).collect();
         (moved, told)

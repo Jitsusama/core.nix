@@ -5,7 +5,9 @@
 //! asked, as a question, since one told so with nothing else to do
 //! would never read it.
 
-use super::Line;
+use std::collections::{BTreeMap, BTreeSet};
+
+use super::{Line, State};
 use crate::KEEPER;
 use crate::card::quoted;
 
@@ -52,21 +54,89 @@ pub(super) fn failing(running: u32, why: &str) -> String {
     )
 }
 
-/// What the keeper is asked, once, as a copy that read and has been
-/// gone `reads` reads running is taken as laid no more: `what` as the
-/// run's own line calls its record. The signal reads that record no
-/// more from then, so its silence on it says nothing, and nothing
-/// else would say that it stopped asking.
-pub(super) fn let_go(what: &str, reads: u32) -> Line {
-    Line::asking(
-        KEEPER,
-        format!(
-            "Cadence signal: the copy of {what} that was there has been gone {reads} reads \
-             running, so it is taken as laid no more: the signal says nothing that record \
-             would have it say, and asks of it no more, until a copy of it reads again. If \
-             that record is kept on a room still, its copier has stopped. Asked once."
+/// The one question the keeper is asked of the copies taken as laid
+/// no more, each of `records` as the run's own line calls it, or none
+/// where there is none: each read once and has been gone more than
+/// `reads` reads running. The signal reads those records no more from
+/// then, so its silence on them says nothing, and nothing else would
+/// say that it stopped asking. A folder emptied lets every copy go at
+/// one read, and a question for each would be as many turns of the
+/// keeper's for one fault. It is asked at each read until it goes,
+/// and once it has gone no more.
+pub(super) fn let_go(records: &BTreeSet<String>, reads: u32) -> Option<Line> {
+    let each: Vec<&str> = records.iter().map(String::as_str).collect();
+    let text = match each.as_slice() {
+        [] => return None,
+        [what] => format!(
+            "Cadence signal: the copy of {what} that was there has been gone more than {reads} \
+             reads running, so it is taken as laid no more: the signal says nothing that \
+             record would have it say, and asks of it no more, until a copy of it reads \
+             again. If that record is kept on a room still, its copier has stopped. Asked \
+             once."
         ),
-    )
+        several => format!(
+            "Cadence signal: the copies of {} records that were there have each been gone \
+             more than {reads} reads running, so each is taken as laid no more: {}. The \
+             signal says nothing those records would have it say, and asks of them no more, \
+             until a copy of each reads again. If those records are kept on a room still, \
+             their copier has stopped. Asked once.",
+            several.len(),
+            several.join("; ")
+        ),
+    };
+    Some(Line::asking(KEEPER, text))
+}
+
+/// What the reads of the records beyond the node gather: the lines
+/// due, how each read went for the run's one line on stderr, how many
+/// reads running each record had gone unread before this one, and the
+/// records the keeper is asked of at this one.
+pub(super) struct Gathered {
+    pub(super) due: Vec<Line>,
+    pub(super) read_as: Vec<String>,
+    was_blind: BTreeMap<String, u32>,
+    pub(super) blind: Vec<Blind>,
+}
+
+impl Gathered {
+    /// Nothing gathered yet at a read, with each record's count of
+    /// reads unread taken from `state`: one unread at this read is
+    /// counted on from there, and one that reads is counted no more.
+    pub(super) fn anew(state: &mut State) -> Self {
+        Self {
+            due: Vec::new(),
+            read_as: Vec::new(),
+            was_blind: std::mem::take(&mut state.blind),
+            blind: Vec::new(),
+        }
+    }
+
+    /// A record, `what` as the run's own line calls it, that went
+    /// unread at this read for `why`: said on that line, and counted
+    /// on from the reads running it had gone unread before. Once it
+    /// is past a count the keeper is asked at and wasn't yet asked of
+    /// it at ([`last_asked_at`]), cadence's keeper is asked
+    /// of it, in the read's one question ([`asked_of`]): the signal
+    /// says nothing that record would have it say, and its silence
+    /// would else read as all being well. A record that reads is
+    /// counted no more, so a later spell of it unread is asked of
+    /// anew. The count is of reads the node answered at: a run whose
+    /// read of the node fails reaches no record, and neither adds to
+    /// it nor ends it.
+    pub(super) fn went_unread(&mut self, state: &mut State, what: &str, why: &str) {
+        self.read_as.push(format!("{what} went unread: {why}"));
+        let before = self.was_blind.get(what).copied().unwrap_or(0);
+        let running = before.saturating_add(1);
+        state.blind.insert(what.to_owned(), running);
+        if last_asked_at(running) > state.asked.get(what).copied().unwrap_or(0) {
+            state.asked.insert(what.to_owned(), running);
+            self.blind.push(Blind {
+                what: what.to_owned(),
+                running,
+                last: last_words(why),
+            });
+        }
+    }
 }
 
 /// A record the keeper is asked of at a read: what the run's own line

@@ -35,6 +35,7 @@ import Quickshell.Io
 import QtQuick
 import "PiSource.js" as Pi
 import "GivingBack.js" as GivingBack
+import "Kept.js" as Kept
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
@@ -192,9 +193,24 @@ Singleton {
     readonly property string piWord: SessionStarts.program(machinesPi)
     // Said as the shell starts, so its journal tells which pi its sessions
     // run: a shell its unit didn't start hears no path, and would start
-    // pi by name with nothing said.
-    Component.onCompleted: console.info(`sessions: each starts ${machinesPi === ""
-        ? "pi by its name, no path being told" : machinesPi}`)
+    // pi by name with nothing said. A path named is tried once then, since
+    // one a switch or a collection took fails every start with a window
+    // that opens and goes, and nothing else said: whether it can be run,
+    // null until tried or where none is named.
+    property var piRuns: null
+    Component.onCompleted: {
+        console.info(SessionStarts.said(machinesPi, null));
+        piTried.running = machinesPi !== "";
+    }
+    Process {
+        id: piTried
+        command: SessionStarts.trying(root.machinesPi)
+        onExited: code => {
+            root.piRuns = code === 0;
+            if (!root.piRuns)
+                console.warn(SessionStarts.said(root.machinesPi, false));
+        }
+    }
     function startWindow(quest, folder, orchestrates) {
         const told = orchestrates ? ["QUEST_WORKFLOW_ORCHESTRATE=1"] : [];
         root.inSessions("pi-session", ["--directory", folder,
@@ -204,12 +220,14 @@ Singleton {
     }
 
     // Starts a session told `words` as it opens, as Google's sign-in is
-    // "/google-auth" and Ask's carried question its own, in `folder`,
-    // through a login shell for the same reason. The words go as the
-    // shell's $0, so nothing in them is read as the shell's own.
+    // "/google-auth", Slack's "/slack-auth" and Ask's carried question its
+    // own, in `folder`, through a login shell for the same reason. Each
+    // runs the machine's pi unless told a `program` of its own, one said
+    // empty being none. The words go as the shell's $0, so nothing in
+    // them is read as the shell's own.
     function tell(words, folder, program) {
         root.inSessions("pi-session", ["--directory", folder,
-            "zsh", "-lic", held(`${program ?? piWord} -- "$0"`), words]);
+            "zsh", "-lic", held(`${program || piWord} -- "$0"`), words]);
     }
 
     // Opens a window of the sessions' own kitty, running `rest`, and
@@ -310,8 +328,7 @@ Singleton {
     // it starts would inherit, as a session it spawns would, and say as
     // its own window's; the holder keeps it from its program likewise.
     function held(command) {
-        return holds ? `exec mycelium --realm ${realm} holds add -- ${command}`
-            : `exec env -u MYCELIUM_APP_ID ${command}`;
+        return SessionStarts.kept(holds ? realm : "", command);
     }
     // What a hosted session's viewer runs: the node's words, kept by the
     // realm's holder as a start is, so the node knows the window it's in
@@ -905,15 +922,55 @@ Singleton {
         if (JSON.stringify(left) === JSON.stringify(wantsLeft))
             return;
         wantsLeft = left;
-        wantsLeftFile.setText(JSON.stringify(left));
+        wantsKeep();
     }
     onWantRecordsChanged: wantsLeave(Waiting.wantsStanding(wantsLeft, wantRecords))
+    // Written one at a time, so no key waits on the disk, the last asked
+    // for landing last, and a write that fails said once a shell (Kept.js
+    // says why).
+    property var wantsKeeping: Kept.idle()
+    property bool wantsFailSaid: false
+    function wantsKeep() {
+        const text = JSON.stringify(wantsLeft);
+        const asked = Kept.asked(wantsKeeping, text, wantsLeftFile.text());
+        wantsKeeping = asked.state;
+        if (asked.write)
+            wantsLeftFile.setText(text);
+    }
+    // A write ended, `failed` saying why where it wasn't saved.
+    function wantsKept(failed) {
+        if (failed !== "" && !wantsFailSaid) {
+            wantsFailSaid = true;
+            console.warn(`sessions: ${Kept.failedSaid("the asks put off", failed)}`);
+        }
+        const ended = Kept.ended(wantsKeeping);
+        wantsKeeping = ended.state;
+        if (ended.again)
+            Qt.callLater(() => root.wantsKeep());
+    }
     FileView {
         id: wantsLeftFile
         path: Quickshell.statePath("wants-put-off.json")
+        // Read once, below, and never behind the shell's back.
+        preload: false
         blockLoading: true
+        blockWrites: false
         printErrors: false
-        onLoaded: root.wantsLeft = Waiting.wantsRead(wantsLeftFile.text())
+        onSaved: root.wantsKept("")
+        onSaveFailed: error => root.wantsKept(FileViewError.toString(error))
+        // Read before anything asks what was put off, waiting on the file
+        // this once: read behind the shell's back, every ask put off needed
+        // him again until it landed, and one put off before then was
+        // written over what the file held.
+        Component.onCompleted: root.wantsLeft = Waiting.wantsRead(wantsLeftFile.text())
+        // As the shell stops, a write still going or owed is written
+        // before it goes.
+        Component.onDestruction: {
+            if (!Kept.owedAtStop(root.wantsKeeping))
+                return;
+            wantsLeftFile.blockWrites = true;
+            wantsLeftFile.setText(JSON.stringify(root.wantsLeft));
+        }
     }
     // Who the daemon says the want of the session at `address` is, or "".
     function wantKnown(address) {

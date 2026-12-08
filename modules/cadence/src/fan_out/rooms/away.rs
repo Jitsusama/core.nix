@@ -34,7 +34,14 @@
 //! was, and counts as one that read not ready until it next reads
 //! ready from facts new enough. A balance that names no room at all,
 //! while rooms are held, is a read that failed and not every room
-//! gone at once: all is held as it was, and nothing is counted.
+//! gone at once: all is held as it was, and no room is counted out.
+//! Held so for ever, the signal would say nothing of any room with no
+//! one told: the read is counted as one of the balance unread, the
+//! keeper is asked at the third running as of any record, and after a
+//! day of them it is asked a last time, in words that say so. The
+//! read after that question has gone lets go what is held, rooms
+//! deleted together being rooms no more: let go unasked, the signal
+//! would fall silent on every room with only stderr told.
 //!
 //! Sessions gone from a room that never read not ready are sessions
 //! that ended, however many went together: a lead ends its workers
@@ -50,17 +57,31 @@ use serde_json::Value;
 
 use super::{Machine, READS_RUNNING, TOO_OLD, each_of, lasted, rooms_of};
 use crate::card::quoted;
-use crate::fan_out::{COSTS_THE_LEAD_AT, Line, Look, tail};
+use crate::fan_out::{COSTS_THE_LEAD_AT, Line, Look, State, tail};
 
 /// The most of what a room's way in said of its being stopped that a
 /// line says.
 const STOPPED_AT_MOST: usize = 80;
 
-/// At how many reads of a room missing from the balance, with no read
-/// between that found it ready from facts new enough, what was held
+/// At how many reads of a room missing from the balance what was held
 /// of it is let go: one that starts again may be left out of a read
-/// or two, and one deleted stays out.
+/// or two, and one deleted stays out. A read that finds it ready from
+/// facts new enough ends the count. One that lists it any other way
+/// keeps at most a single read of the count and forgets the rest: so
+/// a room that was out and is then listed is let go at the second
+/// read it is missing from after, and one never out at the third.
 const ABSENT_AT_MOST: u32 = 3;
+
+/// What the run's own line, and a question to the keeper, call the
+/// balance where it tells nothing of the rooms held.
+pub const BALANCE: &str = "the rooms' balance";
+
+/// At how many reads running of a balance that names no room the
+/// keeper is asked a last time, what is held of every room being let
+/// go at the read after that question has gone: a day of reads ten
+/// minutes apart. The keeper has been asked six times by then, and
+/// rooms deleted together would else be held, and asked of, for ever.
+const UNNAMED_FOR: u32 = 144;
 
 /// Who sat on a room at the last read that found it ready, and its
 /// spell of reading not ready since.
@@ -113,6 +134,66 @@ impl Sat {
     }
 }
 
+/// What is due of the rooms not ready at this read ([`lines`]), with
+/// why its balance told nothing of the rooms held, where it named
+/// none, left in the state for the records' reads to count with the
+/// records unread. It is read before those records are: they count
+/// on from what the state holds of the read before.
+pub fn due(look: &Look, machines: &[Machine], state: &mut State, show: bool) -> Vec<Line> {
+    let due = lines(look, machines, &mut state.away, show);
+    state.unnamed = unnamed(look, machines, state);
+    due
+}
+
+/// `count` rooms, as a sentence counts them.
+fn rooms_held(count: usize) -> String {
+    if count == 1 {
+        "1 room".to_owned()
+    } else {
+        format!("{count} rooms")
+    }
+}
+
+/// Why this read's balance told nothing of the rooms held, or nothing
+/// where it told of them or none is held: it names no room, which a
+/// balance that failed to read them and every room deleted at once
+/// both look like. [`lines`] holds all as it was at such a read, so
+/// the read is counted as one of the balance unread, on from the
+/// count the state holds, and the keeper is asked of it as of any
+/// record unread. From the [`UNNAMED_FOR`]th running the keeper is
+/// asked at each read, whatever count it was last asked at, in words
+/// that say it is the last: a question that didn't go puts back the
+/// count it was asked at before, so it is asked until it goes. The
+/// read after it has gone lets go what is held, and says so on the
+/// run's own line: the next then holds nothing, and counts nothing.
+fn unnamed(look: &Look, machines: &[Machine], state: &mut State) -> Option<String> {
+    if state.away.is_empty() || !rooms_of(look, machines).is_empty() {
+        return None;
+    }
+    let held = rooms_held(state.away.len());
+    let before = state.blind.get(BALANCE).copied().unwrap_or(0);
+    let running = before.saturating_add(1);
+    if running < UNNAMED_FOR {
+        return Some(format!(
+            "it named no room, with {held} held from the reads before; after {UNNAMED_FOR} \
+             such reads running the keeper is asked a last time, and what is held is then \
+             let go"
+        ));
+    }
+    let asked_at = state.asked.get(BALANCE).copied().unwrap_or(0);
+    if asked_at >= UNNAMED_FOR {
+        state.away.clear();
+        return Some(format!(
+            "it named no room for {running} reads running, so what was held of {held} is let go"
+        ));
+    }
+    state.asked.remove(BALANCE);
+    Some(format!(
+        "it named no room for {running} reads running, so what is held of {held} is let go at \
+         the next read that names none, and this is asked no more"
+    ))
+}
+
 /// What is due of the rooms not ready at this read, with who sat on
 /// each ready room kept anew. A `show` speaks on the first read not
 /// ready, since it keeps nothing to count a second by.
@@ -126,7 +207,8 @@ pub fn lines(
     let rooms = rooms_of(look, machines);
     // No room named while rooms are held is a balance that failed to
     // read them, not every room gone between two reads: counting it
-    // would say as lost the sessions their leads ended meanwhile.
+    // would say as lost the sessions their leads ended meanwhile. The
+    // read itself is counted, as the balance unread (`unnamed`).
     if rooms.is_empty() && !sat.is_empty() {
         return due;
     }

@@ -5,6 +5,7 @@
 use serde_json::{Value, json};
 
 use super::*;
+use crate::fan_out::owed::to_keep;
 use crate::fan_out::rooms::{Machine, away};
 
 /// The balance as the node says it: each room named, ready or not,
@@ -357,6 +358,139 @@ fn a_balance_that_names_no_room_counts_no_room_as_having_been_out() {
     assert!(
         said.iter().all(Vec::is_empty),
         "sessions ended over a balance that named no room were said as lost: {said:?}"
+    );
+}
+
+// A balance that names no room while rooms are held would hold them
+// as they were for ever, and the signal would say nothing of any room
+// with no one told. Each such read is counted as the rooms' balance
+// unread, and the keeper is asked at the third running, as of any
+// record. A balance that names rooms again ends the count and what
+// the keeper was asked, so a later spell is asked of anew.
+#[test]
+fn a_balance_naming_no_room_is_asked_of_the_keeper_at_its_third_read_running() {
+    let ready = balance(&[("room-000001", true)]);
+    let no_room = balance(&[]);
+    let (scene, unit) = (Scene::new(), Asked::default());
+    let mut state = State::default();
+    // What a read of `facts` asks the keeper, made as a run makes it.
+    let keeper_asked = |state: &mut State, facts: &[Machine]| -> Vec<String> {
+        let look = scene.look(NOW);
+        let of_rooms = away::due(&look, facts, state, false);
+        assert_eq!(of_rooms, Vec::new(), "a room that stayed ready was said");
+        let due = further(&unit, &look, state, Ok("")).0;
+        due.into_iter()
+            .filter(|line| line.to == KEEPER && line.asks)
+            .map(|line| line.text)
+            .collect()
+    };
+    let before = [
+        keeper_asked(&mut state, &ready),
+        keeper_asked(&mut state, &no_room),
+        keeper_asked(&mut state, &no_room),
+    ];
+    assert!(
+        before.iter().all(Vec::is_empty),
+        "the keeper was asked before the third read running that named no room: {before:?}"
+    );
+    let third = keeper_asked(&mut state, &no_room);
+    assert!(
+        matches!(third.as_slice(), [one]
+            if one.contains("its read of the rooms' balance has failed 3 reads running")
+                && one.contains("\"it named no room, with 1 room held from the reads before; ")),
+        "the keeper wasn't asked once, at the third read running whose balance named no \
+         room, with what is held: {third:?}"
+    );
+    assert_eq!(
+        state.blind.get(away::BALANCE),
+        Some(&3),
+        "the reads that named no room weren't counted as the balance unread"
+    );
+    let named_again = keeper_asked(&mut state, &ready);
+    assert_eq!(
+        (named_again.len(), state.blind.len(), state.asked.len()),
+        (0, 0, 0),
+        "a balance that named its rooms again was asked of, or left the count standing"
+    );
+    let anew = [
+        keeper_asked(&mut state, &no_room),
+        keeper_asked(&mut state, &no_room),
+        keeper_asked(&mut state, &no_room),
+    ];
+    assert_eq!(
+        anew.map(|asked| asked.len()),
+        [0, 0, 1],
+        "a later spell of balances naming no room wasn't asked of anew at its own third"
+    );
+}
+
+// A day of balances naming no room asks the keeper a last time, and
+// the read after that question has gone lets go what was held of
+// every room, rooms deleted together being rooms no more. While the
+// last question goes unsent it is asked at each read and all stays
+// held; once what was held is let go, a balance still naming no room
+// is counted no more. Each read here is made as a run makes it, and
+// what it keeps is what the next begins from.
+#[test]
+fn a_day_of_balances_naming_no_room_asks_a_last_time_and_then_lets_go() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let no_room = balance(&[]);
+    let (scene, unit) = (Scene::new(), Asked::default());
+    // A read of `facts` from the state `before` it, its questions to
+    // the keeper going or not beside a line that went: what it asked,
+    // and the state it keeps.
+    let read = |before: State, facts: &[Machine], goes: bool| -> (Vec<String>, State) {
+        let look = scene.look(NOW);
+        let mut moved = before.clone();
+        let mut due = away::due(&look, facts, &mut moved, false);
+        due.extend(further(&unit, &look, &mut moved, Ok("")).0);
+        let unsent: Vec<Line> = due.iter().filter(|_| !goes).cloned().collect();
+        let kept = to_keep(before, moved, due.len() + 1, (Vec::new(), unsent), NOW);
+        (due.into_iter().map(|line| line.text).collect(), kept)
+    };
+    let mut state = read(State::default(), &ready, true).1;
+    let mut asked_at = Vec::new();
+    for running in 1..144_u32 {
+        let (asked, kept) = read(state, &no_room, true);
+        asked_at.extend((!asked.is_empty()).then_some(running));
+        state = kept;
+    }
+    assert_eq!(
+        (asked_at.as_slice(), state.away.len()),
+        ([3, 6, 12, 24, 48, 96].as_slice(), 2),
+        "under a day of reads naming no room, the keeper wasn't asked at each doubling, or \
+         what was held was let go"
+    );
+    let (unsent, state) = read(state, &no_room, false);
+    let (last, state) = read(state, &no_room, true);
+    let held_yet = state.away.len();
+    assert!(
+        matches!((unsent.as_slice(), last.as_slice()), ([first], [again])
+            if first.contains("has failed 144 reads running")
+                && again.contains("has failed 145 reads running")
+                && again.contains("so what is held of 2 rooms is let go at the next read"))
+            && held_yet == 2,
+        "a day of reads naming no room didn't ask the keeper a last time, and again at the \
+         next read where that went unsent, with all still held: {unsent:?}, {last:?}, \
+         {held_yet}"
+    );
+    let (at_letting_go, state) = read(state, &no_room, true);
+    let let_go = (
+        at_letting_go.len(),
+        state.away.len(),
+        state.blind.get(away::BALANCE).copied(),
+    );
+    let (after, state) = read(state, &no_room, true);
+    assert_eq!(
+        let_go,
+        (0, 0, Some(146)),
+        "the read after the last question went asked again, or let nothing go, or wasn't \
+         counted as the balance unread"
+    );
+    assert_eq!(
+        (after.len(), state.blind.len(), state.asked.len()),
+        (0, 0, 0),
+        "a balance naming no room was counted on with nothing held"
     );
 }
 

@@ -309,7 +309,7 @@ impl Drop for Begun<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::scratch::Scratch;
+    use crate::scratch::{Scratch, a_while, soon};
 
     #[test]
     fn a_gate_holding_its_lock_is_seen_running_until_every_gate_lets_go() {
@@ -325,14 +325,8 @@ mod tests {
         // A program another test starts meanwhile holds a copy of the lock's
         // file until it runs, and with it the lock, so it's let go once that
         // copy is: seen held just after both let go here (13 November).
-        let let_go = (0..200).any(|_| {
-            let runs = a_gate_runs(&lock);
-            if runs {
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            !runs
-        });
-        assert!(let_go, "a gate was seen a second after both let go");
+        let let_go = soon(|| !a_gate_runs(&lock));
+        assert!(let_go, "a gate was seen a while after both let go");
     }
 
     #[test]
@@ -382,17 +376,11 @@ mod tests {
         drop(gate);
         // A program another test starts meanwhile holds a copy of the
         // lock's file until it runs, and the lock with it, so the gate
-        // is seen gone once that copy is, within a second.
-        let again = (0..200).any(|_| {
-            let may = may_evaluate_at(true, &lock, &unawaited, calm);
-            if !may {
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            may
-        });
+        // is seen gone once that copy is.
+        let again = soon(|| may_evaluate_at(true, &lock, &unawaited, calm));
         assert!(
             again,
-            "a keep took nothing up a second after the gate let go"
+            "a keep took nothing up a while after the gate let go"
         );
     }
 
@@ -423,17 +411,11 @@ mod tests {
         drop(waits);
         // A program another test starts meanwhile holds a copy of the
         // file until it runs, and the lock with it, so it's let go once
-        // that copy is, within a second.
-        let let_go = (0..200).any(|_| {
-            let awaited = is_awaited(&theirs);
-            if awaited {
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            !awaited
-        });
+        // that copy is.
+        let let_go = soon(|| !is_awaited(&theirs));
         assert!(
             let_go,
-            "a record was seen awaited a second after its run let go"
+            "a record was seen awaited a while after its run let go"
         );
     }
 
@@ -445,29 +427,42 @@ mod tests {
         let paced = Paced::beside_gates_at(lock, 4, || false);
         let asked = Asked::default();
         let (under_way, most) = (AtomicUsize::new(0), AtomicUsize::new(0));
+        let refused = AtomicBool::new(false);
         let items: Vec<usize> = (0..8).collect();
+        // Read once, so the traces together wait a while at most.
+        let (began, limit) = (Instant::now(), a_while());
         crate::checks::each_at_once(
             &items,
             16,
-            || asked.ask(|asked| paced.may_begin(asked)),
+            || {
+                let four = under_way.load(Ordering::Relaxed) >= 4;
+                let may = asked.ask(|asked| paced.may_begin(asked));
+                if four && !may {
+                    refused.store(true, Ordering::Relaxed);
+                }
+                may
+            },
             |_| {
                 let _begun = asked.begun();
                 let now = under_way.fetch_add(1, Ordering::Relaxed) + 1;
                 most.fetch_max(now, Ordering::Relaxed);
-                // Each waits, for up to a second, until four are under way,
-                // so the run can't end before the threads that asked begin.
-                let began = Instant::now();
-                while under_way.load(Ordering::Relaxed) < 4
-                    && began.elapsed() < Duration::from_secs(1)
-                {
+                // Each stays under way until a trace that asked while
+                // four were was refused, so one let begin beside four
+                // is counted: a worker refused asks again a second on.
+                // Four that left as soon as four were seen left a fifth
+                // nanoseconds to be counted in.
+                while !refused.load(Ordering::Relaxed) && began.elapsed() < limit {
                     std::thread::sleep(Duration::from_millis(5));
                 }
-                most.fetch_max(under_way.load(Ordering::Relaxed), Ordering::Relaxed);
                 under_way.fetch_sub(1, Ordering::Relaxed);
                 Ok::<_, ()>(())
             },
         )
         .expect("traced");
+        assert!(
+            refused.into_inner(),
+            "beside a gate, no trace asked while four were under way, or none was refused"
+        );
         assert_eq!(
             most.into_inner(),
             4,

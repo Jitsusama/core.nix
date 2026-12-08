@@ -381,8 +381,9 @@ function sameWords(said, held) {
 // direct message by who it's with and a channel by its name (a group's
 // notice names it by its title and the daemon by its members' handles,
 // "ada, grace", so a group is known by being such a list), and its words,
-// which are read last, so a message is worded only once the rest fits.
-function isNoticed(said, one) {
+// which are read last, so a message is worded only once the rest fits:
+// `worded` gives a message's wording (below), kept by whoever asks.
+function isNoticed(said, one, worded) {
     if (one.who !== said.who || !raisedFor(said.at, one)) {
         return false;
     }
@@ -439,20 +440,11 @@ function seenRead(notices, seen) {
     return read;
 }
 
-// A message held with its words, and whether the daemon may have cut it,
-// kept by the message, which the daemon replaces whole as it changes, so
-// a notice or a message heard words only the messages new since rather
-// than every one held again.
-const wordings = new WeakMap();
-
-function worded(one) {
-    let said = wordings.get(one);
-    if (said === undefined) {
-        said = { one, words: words(one.text),
-            cut: [...String(one.text ?? "")].length > CUT_PAST };
-        wordings.set(one, said);
-    }
-    return said;
+// A message's wording: its words, and whether the daemon may have cut
+// it. A walk of its text letter by letter, so whoever asks keeps it
+// (SlackReadThere.js's worded).
+function wording(one) {
+    return { words: words(one.text), cut: [...String(one.text ?? "")].length > CUT_PAST };
 }
 
 // Whether a message was read in Slack at or after `at`, the daemon's time
