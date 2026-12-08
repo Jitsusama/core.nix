@@ -416,7 +416,12 @@ pub fn tend(
     let held = stands(state).is_some();
     let mut tended = Tended::default();
     let mut starts = standing::Gathered::default();
-    for (_, mut paused) in pauses(state) {
+    let mut records: Vec<Value> = pauses(state).into_iter().map(|one| one.1).collect();
+    for index in 0..records.len() {
+        // Read at each record, so what a look just noted of another
+        // stop's is weighed with it.
+        let beside = standing::Beside::of(&records, index, &standing);
+        let paused = &mut records[index];
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         if !paused["undone"].is_null() {
             continue;
@@ -428,7 +433,7 @@ pub fn tend(
             // by up to three asks' wait once a minute, as it does a stop;
             // and a systemd that won't show the running units in one
             // ask, by the wait of that ask and each part's at every look.
-            let again = standing::hold(plan, state, &mut paused, runs);
+            let again = standing::hold(plan, state, paused, beside, runs);
             for unit in again.paused {
                 if !tended.froze.contains(&unit) {
                     tended.froze.push(unit);
@@ -445,12 +450,12 @@ pub fn tend(
                 }
             }
             tended.unheld.extend(again.unheld);
-            if let Some(asked) = standing::hold_starts(plan, state, &mut paused, at, runs) {
+            if let Some(asked) = standing::hold_starts(plan, state, paused, at, runs) {
                 starts.gather(&mut tended, asked);
             }
             tended.stood.push(id);
         } else if !held && paused["retry_at"].as_u64().is_none_or(|retry| retry <= at) {
-            let took = undo(plan, state, &mut paused, host, at, runs)?;
+            let took = undo(plan, state, paused, host, at, runs)?;
             tended.took.push((id, took));
         }
     }
@@ -478,7 +483,7 @@ fn listed(
         Ok(work) => {
             let unshown = work.parted.and_then(|parted| parted.unshown);
             unlisted.extend(unshown.as_ref().map(|_| "work"));
-            failed.extend(unshown.map(|left| standing::part_shown(&left, false)));
+            failed.extend(unshown.map(|left| standing::part_shown(&left, false, false)));
             work.shown.into_iter().map(|unit| unit.id).collect()
         }
         Err(why) => {

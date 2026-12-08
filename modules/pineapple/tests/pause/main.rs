@@ -14,6 +14,7 @@
 //! it shows as other than running or says nothing of in frozen.rs.
 
 mod again;
+mod beside;
 mod carry;
 mod ends;
 mod frozen;

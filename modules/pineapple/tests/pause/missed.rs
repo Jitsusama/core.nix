@@ -387,6 +387,18 @@ fn work_new_to_two_stops_is_named_once_as_started_since_the_one_that_listed() {
          is named as that alone; what the first froze is new to the second's record, \
          which couldn't list it"
     );
+    assert_eq!(
+        Tending::default().lines(&look, 3),
+        [
+            "paused agents' work started since: work-9-9.scope".to_owned(),
+            format!(
+                "paused agents' work a stop couldn't list, or started since: {}",
+                work().join(", ")
+            )
+        ],
+        "and with two stops standing the journal is told it as of one of them, not as \
+         of the stop, which would read as either"
+    );
     let _ = fs::remove_dir_all(&state);
     let state = scratch("missed-by-two-stops");
     let mut here = machine();
