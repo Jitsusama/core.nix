@@ -47,7 +47,7 @@ pub(super) fn runs_here(store: &Memory, address: &str) {
 /// Keeps in `dir`'s held folder how the hold `held` ended `minutes`
 /// ago, as its holder writes it: `how` its code, signal, whether it
 /// was asked and the process its program ran as.
-fn ended_here(dir: &Path, held: &str, minutes: i64, how: &Value) {
+pub(super) fn ended_here(dir: &Path, held: &str, minutes: i64, how: &Value) {
     let folder = dir.join("held");
     fs::create_dir_all(&folder).expect("the held folder");
     let at = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(minutes);

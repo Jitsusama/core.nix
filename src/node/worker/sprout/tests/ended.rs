@@ -308,3 +308,28 @@ async fn the_end_noted_is_of_the_lane_asked_whatever_its_room_answers() {
         "and the hold its room named is not"
     );
 }
+
+// Our council 000129, 8 December 2026: a room answering the end of
+// a lane with another hold says nothing of the lane asked, which was
+// noted as ended on purpose all the same. Neither is noted, and the
+// cell is answered as the room answered.
+#[tokio::test]
+async fn an_end_a_room_answers_as_another_hold_is_noted_of_neither() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (room, _given, _book) = skiff_beside_rooms(dir.path());
+    let says = ("osprey", "0a0a0a0a");
+    let _ends = room.asks.ending_another_as("tern", "7e7e7e7e", says);
+    let asked = json!({"words": ["Look"], "on": "tern", "zone": "areas/rows"});
+    sprouts(&room, asked).await.expect("it sprouts on tern");
+    answers_to(&room, "4UHC5Q");
+    let ended = asks_socket(&room, &json!({"EndStarted": {"held": "7e7e7e7e"}})).await;
+    assert_eq!(ended["Ok"]["Ended"]["held"], "0a0a0a0a", "{ended}");
+    assert!(
+        !room.lost.end_relayed("tern", "7e7e7e7e"),
+        "the lane asked is not noted as ended"
+    );
+    assert!(
+        !room.lost.end_relayed("osprey", "0a0a0a0a"),
+        "nor the hold its room named"
+    );
+}

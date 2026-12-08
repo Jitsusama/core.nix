@@ -58,6 +58,115 @@ async fn the_end_noted_is_of_the_hold_asked_whatever_its_machine_answers() {
     );
 }
 
+// Our council 000129, 8 December 2026: an answer that names another
+// hold than the one asked is the one sign the hold asked may not
+// have ended, and it was noted as ended on purpose all the same, so
+// had it run on and been lost its starter was told nothing. Neither
+// hold is noted, and the answer goes back as its machine gave it.
+#[tokio::test]
+async fn an_end_answered_as_another_hold_is_noted_of_neither() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "a1", &json!({}));
+    booked(dir.path(), "osprey", "b1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0a01", "LANE01"), ("tern", "a1"), 0);
+    lane_on(&store, ("0b01", "LANE02"), ("osprey", "b1"), 0);
+    let mut skiff = started(dir.path(), &store);
+    asked_by_the_person(dir.path(), &mut skiff);
+    let ends = skiff.asks.ending_another_as("tern", "a1", ("osprey", "b1"));
+
+    match skiff.end("a1", None).await {
+        Ok(Response::Ended { machine, held, .. }) => assert_eq!(
+            (machine.as_str(), held.as_str()),
+            ("osprey", "b1"),
+            "the answer goes back as tern gave it"
+        ),
+        other => panic!("tern takes the end the person asks: {other:?}"),
+    }
+    let asked = ends.lock().expect("the ends asked").clone();
+    assert_eq!(asked.len(), 1, "one end is asked of tern: {asked:?}");
+    assert_eq!(asked[0].0, "a1", "of the hold the person named");
+
+    // Both go, and nothing says either was ended on purpose.
+    store.remove_presence("0a01", "tern").expect("let go");
+    store.remove_presence("0b01", "osprey").expect("let go");
+    looks_in(&skiff, 1);
+    looks_in(&skiff, 12);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "one finding: {told:?}");
+    assert!(
+        told[0].contains("held a1,") && told[0].contains("held b1,"),
+        "the hold asked and the one tern named are both told: {told:?}"
+    );
+}
+
+/// Whether skiff's file of relayed ends in `dir` keeps any going as
+/// a move on.
+fn keeps_a_move_on(dir: &Path) -> bool {
+    let kept = fs::read_to_string(dir.join("lost-asked-work.jsonl")).expect("its file");
+    kept.contains("\"session\"")
+}
+
+// The same council: a going was kept as a move on where any presence
+// of the lane's id stood under another machine's name, whatever it
+// said: a home node's stub of the lane on the very machine it had
+// ended on, or a word of it written long before it went. One look
+// at either kept a real loss from its starter for eight days, where
+// before it only held the telling back while that presence stood.
+#[tokio::test]
+async fn a_stub_or_an_older_word_elsewhere_is_no_move_on() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    booked(dir.path(), "tern", "s1", &json!({}));
+    booked(dir.path(), "tern", "p1", &json!({}));
+    booked(dir.path(), "tern", "n1", &json!({}));
+    let store = Memory::default();
+    runs_here(&store, "OAR001");
+    lane_on(&store, ("0s01", "LANE01"), ("tern", "s1"), 30);
+    lane_on(&store, ("0p01", "LANE02"), ("tern", "p1"), 30);
+    lane_on(&store, ("0n01", "LANE03"), ("tern", "n1"), 30);
+    let skiff = started(dir.path(), &store);
+    for gone in ["0s01", "0p01", "0n01"] {
+        store.remove_presence(gone, "tern").expect("let go");
+    }
+    // Kestrel's stub of the first, as a home node tells one, the
+    // machine it lives on named; and with a time after the going, as
+    // a node from before stubs said none could say, which makes it
+    // no more a machine's own word.
+    let stub = json!({"session": "0s01", "addresses": ["LANE01"], "groups": [],
+                      "state": "idle", "relayedFrom": "tern",
+                      "at": jiff::Timestamp::now().to_string()});
+    store.start_elsewhere("0s01", "kestrel", stub);
+    // Gull's own word of the third, whose time reads as none, so
+    // nothing says it was written after the going.
+    let timeless = json!({"session": "0n01", "addresses": ["LANE03"], "groups": [],
+                          "state": "idle", "at": "soon"});
+    store.start_elsewhere("0n01", "gull", timeless);
+    // And heron's own word of the second, from an hour ago, before
+    // it went from tern.
+    let old = jiff::Timestamp::now() - jiff::SignedDuration::from_mins(60);
+    let parked = json!({"session": "0p01", "addresses": ["LANE02"], "groups": [],
+                        "state": "idle", "at": old.to_string()});
+    store.start_elsewhere("0p01", "heron", parked);
+    looks_in(&skiff, 1);
+    assert!(!keeps_a_move_on(dir.path()), "none is kept as a move on");
+    assert_eq!(told_lost(&store).len(), 0, "each is held back as it stands");
+
+    store.remove_presence("0s01", "kestrel").expect("let go");
+    store.remove_presence("0p01", "heron").expect("let go");
+    store.remove_presence("0n01", "gull").expect("let go");
+    looks_in(&skiff, 2);
+    looks_in(&skiff, 14);
+    let told = told_lost(&store);
+    assert_eq!(told.len(), 1, "one finding: {told:?}");
+    assert!(
+        ["held s1,", "held p1,", "held n1,"]
+            .iter()
+            .all(|lane| told[0].contains(lane)),
+        "each is told as lost on tern once it stands nowhere: {told:?}"
+    );
+}
+
 // The same council: a lane that left its room and stood on this
 // node's own machine, carried here or brought back here by its
 // notice's own words, was held back only while it stood. No store
