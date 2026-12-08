@@ -3,8 +3,9 @@
 //! is stale, 3 min 49 s for one on 7 December, and main moves every
 //! few: three times in seven minutes that evening. Two changes that
 //! each fit under a whole-tree figure and land within that time redden
-//! main, and every head behind it is refused until one is mended. Two
-//! did that evening, 67 seconds apart, over the held count of repeated
+//! main, and every head behind it was then refused until one was mended
+//! (`ready/merged/red.rs` has since let those by that fail nothing
+//! else). Two did that evening, 67 seconds apart, over the held count of repeated
 //! lines; that pair by a merge no `ready` was asked for, which this
 //! doesn't cure, but a `ready` asked then had the same hole for as
 //! long as it weighed.

@@ -140,6 +140,10 @@ pub struct Tended {
     /// Agents' work started since the stop, frozen now, each named
     /// once though two stops froze it.
     pub froze: Vec<String>,
+    /// Agents' work and timers frozen or stopped now that a stop
+    /// couldn't list when it was said, so running then or started
+    /// since; none of them among `froze`.
+    pub missed: Vec<String>,
     /// Agents' timers a stop had noted, found running and stopped, each
     /// named once though two stops found it.
     pub found_running: Vec<String>,
@@ -215,27 +219,23 @@ pub fn stop(
         "undone": Value::Null,
         "retry_at": Value::Null,
     });
-    // Written at once, so a second stop finds this one standing.
+    // Written at once, so a second stop finds this one standing, and as
+    // having listed neither agents' work nor their timers yet, so a stop
+    // cut off here leaves a record that doesn't read as having.
+    paused[standing::UNLISTED] = json!(["timers", "work"]);
     write_paused(state, id, &paused)?;
     let mut failed = Vec::new();
-    let timers = units::active_timers(plan, runs).unwrap_or_else(|why| {
-        failed.push(standing::unlisted_at_stop("timers", &why));
-        Vec::new()
-    });
-    let work: Vec<String> = match units::agents_work(plan, runs) {
-        Ok(work) => {
-            let unshown = work.parted.and_then(|parted| parted.unshown);
-            failed.extend(unshown.map(|left| standing::part_shown(&left, false)));
-            work.shown.into_iter().map(|unit| unit.id).collect()
-        }
-        Err(why) => {
-            failed.push(standing::unlisted_at_stop("work", why.why()));
-            Vec::new()
-        }
-    };
+    let (timers, work, unlisted) = listed(plan, runs, &mut failed);
     let machines = reach::others(plan, host, runs, &mut failed);
     paused["timers"] = json!(timers);
     paused["froze"] = json!(work);
+    if unlisted.is_empty() {
+        paused
+            .as_object_mut()
+            .map(|record| record.remove(standing::UNLISTED));
+    } else {
+        paused[standing::UNLISTED] = json!(unlisted);
+    }
     // Kept as asked before each is asked, so a stop cut off part way
     // still has each resumed that it may have reached.
     let asked: Vec<Reached> = machines
@@ -434,6 +434,11 @@ pub fn tend(
                     tended.froze.push(unit);
                 }
             }
+            for unit in again.missed {
+                if !tended.missed.contains(&unit) {
+                    tended.missed.push(unit);
+                }
+            }
             for timer in again.found {
                 if !tended.found_running.contains(&timer) {
                     tended.found_running.push(timer);
@@ -449,7 +454,40 @@ pub fn tend(
             tended.took.push((id, took));
         }
     }
+    let Tended { froze, missed, .. } = &mut tended;
+    missed.retain(|unit| !froze.contains(unit));
     Ok(tended)
+}
+
+/// Agents' timers and work as a stop lists them, and which of the two
+/// it couldn't list whole, each told in `failed`. Those are kept in the
+/// stop's record, so the look that lists them doesn't say that what ran
+/// at the stop started since.
+fn listed(
+    plan: &Plan,
+    runs: &mut dyn Runs,
+    failed: &mut Vec<String>,
+) -> (Vec<String>, Vec<String>, Vec<&'static str>) {
+    let mut unlisted = Vec::new();
+    let timers = units::active_timers(plan, runs).unwrap_or_else(|why| {
+        failed.push(standing::unlisted_at_stop("timers", &why));
+        unlisted.push("timers");
+        Vec::new()
+    });
+    let work = match units::agents_work(plan, runs) {
+        Ok(work) => {
+            let unshown = work.parted.and_then(|parted| parted.unshown);
+            unlisted.extend(unshown.as_ref().map(|_| "work"));
+            failed.extend(unshown.map(|left| standing::part_shown(&left, false)));
+            work.shown.into_iter().map(|unit| unit.id).collect()
+        }
+        Err(why) => {
+            failed.push(standing::unlisted_at_stop("work", why.why()));
+            unlisted.push("work");
+            Vec::new()
+        }
+    };
+    (timers, work, unlisted)
 }
 
 /// Undoes what each stop-all under `state` paused once its record is

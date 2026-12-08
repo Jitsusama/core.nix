@@ -35,10 +35,12 @@ import Quickshell.Io
 import QtQuick
 import "PiSource.js" as Pi
 import "GivingBack.js" as GivingBack
+import "Kept.js" as Kept
 import "Places.js" as Places
 import "Reopening.js" as Reopening
 import "SessionLines.js" as SessionLines
 import "SessionWindows.js" as SessionWindows
+import "SessionStarts.js" as SessionStarts
 import "Viewers.js" as Viewers
 import "Waiting.js" as Waiting
 import "launcher/Order.js" as Order
@@ -183,11 +185,22 @@ Singleton {
         }
         startWindow(quest, folder, orchestrates);
     }
+    // The pi every session started on this machine runs, as a shell's
+    // word (SessionStarts.js's program): the one its account names, which
+    // the shell's unit says in MACHINES_PI, so no start of the shell's
+    // runs whichever `pi` a folder's PATH leads with.
+    property string machinesPi: Quickshell.env("MACHINES_PI") || ""
+    readonly property string piWord: SessionStarts.program(machinesPi)
+    // Said as the shell starts, so its journal tells which pi its sessions
+    // run: a shell its unit didn't start hears no path, and would start
+    // pi by name with nothing said.
+    Component.onCompleted: console.info(`sessions: each starts ${machinesPi === ""
+        ? "pi by its name, no path being told" : machinesPi}`)
     function startWindow(quest, folder, orchestrates) {
         const told = orchestrates ? ["QUEST_WORKFLOW_ORCHESTRATE=1"] : [];
         root.inSessions("pi-session", ["--directory", folder,
             "env", `QUEST_WORKFLOW_AUTOLOAD_ID=${quest}`].concat(told,
-            ["zsh", "-lic", held("pi")]));
+            ["zsh", "-lic", held(piWord)]));
         Report.say(`started a session ${orchestrates ? "orchestrating" : "on"} ${quest}`);
     }
 
@@ -197,7 +210,7 @@ Singleton {
     // shell's $0, so nothing in them is read as the shell's own.
     function tell(words, folder, program) {
         root.inSessions("pi-session", ["--directory", folder,
-            "zsh", "-lic", held(`${program ?? "pi"} -- "$0"`), words]);
+            "zsh", "-lic", held(`${program ?? piWord} -- "$0"`), words]);
     }
 
     // Opens a window of the sessions' own kitty, running `rest`, and
@@ -515,9 +528,8 @@ Singleton {
             ? [`QUEST_WORKFLOW_SPAWN_STAYED=${one.stayed}`] : [];
         const assigned = quest.concat(root.startedWith(one), stayed);
         const named = root.modelSaid(one);
-        const model = named === "" ? "" : ` --model ${named}`;
         return { env: assigned.length > 0 ? ["env"].concat(assigned) : [],
-            pi: (fresh ? `pi --session-id ${one.id}` : `pi --session ${one.id}`) + model };
+            pi: SessionStarts.resuming(piWord, one.id, fresh, named) };
     }
     // Starts `one` again where it left off, held as every start is but
     // detached, so no window opens for it and Go To joins it, as Reopen
@@ -894,15 +906,55 @@ Singleton {
         if (JSON.stringify(left) === JSON.stringify(wantsLeft))
             return;
         wantsLeft = left;
-        wantsLeftFile.setText(JSON.stringify(left));
+        wantsKeep();
     }
     onWantRecordsChanged: wantsLeave(Waiting.wantsStanding(wantsLeft, wantRecords))
+    // Written one at a time, so no key waits on the disk, the last asked
+    // for landing last, and a write that fails said once a shell (Kept.js
+    // says why).
+    property var wantsKeeping: Kept.idle()
+    property bool wantsFailSaid: false
+    function wantsKeep() {
+        const text = JSON.stringify(wantsLeft);
+        const asked = Kept.asked(wantsKeeping, text, wantsLeftFile.text());
+        wantsKeeping = asked.state;
+        if (asked.write)
+            wantsLeftFile.setText(text);
+    }
+    // A write ended, `failed` saying why where it wasn't saved.
+    function wantsKept(failed) {
+        if (failed !== "" && !wantsFailSaid) {
+            wantsFailSaid = true;
+            console.warn(`sessions: ${Kept.failedSaid("the asks put off", failed)}`);
+        }
+        const ended = Kept.ended(wantsKeeping);
+        wantsKeeping = ended.state;
+        if (ended.again)
+            Qt.callLater(() => root.wantsKeep());
+    }
     FileView {
         id: wantsLeftFile
         path: Quickshell.statePath("wants-put-off.json")
+        // Read once, below, and never behind the shell's back.
+        preload: false
         blockLoading: true
+        blockWrites: false
         printErrors: false
-        onLoaded: root.wantsLeft = Waiting.wantsRead(wantsLeftFile.text())
+        onSaved: root.wantsKept("")
+        onSaveFailed: error => root.wantsKept(FileViewError.toString(error))
+        // Read before anything asks what was put off, waiting on the file
+        // this once: read behind the shell's back, every ask put off needed
+        // him again until it landed, and one put off before then was
+        // written over what the file held.
+        Component.onCompleted: root.wantsLeft = Waiting.wantsRead(wantsLeftFile.text())
+        // As the shell stops, a write still going or owed is written
+        // before it goes.
+        Component.onDestruction: {
+            if (!Kept.owedAtStop(root.wantsKeeping))
+                return;
+            wantsLeftFile.blockWrites = true;
+            wantsLeftFile.setText(JSON.stringify(root.wantsLeft));
+        }
     }
     // Who the daemon says the want of the session at `address` is, or "".
     function wantKnown(address) {
@@ -4775,6 +4827,9 @@ Singleton {
     // the machine it starts on, or that machine's home. With `quest` empty
     // it starts on none, as Machines' Start a Session Here does; `among`
     // names the realm whose node is asked, this machine's when left out.
+    // One the node starts runs `pi` by its name, through the login shell
+    // of the machine it lands on: the pi this machine's account names is
+    // this machine's, and the node may place one asked of no machine here.
     function startOn(on, quest, folder, among) {
         if (on === machine) {
             start(quest, folder);

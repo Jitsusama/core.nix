@@ -288,6 +288,7 @@ let
       cp ${../../slack/SlackRows.qml} qs/SlackRows.qml
       cp ${../../slack/SlackUnreads.qml} qs/SlackUnreads.qml
       cp ${../../slack/SlackUnreads.js} qs/SlackUnreads.js
+      cp ${../../slack/SlackReadThere.js} qs/SlackReadThere.js
       cp ${../../slack/NewSlack.qml} qs/pieces/slack.qml
       cp ${../../slack/SlackProgram.qml} qs/launcher/slack-program.qml
       # The VMs come with a workstation's libvirt, which the account here

@@ -40,6 +40,8 @@
   "Daemon.qml"
   "SystemParts.qml"
   "Hearing.js"
+  # For You's rows taken out and the asks put off are each written by it.
+  "Kept.js"
   "Mending.js"
   "Watchers.qml"
   "launcher/Provider.qml"

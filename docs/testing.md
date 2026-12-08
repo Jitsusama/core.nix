@@ -359,11 +359,18 @@ only after a build that ended by itself: one stopped at its limit, ended
 by a signal or never begun says which on the refusal's last line, that
 nothing is known of the checks, and to ask again. A signal nix handles
 itself, as an interrupt, ends it with a failure of its own, which reads as
-a build that ended by itself. A main that fails them
-as well refuses every head behind it until it is mended, and the refusal
-says the fault isn't the head's alone, after what main's build said; a
-main whose build didn't end by itself is said as unknown, never as
-failing. What a build said is quoted with each control character made a
+a build that ended by itself. A check main fails as well is main's own
+red, which holds no head: each is built alone at main to find which fail
+there, a failure read as a check's only where nix says a builder failed, and
+a head merges where the rest pass at what it lands as and each of main's red
+fails there as it does at main, by the end of its log, with main's red named
+and quoted beside its yes (`tools/merge-net/src/ready/merged/red.rs`). Such
+a head isn't weighed for those checks: a fault of its own that leaves the end
+of their log as it was shows only once main is mended. A head that changes
+what main's red says adds to it or mends part of it, and waits for main's
+mend. A main whose build didn't end by itself, that nix failed at for a
+reason of its own, or that fails them together and none alone, is said as
+unknown, never as failing. What a build said is quoted with each control character made a
 space, so an escape a check's log carries reaches no terminal as one;
 other marks, and lines that read as merge-net's own, pass as they are.
 Two heads
@@ -511,9 +518,10 @@ service's environment to another count, from 3 to 24. The count is a
 round's. The quick look beside it runs as many again. Each search for what
 broke a test tries up to the count of merges a step, two runs to a merge,
 and searches that start one after another each keep what they took. A few
-runs more settle beside them. So a machine sizing against a limit allows
-the most the net may run at once, which is 20 at three, 40 at six and 88
-at twelve. The net reads the count as it starts and says it, with that
+runs more settle beside them, and up to four tests that run long go on
+behind their rounds. So a machine sizing against a limit allows the most
+the net may run at once, which is 24 at three, 44 at six and 92 at
+twelve. The net reads the count as it starts and says it, with that
 most, in its log, and `merge-net status` says the count after. A count the
 net can't keep doesn't stop it: one under 3 runs three, which is more than
 was said, since a count never means none (the `pause` file below stops a
@@ -644,10 +652,10 @@ A failure already found fixed forward at a head isn't searched again when a
 restarted round hears it. A round ends with its tests: its searches, and the
 PRs that list its flaky tests, settle beside the rounds after it, each kept in
 `~/.local/state/net/settling` until done, so a restarted net takes them up
-again. A test whose newest pass took twenty minutes or more runs behind its
+again. A test whose newest pass took fifteen minutes or more runs behind its
 round the same way: the round ends on its other tests and says which go on
 behind it, and what such a test comes to is settled as the round's own are, a
-failure by a search and a flake by a list handed on in its place. Up to three
+failure by a search and a flake by a list handed on in its place. Up to four
 such tests run at once, over the count a round runs at.
 A search with no room asks there, not in the round, whether main's
 newest head fixed its test. A switch leaves the net running, since stopping

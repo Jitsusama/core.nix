@@ -214,6 +214,12 @@ in
           Type = "oneshot";
           RemainAfterExit = true;
           ExecStart = "${isCurrent} ${cfg.package}";
+          # A switch that restarts both this and a camera's service restarts
+          # this twice in a second, the camera's start asking again while the
+          # switch's run goes. The run the second restart stops is ended by
+          # its TERM, which systemd counts clean for every type but a oneshot,
+          # and would say this failed though the run after it passed.
+          SuccessExitStatus = "SIGTERM";
         };
       };
     }

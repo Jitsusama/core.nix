@@ -442,9 +442,10 @@ $ omni so ma li
 "tab completion is vital." Every command with words under it has a
 `completion` leaf that takes the shell's name, as kubectl's does:
 `omni completion zsh` prints its zsh completion, which its module installs.
-A command that is its own leaf gains no word: its completion is written as
-it's built, and installed the same way. Either is written from the
-declaration its help is, so the two can't differ.
+A command that is its own leaf gains no word
+(`Help::completes_itself_with`): its completion is written as it's built,
+as the portal's is, and installed the same way. Either is written from
+the declaration its help is, so the two can't differ.
 
 - **Words and options come from the declaration**, each with its meaning.
   They read no state, so they're offered within 100 ms. An option's value
@@ -571,13 +572,13 @@ each put right in the change that makes its rule true:
   [the waiting list][waiting] names under `wrong` do, where the kit reads
   a cut only at a level whose subcommands are declared to it;
 - [Tab][tab]: the kit completes a command whose help asks it to, in zsh
-  alone, and only passwords, omni and eero do yet: every other command's
-  completion is still written by hand, or it has none. A value is asked
-  only where a line takes a name, of a command that says it knows its
-  names, which only eero does; an option's value is never asked for, so
-  Tab offers there only the words the declaration spells out. A command
-  that is its own leaf gets none from the kit, and each module still
-  installs its command's script itself;
+  alone, and only passwords, omni, eero and the portal do yet: every
+  other command's completion is still written by hand, or it has none. A
+  value is asked only where a line takes a name, of a command that says
+  it knows its names, which only eero and the portal do; an option's
+  value is never asked for, so Tab offers there only the words the
+  declaration spells out. Each module still installs its command's
+  script itself;
 - [Subcommands](#subcommands): a thing spelt as a plural that lists when
   typed bare, by [Groups][groups] and [Only a Leaf Acts][leaf];
 - [One Command](#one-command): a noun that is a tool's whole command

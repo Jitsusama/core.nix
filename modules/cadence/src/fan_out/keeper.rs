@@ -5,6 +5,8 @@
 //! asked, as a question, since one told so with nothing else to do
 //! would never read it.
 
+use std::collections::BTreeSet;
+
 use super::Line;
 use crate::KEEPER;
 use crate::card::quoted;
@@ -50,6 +52,39 @@ pub(super) fn failing(running: u32, why: &str) -> String {
         "The fan-out signal's read of the node has failed {running} reads running, so it \
          says nothing of any room until it reads again. That read's last words: \"{last}\""
     )
+}
+
+/// The one question the keeper is asked of the copies taken as laid
+/// no more, each of `records` as the run's own line calls it, or none
+/// where there is none: each read once and has been gone more than
+/// `reads` reads running. The signal reads those records no more from
+/// then, so its silence on them says nothing, and nothing else would
+/// say that it stopped asking. A folder emptied lets every copy go at
+/// one read, and a question for each would be as many turns of the
+/// keeper's for one fault. It is asked at each read until it goes,
+/// and once it has gone no more.
+pub(super) fn let_go(records: &BTreeSet<String>, reads: u32) -> Option<Line> {
+    let each: Vec<&str> = records.iter().map(String::as_str).collect();
+    let text = match each.as_slice() {
+        [] => return None,
+        [what] => format!(
+            "Cadence signal: the copy of {what} that was there has been gone more than {reads} \
+             reads running, so it is taken as laid no more: the signal says nothing that \
+             record would have it say, and asks of it no more, until a copy of it reads \
+             again. If that record is kept on a room still, its copier has stopped. Asked \
+             once."
+        ),
+        several => format!(
+            "Cadence signal: the copies of {} records that were there have each been gone \
+             more than {reads} reads running, so each is taken as laid no more: {}. The \
+             signal says nothing those records would have it say, and asks of them no more, \
+             until a copy of each reads again. If those records are kept on a room still, \
+             their copier has stopped. Asked once.",
+            several.len(),
+            several.join("; ")
+        ),
+    };
+    Some(Line::asking(KEEPER, text))
 }
 
 /// A record the keeper is asked of at a read: what the run's own line

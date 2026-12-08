@@ -19,8 +19,12 @@ use super::{
 /// What holding agents' work and timers again, while a stop stands,
 /// came to.
 pub(super) struct Held {
-    /// The work and timers new to the stop, frozen or stopped now.
+    /// The work and timers new to the stop, frozen or stopped now, but
+    /// for those missed.
     pub paused: Vec<String>,
+    /// Those of them the stop couldn't list when it was said, which
+    /// ran then or started since.
+    pub missed: Vec<String>,
     /// The timers the stop had noted before this look, found running
     /// and stopped. One it noted and couldn't stop is among them at the
     /// look that stops it, so this isn't each timer something started
@@ -67,28 +71,40 @@ pub(super) struct Held {
 /// failure that began before the stop, no look holds a thing: an ask of
 /// agents' starts tells that, and without one it goes untold. Nothing
 /// here fails the look, so agents' starts are still looked at after it.
+///
+/// Work or timers the stop couldn't list whole, which its record says
+/// as [`UNLISTED`], ran then or started since, so what a look finds new
+/// of them is answered as missed, until a look lists them whole and
+/// writes that down; what it finds after did start since.
 pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn Runs) -> Held {
     let froze = names(paused, "froze");
     let stopped = names(paused, "timers");
-    let mut unheld = Vec::new();
+    let unsure = names(paused, UNLISTED);
+    let (mut unheld, mut whole) = (Vec::new(), Vec::new());
     let (mut again, work) = match units::agents_work(plan, runs) {
         Ok(found) => {
             let (again, new, told) = shown_again(found, &froze);
+            if told.as_ref().is_none_or(|told| told.what != WORK_SHOWN) {
+                whole.push("work");
+            }
             unheld.extend(told);
             (again, new)
         }
         Err(why) => {
             let unasked = (!why.answered()).then_some("what the stop froze isn't frozen again");
-            let (again, told) = unlisted(WORK_LISTED, "work", &froze, why.why(), unasked);
+            let (again, told) = unlisted(WORK_LISTED, "work", &froze, &unsure, why.why(), unasked);
             unheld.push(told);
             (again, Vec::new())
         }
     };
     let (mut timers, running) = match units::active_timers(plan, runs) {
-        Ok(timers) => (timers.clone(), timers),
+        Ok(timers) => {
+            whole.push("timers");
+            (timers.clone(), timers)
+        }
         Err(why) => {
             let unasked = unanswered(&why).then_some("those the stop stopped aren't stopped again");
-            let (again, told) = unlisted(TIMERS_LISTED, "timers", &stopped, &why, unasked);
+            let (again, told) = unlisted(TIMERS_LISTED, "timers", &stopped, &unsure, &why, unasked);
             unheld.push(told);
             (again, Vec::new())
         }
@@ -98,9 +114,21 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
     let mut held: Vec<String> = work.iter().chain(new).cloned().collect();
     let mut found = running.clone();
     found.retain(|timer| stopped.contains(timer));
-    if !work.is_empty() || timers.iter().any(|timer| unnamed(&timer)) {
+    let left = unsure
+        .iter()
+        .filter(|thing| !whole.contains(&thing.as_str()));
+    let left: Vec<&String> = left.collect();
+    let fresh = !work.is_empty() || timers.iter().any(|timer| unnamed(&timer));
+    let of = |one: &String| if work.contains(one) { "work" } else { "timers" };
+    let missed = |one: &String| unsure.iter().any(|thing| thing == of(one));
+    if fresh || left.len() < unsure.len() {
         let id = paused["id"].as_str().unwrap_or_default().to_owned();
         let mut noted = paused.clone();
+        if left.is_empty() {
+            noted.as_object_mut().map(|record| record.remove(UNLISTED));
+        } else {
+            noted[UNLISTED] = json!(left);
+        }
         noted["froze"] = json!(froze.iter().chain(&work).collect::<Vec<_>>());
         noted["timers"] = json!(
             stopped
@@ -113,15 +141,11 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
             Err(error) => {
                 again.retain(|unit| froze.contains(unit));
                 timers.retain(|timer| stopped.contains(timer));
+                // Where only what the stop couldn't list was to be struck
+                // out, nothing runs on for want of the note: the record
+                // says it still, and is written at a look that can.
+                unheld.extend(fresh.then(|| unnoted(held.iter().any(missed), &error)));
                 held.clear();
-                unheld.push(Unheld {
-                    what: WORK.to_owned(),
-                    why: format!(
-                        "couldn't note agents' work or timers started since the stop, so \
-                         they run on, as a pause nothing wrote down is one no resume \
-                         undoes: {error}; the note is tried again at each look"
-                    ),
-                });
             }
         }
     }
@@ -146,10 +170,31 @@ pub(super) fn hold(plan: &Plan, state: &Path, paused: &mut Value, runs: &mut dyn
         });
         held.retain(|one| !unfrozen.contains(one));
     }
+    let (missed, paused) = held.into_iter().partition(missed);
     Held {
-        paused: held,
+        paused,
+        missed,
         found,
         unheld,
+    }
+}
+
+/// What is told where what a look found new to the record couldn't be
+/// written down, for `error`: as started since the stop, or where some
+/// of it was `missed`, as what the stop may not have listed.
+fn unnoted(missed: bool, error: &io::Error) -> Unheld {
+    let new = if missed {
+        "the stop couldn't list, or started since it"
+    } else {
+        "started since the stop"
+    };
+    Unheld {
+        what: WORK.to_owned(),
+        why: format!(
+            "couldn't note agents' work or timers {new}, so they run on, as a pause \
+             nothing wrote down is one no resume undoes: {error}; the note is tried again \
+             at each look"
+        ),
     }
 }
 
@@ -230,15 +275,23 @@ pub(super) fn unlisted_at_stop(things: &str, why: &str) -> String {
 /// or none of them, told as `unasked`, where it gave the list no answer.
 /// Where the record names none, as that of a stop that couldn't list
 /// them either, nothing of theirs is held at all, and that is told in
-/// place of either: whatever there is of them runs on.
+/// place of either: whatever there is of them runs on. Where it names
+/// some and says among `unsure` that the stop couldn't list them whole,
+/// those it couldn't run on with any started since, and are told so.
 fn unlisted(
     what: &str,
     things: &str,
     named: &[String],
+    unsure: &[String],
     why: &str,
     unasked: Option<&str>,
 ) -> (Vec<String>, Unheld) {
     let work = things == "work";
+    let new = if unsure.iter().any(|thing| thing == things) {
+        "the stop couldn't list, or started since it,"
+    } else {
+        "started since the stop"
+    };
     let (again, so) = match unasked {
         _ if named.is_empty() => {
             let (run, held) = if work {
@@ -253,16 +306,10 @@ fn unlisted(
             (Vec::new(), so)
         }
         Some(unasked) => {
-            let so = format!(
-                "so any started since the stop runs on, and {unasked} while systemd \
-                 doesn't answer"
-            );
+            let so = format!("so any {new} runs on, and {unasked} while systemd doesn't answer");
             (Vec::new(), so)
         }
-        None => (
-            named.to_vec(),
-            "so any started since the stop runs on".to_owned(),
-        ),
+        None => (named.to_vec(), format!("so any {new} runs on")),
     };
     let told = couldnt(&format!("list agents' {things}"), why);
     let are = if work { "it is" } else { "they are" };
@@ -555,6 +602,11 @@ const TIMERS_LISTED: &str = "timers' list";
 /// where it showed them all, but only in parts.
 const WORK_SHOWN: &str = "work's show";
 const WORK_PARTED: &str = "work's parts";
+/// Where a stop's record names which of agents' work and timers the
+/// stop couldn't list whole, until a look has: absent where it listed
+/// both.
+pub(super) const UNLISTED: &str = "unlisted";
+
 /// What agents' timers are told as being of where systemd couldn't stop
 /// them, and their work where it couldn't freeze it.
 pub(super) const TIMERS: &str = "timers";

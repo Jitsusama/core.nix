@@ -104,12 +104,20 @@ function keysFitted(keys, wide, room, yielding = []) {
     return kept;
 }
 
+// Where a key says its ending lasts: fifth, past the key, its word and
+// their two colours, which are all KeyHints.qml draws of one. Third,
+// where a key's colour stands, the mark was taken for one, and For You's
+// d was drawn in no colour at all, all but black on the card
+// (2026-12-07).
+const LASTS = 4;
+
 // d's key for a row's ending as the foot holds it, a key and its word,
-// marked third where the ending says it lasts (Words.ending), so what
+// marked (LASTS) where the ending says it lasts (Words.ending), so what
 // gives way (restYielding) reads that from the key itself and never
-// finds the ending a second time to match it by its word.
+// finds the ending a second time to match it by its word. Its colours
+// are left unsaid, so it is drawn as any key is.
 function endingKey(key, word, ending) {
-    return ending?.lasts === true ? [key, word, true] : [key, word];
+    return ending?.lasts === true ? [key, word, undefined, undefined, true] : [key, word];
 }
 
 // Normal's words that give way first on a row at rest, short of room, in
@@ -125,7 +133,7 @@ function endingKey(key, word, ending) {
 // room such a row keeps - up where another keeps the colon, which is
 // meant: the colon is typed from anywhere and Space ? lists it.
 function restYielding(into, keys, commands) {
-    const lasts = key => key[2] === true;
+    const lasts = key => key[LASTS] === true;
     const words = held => held.map(key => key[1]);
     const first = [into].concat(words(keys.filter(key => !lasts(key))));
     const lasting = words(keys.filter(lasts));

@@ -7,9 +7,10 @@
 # and reboots, and it starts nothing while the machine is held. It runs
 # twelve VM tests at once in a round, or the count a machine sets as
 # MERGE_NET_AT_ONCE in the service's environment, where the machine has
-# room for fewer; with the quick look, the searches and what settles
-# beside a round it may run 20 at once at three and 88 at twelve, which
-# its log says as it starts (docs/testing.md). It reads the count as it
+# room for fewer; with the quick look, the searches, what settles
+# beside a round and the tests that run long behind one, it may run 24
+# at once at three and 92 at twelve, which its log says as it starts
+# (docs/testing.md). It reads the count as it
 # starts, so a changed one takes a restart of the unit, which a switch
 # doesn't do.
 #

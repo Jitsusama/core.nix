@@ -30,8 +30,9 @@
 // and starting on the mark column, and its glyph is measured once, however many rows show it after. A
 // status line's dot before Return goes with Return, the room held for a
 // wider word before it. A side of items on the cursor row says its words
-// in the row's ink and the dots between them muted. It exits 0 once every
-// case holds, and otherwise 1, saying which didn't.
+// in the row's ink and the dots between them muted. A foot's key is drawn
+// in the text's colour and its word muted, but where it names its own. It
+// exits 0 once every case holds, and otherwise 1, saying which didn't.
 import Quickshell
 import QtQuick
 import QtQuick.Shapes
@@ -512,6 +513,14 @@ ShellRoot {
             KeyHints {
                 id: chordHints
                 keys: [["Super+\u21b5", "next time"], ["Ctrl++", "larger"]]
+            }
+            // Keys with colours of their own and without: a done mark in
+            // success, a word in the accent, and For You's d, which carries
+            // its teller's mark past its colours (Standing.js's endingKey).
+            KeyHints {
+                id: huedHints
+                keys: [["d", "clear", undefined, undefined, true], ["y", "copy"],
+                    ["\u2713", "done", Theme.success], ["\u21b5", "again", undefined, Theme.accent]]
             }
         }
     }
@@ -1750,6 +1759,20 @@ ShellRoot {
                     "larger"]), JSON.stringify(wordsOf()));
             expect("in them too", keptOf(shrunk) === 0,
                 `${keptOf(shrunk)} of ${chordsWere.length} texts made again`);
+            // A key is drawn in the text's colour and its word muted, but
+            // where it names its own, third and fourth; what a teller keeps
+            // past them is never drawn. For You's d kept a mark third and
+            // was drawn all but black on the card (2026-12-07).
+            const hues = {};
+            for (const text of textItemsOf(huedHints, []))
+                hues[text.text] = text.color;
+            for (const [text, hue, named] of [["d", Theme.text, "the text's colour"],
+                ["clear", Theme.muted, "muted"], ["y", Theme.text, "the text's colour"],
+                ["\u2713", Theme.success, "success"], ["done", Theme.muted, "muted"],
+                ["\u21b5", Theme.text, "the text's colour"], ["again", Theme.accent, "the accent"]])
+                expect(`a key's ${text} is drawn in ${named}`,
+                    hues[text] !== undefined && Qt.colorEqual(hues[text], hue),
+                    `${hues[text]}, not ${hue}`);
             // A key is measured once a face, since the foot weighs every
             // listed row's keys as the rows change; another face measures
             // it afresh, so a key is never held at a width it isn't drawn.
