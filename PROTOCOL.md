@@ -16815,25 +16815,48 @@ to wake it; on a machine whose node lets a seat's presence go as its
 hold ends, by what the holder kept of the hold's end and the session
 the node last saw run in it. One that stands here again, running,
 parked to be woken or waiting its turn, is forgotten, and ends
-afresh should it end again. One that left for another machine is
-never one: a carry kept for it that it didn't refuse, the done file
-it wrote in its quest's handover as it left, the mark there that the
-other machine started it, or that machine's own word of it standing
-there, each unless the session said something here more than a
-quarter of an hour later, as only one that came back does. What the
-node saw of a leaving is kept with the ends, so a handover cleared
-away later makes no end of it. Where the carries or the park markers
-can't be read none is noted, and the node's log says so once. A
-record says the `session`, `since`, when the node first saw it
+afresh should it end again. A park the node marked beside its hold
+stands whatever reads of the hold. One that left for another machine
+is never one: a carry kept for it that it didn't refuse, the done
+file it wrote in its quest's handover as it left, the mark there
+that the other machine started it, or that machine's own word of it
+standing there, each unless the session said something here later
+than one leaving by it could, an hour after the carry was ordered
+or a quarter of an hour after any of the others, as only one that
+came back does. What the node saw of a leaving is kept with the
+ends, so a handover cleared away later makes no end of it. A node
+holds one presence a session, so one kept as ended that another
+machine then says anything of, by its own word or one relayed, is
+kept as having left too: how it stands is that machine's to say,
+though it forgets it later.
+
+What the node can't know is no end. The ends are kept in a file of
+the realm's own in the node's state, beside its runs
+(`ends-<realm>.jsonl`), which opens with when the record began; a
+session that last said anything before that is never noted, since
+who left before then was kept nowhere, and a line of the file that
+says one such ended is not kept. A file new, lost or unreadable
+begins again, so a node started over one says ended of no session
+from before it; one that says it began later than the node's clock
+reads began then all the same. None is told until the node has
+looked for itself, nor after a look that couldn't read the carries,
+the park markers or the holds, or a reading of the presences that
+came up short, which the node's log says once, until one reads
+again. And one kept is told only while, as it is asked, its session
+doesn't wait its turn, its presence here says neither that it runs
+nor anything since the look, and no other machine says anything of
+it. The file is the node's own, so what it says is the word of the
+account the node runs as and of no session.
+
+A record says the `session`, `since`, when the node first saw it
 ended, `at`, when the session last said anything here or its hold
 ended, and `why`: `ended` or `parked-unwakeable`; it names no
-address, title or quest, and is heard at `since`. The ends are kept
-in a file of the realm's own beside the node's runs
-(`ends-<realm>.jsonl`) for thirty days from `since`, so a node
-started again keeps each as it was first seen. A session a person
-brings back on its own conversation later was ended in between, so
-whatever acts on an end gives it a grace of its own. The kind is
-told as `ended` is.
+address, title or quest, and is heard at `since`. An end is kept
+thirty days from `since`, and for as long after as its session is
+still seen ended here, so a node started again keeps each as it was
+first seen. A session a person brings back on its own conversation
+later was ended in between, so whatever acts on an end gives it a
+grace of its own. The kind is told as `ended` is.
 
 The `unanswered` kind holds what waits on the mesh, keyed by the
 message's id, as `mesh_read unanswered` and the hold leases judge it:

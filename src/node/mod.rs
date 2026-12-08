@@ -7692,6 +7692,7 @@ impl<S: Store> Shared<S> {
         named_by_book(&mut sessions, &self.starts);
         let mut inner = self.lock();
         let events = inner.state.set_sessions(sessions);
+        self.ends.heard(reading.whole);
         // Said while the sessions it set are still held, so a look
         // at what a room's seats are owed reads them with this
         // judgement's word and no other's.
@@ -8102,26 +8103,34 @@ impl<S: Store> Shared<S> {
     /// once.
     fn note_ends(&self, sessions: &[Session], now: jiff::Timestamp) {
         use ended::every;
-        let unread = |what: String, error: &io::Error| {
-            let why = format!("no session is noted as ended for good, as {what}: {error}");
+        const UNNOTED: &str = "no session is noted as ended for good, as ";
+        // What is kept is told no more until a look reads all of it:
+        // who stands, is parked or is away isn't known meanwhile.
+        let unread = |what: String| {
+            self.ends.blind();
+            let why = format!("{UNNOTED}{what}");
             if self.unreadable.first(&why) {
                 said!("{why}");
             }
         };
-        if let Err(error) = fs::read_dir(&self.parked)
-            && error.kind() != io::ErrorKind::NotFound
-        {
-            let what = format!(
-                "the park markers in {} can't be read",
-                self.parked.display()
-            );
-            return unread(what, &error);
+        // A reading that came up short says nothing of the sessions
+        // it left out: each may stand as it did.
+        if self.ends.short() {
+            return unread("the presences of its sessions came up short".to_owned());
         }
+        let parked = match every::parked(&self.parked, &self.held) {
+            Ok(parked) => parked,
+            Err(error) => {
+                let what = "which sessions are parked to be woken can't be read";
+                return unread(format!("{what}: {error}"));
+            }
+        };
         let carries = match kept::read(&self.carries, jiff::Timestamp::MIN) {
             Ok(carries) => carries,
-            Err(error) => return unread(self.carries_unread(), &error),
+            Err(error) => return unread(format!("{}: {error}", self.carries_unread())),
         };
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        // All read, so a later outage of any is said again.
+        self.unreadable.read_again(UNNOTED);
         let stands = |session: &Session| {
             let here = session.machine == self.machine;
             standing::standing(session, here, &parked, &self.boot)
@@ -8155,22 +8164,40 @@ impl<S: Store> Shared<S> {
         // what its holder kept of the end names the session there.
         let over = hold::outcome::kept(&self.held);
         let ran_in = self.lost.seen_in(sessions, &self.machine, &over);
+        // Where two holds that are over ran one session, the later
+        // says when it last ran.
+        let mut ran: BTreeMap<&String, &String> = BTreeMap::new();
         for outcome in &over {
             let Some((session, _)) = ran_in.get(&outcome.id) else {
                 continue;
             };
+            let at = ran.entry(session).or_insert(&outcome.at);
+            *at = (*at).max(&outcome.at);
+        }
+        for (session, at) in ran {
             if !stand.contains(session) && !gone.iter().any(|one| one.session == *session) {
                 gone.push(every::Gone {
                     session: session.clone(),
-                    at: outcome.at.clone(),
+                    at: at.clone(),
                     why: every::ENDED,
                 });
             }
         }
+        // One coming back through a turn, waiting for it or let
+        // through with its pi yet to say it runs, stands.
+        {
+            let inner = self.lock();
+            let (coming, ended): (Vec<_>, Vec<_>) =
+                (gone.into_iter()).partition(|one| inner.turns.holds(&one.session));
+            stand.extend(coming.into_iter().map(|one| one.session));
+            gone = ended;
+        }
+        // One another machine says anything of went on.
+        let away = every::away(sessions, &self.machine, now);
         let left = |one: &every::Gone, refused: Option<jiff::Timestamp>| {
             self.left_for((one, refused), &carries, sessions, &stands)
         };
-        match self.ends.look(&stand, &gone, &left, now) {
+        match self.ends.look(&stand, &gone, &away, &left, now) {
             Ok(true) => self.said.ended_moved(),
             Ok(false) => {}
             Err(error) => {
@@ -8199,8 +8226,10 @@ impl<S: Store> Shared<S> {
         sessions: &[Session],
         stands: &dyn Fn(&Session) -> Option<&'static str>,
     ) -> ended::every::Leaving {
-        use ended::every::{Leaving, Left};
+        use ended::every::{CARRIED_WITHIN, LEFT_WITHIN, Leaving, Left, by};
         let session = one.session.as_str();
+        // Each with the latest a session leaving by it could have
+        // said anything here.
         let mut said: Vec<Left> = Vec::new();
         let elsewhere = sessions.iter().find(|other| {
             other.id == session
@@ -8209,8 +8238,11 @@ impl<S: Store> Shared<S> {
                 && stands(other).is_some()
         });
         if let Some(other) = elsewhere {
-            let at = other.at.parse().unwrap_or_else(|_| jiff::Timestamp::now());
-            said.push(Left { at, to: None });
+            let at: jiff::Timestamp = other.at.parse().unwrap_or_else(|_| jiff::Timestamp::now());
+            said.push(Left {
+                until: by(at, LEFT_WITHIN),
+                to: None,
+            });
         }
         let carry = carries
             .iter()
@@ -8223,7 +8255,7 @@ impl<S: Store> Shared<S> {
                 refused = Some(carry.at);
             } else {
                 said.push(Left {
-                    at: carry.at,
+                    until: by(carry.at, CARRIED_WITHIN),
                     to: None,
                 });
             }
@@ -8242,22 +8274,45 @@ impl<S: Store> Shared<S> {
             };
             let handover = through::handover(scratch, quest, &self.hostname);
             if let Some(at) = through::left_at(&handover, session) {
-                said.push(Left { at, to: None });
+                said.push(Left {
+                    until: by(at, LEFT_WITHIN),
+                    to: None,
+                });
             }
             if let Some((to, at)) = through::started_on(&handover, session) {
-                said.push(Left { at, to });
+                said.push(Left {
+                    until: by(at, LEFT_WITHIN),
+                    to,
+                });
             }
         }
         let to = said.iter().find_map(|left| left.to.clone());
-        let left = (said.iter().map(|left| left.at).max()).map(|at| Left { at, to });
+        let left = (said.iter().map(|left| left.until).max()).map(|until| Left { until, to });
         Leaving { left, refused }
     }
 
     /// The sessions this node saw end for good, as its record of
-    /// every end keeps them ([`ended::every`]).
+    /// every end keeps them ([`ended::every`]), less each that stands
+    /// otherwise as this is asked than as the last look kept it: one
+    /// coming back through a turn, one whose presence here says it
+    /// runs or said something since, and one another machine says
+    /// anything of, since the node holds one presence a session and
+    /// how it stands is then that machine's to say. A look comes each
+    /// minute, and a session that stood again inside it is no end to
+    /// whoever asks meanwhile.
     fn end_records(&self) -> BTreeMap<String, serde_json::Value> {
         let now = jiff::Timestamp::now();
-        ended::every::records(self.ends.ended(now, ENDS_SETTLE))
+        let inner = self.lock();
+        let sessions = inner.state.sessions();
+        let still = |session: &str, at: &str| {
+            !inner.turns.holds(session)
+                && (sessions.iter().filter(|one| one.id == session)).all(|one| {
+                    one.machine == self.machine && one.state == SessionState::Ended && one.at == at
+                })
+        };
+        let ended = self.ends.ended(now, ENDS_SETTLE, &still);
+        drop(inner);
+        ended::every::records(ended)
     }
 
     /// Tells the cell that started each lane lost, and the owner its
