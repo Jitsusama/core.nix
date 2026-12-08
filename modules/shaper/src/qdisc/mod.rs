@@ -440,6 +440,16 @@ pub fn remove(link: &str, ifb: &str) -> Vec<Vec<String>> {
     ]
 }
 
+/// Takes away the policer every IFB's agents' class shares (`cap`), for
+/// when the shaper stops: a tc action outlives the filters bound to it, so
+/// with every IFB gone it would stay, holding nothing, until the machine
+/// boots.
+pub fn unpolice() -> Vec<String> {
+    cmd(&format!(
+        "tc actions delete action police index {AGENTS_POLICER}"
+    ))
+}
+
 /// Whether a link's IFB's queues, from `tc -j qdisc show dev`, are this
 /// version's: its HTB at the root with the local class, and the download's
 /// classes' queues (`down_tree`). An IFB from before agents' class, its

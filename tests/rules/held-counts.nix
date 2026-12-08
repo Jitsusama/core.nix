@@ -68,7 +68,7 @@
 # own, and duplicated lines by 18 for its machines' opening lines, router
 # and server, the same as the call's test's: folding them into a shared
 # file would change the call's test while a case of it is quarantined,
-# and VM tests' lines by 6 more: 5 for the call's test telling a second
+# and VM tests' lines by 38 more: 5 for the call's test telling a second
 # held in Joel's CAKE from one passed by it, since the cap keeps the
 # download turned with nothing limiting it, 1 for the cap's test
 # waiting out an IFB not yet made rather than failing on it, and 19 for
@@ -92,7 +92,12 @@
 # a builders' door's unit ending clean where its caller is killed
 # mid-build: what the door's socket unit, its fence and Nix's
 # daemon do together at a caller's leaving, which only a VM's systemd
-# shows.
+# shows, then by 14 that day for the cap's review: the network's test
+# failing an IFB without agents' class, holding what passes the cap to a
+# few stray packets, bounding a call's bursts inside a typed hold and
+# seeing agents' policer gone at a stop, and the cap's test reading only
+# what the journal says after its switch; only a VM's tc and shaper show
+# them.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -109,7 +114,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46448;
+    vm-test-lines = 46462;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

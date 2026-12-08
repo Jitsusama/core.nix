@@ -3260,10 +3260,20 @@ fn unshape_joel(shaped: &BTreeMap<String, Shaped>) {
 /// loaded again.
 /// Lets the pin go first, since a stop cut short by its timeout would
 /// otherwise leave the VPN pinned with no shaper to let it go, then takes
-/// every queue away. The pin kept for a restart stays where it's kept.
+/// every queue away, and agents' policer last, once nothing is bound to
+/// it. The pin kept for a restart stays where it's kept.
 fn stop() {
     transact(&pin::chain(TABLE, None));
     sweep(&BTreeSet::new());
+    // A filter lets go of the policer after its IFB goes, not with it, so
+    // the policer is asked for a few times; a stop before the cap was ever
+    // on finds none, and is the half second longer for it.
+    for _ in 0..5 {
+        if sh(&qdisc::unpolice()).is_ok() {
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
 }
 
 /// The links, VPNs and IFBs the shaper holds now.
