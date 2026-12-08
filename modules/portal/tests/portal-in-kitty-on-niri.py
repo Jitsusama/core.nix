@@ -359,7 +359,12 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
     press("[[")
     held(lambda: rows()[:1] == [OLDEST], "[ twice hadn't brought the view to the oldest line")
     press("99j")
-    held(lambda: at(len(rows()) // 2), "99 and j hadn't brought a line far under the view midway")
+    # Of an even count of rows the lower middle row or the upper, by how
+    # far under the view the line was, as his editor's window has it.
+    held(
+        lambda: at(len(rows()) // 2) or at((len(rows()) - 1) // 2),
+        "99 and j hadn't brought a line far under the view midway",
+    )
     shot(pictures, "19-brackets-back-99-j")
     press("zt")
     held(lambda: at(MARGIN), "z and t hadn't put the cursor's line first but for his margin")
