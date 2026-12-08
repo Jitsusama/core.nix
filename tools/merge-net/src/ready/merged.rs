@@ -24,8 +24,10 @@
 //! passed over, so a change that renames or drops one can land with the
 //! program main builds. Every other way the build fails refuses the
 //! head, and the refusal's last line says what to do on its own, since
-//! lock-follows keeps only that line. Where the build ended by itself
-//! main is then built too: a check that fails there as well is main's
+//! lock-follows keeps only that line. A builder's failure has the same
+//! checks built once more first, at the merge and at main alike, each
+//! build under the limit anew (`ready/merged/again.rs`). Where the
+//! build ended by itself main is then built too: a check that fails there as well is main's
 //! own red, which holds no head (`ready/merged/red.rs`), and a head
 //! that fails nothing else, and that the same way, merges, with main's
 //! red named. A build
@@ -254,19 +256,20 @@ fn weighed_by(
             checks.push(check);
         }
     }
-    let Err(mut unbuilt) = build(&lands, &checks) else {
+    let Err(mut unbuilt) = again::built(build, &lands, &checks) else {
         // Kept, so a main that moves apart from this weighing finds
         // its checks built (`weighed.rs`).
         super::weighed::passed(commit, main, also);
         return Ok(None);
     };
-    // Main is asked only once the head is refused, so a head that
+    // Main is asked only once the head is refused, a builder's
+    // failure having come twice (`again.rs`), so a head that
     // passes pays nothing for it, and not after a build stopped at
     // its limit or never begun: one at main would wait as long
     // again or fail to begin as well, and then say main fails for
     // what was the machine's fault.
     let mut mains = match unbuilt.ended {
-        Ended::Itself | Ended::Builder(_) => build(main, &checks).err(),
+        Ended::Itself | Ended::Builder(_) => again::built(build, main, &checks).err(),
         Ended::Stopped | Ended::Killed | Ended::Unrun => None,
     };
     // A main where a builder fails too is asked which checks it
@@ -386,7 +389,7 @@ pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, 
             .output()
             .map_err(|error| format!("git didn't run: {error}"))
     };
-    let merged = ran(Command::new("git").arg("-C").arg(repo).args([
+    let merged = ran(crate::gits::git().arg("-C").arg(repo).args([
         "merge-tree",
         "--write-tree",
         &main,
@@ -413,7 +416,7 @@ pub(super) fn lands_as(repo: &Path, main: &str, commit: &str) -> Result<String, 
     }
     // Never signed: nothing reads it but nix, and a key asked for here
     // would hold `ready` on a prompt.
-    let made = ran(Command::new("git")
+    let made = ran(crate::gits::git()
         .arg("-C")
         .arg(repo)
         .args(["commit-tree", "--no-gpg-sign", tree, "-p", &main, "-p"])
@@ -696,6 +699,7 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
     }
 }
 
+mod again;
 #[cfg(test)]
 mod kept;
 mod parts;

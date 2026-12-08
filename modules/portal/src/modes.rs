@@ -971,6 +971,9 @@ impl Modes {
     /// A key in the finder: it types into what's sought, moves the
     /// choice, opens the cell chosen, or stops the typing.
     fn find(&mut self, key: &KeyEvent, now: Instant) -> Vec<Does> {
+        // A note is said until the next key, here as over the list:
+        // Return on a row with nothing to open says so and stays.
+        self.note = None;
         let Mode::Find(typed) = &mut self.mode else {
             return vec![];
         };

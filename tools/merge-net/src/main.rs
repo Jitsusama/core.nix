@@ -66,6 +66,7 @@ mod command;
 mod comments;
 mod earlier;
 mod gated;
+mod gits;
 mod going;
 mod holds;
 mod lists;
@@ -91,7 +92,7 @@ use std::env;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode, Stdio};
+use std::process::{ExitCode, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use command::Asked;
@@ -279,7 +280,7 @@ fn candidates_at(
 /// (`ready/stands.rs` names the commit and reads main).
 fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
     let holds = |older: &str, newer: &str| {
-        Command::new("git")
+        crate::gits::git()
             .args(["merge-base", "--is-ancestor", older, newer])
             .status()
             .is_ok_and(|status| status.success())
@@ -652,7 +653,7 @@ fn patch_of(
     kind: &str,
     paths: &[&str],
 ) -> Option<String> {
-    let diff = Command::new("git")
+    let diff = crate::gits::git()
         .arg("-C")
         .arg(repo)
         .arg("diff")
@@ -663,7 +664,7 @@ fn patch_of(
         .ok()
         .filter(|ran| ran.status.success())?
         .stdout;
-    let mut id = Command::new("git")
+    let mut id = crate::gits::git()
         .arg("-C")
         .arg(repo)
         .args(["patch-id", kind])
@@ -687,7 +688,7 @@ fn patch_of(
 /// own commit, for `candidates::could_be`. A commit this clone lacks is
 /// left out.
 fn logged(repo: &Path, commits: &[String], format: &[&str]) -> Option<String> {
-    let mut log = Command::new("git")
+    let mut log = crate::gits::git()
         .current_dir(repo)
         .args(["log", "--no-walk=unsorted", "--ignore-missing", "--stdin"])
         .args(format)
@@ -716,7 +717,7 @@ fn git(arguments: &[&str]) -> Result<String, String> {
 
 /// What git says, run in the repo at `repo`.
 fn git_at(repo: &Path, arguments: &[&str]) -> Result<String, String> {
-    let ran = Command::new("git")
+    let ran = crate::gits::git()
         .arg("-C")
         .arg(repo)
         .args(arguments)
@@ -740,7 +741,7 @@ mod tests {
     /// reads the same wherever it runs, and gives what it printed. The
     /// other modules' tests run their git through it too.
     pub(crate) fn git_in(repo: &Path, arguments: &[&str]) -> String {
-        let ran = Command::new("git")
+        let ran = std::process::Command::new("git")
             .arg("-C")
             .arg(repo)
             .args(arguments)

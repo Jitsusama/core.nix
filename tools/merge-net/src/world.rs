@@ -385,7 +385,7 @@ impl Real {
     }
 
     fn git(&self, arguments: &[&str]) -> Result<String, String> {
-        run(Command::new("git")
+        run(crate::gits::git()
             .arg("-C")
             .arg(self.checkout())
             .args(arguments))
@@ -466,7 +466,7 @@ impl Real {
         if self.checkout().join(".git").exists() {
             return Ok(());
         }
-        run(Command::new("git")
+        run(crate::gits::git()
             .args(["clone", "--quiet", &self.url])
             .arg(self.checkout()))
         .map(|_| ())

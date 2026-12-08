@@ -18,10 +18,21 @@
 //! away, one in a crate the change's crates are in, read or are read
 //! by, or what judges a list file one of them moved. It is asked one
 //! thing more, since what it stands in for is nix deciding by each
-//! check's derivation: whether main moved a nix file or a lock that
-//! no crate holds, which may reach any check. Where main moved none
+//! check's derivation: whether main moved a nix file or a lock, or a
+//! file no crate holds, Markdown apart. Nix reads those for checks
+//! no crate's reach names: a module's nix file sits in its crate's
+//! folder and is read by every machine's evaluation. Where main moved none
 //! of these, only the named checks the weighing didn't build are
 //! built, beside those that judge the whole tree.
+//!
+//! What it still trusts is what every pass is trusted for, and no
+//! more: a file of a crate apart from the change's that another
+//! module's check reads through nix, as a list of words or a site's
+//! folder, and Markdown a check reads as data, move on main and leave
+//! it speaking, as they leave a gate's pass standing. The six checks
+//! that judge the whole tree are built at every merge, and the net
+//! checks main after each. A list file main quarantines a test by is
+//! in no crate, so it ends a weighing's say, which costs a build.
 //!
 //! The first take of this compared the files that left the pass stale
 //! at the two mains, and asked git of them by name from the folder
@@ -29,6 +40,10 @@
 //! said yes below the checkout's top whatever main moved, counted a
 //! check main added since as built, and let main move again what
 //! judges a list file the change added.
+//!
+//! The names kept are those asked for. One the merge lacked was
+//! passed over (`merged.rs`), and comes back only by a nix file
+//! moving, which ends the weighing's say.
 //!
 //! Whether a VM test's pass carries to the merge is still asked at
 //! each main (`carried.rs`): what builds a machine is wider than a
@@ -116,7 +131,7 @@ fn kept(root: &Path, commit: &str) -> Option<Weighing> {
 }
 
 /// Keep `weighing` as `commit`'s under `root`, whole, and forget those
-/// kept longer than [`KEPT_FOR`].
+/// dated more than [`KEPT_FOR`] from it, either way.
 fn keep(root: &Path, commit: &str, weighing: &Weighing) -> Result<(), String> {
     let Some(file) = file(root, commit) else {
         return Ok(());
@@ -132,22 +147,25 @@ fn keep(root: &Path, commit: &str, weighing: &Weighing) -> Result<(), String> {
     Ok(())
 }
 
-/// Remove each weighing in `folder` kept more than [`KEPT_FOR`] before
-/// `now`. A file that holds no time is left: another ask may be
+/// Remove each weighing in `folder` dated more than [`KEPT_FOR`] from
+/// `now`, before or after: a keeper whose own clock is a day out
+/// forgets the rest, which costs their builds again. A file that holds no time is left: another ask may be
 /// writing it.
 fn forget_old(folder: &Path, now: u64) {
     super::carried::forget(folder, &|kept| {
         let kept = serde_json::from_str::<Value>(kept).ok();
         let at = kept.and_then(|kept| kept["at"].as_u64());
-        at.is_some_and(|at| at.saturating_add(KEPT_FOR) < now)
+        // One dated a day ahead was kept by a clock since set right.
+        at.is_some_and(|at| at.abs_diff(now) > KEPT_FOR)
     });
 }
 
 /// The files main moved from `from` to `main`, in the repository
 /// `repo` is in, that reach `commit`'s change as a pass made at `from`
-/// is judged by, each once; with them each nix file or lock no crate
-/// holds. An error where git doesn't say, as of a `from` that `main`
-/// doesn't come after.
+/// is judged by, each once; with them each nix file and lock, and
+/// each file no crate holds but Markdown. An error where git doesn't
+/// say, as of a `from` that `main` doesn't come after, or of crates
+/// it couldn't read.
 ///
 /// Files are named from the repository's top wherever `repo` is in
 /// it: git is handed no path.
@@ -177,16 +195,21 @@ fn reached_since(repo: &Path, commit: &str, main: &str, from: &str) -> Result<Ve
     // Both sides' edits to one file are never read as standing apart
     // here: the weighing was made with main's side of them as it was.
     let mut reached = super::shared(&branch, &mains);
-    let crates = Crates::at(repo, commit);
+    // Crates git couldn't read are no tree without crates.
+    let crates = Crates::read(repo, commit)?;
     let judged = quarantine_list::judged_anew(&files, &since).cloned();
     // A file is in a crate where it is beside itself.
     let in_no_crate = |file: &String| {
         let alone = std::slice::from_ref(file);
         crates.beside(alone, alone).is_empty()
     };
+    // What nix reads is wider than a crate's files: a nix file or a
+    // lock anywhere may reach any check, and so may a file no crate
+    // holds, since no crate says which checks read it.
     let unheld = since.iter().filter(|file| {
         let kind = Path::new(file).extension();
-        kind.is_some_and(|kind| kind == "nix" || kind == "lock") && in_no_crate(file)
+        let is = |named: &str| kind.is_some_and(|kind| kind.eq_ignore_ascii_case(named));
+        is("nix") || is("lock") || (!is("md") && in_no_crate(file))
     });
     let more = crates.beside(&files, &since).into_iter();
     for file in more.chain(judged).chain(unheld.cloned()) {
@@ -205,8 +228,10 @@ fn silent(kept: &Weighing, asks: &Asks) -> Option<String> {
     if asks.program != Some(kept.program.as_str()) {
         return Some("another merge-net kept it, or git doesn't name this one".to_owned());
     }
-    if asks.now.saturating_sub(kept.at) > KEPT_FOR {
-        return Some("it was kept more than a day ago".to_owned());
+    // One dated a day ahead was kept by a clock since set right, and
+    // would speak for as long again.
+    if asks.now.abs_diff(kept.at) > KEPT_FOR {
+        return Some("it was kept more than a day ago, or is dated a day ahead".to_owned());
     }
     match (asks.reached)(&kept.main) {
         Err(why) => Some(format!("git didn't say what main has moved since: {why}")),
@@ -338,7 +363,8 @@ pub(super) fn asked_at(
     let asked = |main: &&str| {
         let asks = Asks {
             program: Some("a-program"),
-            now: 1000,
+            // The clock a pass is kept by.
+            now: now(),
             reached: &|from| reached_since(repo, head, main, from),
             say: &|_| {},
         };

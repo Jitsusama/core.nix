@@ -31,6 +31,13 @@ impl Daemon {
     /// test's patience is spent.
     pub fn start(command: &mut Command, socket: PathBuf, folder: PathBuf) -> Daemon {
         let child = command.spawn().expect("the daemon starts");
+        Daemon::served(child, socket, folder)
+    }
+
+    /// The daemon `child` already is, which serves `socket`, once the
+    /// socket's there: for a test that starts its daemon under a lock of
+    /// its own and must not hold it through this wait.
+    pub fn served(child: Child, socket: PathBuf, folder: PathBuf) -> Daemon {
         let mut daemon = Daemon {
             child,
             socket,

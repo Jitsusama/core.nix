@@ -44,6 +44,16 @@ CELLS = [
     ("STEWRD", "The Steward Keeps What Waits on Joel", "quiet", FINDS),
     ("OLDONE", "An Old Room Nobody Has Opened Since Spring", "dormant", ""),
 ]
+# The machine the receptors run on, and each receptor's source, how it
+# stands in the node's words, what it brought in this hour and today, how
+# much of today's is to Joel and how many units cells want of it. The node
+# keeps each among its cells, named by its source and its machine.
+MACHINE = "kestrel"
+RECEPTORS = [
+    ("slack", "reading", 2, 12, 3, 4),
+    ("mail", "failing", 0, 5, 1, 1),
+    ("calls", "quiet", 0, 0, 0, 0),
+]
 # What the cell that needs Joel asks him, in a line, as its record says it
 # for as long as it needs him.
 ASKS = "Which room does it run in?"
@@ -79,6 +89,23 @@ def cells(*, needing: bool) -> list[dict[str, str]]:
             "quest": quest,
         }
         for address, name, standing, quest in CELLS
+    ]
+
+
+def receptors() -> list[dict[str, object]]:
+    """Give each receptor's record, which the node's watch of its cells holds beside them."""
+    return [
+        {
+            "key": f"cell:{source}@{MACHINE}",
+            "kind": "cell",
+            "type": "receptor",
+            "name": f"{source}@{MACHINE}",
+            "machine": MACHINE,
+            "state": state,
+            "counts": {"hour": hour, "today": today, "addressed": addressed},
+            "wanted": wanted,
+        }
+        for source, state, hour, today, addressed, wanted in RECEPTORS
     ]
 
 
@@ -121,7 +148,7 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
     if asked.get("ask") == "hello":
         said |= {"version": 1, "domain": "node"}
     elif asked.get("ask") == "watch" and asked.get("kind") != "session":
-        said |= {"records": cells(needing=needing)}
+        said |= {"records": [*cells(needing=needing), *receptors()]}
     elif asked.get("ask") in ("get", "watch") and isinstance(keys, list):
         said |= {
             "records": [

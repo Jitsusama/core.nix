@@ -23,24 +23,78 @@ fn put(repo: &Path, file: &str, words: &str) -> String {
     add(repo, file, words)
 }
 
-/// A repository whose main holds the crates `a`, which reads `b`, and
-/// `c`, and a head cut there that changed a file of `a` and added a
-/// file no crate holds and a list file: the repository, main's commit
-/// and the head's.
+/// A repository whose main holds the crates `a`, which reads `b`, `c`
+/// and the list's reader, and a head cut there that changed a file of
+/// `a` to name a file of `c`, took a file of `a` away, and added a
+/// note and a list file: the repository, main's commit and the
+/// head's. Its git shows a diff from the folder asked in, as an
+/// asker's may be set to.
 fn reaching(name: &str) -> (PathBuf, String, String) {
     let repo = scratch(name);
     fs::create_dir_all(&repo).unwrap();
     git_in(&repo, &["init", "-q", "-b", "main"]);
+    git_in(&repo, &["config", "diff.relative", "true"]);
     let reads = "[package]\nname = \"a\"\n[dependencies]\nb = { path = \"../b\" }\n";
     put(&repo, "a/Cargo.toml", reads);
     put(&repo, "b/Cargo.toml", "[package]\nname = \"b\"\n");
     put(&repo, "c/Cargo.toml", "[package]\nname = \"c\"\n");
+    let reader = "[package]\nname = \"quarantine-list\"\n";
+    put(&repo, "modules/quarantine-list/Cargo.toml", reader);
+    put(&repo, "c/old.rs", "c's\n");
+    put(&repo, "a/gone.rs", "a's\n");
     let main = put(&repo, "a/src/lib.rs", "a's\n");
     git_in(&repo, &["checkout", "-q", "-b", "head"]);
-    put(&repo, "a/src/lib.rs", "the head's\n");
-    put(&repo, "both.txt", "the head's\n");
+    put(&repo, "a/src/lib.rs", "the head's, reading c/old.rs\n");
+    put(&repo, "docs/both.md", "the head's\n");
+    git_in(&repo, &["rm", "-q", "a/gone.rs"]);
+    git_in(&repo, &["commit", "-qm", "a/gone.rs goes"]);
     let head = put(&repo, "tools/merge-net/quarantine/vm-x.json", "[]\n");
     (repo, main, head)
+}
+
+/// What main moved from `from` to `at` that reaches `head`, asked at
+/// the top of `repo` and below it: the first take read a file's name
+/// from the folder asked in, and there said main had moved none.
+fn reached(repo: &Path, head: &str, at: &str, from: &str) -> Result<Vec<String>, String> {
+    let top = reached_since(repo, head, at, from);
+    let below = reached_since(&repo.join("b"), head, at, from);
+    assert_eq!(top, below, "asked below the top, main moved otherwise");
+    top
+}
+
+#[test]
+fn a_path_either_took_away_reaches_the_file_naming_it_and_only_moves_since_the_weighing_count() {
+    let (repo, main, head) = reaching("gone");
+    // Main takes away a path the head's file names.
+    git_in(&repo, &["checkout", "-q", "--detach", &main]);
+    git_in(&repo, &["rm", "-q", "c/old.rs"]);
+    git_in(&repo, &["commit", "-qm", "c/old.rs goes"]);
+    let taken = git_in(&repo, &["rev-parse", "HEAD"]);
+    let mains = reached(&repo, &head, &taken, &main);
+    // Main moves a file to name a path the head took away.
+    git_in(&repo, &["checkout", "-q", "--detach", &main]);
+    let naming = put(&repo, "c/src/lib.rs", "reads a/gone.rs\n");
+    let heads = reached(&repo, &head, &naming, &main);
+    // Main moved the head's own file before the weighing, and a crate
+    // apart after it.
+    git_in(&repo, &["checkout", "-q", "--detach", &main]);
+    let weighed = put(&repo, "a/src/lib.rs", "main's before\n");
+    let after = put(&repo, "c/src/lib.rs", "main's since\n");
+    let since_weighed = reached(&repo, &head, &after, &weighed);
+    let since_branched = reached(&repo, &head, &after, &main);
+    fs::remove_dir_all(&repo).unwrap();
+    assert_eq!(
+        (mains, heads),
+        (Ok(files(&["a/src/lib.rs"])), Ok(files(&["c/src/lib.rs"]))),
+        "a path main took away didn't reach the head's file that names it, or a path \
+         the head took away the file main moved to name it"
+    );
+    assert_eq!(
+        (since_weighed, since_branched),
+        (Ok(Vec::new()), Ok(files(&["a/src/lib.rs"]))),
+        "what main moved before the weighing was counted against it, or what it moved \
+         since the head was cut wasn't found"
+    );
 }
 
 #[test]
@@ -48,13 +102,21 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
     let (repo, main, head) = reaching("reached");
     // What main moves after the weighing's, and what of it reaches
     // the change.
-    let moves: [(&[&str], &[&str]); 12] = [
+    let moves: [(&[&str], &[&str]); 16] = [
         (&["c/src/lib.rs"], &[]),
-        (&["notes.txt"], &[]),
         (&["docs/a.md"], &[]),
-        (&["c/checks.nix"], &[]),
+        (&["notes.txt"], &["notes.txt"]),
+        (&["scripts/x.sh"], &["scripts/x.sh"]),
+        (&["c/checks.nix"], &["c/checks.nix"]),
+        (&["c/home.NIX"], &["c/home.NIX"]),
+        (&["c/Cargo.lock"], &["c/Cargo.lock"]),
+        // A list file of main's own is in no crate.
+        (
+            &["tools/merge-net/quarantine/vm-y.json"],
+            &["tools/merge-net/quarantine/vm-y.json"],
+        ),
         (&["a/src/lib.rs"], &["a/src/lib.rs"]),
-        (&["both.txt"], &["both.txt"]),
+        (&["docs/both.md"], &["docs/both.md"]),
         (&["a/src/other.rs"], &["a/src/other.rs"]),
         (&["b/src/lib.rs"], &["b/src/lib.rs"]),
         (
@@ -78,25 +140,19 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
         for file in moved {
             at = put(&repo, file, "main's since\n");
         }
-        // Asked below the repository's top too: the first take read a
-        // file's name from the folder asked in, and there said main
-        // had moved none.
-        let top = reached_since(&repo, &head, &at, &main);
-        let below = reached_since(&repo.join("a"), &head, &at, &main);
-        assert_eq!(top, below, "asked below the top, main moved otherwise");
-        came.push(top);
+        came.push(reached(&repo, &head, &at, &main));
     }
     let unrelated = reached_since(&repo, &head, &main, &head);
     fs::remove_dir_all(&repo).unwrap();
-    let reached: Vec<_> = moves
+    let reaches: Vec<_> = moves
         .iter()
-        .map(|(_, reached)| Ok(files(reached)))
+        .map(|(_, reaches)| Ok(files(reaches)))
         .collect();
     assert_eq!(
-        came, reached,
+        came, reaches,
         "what main moved since doesn't reach the change by the files both moved, the \
-         crates beside its own, what judges its list file and each nix file or lock no \
-         crate holds, each once, or something else does"
+         crates beside its own, what judges its list file, each nix file and lock, and \
+         each file no crate holds but Markdown, each once, or something else does"
     );
     assert!(
         unrelated.is_err_and(|why| why.contains("doesn't come after")),
@@ -104,7 +160,7 @@ fn what_main_moved_since_reaches_a_change_by_its_files_its_crates_and_what_no_cr
     );
 }
 
-/// What a weighing kept by `a-program` at 1000 is asked of by
+/// What a weighing kept by `a-program` at 200000 is asked of by
 /// `program` at `now`, main having since moved `reached`: why it
 /// doesn't speak, and whether git was asked.
 fn asked_of(
@@ -116,7 +172,7 @@ fn asked_of(
         main: "a1".into(),
         built: files(&["one"]),
         program: "a-program".into(),
-        at: 1000,
+        at: 200_000,
     };
     let asked = RefCell::new(false);
     let reached = |from: &str| {
@@ -140,26 +196,29 @@ fn asked_of(
 fn a_kept_weighing_speaks_to_its_own_program_within_a_day_where_main_reached_nothing() {
     let ours = Some("a-program");
     let came = [
-        asked_of(ours, 1000, Ok(&[])),
-        asked_of(ours, 1000 + KEPT_FOR, Ok(&[])),
-        // A clock set back since says no day has gone.
-        asked_of(ours, 10, Ok(&[])),
-        asked_of(ours, 1001 + KEPT_FOR, Ok(&[])),
-        asked_of(Some("another"), 1000, Ok(&[])),
-        asked_of(None, 1000, Ok(&[])),
-        asked_of(ours, 1000, Err("git's words")),
-        asked_of(ours, 1000, Ok(&["m"])),
-        asked_of(ours, 1000, Ok(&["m", "n\no", "p", "q", "r"])),
+        asked_of(ours, 200_000, Ok(&[])),
+        asked_of(ours, 200_000 + KEPT_FOR, Ok(&[])),
+        // A clock set back since, by a day at most.
+        asked_of(ours, 200_000 - KEPT_FOR, Ok(&[])),
+        asked_of(ours, 200_001 + KEPT_FOR, Ok(&[])),
+        asked_of(ours, 199_999 - KEPT_FOR, Ok(&[])),
+        asked_of(Some("another"), 200_000, Ok(&[])),
+        asked_of(None, 200_000, Ok(&[])),
+        asked_of(ours, 200_000, Err("git's words")),
+        asked_of(ours, 200_000, Ok(&["m"])),
+        asked_of(ours, 200_000, Ok(&["m", "n\no", "p", "q", "r"])),
     ];
     let why = |why: &str| Some(why.to_owned());
     let others = "another merge-net kept it, or git doesn't name this one";
+    let aged = "it was kept more than a day ago, or is dated a day ahead";
     assert_eq!(
         came,
         [
             (None, true),
             (None, true),
             (None, true),
-            (why("it was kept more than a day ago"), false),
+            (why(aged), false),
+            (why(aged), false),
             (why(others), false),
             (why(others), false),
             (
@@ -170,7 +229,7 @@ fn a_kept_weighing_speaks_to_its_own_program_within_a_day_where_main_reached_not
             (why("main has since moved m, n o, p and 2 more"), true),
         ],
         "a kept weighing didn't speak to the program that kept it within a day of a main \
-         that reached nothing, or spoke past the day, to another program, where git \
+         that reached nothing, or spoke a day past or ahead, to another program, where git \
          didn't say or where main moved what reaches the change; or why isn't said"
     );
 }
@@ -236,7 +295,10 @@ fn a_weighing_kept_over_a_day_goes_as_the_next_is_kept() {
         program: "a-program".into(),
         at,
     };
+    // One dated days ahead goes as the next is kept.
+    keep(&root, "aaaa", &weighing(1002 + 3 * KEPT_FOR)).unwrap();
     keep(&root, "0123", &weighing(1000)).unwrap();
+    let ahead = kept(&root, "aaaa").is_some();
     // What holds no time stays: another ask may be writing it.
     fs::write(root.join("weighed").join("ffff.1-0.partial"), "").unwrap();
     fs::create_dir_all(root.join("weighed").join("a-folder")).unwrap();
@@ -254,13 +316,14 @@ fn a_weighing_kept_over_a_day_goes_as_the_next_is_kept() {
     left.sort();
     fs::remove_dir_all(&root).unwrap();
     assert_eq!(
-        (stays, left),
+        (ahead, stays, left),
         (
+            false,
             true,
             files(&["4567", "89ab", "a-folder", "a-link", "ffff.1-0.partial"])
         ),
-        "a weighing kept a day went, one kept a second longer stayed, or what holds \
-         no weighing went, a link among it"
+        "a weighing dated days ahead stayed, one kept a day went, one kept a second \
+         longer stayed, or what holds no weighing went, a link among it"
     );
 }
 

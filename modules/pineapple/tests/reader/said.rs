@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::{
     PATIENCE, a_stop, answering, decisions, each, home, joel_hears_his_own_alert, joel_resumes,
-    reader, resumed, stand_in, until_decided,
+    reader, resumed, stand_in, until_a_line, until_decided,
 };
 
 #[test]
@@ -179,16 +179,7 @@ fn an_alert_for_joels_phone_finds_his_own_im_and_in_shadow_sends_nothing() {
     let phoned = home.join("state/pineapple/phoned.jsonl");
     let mut reading = reader(&home, &origin);
     until_decided(&home, 4);
-    let began = test_pace::Timed::start();
-    while !phoned.exists() {
-        assert!(
-            began.within(PATIENCE),
-            "Joel's phone was never written down: it {}",
-            began.said(PATIENCE)
-        );
-        // The reader goes round every tenth of a second.
-        thread::sleep(Duration::from_millis(50));
-    }
+    until_a_line(&phoned, || "Joel's phone was never written down".to_owned());
     // Another round, to be sure the alert is told only once.
     thread::sleep(Duration::from_millis(300));
     reading.kill().expect("the reader stops");

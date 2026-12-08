@@ -279,7 +279,9 @@ pub fn shared(branch: &Side, main: &Side) -> Vec<String> {
 fn names_gone(branch: &Side, main: &Side) -> Vec<String> {
     let mut naming: Vec<String> = Vec::new();
     for (side, other) in [(main, branch), (branch, main)] {
-        for file in side.changed {
+        // No file is read where the other side took nothing away.
+        let changed = side.changed.iter().filter(|_| !other.gone.is_empty());
+        for file in changed {
             let text = (side.text)(file);
             if !naming.contains(file) && other.gone.iter().any(|path| names(&text, file, path)) {
                 naming.push(file.clone());
