@@ -660,52 +660,81 @@ mod tests {
     // Round council-20261205T185859974-000004 (F10, F16) on #1098: a
     // record past what is read is in no list, so its end took a running
     // hold's record and socket away as a gone holder's, and its program
-    // ran on where nothing could find it.
+    // ran on where nothing could find it. The mend refused its end, and
+    // left the person no way to end it (Joel, 7 December: "NO BLOCKS
+    // UNLESS THEY PROVIDE VALUE! PERIOD!"): its holder is the one the
+    // kernel names at its socket, whatever its record says.
     #[test]
-    fn a_hold_whose_record_is_longer_than_is_read_is_left_while_it_answers() {
+    fn a_hold_whose_record_is_longer_than_is_read_ends_by_the_holder_at_its_socket() {
+        const TEST: &str =
+            "a_hold_whose_record_is_longer_than_is_read_ends_by_the_holder_at_its_socket";
+        if crate::stand_in::listening() {
+            return;
+        }
+        let test = format!("{}::{TEST}", module_path!());
         let dir = tempfile::tempdir().expect("a folder");
-        let (holding, running) = (holder(), program("echo ready; sleep 1000 & wait"));
-        let (holder, program) = (holding.pid(), running.pid());
-        let answers = holds(dir.path(), "long1", holder, program);
-        let (record, socket) = (dir.path().join("long1.json"), socket(dir.path(), "long1"));
+        // What its record names runs on, and is another's for all an
+        // end can tell.
+        let (named, running) = (holder(), program("echo ready; sleep 1000 & wait"));
         // A whole record, then spaces, as JSON lets one be, until it is
         // a byte past the most that is read of one.
-        let mut long = fs::read(&record).expect("its record");
-        long.resize((8 << 20) + 1, b' ');
-        fs::write(&record, long).expect("it is written longer");
-        assert!(held(dir.path()).is_empty(), "nothing lists it");
+        let lengthened = |id: &str| {
+            let record = dir.path().join(format!("{id}.json"));
+            let mut long = fs::read(&record).expect("its record");
+            long.resize((8 << 20) + 1, b' ');
+            fs::write(&record, long).expect("it is written longer");
+            record
+        };
+        for (id, deaf, ending) in [
+            ("long1", false, Ending::Gently),
+            ("long2", true, Ending::Killed),
+        ] {
+            drop(holds(dir.path(), id, named.pid(), running.pid()));
+            fs::remove_file(socket(dir.path(), id)).expect("its socket is its holder's to bind");
+            let holding = crate::stand_in::listens(&socket(dir.path(), id), &test, deaf);
+            let record = lengthened(id);
+            assert!(held(dir.path()).is_empty(), "nothing lists it");
 
-        let error = end(dir.path(), "long1", GRACE).expect_err("it is refused");
-        assert!(
-            error.to_string().contains("longer than"),
-            "it says why: {error}"
-        );
-        assert!(
-            record.exists() && socket.exists(),
-            "its record and socket are left"
-        );
-        assert!(
-            runs(holder) && runs(program),
-            "nothing it names is signalled"
-        );
+            // Whether it stands parked can't be told, so it is kept by
+            // what lets a parked hold go, which says what ends it.
+            let kept = end_parked(dir.path(), id).expect_err("it is kept");
+            assert!(
+                kept.to_string().contains(&format!("holds {id} end")),
+                "it says what ends it: {kept}"
+            );
+            assert!(runs(holding.pid()), "and its holder is told nothing");
+
+            let ended = end(dir.path(), id, Duration::from_secs(1)).expect("it ends");
+            assert_eq!(ended, ending, "{id} ends by its holder");
+            assert!(!runs(holding.pid()), "the holder at its socket has gone");
+            assert!(
+                !record.exists() && !socket(dir.path(), id).exists(),
+                "its record and socket are taken away"
+            );
+            assert!(
+                runs(named.pid()) && runs(running.pid()),
+                "nothing its unread record names is signalled"
+            );
+        }
 
         // Its holder gone, what it left goes as any other's does.
-        drop(answers);
-        unanswered(&socket);
-        let error = end(dir.path(), "long1", GRACE).expect_err("its holder has gone");
+        drop(holds(dir.path(), "long3", named.pid(), running.pid()));
+        let record = lengthened("long3");
+        unanswered(&socket(dir.path(), "long3"));
+        let error = end(dir.path(), "long3", GRACE).expect_err("its holder has gone");
         assert_eq!(error.kind(), io::ErrorKind::NotFound);
         assert!(
-            !record.exists() && !socket.exists(),
+            !record.exists() && !socket(dir.path(), "long3").exists(),
             "what it left goes once nothing answers"
         );
         assert!(
-            runs(holder) && runs(program),
+            runs(named.pid()) && runs(running.pid()),
             "and what its pids name now is left alone"
         );
 
         // A record that is read, of a holder that runs no more, goes
         // as it did though something answers at its socket: only one
-        // too long to read is taken for a hold that may run.
+        // too long to read is ended by who answers there.
         let mut ran = Command::new("true").spawn().expect("it starts");
         let gone = ran.id();
         ran.wait().expect("it ends");

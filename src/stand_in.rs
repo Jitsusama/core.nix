@@ -130,6 +130,74 @@ pub fn program(path: &Path, text: &str) {
     assert!(put.success(), "the stand-in {} is in place", path.display());
 }
 
+/// What names, to a run of the test program, the socket it listens at
+/// as a holder would ([`listens`]).
+const LISTENS_AT: &str = "MYCELIUM_TEST_LISTENS_AT";
+
+/// A holder the kernel names at `socket`: this test program run again
+/// as the test `test` alone, named as `module_path!` and its own name
+/// say it, which listens there rather than test anything
+/// ([`listening`]), once it says it does. One that is `deaf` is told
+/// to end in vain, as the shell that started it had it be. A listener
+/// bound in a test's own process would have the kernel name the tests
+/// themselves.
+///
+/// # Panics
+///
+/// When it can't be started or never says it listens, since a test
+/// without it proves nothing.
+pub fn listens(socket: &Path, test: &str, deaf: bool) -> Process {
+    use std::io::BufRead as _;
+    let this = std::env::current_exe().expect("this test program");
+    let (_, test) = test.split_once("::").expect("a test in a crate");
+    let started = if deaf {
+        r#"trap "" TERM; exec "$@""#
+    } else {
+        r#"exec "$@""#
+    };
+    let mut child = Command::new("sh")
+        .args(["-c", started, "sh"])
+        .arg(this)
+        .args([test, "--exact"])
+        .env(LISTENS_AT, socket)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .process_group(0)
+        .spawn()
+        .expect("the holder's stand-in starts");
+    let output = child.stdout.take().expect("its output");
+    let running = Process::of(child);
+    // The test harness says what it runs before the stand-in speaks.
+    let ready = std::io::BufReader::new(output)
+        .lines()
+        .map_while(Result::ok)
+        .any(|said| said.trim() == "ready");
+    assert!(ready, "the holder's stand-in listens");
+    running
+}
+
+/// Whether this run of the test program is a holder's stand-in
+/// ([`listens`]): it then listens at the socket it was named, says so
+/// past the harness, and stays until it is ended, or an hour. A test
+/// that stands one in asks this first and ends where it says so.
+///
+/// # Panics
+///
+/// When it can't listen or say so, which fails the test that waits on
+/// it.
+pub fn listening() -> bool {
+    use std::io::Write as _;
+    let Some(at) = std::env::var_os(LISTENS_AT) else {
+        return false;
+    };
+    let _answers = std::os::unix::net::UnixListener::bind(at).expect("its socket answers");
+    std::io::stdout()
+        .write_all(b"ready\n")
+        .expect("it says it listens");
+    std::thread::sleep(std::time::Duration::from_secs(3600));
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use std::io::Read;
