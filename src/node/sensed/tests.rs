@@ -65,9 +65,13 @@ fn tray() -> Tray {
     Tray::at(None).0
 }
 
-/// What AAAAAA's records say after the count `after`.
+/// What AAAAAA's records say after the count `after`, to a reader
+/// that has what it is shown: it asks on past the node's count.
 fn read(tray: &Tray, after: u64) -> Vec<Value> {
-    tray.of("aaaaaa", "AAAAAA", after, Proof::Alone)
+    let shown = tray.of("aaaaaa", "AAAAAA", after, Proof::Alone);
+    let on = tray.of("aaaaaa", "AAAAAA", tray.seq(), Proof::Alone);
+    assert_eq!(on, [json!(null); 0], "nothing is past the node's count");
+    shown
 }
 
 /// What `tray` takes of `lines` of changes at second `at`.

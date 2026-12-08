@@ -193,3 +193,149 @@ fn a_refusal_that_rested_unread_is_told_at_the_nodes_next_count() {
         "a refusal its cell had not read is told as any record unread is"
     );
 }
+
+/// What AAAAAA's records say after the count `after`, in an answer
+/// its reader may never get: nothing asks on past it.
+fn shown(tray: &Tray, after: u64) -> Vec<Value> {
+    tray.of("aaaaaa", "AAAAAA", after, Proof::Alone)
+}
+
+// Pins of what stands. A reader's ask by a count past a record set
+// aside is its word that it has it, as much as one that comes while
+// the record stands; the person's read is no read of the cell's; and
+// what a read marks rests, so a read leaves the file behind.
+#[test]
+fn a_record_set_aside_as_its_reader_asks_on_past_it_stands_at_its_count() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    let before = shown(&tray, 0);
+    assert_eq!(before.len(), 2, "its cell is shown both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    assert_eq!(shown(&tray, 4).len(), 0, "and asks on past both");
+    tray.stand(&both, 5_000);
+    assert_eq!(shown(&tray, 0), before, "each stands as it stood");
+}
+
+#[test]
+fn the_persons_read_of_a_cell_leaves_its_records_unread() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(
+        tray.of_address("AAAAAA", 0).len(),
+        2,
+        "the person reads both"
+    );
+    assert_eq!(
+        tray.of_address("AAAAAA", 4).len(),
+        0,
+        "and asks on past both"
+    );
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    tray.stand(&both, 5_000);
+    assert_eq!(
+        first_at(&tray),
+        json!(5),
+        "its cell read nothing, so the record takes the node's next count"
+    );
+}
+
+#[test]
+fn a_read_of_what_rested_unread_leaves_the_tray_to_rest_again() {
+    let (_dir, tray) = told_of_both();
+    tray.rest().expect("it rests");
+    assert!(!tray.unrested(), "the file says what is held");
+    assert_eq!(read(&tray, 0).len(), 2, "its cell reads both");
+    assert!(
+        tray.unrested(),
+        "what its cell read rests with each record, so the file is behind"
+    );
+}
+
+// A record was read as soon as an answer showed it, though the
+// answer may never reach its reader: a reader that ends with its
+// answer on the way starts over from nought, and a record set aside
+// or resting then stood again at its count, beneath what that
+// reader went on from.
+#[test]
+fn a_record_shown_and_never_asked_past_rests_as_one_unread() {
+    let (dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    let again = started_again(&dir, &tray, |_| {});
+    again.stand(&second, 61_000);
+    let top = read(&again, 0)[0]["seq"].as_u64().expect("a count");
+    again.stand(&both, 62_000);
+    let told = read(&again, top);
+    assert_eq!(
+        told.len(),
+        1,
+        "the record no ask said its reader had is past the count it read to: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}
+
+#[test]
+fn a_record_set_aside_as_its_reader_starts_over_stands_again_as_one_unread() {
+    let (_dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+
+    tray.stand_asked(&second, &first_asked(), 4_000);
+    let over = read(&tray, 0);
+    assert_eq!(over.len(), 1, "its reader starts over, its first set aside");
+    tray.stand(&both, 5_000);
+    let told = read(&tray, 4);
+    assert_eq!(
+        told.len(),
+        1,
+        "an ask from nought says its reader holds no count past the record: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}
+
+// A `read` that was no yes or no read as yes: the one word of a
+// rested record whose misreading keeps a move from its cell.
+#[test]
+fn a_record_whose_rested_read_is_no_yes_or_no_stands_as_one_unread() {
+    let (dir, tray) = told_of_both();
+    let [both, _] = both_and_second();
+    assert_eq!(read(&tray, 0).len(), 2, "its cell read both");
+    let amiss = |rested: &mut Value| {
+        for record in rested["records"].as_array_mut().expect("its records") {
+            record["read"] = json!("yes");
+        }
+    };
+    let again = started_again(&dir, &tray, amiss);
+    again.stand(&both, 61_000);
+    assert_eq!(
+        first_at(&again),
+        json!(5),
+        "it takes the node's next count, as one unread does"
+    );
+}
+
+// An answer lost on its way is asked for again from nought, and an
+// ask from nought says nothing of whether the answer before it
+// reached its reader.
+#[test]
+fn a_record_shown_twice_from_nought_rests_as_one_unread() {
+    let (dir, tray) = told_of_both();
+    let [both, second] = both_and_second();
+    assert_eq!(shown(&tray, 0).len(), 2, "an answer shows both");
+    assert_eq!(shown(&tray, 0).len(), 2, "its reader starts over");
+
+    let again = started_again(&dir, &tray, |_| {});
+    again.stand(&second, 61_000);
+    let top = read(&again, 0)[0]["seq"].as_u64().expect("a count");
+    again.stand(&both, 62_000);
+    let told = read(&again, top);
+    assert_eq!(
+        told.len(),
+        1,
+        "an ask from nought is no word that its reader had the record: {told:?}"
+    );
+    assert_eq!(told[0]["want"], json!("sense@1"));
+}

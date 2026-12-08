@@ -18496,9 +18496,13 @@ node's next count, told as it was, where it did not, since a cell
 that read on meanwhile, by another of its senses, goes on from the
 highest count it was shown and would never read a record that stood
 again under it. One that waits is woken to look, as by a node's
-start. A record is read once a read of its cell's own session shows
-it, whatever count that read asked after, until it next moves; the
-person's read of a cell marks nothing. Where a change
+start. A record is read once a read of its cell's own session has
+shown it and an ask of that session has come since by a count at or
+past the record's own, until it next moves: a reader asks for what
+moved after the highest count it was shown, so that ask is its word
+that the answer reached it. One shown and then set aside is unread
+again where an ask comes by a lower count. The person's read of a
+cell marks nothing. Where a change
 beneath the sense moved meanwhile, held by another cell's sense or by
 a room, or the sense was refused first, said no longer or said in
 other words, or the gatherings stopped for a minute, it is newly
@@ -18939,8 +18943,9 @@ record up as it stood: told of each unit
 when it was and of the fields that moved then, with what the unit
 rests as holding now, so a field that moved with no word to the sense
 shows as it is. Where its cell read it since it last moved (`read`,
-which rests with the record, and is taken as so where a node built
-before this rested it) it stands at the count it moved at. It moves
+which rests with the record, is taken as so where a node built
+before this rested it, and as not so where it is no yes or no) it
+stands at the count it moved at. It moves
 at no count then, so a node's start tells no cell what it read: one
 that waits is woken to look, and is answered only where
 the record is past the count it waits after. One its cell had not

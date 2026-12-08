@@ -2194,6 +2194,16 @@ mod tests {
 
     /// Has a receptor say at `now` that the change `unit` holds
     /// `draft`; how many changes that moved.
+    /// What AAAAAA's cell reads of all it senses, asking on past the
+    /// node's count as a reader that has what it was shown does.
+    fn read_on(sensing: &Sensing) -> Vec<Value> {
+        let shown = sensing.tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone);
+        let past = sensing.tray.seq();
+        let on = sensing.tray.of("aaaaaa", "AAAAAA", past, Proof::Alone);
+        assert_eq!(on, [json!(null); 0], "nothing is past the node's count");
+        shown
+    }
+
     fn said_draft(sensing: &Sensing, unit: &str, draft: &str, now: i64) -> usize {
         let line = json!({"unit": unit, "fields": {"draft": draft}});
         let found = sensing.tray.found("changes", &[line], now);
@@ -2231,7 +2241,7 @@ mod tests {
         let (sensing, judged) = two_sensing(&three);
         sensing.keep(judged(&["aaaaaa"]), 1_000);
         assert_eq!(said_draft(&sensing, &three, "no", 2_000), 1);
-        let read = || sensing.tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone);
+        let read = || read_on(&sensing);
         let (stood, count) = (read(), sensing.tray.seq());
         assert_eq!(stood.len(), 1, "its record is read: {stood:?}");
         sensing.keep(judged(&[]), 3_000);
@@ -2433,20 +2443,20 @@ mod tests {
             sensing.opened(&open());
             sensing
         };
-        let read = |sensing: &Sensing| sensing.tray.of("aaaaaa", "AAAAAA", 0, Proof::Alone);
         let sensing = resting();
         sensing.keep(judged(&["aaaaaa", "bbbbbb"]), 1_000);
         assert_eq!(said_draft(&sensing, &three, "no", 2_000), 1);
+        let (stood, count) = (read_on(&sensing), sensing.tray.seq());
+        assert_eq!(stood.len(), 1, "its record is read: {stood:?}");
         sensing.keep(judged(&["bbbbbb"]), 3_000);
         sensing.tray.rest().expect("it rests");
         sensing.keep(judged(&["aaaaaa"]), 4_000);
-        let stood = read(&sensing);
-        assert_eq!(stood.len(), 1, "its record is read: {stood:?}");
+        assert_eq!(sensing.tray.seq(), count, "it stands again at its count");
         sensing.tray.rest().expect("it rests");
         let again = resting();
         again.keep(judged(&["aaaaaa"]), 5_000);
         assert_eq!(
-            read(&again),
+            read_on(&again),
             stood,
             "the look told of AAAAAA again as it left BBBBBB out, and the node started after: \
              AAAAAA's record rested as it stood then"
@@ -2542,7 +2552,7 @@ mod tests {
     }
 
     #[test]
-    fn a_record_under_no_count_its_cell_was_shown_stands_again() {
+    fn a_record_its_cell_never_read_stands_again_at_the_nodes_next_count() {
         let (sensing, [twelve, three]) = both_sensed();
         let said = [twelve.as_str(), three.as_str()];
         let count = sensing.tray.seq();
@@ -4148,6 +4158,11 @@ mod tests {
             .tray
             .of("aaaaaa", "AAAAAA", before, Proof::Alone);
         assert_eq!(read.len(), 1, "which the cell read");
+        let on = shared
+            .sensing
+            .tray
+            .of("aaaaaa", "AAAAAA", told, Proof::Alone);
+        assert_eq!(on, [json!(null); 0], "and it asked on past it");
         shared.sensing.tray.rest().expect("it rests");
 
         // The node starts again, and the cell asks before its sense

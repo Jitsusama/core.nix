@@ -50,9 +50,24 @@ pub(super) struct Record {
     /// The count it last moved at.
     pub(super) seq: u64,
     told: BTreeMap<Unit, Told>,
-    /// Whether a read of its cell's own session showed it since it
-    /// last moved.
-    read: bool,
+    /// How far its cell's own session has read it since it last
+    /// moved.
+    read: Read,
+}
+
+/// How far a cell's own session has read a record since it last
+/// moved. A reader asks for what moved after the highest count it
+/// was shown, so an ask by a count at or past a record's own is its
+/// word that it has what it was shown there.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Read {
+    /// No read showed it.
+    No,
+    /// A read showed it, and no ask has come since by a count at or
+    /// past its own: the answer may never have reached its reader.
+    Shown,
+    /// An ask came by a count at or past the one it was shown at.
+    Had,
 }
 
 impl Record {
@@ -72,7 +87,7 @@ impl Record {
             ended: false,
             seq,
             told: BTreeMap::new(),
-            read: false,
+            read: Read::No,
         };
         // How a change stands is judged by the sense's terms for what
         // it holds alone: `on` asks what moves, and nothing has.
@@ -109,31 +124,54 @@ impl Record {
             ended: false,
             seq,
             told: BTreeMap::new(),
-            read: false,
+            read: Read::No,
         }
     }
 
-    /// Marks this record as shown to a read of its cell's own
-    /// session; whether it was not so marked before.
-    pub(super) fn read_now(&mut self) -> bool {
-        !std::mem::replace(&mut self.read, true)
+    /// Takes in an ask of its cell's own session for what moved
+    /// after the count `after`, which shows it this record where
+    /// `shows`: one shown is marked so, and one shown before is read
+    /// once the ask is by a count at or past its own. Whether what
+    /// rests of it moved.
+    pub(super) fn asked(&mut self, after: u64, shows: bool) -> bool {
+        let had = self.read == Read::Shown && self.seq <= after;
+        if had {
+            self.read = Read::Had;
+        } else if shows && self.read == Read::No {
+            self.read = Read::Shown;
+        }
+        had
     }
 
-    /// Whether a read of its cell's own session showed it since it
-    /// last moved.
+    /// Takes in such an ask while this record is set aside, where no
+    /// answer shows it: one shown before is read where the ask is by
+    /// a count at or past its own, and unread where it is not, its
+    /// reader then holding no count that says the answer reached it.
+    pub(super) fn asked_aside(&mut self, after: u64) {
+        if self.read == Read::Shown {
+            self.read = if self.seq <= after {
+                Read::Had
+            } else {
+                Read::No
+            };
+        }
+    }
+
+    /// Whether its cell's own session read it since it last moved:
+    /// was shown it, and asked on by a count at or past its own.
     pub(super) fn was_read(&self) -> bool {
-        self.read
+        self.read == Read::Had
     }
 
     /// This record as it stands again, `next` being the node's next
     /// count: as it stood where its cell read it, and at `next`,
-    /// told as it was, where none did. A reader goes on from the
+    /// told as it was, where it did not. A reader goes on from the
     /// highest count it was shown, which may be past the count a
     /// record it has not read last moved at, so at that count it
     /// would never be read.
     pub(super) fn standing_again(mut self, next: u64) -> Self {
-        if !self.read {
-            self.seq = next;
+        if self.read != Read::Had {
+            (self.seq, self.read) = (next, Read::No);
         }
         self
     }
@@ -185,7 +223,7 @@ impl Record {
         }
         if moved {
             self.seq = seq;
-            self.read = false;
+            self.read = Read::No;
         }
         moved
     }
@@ -259,7 +297,7 @@ impl Record {
             "seq": self.seq,
             "as": reached,
             "told": told,
-            "read": self.read,
+            "read": self.read == Read::Had,
         })
     }
 
@@ -353,11 +391,16 @@ impl Record {
     }
 }
 
-/// Whether `rested` says its record was read: as it says, and read
-/// where it says nothing, as one a node built before records said so
-/// rested, which that node took up at its count whoever read it.
-fn read_as(rested: &Value) -> bool {
-    rested.get("read").and_then(Value::as_bool).unwrap_or(true)
+/// How far `rested` says its record was read: read where it says so
+/// and where it says nothing, as one a node built before records
+/// said so rested, which that node took up at its count whoever read
+/// it; and unread where it says anything else, a word that is no
+/// yes or no among them.
+fn read_as(rested: &Value) -> Read {
+    match rested.get("read").map(Value::as_bool) {
+        None | Some(Some(true)) => Read::Had,
+        Some(_) => Read::No,
+    }
 }
 
 /// Whose a record is, as it rests: a digest of its cell's address and
