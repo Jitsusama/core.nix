@@ -443,7 +443,12 @@ The harness mesh's messages and presence, carried between machines:
   JSON lines it once printed asks for them with `-o json`, which prints
   each whole as a JSON line. `mycelium said` prints what you said to
   sessions through this machine, with when each was taken up and
-  answered.
+  answered. On a room, where a session has no node's socket,
+  `unanswered`, `forage` and `messages` ask the worker socket it is
+  told for what that room's node holds, and no other machine: a hold
+  its node started looser than strict reads them, every seat's among
+  them, and a strict one is refused, since what a strict session
+  reads, a stranger's text may ask it to say.
 - `mycelium swarm` shows the realm's teams in a terminal, nested as
   they are and those needing you first, with how many of each one's
   sessions need you, are stuck, move or wait; `mycelium swarm <TEAM>`
