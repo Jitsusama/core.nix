@@ -4625,6 +4625,62 @@ mod tests {
         );
     }
 
+    /// Puts at `path` a stand-in tool that says `said` only once
+    /// seven seconds have passed, longer than any tool is waited on.
+    fn slow(path: &Path, said: &str) {
+        crate::stand_in::program(path, &format!("#!/bin/sh\nsleep 7\n{said}"));
+    }
+
+    #[test]
+    fn a_mac_whose_ps_goes_on_past_its_time_proves_nothing_and_says_so() {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let log = log_of(logs.path(), "s-own");
+        let root = tools(&[LISTED_58], &[(58, &log)], 0);
+        slow(
+            &root.path().join("bin/ps"),
+            &format!("echo '{LISTED_58}'\n"),
+        );
+        assert!(
+            proved(
+                &[macs_claim("s-own", 58, STARTED_58)],
+                &Processes::Listed(root.path().into()),
+                hosts.path(),
+                logs.path()
+            )
+            .is_err_and(|why| why.contains("this machine's processes can't be listed")),
+            "a `ps` still running when its time is up is waited on no longer, whatever it \
+             would have listed"
+        );
+    }
+
+    #[test]
+    fn a_macs_lsof_that_goes_on_past_its_time_tells_of_no_log_held() {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let log = log_of(logs.path(), "s-own");
+        let root = tools(&[LISTED_58], &[(58, &log)], 0);
+        slow(
+            &root.path().join("usr/sbin/lsof"),
+            &format!("echo 'n{}'\n", log.display()),
+        );
+        assert_eq!(
+            proved(
+                &[macs_claim("s-own", 58, STARTED_58)],
+                &Processes::Listed(root.path().into()),
+                hosts.path(),
+                logs.path()
+            ),
+            Ok(Vec::new()),
+            "an `lsof` still running when its time is up is waited on no longer, whatever \
+             it would have named"
+        );
+    }
+
     #[test]
     fn a_session_claimed_twice_on_a_mac_is_refused_as_anywhere() {
         let twice = [
