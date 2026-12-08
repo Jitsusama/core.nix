@@ -444,14 +444,16 @@ fn fetches_from(origin: &str, repository: &Repository<'_>) -> bool {
 }
 
 /// The cell a sprout says it came from, where it is one: a mesh address
-/// or a quest's id, letters, digits and dashes, since its words go into a
-/// command the session is told to run.
+/// or a quest's id, letters, digits and dashes, and no dash first, since
+/// its words go into a command the session is told to run, where one
+/// opening with a dash would read as a flag.
 ///
 /// # Errors
 ///
 /// When `from` is anything else.
 pub fn origin_cell(from: &str) -> Result<&str, String> {
     let is_cell = (1..=40).contains(&from.len())
+        && !from.starts_with('-')
         && from.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
     if is_cell {
         Ok(from)
