@@ -885,6 +885,35 @@ impl Easing {
         self.history.on_way(on_way);
     }
 
+    /// One beginning as its node starts to ease `here`, `now`: as
+    /// [`Easing::after`], of each carry `kept` and each its own lines
+    /// in `folder` say it made within the day ([`eased_lately`]).
+    ///
+    /// # Errors
+    ///
+    /// Why, while its own lines can't be read.
+    pub fn begun(
+        kept: &[Kept],
+        folder: &Path,
+        here: &str,
+        daily: usize,
+        now: Timestamp,
+    ) -> Result<Self, String> {
+        Ok(Self::after(kept, eased_lately(folder, here, now)?, daily))
+    }
+
+    /// Notes how acting on `line`, a look's choice, went, `at`: a carry
+    /// refused ([`Easing::refused`]). Its record is kept before the
+    /// session is told, so one refused then would stand ordered, on its
+    /// way, till stuck.
+    pub fn after_act(&mut self, line: &Value, at: Timestamp) {
+        if let Some(chosen) = chosen(line)
+            && line.get("refused").is_some()
+        {
+            self.refused(&chosen.session, at);
+        }
+    }
+
     /// Notes that the carry of `session` its look chose was refused as
     /// the session was told of it, `at`, so that carry holds no other
     /// once the cooldown is out; a later carry of it still does. A

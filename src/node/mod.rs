@@ -14949,19 +14949,8 @@ impl<S: Store> Shared<S> {
             let now = jiff::Timestamp::now();
             let (workers, only) = onto.looked().await;
             if easing.is_none() {
-                let (folder, machine) = (eases.folder.clone(), self.machine.clone());
-                let own_lines = tokio::task::spawn_blocking(move || {
-                    easing::eased_lately(&folder, &machine, now)
-                })
-                .await
-                .unwrap_or_else(|error| Err(error.to_string()));
-                match self
-                    .carried_lately(now)
-                    .await
-                    .and_then(|kept| Ok((kept, own_lines?)))
-                {
-                    Ok((kept, own_lines)) => {
-                        let mut after = Easing::after(&kept, own_lines, eases.daily);
+                match self.eases_after(&eases, now).await {
+                    Ok(mut after) => {
                         // From what its looks hold, so the log says the
                         // count they run on, not the one it was told.
                         said!("{}", eases_said(after.carries_a_day(), eases.carries));
@@ -15001,14 +14990,7 @@ impl<S: Store> Shared<S> {
                 parking = Some(back);
             }
             if let Some(line) = line {
-                let mut line = self.act_to_ease(eases.carries, line).await;
-                // Its record is kept before the session is told, so one
-                // refused then would stand ordered, on its way, till stuck.
-                if let Some(chosen) = easing::chosen(&line)
-                    && line.get("refused").is_some()
-                {
-                    easing.refused(&chosen.session, jiff::Timestamp::now());
-                }
+                let mut line = self.acts_to_ease(easing, eases.carries, line).await;
                 if let Some(parking) = &mut parking {
                     self.sleep_to_ease(&mut line, parking, easing, now).await;
                 }
@@ -15123,6 +15105,32 @@ impl<S: Store> Shared<S> {
                 std::collections::BTreeSet::new(),
             )
         })
+    }
+
+    /// What this node's looks begin from as it starts to ease, `now`:
+    /// the carries kept here, which say what moved lately, and its own
+    /// lines in `eases.folder` ([`Easing::begun`]), or why either can't
+    /// be read; why the carries can't comes first.
+    async fn eases_after(&self, eases: &Eases, now: jiff::Timestamp) -> Result<Easing, String> {
+        let kept = self.carried_lately(now).await?;
+        let (folder, machine, daily) = (eases.folder.clone(), self.machine.clone(), eases.daily);
+        tokio::task::spawn_blocking(move || Easing::begun(&kept, &folder, &machine, daily, now))
+            .await
+            .unwrap_or_else(|error| Err(error.to_string()))
+    }
+
+    /// `line`, a look's choice, once its carry is made where `carries`
+    /// says to ([`Self::act_to_ease`]), with `easing` told how that
+    /// went ([`Easing::after_act`]).
+    async fn acts_to_ease(
+        &self,
+        easing: &mut Easing,
+        carries: bool,
+        line: serde_json::Value,
+    ) -> serde_json::Value {
+        let line = self.act_to_ease(carries, line).await;
+        easing.after_act(&line, jiff::Timestamp::now());
+        line
     }
 
     /// `line`, a look's choice, once its carry is made where `carries`
