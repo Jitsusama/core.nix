@@ -8034,7 +8034,9 @@ A session whose presence says
 refuse a carry to a room, as one holding a tree no room takes, is
 carried nowhere by a look, which says its words and counts no carry
 for it; said in any other shape but `null`, it can't be read, which
-keeps it too. It is still put to sleep as any is.
+keeps it too: an empty or blank line, and `false`, are such shapes,
+so a session that would refuse none removes the key or says `null`.
+It is still put to sleep as any is.
 A session waiting on a secret's release
 or a password prompt waits inside its turn, so it stays as one in a
 turn. What a session is part
