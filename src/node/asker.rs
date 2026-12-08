@@ -24,7 +24,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -67,6 +67,16 @@ const PS: &str = "bin/ps";
 
 /// Where `lsof` is found under the folder a machine's tools are in.
 const LSOF: &str = "usr/sbin/lsof";
+
+/// How long a machine's tool is waited on. `ps` and `lsof` answer in
+/// well under a second, and one that answers nothing, as `lsof` may
+/// of a file on a mount that answers nothing, would hold the thread
+/// that asked for as long as it ran.
+const PATIENCE: Duration = Duration::from_secs(5);
+
+/// How often a tool that has said all it will is looked at for
+/// having ended.
+const LOOKED_AT_EVERY: Duration = Duration::from_millis(5);
 
 /// The months, as `ps` names them where it is asked in the C locale.
 const MONTHS: [&str; 12] = [
@@ -164,9 +174,11 @@ impl Processes {
             }),
             Self::Listed(root) => {
                 let listed = tool(root, PS)
-                    .and_then(|mut ps| ps.args(["-axo", "pid=,ppid=,comm="]).output().ok())
-                    .filter(|ran| ran.status.success())
-                    .map(|ran| listing(&String::from_utf8_lossy(&ran.stdout)))
+                    .and_then(|mut ps| {
+                        ps.args(["-axo", "pid=,ppid=,comm="]);
+                        ran(ps)
+                    })
+                    .map(|listed| listing(&String::from_utf8_lossy(&listed)))
                     .unwrap_or_default();
                 walk(&|process| listed.get(&process).map(|(_, parent)| *parent))
             }
@@ -283,13 +295,13 @@ impl Processes {
                 })
             }
             Self::Listed(root) => {
-                let Some(listed) = tool(root, PS)
-                    .and_then(|mut ps| ps.args(["-axo", "pid=,ppid=,comm="]).output().ok())
-                    .filter(|ran| ran.status.success())
-                else {
+                let Some(listed) = tool(root, PS).and_then(|mut ps| {
+                    ps.args(["-axo", "pid=,ppid=,comm="]);
+                    ran(ps)
+                }) else {
                     return Told::Untold;
                 };
-                let listed = listing(&String::from_utf8_lossy(&listed.stdout));
+                let listed = listing(&String::from_utf8_lossy(&listed));
                 forebears(pid, |process| listed.get(&process).cloned())
             }
             Self::Unattended(_) => Told::Agent(UNATTENDED.to_owned()),
@@ -1649,6 +1661,46 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
     root.is_absolute().then(|| Command::new(root.join(name)))
 }
 
+/// What `tool` wrote to its output, where it ended well inside
+/// [`PATIENCE`]; none where it couldn't be started, ended badly, or
+/// was still running or still writing when that time was up, in
+/// which case it is killed and waited for, so none is left running.
+/// It is given no input, and what it says of its errors goes nowhere.
+fn ran(mut tool: Command) -> Option<Vec<u8>> {
+    use std::io::Read as _;
+    let asked = Instant::now();
+    let mut child = tool
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let (said, heard) = std::sync::mpsc::channel();
+    // Read apart, so a tool that writes nothing and never ends is
+    // waited on no longer than one that ends.
+    if let Some(mut output) = child.stdout.take() {
+        std::thread::spawn(move || {
+            let mut wrote = Vec::new();
+            let _ = said.send(output.read_to_end(&mut wrote).map(|_| wrote));
+        });
+    }
+    let wrote = heard.recv_timeout(PATIENCE).ok().and_then(Result::ok);
+    let ended = loop {
+        match child.try_wait() {
+            Ok(Some(ended)) => break Some(ended),
+            Ok(None) if wrote.is_some() && asked.elapsed() < PATIENCE => {
+                std::thread::sleep(LOOKED_AT_EVERY);
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break None;
+            }
+        }
+    };
+    ended.filter(std::process::ExitStatus::success).and(wrote)
+}
+
 /// The owners `claims` prove on a machine that tells of its processes
 /// by the tools under `root`, as a Mac does, whose kernel counts no
 /// ticks: there a presence says when its owner started in
@@ -1660,7 +1712,8 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 /// in `logs` among the files it holds open. No host's record is read
 /// here, so a claim that names a host proves nothing.
 /// `ps` is asked once for every claim, and `lsof` only of a process
-/// whose claim the listing backs.
+/// whose claim the listing backs; each is waited on no longer than
+/// [`PATIENCE`], and one still running then tells nothing ([`ran`]).
 ///
 /// This fences habit and no more, as [`proved`] does for a session no
 /// fence holds: any process of the account may name itself `pi`, write
@@ -1675,12 +1728,10 @@ fn proved_listed(claims: &[Claim], root: &Path, logs: &Path) -> Result<Vec<(Stri
         .and_then(|mut ps| {
             ps.args(["-axo", "pid=,lstart=,comm="])
                 .env("TZ", "UTC")
-                .env("LC_ALL", "C")
-                .output()
-                .ok()
+                .env("LC_ALL", "C");
+            ran(ps)
         })
-        .filter(|ran| ran.status.success())
-        .map(|ran| starts(&String::from_utf8_lossy(&ran.stdout)))
+        .map(|listed| starts(&String::from_utf8_lossy(&listed)))
         .ok_or_else(|| {
             "this machine's processes can't be listed, so who owns a session can't be \
              proved and no carry is ordered"
@@ -1758,16 +1809,17 @@ fn second_of(month: &str, day: &str, time: &str, year: &str) -> Option<i64> {
 
 /// Whether process `pid` holds open the log pi keeps of `session` in
 /// `logs`, as `lsof -p PID -Fn` under `root` names each file it holds
-/// open, on a line that begins `n`, and ends well ([`holds_log`]).
+/// open, on a line that begins `n`, and ends well in its time
+/// ([`holds_log`], [`ran`]).
 fn lists_log(root: &Path, pid: i32, logs: &Path, session: &str) -> bool {
-    let Some(held) = tool(root, LSOF)
-        .and_then(|mut lsof| lsof.args(["-p", &pid.to_string(), "-Fn"]).output().ok())
-        .filter(|ran| ran.status.success())
-    else {
+    let Some(held) = tool(root, LSOF).and_then(|mut lsof| {
+        lsof.args(["-p", &pid.to_string(), "-Fn"]);
+        ran(lsof)
+    }) else {
         return false;
     };
     let named = format!("_{session}.jsonl");
-    String::from_utf8_lossy(&held.stdout)
+    String::from_utf8_lossy(&held)
         .lines()
         .filter_map(|line| line.strip_prefix('n'))
         .any(|log| is_log(Path::new(log), logs, &named))
