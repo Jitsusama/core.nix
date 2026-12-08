@@ -87,10 +87,17 @@ QtObject {
                     + `"${got}", not "${want}"`);
         }
         // A question or a yes holds an ask open; a want of another kind,
-        // or none, doesn't.
+        // or none, doesn't, nor does a yes that only shows him a look to
+        // read, whose session his words then reach as a talk: one with a
+        // choice of its own, or taking his words, still asks.
+        const shown = (choices, more) => ({ wants: { kind: "approval",
+            ask: Object.assign({ choices: choices }, more) } });
         const asking = [
             [{ wants: { kind: "question" } }, true],
             [{ wants: { kind: "approval" } }, true],
+            [shown([{ value: "seen", label: "Just See" }], {}), false],
+            [shown([{ value: "seen", label: "Just See" }], { allowOther: true }), true],
+            [shown([{ value: "post", label: "Post It" }], {}), true],
             [{ wants: { kind: "action" } }, false],
             [{ wants: null }, false],
             [undefined, false]
