@@ -238,6 +238,9 @@
           pkgs.git
         ];
       }
+      # Kept in Nix because it is this check's whole body, run only inside
+      # this derivation on the code-health Nix builds, and what it asks is
+      # judged in Rust, by src/due.rs's own cases.
       ''
         export HOME=$TMPDIR GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
         git init -q repo

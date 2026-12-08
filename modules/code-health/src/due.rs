@@ -59,6 +59,8 @@ fn why(hour: Option<&str>, today: Date, zone: &TimeZone) -> Option<String> {
 /// `code-health due [FOLDER]`: says why a read is due by the hour's file
 /// in `folder`, or fails, as a question's no, where today's is made.
 pub fn said(context: &Context, folder: &Path) -> Result<(), Failure> {
+    // An hour's file not there, or one that can't be read, is no read
+    // made: `why` says a read is due and that none is written yet.
     let hour = fs::read_to_string(folder.join("hour.json")).ok();
     let now = Zoned::now();
     let Some(why) = why(hour.as_deref(), now.date(), now.time_zone()) else {
