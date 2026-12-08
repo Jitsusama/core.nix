@@ -515,6 +515,7 @@ mod tests {
             leaves: format!("its folder stays ({address})."),
             talk: None,
             on_map: None,
+            carries_home: None,
             ranked: Ranked {
                 note: String::new(),
                 side: String::new(),
@@ -798,6 +799,45 @@ mod tests {
             row.on_map = Some(link.to_owned());
         }
         shown
+    }
+
+    /// One whose quest runs on another machine carries it home from a row
+    /// inside, named as the launcher names it, and one under it from its
+    /// own row, each act the node's own ask whole, which the shell sends
+    /// the node itself and never asks of this daemon (Agents.qml's
+    /// topCarryBack).
+    #[test]
+    fn one_on_another_machine_carries_its_quest_home_from_a_row_inside() {
+        const AWAY: &[&str] = &["talk", "pause", "carry", "stop"];
+        let away = |address: &str, depth| {
+            let mut shown = row(address, "working", depth, AWAY);
+            if let Shown::Session(row) = &mut shown {
+                row.carries_home = Some((format!("QEST-20261115-{address}"), "skiff".to_owned()));
+            }
+            shown
+        };
+        let rows = top(&[away("HARBOR", 0), away("TIDES1", 1)]);
+        let carry = found(&rows, "row:agents-top:HARBOR:carry");
+        assert_eq!(carry["name"], "Carry Home", "named by the words: {carry}");
+        assert_eq!(
+            carry["acts"],
+            json!([{"key": "verb:agent:carry",
+                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff"}}]),
+            "its one act is the node's ask, whole: {carry}"
+        );
+        let under = found(&rows, "row:agents-top:TIDES1");
+        let asked: Vec<&Value> = under["acts"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|act| act["key"] == "verb:agent:carry")
+            .map(|act| &act["ask"])
+            .collect();
+        assert_eq!(
+            asked,
+            [&json!({"ask": "carry", "quest": "QEST-20261115-TIDES1", "to": "skiff"})],
+            "one under it carries its own quest from its own row: {under}"
+        );
     }
 
     /// Told of a map, an orchestration's place on it is a row inside, in

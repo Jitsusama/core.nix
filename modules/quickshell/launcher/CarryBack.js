@@ -27,7 +27,10 @@ function keyed(row, key, daemon) {
 // Carry Back as `served` holds it, its `row` served under `key` by
 // `daemon` with the node's `ask`: the row, keyed as keyed says, reads as carrying back in
 // `said`'s words until the node says the carry has ended, and a refusal is
-// said on it in the node's own words. Only the ask asked rebuilds is sent;
+// said on it in the node's own words. A session's own row, which the shell keys itself, says
+// its key as `shown`, and carries its quest home by the same ask (Agents.qml's carryHome). Once
+// carried, `shell.carried`, where it has one, is told where it went. Only the ask asked
+// rebuilds is sent;
 // one that isn't a carry is never sent, and is refused on the row in
 // `said`'s words, since only a row carrying back has a refusal said on it.
 // All of it is here, where carry-back.qml reaches it, so Agents.qml
@@ -35,7 +38,7 @@ function keyed(row, key, daemon) {
 // left in Agents.qml, the key it chose went unchecked (core.nix#7099's round).
 function carry(served, said, shell) {
     const { row, key, daemon } = served;
-    const shown = keyed(row, key, daemon);
+    const shown = served.shown ?? keyed(row, key, daemon);
     const ask = asked(served.ask);
     let answered = false;
     shell.becomes(shown, {
@@ -50,10 +53,26 @@ function carry(served, said, shell) {
         const end = ended(answer, said);
         if (end.done) {
             answered = true;
+            shell.carried?.(landed(answer, said));
         } else {
             shell.refused(shown, end.why);
         }
     });
+}
+
+// Where a carry that ended carried went, in `said`'s words, naming the machine the node says
+// its sessions started on; "" where it names none or the words have none for it.
+function landed(answer, said) {
+    const machine = answer?.carried?.machine;
+    return typeof machine === "string" && MACHINE.test(machine)
+        ? String(said.carried ?? "").replace("{machine}", machine) : "";
+}
+
+// The ask a session's row was served with its act `key` (modules/agents/src/row.rs's act), or
+// undefined where its row serves none, as before its row is held. Only a carry is rebuilt from
+// it (asked), so anything else there is refused on the row.
+function servedWith(rowActs, key) {
+    return (Array.isArray(rowActs) ? rowActs : []).find(one => one?.key === key)?.ask;
 }
 
 // The node's ask `served` names, or null for anything but a carry of a

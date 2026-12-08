@@ -306,7 +306,7 @@ Provider {
     // ReadyRows' own row, whose Return asked the daemon it whole
     // (council-20261130T163541066-000002, F1).
     function topCarryBack(key, one, row) {
-        if (one.key !== "verb:carry:back")
+        if (one.key !== "verb:carry:back" && one.key !== "verb:agent:carry")
             return null;
         return thing({
             key: KeysServed.keyServed(one.key, top.servedBy),
@@ -315,18 +315,42 @@ Provider {
             glyph: Words.glyph(one.key),
             hue: "action",
             stays: true,
-            run: () => provider.carryBack(key, row, one.ask)
+            run: () => provider.carryBack({ row, key, ask: one.ask, daemon: top.servedBy },
+                one.key)
         });
     }
 
-    function carryBack(key, row, ask) {
-        CarryBack.carry({ row, key, ask, daemon: top.servedBy },
-            Words.of("verb:carry:back").said ?? {}, {
+    // `served` carried as its act `verb` words it: Carry Back on a carry,
+    // or Carry Home on a session of a quest on another machine, whose
+    // foot says where it went once the node has carried it.
+    function carryBack(served, verb) {
+        CarryBack.carry(served, Words.of(verb).said ?? {}, {
             becomes: (shown, side, name, doing, until) =>
                 provider.becomes(shown, side, name, doing, until),
             refused: (shown, why) => provider.refused(shown, why),
-            find: (asked, answered) => node.find(asked, answered)
+            find: (asked, answered) => node.find(asked, answered),
+            carried: where => {
+                if (where !== "")
+                    provider.told = where;
+            }
         });
+    }
+
+    // Carry Home on a session's own row: its quest carried to this machine
+    // from the one it runs on, in one press, whoever started it there
+    // (Joel, 2026-12-08, told to type the node's command: "why are you
+    // telling me to type commands in windows?"). The ask is the one its
+    // row was served (row.rs's act), sent to the node by the shell itself
+    // as Carry Back's is, and its row reads as carrying home until the
+    // node answers, a refusal said on it in the node's own words: a quest
+    // whose sessions run on two machines is the node's to refuse.
+    function carryHome(session) {
+        const served = rowsKind?.held?.[`row:agents:${session.address}`]?.row?.acts;
+        carryBack({
+            row: { name: session.title },
+            shown: `agent:${session.address}`,
+            ask: CarryBack.servedWith(served, "verb:agent:carry")
+        }, "verb:agent:carry");
     }
 
     // Go To on a served orchestration is the shell's, as a session's own is
@@ -364,7 +388,8 @@ Provider {
                 const acts = top.actsOf(row);
                 const steps = acts.some(one => one.step === "rows");
                 const drawer = provider.drawerOf(address);
-                // Those that stand on its line: Map is a step inside (SessionRow.lined).
+                // Those that stand on its line: Map and Carry Home are a step inside
+                // (SessionRow.lined).
                 const lined = steps ? top.actsNamed(drawer, [], null) : SessionRow.linedOnly(
                     top.actsNamed(drawer, acts, null), acts.map(one => one.key));
                 // None marked as Return's where Return does none of them.
@@ -379,7 +404,7 @@ Provider {
     }
 
     // What's served inside an orchestration that its drawer's line leaves
-    // to the step inside: Map, of its acts (SessionRow.lined), and each
+    // to the step inside: Map and Carry Home, of its acts (SessionRow.lined), and each
     // talk Joel had with it. The drawer names a row stepping into rows by
     // what's inside it (Showing.acted), so the row says so itself. A talk
     // is no act: the Void's line of acts ran on into every line he had
@@ -2005,6 +2030,10 @@ Provider {
             // since the session wakes in its own window without the focus.
             wake: () => act("wake", { stays: true, run: () => provider.wakeNow(current()) }),
             pause: () => act("pause", { run: steered("pause") }),
+            // Carry Home keeps the launcher, its row reading as carrying
+            // home at once, since the node takes minutes to end its
+            // sessions there and start them here.
+            carry: () => act("carry", { stays: true, run: () => provider.carryHome(current()) }),
             resume: () => act("resume", { run: steered("resume") }),
             // Stop ends the turn under way, which nothing puts back, so it's
             // an ending: Return writes :interrupt and a second runs it, as d

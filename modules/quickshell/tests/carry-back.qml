@@ -80,6 +80,7 @@ QtObject {
             "row:program:firefox");
 
         carrying();
+        carryingHome();
     }
 
     // A shell's calls recorded in order, and the node's answer held to be
@@ -96,6 +97,51 @@ QtObject {
             shell.answer = answered;
         };
         return shell;
+    }
+
+    // A session's own row carries its quest home by the ask its row was
+    // served, on the key the shell made its row with, and says where it
+    // went once the node has carried it.
+    function carryingHome() {
+        const ask = { ask: "carry", quest: "QEST-20261115-HARBOR", to: "skiff" };
+        const acts = [{ key: "verb:agent:talk", ask: { ask: "talk", address: "P" } },
+            { key: "verb:agent:carry", ask }];
+        Expect.same("a session's Carry Home is asked as its row served it",
+            CarryBack.servedWith(acts, "verb:agent:carry"), ask);
+        Expect.same("and a row serving none has none to ask",
+            [CarryBack.servedWith(acts.slice(0, 1), "verb:agent:carry"),
+                CarryBack.servedWith(undefined, "verb:agent:carry")], [undefined, undefined]);
+        const words = { carrying: "carrying home", carried: "carried home to {machine}",
+            unasked: "its row named no carry to send" };
+        const side = { side: "carrying home", sideItems: [{ said: "carrying home", keep: 4 }] };
+
+        const home = recording();
+        const went = [];
+        home.carried = where => went.push(where);
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask }, words, home);
+        Expect.same("its row reads as carrying home under the key the shell made it with",
+            home.told, [["becomes", "agent:P", side, "Harbour", "carry back"], ["find", ask]]);
+        Expect.same("with nothing said of where while the node hasn't answered", went, []);
+        home.answer({ id: 3, carried: { step: "carried", state: "done", machine: "skiff",
+            sessions: [{ address: "P", held: "h-1", attach: [] }] } });
+        Expect.same("and once carried, where it went is said, as the node names it",
+            [home.until.done(), went], [true, ["carried home to skiff"]]);
+
+        const unnamed = recording();
+        const nowhere = [];
+        unnamed.carried = where => nowhere.push(where);
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P", ask }, words, unnamed);
+        unnamed.answer({ id: 3, carried: { step: "carried", state: "done",
+            machine: "skiff\u001b[2J" } });
+        Expect.same("a machine's name it can't be is never said",
+            [unnamed.until.done(), nowhere], [true, [""]]);
+
+        const unserved = recording();
+        CarryBack.carry({ row: { name: "Harbour" }, shown: "agent:P",
+            ask: CarryBack.servedWith([], "verb:agent:carry") }, words, unserved);
+        Expect.same("a row served no carry asks the node nothing, and says so on its row",
+            unserved.told, [["becomes", "agent:P", side, "Harbour", "carry back"],
+                ["refused", "agent:P", "its row named no carry to send"]]);
     }
 
     function carrying() {

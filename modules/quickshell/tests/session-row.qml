@@ -150,20 +150,23 @@ QtObject {
             false], [`xdg-open ${place}`]]);
         if (opening !== wanted)
             failures.push(`a session's Map act opens only what the daemon served: ${opening}`);
-        // Its drawer's line of acts leaves Map to the step inside, and
+        // Its drawer's line of acts leaves Map and Carry Home to the step inside, and
         // names every other act it's offered that the words know, in their
         // order, Return's by its mark: a fifth act took a second line from
         // the drawer's prose, and an act a newer daemon serves, which the
         // words say back as its key, is none this shell can do (Y2YBTS,
         // 2026-12-05).
         const worded = { "verb:agent:switch": "Go To", "verb:agent:talk": "Talk",
-            "verb:agent:map": "Map", "verb:agent:pause": "Pause" };
+            "verb:agent:map": "Map", "verb:agent:pause": "Pause",
+            "verb:agent:carry": "Carry Home" };
         const line = ids => SessionRow.named(ids, "talk", key => worded[key] ?? key)
             .map(one => `${one.key}${one.name}`).join(" ");
         const lined = [line(SessionRow.offered(mapped, "verb:agent:talk", ["talk"]).ids),
-            line(["switch", "soar", "talk", "map", "pause"]), line(["soar"]), line([])].join("; ");
+            line(["switch", "soar", "talk", "map", "pause", "carry"]), line(["soar"]),
+            line([])].join("; ");
         if (lined !== "Go To \u21b5Talk Pause; Go To \u21b5Talk Pause; ; ")
-            failures.push(`a session's drawer names each act it can do, but Map: ${lined}`);
+            failures.push("a session's drawer names each act it can do, but Map and Carry Home: "
+                + lined);
         // Where Return's own act is the one left off, no other takes its
         // mark: the line marks none, rather than one Return doesn't do.
         const unmarked = ["soar", "map"].map(marked => SessionRow.named(
@@ -194,7 +197,10 @@ QtObject {
         if (nameless !== "")
             failures.push(`each maker in the view's source is read by its name: ${nameless}`);
         const makes = readAs.filter(found => found !== null).map(found => found[1]);
-        const shellOffers = ["map"];
+        // Map and Carry Home are the daemon's alone to offer, where it was
+        // told of a map and where a session's quest runs on another
+        // machine, so the shell's own list holds neither.
+        const shellOffers = ["map", "carry"];
         for (const stands of ["working", "paused", "parked"])
             for (const windowed of [true, false])
                 for (const id of SessionRow.acts(stands, windowed, true))

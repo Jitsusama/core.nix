@@ -5,7 +5,7 @@
   and left off that line where the words don't know it, no other act taking Return's mark
   from it, a served row made without it, saying where it was Return's so Return does no
   other act, and an act's own row not made at all, each act the view's own source makes
-  having a word, its
+  having a word, Map and Carry Home, which only the daemon offers, among them, its
   drawer's times are worded by the clock, the sessions beside the one drawn are found
   to watch their drawers ahead, what it landed is kept past its end, the landing he's on is
   the one whose drawer is out or whose step he stands in, and what a Reopen Them

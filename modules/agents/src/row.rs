@@ -103,6 +103,11 @@ pub struct Known<'a> {
     /// the machine serves no map, so no row offers a link that leads
     /// nowhere.
     pub map: Option<&'a str>,
+    /// This machine, as the node names it, which a quest on another is
+    /// carried home to: the machine of a session here, so none while no
+    /// session runs here, and no row then offers a carry the node
+    /// couldn't place.
+    pub home: Option<&'a str>,
 }
 
 /// Where a row is placed: how deep, and whether it orchestrates others.
@@ -175,6 +180,11 @@ pub struct Row {
     /// what its Map act opens (`act`).
     #[serde(skip)]
     pub on_map: Option<String>,
+    /// The carry that brings it home, its quest and this machine, where
+    /// it runs on another. Served only as what its Carry Home act has
+    /// the shell ask the node (`act`).
+    #[serde(skip)]
+    pub carries_home: Option<(String, String)>,
     pub ranked: Ranked,
 }
 
@@ -388,6 +398,8 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
     .filter(|item| !item.said.is_empty())
     .collect();
     let placed = on_map(known.map, address);
+    let carries_home = carries_home(session, known.home);
+    let acts = standing::acts(stands, windowed, session.here(), placed.is_some());
     Row {
         key: format!("agent:{address}"),
         name: title,
@@ -414,10 +426,15 @@ pub fn row(session: Session, place: Place, known: &Known, words: &Words) -> Row 
         } else {
             standing::returns(stands, windowed)
         },
-        acts: standing::acts(stands, windowed, session.here(), placed.is_some()),
+        acts: if carries_home.is_some() {
+            standing::with_carry(acts)
+        } else {
+            acts
+        },
         leaves: leaves(session, known, words),
         talk: None,
         on_map: placed,
+        carries_home,
         ranked: Ranked {
             note: joined(&[&under, &noted]),
             side: said_of(&ranked_items),
@@ -451,10 +468,18 @@ impl Row {
     /// place of (modules/keys/language.toml). Map asks the daemon nothing:
     /// it's served as a link to open, whole (ready-rows.md's open act), so
     /// the shell builds no link of its own, opens only what was served, and
-    /// a served row does it as any row's open act is done.
+    /// a served row does it as any row's open act is done. Carry Home's
+    /// ask is the node's, never this daemon's: the node carries a quest
+    /// only for the person's own login and tells that by who asks, so the
+    /// shell sends it the ask as served (carries.rs's `back`), and this
+    /// daemon, asked it, steers nothing (acts.rs's `steer_of`).
     pub fn act(&self, id: &str) -> Value {
         if let Some(open) = self.on_map.as_ref().filter(|_| id == "map") {
             return json!({"key": "verb:agent:map", "open": open});
+        }
+        if let Some((quest, home)) = self.carries_home.as_ref().filter(|_| id == "carry") {
+            return json!({"key": "verb:agent:carry",
+                "ask": {"ask": "carry", "quest": quest, "to": home}});
         }
         let address = self.key.trim_start_matches("agent:");
         let mut act = json!({"key": format!("verb:agent:{id}"),
@@ -497,6 +522,13 @@ impl Row {
 /// own, a receptor's name with a space or a slash, still names that cell.
 /// None where the daemon was told of no map, or for one with no address,
 /// which is no cell the map could find.
+fn carries_home(session: Session, home: Option<&str>) -> Option<(String, String)> {
+    let (quest, home) = (session.quest(), home?);
+    let away = !session.here() && session.machine() != home;
+    (away && session.reachable() && !quest.is_empty() && !home.is_empty())
+        .then(|| (quest.to_owned(), home.to_owned()))
+}
+
 fn on_map(map: Option<&str>, address: &str) -> Option<String> {
     const HEX: &[u8; 16] = b"0123456789ABCDEF";
     let map = map.filter(|_| !address.is_empty())?;
@@ -646,6 +678,7 @@ mod tests {
         sharing: bool,
         put_off: Vec<String>,
         map: Option<&'static str>,
+        home: Option<&'static str>,
     }
 
     fn given() -> Given {
@@ -655,6 +688,7 @@ mod tests {
             sharing: false,
             put_off: Vec::new(),
             map: None,
+            home: None,
         }
     }
 
@@ -676,6 +710,7 @@ mod tests {
             shape: &|id| (id == "s-lead").then_some("shapeSquare"),
             put_off: &|one| given.put_off.contains(&one.address().to_owned()),
             map: given.map,
+            home: given.home,
         };
         row(Session(record), place, &known, &words())
     }
@@ -1055,6 +1090,74 @@ mod tests {
         assert_eq!(unnamed.acts.join(" "), "switch talk pause stop close");
     }
 
+    /// Joel, 2026-12-08, told to type `mycelium carry` at a prompt to
+    /// bring a quest home from a room: "why are you telling me to type
+    /// commands in windows?". The node carries a whole quest from the one
+    /// machine its sessions run on, whoever started it there, so every
+    /// session of a quest on another machine offers it, not only one an
+    /// orchestrator carried out.
+    #[test]
+    fn one_on_another_machine_carries_its_quest_home_and_no_other_does() {
+        let home = Given {
+            home: Some("skiff"),
+            ..given()
+        };
+        let acts =
+            |record: &Value, given: &Given| made(record, Place::default(), given).acts.join(" ");
+        let mut record = working();
+        record["presence"]["questInfo"]["id"] = json!("QEST-20261115-HARBOR");
+        assert_eq!(
+            acts(&record, &home),
+            "switch talk pause stop close",
+            "one here has nowhere to be carried"
+        );
+        record["here"] = json!(false);
+        record["machine"] = json!("tern");
+        let away = made(&record, Place::default(), &home);
+        assert_eq!(
+            away.acts.join(" "),
+            "switch talk pause carry stop",
+            "it comes after what holds it and before what ends its turn"
+        );
+        assert_eq!(
+            away.act("carry"),
+            json!({"key": "verb:agent:carry",
+                "ask": {"ask": "carry", "quest": "QEST-20261115-HARBOR", "to": "skiff"}}),
+            "its ask is the node's own, the quest and this machine, for the shell to send"
+        );
+        assert_eq!(
+            acts(&record, &given()),
+            "switch talk pause stop",
+            "with no session here this machine has no name to carry it to"
+        );
+        let mut parked = record.clone();
+        parked["presence"]["state"] = json!("parked");
+        assert_eq!(
+            acts(&parked, &home),
+            "wake talk carry",
+            "one parked there is carried as one running is"
+        );
+        let mut lost = record.clone();
+        lost["state"] = json!("unreachable");
+        assert_eq!(
+            acts(&lost, &home),
+            "switch talk pause stop",
+            "its machine out of reach, the node has no link to carry it by"
+        );
+        record["presence"]["questInfo"] = json!({});
+        record["presence"]["quest"] = json!("");
+        assert_eq!(
+            acts(&record, &home),
+            "switch talk pause stop",
+            "the node carries a quest, and one on none has nothing to carry"
+        );
+        assert_eq!(
+            made(&record, Place::default(), &home).act("carry"),
+            json!({"key": "verb:agent:carry", "ask": {"ask": "carry", "address": "P"}}),
+            "an act it doesn't offer asks as any other, naming no carry"
+        );
+    }
+
     #[test]
     fn a_full_context_leads_and_warns() {
         let mut record = working();
@@ -1095,6 +1198,7 @@ mod tests {
             shape: &|_| None,
             put_off: &|_| false,
             map: None,
+            home: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
@@ -1136,6 +1240,7 @@ mod tests {
             shape: &|_| None,
             put_off: &|_| false,
             map: None,
+            home: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
@@ -1185,6 +1290,7 @@ mod tests {
             shape: &|_| None,
             put_off: &|one| one.address() == "A",
             map: None,
+            home: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();
@@ -1228,6 +1334,7 @@ mod tests {
             shape: &|_| None,
             put_off: &|_| false,
             map: None,
+            home: None,
         };
         let shown = rows(&sessions, &known, &words());
         let keys: Vec<_> = shown.iter().map(Shown::key).collect();

@@ -528,6 +528,16 @@ impl Inputs {
         let_go
     }
 
+    /// This machine, as the node names it: the machine of a session it
+    /// says is here, since the node says its own name nowhere else this
+    /// daemon hears. None while no session here names one.
+    fn home(&self) -> Option<&str> {
+        self.sessions
+            .records()
+            .filter(|(_, one)| one["here"] == true)
+            .find_map(|(_, one)| one["machine"].as_str().filter(|name| !name.is_empty()))
+    }
+
     /// Every session there is to reopen, by the sessions running or
     /// parked here now, each worded as its row says it, with Sessions to
     /// Reopen's own record last while any is. One pi's host runs
@@ -856,6 +866,7 @@ impl Inputs {
             shape: &shaped,
             put_off: &put_off,
             map: self.map.as_deref(),
+            home: self.home(),
         };
         let mut reopens = self.reopens();
         let recent = self.recent(&reopens);

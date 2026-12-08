@@ -721,6 +721,22 @@
       "verb": "take back"
     },
     {
+      "id": "verb:agent:carry",
+      "command": "move",
+      "argument": "home",
+      "in": "agents",
+      "name": "Carry Home",
+      "verb": "carry",
+      "glyph": "resume",
+      "said": {
+        "carrying": "carrying home",
+        "carried": "carried home to {machine}",
+        "unanswered": "its machine didn't answer",
+        "unread": "its refusal couldn't be read",
+        "unasked": "its row named no carry to send"
+      }
+    },
+    {
       "id": "verb:agent:pause",
       "command": "pause",
       "in": "agents",
