@@ -570,9 +570,12 @@ fn lock(state: &Path) -> io::Result<File> {
 }
 
 /// The pause folder held for a stop, as [`lock`] holds it, but only by
-/// a lock that opens for writing: a stop that can't write there keeps
-/// nothing of what it pauses, so it fails here with nothing said,
-/// rather than keep its own record and stand with nothing held.
+/// a lock that opens for writing, as a stop took it before a look
+/// could read it: where the lock can't be written a stop fails here,
+/// with nothing kept or asked. It is the lock's own writing that is
+/// asked, not its folder's: where the folder is shut around a lock
+/// that still opens for writing, a stop keeps its own record and is
+/// answered as standing with nothing held ([`stood`]), as it ever was.
 fn lock_written(state: &Path) -> io::Result<File> {
     let file = written_lock(state)?;
     file.lock()?;
@@ -606,16 +609,19 @@ fn written_lock(state: &Path) -> io::Result<File> {
 /// read-only gives one of its own, it is opened for reading as it
 /// stands. On a local disk that holds it against the same holders, the
 /// lock being the file's however each opened it; where a lock wants a
-/// handle that writes, as over NFS, taking it fails as the open did
-/// before. A look then goes on to freeze again the work its record
-/// names, which needs nothing written, where it used to fail whole and
-/// leave work the jobs sorter thawed running. What it can't write it
+/// handle that writes, as over NFS, taking it fails, and the lock's
+/// refusal is the answer in place of the open's. A look then goes on
+/// to freeze again the work its record names, which needs nothing
+/// written, where it used to fail whole and leave work the jobs
+/// sorter thawed running. What it can't write it
 /// tells, as it does of a record that can't be put in place, so work
 /// started since the stop still runs on. A stop resumed and not yet
 /// undone is undone there, at a look or by a resume typed, and then
 /// answered as failed, its mark unwritten, as wherever its record can't
-/// be written: it is undone again at each look. Where no lock was made
-/// before and none can be, why it couldn't be made is the answer.
+/// be written: it is undone again at each look, and one whose record
+/// comes after it waits, the mark that failed ending the look or the
+/// resume there. Where no lock was made before and none can be, why
+/// it couldn't be made is the answer.
 fn lock_file(state: &Path) -> io::Result<File> {
     written_lock(state)
         .or_else(|unwritten| File::open(state.join(PAUSED).join(".lock")).map_err(|_| unwritten))

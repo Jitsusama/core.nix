@@ -36,6 +36,39 @@ impl Runs for Counted {
     }
 }
 
+/// A machine that, at each thing it is asked, asks the pause folder's
+/// lock as another reader of it would, shared with any holder that
+/// shares, and counts the asks let in: none while whoever asks the
+/// machine holds the lock against every other.
+struct Probing {
+    machine: Machine,
+    lock: PathBuf,
+    asks: usize,
+    let_in: usize,
+}
+
+impl Probing {
+    fn probe(&mut self) {
+        self.asks += 1;
+        let lock = fs::File::open(&self.lock).expect("the lock opens for reading");
+        if !matches!(lock.try_lock_shared(), Err(fs::TryLockError::WouldBlock)) {
+            self.let_in += 1;
+        }
+    }
+}
+
+impl Runs for Probing {
+    fn run(&mut self, program: &Path, args: &[String]) -> Result<String, String> {
+        self.probe();
+        self.machine.run(program, args)
+    }
+
+    fn run_all(&mut self, runs: &[(&Path, &[String])]) -> Vec<Result<String, String>> {
+        self.probe();
+        self.machine.run_all(runs)
+    }
+}
+
 /// The pause folder's lock under `state`, held as by a stop or a resume
 /// that hangs.
 fn held(state: &Path) -> fs::File {
@@ -101,7 +134,7 @@ impl Drop for Shut {
 }
 
 /// A look at `at`, however it ends.
-fn looked(state: &Path, at: u64, machine: &mut Machine) -> std::io::Result<pause::Tended> {
+fn looked(state: &Path, at: u64, machine: &mut dyn Runs) -> std::io::Result<pause::Tended> {
     let _held = FORKS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -128,7 +161,7 @@ fn a_look_whose_lock_opens_only_for_reading_still_freezes_the_work_its_record_na
             && tended
                 .unheld
                 .iter()
-                .any(|one| one.why.contains("Permission denied")))
+                .any(|one| one.what == "work" && one.why.contains("started since the stop")))
             && froze == [format!("systemctl --user freeze -- {FROZEN}")],
         "a look that can open the lock only for reading goes on: the work its record \
          names is frozen again, and what it couldn't write, so what started since runs \
@@ -175,6 +208,46 @@ fn a_lock_opened_for_reading_is_the_lock_a_stop_or_a_resume_holds() {
     assert!(
         tended.as_ref().is_ok_and(|tended| !tended.skipped) && !here.asked.is_empty(),
         "and goes on once it is let go: {tended:?}"
+    );
+    drop(shut);
+    let _ = fs::remove_dir_all(&state);
+}
+
+#[test]
+fn a_stop_a_look_and_a_resume_typed_each_hold_the_lock_against_every_other() {
+    let state = scratch("locked-read-only-holds");
+    let mut here = Probing {
+        machine: machine(),
+        lock: state.join("paused/.lock"),
+        asks: 0,
+        let_in: 0,
+    };
+    pause::stop(&plan(), &state, "stop-all-1", "here", 1, &mut here).expect("stops");
+    let at_stop = here.asks;
+    let written = looked(&state, 2, &mut here);
+    assert!(
+        written.is_ok() && at_stop > 0 && here.asks > at_stop && here.let_in == 0,
+        "a stop, and a look that opened the lock for writing, each hold it against a \
+         reader that would share it, at each thing they ask: {at_stop} and {} asks, {} \
+         let in, {written:?}",
+        here.asks,
+        here.let_in
+    );
+    let Some(shut) = Shut::at(&state) else {
+        return;
+    };
+    let before = here.asks;
+    let read = looked(&state, 3, &mut here);
+    let at_look = here.asks;
+    resumed(&state, 5);
+    let typed = pause::settle(&plan(), &state, "here", 6, &mut here);
+    assert!(
+        read.is_ok() && at_look > before && here.asks > at_look && here.let_in == 0,
+        "and so does a look that could open it only for reading, and a resume typed \
+         that undoes past one, at each of the things they ask: {before} {at_look} {} \
+         asks, {} let in, {read:?} {typed:?}",
+        here.asks,
+        here.let_in
     );
     drop(shut);
     let _ = fs::remove_dir_all(&state);
