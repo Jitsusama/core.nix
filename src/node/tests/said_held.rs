@@ -3,7 +3,9 @@
 //! hold's own, so it is not the one a lost lane is told by; only a
 //! hold no session of its own was seen in is known by the one
 //! joined. And where two sessions are each found in a hold as its
-//! own, an orchestrator ends it only if proved of both.
+//! own, an orchestrator ends it only if proved of both; one the
+//! node tells as ended for good bars no end where the hold's
+//! program runs as another found there.
 
 use super::told_lost::{booked, ended_here, runs_here, started, told_lost};
 use super::*;
@@ -482,6 +484,42 @@ async fn an_orchestrator_not_proved_of_the_one_session_that_ended_in_a_hold_ends
             |why| why.contains("WCJQSG isn't proved to orchestrate the session held as e0d4")
         ),
         "STRNGR ended there, and WCJQSG didn't orchestrate it: {refused:?}"
+    );
+    assert!(stood.stands(), "the hold stands");
+}
+
+// KP0L6A (8 December 2026), on the person's rule that no refusal
+// stands unless it protects somebody: a session this node tells as
+// ended for good, its presence only still kept, barred an
+// orchestrator from ending the hold its own lane runs in. WCJQSG
+// was refused the end of HARBOR's hold, whose program is HARBOR's
+// own process, for STRNGR, which the node itself answered had
+// ended.
+#[tokio::test]
+async fn one_told_as_ended_bars_no_orchestrator_of_the_one_its_hold_runs_as() {
+    let stood = found_in_e0d4(&["HARBOR"], "HARBOR", ("listening", true)).await;
+    let answered = ends_e0d4(&stood.socket, P7001).await;
+    assert!(
+        matches!(answered, Ok(Response::Ended { .. })),
+        "STRNGR is told as ended, and WCJQSG orchestrates HARBOR, which runs there: {answered:?}"
+    );
+    assert!(
+        !runs(stood.holder) && !runs(stood.program),
+        "the hold is gone"
+    );
+}
+
+// And a refusal for one of several found in a hold says what an end
+// takes, so its asker can tell which of them it is to be proved of.
+#[tokio::test]
+async fn a_refusal_for_one_of_several_found_in_a_hold_says_what_an_end_takes() {
+    let stood = found_in_e0d4(&["HARBOR"], "HARBOR", ("listening", false)).await;
+    let refused = ends_e0d4(&stood.socket, P7001).await;
+    let takes = "; an end takes proof of each session found in the hold, but one this node \
+                 tells as ended where the hold's program runs as another of them";
+    assert!(
+        refused_for_strngr(&refused) && refused.as_ref().is_err_and(|why| why.ends_with(takes)),
+        "the refusal ends in the rule: {refused:?}"
     );
     assert!(stood.stands(), "the hold stands");
 }
