@@ -25,7 +25,13 @@ pub(crate) enum Unsynced {
     /// where nothing whole is there to lose, and one that may not
     /// last, or doesn't yet, holds where none would hold nothing,
     /// however long the disk takes, which is longest when agents
-    /// write hardest.
+    /// write hardest. It holds so for whatever reads the folder;
+    /// whoever placed it waits for the syncs all the same, and with it
+    /// what that does next, as a stop on everything's freeze, which
+    /// waits on the syncs of what it pauses besides. Until its sync
+    /// is done another machine may be given a copy of a record that a
+    /// power loss then leaves unreadable here, and that copy stands on
+    /// there.
     Stands,
     /// It is synced first, and put in place all the same where that
     /// fails, which is said. So a stop being resumed, which Joel asked
@@ -61,8 +67,9 @@ pub(crate) enum Unsynced {
 ///
 /// Why the record couldn't be written or put in place, or, where
 /// `unsynced` has it left, synced, which names it; what was there
-/// before is then left as it was, and nothing this wrote beside it
-/// unless that can't be removed either.
+/// before is then left as it was, and nothing beside it, this
+/// record's or one a writer before left, unless that can't be
+/// removed either.
 pub(crate) fn place(path: &Path, record: &Value, unsynced: Unsynced) -> io::Result<()> {
     let written = path.with_extension("new");
     let put = write(&written, record).and_then(|file| {
@@ -87,7 +94,8 @@ pub(crate) fn place(path: &Path, record: &Value, unsynced: Unsynced) -> io::Resu
             // No record, so it isn't left for the folder to gather:
             // nothing here reads it, and every writer of this record
             // writes over it. Where it can't be removed either, the
-            // next record placed here is written over it.
+            // next record placed here is written over it where it can
+            // be, and is answered as unwritten, as this one, where not.
             let _ = fs::remove_file(&written);
             return Err(error);
         }
@@ -207,21 +215,25 @@ mod tests {
     }
 
     /// Notes a sync of `file` with what it holds now, and refuses it
-    /// where the case on this thread has such a sync refused.
+    /// where the case on this thread has such a sync refused. What
+    /// the note itself can't read is no sync's failure, so it ends the
+    /// case saying so.
     pub(super) fn noted(file: &File) -> io::Result<()> {
-        let folder = file.metadata()?.is_dir();
+        let asked = |file: &File| file.metadata().expect("what is synced can be asked of");
+        let folder = asked(file).is_dir();
         let open = format!("/proc/self/fd/{}", file.as_raw_fd());
         let synced = if folder {
-            let mut names: Vec<String> = fs::read_dir(open)?
+            let mut names: Vec<String> = fs::read_dir(open)
+                .expect("/proc lists an open folder")
                 .flatten()
                 .map(|entry| entry.file_name().to_string_lossy().into_owned())
                 .collect();
             names.sort();
             Synced::Folder(names)
         } else {
-            let named = fs::read_link(open)?;
+            let named = fs::read_link(open).expect("/proc names an open file");
             let name = named.file_name().unwrap_or_default().to_string_lossy();
-            Synced::Record(name.into_owned(), file.metadata()?.len())
+            Synced::Record(name.into_owned(), asked(file).len())
         };
         SYNCED.with_borrow_mut(|all| all.push(synced));
         match (REFUSED.get(), folder) {
@@ -433,6 +445,61 @@ mod tests {
     }
 
     #[test]
+    fn a_record_takes_the_place_of_the_one_there_and_is_never_written_into_it() {
+        let folder = scratch("replaced");
+        let path = folder.join("stop-1.json");
+        let record = json!({"id": "stop-1", "resumed": {"at": 2}});
+        for unsynced in [Unsynced::Left, Unsynced::Placed, Unsynced::Stands] {
+            fs::write(&path, "the record before").expect("a record there");
+            // A second name for the record there reads what it holds
+            // whatever takes its place since.
+            let before = folder.join("before");
+            fs::hard_link(&path, &before).expect("a second name for it");
+            let placed = place(&path, &record, unsynced);
+            let held = fs::read_to_string(&before).expect("the record before reads");
+            assert!(
+                placed.is_ok() && held == "the record before" && read(&path) == record,
+                "a record ({unsynced:?}) is written beside the one there and takes \
+                 its place whole, so nothing reading the one there ever finds it \
+                 emptied or half written: {placed:?} {held:?}"
+            );
+            fs::remove_file(&before).expect("the second name is there to remove");
+        }
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_record_that_cant_be_written_beside_its_place_is_answered_each_time() {
+        let folder = scratch("unwritten");
+        let path = folder.join("stop-1.json");
+        let first = json!({"id": "stop-1", "resumed": null});
+        place(&path, &first, Unsynced::Placed).expect("the first is placed");
+        // A folder that holds something can't be written over, nor
+        // removed as a file is.
+        let beside = path.with_extension("new");
+        fs::create_dir(&beside).expect("a folder beside the record");
+        fs::write(beside.join("held"), "").expect("something in it");
+        let record = json!({"id": "stop-1", "resumed": {"at": 2}});
+        for unsynced in [Unsynced::Left, Unsynced::Placed, Unsynced::Stands] {
+            let (placed, said, synced) = placing(None, || {
+                [(); 2].map(|()| place(&path, &record, unsynced).is_err())
+            });
+            assert!(
+                placed == [true; 2]
+                    && said.is_empty()
+                    && synced.is_empty()
+                    && read(&path) == first
+                    && beside.join("held").exists(),
+                "a record ({unsynced:?}) that can't be written beside its place, what \
+                 is there being neither written over nor removed, is answered as \
+                 unwritten, and so again, with nothing synced and the record there \
+                 left as it was: {placed:?} {said:?} {synced:?}"
+            );
+        }
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
     fn a_record_under_a_bare_name_is_in_the_folder_it_is_run_from() {
         assert!(
             folder_of(Path::new("stop-1.json")) == Path::new(".")
@@ -472,8 +539,9 @@ mod tests {
                 && wide["reaches"] == json!(["everything"])
                 && !over["resumed"].is_null(),
             "a stop kept, widened and resumed is synced once whole each time, and its \
-             folder once it is in place: a stop kept once it stands, so no sync holds \
-             it up, and one widened or resumed before it takes its place: {kept:?} \
+             folder once it is in place: a stop kept once it stands, so no sync keeps \
+             it from standing, and one widened or resumed before it takes its place: \
+             {kept:?} \
              {widened:?} {resumed:?} {at_keep:?} {at_widen:?} {at_resume:?}"
         );
         let _ = fs::remove_dir_all(&state);

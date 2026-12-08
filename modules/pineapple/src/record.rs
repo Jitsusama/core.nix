@@ -286,9 +286,11 @@ fn put(log: &mut impl Write, line: &Value, torn: bool) -> std::io::Result<()> {
 
 /// Writes a record whole, through a file beside it renamed into place
 /// and synced there ([`crate::placed`]), so nothing reading the folder
-/// finds one half written, the stop stands however long the disk
-/// takes, and once the sync is done a power loss doesn't leave it
-/// empty. A record already there that reads is left as it stands,
+/// finds one half written, the stop stands for whatever reads the
+/// folder however long the disk takes, and once the sync is done a
+/// power loss doesn't leave it empty. This answers only once that
+/// sync is done or has failed, so what a caller does after waits on
+/// the disk as before. A record already there that reads is left as it stands,
 /// since a stop said again is the same stop; what is there and isn't
 /// a record stands for no stop, so the stop said is kept over it. A
 /// stop that may not last holds where none would hold nothing, so one
