@@ -212,7 +212,7 @@ def any_word_for_documents_keeps_a_quest_home(kept: Kept) -> None:
     assert kept.run().returncode == 0
     listed = kept.listed()
     assert [(quest["home"], quest["open"]) for quest in listed.values()] == [(True, 1)] * 3
-    assert listed[ENDED]["torn"]
+    assert listed[ENDED]["torn"], "a README with no front matter it can read is marked torn"
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
     assert b"rivate" not in written
 
@@ -252,7 +252,8 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
     assert items[-1]["text"] == "a plain line about a secret"
     assert kept.index()["withheld"] == len(secrets) + 1
     written = b"".join(path.read_bytes() for path in kept.into.iterdir())
-    assert not any(max(secret.split(), key=len).encode() in written for secret in secrets)
+    leaked = [secret for secret in secrets if max(secret.split(), key=len).encode() in written]
+    assert leaked == []
     assert b"hunter" not in written
     assert b"ghp_" not in written
 
@@ -353,7 +354,8 @@ def many_quests_go_in_parts_no_larger_than_one_may_be(kept: Kept) -> None:
         index = kept.index()
         parts = [part["name"] for part in index["parts"]]
         assert len(parts) > 1
-        assert all(name.startswith(f"open-quests-{letter}-") for name in parts)
+        astray = [name for name in parts if not name.startswith(f"open-quests-{letter}-")]
+        assert astray == []
         assert sorted(path.name for path in kept.into.iterdir()) == sorted(
             [*parts, "another-file.json", f"open-quests-ended-{letter}.json", "open-quests.json"]
         )
@@ -469,7 +471,7 @@ def no_quests_to_read_is_a_failure_that_writes_nothing(kept: Kept) -> None:
     ran = kept.run()
     assert ran.returncode == 1
     assert "is no folder" in ran.stderr
-    assert not kept.into.exists()
+    assert not kept.into.exists(), "a pass with no quests to read writes no folder"
 
 
 def main() -> None:
