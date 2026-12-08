@@ -170,3 +170,13 @@ request 8751): the portal's first screen when kitty starts it as
 with those words in place of `portal`, and what a terminal says of
 the new route. Its five pictures were the same files as
 `in-kitty-1`'s, so one is kept. Its own README has the transcript.
+
+## tab-1
+
+Core's branch `jitsusama/portal-completes-sessions` at e1a3443c2aab
+(pull request 8757): `portal` and Tab in zsh, in the account's kitty
+on niri, listing each cell by its address with its name beside it,
+the one that needs Joel first; a second Tab taking it, Return
+opening it and `:q` giving the prompt back. From that same check run
+once by hand with kitty starting zsh in place of the portal. Its own
+README has the table and what zsh showed for seven more lines.
