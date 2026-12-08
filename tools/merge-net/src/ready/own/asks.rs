@@ -11,37 +11,41 @@
 //! whatever reads what was heard, the weighing at the merge
 //! (`overlap.rs`) as much as the head's own steps, reads the answer.
 //! What `needs` then names still holds the merge until each has passed
-//! at the head: only the asking is taken over.
+//! at the head: only the asking is taken over. A line whose names are
+//! patterns, kept before the head's gate passed, is asked again the
+//! same way, since no pass is ever held against a pattern.
 //!
-//! `needs` is asked where a passed run is kept for the head or one of
-//! its passes (`handed.rs`'s `unasked`), and held to [`WITHIN`] seconds:
-//! it answers in a few from what such a run kept, and otherwise
-//! evaluates the tree with no limit, which the record alone can't
-//! rule out, so one that runs on is stopped. Where it isn't asked, is
-//! stopped or can't answer, why is said and what was kept before
-//! stands, refused as it was.
+//! `needs` is asked of the commit checked out, in a tree with no edits,
+//! and told that `ready` asks (`gated.rs`'s `ASKED_BY_READY`). So told,
+//! it answers from what a passed run kept, or ends saying it can't: it
+//! never evaluates the tree, which took 16 minutes on 7 December. It is
+//! held to [`WITHIN`] seconds all the same, so nothing it does holds a
+//! refusal `ready` gives at once. Where it isn't asked, is stopped or
+//! can't answer, why is said and what was kept before stands, refused
+//! as it was.
 //!
-//! An answer `ready` fetched itself is one its writer hasn't read. So
-//! where `needs` says yes and names no test a pass is held against (a
-//! VM test sent through a changed nix-offload, say), `ready` refuses
-//! that once, with the answer's words above the refusal; the next ask
-//! reads the line as kept, as it did when the writer asked `needs` by
-//! hand.
+//! An answer `ready` fetched itself is one its writer hasn't read, and
+//! a merge asked through `ready` follows its yes at once. So where the
+//! line `ready`'s ask kept names a step no pass is held against (a VM
+//! test sent through a changed nix-offload), `ready` refuses, naming
+//! the step, until a `needs` its writer asks by hand keeps a newer
+//! line, as he had to before `ready` asked for him. Nothing is kept of
+//! the refusal itself, so asking `ready` again doesn't pass it.
 
-use std::fs::{self, OpenOptions};
+use std::fs::{self, DirBuilder, File};
 use std::io;
+use std::os::unix::fs::DirBuilderExt as _;
 use std::path::Path;
-use std::process::{Command, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, PoisonError};
 
 use super::At;
-use crate::gated::Heard;
+use crate::gated::{ASKED_BY_READY, Heard};
 use crate::state::short;
 
 /// How many seconds `needs` asked by `ready` may take: several times
-/// what it takes to answer from what a passed run kept, and far under
-/// the evaluation it otherwise starts.
+/// what it takes to answer from what a passed run kept.
 const WITHIN: &str = "60";
 
 /// What `ready` hears `needs` by, asking it where it must.
@@ -51,9 +55,12 @@ pub struct Ask<'a> {
     /// What a `needs` line kept here answers of the change, or what its
     /// writer is told where none speaks for it.
     pub kept: &'a dyn Fn() -> Result<Heard, String>,
-    /// Why `needs` isn't asked of the commit, where it isn't
-    /// (`handed.rs`'s `unasked`).
+    /// Why `needs` isn't asked of the commit, where it isn't.
     pub unasked: &'a dyn Fn() -> Option<String>,
+    /// The areas the line heard at a commit asked a VM test be sent
+    /// through, where `ready` asked that `needs` and its writer none
+    /// since (`gated.rs`'s `unread_at`).
+    pub unread: &'a dyn Fn(&str) -> Vec<String>,
     /// The command that runs this merge-net, or why none does.
     pub run: &'a dyn Fn() -> io::Result<Command>,
     /// Says a line to whoever asked.
@@ -63,47 +70,59 @@ pub struct Ask<'a> {
 /// `program` run so that it is stopped where it isn't done within
 /// `seconds`, and killed ten seconds on. Not in the foreground, as
 /// `merged.rs` runs nix: `timeout` then takes what it runs into a
-/// group of its own and stops the whole group, so the evaluation a
-/// `needs` started ends with it. A Ctrl-C at ready's terminal leaves
-/// it its limit at most.
+/// group of its own and stops the whole group, so whatever a `needs`
+/// started ends with it. A Ctrl-C at ready's terminal leaves it its
+/// limit at most.
 fn within(program: &Path, seconds: &str) -> Command {
     let mut held = Command::new("timeout");
     held.args(["-k", "10", seconds]).arg(program);
     held
 }
 
-/// What `program` said and noted, asked `needs`, and how it ended. Both
-/// are kept in files of this ask's own and read once it has ended:
-/// read from a pipe, a program stopped at its limit would hold `ready`
-/// for as long as anything it started kept the pipe open.
-fn answered(mut program: Command) -> io::Result<(String, String, std::process::ExitStatus)> {
+/// What `program` said and noted, asked `needs`, and how it ended, by
+/// [`answered_in`] a folder named for this process and this ask.
+fn answered(program: Command) -> io::Result<(String, String, ExitStatus)> {
     static ASKS: AtomicUsize = AtomicUsize::new(0);
-    let kept = std::env::temp_dir().join(format!(
+    let folder = std::env::temp_dir().join(format!(
         "merge-net-needs-{}-{}",
         std::process::id(),
         ASKS.fetch_add(1, Ordering::Relaxed)
     ));
-    let (said, noted) = (kept.with_extension("said"), kept.with_extension("noted"));
-    // Made new, so a file or a link left at the name is never written.
-    let new = |file: &Path| OpenOptions::new().write(true).create_new(true).open(file);
-    let ended = new(&said).and_then(|out| {
+    answered_in(&folder, program)
+}
+
+/// What `program` said and noted, asked `needs` and told `ready` asks,
+/// and how it ended. Both are kept in files and read once it has
+/// ended: read from a pipe, a program stopped at its limit would hold
+/// `ready` for as long as anything it started kept the pipe open. The
+/// files sit in `folder`, which this ask makes, its account's alone,
+/// and removes: where something is already at the name, the ask fails
+/// naming it, and nothing there is written, read or removed.
+fn answered_in(folder: &Path, mut program: Command) -> io::Result<(String, String, ExitStatus)> {
+    DirBuilder::new()
+        .mode(0o700)
+        .create(folder)
+        .map_err(|error| io::Error::new(error.kind(), format!("{}: {error}", folder.display())))?;
+    let (said, noted) = (folder.join("said"), folder.join("noted"));
+    let ended = File::create(&said).and_then(|out| {
         program
             .arg("needs")
+            .env(ASKED_BY_READY, "1")
             .stdin(Stdio::null())
             .stdout(out)
-            .stderr(new(&noted)?)
+            .stderr(File::create(&noted)?)
             .status()
     });
-    let read = |file: &Path| {
-        let text = fs::read(file);
-        let _ = fs::remove_file(file);
-        text.map(|text| String::from_utf8_lossy(&text).into_owned())
-    };
+    let read = |file: &Path| fs::read(file).map(|text| String::from_utf8_lossy(&text).into_owned());
     let (said, noted) = (read(&said), read(&noted));
+    let _ = fs::remove_dir_all(folder);
     // How it couldn't be run is said before a file that then never was.
     let ended = ended?;
     Ok((said?, noted?, ended))
 }
+
+/// What each hearing in a run of `ready` came to, by what it was of.
+type Memo = Mutex<Vec<(String, Result<Heard, String>)>>;
 
 /// What `needs` answered of `at`'s head, asked by `ready` where no line
 /// kept names what it runs. It is asked once in a run of `ready` for
@@ -111,45 +130,53 @@ fn answered(mut program: Command) -> io::Result<(String, String, std::process::E
 /// head's own steps both hear it, and a refusal given to one isn't
 /// passed by the line the ask left for the other.
 pub fn once(at: &At) -> Result<Heard, String> {
-    static HEARD: Mutex<Vec<(String, Result<Heard, String>)>> = Mutex::new(Vec::new());
+    static HEARD: Memo = Mutex::new(Vec::new());
     let of = format!("{} {} {:?}", at.commit, at.main, at.passes);
-    let mut heard = HEARD.lock().unwrap_or_else(PoisonError::into_inner);
-    let found = heard.iter().position(|(asked, _)| *asked == of);
-    let found = found.unwrap_or_else(|| {
-        let now = self::heard(&Ask {
+    remembered(&HEARD, of, || {
+        heard(&Ask {
             commit: at.commit,
             kept: &|| at.kept(),
             unasked: &|| unasked(at),
+            unread: &|head| at.unread(head),
             run: &|| std::env::current_exe().map(|this| within(&this, WITHIN)),
             say: &|line| super::Own::tell(at, line),
-        });
-        heard.push((of, now));
-        heard.len() - 1
-    });
-    match &heard[found].1 {
-        Ok(heard) => Ok(Heard {
-            head: heard.head.clone(),
-            named: heard.named.clone(),
-        }),
-        Err(why) => Err(why.clone()),
-    }
+        })
+    })
 }
 
-/// Why `needs` isn't asked of `at`'s head: it is asked where a run is
-/// kept as passed at the head, or at a commit its checks passed at.
+/// What `hear` came to the first time it was asked `of` this in `memo`,
+/// and that again each time after, `hear` run no more.
+fn remembered(
+    memo: &Memo,
+    of: String,
+    hear: impl FnOnce() -> Result<Heard, String>,
+) -> Result<Heard, String> {
+    let mut heard = memo.lock().unwrap_or_else(PoisonError::into_inner);
+    let found = heard.iter().position(|(asked, _)| *asked == of);
+    let found = found.unwrap_or_else(|| {
+        heard.push((of, hear()));
+        heard.len() - 1
+    });
+    heard[found].1.clone()
+}
+
+/// Why `needs` isn't asked of `at`'s head, or nothing where it is.
+/// `needs` speaks of the commit checked out, and keeps its names only
+/// for a tree with no edits: asked elsewhere it would keep an answer
+/// with no names over one that has them.
 fn unasked(at: &At) -> Option<String> {
-    let records: String = at
-        .passes
-        .iter()
-        .chain([&at.commit])
-        .map(|at| crate::ready::record(at))
-        .collect();
-    crate::ready::handed::unasked(
-        at.commit,
-        crate::git(&["rev-parse", "HEAD"]).is_ok_and(|head| head == at.commit),
-        crate::git(&["status", "--porcelain"]).is_ok_and(|status| status.is_empty()),
-        &records,
-    )
+    if !crate::git(&["rev-parse", "HEAD"]).is_ok_and(|head| head == at.commit) {
+        return Some(format!(
+            "{} isn't the commit checked out, which is the one needs speaks of",
+            short(at.commit)
+        ));
+    }
+    let clean = crate::git(&["status", "--porcelain"]).is_ok_and(|status| status.is_empty());
+    (!clean).then(|| {
+        "the tree holds edits or files of its own, which no run at the commit saw, and needs \
+         keeps no names for such a tree"
+            .to_owned()
+    })
 }
 
 /// What `needs` answered of the head `ask` names: what was kept, where
@@ -157,19 +184,17 @@ fn unasked(at: &At) -> Option<String> {
 /// asked `needs` itself. Where it can't ask, why is said and what was
 /// kept before is given. Where it asked and still nothing names what
 /// the head runs, the refusal says so: its writer isn't told to ask
-/// `needs`, which `ready` did a moment before.
+/// `needs`, which `ready` did a moment before. Either way a step
+/// `ready`'s own ask left unread is refused by name ([`read`]).
 pub fn heard(ask: &Ask) -> Result<Heard, String> {
     let before = match (ask.kept)() {
-        Ok(heard) if heard.named.is_some() => return Ok(heard),
+        Ok(heard) if holds(&heard) => return read(ask, heard),
         before => before,
     };
-    let wants = match asked(ask) {
-        Ok(wants) => wants,
-        Err(why) => {
-            (ask.say)(&why);
-            return before;
-        }
-    };
+    if let Err(why) = asked(ask) {
+        (ask.say)(&why);
+        return before;
+    }
     let name = short(ask.commit);
     let heard = (ask.kept)().map_err(|_| {
         format!(
@@ -179,28 +204,51 @@ pub fn heard(ask: &Ask) -> Result<Heard, String> {
              and gate it again"
         )
     })?;
-    match &heard.named {
-        None => Err(format!(
+    if heard.named.is_none() {
+        return Err(format!(
             "needs, asked of {name} by ready just now, kept a line with no VM tests a pass can \
              be held against: this merge-net can't name what it was built from, or its base \
              isn't origin's main; ask ready there with main's merge-net"
-        )),
-        Some(named) if wants && named.whole.is_empty() && named.subtests.is_empty() => {
-            Err(format!(
-                "needs, asked of {name} by ready just now, asks for a step no pass is kept of \
-                 (what it said is above): do it, then ask ready again"
-            ))
-        }
-        Some(_) => Ok(heard),
+        ));
     }
+    read(ask, heard)
+}
+
+/// Whether `heard` names what a pass can be held against: names this
+/// program reads, none of them a pattern, which a `needs` asked before
+/// its gate passed keeps where no list of the checks is found.
+fn holds(heard: &Heard) -> bool {
+    heard.named.as_ref().is_some_and(|named| {
+        let mut names = named.whole.iter().chain(&named.subtests);
+        !names.any(|test| test.contains('*'))
+    })
+}
+
+/// `heard`, where its line names no step its writer has yet to read,
+/// and otherwise the refusal that names the step. The line says it, not
+/// this ask, so the same is refused however often `ready` is asked,
+/// until a `needs` asked by hand keeps a newer line.
+fn read(ask: &Ask, heard: Heard) -> Result<Heard, String> {
+    let there = (ask.unread)(&heard.head);
+    if there.is_empty() {
+        return Ok(heard);
+    }
+    Err(format!(
+        "needs, asked of {} by ready itself, asks for a step no pass is kept of: send one VM \
+         test through the changed {}, end to end (run one VM test's subtests with \
+         run-subtests --there, with the change's own build of it first on PATH); do that, \
+         then run merge-net needs there yourself, which keeps that you read it, and ask \
+         ready again",
+        short(&heard.head),
+        there.join(" and ")
+    ))
 }
 
 /// Ask this merge-net `needs` of the commit checked out, saying each
 /// line it answers, since the one line a caller of `ready` keeps is
-/// `ready`'s own, and give whether it said yes: that something runs
-/// before the merge. Why it wasn't asked, or couldn't answer, is given
+/// `ready`'s own. Why it wasn't asked, or couldn't answer, is given
 /// where so.
-fn asked(ask: &Ask) -> Result<bool, String> {
+fn asked(ask: &Ask) -> Result<(), String> {
     if let Some(why) = (ask.unasked)() {
         return Err(format!("ready doesn't ask needs itself, as {why}"));
     }
@@ -222,14 +270,13 @@ fn asked(ask: &Ask) -> Result<bool, String> {
         }
     }
     match ended.code() {
-        Some(0) => Ok(said.lines().any(|line| line == "yes:")),
-        // What `timeout` ends as where it stopped what it ran.
-        Some(124) => Err(
-            "needs, asked by ready itself, was stopped: it hadn't answered in the time an \
-             answer from what a passed run kept takes, so it was evaluating the tree, and \
-             ready speaks by what was heard before"
-                .to_owned(),
-        ),
+        Some(0) => Ok(()),
+        // What `timeout` ends as where it stopped what it ran, and
+        // where it had to kill it ten seconds on.
+        Some(124 | 137) => Err(format!(
+            "needs, asked by ready itself, was stopped: it hadn't answered within {WITHIN} \
+             seconds, and ready speaks by what was heard before"
+        )),
         _ => Err(format!(
             "needs, asked by ready itself, couldn't say what this head runs ({ended}), so \
              ready speaks by what was heard before"
@@ -239,10 +286,10 @@ fn asked(ask: &Ask) -> Result<bool, String> {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
+    use std::cell::{Cell, RefCell};
     use std::collections::VecDeque;
-    use std::fs;
     use std::path::PathBuf;
+    use std::time::{Duration, Instant};
 
     use super::*;
     use crate::gated::Named;
@@ -296,13 +343,15 @@ mod tests {
     }
 
     /// What is heard of `abc0123` where what was kept reads as each of
-    /// `kept` in turn and `needs` is asked by `run`, unless `unasked`
-    /// says why not, with what was said.
-    fn hears(
-        kept: Vec<Result<Heard, String>>,
+    /// `kept` in turn, its line leaves the steps `unread`, and `needs`
+    /// is asked by `run`, unless `unasked` says why not, with what was
+    /// said.
+    fn hears_past(
+        kept: Vec<Kept>,
         unasked: Option<&str>,
+        unread: &[&str],
         run: &dyn Fn() -> io::Result<Command>,
-    ) -> (Result<Heard, String>, Vec<String>) {
+    ) -> (Kept, Vec<String>) {
         let said = RefCell::new(Vec::new());
         let kept = RefCell::new(VecDeque::from(kept));
         let heard = heard(&Ask {
@@ -312,6 +361,7 @@ mod tests {
                 next.expect("what was kept was read more often than the case gave it")
             },
             unasked: &|| unasked.map(str::to_owned),
+            unread: &|_| unread.iter().map(|area| (*area).to_owned()).collect(),
             run,
             say: &|line| said.borrow_mut().push(line.to_owned()),
         });
@@ -322,11 +372,26 @@ mod tests {
         (heard, said.into_inner())
     }
 
-    /// The stand-in in `folder`, held to a second.
-    fn held(folder: &Path) -> Command {
-        let mut sh = within(Path::new("sh"), "1");
+    /// [`hears_past`], where no line leaves a step unread.
+    fn hears(
+        kept: Vec<Kept>,
+        unasked: Option<&str>,
+        run: &dyn Fn() -> io::Result<Command>,
+    ) -> (Kept, Vec<String>) {
+        hears_past(kept, unasked, &[], run)
+    }
+
+    /// The stand-in in `folder`, stopped after `seconds`.
+    fn stopped_after(folder: &Path, seconds: &str) -> Command {
+        let mut sh = within(Path::new("sh"), seconds);
         sh.arg(folder.join("merge-net"));
         sh
+    }
+
+    /// The stand-in in `folder`, held to a limit no busy machine makes
+    /// a quick one reach.
+    fn held(folder: &Path) -> Command {
+        stopped_after(folder, "20")
     }
 
     #[test]
@@ -389,35 +454,85 @@ mod tests {
     }
 
     #[test]
-    fn a_head_needs_was_never_asked_of_is_asked_by_ready_and_heard_by_its_answer() {
-        let folder = stand_in("never", "echo 'no: nothing here needs its VM tests'");
+    fn a_head_needs_was_never_asked_of_is_asked_by_ready_and_told_so() {
+        let says = format!("echo \"no: nothing, ready asks: ${ASKED_BY_READY}\"");
+        let folder = stand_in("never", &says);
         let kept = vec![unheard(), Ok(naming(&[]))];
-        let (heard, _) = hears(kept, None, &|| Ok(held(&folder)));
+        let (heard, said) = hears(kept, None, &|| Ok(held(&folder)));
         assert_eq!(
             heard,
             Ok(naming(&[])),
             "a head needs was never asked of wasn't heard by what ready's own ask kept"
         );
+        assert!(
+            said.iter()
+                .any(|line| line == "needs: no: nothing, ready asks: 1"),
+            "the needs ready asked wasn't told that ready asks: {said:?}"
+        );
         let _ = fs::remove_dir_all(&folder);
     }
 
     #[test]
-    fn a_yes_that_names_no_test_is_refused_once_with_its_words_above() {
+    fn a_line_whose_names_are_patterns_is_asked_again() {
+        // The round on this change (F31): a needs asked by hand before
+        // the gate passed keeps patterns, no pass is held against one,
+        // and the refusal told its writer to ask needs again.
+        let folder = stand_in("patterns", "printf 'yes:\\n  vm-disk-a\\n'");
+        let kept = vec![Ok(naming(&["vm-disk-*"])), Ok(naming(&["vm-disk-a"]))];
+        let (heard, _) = hears(kept, None, &|| Ok(held(&folder)));
+        assert_eq!(
+            heard,
+            Ok(naming(&["vm-disk-a"])),
+            "a line of patterns wasn't asked again and heard by the names kept since"
+        );
+        assert_eq!(
+            was_asked(&folder),
+            "needs\n",
+            "needs wasn't asked once of a head whose line names patterns"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_step_ready_s_own_ask_left_unread_is_refused_by_name_however_often() {
         // `needs` asks for more than tests a pass is held against: a VM
         // test sent through a changed nix-offload keeps no name. Asked
-        // by hand, its writer read that; asked here, he hasn't yet.
+        // by hand, its writer read that; asked here, he hasn't yet, and
+        // a merge asked through ready follows its yes at once.
         let folder = stand_in("there", "printf 'yes:\\nsend one VM test through\\n'");
+        let refused = |heard: Kept, when: &str| {
+            let why = heard.expect_err(when);
+            assert!(
+                why.contains("send one VM test through the changed nix-offload")
+                    && why.contains("run merge-net needs there yourself")
+                    && why.contains("abc0123"),
+                "the refusal doesn't name the step, its commit, or what lifts it: {why}"
+            );
+        };
+        // In the ask that fetched the answer.
         let kept = vec![unheard(), Ok(naming(&[]))];
-        let (heard, said) = hears(kept, None, &|| Ok(held(&folder)));
-        let why = heard.expect_err("a yes that names no test passed in the ask that fetched it");
-        assert!(
-            why.contains("asks for a step no pass is kept of") && why.contains("abc0123"),
-            "the refusal doesn't say needs asks for a step, or of which commit: {why}"
-        );
+        let (heard, said) = hears_past(kept, None, &["nix-offload"], &|| Ok(held(&folder)));
+        refused(heard, "a step passed in the ask that fetched it");
         assert!(
             said.iter()
                 .any(|line| line == "needs: send one VM test through"),
             "the step needs asks for wasn't said above the refusal: {said:?}"
+        );
+        // And in each ask after, where the line is read as kept.
+        for kept in [naming(&[]), naming(&["vm-one"])] {
+            let (heard, said) = hears_past(vec![Ok(kept)], None, &["nix-offload"], &|| {
+                Ok(held(&folder))
+            });
+            refused(
+                heard,
+                "a step passed in an ask after the one that fetched it",
+            );
+            assert!(said.is_empty(), "needs was asked again: {said:?}");
+        }
+        assert_eq!(
+            was_asked(&folder),
+            "needs\n",
+            "needs was asked more than the once that fetched the answer"
         );
         let _ = fs::remove_dir_all(&folder);
     }
@@ -468,6 +583,8 @@ mod tests {
 
     #[test]
     fn a_needs_that_fails_is_said_with_how_it_ended_and_its_lines_all_the_same() {
+        // As a needs told that ready asks ends where only an
+        // evaluation would answer.
         let folder = stand_in("fails", "echo half; exit 3");
         let (heard, said) = hears(vec![unheard()], None, &|| Ok(held(&folder)));
         assert_eq!(
@@ -488,13 +605,22 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    /// Whether the process `pid` names is still there, by a signal that
+    /// does nothing.
+    fn lives(pid: &str) -> bool {
+        Command::new("sh")
+            .args(["-c", &format!("kill -0 {pid} 2>/dev/null")])
+            .status()
+            .is_ok_and(|ended| ended.success())
+    }
+
     #[test]
-    fn a_needs_that_runs_on_is_stopped_and_what_was_kept_stands() {
-        // A record that reads as a passed run can still leave needs to
-        // evaluate the tree, which took 16 minutes on 7 December.
-        let folder = stand_in("runs-on", "sleep 30");
-        let began = std::time::Instant::now();
-        let (heard, said) = hears(vec![Ok(nameless())], None, &|| Ok(held(&folder)));
+    fn a_needs_that_runs_on_is_stopped_with_what_it_started() {
+        let folder = stand_in("runs-on", "sleep 30 & echo $! > \"$0.started\"; wait");
+        let began = Instant::now();
+        let (heard, said) = hears(vec![Ok(nameless())], None, &|| {
+            Ok(stopped_after(&folder, "1"))
+        });
         assert!(
             began.elapsed().as_secs() < 20,
             "a needs that runs on wasn't stopped at its limit"
@@ -507,6 +633,28 @@ mod tests {
         assert!(
             said.last().is_some_and(|why| why.contains("was stopped")),
             "a needs stopped at its limit isn't said as stopped: {said:?}"
+        );
+        let started = fs::read_to_string(folder.join("merge-net.started"))
+            .expect("the stand-in kept what it started");
+        let gone = Instant::now() + Duration::from_secs(5);
+        while lives(started.trim()) && Instant::now() < gone {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        assert!(
+            !lives(started.trim()),
+            "what a stopped needs started runs on past it"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_needs_killed_past_its_limit_is_said_as_stopped() {
+        // What `timeout` ends as where the stop wasn't enough.
+        let folder = stand_in("killed", "exit 137");
+        let (_, said) = hears(vec![unheard()], None, &|| Ok(held(&folder)));
+        assert!(
+            said.last().is_some_and(|why| why.contains("was stopped")),
+            "a needs that had to be killed isn't said as stopped: {said:?}"
         );
         let _ = fs::remove_dir_all(&folder);
     }
@@ -525,6 +673,74 @@ mod tests {
             said.last().map(String::as_str),
             Some("ready couldn't ask needs itself: no path names this program"),
             "why the program couldn't be run wasn't said"
+        );
+    }
+
+    #[test]
+    fn an_ask_whose_folder_is_already_there_names_it_and_leaves_it_be() {
+        let folder = stand_in("taken", "echo unasked");
+        let taken = folder.join("taken");
+        fs::create_dir(&taken).expect("the folder another left");
+        fs::write(taken.join("said"), "another's").expect("the file another left");
+        let error = answered_in(&taken, held(&folder))
+            .expect_err("an ask wrote where something already was");
+        assert!(
+            error.to_string().contains(&taken.display().to_string()),
+            "the ask doesn't name the folder it couldn't make: {error}"
+        );
+        assert_eq!(
+            fs::read_to_string(taken.join("said")).ok().as_deref(),
+            Some("another's"),
+            "what another left at the name was written or removed"
+        );
+        assert!(
+            was_asked(&folder).is_empty(),
+            "needs was asked with nowhere of the ask's own to keep its answer"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn an_ask_removes_the_folder_it_made() {
+        let folder = stand_in("cleared", "echo said; echo noted >&2");
+        let made = folder.join("made");
+        let (said, noted, ended) =
+            answered_in(&made, held(&folder)).expect("the stand-in answered");
+        assert_eq!(
+            (said.as_str(), noted.as_str(), ended.code()),
+            ("said\n", "noted\n", Some(0)),
+            "what the program said, noted and ended as isn't what was read"
+        );
+        assert!(!made.exists(), "the ask left its folder behind");
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn what_was_heard_of_a_head_is_heard_once_and_of_another_again() {
+        // The round on this change (F26): the weighing at the merge and
+        // the head's own steps both hear, and a refusal given to one
+        // mustn't be passed by the line the ask left for the other.
+        let memo: Memo = Mutex::new(Vec::new());
+        let asks = Cell::new(0);
+        let refuses = || {
+            asks.set(asks.get() + 1);
+            Err("refused".to_owned())
+        };
+        let first = remembered(&memo, "a main []".to_owned(), refuses);
+        let again = remembered(&memo, "a main []".to_owned(), || Ok(naming(&[])));
+        assert_eq!(
+            (first, again, asks.get()),
+            (Err("refused".to_owned()), Err("refused".to_owned()), 1),
+            "a refusal wasn't what the same head heard the second time, asked once"
+        );
+        let other = remembered(&memo, "b main []".to_owned(), || {
+            asks.set(asks.get() + 1);
+            Ok(naming(&["vm-one"]))
+        });
+        assert_eq!(
+            (other, asks.get()),
+            (Ok(naming(&["vm-one"])), 2),
+            "another head was answered by what the first heard"
         );
     }
 

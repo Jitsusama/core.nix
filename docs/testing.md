@@ -343,16 +343,19 @@ as does a lock change whose base holds another `lock-after.txt` than
 main's; for the rest, asking with a merge-net built from main and
 running what it names is enough. That asking `ready` does itself, before
 it refuses for it or weighs a stale pass at the merge: where no line
-kept names what the head runs, another merge-net's or none, it asks
-`needs` of the head, the commit checked out at a clean tree that a run
-passed for, and reads what was kept again. That `needs` is stopped at a
-minute, since it answers in seconds from what a passed run kept and
-evaluates the tree otherwise; stopped, or unable to answer, the refusal
-stands as it was, with why said first. What `needs` then names still
-holds the merge until each has passed at the head, and a yes that names
-no test a pass is held against (a VM test sent through a changed
-nix-offload) is refused once, so its writer reads it. `ready` refuses
-before any of this, but
+kept names what the head runs, another merge-net's, patterns or none, it
+asks `needs` of the head, the commit checked out at a clean tree, and
+reads what was kept again. That `needs` is told `ready` asks
+(`MERGE_NET_ASKED_BY_READY`), so it answers in seconds from what a
+passed run kept or ends saying it can't, and never evaluates the tree;
+it is stopped at a minute all the same. Stopped, or unable to answer,
+the refusal stands as it was, with why said first. What `needs` then
+names still holds the merge until each has passed at the head. A step
+no pass is held against (a VM test sent through a changed nix-offload)
+is kept in the line with who asked, and `ready` refuses a line it asked
+for that names one, however often it is asked, until its writer runs
+`merge-net needs` there himself, which keeps that he read it. `ready`
+refuses before any of this, but
 for saying that main holds a head already, when
 the merge-net asked isn't the one main builds: the program knows each
 source file it was built from, as git names it, and says which main

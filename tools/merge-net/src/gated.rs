@@ -28,7 +28,10 @@
 //! asked changed-checks (`changed`) or asked nothing (`none`), so the card
 //! can say what `needs` costs, and the list of areas its program was
 //! built with, as git names it, so `ready` knows what the answer knew
-//! (`rules/heard.rs`).
+//! (`rules/heard.rs`). Beside them it keeps the tests it named, the
+//! areas it asked a VM test be sent through (`there`) and whether
+//! `ready` asked it itself (`ready`), so a step `ready` fetched and its
+//! writer never read is refused by name (`ready/own/asks.rs`).
 
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
@@ -90,15 +93,35 @@ pub fn kept(
     named(&earlier()?, base, crate::SYSTEM, before).map(|said| (said, Asked::Earlier))
 }
 
+/// The variable `ready` sets for a `needs` it asks itself
+/// (`ready/own/asks.rs`): such a `needs` starts no evaluation, and its
+/// line says who asked.
+pub const ASKED_BY_READY: &str = "MERGE_NET_ASKED_BY_READY";
+
+/// Whether `ready` asked this `needs` itself.
+pub fn asked_by_ready() -> bool {
+    std::env::var_os(ASKED_BY_READY).is_some_and(|set| set == "1")
+}
+
 /// What moved from `base` at the head, and how it was learned: from what
 /// a run that passed `kept`, and otherwise by `asking` changed-checks.
+/// A `needs` asked `by_ready` never asks changed-checks: that evaluates
+/// the tree, with no limit, ahead of a refusal `ready` gives at once
+/// (16 minutes on 7 December), so it says so and answers nothing.
 pub fn moved(
     kept: Option<(String, Asked)>,
+    by_ready: bool,
     asking: impl FnOnce() -> Option<String>,
-) -> (Option<String>, Asked) {
+) -> Result<(Option<String>, Asked), String> {
     match kept {
-        Some((said, how)) => (Some(said), how),
-        None => (asking(), Asked::Changed),
+        Some((said, how)) => Ok((Some(said), how)),
+        None if by_ready => Err(
+            "ready asked this needs itself, and no run kept here as passed, at the head or \
+             at an earlier commit of its change, names what moved: answering takes an \
+             evaluation, which a needs asked by ready never starts"
+                .to_owned(),
+        ),
+        None => Ok((asking(), Asked::Changed)),
     }
 }
 
@@ -148,6 +171,12 @@ pub struct Said<'a> {
     /// edits or against another base than origin's main, whose answer
     /// isn't the head's.
     pub named: Option<&'a Named>,
+    /// The areas it asked a VM test be sent through, end to end: a step
+    /// no pass is held against.
+    pub there: &'a [String],
+    /// Whether `ready` asked it itself, so its writer has yet to read
+    /// what it answered.
+    pub ready: bool,
 }
 
 /// The line kept for a `needs` on `head` at `at` that took `seconds`,
@@ -162,13 +191,16 @@ pub fn line(at: u64, head: &str, seconds: u64, asked: Asked, said: Said) -> Stri
         "by": said.by,
         "tests": said.named.map(|named| &named.whole),
         "subtests": said.named.map(|named| &named.subtests),
+        "there": said.there,
+        "ready": said.ready,
     });
     format!("{said}\n")
 }
 
-/// Keep a `needs` that began at `began` and `named` these tests, saying
-/// so when it can't be, since its answer stands either way.
-pub fn keep(head: &str, began: u64, asked: Asked, named: Option<&Named>) {
+/// Keep a `needs` that began at `began`, `named` these tests and asked
+/// a VM test be sent through each area of `there`, saying so when it
+/// can't be, since its answer stands either way.
+pub fn keep(head: &str, began: u64, asked: Asked, named: Option<&Named>, there: &[String]) {
     let root = crate::state::State::from_env().root;
     let now = crate::state::now();
     let list = crate::rules::heard::answered_from();
@@ -188,6 +220,8 @@ pub fn keep(head: &str, began: u64, asked: Asked, named: Option<&Named>) {
             list: list.as_deref(),
             by: by.as_deref(),
             named,
+            there,
+            ready: asked_by_ready(),
         },
     );
     if let Err(error) = keep_in(&root, &kept) {
@@ -199,7 +233,7 @@ pub fn keep(head: &str, began: u64, asked: Asked, named: Option<&Named>) {
 }
 
 /// A `needs` that was asked of a change and still speaks for it.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Heard {
     /// The commit it was asked at.
     pub head: String,
@@ -252,6 +286,37 @@ pub fn heard_at(
             })
         })
         .last()
+}
+
+/// The areas the newest `needs` asked at any of `commits`, by the lines
+/// `kept`, asked a VM test be sent through, where `ready` asked that
+/// `needs` itself and its answer still `speaks`: a step no pass is held
+/// against, which its writer has yet to read. A `needs` he asks by
+/// hand keeps a newer line, which says he read it.
+pub fn unread_at(
+    kept: &str,
+    commits: &[&str],
+    speaks: &dyn Fn(&str, Option<&str>) -> bool,
+) -> Vec<String> {
+    kept.lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|line| {
+            line["head"]
+                .as_str()
+                .is_some_and(|head| commits.contains(&head) && speaks(head, line["list"].as_str()))
+        })
+        .last()
+        .filter(|line| line["ready"] == true)
+        .and_then(|line| names(&line["there"]))
+        .unwrap_or_default()
+}
+
+/// The steps of [`unread_at`], by what is kept on this machine.
+pub fn unread(commits: &[&str], speaks: &dyn Fn(&str, Option<&str>) -> bool) -> Vec<String> {
+    let root = crate::state::State::from_env().root;
+    // No file kept is no line kept, so nothing unread.
+    let kept = fs::read_to_string(root.join("needs.jsonl")).unwrap_or_default();
+    unread_at(&kept, commits, speaks)
 }
 
 /// The newest `needs` asked at any of `commits` on this machine, with
@@ -330,17 +395,18 @@ mod tests {
         let record = run("\"--system\",\"x86_64-linux\"", "changed  vm-a\\n");
         let mut asked = 0;
         let at_head = kept(&record, true, BASE, &before, || None);
-        let (said, how) = moved(at_head, || {
+        let (said, how) = moved(at_head, false, || {
             asked += 1;
             Some("changed  vm-z\n".to_owned())
-        });
+        })
+        .unwrap();
         assert_eq!(
             (said.as_deref(), how, asked),
             (Some("changed  vm-a\n"), Asked::Gate, 0),
             "changed-checks was asked to evaluate what the gate at the head already named"
         );
         let edited = kept(&record, false, BASE, &before, || Some(record.clone()));
-        let (said, how) = moved(edited, || Some("changed  vm-z\n".to_owned()));
+        let (said, how) = moved(edited, false, || Some("changed  vm-z\n".to_owned())).unwrap();
         assert_eq!(
             (said.as_deref(), how),
             (Some("changed  vm-z\n"), Asked::Changed),
@@ -356,10 +422,11 @@ mod tests {
         let earlier = run("\"--system\",\"x86_64-linux\"", "changed  vm-a\\n");
         let mut asked = 0;
         let rebased = kept("", true, BASE, &before, || Some(earlier.clone()));
-        let (said, how) = moved(rebased, || {
+        let (said, how) = moved(rebased, true, || {
             asked += 1;
             Some("changed  vm-z\n".to_owned())
-        });
+        })
+        .unwrap();
         assert_eq!(
             (said.as_deref(), how, asked),
             (Some("changed  vm-a\n"), Asked::Earlier, 0),
@@ -367,9 +434,65 @@ mod tests {
         );
         let none_earlier = kept("", true, BASE, &before, || None);
         assert_eq!(
-            moved(none_earlier, || Some("changed  vm-z\n".to_owned())),
-            (Some("changed  vm-z\n".to_owned()), Asked::Changed),
+            moved(none_earlier, false, || Some("changed  vm-z\n".to_owned())),
+            Ok((Some("changed  vm-z\n".to_owned()), Asked::Changed)),
             "a head with no pass of its change's wasn't asked of changed-checks"
+        );
+    }
+
+    #[test]
+    fn a_needs_ready_asked_starts_no_evaluation() {
+        let mut asked = 0;
+        let refused = moved(None, true, || {
+            asked += 1;
+            None
+        });
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|why| why.contains("never starts")),
+            "a needs ready asked, with no passed run to read, didn't refuse: {refused:?}"
+        );
+        assert_eq!(asked, 0, "a needs ready asked had changed-checks evaluate");
+    }
+
+    #[test]
+    fn a_step_ready_s_own_ask_named_is_unread_until_a_newer_line_is_kept() {
+        let there = ["nix-offload".to_owned()];
+        let step = |ready| Said {
+            list: Some("l"),
+            there: &there,
+            ready,
+            ..Said::default()
+        };
+        let any = |_: &str, _: Option<&str>| true;
+        let by_ready = line(10, "h1", 1, Asked::Gate, step(true));
+        assert_eq!(
+            unread_at(&by_ready, &["h1"], &any),
+            ["nix-offload"],
+            "the step ready's own ask named isn't read as unread"
+        );
+        assert!(
+            unread_at(&by_ready, &["h2"], &any).is_empty(),
+            "a step named at another commit was read as this one's"
+        );
+        assert!(
+            unread_at(&by_ready, &["h1"], &|_, _| false).is_empty(),
+            "a step was read from a line that no longer speaks"
+        );
+        let by_hand = [by_ready, line(20, "h1", 1, Asked::Gate, step(false))].concat();
+        assert!(
+            unread_at(&by_hand, &["h1"], &any).is_empty(),
+            "a step stays unread once its writer asked needs by hand"
+        );
+        // A line ready asked that names no step, and one kept before
+        // lines said either.
+        let stepless = line(10, "h1", 1, Asked::Gate, Said::default());
+        let older = "{\"asked\":\"gate\",\"at\":5,\"head\":\"h1\",\"list\":\"l\"}\n";
+        assert!(
+            unread_at(&stepless, &["h1"], &any).is_empty()
+                && unread_at(older, &["h1"], &any).is_empty(),
+            "a line that names no step was read as naming one"
         );
     }
 
@@ -436,6 +559,7 @@ mod tests {
             list: Some("l"),
             by: Some(program),
             named: Some(named),
+            ..Said::default()
         };
         let named: &'static Named = Box::leak(Box::new(named));
         let none: &'static Named = Box::leak(Box::new(none));
@@ -516,10 +640,13 @@ mod tests {
             whole: vec!["vm-a".to_owned()],
             subtests: vec!["vm-b".to_owned()],
         };
+        let there = ["nix-offload".to_owned()];
         let first = Said {
             list: Some("abc"),
             by: Some("def"),
             named: Some(&named),
+            there: &there,
+            ready: true,
         };
         keep_in(&root, &line(10, "h1", 3, Asked::Gate, first)).expect("the first wasn't kept");
         keep_in(&root, &line(20, "h2", 480, Asked::Changed, Said::default()))
@@ -529,9 +656,10 @@ mod tests {
         assert_eq!(
             kept,
             "{\"asked\":\"gate\",\"at\":10,\"by\":\"def\",\"head\":\"h1\",\"list\":\"abc\",\
-             \"seconds\":3,\"subtests\":[\"vm-b\"],\"tests\":[\"vm-a\"]}\n\
+             \"ready\":true,\"seconds\":3,\"subtests\":[\"vm-b\"],\"tests\":[\"vm-a\"],\
+             \"there\":[\"nix-offload\"]}\n\
              {\"asked\":\"changed\",\"at\":20,\"by\":null,\"head\":\"h2\",\"list\":null,\
-             \"seconds\":480,\"subtests\":null,\"tests\":null}\n",
+             \"ready\":false,\"seconds\":480,\"subtests\":null,\"tests\":null,\"there\":[]}\n",
             "a needs wasn't kept a line after the last"
         );
     }

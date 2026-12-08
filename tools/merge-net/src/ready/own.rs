@@ -156,6 +156,14 @@ impl At<'_> {
             )
         })
     }
+
+    /// The areas the line heard at `head` asked a VM test be sent
+    /// through, where `ready` asked that `needs` itself and its writer
+    /// has asked none since (`gated.rs`'s `unread_at`).
+    fn unread(&self, head: &str) -> Vec<String> {
+        let judge = crate::rules::heard::Judge::at(self.main, self.files);
+        crate::gated::unread(&[head], &|head, list| judge.speaks(head, list))
+    }
 }
 
 impl Own for At<'_> {
