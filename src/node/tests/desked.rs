@@ -616,11 +616,13 @@ async fn a_node_says_as_it_starts_whether_its_tables_desks_can_be_fed() {
     let fed = "fed from what this node's receptors say";
     let unfed = "and none is fed, since the table says no source a desk is fed from";
     let bare = "and none is fed, since this node has no receptors' folder";
+    let other = "and none is fed, since no source the table says can say an author a desk names";
     // What the table says, whether the node has a folder, what is
-    // said of its desk, and whether any cell is fed at all.
+    // said of its desk, which names a login, and whether any cell is
+    // fed at all.
     let cases = [
         (r#"["github"]"#, true, fed, true),
-        (r#"["reviews"]"#, true, fed, true),
+        (r#"["reviews"]"#, true, other, true),
         (r#"["slack"]"#, true, unfed, true),
         (r#"["calls"]"#, true, unfed, true),
         (r#"["slack", "calls"]"#, true, unfed, true),

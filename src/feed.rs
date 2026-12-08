@@ -389,7 +389,7 @@ pub(crate) fn is_address(address: &str) -> bool {
 /// address. Holding none is any receptor's to do, and all that
 /// another's may. What a say may hold is [`said_rightly`]'s to judge,
 /// in words.
-fn may_say_by(source: Source, by: Option<&str>) -> bool {
+pub(crate) fn may_say_by(source: Source, by: Option<&str>) -> bool {
     by.is_none_or(|by| match source {
         Source::Github => is_login(by),
         Source::Reviews => is_address(by),
