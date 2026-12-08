@@ -131,6 +131,12 @@ in
         source = ../../open-with/OpenWith.qml;
       };
       beside."quickshell/launcher/Asked.js" = ../../open-with/Asked.js;
+      # A source that walks the launcher somewhere by itself when a case
+      # asks it to, as Sound does to a stream it has moved.
+      shell.launcher.providers.walksItself = {
+        order = 99;
+        source = ../tests/stand-ins/walks-itself.qml;
+      };
       parts = [
         "test_a_first_letter_after_a_restart_is_drawn_on_the_rows_it_lets_go"
         "test_home_kept_with_a_word_typed_fills_in_where_it_stood"

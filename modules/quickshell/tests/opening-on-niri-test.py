@@ -85,8 +85,13 @@ FOLLOWED_UNKEYED = re.compile(rb"followed its open before their turn to wake, fo
 FOLLOWED_ENTERING = re.compile(rb"followed its open before their turn to wake, for a place")
 # The line where it was a click on the card.
 FOLLOWED_CLICKED = re.compile(rb"followed its open before their turn to wake, for a click")
-# How far down the card a click lands on home's first row, as a part of the card's height.
+# How far down the card a click lands on home's first row, Now's here, as a part of the card's
+# height, and the place that row steps into.
 FIRST_ROW = 8
+CLICKED = "Now"
+# The line where it was a walk a source began by itself, and where the stand-in's walk ends.
+FOLLOWED_WALKED = re.compile(rb"followed its open before their turn to wake, for a walk")
+WALKED = "Machine"
 # The place stepped into for it, home's tenth row here, whose source is the twenty-sixth woken.
 STEPPED = "Keyboard"
 WANTED_UNFOLLOWED = b"rows were wanted before it followed the launcher's open"
@@ -2343,17 +2348,39 @@ def test_a_click_as_a_kept_openings_sources_wake_has_each_follow_first(shell: Sh
     """A click on a row while sources still wait to wake has each follow the open first.
 
     The card's own catching of a click, which fills an opening in before its first frame,
-    stays on while sources wake, so the row clicked acts on a source that has followed. The
-    click is sent with the shell held, so it's heard before the slices after it.
+    stays on while sources wake, so the row clicked acts on a source that has followed, and
+    lets the press through to the row, which steps into its place. The click is sent with the
+    shell held, so it's heard before the slices after it.
     """
 
     def clicked() -> None:
-        card = shell.showing()["card"]
+        shown = shell.showing()
+        assert shown["rows"][:1] == [CLICKED], f"home's first row isn't {CLICKED}: {shown['rows']}"
+        card = shown["card"]
         down = (card["foot"] - card["top"]) // FIRST_ROW
         with shell.frozen():
             shell.click((card["left"] + card["right"]) // 2, int(card["top"] + down))
 
-    wanted_as_sources_wake(shell, clicked, lambda shown: bool(shown["open"]), FOLLOWED_CLICKED)
+    wanted_as_sources_wake(
+        shell, clicked, lambda shown: shown["path"][-1:] == [CLICKED], FOLLOWED_CLICKED
+    )
+
+
+def test_a_walk_a_source_begins_as_sources_wake_has_each_follow_first(shell: Shell) -> None:
+    """A walk a source begins by itself while sources still wait has each follow the open first.
+
+    Sound walks the launcher to a stream it has moved with no key, click or place entered
+    before it, and a walk's first step reads its row's source before anything is held. A
+    stand-in source walks to Machine when asked over its own ipc (stand-ins/walks-itself.qml),
+    and the walk's own call has every source still waiting follow first.
+    """
+
+    def walked() -> None:
+        shell.as_account(f"qs -p {shell.folder} ipc call walks-itself walk")
+
+    wanted_as_sources_wake(
+        shell, walked, lambda shown: shown["path"][-1:] == [WALKED], FOLLOWED_WALKED
+    )
 
 
 def test_a_kept_opening_fills_in_on_its_first_frame(shell: Shell) -> None:
