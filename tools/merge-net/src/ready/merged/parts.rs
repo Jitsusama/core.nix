@@ -56,10 +56,25 @@ pub fn count(checks: usize) -> usize {
     checks.div_ceil(EACH)
 }
 
-/// How many nix run at once here.
-pub fn at_once() -> usize {
+/// How many nix run at once here, and how many this machine's cores
+/// alone would allow.
+pub fn at_once() -> (usize, usize) {
     let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
-    at_once_on(cores, available())
+    (at_once_on(cores, available()), at_once_on(cores, None))
+}
+
+/// What each of `nixes` nix run at once is told of builds at once and
+/// of cores to a build, on a machine whose nix is set to `jobs` builds
+/// of `cores` cores each: its share, so that together they build no
+/// more at once than one nix would. Each nix is a caller of its own
+/// to nix's daemon, which gives each the machine's whole setting: on
+/// a machine set to 32 builds of 16 cores, eight nix would be allowed
+/// 256 builds.
+pub fn share(jobs: u64, cores: u64, nixes: u64) -> (u64, u64) {
+    let nixes = nixes.max(1);
+    let each = (jobs / nixes).max(1);
+    let threads = jobs.saturating_mul(cores);
+    (each, (threads / nixes.saturating_mul(each)).max(1))
 }
 
 /// How many nix run at once on a machine of `cores` cores with
@@ -75,14 +90,72 @@ fn at_once_on(cores: usize, available: Option<u64>) -> usize {
     by_cores.min(by_memory).max(1)
 }
 
-/// The bytes of memory free for new work here, as Linux says them.
-/// Another `ready` weighing beside this one is seen only by what it
-/// holds already, and a bound a room puts on its seats isn't read.
+/// The bytes of memory free for new work here, as Linux says them:
+/// the lesser of what the machine has available and what the groups
+/// this process runs in have left. Another `ready` weighing beside
+/// this one is seen only by what it holds already.
 fn available() -> Option<u64> {
     // A machine with no such file, as a Mac, says nothing of its
     // memory: the count goes by its cores.
-    let said = std::fs::read_to_string("/proc/meminfo").ok()?;
-    available_in(&said)
+    let said = std::fs::read_to_string("/proc/meminfo").ok();
+    let machine = said.and_then(|said| available_in(&said));
+    match (machine, left_in_groups()) {
+        (Some(machine), Some(groups)) => Some(machine.min(groups)),
+        (machine, groups) => machine.or(groups),
+    }
+}
+
+/// The bytes of memory the control group this process runs in, and
+/// each group above it, has left under the bound put on it: none
+/// where none is bounded. A session's own unit is slowed past 12 GB
+/// by default and a room bounds all its seats together, neither of
+/// which the machine's free memory shows: eight nix held 15 GB.
+fn left_in_groups() -> Option<u64> {
+    // A machine with no such file has no groups to read.
+    let own = std::fs::read_to_string("/proc/self/cgroup").ok()?;
+    let own = own.lines().find_map(|line| line.strip_prefix("0::"))?;
+    let top = std::path::Path::new("/sys/fs/cgroup");
+    let mut group = top.join(own.trim_start_matches('/'));
+    let mut groups = Vec::new();
+    while group.starts_with(top) {
+        let said = |file: &str| {
+            // A group without the file, as the topmost, or one that
+            // says `max`, isn't bounded by it.
+            let said = std::fs::read_to_string(group.join(file)).ok()?;
+            said.trim().parse::<u64>().ok()
+        };
+        groups.push(Group {
+            high: said("memory.high"),
+            max: said("memory.max"),
+            holds: said("memory.current"),
+        });
+        if !group.pop() {
+            break;
+        }
+    }
+    left_in(&groups)
+}
+
+/// What a control group says of its memory, where it says it.
+struct Group {
+    /// The bytes past which it is slowed.
+    high: Option<u64>,
+    /// The bytes past which what runs in it is killed.
+    max: Option<u64>,
+    /// The bytes it holds.
+    holds: Option<u64>,
+}
+
+/// The least any of `groups` has left under the lower of its bounds.
+fn left_in(groups: &[Group]) -> Option<u64> {
+    let left = |group: &Group| {
+        let bound = match (group.high, group.max) {
+            (Some(high), Some(max)) => high.min(max),
+            (high, max) => high.or(max)?,
+        };
+        Some(bound.saturating_sub(group.holds?))
+    };
+    groups.iter().filter_map(left).min()
 }
 
 /// The bytes `meminfo`, the text of Linux's `/proc/meminfo`, says are
@@ -254,6 +327,51 @@ mod tests {
             [Some(12_345_678 * 1024), None, None, None],
             "the memory Linux says is available isn't read in bytes, or words that say \
              none were read as some"
+        );
+    }
+
+    #[test]
+    fn a_group_this_runs_in_leaves_no_more_than_is_under_its_bound() {
+        let gb = |count: u64| Some(count << 30);
+        let group = |high, max, holds| Group { high, max, holds };
+        let left = [
+            // A session slowed past 12 GB that holds 5.
+            left_in(&[group(gb(12), None, gb(5))]),
+            // The least of a session's and its room's.
+            left_in(&[
+                group(gb(12), gb(16), gb(4)),
+                group(gb(134), gb(146), gb(130)),
+            ]),
+            left_in(&[group(gb(16), gb(12), gb(4))]),
+            left_in(&[group(None, gb(12), gb(13))]),
+            // Unbounded, or not saying what it holds.
+            left_in(&[group(None, None, gb(5)), group(gb(12), None, None)]),
+            left_in(&[]),
+        ];
+        assert_eq!(
+            left,
+            [gb(7), gb(4), gb(8), Some(0), None, None],
+            "what a group has left isn't the lower of its bounds less what it holds, \
+             the least of the groups', or none where none is bounded"
+        );
+    }
+
+    #[test]
+    fn each_nix_at_once_has_its_share_of_the_builds_one_nix_would_make() {
+        let shares = [
+            share(32, 16, 8),
+            share(2, 8, 8),
+            share(2, 8, 3),
+            share(1, 1, 8),
+            share(32, 16, 1),
+            share(5, 8, 2),
+            share(2, 8, 0),
+        ];
+        assert_eq!(
+            shares,
+            [(4, 16), (1, 2), (1, 5), (1, 1), (32, 16), (2, 10), (2, 8)],
+            "the nix run at once aren't each told its share of the machine's builds at \
+             once, and of cores where builds are fewer than nix, one of each at the least"
         );
     }
 

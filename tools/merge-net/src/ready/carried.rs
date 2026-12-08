@@ -204,6 +204,11 @@ fn forget_old(folder: &Path, now: u64) {
         return;
     };
     for file in kept.flatten() {
+        // Only a plain file is read: a link would be followed, and a
+        // pipe waited on.
+        if !file.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
         // A file that doesn't read, or holds no time, is left: another
         // ask may be writing it.
         let Ok(first) = fs::read_to_string(file.path()) else {

@@ -356,6 +356,48 @@ fn only_the_pace_tests_pass_stands_and_only_while_its_head_is_known_to_be_close(
 }
 
 #[test]
+fn an_ask_that_weighs_no_pace_pass_keeps_no_first_weighing() {
+    let (repo, main, head) = dated("unweighed");
+    let top = repo.display().to_string();
+    let root = repo.join(".git").join("kept");
+    let asked = |tests: &[&str], script: &str, now: u64| {
+        let (nix, named) = (stand_in(script), named(tests, &[]));
+        at_the_merge_by(&nix, (&repo, &top), (&head, &main), &named, (&root, now))
+    };
+    let pace = ["vm-desktop-keeps-pace"];
+    let moved = format!(
+        "case \"$3\" in *rev={head}#*) echo '[\"/nix/store/c.drv\"]';; \
+         *) echo '[\"/nix/store/d.drv\"]';; esac"
+    );
+    // An hour behind main, three asks that weigh no pace pass: nix is
+    // stopped, main's moves reach nothing, and a revert comes too
+    // late for the test they reach.
+    let hour = PARTED + 60 * 60;
+    let stopped = asked(&pace, "exit 124", hour);
+    let carried = asked(&pace, "echo '[\"/nix/store/c.drv\"]'", hour);
+    let early = asked(&["vm-a"], &moved, hour);
+    let unkept = !root.join("first-weighed").exists();
+    // Forty minutes on the pace test's pass is weighed, for the first
+    // time: the head is as far behind as it is then.
+    let weighed = asked(&pace, &moved, hour + 40 * 60);
+    std::fs::remove_dir_all(&repo).unwrap();
+    assert!(
+        stopped.as_ref().is_err_and(|said| said.again)
+            && carried == Ok(None)
+            && early.as_ref().is_err_and(|said| !said.again)
+            && unkept,
+        "an ask that weighed no pace pass kept a first weighing, or didn't come to what \
+         it should: {stopped:?} {carried:?} {early:?}"
+    );
+    assert!(
+        weighed
+            .as_ref()
+            .is_err_and(|said| said.why.contains("is 100 minutes behind")),
+        "a head's first weighing was counted from an ask that weighed nothing: {weighed:?}"
+    );
+}
+
+#[test]
 fn a_head_is_behind_main_from_the_first_merge_main_made_that_it_lacks() {
     use crate::tests::git_in;
     let (repo, main, head) = dated("lacked");
@@ -476,6 +518,10 @@ fn a_first_weighing_that_says_nothing_is_made_again_and_one_long_past_goes() {
     let folder = root.join("first-weighed");
     std::fs::create_dir_all(&folder).unwrap();
     std::fs::write(folder.join("89ab"), "soon\n").unwrap();
+    // Another ask's file, not yet written, and a folder: neither is
+    // a time, and each stays.
+    std::fs::write(folder.join("ffff.1-0.partial"), "").unwrap();
+    std::fs::create_dir_all(folder.join("a-folder")).unwrap();
     std::fs::write(root.join("a-file"), "").unwrap();
     let times = [
         // A file that holds no time, as one half written.
@@ -514,8 +560,14 @@ fn a_first_weighing_that_says_nothing_is_made_again_and_one_long_past_goes() {
     );
     assert_eq!(
         (stay, left),
-        ((false, true), vec!["4567".to_owned(), "cdef".to_owned()]),
-        "a first weighing twice ninety minutes old went, or one a second older stayed"
+        (
+            (false, true),
+            ["4567", "a-folder", "cdef", "ffff.1-0.partial"]
+                .map(str::to_owned)
+                .to_vec()
+        ),
+        "a first weighing twice ninety minutes old stayed, one a second newer went, \
+         or what holds no time went"
     );
 }
 

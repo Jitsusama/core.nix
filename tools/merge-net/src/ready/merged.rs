@@ -445,16 +445,18 @@ pub(super) type Nix<'a> = &'a dyn Fn() -> Command;
 /// the build may take; by several threads where a build goes in parts.
 type Bounded<'a> = &'a (dyn Fn(u64) -> Command + Sync);
 
-/// How long a build has in all, however many nix build it, and how
-/// much of that is spent. Until 8 December each nix had a limit of its
-/// own, by its count of checks; cut in parts, each would have had the
-/// fifteen minutes a handful needs, eight at once behind one crate
-/// they all wait for.
+/// How long a build has in all, however many nix build it, how much
+/// of that is spent, and what each nix is told beside its checks.
+/// Until 8 December each nix had a limit of its own, by its count of
+/// checks; cut in parts, each would have had the fifteen minutes a
+/// handful needs, eight at once behind one crate they all wait for.
 struct Limit<'a> {
     /// The seconds the whole build may take.
     whole: u64,
     /// The seconds since it began.
     spent: &'a (dyn Fn() -> u64 + Sync),
+    /// What each nix is given after its checks.
+    also: Vec<String>,
 }
 
 impl Limit<'_> {
@@ -469,28 +471,85 @@ impl Limit<'_> {
 fn built(nix: Bounded, top: &str, lands: &str, checks: &[&str]) -> Result<(), Unbuilt> {
     let began = std::time::Instant::now();
     let spent = || began.elapsed().as_secs();
-    built_in(nix, (top, lands), checks, parts::at_once(), &spent)
+    let (at_once, by_cores) = parts::at_once();
+    let parted = checks.len() > parts::EACH;
+    if parted && at_once < by_cores {
+        eprintln!(
+            "merge-net: free memory holds the build to {at_once} nix at once, where this \
+             machine's cores allow {by_cores}"
+        );
+    }
+    // Asked only for a build in parts: one nix builds as it is set to.
+    let set = if parted { set_to_build() } else { None };
+    built_in(nix, (top, lands), checks, at_once, &spent, set)
+}
+
+/// How many builds at once, of how many cores each, nix is set to
+/// make on this machine, as it says itself: none where it doesn't.
+fn set_to_build() -> Option<(u64, u64)> {
+    let said = bounded(30).args(["config", "show"]).output().ok()?;
+    settings_in(&String::from_utf8_lossy(&said.stdout))
+}
+
+/// The builds at once and the cores to each that `said`, what `nix
+/// config show` prints, holds: none where either is no number. No
+/// cores set means as many as the machine has.
+fn settings_in(said: &str) -> Option<(u64, u64)> {
+    let set = |name: &str| {
+        let value = said
+            .lines()
+            .find_map(|line| line.strip_prefix(name)?.strip_prefix(" = "))?;
+        value.trim().parse::<u64>().ok()
+    };
+    let cores = match set("cores")? {
+        0 => {
+            let cores = std::thread::available_parallelism().map_or(1, std::num::NonZero::get);
+            u64::try_from(cores).unwrap_or(1)
+        }
+        cores => cores,
+    };
+    Some((set("max-jobs")?, cores))
 }
 
 /// As [`built`], at the commit `at.1` of the checkout at `at.0`, by
 /// `at_once` nix at the most, `spent` saying the seconds since the
-/// build began: what the part that says most of the checks failed as
-/// (`most_said`).
+/// build began and `set` what nix is set to build at once: what the
+/// part that says most of the checks failed as (`most_said`).
 fn built_in(
     nix: Bounded,
     at: (&str, &str),
     checks: &[&str],
     at_once: usize,
     spent: &(dyn Fn() -> u64 + Sync),
+    set: Option<(u64, u64)>,
 ) -> Result<(), Unbuilt> {
+    let count = parts::count(checks.len());
+    let nixes = count.min(at_once).max(1);
+    // Nix at once are each told their share of what one would build
+    // at once (`parts::share`).
+    let also = match set {
+        Some((jobs, cores)) if nixes > 1 => {
+            let nixes = u64::try_from(nixes).unwrap_or(u64::MAX);
+            let (jobs, cores) = parts::share(jobs, cores, nixes);
+            [
+                "--max-jobs",
+                &jobs.to_string(),
+                "--cores",
+                &cores.to_string(),
+            ]
+            .map(str::to_owned)
+            .to_vec()
+        }
+        _ => Vec::new(),
+    };
     let limit = Limit {
         whole: within(checks.len()),
         spent,
+        also,
     };
-    let nixes = parts::count(checks.len()).min(at_once);
     // Said here, where the limit is set, so the line and a stop can't
     // name two limits.
-    if nixes > 1 {
+    if count > 1 {
         eprintln!(
             "merge-net: nix builds the {} of them {} to a nix, {nixes} nix at once, stopped \
              where they aren't done within {} seconds",
@@ -507,14 +566,16 @@ fn built_in(
     }
     let told = AtomicBool::new(false);
     let failed = parts::each(checks, at_once, &|part| {
-        let built = built_by_one(nix, at, part, &limit);
-        if built.is_err() && nixes > 1 && !told.swap(true, Ordering::Relaxed) {
-            eprintln!(
-                "merge-net: a nix of them failed, so no further part begins, and those \
-                 under way run to their end"
-            );
-        }
-        built
+        built_by_one(nix, at, part, &limit).inspect_err(|unbuilt| {
+            // Said at once: the parts under way may run on for minutes.
+            if count > 1 && !told.swap(true, Ordering::Relaxed) {
+                eprintln!(
+                    "merge-net: a nix of them failed, so no further part begins, and those \
+                     under way run to their end; it {}",
+                    unbuilt.said
+                );
+            }
+        })
     });
     most_said(failed).map_or(Ok(()), Err)
 }
@@ -562,6 +623,7 @@ fn built_by_one(
         let mut nix = nix(seconds);
         let ran = nix
             .args(build_args(top, lands, &checks))
+            .args(&limit.also)
             .output()
             .map_err(|error| Unbuilt {
                 said: format!(

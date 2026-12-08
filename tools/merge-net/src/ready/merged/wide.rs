@@ -4,6 +4,7 @@
 
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::AtomicU64;
 
 use super::tests::{lacking, stand_in};
 use super::*;
@@ -54,7 +55,7 @@ fn a_wide_build_goes_to_a_nix_for_each_part_within_what_is_left_of_one_limit() {
     let checks = named(386);
     let mut checks: Vec<&str> = checks.iter().map(String::as_str).collect();
     checks.insert(0, "gone");
-    let built = built_in(&told(&script), ("/a", "abc"), &checks, 3, &|| 83);
+    let built = built_in(&told(&script), ("/a", "abc"), &checks, 3, &|| 83, None);
     // A stand-in that wrote nothing is read as one given nothing.
     let given = fs::read_to_string(&kept).unwrap_or_default();
     let _ = fs::remove_file(&kept);
@@ -78,8 +79,8 @@ fn a_part_begun_once_the_builds_time_is_spent_runs_no_nix() {
     let script = format!("echo \"$1\" >> {}; exit 124", kept.display());
     let checks = named(parts::EACH + 1);
     let checks: Vec<&str> = checks.iter().map(String::as_str).collect();
-    let nearly = built_in(&told(&script), ("/a", "abc"), &checks, 0, &|| 899);
-    let spent = built_in(&told(&script), ("/a", "abc"), &checks, 0, &|| 900);
+    let nearly = built_in(&told(&script), ("/a", "abc"), &checks, 0, &|| 899, None);
+    let spent = built_in(&told(&script), ("/a", "abc"), &checks, 0, &|| 900, None);
     // A stand-in that wrote nothing is read as one given nothing.
     let given = fs::read_to_string(&kept).unwrap_or_default();
     let _ = fs::remove_file(&kept);
@@ -103,10 +104,95 @@ fn a_part_begun_once_the_builds_time_is_spent_runs_no_nix() {
 }
 
 #[test]
+fn each_nix_has_what_is_left_of_the_builds_limit_when_it_begins() {
+    let kept = kept("left");
+    let script = format!(
+        "echo \"$1\" >> {}; case \"$*\" in *linux.gone*) echo \"{}\" >&2; exit 1;; esac",
+        kept.display(),
+        lacking("gone")
+    );
+    // The merge lacks the first, so its part is built twice.
+    let checks = named(parts::EACH * 2);
+    let mut checks: Vec<&str> = checks.iter().map(String::as_str).collect();
+    checks.insert(0, "gone");
+    // Each look at the clock finds it 200 seconds on, and the parts
+    // are built one after another.
+    let clock = AtomicU64::new(0);
+    let spent = || clock.fetch_add(200, Ordering::Relaxed);
+    let built = built_in(&told(&script), ("/a", "abc"), &checks, 0, &spent, None);
+    // A stand-in that wrote nothing is read as one given nothing.
+    let given = fs::read_to_string(&kept).unwrap_or_default();
+    let _ = fs::remove_file(&kept);
+    assert_eq!(
+        (built, given.as_str()),
+        (Ok(()), "900\n700\n500\n300\n"),
+        "four nix begun 200 seconds apart, one of them its part's second, weren't each \
+         allowed what was left of their build's 900 seconds then"
+    );
+}
+
+#[test]
+fn each_nix_of_a_build_in_parts_is_told_its_share_of_the_machines_builds() {
+    let kept = kept("share");
+    let script = format!(
+        "case \"$*\" in *\" --max-jobs 1 --cores 5\") echo shared;; \
+         *--max-jobs*|*--cores*) echo other;; *) echo unsaid;; esac >> {}",
+        kept.display()
+    );
+    let wide = named(parts::EACH * 2 + 1);
+    let wide: Vec<&str> = wide.iter().map(String::as_str).collect();
+    let at = ("/a", "abc");
+    // Three nix at once on a machine set to two builds of eight cores.
+    let built = [
+        built_in(&told(&script), at, &wide, 8, &|| 0, Some((2, 8))),
+        // One nix builds as the machine is set to, and so does each
+        // where nix didn't say how that is.
+        built_in(
+            &told(&script),
+            at,
+            &wide[..parts::EACH],
+            8,
+            &|| 0,
+            Some((2, 8)),
+        ),
+        built_in(&told(&script), at, &wide, 8, &|| 0, None),
+    ];
+    // A stand-in that wrote nothing is read as one given nothing.
+    let given = fs::read_to_string(&kept).unwrap_or_default();
+    let _ = fs::remove_file(&kept);
+    let mut given: Vec<&str> = given.lines().collect();
+    given.sort_unstable();
+    assert_eq!(
+        (built, given),
+        (
+            [Ok(()), Ok(()), Ok(())],
+            vec![
+                "shared", "shared", "shared", "unsaid", "unsaid", "unsaid", "unsaid"
+            ]
+        ),
+        "three nix at once weren't each told one build of five cores, their share of \
+         two builds of eight, or one nix alone was told a share"
+    );
+    let set = [
+        settings_in("allowed-users = *\ncores = 16\nmax-jobs = 32\nmax-silent-time = 0\n"),
+        settings_in("cores = 16\nmax-jobs = auto\n"),
+        settings_in("max-jobs = 32\n"),
+        settings_in("cores = 0\nmax-jobs = 2\n").map(|(jobs, cores)| (jobs, cores.min(1))),
+    ];
+    assert_eq!(
+        set,
+        [Some((32, 16)), None, None, Some((2, 1))],
+        "what nix says it is set to build isn't read, words that say no number were, \
+         or no cores set wasn't read as the machine's"
+    );
+}
+
+#[test]
 fn a_wide_build_fails_as_the_part_whose_builder_failed_over_one_stopped_before_it() {
-    // The first part waits for the second to fail, a minute at the
-    // most, and is stopped then: earlier in the checks, and saying
-    // nothing of them.
+    // The first part waits for the second to fail, through 6000
+    // turns of a hundredth of a second, so a minute at the least, and
+    // is stopped then: earlier in the checks, and saying nothing of
+    // them.
     let mark = kept("mark");
     let script = format!(
         "case \"$*\" in *\"linux.check-0 \"*) n=0; while [ ! -e {mark} ] && [ $n -lt 6000 ]; \
@@ -118,7 +204,7 @@ fn a_wide_build_fails_as_the_part_whose_builder_failed_over_one_stopped_before_i
     );
     let checks = named(parts::EACH * 2 + 1);
     let checks: Vec<&str> = checks.iter().map(String::as_str).collect();
-    let failed = built_in(&told(&script), ("/a", "abc"), &checks, 3, &|| 0)
+    let failed = built_in(&told(&script), ("/a", "abc"), &checks, 3, &|| 0, None)
         .expect_err("a build with two parts failed passed");
     let _ = fs::remove_file(&mark);
     assert!(
