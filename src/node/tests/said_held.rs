@@ -280,6 +280,13 @@ enum Names {
     Program,
     /// Process 0, as a parked hold's record names its program.
     Zero,
+    /// A pi of its own that runs below the hold's running program.
+    Below,
+    /// A pi of its own that runs with no forebear left but the first
+    /// process, as one whose starter has ended.
+    Orphaned,
+    /// None: its presence names no owner.
+    Nothing,
 }
 
 /// As [`found_with`], where the hold's running program is the own
@@ -365,6 +372,19 @@ async fn found_with(beside: &[&str], owns: &[(&str, Names)], (says, told): (&str
         match names.map(|(_, names)| *names) {
             Some(Names::Program) => json!({"pid": program}),
             Some(Names::Zero) => json!({"pid": 0}),
+            Some(shape @ (Names::Below | Names::Orphaned)) => {
+                let parent = if matches!(shape, Names::Below) {
+                    program
+                } else {
+                    1
+                };
+                let pi = procs_of(&socket).join(other.to_string());
+                fs::create_dir_all(&pi).expect("its folder is made");
+                fs::write(pi.join("status"), format!("Name:\tpi\nPPid:\t{parent}\n"))
+                    .expect("its status is written");
+                json!({"pid": other, "startTicks": started_at(other)})
+            }
+            Some(Names::Nothing) => Value::Null,
             None => json!({"pid": other, "startTicks": started_at(other)}),
         }
     };
@@ -374,16 +394,17 @@ async fn found_with(beside: &[&str], owns: &[(&str, Names)], (says, told): (&str
         gone.push(("s-dinghy", "DINGHY"));
     }
     for (session, address) in &gone {
-        store.start_here(
-            session,
-            json!({
-                "session": session, "addresses": [address],
-                "groups": ["#repo/mycelium"], "busy": false, "state": says,
-                "at": ended, "fence": "strict", "wake": held.join("e0d4.wake"),
-                "owner": owned(address, P7004),
-            }),
-            false,
-        );
+        let mut presence = json!({
+            "session": session, "addresses": [address],
+            "groups": ["#repo/mycelium"], "busy": false, "state": says,
+            "at": ended, "fence": "strict", "wake": held.join("e0d4.wake"),
+            "owner": owned(address, P7004),
+        });
+        if presence["owner"].is_null() {
+            let said = presence.as_object_mut().expect("a presence");
+            said.remove("owner");
+        }
+        store.start_here(session, presence, false);
     }
     let mut quests = orchestrations();
     quests["quests"][2]["sessions"] = json!(["s-harbour", "s-dinghy"]);
@@ -587,11 +608,75 @@ async fn the_one_a_hold_runs_as_is_still_to_be_proved_once_another_is_left_out()
 async fn a_refusal_for_one_of_several_found_in_a_hold_says_what_an_end_takes() {
     let stood = found_in_e0d4(&["HARBOR"], "HARBOR", ("listening", false)).await;
     let refused = ends_e0d4(&stood.socket, P7001).await;
-    let takes = "; an end takes proof of each session found in the hold, but one this node \
-                 tells as ended where the hold's program runs as another of them";
+    let takes = "; an end takes proof of each session found in the hold; one is left out only \
+                 where it doesn't say parked, this node tells it as ended, the process it \
+                 names runs no more, and the hold's program runs as another of them";
     assert!(
         refused_for_strngr(&refused) && refused.as_ref().is_err_and(|why| why.ends_with(takes)),
         "the refusal ends in the rule: {refused:?}"
     );
     assert!(stood.stands(), "the hold stands");
+}
+
+// KP0L6A (6c4376b8, 8 December 2026): one the node tells as ended
+// is left out only where the kernel says its own process runs no
+// more. A second pi below the lane's pi, hung up from the node, is
+// told as ended ten minutes on while it runs there, and an end of
+// the hold ends it. STRNGR's pi runs here, below the hold's
+// program, which is HARBOR's, and then with no forebear left, as
+// one whose starter ended (VTE40Q, c72c02da).
+#[tokio::test]
+async fn one_told_as_ended_whose_process_still_runs_bars_an_orchestrator_not_proved_of_it() {
+    for runs_as in [Names::Below, Names::Orphaned] {
+        let owns = [("HARBOR", Names::Program), ("STRNGR", runs_as)];
+        let stood = found_with(&["HARBOR"], &owns, ("listening", true)).await;
+        let refused = ends_e0d4(&stood.socket, P7001).await;
+        assert!(
+            refused_for_strngr(&refused),
+            "STRNGR's pi runs: {refused:?}"
+        );
+        assert!(stood.stands(), "the hold stands");
+    }
+}
+
+// Nor is one left out whose presence names no process of its own,
+// either no owner at all or process 0, which is none: nothing then
+// says whether it runs.
+#[tokio::test]
+async fn one_told_as_ended_that_names_no_process_bars_an_orchestrator_not_proved_of_it() {
+    for names in [Names::Nothing, Names::Zero] {
+        let owns = [("HARBOR", Names::Program), ("STRNGR", names)];
+        let stood = found_with(&["HARBOR"], &owns, ("listening", true)).await;
+        let refused = ends_e0d4(&stood.socket, P7001).await;
+        assert!(
+            refused_for_strngr(&refused),
+            "STRNGR names no process the kernel could say runs no more: {refused:?}"
+        );
+        assert!(stood.stands(), "the hold stands");
+    }
+}
+
+// HBZALA (9fc0d14a, 8 December 2026): the node's log names each
+// session an end left out, and by which answer, so a wrong end can
+// be traced to what the node knew.
+#[tokio::test]
+async fn an_end_says_in_the_log_each_session_it_left_out_and_by_which_answer() {
+    let stood = found_in_e0d4(&["HARBOR", "DINGHY"], "HARBOR", ("listening", true)).await;
+    let answered = ends_e0d4(&stood.socket, P7001).await;
+    assert!(
+        matches!(answered, Ok(Response::Ended { .. })),
+        "WCJQSG orchestrates HARBOR, which runs there: {answered:?}"
+    );
+    let closes = format!(", and its process {P7004} runs no more");
+    let said = crate::lines::said();
+    for left in ["\"s-dinghy\" of \"DINGHY\"", "\"t-stranger\" of \"STRNGR\""] {
+        let opens = format!(
+            "WCJQSG asked to end \"e0d4\" with {left} left out of its proof: it ended here for \
+             good, as this node has seen since "
+        );
+        assert!(
+            (said.iter()).any(|line| line.starts_with(&opens) && line.ends_with(&closes)),
+            "the log names {left} as left out, and how the node told it: {said:?}"
+        );
+    }
 }
