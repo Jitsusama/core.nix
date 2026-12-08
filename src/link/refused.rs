@@ -607,8 +607,13 @@ impl Refusals {
 /// one a person must act on, and a machine gone can't be started again;
 /// a hold comes last, since it ends by itself.
 /// Each line is said behind `from`, the source the node names, such as
-/// `link to kestrel`, so none reads as a line of the node's own; it is
-/// matched as it came.
+/// `link to kestrel` or `release of kestrel`, so none reads as a line
+/// of the node's own; it is matched as it came. What the node itself
+/// says of the reading, that the line before was cut short or that no
+/// more could be read, is a line of its own that names `from` within
+/// it, behind a `the`, and never starts with it, so nothing said
+/// there can pass for it (council 000107), and every word of the far
+/// machine's stays behind `from` (council 000111).
 pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<Said> {
     let mut said = BufReader::new(said);
     let (mut refused, mut gone, mut stopped, mut held) = (None, None, None, None);
@@ -634,10 +639,11 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
         // The far end's words, its node's last line among them, are said
         // and kept escaped, so they can't turn into lines of this node's
         // own; the line is matched as it came.
+        said!("{from}: {line}");
         if cut {
-            said!("{from}: {line} (cut)");
-        } else {
-            said!("{from}: {line}");
+            said!(
+                "the line before this from the {from} is cut short: it ran past {LINE_MOST} bytes"
+            );
         }
         let escaped = crate::declared::controls_escaped(&line);
         if refused.is_none() && refuses(&line) {
@@ -673,7 +679,7 @@ pub async fn turned_away(said: impl AsyncRead + Unpin, from: String) -> Option<S
 /// breaks ends the reading, so a log that stops says so rather than
 /// reading as a far end gone quiet.
 fn unread(from: &str, error: &io::Error) {
-    said!("{from}: no more could be read: {error}");
+    said!("no more of what the {from} says could be read: {error}");
 }
 
 /// The line `bytes` holds without its ending, kept to `LINE_MOST` on a

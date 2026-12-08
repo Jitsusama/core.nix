@@ -23,12 +23,15 @@ use crate::rejoin;
 
 /// A link's byte streams, and whatever must live as long as they do.
 pub struct Connection {
+    /// Kept until the link is over, such as the process carrying it.
+    /// It stands first, so it is let go ahead of the streams: a
+    /// process is looked at for its end before this end closes its
+    /// input, and never found ended by that ([`Carrier`]).
+    pub keep: Box<dyn Send>,
     /// What the other end sends.
     pub reading: Box<dyn AsyncRead + Unpin + Send>,
     /// What this end sends.
     pub writing: Box<dyn AsyncWrite + Unpin + Send>,
-    /// Kept until the link is over, such as the process carrying it.
-    pub keep: Box<dyn Send>,
     /// What the way in said of the other machine, known once it has
     /// ended: that it turned this machine away, or that its provider says
     /// it is gone; none for a way in that never says either.
@@ -552,8 +555,10 @@ impl Dial for Way {
 /// process that closed its output is ending, so this is waited out
 /// only by one that closes it and runs on. The node that dialled it
 /// holds it under the time it gives a way in to finish saying why
-/// its link ended, which such a process holds open, and under the
-/// least it waits before it dials again. A release, and a dial
+/// its link ended, which such a process holds open, and to half the
+/// least it waits before it dials again, so the process is stopped
+/// a wait of this length ahead of the next dial however late the
+/// wait on it began. A release, and a dial
 /// after a refusal or a name read afresh, wait on neither: one that
 /// closed its error output too and runs on may still run, this long
 /// at most, beside the next.
@@ -600,9 +605,10 @@ impl<R: AsyncRead + Unpin> AsyncRead for Closing<R> {
 /// write that fails as often as by a read; one still running says
 /// nothing, nor does one still ending, whose write failed before
 /// it could be waited on: with nothing waited on, the line is said
-/// where it can be and promised nowhere (council 000105). A way in
-/// that ends as fast as its input closes may say it of a link this
-/// end ended.
+/// where it can be and promised nowhere (council 000105). It is
+/// looked at ahead of the link's writer being let go, so a way in
+/// that ends as its input closes says nothing of a link this end
+/// ended (council 000107, F34).
 ///
 /// The line is the node's own word, so it names the link (`from`)
 /// within it and never starts with it: what the process itself says
@@ -649,21 +655,22 @@ impl Drop for Carrier {
 
 /// What the log says of the process that carried the link `from`,
 /// which `how` says the end of: after its output `closed`, or before
-/// any read found it so.
+/// any read found it so. `how` ends the line either way, since it
+/// may end with an error's own words.
 fn its_end(from: &str, closed: bool, how: &str) -> String {
     if closed {
         format!("the process carrying the {from} closed its output and {how}")
     } else {
-        format!("the process carrying the {from} {how} before its output was read to its end")
+        format!("the process carrying the {from}, its output not read to its end, {how}")
     }
 }
 
 /// How a process ended as `read`, for the log, or that it can't be
-/// read.
+/// asked, which is no word that it ended.
 fn how_read(read: io::Result<std::process::ExitStatus>) -> String {
     match read {
         Ok(status) => how_ended(status),
-        Err(error) => format!("how it ended can't be read: {error}"),
+        Err(error) => format!("can't be asked how it ended: {error}"),
     }
 }
 

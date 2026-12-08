@@ -1546,7 +1546,7 @@ async fn run_paced(
     let Connection {
         reading,
         writing,
-        keep: _keep,
+        keep,
         releases,
         worker,
         named,
@@ -1558,6 +1558,10 @@ async fn run_paced(
     } = connection;
     let mut changes = store.changes()?;
     let mut writing = Counted::new(writing, now());
+    // Bound after the writer, so it is let go ahead of it: what
+    // carries the link is looked at for its end before this end
+    // closes its input ([`dial::Connection::keep`]).
+    let _keep = keep;
     let arrived = Arc::new(AtomicI64::new(now()));
     let skipped_shares = Arc::new(AtomicBool::new(false));
     let (mut frames, _reader) =
