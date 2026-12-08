@@ -719,26 +719,33 @@ mod tests {
 
     // Council 000052 (F2): the line is said once the ask is written,
     // so never of an ask the store refused. Here the store keeps
-    // nothing and refuses the ask too, a folder standing where each
-    // file would: the link is turned away with the store's own
-    // word, not for a claim held too long, and the line isn't said.
+    // nothing and refuses the ask too, a link to itself standing
+    // where the file kept would and a folder where the ask would,
+    // so the store's two refusals read apart: the link is turned
+    // away with the store's word of its ask, not of the keep it
+    // refused and not for a claim held too long, and the line isn't
+    // said.
     #[tokio::test(start_paused = true)]
     async fn a_proved_link_whose_ask_the_store_refuses_says_no_such_line() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (skiff, kept) = folders_under(&dir);
-        std::fs::create_dir(&kept).expect("a folder in the kept file's place");
+        std::os::unix::fs::symlink(&kept, &kept)
+            .expect("a link to itself in the kept file's place");
         std::fs::create_dir(kept.with_extension("newer")).expect("a folder in the ask's place");
         let (_older, _) = claimed_as(&skiff, "kestrel", Name::Proved)
             .await
             .expect("none holds it");
-        assert!(
-            skiff.keep_for_proved("kestrel").is_err(),
-            "the store keeps nothing in a folder"
-        );
+        let unkept = (skiff.keep_for_proved("kestrel").err())
+            .expect("the store keeps nothing through a link to itself")
+            .to_string();
         let refused = skiff
             .supersede("kestrel")
             .expect_err("the store refuses an ask in a folder")
             .to_string();
+        assert_ne!(
+            unkept, refused,
+            "the store's word of the keep it refused and of the ask read apart"
+        );
         let before = said_times(UNKEPT);
         let newer = claimed_as(&skiff, "kestrel", Name::Proved).await;
         assert_eq!(
