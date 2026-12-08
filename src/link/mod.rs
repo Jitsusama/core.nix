@@ -11878,6 +11878,18 @@ impl<S: Store> End<S> {
             .as_ref()
             .and_then(|declared| declared.leaves_at);
         machine.links.clone_from(&self.linked.here);
+        // A cell's count goes only where its subjects went: a worker is
+        // sent a session on a quest kept home as a stub that names no
+        // subject, so it is told no count of that session's talk.
+        let told = self.subjects_sent();
+        machine.talked = machine
+            .talked
+            .take()
+            .map(|mut talked| {
+                talked.retain(|cell, _| told.contains(cell));
+                talked
+            })
+            .filter(|talked| !talked.is_empty());
         let said = Frame::Machine(Box::new(machine));
         send(writing, &said).await?;
         // Kept only by an end that says which machines it links, to
@@ -11887,6 +11899,21 @@ impl<S: Store> End<S> {
             self.linked.said = Some(machine);
         }
         Ok(())
+    }
+
+    /// The addresses, in capitals, of the sessions this end last sent
+    /// the other with a subject each holds, read from each presence as
+    /// it went, so after whatever this link cut from it
+    /// ([`Self::as_read`]): the cells whose count of talk the other end
+    /// may be told ([`facts::Machine::talked`]). None before a presence
+    /// crossed, so the machine an end opens with says no cell's count.
+    fn subjects_sent(&self) -> BTreeSet<String> {
+        (self.sent.values())
+            .filter(|said| !crate::networks::subjects(&said.body["subjects"]).is_empty())
+            .flat_map(|said| said.body["addresses"].as_array().into_iter().flatten())
+            .filter_map(Value::as_str)
+            .map(str::to_ascii_uppercase)
+            .collect()
     }
 
     /// Whether this end says back, with its machine, which of the
