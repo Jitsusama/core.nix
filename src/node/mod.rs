@@ -60796,6 +60796,95 @@ esac
         }
     }
 
+    // Our council on the count beside (2026-12-08): a start that waited
+    // beside another until the room's time ran out is refused in the
+    // refusal's words with the wait's after them, and this node's own
+    // hold said so was read as no hold, so a start that began nothing
+    // spent the limits. The hold is read before the wait's words, taken
+    // only whole to their end, and before what follows `, and here: ` is
+    // taken, since what a room lacks is named in the room's words.
+    #[test]
+    fn this_nodes_own_hold_keeps_a_start_unbegun_after_its_wait_beside() {
+        let after = |refused: &str, waited: &str| format!("{refused}; it waited beside {waited}");
+        let ran_out = "the start osprey linked for, whose room was given 600s to be handed \
+                       delta and wasn't seen to be";
+        let cases = [
+            (
+                after("s-1 is being reopened on skiff already", ran_out),
+                true,
+                "alone, after its wait",
+            ),
+            (
+                after(
+                    "wren hasn't the folder /src, and here: s-1 is being reopened on skiff already",
+                    ran_out,
+                ),
+                true,
+                "after the refusal where placement chose, and its wait",
+            ),
+            (
+                after(
+                    "/k/My Logs/2026Z_s-1.jsonl is being reopened on skiff already",
+                    ran_out,
+                ),
+                true,
+                "a log's path with a space the start names, after its wait",
+            ),
+            (
+                after(
+                    "s-1 is being reopened on skiff already",
+                    "the start osprey linked for, whose room was given 600s to be handed a \
+                     tool, and here: one and wasn't seen to be",
+                ),
+                true,
+                "a wait whose room names what it lacks in the words a refusal here follows",
+            ),
+            (
+                after("s-1 is being reopened on wren already", ran_out),
+                false,
+                "another's hold, after its wait",
+            ),
+            (
+                after(
+                    "its program failed: s-1 is being reopened on skiff already",
+                    ran_out,
+                ),
+                false,
+                "a starter's words ending so, after its wait",
+            ),
+            (
+                after(
+                    "s-1 is being reopened on skiff already",
+                    "the start osprey linked for, and its program failed",
+                ),
+                false,
+                "words that only open as a wait's do",
+            ),
+            (
+                after(
+                    "s-1 is being reopened on skiff already",
+                    "the start osprey linked for, whose room was given 600s to be handed \
+                     delta and wasn't seen to be, and it failed",
+                ),
+                false,
+                "a wait's words with more after them",
+            ),
+            (
+                after(" is being reopened on skiff already", ran_out),
+                false,
+                "naming no session, after its wait",
+            ),
+        ];
+        let named = hold::turn::sessions_named(&[
+            "pi".to_owned(),
+            "--session".to_owned(),
+            "/k/My Logs/2026Z_s-1.jsonl".to_owned(),
+        ]);
+        for (why, unbegun, case) in cases {
+            assert_eq!(held_here_already(&why, "skiff", &named), unbegun, "{case}");
+        }
+    }
+
     // As a cloud machine no person works at says them, taking the
     // person's relay as an agent's.
     #[test]
