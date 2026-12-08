@@ -8461,9 +8461,22 @@ impl<S: Store> End<S> {
     /// the worker's to say as often as it likes, and forgetting the
     /// wait here would let it say an end and its presence again, turn
     /// about, and wait on another worker's id for good.
+    ///
+    /// What was read of the worker's sessions gone
+    /// ([`last_words::LastWords`]) is dropped only where presence
+    /// moved as the store was asked, a failed removal that let the
+    /// presence go among them: the store answers an end of a session
+    /// it never kept as one it carried out, and a worker that said
+    /// such an end before each line signed by a name nobody holds
+    /// would have the record read for every one (council 000151,
+    /// F24, F25).
     fn hear_ended(&mut self, session: &str) -> io::Result<()> {
-        self.store.remove_presence(session, &self.other)?;
-        self.last_words.let_go();
+        let moved = self.store.presence_moved();
+        let removed = self.store.remove_presence(session, &self.other);
+        if self.store.presence_moved() != moved {
+            self.last_words.let_go();
+        }
+        removed?;
         if self.carried.remove(session) | self.lived.remove(session) {
             self.refusals.forget(session);
         }
@@ -34395,6 +34408,89 @@ mod tests {
         assert!(
             skiff.message(&third).is_some(),
             "a session gone a minute is still unknown to the link"
+        );
+    }
+
+    // Council 000151 (F24, F32, F38, F42): the store answers an end
+    // of a session it never kept as it answers one it carried out,
+    // and the reading was dropped for either, so a worker that said
+    // an end of anything before each line signed by a name nobody
+    // holds had the record read for every such line: the cost the
+    // minute bounds, asked for by the worker's own word. An end
+    // that lets nothing go drops no reading.
+    #[tokio::test(start_paused = true)]
+    async fn an_end_of_a_session_never_kept_has_nothing_read_anew() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let both = [lane(), lane_of("lane02", &["SAK9G2"])];
+        says(&mut tern_writing, &both).await;
+        until(&skiff, |store| standing(store, "lane02")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let first = recent(0, "SAK9FZ", 1);
+        says(&mut tern_writing, &[signed(&first, "SAK9FZ")]).await;
+        until(&skiff, |store| store.message(&first).is_some()).await;
+
+        // Another hand's doing, which only a reading anew would show.
+        (skiff.remove_presence("lane02", "tern")).expect("its presence is let go");
+        let (second, after) = (recent(0, "SAK9G2", 2), recent(0, "another", 3));
+        let lines = [
+            ends("never-kept"),
+            signed(&second, "SAK9G2"),
+            signed(&after, "another"),
+        ];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&second).is_none(),
+            "an end of a session the link never kept had the sessions gone read anew"
+        );
+    }
+
+    // Council 000151 (F33): the minute was held from above alone. A
+    // reading that stood for no time, or one each line within the
+    // minute pushed on, left every test of it as it was: the first
+    // reads the record for nearly every line, and the second leaves
+    // a worker that signs steadily never learning of a session
+    // another hand let go.
+    #[tokio::test(start_paused = true)]
+    async fn a_reading_of_the_sessions_gone_stands_a_minute_from_when_it_was_made() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = Memory::default();
+        let (_tern_end, _tern_reading, mut tern_writing) =
+            home_over(skiff.clone(), true, dir.path());
+        says(&mut tern_writing, &opening("tern")).await;
+        let both = [lane(), lane_of("lane02", &["SAK9G2"])];
+        says(&mut tern_writing, &both).await;
+        until(&skiff, |store| standing(store, "lane02")).await;
+        says(&mut tern_writing, &[ends("lane01"), present("another")]).await;
+        until(&skiff, |store| !standing(store, "lane01")).await;
+        let first = recent(0, "SAK9FZ", 1);
+        says(&mut tern_writing, &[signed(&first, "SAK9FZ")]).await;
+        until(&skiff, |store| store.message(&first).is_some()).await;
+        (skiff.remove_presence("lane02", "tern")).expect("its presence is let go");
+
+        tokio::time::advance(Duration::from_secs(59)).await;
+        let (second, after) = (recent(0, "SAK9G2", 2), recent(0, "another", 3));
+        let lines = [signed(&second, "SAK9G2"), signed(&after, "another")];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&after).is_some()).await;
+        assert!(
+            skiff.message(&second).is_none(),
+            "what was read stood less than its minute"
+        );
+
+        tokio::time::advance(Duration::from_secs(1)).await;
+        let (third, last) = (recent(0, "SAK9G2", 4), recent(0, "another", 5));
+        let lines = [signed(&third, "SAK9G2"), signed(&last, "another")];
+        says(&mut tern_writing, &lines).await;
+        until(&skiff, |store| store.message(&last).is_some()).await;
+        assert!(
+            skiff.message(&third).is_some(),
+            "a line within the minute put off the next reading"
         );
     }
 
