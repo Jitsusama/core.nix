@@ -3826,6 +3826,16 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         if let (Tree::End(id, tree), Some(_)) = (&asked, roomed) {
             return end_started(id, *tree).map(|()| ExitCode::SUCCESS);
         }
+        // Nor may it read the folder of holds, its node's alone, so
+        // the hold it runs in is read of that node, beside what it
+        // holds itself.
+        if let (Tree::Holds | Tree::Held(_), Some(worker)) = (&asked, roomed) {
+            let only = match &asked {
+                Tree::Held(id) => Some(id.as_str()),
+                _ => None,
+            };
+            return held_roomed(worker, &realm, only).map(|()| ExitCode::SUCCESS);
+        }
         let through = match asked {
             Tree::Machines(_) | Tree::Machine(..) => reads,
             _ => &socket,
@@ -9251,6 +9261,62 @@ fn end_started(id: &str, tree: Option<hold::end::Tree>) -> io::Result<()> {
     }
     let ask = serde_json::json!({"EndStarted": {"held": id}});
     asked_of_own(&ask, "no lane sprouted beside is ended")
+}
+
+/// Prints what a session on a room reads of what is held: the record
+/// of the hold it runs in, asked of its node at `worker`
+/// (`{"HeldOwn": {}}`), since the folder of holds there is the node's
+/// alone, and after it each hold the session's own account holds in
+/// `realm`, as before; or `only` the one held as that id. A node that
+/// doesn't answer the ask, as one from before it, is said, and what
+/// the account holds itself is listed as it was.
+fn held_roomed(worker: &Path, realm: &str, only: Option<&str>) -> io::Result<()> {
+    let dir = place::held(realm);
+    let own = own_held(worker)
+        .inspect_err(|why| tell!("mycelium: the hold this runs in wasn't read of its node: {why}"))
+        .ok();
+    let Some(id) = only else {
+        own.iter().try_for_each(print_line)?;
+        return hold::held(&dir).iter().try_for_each(print_line);
+    };
+    if let Some(own) = own.as_ref().filter(|own| own.id == id) {
+        return print_line(own);
+    }
+    match hold::held(&dir).into_iter().find(|one| one.id == id) {
+        Some(one) => print_line(&one),
+        None => Err(own.map_or_else(
+            || not_held(&dir, id),
+            |own| {
+                io::Error::other(format!(
+                    "{id} isn't read from here: this runs in {}, and a session on a room \
+                     reads the record of its own hold and of what it holds itself; \
+                     `mycelium sessions` says which hold each session there runs in",
+                    own.id
+                ))
+            },
+        )),
+    }
+}
+
+/// The record of the hold this process runs in, as the node at the
+/// worker socket `worker` answers `{"HeldOwn": {}}`, or why it gave
+/// none. It is read as the records of the folder of holds are, so it
+/// prints as they do.
+fn own_held(worker: &Path) -> io::Result<hold::Held> {
+    use std::io::BufRead as _;
+    let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
+    stream.write_all(b"{\"HeldOwn\":{}}\n")?;
+    let mut answer = String::new();
+    io::BufReader::new(&stream).read_line(&mut answer)?;
+    let mut answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
+    if let Some(why) = answer.get("Err").and_then(serde_json::Value::as_str) {
+        return Err(io::Error::other(why.to_owned()));
+    }
+    answer
+        .pointer_mut("/Ok/HeldOwn")
+        .map(serde_json::Value::take)
+        .and_then(|record| serde_json::from_value(record).ok())
+        .ok_or_else(|| io::Error::other("its worker socket answered no record"))
 }
 
 /// Names `command` as what the hold this command runs in starts with

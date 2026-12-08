@@ -14896,6 +14896,22 @@ then ends, or be asked on the one that holds a presence, which goes
 on after. It writes nothing and the node's log says nothing of it:
 no command asks it yet. A node from before this answers it `{"Err":
 "not an ask of the worker socket: ..."}`.
+`{"HeldOwn": {}}` asks the record of the hold its asker runs in,
+found as `EndOwn` finds it and naming none: a session on a room may
+not read the folder of holds, its node's alone, so its
+`mycelium holds` listed nothing, the hold it runs in included. It is
+answered `{"Ok": {"HeldOwn": {...}}}`, the record as its holder
+keeps it (A Held Session): that one hold's and no other's, whatever
+the ask goes on to say and whatever fence the hold runs in, since
+what it names is its asker's own start. It is answered `{"Err":
+"why"}` as `StartedOwn` is, and where the hold is held no longer,
+and may open a connection or be asked on the one that holds a
+presence, as `StartedOwn` may. It writes nothing and the node's log
+says nothing of it. `mycelium holds` asked of a worker socket asks
+it and prints that record, then each hold the session's own account
+holds, and `mycelium holds <id>` prints the one of them held as
+`<id>`; a node that answers no record, as one from before the ask,
+is said on standard error and the rest is listed as before.
 `{"Cells": {}}`, a connection's first and only ask, reads this
 machine's cells for a process the kernel shows below a hold here,
 as `mycelium cells` reads them where the session has no node socket:

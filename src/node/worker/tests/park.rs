@@ -2,7 +2,8 @@
 //! runs in it: the node writes the mark, in a folder of holds that is
 //! its alone, for the hold the kernel shows its asker below. And who
 //! started that hold, as its node's book of starts says, asked by
-//! that session and answered of the same hold.
+//! that session and answered of the same hold. And the record its
+//! holder keeps of that hold, read by that session and no other's.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt as _;
@@ -253,6 +254,69 @@ async fn a_process_in_no_hold_or_another_by_then_is_told_of_no_start() {
     tokio::task::yield_now().await;
     started(dir.path(), 501);
     let (_, refused) = asked(client, json!({"StartedOwn": {}})).await;
+    assert!(
+        refuses(&refused, TAKEN),
+        "another process by then: {refused}"
+    );
+}
+
+// KP0L6A 5b10b930, 8 December: a room's seat may not read the folder
+// of holds, its node's alone, so `mycelium holds` listed it nothing,
+// the hold it runs in included, though its node tells it which hold
+// each session of the room runs in. The node answers the one record,
+// of the hold the kernel shows.
+#[tokio::test]
+async fn a_rooms_seat_reads_the_record_of_its_own_hold_and_no_others() {
+    for said in [None, Some("\"fence\""), Some("\"strict\"")] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = room(dir.path(), said);
+        let kept = crate::hold::held(&dir.path().join("held"));
+        assert!(kept.len() > 1, "another hold stands beside its own");
+        let own = kept.iter().find(|one| one.id == "5e551011");
+        let own = serde_json::to_value(own.expect("its own hold's record")).expect("as JSON");
+        let record = json!({"Ok": {"HeldOwn": own}});
+
+        let client = client_with(&room, &Holdings::default());
+        let (_, read) = asked(client, json!({"HeldOwn": {}})).await;
+        assert_eq!(read, record, "its own hold's, as its holder keeps it");
+
+        // Its own, whatever the ask goes on to say.
+        let naming = json!({"HeldOwn": {"held": "b0b0d1ce"}});
+        let (_, read) = asked(client_with(&room, &Holdings::default()), naming).await;
+        assert_eq!(read, record, "never another's, in the fence {said:?}");
+    }
+
+    // Asked on the connection that holds its presence, which goes on.
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), None);
+    let seat = present(&room, &Holdings::default(), "01c3").await;
+    let (seat, read) = asked(seat, json!({"HeldOwn": {}})).await;
+    assert_eq!(read["Ok"]["HeldOwn"]["id"], "5e551011", "its own: {read}");
+    let (_, tidies) = asked(seat, json!({"Tidies": {}})).await;
+    assert!(tidies["Ok"]["Tidies"].is_object(), "and goes on: {tidies}");
+}
+
+// As who started it: one below no hold reads none, and one that took
+// the asker's number reads nothing of its hold.
+#[tokio::test]
+async fn a_process_in_no_hold_or_another_by_then_reads_no_record() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let nowhere = room_below(dir.path(), None, None);
+    let client = client_with(&nowhere, &Holdings::default());
+    let (_, refused) = asked(client, json!({"HeldOwn": {}})).await;
+    assert!(
+        refuses(&refused, "this process runs in no hold here"),
+        "below no hold: {refused}"
+    );
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let room = room(dir.path(), None);
+    let client = client_with(&room, &Holdings::default());
+    // The node has read who connected once its task waits on a line,
+    // which one yield runs it to on this runtime's one thread.
+    tokio::task::yield_now().await;
+    started(dir.path(), 501);
+    let (_, refused) = asked(client, json!({"HeldOwn": {}})).await;
     assert!(
         refuses(&refused, TAKEN),
         "another process by then: {refused}"

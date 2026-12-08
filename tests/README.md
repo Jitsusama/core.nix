@@ -181,7 +181,7 @@ reader.
 - `room/`: the `mycelium` command run as a room's process, with no
   node's socket of its own and told a worker socket and its realm,
   that `tray_roomed.rs`, `tray_roomed_ends.rs`, `roomed_health.rs`,
-  `roomed_networks.rs` and `roomed_words.rs` share
+  `roomed_networks.rs`, `roomed_words.rs` and `seat_hold.rs` share
 - `roomed.rs`: a session with no node socket, as on a room, reading
   the realm's sessions, machines, balance and placement through the
   worker socket its node named to it; its cells of this machine alone
@@ -209,6 +209,11 @@ reader.
   thousand and the time within five, against a target of 1.2; and the
   node's lock held within 5 ms to take the 50,000 messages it keeps
   for the fold
+- `seat_hold.rs`: `mycelium holds` and `holds ID` asked by a session
+  on a room, which may not read the folder of holds: the record of the
+  hold it runs in asked of its node's worker socket and listed, another
+  hold of the room's refused with its own named, and a node from
+  before the ask said so with the list as it was
 - `shared.rs`: a quest shared and waited for, printing one JSON line
   however the wait ends and failing unless the machine holds it
 - `receptors.rs`: what `mycelium receptors say` leaves on disk, its
