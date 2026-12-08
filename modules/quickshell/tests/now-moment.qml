@@ -772,6 +772,27 @@ ShellRoot {
                 JSON.stringify(found.map(row => [row.notice, row.name])));
             expect("and listed again, it isn't made again",
                 pastNotices.search("parcel").rows[0] === found[0], "made again");
+            // Two asks typed over, then typed back to what's kept: neither
+            // answer is searched again for, and only the last to come says
+            // it was dropped, which ends a key's wait on the notices.
+            dropped = [];
+            pastNotices.awaits("parce");
+            pastNotices.awaits("parc");
+            expect("typed back to words answered, nothing is awaited",
+                pastNotices.awaits("parcel") === false, "it waits");
+        }))
+            waiting = "asks dropped";
+    }
+    property var dropped: []
+    function heardDropped(came) {
+        dropped = dropped.concat([came]);
+        // Read once both have come, so one said by the first is counted.
+        if (waiting !== "asks dropped" || Object.keys(pastNotices.answers.asking).length > 0)
+            return;
+        waiting = "";
+        if (tried(() => {
+            expect("asks typed back from say they were dropped once, by the last answer",
+                JSON.stringify(dropped) === "[true]", JSON.stringify(dropped));
         }))
             historyPastPage();
     }
@@ -1451,6 +1472,10 @@ ShellRoot {
 
         function onFoundMore() {
             root.heardFound();
+        }
+
+        function onAnswerDropped(came) {
+            root.heardDropped(came);
         }
     }
     Timer {

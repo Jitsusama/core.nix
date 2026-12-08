@@ -71,10 +71,16 @@ Provider {
         // a step back to Now finds told are made while Joel is elsewhere in the launcher.
         madeAhead: true
         // The daemon's answer to what's typed now, the ended quests it
-        // found among it, is searched again (Launcher.qml's foundMore).
+        // found among it, is searched again (Launcher.qml's foundMore). One
+        // to words typed back from, with nothing asked since, is said as
+        // dropped, so a key listed without it waits on it no longer
+        // (answerDropped); one to words typed over says nothing, since the
+        // answer to what was asked after is still to come and says it.
         onSearched: words => {
             if (words === provider.searchedLast)
                 provider.foundMore(false);
+            else if (ready.asking === "")
+                provider.answerDropped(true);
         }
         // What moved, told to Now's What Moved as it changes, and as a
         // quest's own row does, which each of its rows is made from.

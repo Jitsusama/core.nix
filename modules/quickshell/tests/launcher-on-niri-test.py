@@ -3127,15 +3127,17 @@ HELD_PAST_LETTING_GO = 1.5
 EMOJI_LATE = re.compile(r"launcher: emoji answered .+? (\d+) ms after its key, past the")
 
 
-def test_an_ask_let_go_inside_an_emoji_group_leaves_no_key_late(shell: Shell) -> None:
-    """A letter typed in a group and taken back before its answer came is late for nothing.
+def test_an_ask_let_go_inside_an_emoji_group_is_late_by_its_own_answer(shell: Shell) -> None:
+    """A letter typed in a group and taken back is said late as its own answer comes, once.
 
     The letter's key is listed without the history's answer, which marks it as waiting on one.
     Backspace goes back to letters already answered, so the ask is let go and its answer dropped
     (ReadyRows.qml's typedTaken), and nothing told the launcher: the mark stood until Emoji next
     answered anything, and that answer, come on time, was journalled as late by however long
-    Joel had paused (a council, 2026-12-08). Here the pause is the history's stop, and the next
-    answer is another letter's.
+    Joel had paused (a council, 2026-12-08). The dropped answer says it now, as it comes. Here
+    the history is stopped past the Backspace, so that answer is truly late and is said so
+    before another letter is typed, which is where this case goes red with the word unsaid,
+    and the next letter's answer is late for nothing.
     """
     emoji_opened(shell, FIRST_GROUP)
     shell.type_in("g")
@@ -3145,11 +3147,18 @@ def test_an_ask_let_go_inside_an_emoji_group_leaves_no_key_late(shell: Shell) ->
         shell.send_key("backspace")
         shell.launcher_until(lambda shown: shown["typed"] == "g")
         time.sleep(HELD_PAST_LETTING_GO)
+    shell.reported("answered late emoji", lambda rest: rest == "", since)
+    dropped = EMOJI_LATE.findall(launcher_on_niri.logged_since(shell, since))
+    typed_on = shell.mark()
     shell.type_in("a")
     emoji_answered(shell, "ga")
     shell.close_launcher()
-    lates = [int(late) for late in EMOJI_LATE.findall(launcher_on_niri.logged_since(shell, since))]
-    held = [late for late in lates if late >= HELD_PAST_LETTING_GO * 1000]
+    after = EMOJI_LATE.findall(launcher_on_niri.logged_since(shell, typed_on))
+    assert len(dropped) == 1, f"the answer dropped was said late other than once: {dropped}"
+    assert int(dropped[0]) >= HELD_PAST_LETTING_GO * 1000, (
+        f"the answer dropped came sooner than the history's stop: {dropped[0]} ms"
+    )
+    held = [late for late in after if int(late) >= HELD_PAST_LETTING_GO * 1000]
     assert not held, f"Emoji's next answer came late for a key whose ask was let go: {held} ms"
 
 

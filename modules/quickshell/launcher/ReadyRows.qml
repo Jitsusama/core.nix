@@ -640,10 +640,17 @@ Scope {
     readonly property int searchlessFor: 60000
     // Said once an answer to `words` is held, for the place to show it.
     signal searched(string words)
-    // Said as an ask for words typed inside a row is let go unanswered (typedTaken): its answer
-    // is dropped once it comes and `searched` never says it, so whoever marked a key as waiting
-    // on it has nothing else to end the mark by.
-    signal typedLetGo
+    // Said as the answer to the last ask made for words typed inside a row comes and is
+    // dropped, the ask let go since (typedTaken): `searched` never says it, so whoever marked
+    // a key as waiting on this place has nothing else to end the mark by, and it's said as
+    // the answer comes rather than as its ask is let go, so the mark can say how late it
+    // came. `came` is false where the daemon went rather than answered. An answer to an ask
+    // made before the last says nothing, since the last one's is still to come and says it,
+    // and neither does one asked before the search ended: nobody waits past a closing.
+    signal typedDropped(bool came)
+    // How many asks for words typed inside a row were made or ended, which tells the last.
+    // Counted in place, so no binding a listing runs inside is made again by a count.
+    readonly property var typedAsks: ({ made: 0 })
     // The keys found before their rows were served, each said once.
     readonly property var unserved: ({})
 
@@ -821,10 +828,7 @@ Scope {
             // few for gr, the cursor sent to the first, until gr's own came back (a council,
             // 2026-12-08). Words the daemon refused aren't answered: the ask typed over is
             // kept, since its answer coming is what has them asked again.
-            const owed = typedAsking !== "";
             typedAsking = "";
-            if (owed)
-                typedLetGo();
         }
         if (typing.within !== within)
             return [];
@@ -848,8 +852,10 @@ Scope {
 
     function typedAsk(within, words) {
         typedAsking = `${within}\n${words}`;
+        typedAsks.made += 1;
+        const ask = typedAsks.made;
         link.find({ ask: "search", place: ready.place, words: words, within: within },
-            answer => ready.typedAnswered(within, words, answer));
+            answer => ready.typedAnswered(within, words, answer, ask));
     }
 
     // What was typed inside a row as the daemon went, asked once more as it comes back. It's
@@ -871,10 +877,13 @@ Scope {
     // words are what's typed, never asked again till then. The line timing an answer asked
     // again says so, as its time from the key holds the daemon's whole restart, and one that
     // didn't come is timed by none, as nothing answered it: its warnings say so.
-    function typedAnswered(within, words, answer) {
+    function typedAnswered(within, words, answer, ask) {
         const asked = `${within}\n${words}`;
-        if (typedAsking !== asked)
+        if (typedAsking !== asked) {
+            if (ask === typedAsks.made)
+                typedDropped(answer !== null);
             return;
+        }
         typedAsking = "";
         const typed = Presented.typedInSaid(words, within, Options.reports);
         const again = typedReasked === asked;
@@ -907,6 +916,7 @@ Scope {
     function typedAgain() {
         typing = { within: "", words: null, keys: [], refused: typing.refused };
         typedAsking = "";
+        typedAsks.made += 1;
         typedLost = null;
         typedReasked = "";
     }
