@@ -19,8 +19,10 @@ by its deadline:
   was copied;
 - after Space and f the finder's preview says what the cell that needs Joel
   does now, and then, no key pressed, what the node says it does next, which
-  takes the portal watching that cell's session, and Escape, `:q` and Return
-  put the finder away;
+  takes the portal watching that cell's session;
+- after Escape and - the finder names each thing it lists, and after j and
+  Return it lists the cell that needs Joel with what that cell asks him,
+  and `:q` and Return put the finder away;
 - after Space and f again, the name of a cell that doesn't need him and
   Return, the window is titled by that cell and the keys are its own;
 - Shift+Escape, `:q` and Return close the window, and the portal and kitty
@@ -85,6 +87,12 @@ LEFT = "\u03c0 - The Steward Keeps What Waits on Joel - core.nix"
 # word that heads the finder's list.
 CELL = "Shift+Esc"
 FINDER = "Cells"
+# The list a level out names the list of what needs Joel by this, and in
+# that list the stand-in node's one cell that needs him asks this.
+NEEDING = "Needs you"
+ASKS = "Which room does it run in?"
+# The key of - as wtype names it, since - alone means what it is piped.
+MINUS = ("-k", "minus")
 # The realm the portal is told it's in, by which it finds the node's socket
 # and keeps where he was.
 REALM = "check"
@@ -242,9 +250,16 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     held(lambda: shows(DOES[1]), "the finder hadn't followed its chosen cell with no key pressed")
     shot(pictures, "7-no-key-pressed")
     press("-k", "Escape")
+    press(*MINUS)
+    held(lambda: shows(NEEDING), "- in the finder's list hadn't gone out to what it lists")
+    shot(pictures, "8-minus")
+    press("j")
+    press("-k", "Return")
+    held(lambda: shows(ASKS), "Return hadn't gone in to the cells that need him and what each asks")
+    shot(pictures, "9-j-return")
     press(":q")
     press("-k", "Return")
-    held(lambda: not shows(DOES[1]), "Escape, :q and Return hadn't put the finder away")
+    held(lambda: not shows(ASKS), ":q and Return hadn't put the finder away")
     held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
     press(" ")
     press("f")
@@ -253,7 +268,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "8-a-cell-chosen")
+    shot(pictures, "10-a-cell-chosen")
     desk.closed()
 
 
@@ -265,7 +280,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "9-bare-again")
+    shot(pictures, "11-bare-again")
     desk.closed()
 
 

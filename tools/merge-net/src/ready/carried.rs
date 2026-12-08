@@ -14,7 +14,8 @@
 //! holds main, as before, but for the desktop's pace test, the one
 //! `tools/merge-net/must-run.txt` says a revert mends: its pass at the
 //! head stands while the head is no more than ninety minutes behind
-//! main (`STANDS_FOR`). It takes 26 minutes, so it can't pass at the
+//! main (`STANDS_FOR`), read when `ready` first weighs that pass
+//! (`first_weighed`). It takes 26 minutes, so it can't pass at the
 //! main of the minute while main moves every seven, and on 7 December
 //! a change nearly every crate reads was refused for it through two
 //! hours of runs. The net runs it after the merge and holds a merge it
@@ -33,6 +34,7 @@
 //! not among them, and the net is the first to run it, after the merge,
 //! as it is for a head whose `needs` named none.
 
+use std::fs;
 use std::path::Path;
 use std::process::Output;
 
@@ -145,14 +147,92 @@ fn carried(commit: &str, said: Result<Option<String>, Uncarried>) -> Result<bool
 fn at_the_merge(commit: &str, main: &str, named: &Named) -> Result<Option<String>, Uncarried> {
     let top = crate::git(&["rev-parse", "--show-toplevel"]).map_err(Uncarried::owed)?;
     let nix = || stopped_within(WITHIN);
-    let now = crate::state::now();
-    at_the_merge_by(&nix, (Path::new("."), &top), (commit, main), named, now)
+    let kept = (crate::state::State::from_env().root, crate::state::now());
+    let weighed = (kept.0.as_path(), kept.1);
+    at_the_merge_by(&nix, (Path::new("."), &top), (commit, main), named, weighed)
+}
+
+/// When `ready` first weighed the pace test's pass at `commit`, a head
+/// that has lacked a merge of main's since `parted`, in seconds since
+/// the epoch, kept under the net's state folder at `root`: `now` where
+/// it never did, which is kept for the asks that follow.
+///
+/// How far behind main a head is was read at each weighing. On 8
+/// December a change to the terminal kit was 63 minutes behind when
+/// `ready` was first asked, main moved under two weighings of ten to
+/// eighteen minutes each, and the third found it 93 behind and
+/// refused it: `ready`'s own time ran its writer's ninety out, twice
+/// that night, three hours in all.
+fn first_weighed(root: &Path, commit: &str, parted: u64, now: u64) -> u64 {
+    // Only a commit's own name is a file's here.
+    if commit.is_empty() || !commit.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return now;
+    }
+    let folder = root.join("first-weighed");
+    let file = folder.join(commit);
+    // A file not there, or one that holds no time, says the head was
+    // never weighed: this weighing is its first.
+    let kept = fs::read_to_string(&file).ok();
+    let kept = kept.and_then(|first| first.trim().parse::<u64>().ok());
+    // So does a time from before the merge it lacks, kept by a clock
+    // since set right: it would say for good that nothing is known.
+    if let Some(first) = kept.filter(|first| since(parted, *first).is_some()) {
+        // One dated after now is no earlier weighing.
+        return first.min(now);
+    }
+    let keeping = fs::create_dir_all(&folder)
+        .map_err(|error| format!("making {}: {error}", folder.display()))
+        .and_then(|()| crate::whole::write(&file, &format!("{now}\n")));
+    if let Err(error) = keeping {
+        eprintln!(
+            "merge-net: when {} was first weighed couldn't be kept, so an ask after this \
+             one counts from its own time: {error}",
+            short(commit)
+        );
+    }
+    forget_old(&folder, now);
+    now
+}
+
+/// Remove each first weighing kept in `folder` that no ask reads
+/// again: one of more than twice `STANDS_FOR` before `now`, long past
+/// which its head is owed whatever it says. Until this was here a
+/// file stayed for every head ever weighed.
+fn forget_old(folder: &Path, now: u64) {
+    // A folder that doesn't list holds nothing to remove.
+    let Ok(kept) = fs::read_dir(folder) else {
+        return;
+    };
+    for file in kept.flatten() {
+        // Only a plain file is read: a link would be followed, and a
+        // pipe waited on.
+        if !file.file_type().is_ok_and(|kind| kind.is_file()) {
+            continue;
+        }
+        // A file that doesn't read, or holds no time, is left: another
+        // ask may be writing it.
+        let Ok(first) = fs::read_to_string(file.path()) else {
+            continue;
+        };
+        let old = |first: u64| first.saturating_add(2 * STANDS_FOR) < now;
+        if first.trim().parse().is_ok_and(old) {
+            // One that stays is asked of again when the next is kept.
+            let _ = fs::remove_file(file.path());
+        }
+    }
 }
 
 /// How long a VM test's pass at a head stands for though main has
 /// since moved what the test is built from, in seconds, from the first
-/// merge main made that the head lacks. On 7 December the desktop's
+/// merge main made that the head lacks to `ready`'s first weighing of
+/// the head; and how long after that weighing the answer holds for
+/// the weighings and asks that follow. On 7 December the desktop's
 /// pace test took 26 minutes and a merge's build is allowed an hour.
+///
+/// What the bound gives: a change lands on a pace pass made no more
+/// than three hours of main's merges ago, so a slowed desktop is one
+/// of a few dozen merges to revert, and `ready`'s own weighings never
+/// use up the time a writer had when it asked.
 const STANDS_FOR: u64 = 90 * 60;
 
 /// The VM tests whose pass at a head stands so: those
@@ -182,27 +262,46 @@ fn parted_at(repo: &Path, commit: &str, main: &str) -> Option<u64> {
 }
 
 /// What comes of a head `commit` whose VM tests main's moves reach, as
-/// `moved` says, `behind` main by so many seconds: each pass stands,
-/// with the line that says so, while that is within `STANDS_FOR` by
-/// the minute, and is owed past it, or where the time isn't known.
-fn stands(commit: &str, moved: &str, behind: Option<u64>) -> Result<Option<String>, Uncarried> {
+/// `moved` says, `behind` main by so many seconds when `ready` first
+/// weighed it, `weighing` seconds ago: each pass stands, with the line
+/// that says so, while each is within `STANDS_FOR` by the minute, and
+/// is owed past either, or where the time behind isn't known.
+fn stands(
+    commit: &str,
+    moved: &str,
+    behind: Option<u64>,
+    weighing: u64,
+) -> Result<Option<String>, Uncarried> {
     let (head, within) = (short(commit), STANDS_FOR / 60);
     let by = |seconds: u64| {
-        format!(
-            "{moved}; {head} is {} minutes behind origin's main, counted from the first \
-             merge it lacks",
-            seconds / 60
-        )
+        let behind = seconds / 60;
+        if weighing < 60 {
+            format!(
+                "{moved}; {head} is {behind} minutes behind origin's main, counted from \
+                 the first merge it lacks"
+            )
+        } else {
+            format!(
+                "{moved}; {head} was {behind} minutes behind origin's main, counted from \
+                 the first merge it lacks, when ready first weighed it, {} minutes ago",
+                weighing / 60
+            )
+        }
     };
     match behind {
-        Some(seconds) if seconds / 60 <= within => Ok(Some(format!(
-            "{}, within the {within} a VM test's pass at the head stands for, so each one's \
-             pass there stands, and the net runs them after the merge",
-            by(seconds)
-        ))),
-        Some(seconds) => Err(Uncarried::owed(format!(
+        Some(seconds) if seconds / 60 > within => Err(Uncarried::owed(format!(
             "{}, past the {within} a VM test's pass at the head stands for, so each passes \
              only at a head that holds main",
+            by(seconds)
+        ))),
+        Some(seconds) if weighing / 60 > within => Err(Uncarried::owed(format!(
+            "{}, past the {within} that weighing holds for, so each passes only at a head \
+             that holds main",
+            by(seconds)
+        ))),
+        Some(seconds) => Ok(Some(format!(
+            "{}, within the {within} a VM test's pass at the head stands for, so each one's \
+             pass there stands, and the net runs them after the merge",
             by(seconds)
         ))),
         None => Err(Uncarried::owed(format!(
@@ -220,16 +319,17 @@ fn stands(commit: &str, moved: &str, behind: Option<u64>) -> Result<Option<Strin
 const WITHIN: &str = "300";
 
 /// As [`at_the_merge`], of the repository `at.0`, whose checkout `nix`
-/// reads at `at.1`, for the commit `of.0` and the main `of.1`, asked
-/// at `now`, in seconds since the epoch.
+/// reads at `at.1`, for the commit `of.0` and the main `of.1`, its
+/// first weighing kept under the state folder `weighed.0` and asked
+/// now at `weighed.1`, in seconds since the epoch.
 fn at_the_merge_by(
     nix: Nix,
     at: (&Path, &str),
     of: (&str, &str),
     named: &Named,
-    now: u64,
+    weighed: (&Path, u64),
 ) -> Result<Option<String>, Uncarried> {
-    let ((repo, top), (commit, main)) = (at, of);
+    let ((repo, top), (commit, main), (root, now)) = (at, of, weighed);
     let lands = lands_as(repo, main, commit).map_err(Uncarried::owed)?;
     let tests = tests(named);
     let drvs_at = |rev: &str| drvs(nix, top, rev, &tests);
@@ -247,8 +347,19 @@ fn at_the_merge_by(
              that holds main"
         )));
     }
-    let behind = parted_at(repo, commit, main).and_then(|at| since(at, now));
-    stands(commit, &said, behind)
+    // Read here, where the pace test's pass is weighed and not before:
+    // an ask that nix didn't answer, or that main's moves don't reach,
+    // begins no count.
+    let Some(parted) = parted_at(repo, commit, main) else {
+        return stands(commit, &said, None, 0);
+    };
+    let first = first_weighed(root, commit, parted, now);
+    stands(
+        commit,
+        &said,
+        since(parted, first),
+        now.saturating_sub(first),
+    )
 }
 
 /// The VM tests `named` holds, whole or by subtests, each once.
