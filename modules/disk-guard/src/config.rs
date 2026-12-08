@@ -716,6 +716,11 @@ pub struct Config {
     /// pass, listing or collection short of nearly full. Named apart from
     /// `holders`, what fills a disk, and the processes holding the store.
     pub writer_holds: Vec<PathBuf>,
+    /// The folder of the accounts' runtime folders, `/run/user`, in each
+    /// of which calls-heard (modules/calls) keeps whether a call is on:
+    /// while one says so, a writers' hold stands as a mark's does, and no
+    /// measure of what holds the disks or hourly marks begins either.
+    pub calls_heard: Option<PathBuf>,
 }
 
 /// Where the guard looks for what holds a disk, beside its sources.
@@ -757,6 +762,8 @@ struct Rendered {
     keep: BTreeMap<PathBuf, String>,
     #[serde(default)]
     writer_holds: Vec<PathBuf>,
+    #[serde(default)]
+    calls_heard: Option<PathBuf>,
 }
 
 fn yes() -> bool {
@@ -874,6 +881,7 @@ impl Config {
             .chain(&nix.profiles)
             .chain(roots)
             .chain(&rendered.writer_holds)
+            .chain(&rendered.calls_heard)
         {
             if !plain_absolute(path) {
                 return Err(format!("{} is not a plain absolute path", path.display()));
@@ -901,6 +909,7 @@ impl Config {
             holders: rendered.holders,
             keep: rendered.keep,
             writer_holds: rendered.writer_holds,
+            calls_heard: rendered.calls_heard,
         })
     }
 }

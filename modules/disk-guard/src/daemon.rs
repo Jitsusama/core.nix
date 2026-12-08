@@ -5,6 +5,7 @@
 mod asked;
 mod deletes;
 mod hearing;
+mod holds;
 mod keeps_now;
 mod nix_garbage;
 mod passes;
@@ -12,6 +13,7 @@ mod put_off;
 mod relist;
 mod revived;
 mod runaways;
+mod spacing;
 mod status;
 mod steps;
 mod surveying;
@@ -229,10 +231,14 @@ pub struct Guard {
     /// Whether the last listing failed, which rests however full the store:
     /// it freed nothing, and the locked one held Nix's lock all along.
     listing_failed: bool,
-    /// Whether a writers' hold's mark stood when the step began: no pass,
-    /// listing or collection starts short of nearly full while one does.
+    /// Whether a writers' hold stood when the step began, by a mark or
+    /// by a call: no pass, listing, collection, measure of what holds the
+    /// disks or hourly marks starts short of nearly full while one does.
     /// Not `held_ended`, a process that held store paths having ended.
     writers_held: bool,
+    /// When an account's calls-heard last said a call is on, on the
+    /// monotonic clock, so one that says nothing for a moment ends none.
+    call_heard: Option<f64>,
     /// Since when a listing that's due has waited for the machine to have
     /// room.
     room_awaited: Option<f64>,
@@ -562,7 +568,7 @@ fn ending(end: &End) -> String {
 mod tests {
     use super::deletes::ends_waiting;
     use super::nix_garbage::min_free_again;
-    use super::passes::{pressed, survey_spacing};
+    use super::passes::pressed;
     use super::revived::{GaveUp, held_at, judged, revived_hold};
     use super::surveying::upkept_after;
     use super::{Band, Decision, Goal, Walked, Why, aim};
@@ -606,20 +612,6 @@ mod tests {
         }
         let reached = ends_waiting(&End::Reached, ask, rested, &none);
         assert!(!reached, "an ask that reached its room waits");
-    }
-
-    #[test]
-    fn a_survey_shorter_than_five_seconds_spaces_nothing() {
-        let spaced: Vec<f64> = [4.9, 5.0, 600.0, 1800.0]
-            .into_iter()
-            .map(survey_spacing)
-            .collect();
-        assert_eq!(
-            spaced,
-            [0.0, 60.0, 7200.0, 10800.0],
-            "a survey was spaced other than not at all under five seconds, then twelve \
-             times its walk up to three hours"
-        );
     }
 
     #[test]
