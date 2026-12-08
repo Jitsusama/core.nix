@@ -62064,6 +62064,23 @@ esac
         crate::lines::said().iter().any(|line| line.contains(words))
     }
 
+    /// The starts the placements' log in `folder` keeps, none where it
+    /// has kept no day.
+    fn starts_kept(folder: &Path) -> Vec<placements::Record> {
+        let Ok(days) = fs::read_dir(folder) else {
+            return Vec::new();
+        };
+        days.flat_map(|day| {
+            fs::read_to_string(day.expect("an entry").path())
+                .expect("a day's file")
+                .lines()
+                .map(|line| serde_json::from_str(line).expect("a record"))
+                .collect::<Vec<placements::Record>>()
+        })
+        .filter(|record| record.start)
+        .collect()
+    }
+
     /// One turn of `placed`, a start: what it answered, or nothing
     /// while it waits still. A wait that ended in a refusal answers
     /// within the turn, since nothing it awaits stands between, so a
@@ -62717,10 +62734,15 @@ esac
     // room's time still running. The place is counted as the wait
     // ends: heron, holding one session, takes one of two starts
     // beside, and the other waits on until osprey's room is fed.
+    // Which of the two it takes is the one whose asker is proved
+    // first, so either may be; and the placements' log keeps heron's
+    // start once, and of the other only where it went once fed.
     #[tokio::test]
     async fn one_place_elsewhere_takes_one_of_two_starts_beside_a_room() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let (skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let (mut skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let kept = dir.path().join("placements");
+        skiff.placements = Some(Arc::new(placements::Log::at(kept.clone())));
         let at = jiff::Timestamp::now().as_millisecond();
         let mut first =
             std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
@@ -62761,42 +62783,115 @@ esac
         // A machine is booked, so who asks is read between a wait's end
         // and the start's own weighing, as it is on a realm that lends.
         skiff.book_for(&made_by("/usr/bin/lend", "wren", a_day_out()));
+        let before = starts_kept(&kept).len();
         heron_links(&skiff);
         // Turn about, so each has seen heron before either is asked there.
         let taken = async {
             loop {
                 if let Some(answered) = turn(&mut second).await {
-                    break answered;
+                    break (answered, true);
                 }
-                let waits = turn(&mut third).await;
-                assert!(
-                    waits.is_none(),
-                    "the start heron has no room for waits on beside: {waits:?}"
-                );
+                if let Some(answered) = turn(&mut third).await {
+                    break (answered, false);
+                }
                 tokio::task::yield_now().await;
             }
         };
-        let asked = tokio::time::timeout(PATIENCE, taken)
+        let (asked, the_second) = tokio::time::timeout(PATIENCE, taken)
             .await
-            .expect("heron takes one of the two")
-            .expect_err("no link reaches heron in this test");
+            .expect("heron takes one of the two");
+        let asked = asked.expect_err("no link reaches heron in this test");
         assert!(
             asked.contains("no link reaches heron now"),
             "one was asked of heron: {asked}"
         );
-        assert_eq!(
-            told_times("heron would take the start"),
-            1,
-            "the log is told heron takes one start, not both"
+        let other = if the_second { &mut third } else { &mut second };
+        let waits = turn(other).await;
+        assert!(
+            waits.is_none(),
+            "the start heron has no room for waits on beside: {waits:?}"
         );
         osprey_links_lacking(&skiff, &[]);
-        let fed = tokio::time::timeout(PATIENCE, &mut third)
+        let fed = tokio::time::timeout(PATIENCE, other)
             .await
             .expect("its room fed, the other waits no longer")
             .expect_err("no link reaches a machine in this test");
         assert!(
             told("room no longer says a session there would lack delta"),
             "the other waited until osprey's room was fed: {fed}"
+        );
+        assert_eq!(
+            told_times("heron would take the start"),
+            1,
+            "the log is told heron takes one start, not both"
+        );
+        let went: Vec<String> = starts_kept(&kept)
+            .into_iter()
+            .skip(before)
+            .map(|record| match record.decision.placement {
+                Placement::Placed { machine, .. } => machine,
+                Placement::Pending { .. } | Placement::Refused { .. } => "nowhere".to_owned(),
+            })
+            .collect();
+        assert_eq!(
+            went,
+            ["heron", "osprey"],
+            "each start is kept once, where it went: {fed}"
+        );
+    }
+
+    // Our council on the place counted as a wait ends (2026-12-08):
+    // the counted weighing was kept in the placements' log though it
+    // placed nothing, as a start refused, each time the realm moved
+    // while the start waited on; and the look that finds the place
+    // read who asks as the wait began, so where that had changed
+    // since, every move ran one. A weighing that ends no wait is kept
+    // nowhere, and the look reads who asks as it was last read. Heron
+    // is booked for nobody told once the wait began, so it is none of
+    // this asker's by then.
+    #[tokio::test]
+    async fn a_start_beside_that_no_place_takes_is_kept_in_no_log_as_the_realm_moves() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut skiff, mut dials) = skiff_with_osprey_stopped(dir.path(), "exit 0");
+        let kept = dir.path().join("placements");
+        skiff.placements = Some(Arc::new(placements::Log::at(kept.clone())));
+        let at = jiff::Timestamp::now().as_millisecond();
+        let mut first =
+            std::pin::pin!(skiff.placed((start_of_osprey(true), at), None, Screen::Ground, false));
+        until_dialled(&mut first, &mut dials).await;
+        osprey_links_lacking(&skiff, &["delta"]);
+        assert!(
+            turn(&mut first).await.is_none(),
+            "the start osprey linked for waits for its room to be fed"
+        );
+        let anywhere_else = Start {
+            work: work(vec![Need::Other("skiff".to_owned())]),
+            may_cost: true,
+            ..start_of_skiff()
+        };
+        let mut second =
+            std::pin::pin!(skiff.placed((anywhere_else, at), None, Screen::Ground, false));
+        until_beside(&mut second).await;
+        let before = starts_kept(&kept).len();
+        skiff.book_for(&made_by("/usr/bin/lend", "heron", a_day_out()));
+        for _ in 0..3 {
+            heron_links(&skiff);
+            // No log is told of a look that ends no wait, so a clock
+            // bounds each: time for who asks to be read apart.
+            let until = tokio::time::Instant::now() + Duration::from_millis(200);
+            while tokio::time::Instant::now() < until {
+                let waits = turn(&mut second).await;
+                assert!(
+                    waits.is_none(),
+                    "heron is none of its asker's, so it waits on: {waits:?}"
+                );
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        }
+        let since = starts_kept(&kept).split_off(before);
+        assert!(
+            since.is_empty(),
+            "a start that waits on is kept as no start refused: {since:?}"
         );
     }
 
