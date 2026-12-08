@@ -2894,9 +2894,18 @@ pub(super) mod tests {
 
     /// What a look says where a room or a worker with room was set
     /// aside for starting no carried session.
-    const NOWHERE: &str = "a room or a worker with room doesn't start a carried session yet, so \
-                           nothing is carried there, nor to the person's own machines while \
-                           that is so";
+    /// What a look says where `first` and `more` others, lent machines,
+    /// say nothing of starting a carried session.
+    fn nowhere(first: &str, more: usize) -> String {
+        let these = match more {
+            0 => format!("{first} is a room or a worker that doesn't"),
+            more => format!("{first} and {more} more are rooms or workers that don't"),
+        };
+        format!(
+            "{these} start a carried session yet, so nothing is carried there, nor to the \
+             person's own machines while that is so"
+        )
+    }
 
     /// `machine` saying nothing of a carried session starting there, as
     /// one of a build before the word.
@@ -2910,7 +2919,7 @@ pub(super) mod tests {
         let silent = vec![machine("skiff", 86.0), wordless(a_room("tern", 4.6))];
         assert_eq!(
             why_not(&chose(&silent, &[cell("s1")], &hot_for(&silent, 11))),
-            NOWHERE,
+            nowhere("tern", 0),
             "a carry to a room that says nothing of starting one is refused as it is \
              asked, so none is chosen for it"
         );
@@ -2940,10 +2949,9 @@ pub(super) mod tests {
         );
         assert_eq!(
             why_not(&chosen),
-            NOWHERE,
-            "a worker named here that takes carries starts none unsaid either, and \
-             however many are set aside the words are the same, so a look that says a \
-             reason once says this one once"
+            nowhere("osprey", 2),
+            "a worker named here that takes carries starts none unsaid either; the \
+             first by name is named and the rest counted"
         );
         let one_starts = vec![
             machine("skiff", 86.0),
@@ -2967,7 +2975,7 @@ pub(super) mod tests {
         ];
         assert_eq!(
             why_not(&chose(&own, &[cell("s1")], &hot_for(&own, 11))),
-            NOWHERE,
+            nowhere("tern", 0),
             "easing moves load into the cloud, so while a room with room is set aside \
              none goes to one of the person's own instead"
         );
@@ -2995,12 +3003,12 @@ pub(super) mod tests {
         busy.session.state = State::Busy;
         assert_eq!(
             why_not(&chose(&silent, std::slice::from_ref(&busy), &history)),
-            format!("S2 is in a turn; {NOWHERE}"),
+            format!("S2 is in a turn; {}", nowhere("tern", 0)),
             "a session's own stop is said first"
         );
         assert_eq!(
             why_not(&chose(&silent, &[busy, cell("s1")], &history)),
-            format!("S2 is in a turn; {NOWHERE}"),
+            format!("S2 is in a turn; {}", nowhere("tern", 0)),
             "one that every stop lets through adds nothing, and the rooms are said once"
         );
         assert_eq!(
@@ -3021,8 +3029,71 @@ pub(super) mod tests {
             "the machine weighed says why it refused: {why}"
         );
         assert!(
-            why.ends_with(&format!("; {NOWHERE}")),
+            why.ends_with(&format!("; {}", nowhere("tern", 0))),
             "and the rooms set aside are still said: {why}"
+        );
+    }
+
+    // KP0L6A ruled on 8 December, on #1678's council: the hold on the
+    // person's own machines lapsed for any look where the silent room
+    // was full, stale or cooling, and that look carried a session to one
+    // of them. It stands while any lent machine the node keeps says
+    // nothing of starting a carried session, so it lifts once each says
+    // it and never by a look; and the look names one that holds it and
+    // counts the rest, so a hold that outlives its reason is found from
+    // one line.
+    #[test]
+    fn any_lent_machine_saying_no_start_holds_the_persons_own_and_is_named() {
+        let held_by = |silent: Vec<Machine>| {
+            let mut realm = vec![machine("skiff", 86.0), machine("wren", 20.0)];
+            realm.extend(silent);
+            let history = hot_for(&realm, 11);
+            why_not(&chose(&realm, &[cell("s1")], &history)).to_owned()
+        };
+        assert_eq!(
+            held_by(vec![wordless(a_room("tern", 86.0))]),
+            nowhere("tern", 0),
+            "a room with no room holds them as one with room does"
+        );
+        let mut unheard = wordless(a_room("tern", 4.6));
+        unheard.state = Readiness::Unreachable;
+        unheard.room = None;
+        assert_eq!(
+            held_by(vec![unheard]),
+            nowhere("tern", 0),
+            "as does one out of reach, while the node keeps it"
+        );
+        let mut worker = machine("tern", 86.0);
+        worker.worker = true;
+        assert_eq!(
+            held_by(vec![worker]),
+            nowhere("tern", 0),
+            "and a worker, which is no room, whether or not it takes carries"
+        );
+        assert_eq!(
+            held_by(vec![
+                wordless(a_room("tern", 4.6)),
+                wordless(a_room("osprey", 86.0)),
+                wordless(a_room("kestrel", 4.6)),
+            ]),
+            nowhere("kestrel", 2),
+            "the first by name is named, whatever its room, and the rest counted"
+        );
+        let mut realm = vec![
+            machine("skiff", 86.0),
+            machine("wren", 20.0),
+            a_room("tern", 86.0),
+        ];
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "once each lent machine says a carried session starts there, his own take one"
+        );
+        realm.pop();
+        assert_eq!(
+            carries(&chose(&realm, &[cell("s1")], &hot_for(&realm, 11))),
+            Some(("s1", "wren")),
+            "as they do where the node keeps no lent machine at all"
         );
     }
 
