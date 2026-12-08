@@ -36,6 +36,7 @@ fn machine(name: &str, load: f64, busy: usize, per_core: f64) -> Load {
         idle: 3,
         busy_per_core: Some(per_core),
         age: Some(20),
+        would_move: None,
     }
 }
 

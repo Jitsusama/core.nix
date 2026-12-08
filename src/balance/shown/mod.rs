@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 
 use super::{
     HELD_FROM, IMBALANCE, Lacks, Load, Pack, Paid, Reading, Unsaid, Verdict, VerdictHeld, WINDOW,
-    why_kept,
+    WouldMove, why_kept,
 };
 use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 use crate::swarm::{BOLD, FAINT, RESET, drawn_width, fit, padded, unmarked};
@@ -201,8 +201,9 @@ fn carried(paid: &Paid) -> String {
 /// The sentences under the table, each as its word and the rest: what
 /// each flag means, or that nothing is wrong, why each machine that
 /// stands lively is over, each machine new work is kept off and why,
-/// then the flags held most of the last ten minutes, and last whether
-/// the machines that cost money pack.
+/// what each machine over would move and where, then the flags held
+/// most of the last ten minutes, and last whether the machines that
+/// cost money pack.
 fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
     let mut sentences: Vec<(&str, String)> = if reading.flags.is_empty() {
         vec![(
@@ -241,6 +242,12 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
     // Those that refuse are named too, by the key they refuse by, or
     // their rows read as ones placement is passing over.
     sentences.extend(refusing(reading));
+    // What a machine over would move is said beside why it is over,
+    // with that nothing carries it, or the row reads as an act.
+    sentences.extend(reading.machines.iter().filter_map(|one| {
+        let would = one.would_move.as_ref()?;
+        Some(("would move", would_move(&one.machine, would)))
+    }));
     if let Some(held) = reading.held.as_ref().filter(|held| !held.is_empty()) {
         sentences.push((
             "held",
@@ -254,6 +261,29 @@ fn sentences(reading: &Reading) -> Vec<(&'static str, String)> {
         sentences.push(("pack", said));
     }
     sentences
+}
+
+/// What the machine `from`, over, `would` move and where, as a person
+/// reads it: the session by its address and the machine it would go
+/// to, each named as a machine is ([`named`]), since an address is a
+/// session's own word; that nothing carries it, where it names both;
+/// and which of the two is wanting where it doesn't.
+fn would_move(from: &str, would: &WouldMove) -> String {
+    let off = named(from);
+    let none = "none of its sessions is idle and leads no other";
+    match (would.session.as_deref(), would.to.as_deref()) {
+        (Some(session), Some(to)) => format!(
+            "{}, idle on {off}, to {}, which has room; said only, nothing carries it",
+            named(session),
+            named(to)
+        ),
+        (Some(session), None) => format!(
+            "{}, idle on {off}, but no machine has room to take it",
+            named(session)
+        ),
+        (None, Some(to)) => format!("nothing off {off}, though {} has room: {none}", named(to)),
+        (None, None) => format!("nothing off {off}: {none}, and no machine has room"),
+    }
 }
 
 /// Whether the machines that cost money and take work pack, as a

@@ -112,7 +112,14 @@ The harness mesh's messages and presence, carried between machines:
   far the loads spread; and a sentence for each thing wrong, saying what
   follows: a machine over while another has room, one resource spent
   while the other idles, loads spread too far, or facts too old to
-  place by. Its head also says what the machines that cost money
+  place by. Of each machine over it says too, as `would move`, the
+  idle session that would leave it and the machine it would go to:
+  its session idle longest that leads no other, to the next in turn
+  of the machines with room that refuse no work and whose facts are
+  fresh, the lightest first and one new work is kept off last. It
+  is said only: nothing carries a session by it, and a machine's
+  own node still judges what may leave it (`--eases`). Its head
+  also says what the machines that cost money
   carry between them: how many there are, are stopped, are out of
   reach and take work, the sessions held on those that take work, as a
   least where not all say now what they hold, and how many of their
@@ -171,8 +178,8 @@ The harness mesh's messages and presence, carried between machines:
   its limits, since a cordoned machine goes before one that is
   over. The sentence `imbalanced` leans new work
   to the least loaded machine that doesn't refuse, and says so
-  where that one is cordoned. In `pack`, `cordoned` and `refuses`
-  alone, a name that couldn't be a machine's, or
+  where that one is cordoned. In `pack`, `cordoned`, `refuses` and
+  `would move` alone, a name that couldn't be a machine's, or
   that holds no letter or digit, is said in quotes as it was given,
   in plain ASCII with any other character as its escape, and cut
   short past 64 characters drawn.
@@ -182,7 +189,9 @@ The harness mesh's messages and presence, carried between machines:
   machine refuses as its `refuses` and by which key as its
   `refuses_by`, both left out where it doesn't, what a machine's
   way in said where that says it is stopped as its `stopped`, left
-  out where it isn't, and whether they
+  out where it isn't, what a machine over would move as its
+  `would_move`, the `session` by its address and the machine `to`,
+  each left out where there is none, and whether they
   could carry it on one fewer as its `pack`. That weighs those
   that cost money and take
   work, how many as `machines` and how many of them with room as

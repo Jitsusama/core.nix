@@ -28,6 +28,11 @@
 //! want one more ([`Pack`]), which a reading acts on nothing by; a
 //! watch holds that verdict too, for the one thing that does, a
 //! packer's pass ([`pass`]).
+//!
+//! And each machine that is over says, in its row, the idle session
+//! it would move and the machine with room it would move it to
+//! ([`WouldMove`]): said only, since nothing carries a session by a
+//! reading yet.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
@@ -42,11 +47,13 @@ use crate::record::{Session, State};
 use crate::room::Limit;
 
 mod hours;
+mod moves;
 mod pack;
 mod paid;
 mod shown;
 
 pub use hours::{Busiest, Mean, Stretch, over, stretch_said, within};
+pub use moves::WouldMove;
 pub use pack::{
     Act, Beside, Bites, Cordon, Emptiest, Lacks, Overhead, Pack, Standing, Unsaid, Verdict,
     VerdictHeld, Why, pass,
@@ -270,6 +277,12 @@ pub struct Load {
     /// How old its facts are, in seconds, where they say when.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub age: Option<i64>,
+    /// What it would give up while it is over, and where to, as this
+    /// reading alone tells it ([`WouldMove`]): said, and nothing
+    /// carries it. Left out of one that isn't over or takes no work,
+    /// and of a row kept before it was said.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub would_move: Option<WouldMove>,
 }
 
 /// Something wrong with how work is placed.
@@ -302,10 +315,11 @@ pub enum Flag {
 /// Reads the realm's balance from `machines` and `sessions` as of `now`.
 #[must_use]
 pub fn read(machines: &[Machine], sessions: &[Session], now: jiff::Timestamp) -> Reading {
-    let loads: Vec<Load> = machines
+    let mut loads: Vec<Load> = machines
         .iter()
         .map(|machine| load(machine, sessions, now))
         .collect();
+    moves::say(&mut loads, sessions);
     let known: Vec<f64> = loads
         .iter()
         .filter(|one| one.ready)
@@ -444,6 +458,7 @@ fn load(machine: &Machine, sessions: &[Session], now: jiff::Timestamp) -> Load {
         idle: count(State::Idle),
         busy_per_core,
         age,
+        would_move: None,
     }
 }
 
