@@ -4001,9 +4001,16 @@ fn far_within(command: &str, grace: &str, far: Far) -> String {
     } else {
         (RUNNING_ON, RAN_ON)
     };
+    // A run that can't be named would be read as none by the lender,
+    // which then gives back the builder under it: so it doesn't start,
+    // and says why. Written by `true`, as the claim below is, so every
+    // shell reaches the words: dash ended 2 with its own, and zsh ran
+    // on unnamed.
     let (named, unnamed) = if far == Far::Outlives {
         (
-            "outliving=\"${TMPDIR:-/tmp}/nix-offload-outliving-$$\"; : > \"$outliving\"; ",
+            "outliving=\"${TMPDIR:-/tmp}/nix-offload-outliving-$$\"; true > \"$outliving\" || \
+             { echo \"nix-offload: the run couldn't be named as outliving its callers, at \
+             $outliving, so it doesn't start\" >&2; exit 2; }; ",
             "rm -f \"$outliving\"; ",
         )
     } else {
@@ -9605,10 +9612,13 @@ mod tests {
         let missed = beside.path().join("missed");
         let once_nothing = "mkdir() { if [ -e \"$MISSED\" ]; then command mkdir \"$@\"; \
                             else true > \"$MISSED\"; fi; }; ";
+        // The command says who holds a claim on it as it runs: its
+        // shell's caller, this process, where the second claim was made.
+        let claimed = "ls \"$TMPDIR\"/nix-offload-run-*/; exit 3";
         for shell in ["dash", "zsh"] {
             let folder = tempfile::tempdir().unwrap();
             let _ = fs::remove_file(&missed);
-            let sent = format!("{once_nothing}{}", far("echo ran; exit 3"));
+            let sent = format!("{once_nothing}{}", far(claimed));
             let ran = Command::new(shell)
                 .args(["-c", &sent])
                 .env("TMPDIR", folder.path())
@@ -9624,8 +9634,36 @@ mod tests {
             );
             assert_eq!(
                 String::from_utf8_lossy(&ran.stdout),
-                "ran\n",
-                "{shell} didn't run its command once: {ran:?}"
+                format!("{}\n", std::process::id()),
+                "{shell} ran its command with no claim of its caller's: {ran:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_run_that_cant_be_named_as_outliving_says_so_and_doesnt_start() {
+        // The round on the change above (F1, F8, F10, F16): the name was
+        // still written by `:`, so where it couldn't be, dash ended 2
+        // with its own words and zsh ran the command unnamed, for the
+        // lender to give back the builder under it.
+        let folder = tempfile::tempdir().unwrap();
+        let nowhere = folder.path().join("nowhere");
+        for shell in ["dash", "zsh"] {
+            let ran = Command::new(shell)
+                .args(["-c", &outliving("echo ran")])
+                .env("TMPDIR", &nowhere)
+                .process_group(0)
+                .output()
+                .unwrap();
+            assert_eq!(ran.status.code(), Some(2), "{shell} went on: {ran:?}");
+            assert_eq!(
+                String::from_utf8_lossy(&ran.stdout),
+                "",
+                "{shell} ran the command unnamed: {ran:?}"
+            );
+            assert!(
+                String::from_utf8_lossy(&ran.stderr).contains("couldn't be named as outliving"),
+                "{shell} didn't say why it ended: {ran:?}"
             );
         }
     }
