@@ -1,1 +1,1 @@
-{ "modules/pineapple/src/bin/pineapple.rs" = 5; }
+{ "modules/pineapple/src/bin/pineapple.rs" = 4; }
