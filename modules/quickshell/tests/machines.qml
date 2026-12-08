@@ -131,6 +131,19 @@ QtObject {
         const names = listed.map(record => record.name).join(" ");
         expect("this machine first, then those reached, then those out of reach, each once",
             names === "anchor lantern skiff hermit", names);
+        // A machine is the very record given, so what's kept by its record
+        // stands while the node's does; one a realm says is this machine,
+        // listed later by a realm that doesn't, is still this machine, by
+        // the later realm's record otherwise.
+        const twice = Machines.ordered([
+            { name: "dory", realm: "personal", here: true, state: "ready", measured_at: at(1, 0) },
+            { name: "dory", realm: "work", state: "ready", os: "later", measured_at: at(1, 5) }]);
+        expect("each machine is the record given, and this machine by any realm's word",
+            records.filter(record => record.name !== "anchor")
+                .every(record => listed.includes(record))
+            && JSON.stringify(twice.map(record => [record.realm, record.os, record.here]))
+            === JSON.stringify([["work", "later", true]]),
+            JSON.stringify([records.map(record => listed.includes(record)), twice]));
 
         const byName = name => listed.find(record => record.name === name);
         const sides = listed.map(record => Machines.side(record, one));
