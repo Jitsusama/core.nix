@@ -31106,6 +31106,12 @@ esac
             .carry_to_ease(&chose("s-harbour", "tern"), None)
             .await;
         assert_eq!(carried, Ok(()), "it is told to go, as its host wakes it");
+        assert!(!shared.processes.is_unattended(), "this node is a desk's");
+        assert_eq!(
+            held_in(&inboxes(&socket).join("HARBOR")).len(),
+            1,
+            "the carry is in its inbox"
+        );
         assert_eq!(
             carry_kept(&socket).get("held"),
             None,
@@ -31119,10 +31125,10 @@ esac
 
     // Pinned with it, as what that change left on purpose: the carry
     // alone was chosen, and our security reader keeps the rest as an
-    // open row. Words told to the same session by any other road still
-    // wake the hold its presence says joins it, as a window that truly
-    // joins a hosted session is woken. A change to that is a change to
-    // every steer, and fails here first.
+    // open row. One other road is walked here, the person's words at a
+    // desk: they still wake the hold its presence says joins it, as a
+    // window that truly joins a hosted session is woken. An agent's
+    // words, a steer that only wakes and a message's wake aren't walked.
     #[tokio::test]
     async fn words_told_to_a_hosted_session_still_wake_the_hold_it_says_joins_it() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -39717,16 +39723,32 @@ exec sleep 30 >/dev/null 2>&1
         let held = [
             holder_running("685a586d", 0, &["pi"], true),
             holder_running("5b992038", 7003, &["pi", "--session", "c7"], true),
+            holder_running("0c7c7c70", 7002, &["pi", "--session", "01a1"], true),
         ];
-        let told = |hosted: &Value| {
+        let told_as = |hosted: &Value, state: &str| {
             let mut presence =
                 parked_saying_hosted(Some("/run/user/1000/mycelium/work.held/685a586d.wake"));
             let mut body = (*presence.body).clone();
             body["hosted"] = hosted.clone();
+            body["state"] = json!(state);
             presence.body = body.into();
             let seen = session_held(&presence, "skiff", &held).expect("a session here");
             (seen.held.clone(), unjoined(&seen).held)
         };
+        let told = |hosted: &Value| told_as(hosted, "parked");
+        // Our council on the pins (8 December): each row named a
+        // conversation and said parked, so dropping the join only for
+        // one that names a conversation, or only for a park, passed.
+        assert_eq!(
+            told(&json!({"host": "x-background"})),
+            (Some("0c7c7c70".to_owned()), None),
+            "one naming no conversation is joined by its own id, and that join is dropped too"
+        );
+        assert_eq!(
+            told_as(&json!({"conversation": "c7"}), "listening"),
+            (Some("5b992038".to_owned()), None),
+            "one at work is carried naming no join either"
+        );
         for hosted in [
             json!({"conversation": "c7"}),
             json!({"host": "x-background", "conversation": "c7"}),
