@@ -280,8 +280,10 @@ Scope {
         aheadShutMore = false;
         shutSoon();
     }
-    // Whether a turn's worth made shut left more owed, which go a turn on.
+    // Whether a turn's worth made shut left more owed, which go a turn on, and whether any
+    // waits its while or its turn now.
     property bool aheadShutMore: false
+    readonly property bool aheadShutWaiting: aheadShut.running
     Timer {
         id: aheadShut
 
