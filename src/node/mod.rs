@@ -64375,6 +64375,29 @@ esac
         );
     }
 
+    // Council 000111, 8 December 2026: the look ahead a carry asked
+    // back makes was weighed as a placement asked for is, and so kept
+    // in the placements' log as an ask of where, which the monitor
+    // reads as one a session made.
+    #[tokio::test]
+    async fn a_carry_asked_back_weighs_its_arrival_and_keeps_no_placement() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let kept = dir.path().join("placements");
+        let processes = Processes::Folder("/nowhere/proc".into());
+        let mut skiff = holding_skiff(dir.path(), Memory::default(), None, processes);
+        skiff.placements = Some(Arc::new(placements::Log::at(kept.clone())));
+        let (_, unfenced) = told_back(&skiff, &[], ("QEST-20261115-HARBOR", "tern")).await;
+        assert!(
+            unfenced.is_some(),
+            "skiff's fences run no command here, so the arrival was weighed: {unfenced:?}"
+        );
+        assert_eq!(
+            fs::read_dir(&kept).map_or(0, Iterator::count),
+            0,
+            "a look ahead at a carry's arrival is no ask of where, and none is kept of it"
+        );
+    }
+
     // A sprout placed on a machine without its repository's checkout
     // begins where its folder was found instead, and only for that
     // refusal.
@@ -64870,6 +64893,77 @@ esac
             .expect("the person's carry starts");
         shared.read_sessions();
         assert_eq!(stands(&shared), "HARBOR", "as the cell it left as");
+    }
+
+    // Council 000111, 8 December 2026: the person's carry relayed over
+    // a link no key proved, as one asked back of a room comes, was
+    // noted though its session ran here already, so that session was
+    // read from the handover as whatever cell the sessions of the
+    // machine it came from wrote there.
+    #[tokio::test]
+    async fn an_unproven_carry_takes_no_cell_from_a_session_that_runs_here() {
+        const UNNOTED: &str = "\"s-harbour\" carried from \"tern\" wouldn't be noted: it runs";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shared, store, handover) = skiff_with_terns_handover(dir.path());
+        let told = |since: usize| {
+            let said = crate::lines::said();
+            said[since..]
+                .iter()
+                .filter(|line| line.contains(UNNOTED))
+                .count()
+        };
+        leaves_harbours_cell(&handover, "HARBOR", None);
+        harbour_presents(&store, "working", true);
+        shared.read_sessions();
+        assert_eq!(stands(&shared), "STAND1", "a file alone proves no carry");
+        let mut asker = shared.clone();
+        asker.client = i32::try_from(std::process::id()).ok();
+        let carrying = carried_from_tern(HARBOURS);
+        let before = crate::lines::said().len();
+        asker
+            .relayed("tern", carrying.clone())
+            .await
+            .expect("its start is the carry's to judge");
+        shared.read_sessions();
+        assert_eq!(
+            stands(&shared),
+            "STAND1",
+            "one that runs here as its carry is asked keeps what it stands as"
+        );
+        assert_eq!(told(before), 1, "and the log says once that it isn't noted");
+        // Ended here, as one carried away has, it comes back as the
+        // cell it left as.
+        harbour_presents(&store, "ended", false);
+        shared.read_sessions();
+        let before = crate::lines::said().len();
+        asker
+            .relayed("tern", carrying.clone())
+            .await
+            .expect("the person's carry starts");
+        harbour_presents(&store, "working", true);
+        shared.read_sessions();
+        assert_eq!(stands(&shared), "HARBOR", "one that arrives is noted");
+        // Carried away again and back within the day, it is read
+        // again, so it stands with what it brought this time.
+        harbour_presents(&store, "ended", false);
+        shared.read_sessions();
+        leaves_harbours_cell(&handover, "HARBOR", Some("KELP02"));
+        asker
+            .relayed("tern", carrying)
+            .await
+            .expect("the person's carry starts again");
+        harbour_presents(&store, "working", true);
+        shared.read_sessions();
+        assert_eq!(stands(&shared), "HARBOR", "as its cell still");
+        assert!(
+            shared.tie_records().contains_key("tie:HARBOR~KELP02"),
+            "with the tie it brought the second time"
+        );
+        assert_eq!(
+            told(before),
+            0,
+            "and nothing says either arrival isn't noted"
+        );
     }
 
     #[tokio::test]
