@@ -307,6 +307,56 @@ fn a_stop_no_second_ask_agreed_with_is_kept_and_a_resume_typed_beside_it_never_i
         came.said.is_empty(),
         "and neither is written as judged, so both are judged once the search reads"
     );
+    let said_then = |kept: &Value| {
+        kept["said_at"]
+            .as_str()
+            .is_some_and(|at| at.ends_with(".000100"))
+    };
+    assert!(
+        !came.stops.is_empty() && came.stops.iter().all(said_then),
+        "and the stop is kept as said when its message says it was, the minute before it \
+         was heard, so a resume of Joel's said since ends it and one said before doesn't: \
+         {:?}",
+        came.stops
+    );
+}
+
+#[test]
+fn a_stop_read_whole_is_kept_as_said_when_slack_says_though_thats_after_its_hearing() {
+    static SAID: AtomicU64 = AtomicU64::new(0);
+    let came = hearing(
+        |tool, asked, now| {
+            if tool != "slack_search_public_and_private" {
+                return said(tool, now);
+            }
+            if asked["query"] == "pineapple" {
+                return nothing();
+            }
+            // A stop Slack says was said an hour after it's heard, as where
+            // this machine's clock runs behind.
+            let at = SAID
+                .compare_exchange(0, now + 3600, Ordering::SeqCst, Ordering::SeqCst)
+                .map_or_else(|at| at, |_| now + 3600);
+            tags_answer(1, &[(at, &stop())])
+        },
+        &Until {
+            judging: 1,
+            asks: 2,
+            read_at: None,
+        },
+    );
+    let said_at = format!("{}.000100", SAID.load(Ordering::SeqCst));
+    let [kept] = came.stops.as_slice() else {
+        panic!("one record stands for the stop: {:?}", came.stops);
+    };
+    assert!(
+        kept["said_at"] == said_at.as_str()
+            && kept["where"]
+                .as_str()
+                .is_some_and(|link| link.starts_with("https://")),
+        "a stop an answer read whole gave is kept as said when Slack says it was, not \
+         when this machine heard it, whatever its clock makes of that: {kept}"
+    );
 }
 
 #[test]

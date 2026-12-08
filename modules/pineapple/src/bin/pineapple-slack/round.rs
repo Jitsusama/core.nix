@@ -15,7 +15,7 @@ use pineapple::reply::{self, Post};
 use pineapple::resume;
 use pineapple::slack::{Message, micros};
 use pineapple::vocabulary::Words;
-use pineapple::{Context, Heard, Joel, Platform, Target, Verdict, decide};
+use pineapple::{Context, Decision, Heard, Joel, Platform, Target, Verdict, decide};
 use slack_people::Account;
 
 use super::{LOOK_BACK, MICROS, MILLIS, SLACK_RESUMES_LIVE, millis, seconds};
@@ -214,7 +214,13 @@ fn in_part(
 }
 
 /// Each new message `heard` judged once, in the order they were said, and
-/// kept as judged.
+/// kept as judged. Each is weighed, and the stop it says kept, before
+/// anything is written down or answered of any of them: a reply is a
+/// post that waits on Slack, for as long as ten seconds, and a stop
+/// that waited behind its own reply, or behind the reply to a message
+/// said before it, would hold nothing meanwhile. A stop still waits on
+/// what weighing it and each message before it asks of Slack: the
+/// first message of its thread, which says what it reaches.
 fn judge_each<'a>(
     ears: &mut dyn Ears,
     reader: &Reader,
@@ -229,9 +235,19 @@ fn judge_each<'a>(
         .filter(|message| judged.is_new(message) && seen.insert(message.key()))
         .collect();
     heard.sort_by_key(|message| micros(&message.ts));
-    for message in heard {
-        if !alert(joel, message) {
-            judge(ears, reader, account, state, joel, message, true);
+    let weighed: Vec<Option<Weighed<'_>>> = heard
+        .iter()
+        .map(|message| {
+            (!alert(joel, message)).then(|| {
+                let weighed = weigh(ears, joel, message, true);
+                keep(reader, state, &weighed);
+                weighed
+            })
+        })
+        .collect();
+    for (message, weighed) in heard.into_iter().zip(weighed) {
+        if let Some(weighed) = weighed {
+            follow(reader, account, state, &weighed);
         }
         judged.judged(message);
     }
@@ -266,6 +282,45 @@ fn judge(
     message: &Message,
     agreed: bool,
 ) {
+    let weighed = weigh(ears, joel, message, agreed);
+    keep(reader, state, &weighed);
+    follow(reader, account, state, &weighed);
+}
+
+/// One message weighed where it was said: what it comes to, and what
+/// its stop's record, its decision's line and its reply are written
+/// from.
+struct Weighed<'a> {
+    message: &'a Message,
+    /// Whether a second ask agreed with it.
+    agreed: bool,
+    decision: Decision,
+    /// The key it is kept under: its own, or [`unconfirmed`]'s.
+    key: String,
+    thread: String,
+    /// When it was said, as its record writes it.
+    said_at: String,
+    /// When it was heard, in milliseconds.
+    now: u64,
+}
+
+impl Weighed<'_> {
+    /// Where it was said and by whom, linking nowhere unless agreed.
+    fn source(&self) -> Source<'_> {
+        Source {
+            key: &self.key,
+            thread: &self.thread,
+            link: if self.agreed { &self.message.link } else { "" },
+            author: &self.message.author,
+            text: &self.message.text,
+            said_at: &self.said_at,
+        }
+    }
+}
+
+/// Weighs `message` as [`judge`] says it is taken, asking Slack for its
+/// thread's first message where it is `agreed` and in a thread.
+fn weigh<'a>(ears: &mut dyn Ears, joel: &Joel, message: &'a Message, agreed: bool) -> Weighed<'a> {
     let context = message
         .thread
         .as_deref()
@@ -274,14 +329,12 @@ fn judge(
         .map(|root| Context::of_thread(&root))
         .unwrap_or_default();
     let now = millis();
-    let read_at = now / MILLIS;
-    let heard_at = format!("{read_at}.000000");
-    let (link, said_at) = if agreed {
-        (message.link.as_str(), message.ts.as_str())
-    } else if micros(&message.ts).is_some_and(|said| Some(said) < micros(&heard_at)) {
-        ("", message.ts.as_str())
+    let heard_at = format!("{}.000000", now / MILLIS);
+    let earlier = micros(&message.ts).is_some_and(|said| Some(said) < micros(&heard_at));
+    let said_at = if agreed || earlier {
+        message.ts.clone()
     } else {
-        ("", heard_at.as_str())
+        heard_at
     };
     let decision = decide(
         &Heard {
@@ -301,16 +354,45 @@ fn judge(
     } else {
         unconfirmed(message)
     };
-    let thread = message.thread_key();
-    let source = Source {
-        key: &key,
-        thread: &thread,
-        link,
-        author: &message.author,
-        text: &message.text,
+    Weighed {
+        message,
+        agreed,
+        decision,
+        key,
+        thread: message.thread_key(),
         said_at,
-    };
-    let said_at = micros(said_at).map_or(0, |at| u64::try_from(at / MICROS).unwrap_or(u64::MAX));
+        now,
+    }
+}
+
+/// Keeps the stop `weighed` says, where it says one.
+fn keep(reader: &Reader, state: &Path, weighed: &Weighed<'_>) {
+    if weighed.decision.stops() {
+        let source = weighed.source();
+        let mut stop = record::stop(&source, &weighed.decision, weighed.now, reader.shadow);
+        keep_stop(
+            &state.join("stops"),
+            &mut stop,
+            weighed.message,
+            &weighed.key,
+            weighed.agreed,
+            reader.shadow,
+        );
+    }
+}
+
+/// What follows from `weighed` once its stop is kept, where it is
+/// agreed: its decision written down, its reply said where the rules
+/// let one through, and Joel's own resume. The rules are asked here,
+/// of what was sent before, so a reply said to a message before this
+/// one in the round counts against this one's.
+fn follow(reader: &Reader, account: Option<&Account>, state: &Path, weighed: &Weighed<'_>) {
+    let (message, decision) = (weighed.message, &weighed.decision);
+    let (agreed, now) = (weighed.agreed, weighed.now);
+    let source = weighed.source();
+    let read_at = now / MILLIS;
+    let said_at =
+        micros(source.said_at).map_or(0, |at| u64::try_from(at / MICROS).unwrap_or(u64::MAX));
     let went_out = state.join("replies.jsonl");
     // A stop Joel resumed no longer holds its thread's reply back.
     let sent = record::ledger(&resume::cleared(
@@ -319,7 +401,7 @@ fn judge(
     ));
     let asked = Asked {
         reply: decision.reply,
-        thread: &thread,
+        thread: &weighed.thread,
         by_joel: decision.by_joel,
         by_bot: message.by_bot,
         edited: message.edited,
@@ -327,23 +409,9 @@ fn judge(
     };
     let mute = account.is_none() && !reader.shadow;
     let gated = reply_gate(&asked, &sent, (read_at, state), mute);
-    let entry = record::line(&source, &decision, gated, now, reader.shadow);
+    let entry = record::line(&source, decision, gated, now, reader.shadow);
     if agreed && let Err(error) = record::append(&state.join("decisions.jsonl"), &entry) {
         eprintln!("<3>couldn't write a decision down: {error}");
-    }
-    // Kept ahead of its reply: a post waits on Slack, for as long as
-    // ten seconds, and a stop that waited with it would hold nothing
-    // meanwhile.
-    if decision.stops() {
-        let mut stop = record::stop(&source, &decision, now, reader.shadow);
-        keep_stop(
-            &state.join("stops"),
-            &mut stop,
-            message,
-            &key,
-            agreed,
-            reader.shadow,
-        );
     }
     if agreed && gated.goes() {
         let named: Vec<String> = decision.reaches.iter().map(ToString::to_string).collect();

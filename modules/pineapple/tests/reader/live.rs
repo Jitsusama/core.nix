@@ -1,8 +1,8 @@
 //! pineapple-slack let go live, against the same stand-in: its stops
 //! stand, the one reply the rules let through is posted in the thread that
-//! asked, and only once the stop it answers stands, an alert goes to
-//! Joel's own IM once, and his Slack resume still ends no live stop until
-//! Slack resumes are let go live.
+//! asked, an alert goes to Joel's own IM once, and his Slack resume still
+//! ends no live stop until Slack resumes are let go live. That reply is
+//! posted only once every stop of its round stands.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -13,7 +13,7 @@ use serde_json::{Value, json};
 
 use super::{
     Answered, PATIENCE, TORN, a_stop, answer, answering, answering_whole, decisions, each, home,
-    joel_resumes, reader_with, resumed, the_one_reply, until_a_line, until_decided,
+    joel_resumes, reader_with, resumed, stop_in, the_one_reply, until_a_line, until_decided,
 };
 
 /// What Slack would answer with the reader let go live: a post taken, and
@@ -158,23 +158,47 @@ fn let_go_live_its_stops_stand_and_one_reply_is_posted_in_the_thread_that_asked(
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
 
-/// Where each stop whose record is in place in `stops` was said, by
-/// its link; none where the folder isn't there yet.
+/// Where each stop that stands for real in `stops` was said, by its
+/// link, in order: one whose record is in place, not resumed and not in
+/// shadow. None where the folder isn't there yet.
 fn standing(stops: &Path) -> Vec<String> {
     let Ok(records) = std::fs::read_dir(stops) else {
         return Vec::new();
     };
-    records
+    let mut links: Vec<String> = records
         .filter_map(|entry| Some(entry.ok()?.path()))
         .filter(|path| path.extension().is_some_and(|kind| kind == "json"))
         .filter_map(|path| std::fs::read_to_string(path).ok())
         .filter_map(|record| serde_json::from_str::<Value>(&record).ok())
+        .filter(|stop| stop["resumed"].is_null() && stop["shadow"] == false)
         .filter_map(|stop| stop["where"].as_str().map(str::to_owned))
-        .collect()
+        .collect();
+    links.sort();
+    links
+}
+
+/// The link of each stop `answer` has Slack find in a round at `now`,
+/// in order: the hour-old one, the one the reply answers, and the one
+/// said again after it in the same thread.
+fn every_stop(now: u64) -> Vec<String> {
+    let mut links: Vec<String> = [
+        (3600, "1700000000.000002"),
+        (60, "1700000000.000001"),
+        (20, "1700000000.000001"),
+    ]
+    .into_iter()
+    .filter_map(|(ago, thread)| {
+        stop_in(now, ago, thread)["permalink"]
+            .as_str()
+            .map(str::to_owned)
+    })
+    .collect();
+    links.sort();
+    links
 }
 
 #[test]
-fn let_go_live_a_stop_stands_before_slack_is_asked_to_take_its_reply() {
+fn let_go_live_every_stop_of_a_round_stands_before_slack_is_asked_to_take_a_reply() {
     let home = home();
     let stops = home.join("state/pineapple/stops");
     let stood = Arc::new(Mutex::new(Vec::new()));
@@ -184,7 +208,7 @@ fn let_go_live_a_stop_stands_before_slack_is_asked_to_take_its_reply() {
     // asked it.
     let (origin, asked) = answering_whole(move |line, now| {
         if line.starts_with("POST /api/chat.postMessage ") {
-            let standing = standing(&stops);
+            let standing = (standing(&stops), every_stop(now));
             seen.lock().expect("what stood at each post").push(standing);
         }
         Answered::ok(live(line, now))
@@ -200,12 +224,12 @@ fn let_go_live_a_stop_stands_before_slack_is_asked_to_take_its_reply() {
 
     let stood = stood.lock().expect("what stood at each post");
     assert_eq!(stood.len(), 1, "one reply was asked of Slack: {stood:?}");
-    assert!(
-        stood[0]
-            .iter()
-            .any(|link| link.contains("thread_ts=1700000000.000001")),
-        "the stop a reply answers stood before Slack was asked to take the reply, which \
-         Slack may be ten seconds over: {stood:?}"
+    let (standing, every) = &stood[0];
+    assert_eq!(
+        standing, every,
+        "each stop of the round stood for real before Slack was asked to take a reply, \
+         which Slack may be ten seconds over: the one the reply answers, and the one said \
+         after it, which would otherwise wait behind that reply"
     );
     std::fs::remove_dir_all(&home).expect("the case's home goes");
 }
