@@ -71,7 +71,7 @@ ROOM = re.compile(r"sessions-from-([A-Za-z0-9][A-Za-z0-9._-]{0,120})\.json")
 SESSION = re.compile(r"[0-9A-Za-z][0-9A-Za-z-]{3,63}")
 # What a field of the front matter may say to be passed on: a word, a date, an id.
 PLAIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9 ._:+-]{0,63}")
-OURS = re.compile(r"\.?open-quests-.+\.(?:jsonl?|new)")
+OURS = re.compile(r"\.?open-quests[-.].+\.(?:jsonl?|new)")
 FIELD = re.compile(r"^([A-Za-z][A-Za-z0-9_]*):[ \t]*(.*)$")
 BOX = re.compile(r"^\s*- \[ \] (.*)")
 BULLET = re.compile(r"^\s*- ")
@@ -136,7 +136,8 @@ def sessions(head: list[str]) -> list[Json]:
         seat = SEAT.match(line)
         if seat:
             # An older README may name one session twice, and the last is how it stands.
-            last = found[seat.group(1)] = {"id": seat.group(1).strip("\"'")}
+            named = seat.group(1).strip("\"'")
+            last = found[named] = {"id": named}
             continue
         field = SEAT_FIELD.match(line)
         if field and last:
@@ -235,6 +236,25 @@ def carried(first: str, after: list[str]) -> str:
     return " ".join(said)
 
 
+def fenced(lines: list[str], body: int) -> set[int]:
+    """Give the lines of a document that sit in a fenced block, its fences among them.
+
+    A fence nothing closes fences nothing: hiding the rest of a plan behind one stray mark
+    would lose the work under it, where listing an example costs a line.
+    """
+    inside: set[int] = set()
+    opened: int | None = None
+    for at in range(body, len(lines)):
+        if not FENCE.match(lines[at]):
+            continue
+        if opened is None:
+            opened = at
+        else:
+            inside.update(range(opened, at + 1))
+            opened = None
+    return inside
+
+
 def open_lines(lines: list[str], body: int) -> list[Json]:
     """Give each unticked box of a document, with the lines carrying it on and its heading.
 
@@ -242,12 +262,10 @@ def open_lines(lines: list[str], body: int) -> list[Json]:
     """
     found: list[Json] = []
     heading = ""
-    fenced = False
+    inside = fenced(lines, body)
     for at in range(body, len(lines)):
         line = lines[at]
-        if FENCE.match(line):
-            fenced = not fenced
-        if fenced:
+        if at in inside:
             continue
         if line.startswith("## "):
             heading, _ = shown(line[3:], MOST)

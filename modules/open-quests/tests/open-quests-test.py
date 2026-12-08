@@ -267,10 +267,13 @@ def a_long_line_is_cut_and_says_so(kept: Kept) -> None:
 
 def a_box_inside_a_fence_is_no_open_line(kept: Kept) -> None:
     body = ["## Shape", "", "```markdown", "## An Example", "- [ ] an example", "```"]
-    kept.quest(OPEN, readme(OPEN, "Shows a Shape", *body, "- [ ] 1. Real", "~~~", "- [ ] no"))
+    # A fence nothing closes hides nothing under it.
+    after = ["- [ ] 1. Real", "~~~", "- [ ] 2. Under a stray mark"]
+    kept.quest(OPEN, readme(OPEN, "Shows a Shape", *body, *after))
     assert kept.run().returncode == 0
     assert kept.listed()[OPEN]["documents"][0]["items"] == [
-        {"line": 15, "heading": "Shape", "text": "1. Real"}
+        {"line": 15, "heading": "Shape", "text": "1. Real"},
+        {"line": 17, "heading": "Shape", "text": "2. Under a stray mark"},
     ]
 
 
@@ -341,6 +344,7 @@ def many_quests_go_in_parts_no_larger_than_one_may_be(kept: Kept) -> None:
     for stale in ("-09.json", "-00.jsonl", "-ended.json", "-b-07.json"):
         (kept.into / f"open-quests{stale}").write_text("[]")
     (kept.into / ".open-quests-a-00.json.4242.new").write_text("[")
+    (kept.into / ".open-quests.json.4242.new").write_text("{")
     (kept.into / "another-file.json").write_text("{}")
     # Each pass lays its parts under the letter the last didn't, and takes the last's away.
     for letter in ("a", "b", "a"):
