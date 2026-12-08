@@ -8,7 +8,9 @@
 //! to end, would give it only its own few seconds. The holder is told
 //! once the program has gone, or its grace is over. A record whose holder
 //! no longer answers on its socket is stale, its pids perhaps another's
-//! by now, so nothing it names is signalled.
+//! by now, so nothing it names is signalled. A record longer than is
+//! read names nothing that can be told either, so its hold is ended by
+//! its holder alone, the process the kernel says listens at its socket.
 //!
 //! Long because its tests, over half of it, each end a hold that
 //! processes started for it stand in for.
@@ -142,12 +144,33 @@ pub enum Ending {
 ///
 /// When nothing is held as `id`, when its holder no longer answers (its
 /// record and socket are then taken away, nothing signalled), when its
-/// record is longer than is read while its holder answers (nothing is
-/// then signalled or taken away), or when its record or socket can't
-/// be taken away.
+/// record is longer than is read and the system doesn't say who
+/// listens at its socket (nothing is then signalled or taken away), or
+/// when its record or socket can't be taken away.
 pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
-    let one = answering(dir, id)?;
-    ended(dir, &one, grace)
+    match answering(dir, id)? {
+        Answers::Read(one) => ended(dir, &one, grace),
+        Answers::Unread {
+            holder: Some(holder),
+            ..
+        } => ended_by_holder(dir, id, holder, grace),
+        Answers::Unread { long, holder: None } => Err(io::Error::other(format!(
+            "the record of {id} is {long} bytes, longer than the {RECORD_MOST} read of one, \
+             its holder still answers, and this system doesn't say which process that is, \
+             so nothing is signalled and nothing of it is taken away: end the process that \
+             listens at {}, and ask again",
+            socket(dir, id).display()
+        ))),
+    }
+}
+
+/// Whether what is held as `id` in `dir` is in no list of what is held
+/// there only because its record is longer than is read: [`end`] still
+/// ends it, by its holder, where whoever asks may end a hold whose
+/// record says nothing of who runs in it.
+#[must_use]
+pub fn unread(dir: &Path, id: &str) -> bool {
+    left_behind(dir, id) && longer(dir, id).is_some()
 }
 
 /// Ends the session held as `id` in `dir` as [`end`] does, but only one
@@ -163,18 +186,38 @@ pub fn end(dir: &Path, id: &str, grace: Duration) -> io::Result<Ending> {
 ///
 /// # Errors
 ///
-/// As [`end`].
+/// As [`end`], and when its record is longer than is read, since
+/// whether it stands parked then can't be told: it is kept.
 pub fn end_parked(dir: &Path, id: &str) -> io::Result<Option<Ending>> {
-    let one = answering(dir, id)?;
+    let one = match answering(dir, id)? {
+        Answers::Read(one) => one,
+        Answers::Unread { long, .. } => {
+            return Err(io::Error::other(format!(
+                "the record of {id} is {long} bytes, longer than the {RECORD_MOST} read of \
+                 one, so whether it stands parked can't be told and it is kept: \
+                 `mycelium holds {id} end` ends it, by the holder at its socket"
+            )));
+        }
+    };
     if !one.parked || wake(dir, id).symlink_metadata().is_ok() {
         return Ok(None);
     }
     ended(dir, &one, GRACE).map(Some)
 }
 
+/// What is held as an id by a holder that answers ([`answering`]).
+enum Answers {
+    /// Its record, as read.
+    Read(Held),
+    /// Its record is `long` bytes, longer than is read, so nothing it
+    /// names can be told; its `holder` is the process the kernel says
+    /// listens at its socket, where the system says one.
+    Unread { long: u64, holder: Option<Pid> },
+}
+
 /// What is held as `id` in `dir` by a holder that answers, or what
 /// [`end`] says of a hold it signals nothing of.
-fn answering(dir: &Path, id: &str) -> io::Result<Held> {
+fn answering(dir: &Path, id: &str) -> io::Result<Answers> {
     let Some(one) = held(dir).into_iter().find(|one| one.id == id) else {
         // A holder killed outright is no longer listed, but what it
         // left still says it holds the session.
@@ -182,14 +225,12 @@ fn answering(dir: &Path, id: &str) -> io::Result<Held> {
             // Nor is one whose record is longer than is read, which may
             // well run: what it names can't be told, and its record and
             // socket gone would leave its program where nothing finds it.
+            // Who answers at its socket is its holder, whatever it names.
             if let Some(long) = longer(dir, id)
-                && std::os::unix::net::UnixStream::connect(socket(dir, id)).is_ok()
+                && let Ok(answers) = std::os::unix::net::UnixStream::connect(socket(dir, id))
             {
-                return Err(io::Error::other(format!(
-                    "the record of {id} is {long} bytes, longer than the {RECORD_MOST} read \
-                     of one, and its holder still answers, so nothing is signalled and \
-                     nothing of it is taken away"
-                )));
+                let holder = listens(answers);
+                return Ok(Answers::Unread { long, holder });
             }
             take_away(dir, id)?;
             return Err(io::Error::new(
@@ -217,7 +258,49 @@ fn answering(dir: &Path, id: &str) -> io::Result<Held> {
             ),
         ));
     }
-    Ok(one)
+    Ok(Answers::Read(one))
+}
+
+/// The process that listens at the far end of `answers`, a connection
+/// just made to a hold's socket, as the kernel says it: none where
+/// this system says no process of a socket's far end. The connection
+/// joined the holder as a window that sends nothing, and leaves here.
+fn listens(answers: std::os::unix::net::UnixStream) -> Option<Pid> {
+    answers.set_nonblocking(true).ok()?;
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_io()
+        .build()
+        .ok()?;
+    let _within = runtime.enter();
+    let answers = tokio::net::UnixStream::from_std(answers).ok()?;
+    Pid::from_raw(answers.peer_cred().ok()?.pid()?)
+}
+
+/// Ends the hold `id` in `dir`, whose record is longer than is read,
+/// by `holder` alone, whom the kernel named at its socket
+/// ([`listens`]): nothing its record names is signalled. A holder told
+/// to end tells its program itself and gives it its own few seconds,
+/// so it is waited on as long as `grace` and killed past it, which
+/// hangs up its program's terminal. The end is marked as asked of no
+/// run, which a holder whose program is parked takes as asked; one
+/// whose program runs keeps it as the signal it was, as where no mark
+/// could be written.
+fn ended_by_holder(dir: &Path, id: &str, holder: Pid, grace: Duration) -> io::Result<Ending> {
+    mark(dir, id, None);
+    tell(Some(holder), None, Signal::TERM);
+    let ending = if gone_within(Some(holder), None, grace) {
+        Ending::Gently
+    } else {
+        tell(Some(holder), None, Signal::KILL);
+        if !gone_within(Some(holder), None, KILLED_WITHIN) {
+            return Err(io::Error::other(format!(
+                "what holds {id} was killed but hasn't gone within {KILLED_WITHIN:?}"
+            )));
+        }
+        Ending::Killed
+    };
+    take_away(dir, id)?;
+    Ok(ending)
 }
 
 /// Ends the hold `one` in `dir`, which [`answering`] read, as [`end`]

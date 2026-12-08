@@ -12030,8 +12030,40 @@ impl<S: Store> Shared<S> {
                 ending,
             });
         }
+        if hold::end::unread(&folder, held) {
+            return self.end_unread(held, &asker).await;
+        }
         self.end_away(held, asker, (asking.as_deref(), tree), &sessions)
             .await
+    }
+
+    /// Ends `held`, held here by a record longer than is read and so in
+    /// no list of what is held, for the person alone: which session
+    /// runs in it, started it or orchestrates it is judged by what its
+    /// record names, and one unread names nothing that can be told. A
+    /// session asking is told so, and who ends it. It ends by its
+    /// holder, whom the kernel names at its socket
+    /// ([`hold::end::end`]).
+    async fn end_unread(&self, held: &str, asker: &hold::end::Asker) -> Reply {
+        if let hold::end::Asker::Session(address) = asker {
+            return Err(format!(
+                "{held} is held here by a record longer than is read, so which session \
+                 runs in it can't be told and {address} isn't proved to be one that ends \
+                 it: the person's own login ends it, with `mycelium holds {held} end`"
+            ));
+        }
+        let (folder, id) = (self.held.clone(), held.to_owned());
+        let ending =
+            tokio::task::spawn_blocking(move || hold::end::end(&folder, &id, hold::end::GRACE))
+                .await
+                .map_err(|error| format!("its end stopped: {error}"))?
+                .map_err(|error| format!("{held} didn't end: {error}"))?;
+        said!("ended {held}, held here by a record longer than is read, for {asker}");
+        Ok(Response::Ended {
+            machine: self.machine.clone(),
+            held: held.to_owned(),
+            ending,
+        })
     }
 
     /// Why the end of `held` here, passed from the starter `orphaned`
