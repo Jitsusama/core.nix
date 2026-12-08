@@ -54,6 +54,10 @@ pub struct Marks {
     /// When the builds were last marked, or none before the first.
     #[serde(skip)]
     pub at: Option<f64>,
+    /// Whether a writers' hold kept the last marks from a walk a root
+    /// was due, so they come again as the hold ends, not an hour on.
+    #[serde(skip)]
+    pub owed: bool,
     /// The targets kept, so the marks walk a root again only once it
     /// changed.
     #[serde(default)]
@@ -303,6 +307,15 @@ impl Targets {
         let same = walked.stamp.to_bits() == stamp.to_bits() && stamp.is_finite();
         (same && (0.0..WALK_AGAIN_AFTER).contains(&(now - walked.at)))
             .then_some(walked.targets.as_slice())
+    }
+
+    /// The targets the last walk of `root` to `depth` found, whatever
+    /// the root's stamp and the walk's age, for marks that may not walk.
+    #[must_use]
+    pub fn kept(&self, (root, depth): (&Path, Option<u32>)) -> &[PathBuf] {
+        self.0
+            .get(&(root.to_owned(), depth))
+            .map_or(&[], |walked| walked.targets.as_slice())
     }
 
     /// What the last walk of the folder `tree` to `depth` found, while

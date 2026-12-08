@@ -1145,9 +1145,11 @@ or launchd, and [`home.nix`][2] the account's.
   of them exists, a daemon starts no pass, listing of Nix's garbage, delete
   batch or store dedupe short of nearly full, and runs no producer, whose
   news keeps for the hold's end, since each writes the disk for minutes.
-  Nor does it begin a measure of what holds the disks or its hourly
-  marks, which read it for as long, though a guard's first marks come
-  whatever, as it hears no build's use without them. A call holds as a
+  Nor does it begin a measure of what holds the disks or a walk for its
+  hourly marks, which read it for as long: the marks still mark again
+  what the last walks kept, which reads nothing, and come to walk as the
+  hold ends, not an hour on. A guard's first marks walk whatever, as it
+  hears no build's use without them. A call holds as a
   mark does: `calls_heard` names the folder of the accounts' runtime
   folders, `/run/user` on Linux by default, in each of which calls-heard
   (`modules/calls`, started by `modules/shaper`) keeps `on` or `off` in

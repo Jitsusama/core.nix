@@ -170,16 +170,18 @@ impl Guard {
         if !self.listening.load(Ordering::SeqCst) {
             return;
         }
-        if self.marks.at.is_some_and(|at| tick.wall - at < MARK_EVERY) {
-            return;
-        }
-        // The hourly marks keep for a writers' hold's end, as on 8
-        // December two walked 2 GB each inside a call. Never a guard's
-        // first, without which it hears no build's use.
-        if self.marks.at.is_some() && held_off(self.writers_held, self.worst_band()) {
+        // A writers' hold keeps the hourly marks from walking, as on 8
+        // December two walked 2 GB each inside a call: they mark again
+        // what the last walks kept, which reads nothing, and come again
+        // to walk as the hold ends. Never a guard's first, without which
+        // it hears no build's use.
+        let held = self.marks.at.is_some() && held_off(self.writers_held, self.worst_band());
+        let hourly = !self.marks.at.is_some_and(|at| tick.wall - at < MARK_EVERY);
+        if !hourly && (held || !self.marks.owed) {
             return;
         }
         self.marks.at = Some(tick.wall);
+        self.marks.owed = false;
         let walk = Walk::start();
         let mut walked = false;
         let mut spared = 0_usize;
@@ -200,6 +202,9 @@ impl Guard {
                     self.marks.targets.fresh((&root, *depth), stamp, tick.wall)
                 {
                     targets.to_vec()
+                } else if held {
+                    self.marks.owed = true;
+                    self.marks.targets.kept((&root, *depth)).to_vec()
                 } else {
                     walked = true;
                     // One a stop cut short or that couldn't read its root
