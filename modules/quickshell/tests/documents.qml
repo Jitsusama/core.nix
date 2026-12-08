@@ -298,6 +298,46 @@ ShellRoot {
             Expect.expect("while the one asked after is taken",
                 borrower.found.words === "plan", borrower.found.words);
             borrower.ended();
+            // Words whose answer is on its way aren't asked a second time, by a refresh of
+            // the words last listed or by Backspace to them: the ask on its way is the one
+            // awaited, its time kept. Asked over, two keys made four asks, each stamped as a
+            // key's. And the answer to the words typed on, come once what's typed was
+            // answered, is let go unsaid, or it stood in that answer's place.
+            const twice = link.asked;
+            const first = asked("pla");
+            const typedOn = asked("plan");
+            borrower.askedAt = 1;
+            borrower.search("pla");
+            Expect.expect("words searched again with their answer on its way aren't asked twice",
+                link.asked === twice + 2 && borrower.asking === "pla" && borrower.askedAt === 1,
+                JSON.stringify([link.asked - twice, borrower.asking, borrower.askedAt]));
+            borrower.search("plan");
+            Expect.expect("nor are the words typed on from them, the ask theirs again",
+                link.asked === twice + 2 && borrower.asking === "plan" && borrower.askedAt === 1,
+                JSON.stringify([link.asked - twice, borrower.asking, borrower.askedAt]));
+            borrower.search("pla");
+            const saidOf = [];
+            const heard = words => saidOf.push(words);
+            borrower.searched.connect(heard);
+            first();
+            Expect.expect("typed back to, the answer on its way is the one taken",
+                borrower.found.words === "pla" && borrower.asking === ""
+                    && JSON.stringify(saidOf) === '["pla"]',
+                JSON.stringify([borrower.found.words, borrower.asking, saidOf]));
+            typedOn();
+            Expect.expect("one to the words typed on, come with nothing asked, is let go unsaid",
+                borrower.found.words === "pla" && JSON.stringify(saidOf) === '["pla"]',
+                JSON.stringify([borrower.found.words, saidOf]));
+            const anewOn = asked("plan");
+            Expect.expect("and answered, its words are asked anew once typed again",
+                link.asked === twice + 3 && borrower.asking === "plan",
+                JSON.stringify([link.asked - twice, borrower.asking]));
+            anewOn();
+            Expect.expect("whose answer is taken", borrower.found.words === "plan"
+                && JSON.stringify(saidOf) === '["pla","plan"]',
+                JSON.stringify([borrower.found.words, saidOf]));
+            borrower.searched.disconnect(heard);
+            borrower.ended();
             link.wire = null;
             // Ended, what was typed inside a row is asked anew too, and its
             // answer still to come let go.
