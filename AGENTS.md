@@ -121,7 +121,9 @@ in seconds where the store holds code-health and minutes where it
 doesn't. That build is stopped at fifteen minutes, or at nine seconds for each
 check it builds where that is longer, up to an hour, however many nix build it at
 once, and a head whose
-checks fail has main built the same way. Where a builder fails at main too, each
+checks fail has main built the same way. Where a builder fails, at the merge or at
+main, the same checks are built once more there first, under that limit anew
+(`tools/merge-net/src/ready/merged/again.rs`). Where a builder fails at main too, each
 check is built alone there, fifteen minutes at most over all of them, and a head
 that fails only what main fails, and the same way, merges with main's red named:
 main's own red holds no head. On a Mac it builds none of them, says so,

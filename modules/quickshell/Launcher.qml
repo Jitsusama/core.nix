@@ -7341,7 +7341,7 @@ Scope {
     // order they were shown in, as a place still being made does
     // (placesRead); the selection stays on its row either way. Given it
     // as "afresh", a place caught up with as it opened (Steady.making),
-    // a selection whose row went goes to the first row.
+    // a selection on the first row, or one whose row went, is on the first.
     function reshow(count, ordered) {
         const was = current >= 0 && selected ? pairedId(selected) : "";
         const at = current;

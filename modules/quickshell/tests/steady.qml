@@ -273,6 +273,12 @@ QtObject {
         // it was on, where it was, the lowest it goes, where it goes]
         const afresh = [
             ["a place made afresh keeps the selection on its row", "c", 1, 0, 2],
+            // An opening rested it on the first row and no key has moved it
+            // (Steady.making), so nobody chose that row: following it took
+            // the cursor and the view to row 150 of Agents' 309 (the net,
+            // 2026-12-08).
+            ["but one on the first row stays on the first, its row moved", "c", 0, 0, 0],
+            ["as it does where its row stayed", "a", 0, 0, 0],
             ["its row gone, it goes to the first", "z", 2, 0, 0],
             ["or to the headline above the rows, where one stands", "z", 2, -1, 0],
             ["with none selected, it stays where it was", "", 1, 0, 1]
