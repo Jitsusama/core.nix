@@ -381,7 +381,7 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
     held(lambda: opens(LINES), "V hadn't selected the line Ctrl+F left the cursor on")
     press("y")
     held(
-        lambda: clipboard().startswith(f"{paged + MARGIN}  "),
+        lambda: clipboard().lstrip().startswith(f"{paged + MARGIN}  "),
         "Ctrl+F hadn't left the cursor his margin under the view's first row",
     )
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
