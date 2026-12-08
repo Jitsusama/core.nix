@@ -217,5 +217,18 @@ pub(super) fn in_the_way(files: &[String], clash: Option<&str>) -> String {
     )
 }
 
+/// What a writer is told, after why `ready` left their tree, where
+/// the merge they are left to make would write over `files`. It is
+/// the last thing said, so the step that follows is in it.
+pub(super) fn stands_too(files: &[String]) -> String {
+    format!(
+        "and the merge of origin's main would write over {} in this tree, which isn't \
+         committed, as a merge by hand does without a word where git ignores the file: \
+         move what is named away or commit it first, then take origin's main in, by a \
+         merge or a rebase, push, and ask merge-net ready of that head",
+        among(files)
+    )
+}
+
 #[cfg(test)]
 mod tests;

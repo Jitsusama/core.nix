@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 
+mod left;
 mod moves;
 
 /// A tree named for `name` on the branch `head`, whose one commit

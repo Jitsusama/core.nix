@@ -433,11 +433,13 @@ second.
 
 Two trees are told more than that. Where a file that isn't committed
 stands where the merge writes, or git refuses the move, the writer is
-told to move or commit what is named and ask again, and nothing of
-taking main in by hand, which loses such a file. A tree set to verify
-what it merges, or whose branch sets merge options that ask for another
-merge than the plain one, is left to its writer, who is told which
-setting it was: the merge `ready` makes heeds neither.
+told to move or commit what is named first, since a merge by hand loses
+such a file; a tree `ready` leaves for another reason is read for such
+a file too, and told of it last. A tree set to verify what it merges,
+to take only fast-forwards, or to make another merge than the plain
+one, by its strategy or its branch's merge options, is left to its
+writer, who is told which setting it was: the merge `ready` makes heeds
+none of them.
 
 Each pass `ready` reads there costs a diff of what main moved since its
 base, so it reads at most two of a change's passes that share files with
