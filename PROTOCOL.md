@@ -1729,7 +1729,9 @@ The lines are:
    on none of them, such a change goes at most once every 10 minutes,
    so there a far `at` lags by about ten minutes at most. So it goes
    from a worker to a sibling it links. To either, none reads what a
-   session's `step`, `stepDetail` or `strip` says; nor of its `usage`,
+   session's `step`, `stepDetail`, `strip` or `code` says, the last
+   since an install landing moves every session's at once; nor of
+   its `usage`,
    which a worker by its way in is never told, more than when the
    last turn of a session not at work ended; nor more of its `waits`
    than whether it holds any. A change of those alone goes at most
@@ -1786,10 +1788,23 @@ The lines are:
    `machine`, `addresses`, `groups`, `stops`, `worksOn`, `subjects`,
    `driven`, `wake`, `state`, `busy`, `since`, `at`, `title`,
    `quest`, `owns`, `wants`, `orchestratedBy`, `stewardedBy`,
-   `orchestrates`, `joined`, `cwd` and `signsSince`: what mesh and
-   need routing, pivots, hubs from use, the node's hubs, carries,
-   wakes and a start bringing it back read, and who it
-   is. A session a worker's session comes to want goes whole at its
+   `orchestrates`, `joined`, `cwd`, `signsSince` and `code`: what
+   mesh and need routing, pivots, hubs from use, the node's hubs,
+   carries, wakes and a start bringing it back read, who it is,
+   and which build of its harness it runs. Of `code`, an object,
+   a stub says four keys, each where it is of its shape, and no
+   other: `runs`, the build, 203 characters at most, each a
+   visible ASCII one or a space; `follow`, one of `following`,
+   `waiting` and `cannot`; and `since` and `loaded`, each a time,
+   said as the instant it names (`2026-12-07T00:00:00Z`) however
+   the session spelled it. Its `why` is the session's own words
+   and goes with a whole body alone. A `code` whose `runs` is
+   not of that shape goes with no stub. What a stub says of a
+   build is its session's own claim. A stub that says no `code`
+   says nothing of its session's build: a node of an older build
+   cuts it away, as a quest kept home does and a stub passed on
+   of another machine's session. A session
+   a worker's session comes to want goes whole at its
    next pace. Both cuts are the
    sender's alone, so a worker of any build takes them, and they save
    bandwidth rather than keep anything from a worker, which says its
@@ -1806,7 +1821,8 @@ The lines are:
    `orchestrates`, `joined` and `signsSince` alone: who it is and
    where a word reaches it, and nothing in its own words, so no
    `title`, `worksOn` or `subjects`, in each of which a session
-   says what its quest is called, and no `wants` or `cwd`. The
+   says what its quest is called, and no `wants`, `cwd` or
+   `code`. The
    title of such a quest is said to no room, and a session's row
    said it to every one. The quest is the session's `quest`, or
    the first quest among what it `owns` where it says none. It is

@@ -84,14 +84,18 @@ const UNREAD: [&str; 4] = ["at", "owner", mesh::HELD_AS, mesh::STARTED_BY_AS];
 /// The fields of a presence that tick as its session works and
 /// whose words nothing on a worker acts on, beside [`UNREAD`]: what
 /// it does this moment, what it has used, and the lines it pins
-/// above its window. Whether it says each is read, so one a worker
+/// above its window; and what it says of the code it runs, which
+/// every session of a machine moves at once, twice, as an install
+/// lands, and which a watch on a worker counts builds by and
+/// nothing there acts on (council 000118, F21 and F34). Whether it
+/// says each is read, so one a worker
 /// comes to be told whole goes on the pace. The harness's list of
 /// peers reads `stepDetail` to say how long a step has run, so there
 /// a step reads up to a span old. What else only a launcher reads
 /// (`interest::LAUNCHER`) moves seldom and is read as said: a
 /// worker's node counts a far session `paused` as stuck, and one
 /// said alone waited ten minutes to reach a sibling.
-const WORKER_UNREAD: [&str; 4] = ["step", "stepDetail", "usage", "strip"];
+const WORKER_UNREAD: [&str; 5] = ["step", "stepDetail", "usage", "strip", "code"];
 
 /// What a session waits on of its own, of which a worker's node reads
 /// only whether there is any, to tell no lane idle that waits: so

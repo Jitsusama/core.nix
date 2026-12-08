@@ -97,10 +97,14 @@ pub const UNTOLD: &str = "fence";
 /// (`cwd`), and what tells who a session is, its quest and whether it is
 /// there. The harness's peers read `orchestrates` to send a pivot or a
 /// question to whoever orchestrates it, and `joined` to find a hub from
-/// use, so both go too. What else the node's records read of it
+/// use, so both go too. So does `code`, cut to what is of its shape
+/// ([`told_code`]): which build of its harness a session runs and
+/// whether it follows its install, by which a watch on a worker
+/// counts this machine's sessions still on a build a fix replaced.
+/// What else the node's records read of it
 /// (`doing`, `step`, `events`) goes only where it is wanted. `owner`, the
 /// process facts the receiving store drops, goes in neither.
-pub const STUB: [&str; 23] = [
+pub const STUB: [&str; 24] = [
     "session",
     "machine",
     "addresses",
@@ -124,7 +128,61 @@ pub const STUB: [&str; 23] = [
     "joined",
     "cwd",
     "signsSince",
+    CODE,
 ];
+
+/// What a session's harness says of the code it runs: an object, as
+/// the harness writes it.
+const CODE: &str = "code";
+
+/// What a follower says of whether its session follows its install,
+/// as a `code`'s `follow` says it.
+const FOLLOWS: [&str; 3] = ["following", "waiting", "cannot"];
+
+/// The most characters of a `code`'s `runs`: the harness cuts one
+/// to 200 and says `...` behind it.
+const RUNS_MOST: usize = 203;
+
+/// What a cut short of the whole says of `code`, a session's word
+/// of the code it runs: its `runs`, the build, which is a commit or
+/// the name of the folder it loaded from, so [`RUNS_MOST`]
+/// characters at most, each a visible ASCII one or a space; its
+/// `follow`, one of [`FOLLOWS`]; and its `since` and `loaded`, each
+/// a time. A stub goes to machines the session's own never chose,
+/// what a presence holds here is its harness's to write, and a
+/// watch on another machine shows the build: so a key out of its
+/// shape goes with none, as does one not named here. Its `why` is
+/// the follower's own words, which a whole body alone says. A time
+/// goes as the instant it names and not as it was spelled: a parser
+/// lets a zone and words in brackets ride behind one, and a time
+/// spelled anew would send the stub again with nothing of it moved.
+/// Nothing, where it says no build of that shape: a build is what a
+/// watch counts, and one that counts none reads a stub with no
+/// `code` so. All of it is the session's own claim.
+fn told_code(code: &Value) -> Option<Value> {
+    let word = |name: &str| code.get(name).and_then(Value::as_str);
+    let seen = |runs: &&str| {
+        !runs.is_empty()
+            && runs.len() <= RUNS_MOST
+            && runs.bytes().all(|byte| (b' '..=b'~').contains(&byte))
+    };
+    let runs = word("runs").filter(seen)?;
+    let follow = word("follow").filter(|follow| FOLLOWS.contains(follow));
+    let time = |name| Some(word(name)?.parse::<jiff::Timestamp>().ok()?.to_string());
+    let mut told = serde_json::Map::new();
+    let each = [
+        ("runs", Some(runs.to_owned())),
+        ("follow", follow.map(str::to_owned)),
+        ("since", time("since")),
+        ("loaded", time("loaded")),
+    ];
+    for (name, said) in each {
+        if let Some(said) = said {
+            told.insert(name.to_owned(), Value::String(said));
+        }
+    }
+    Some(Value::Object(told))
+}
 
 /// The fields of a worker's session naming a cell it works for, by its
 /// address. Its starter isn't one: a link drops what a worker says of
@@ -260,6 +318,9 @@ fn within(inner: &str, outer: &str) -> bool {
 /// itself: its window's `title`, the line it tells its peers of its
 /// work (`worksOn`), the `subjects` the node's hubs are made of, what
 /// it asks its person (`wants`), and the folder it runs in (`cwd`).
+/// Its `code` is none of those and is left out all the same until it
+/// is named here, which is a risk owner's to say: named, it goes cut
+/// to its shape as a stub's does ([`told_code`]), without its `why`.
 /// So a need asked on a worker finds no such session by what it works
 /// on, which is the mark's own meaning, and a field added to a stub
 /// goes to no such stub until it is named here.
@@ -366,7 +427,9 @@ impl Reads {
 /// `body` as a worker reads it, as far as `reads` says: but for the
 /// [`LAUNCHER`]'s fields, or cut to its [`STUB`] fields, or to those
 /// of them a quest kept home leaves ([`HOME`]), without its fence
-/// ([`UNTOLD`]) each way. A room beside this one reads of its usage
+/// ([`UNTOLD`]) each way. Any but a whole body says of its `code`
+/// what is of its shape ([`told_code`]), where it is named to say
+/// it at all. A room beside this one reads of its usage
 /// when its last turn ended ([`LAST_TURN`]) and nothing else.
 #[must_use]
 pub fn cut(body: &Value, reads: Reads) -> Value {
@@ -378,6 +441,12 @@ pub fn cut(body: &Value, reads: Reads) -> Value {
         .filter(|(name, _)| reads.takes(name))
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
+    if !matches!(reads, Reads::Whole | Reads::Beside)
+        && let Some(code) = cut.remove(CODE)
+        && let Some(told) = told_code(&code)
+    {
+        cut.insert(CODE.to_owned(), told);
+    }
     let ended = fields
         .get("usage")
         .and_then(|usage| usage.pointer(LAST_TURN));
