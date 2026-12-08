@@ -1677,8 +1677,15 @@ fn tool(root: &Path, name: &str) -> Option<Command> {
 /// What `tool` wrote to its output, where it ended well inside
 /// [`PATIENCE`]; none where it couldn't be started, ended badly, or
 /// was still running or still writing when that time was up, in
-/// which case it is killed and waited for, so none is left running.
+/// which case it is killed and waited for, so the tool itself is not
+/// left running. What it started may be, and while that holds the
+/// tool's output open it keeps the thread that reads it and nothing
+/// more. The wait after the kill has no bound of its own, so a tool
+/// the kernel can't end still holds whoever asked; and what a tool
+/// writes inside its time is read whole, whatever its size.
 /// It is given no input, and what it says of its errors goes nowhere.
+/// A `ps` so cut off tells nothing of any process, and of what reads
+/// that, one takes doubt as leave: [`may_say`], which see.
 fn ran(mut tool: Command) -> Option<Vec<u8>> {
     use std::io::Read as _;
     let asked = Instant::now();
@@ -1735,13 +1742,15 @@ fn ran(mut tool: Command) -> Option<Vec<u8>> {
 /// no other process of the account stands in for one that isn't
 /// running. A start is told to the second, so a later process given
 /// the same id within it reads as the first. What reads a session's
-/// fence stays refused here ([`shown_fence`], [`shown_fences`],
-/// [`Spawners::register`]), so a carry ordered on a Mac is refused
-/// where its fence is asked for. Every other ask this proof backs is
+/// fence stays refused here ([`shown_fence`], [`shown_fences`]), as
+/// does a host's word for a spawner ([`Spawners::register`]), so a
+/// carry ordered on a Mac is refused where its fence is asked for.
+/// Every other ask this proof backs is
 /// open there to whatever passes as a session not standing: a
 /// reopening that leaves its fence behind for a looser machine and
 /// a fork, a run told its session and its quest's scratch, a hold's
-/// end, an orchestration, and a make's asker, as the person where
+/// end, an orchestration, the reading of what that session's cell
+/// sensed, and a make's asker, as the person where
 /// that session's address holds the person's grant. No fence stands
 /// between a Mac's processes and the person's login today, so
 /// refusing these would stop the person's own sessions and no
@@ -2241,7 +2250,15 @@ enum Told {
 /// agent, or from an asker the kernel names no process for, saying why,
 /// and anything else goes. An asker whose process can't be read is taken
 /// at its word here, but not seen, so what it says as the person crosses
-/// no link.
+/// no link. On a Mac that is so of any asker its `ps` tells nothing
+/// of: one it doesn't list, and every asker while `ps` is missing,
+/// ends badly or is cut off at its time (`ran`), which a loaded
+/// machine can bring on and a process of the account can at will. So
+/// there an agent's say marked as the person's can reach a session
+/// of that machine. It stands as a habit of a Mac's, not a fence:
+/// refusing it would refuse the person's own words while `ps` is
+/// slow, and stop no agent, since one left behind by its pi already
+/// reads there as the person (`Processes::tell`).
 pub fn may_say(asker: Option<i32>, processes: &Processes, said: &Value) -> Result<bool, String> {
     if !claims_the_person(said) {
         return Ok(false);
@@ -4576,6 +4593,10 @@ mod tests {
                 "named more than pi",
             ),
             ("   58 Tue Dec  8 10:18:12 2026 node", "another program"),
+            (
+                "   58 Tue Dec  8 10:18:12 2026 my pi",
+                "named pi only by its last word",
+            ),
             ("   58 Tue Dec  8 10:18:12 2026", "named nothing"),
             ("   58 Tue Dec  8 10:18 2026 pi", "a start of no second"),
             (
@@ -4592,6 +4613,31 @@ mod tests {
                 proved_on_a_mac(&own, &[listed], &["s-own"]),
                 nothing,
                 "one listed as {why}"
+            );
+        }
+        // Each start that isn't a clock's, against the claim a
+        // lenient reading of it would back.
+        for (listed, at, why) in [
+            (
+                "   58 Tue Dec  8 10:18 2026 pi",
+                STARTED_58 - 12_000,
+                "no second, were that read as the minute's first",
+            ),
+            (
+                "   58 Tue Dec  8 10:18:60 2026 pi",
+                STARTED_58 + 48_000,
+                "a sixtieth second, were that read as the next minute",
+            ),
+            (
+                "   58 Tue Dec  8 10:18:12:00 2026 pi",
+                STARTED_58,
+                "a fourth part, were that left unread",
+            ),
+        ] {
+            assert_eq!(
+                proved_on_a_mac(&[macs_claim("s-own", 58, at)], &[listed], &["s-own"]),
+                nothing,
+                "a start of {why}"
             );
         }
         assert_eq!(
@@ -4701,6 +4747,59 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_claim_that_names_a_host_neither_proves_nor_bars_a_macs_own() {
+        let owner = json!({ "pid": 58, "startedAt": STARTED_58, "host": "k" });
+        let hosted = Claim::of("s-two", &json!({ "session": "s-two", "owner": owner }));
+        assert_eq!(
+            proved_on_a_mac(
+                &[
+                    hosted.expect("a claim"),
+                    macs_claim("s-own", 58, STARTED_58)
+                ],
+                &[LISTED_58],
+                &["s-own", "s-two"]
+            ),
+            Ok(owned(&[("s-own", 58)])),
+            "pi 58 holds both logs open: the claim that names a host proves nothing of \
+             its session, and doesn't count as a second claim of that pi"
+        );
+    }
+
+    #[test]
+    fn a_ps_that_lists_and_ends_badly_tells_a_mac_nothing() {
+        let (logs, hosts) = (
+            tempfile::tempdir().expect("pi's logs"),
+            tempfile::tempdir().expect("no hosts"),
+        );
+        let log = log_of(logs.path(), "s-own");
+        let root = tools(&[LISTED_58], &[(58, &log)], 0);
+        crate::stand_in::program(
+            &root.path().join("bin/ps"),
+            &format!(
+                "#!/bin/sh\n[ \"$*\" = '-axo pid=,lstart=,comm=' ] && echo '{LISTED_58}'\n\
+                 [ \"$*\" = '-axo pid=,ppid=,comm=' ] && echo '   70    58 pi-spawner' \
+                 && echo '   58     1 pi'\nexit 1\n"
+            ),
+        );
+        let listed = Processes::Listed(root.path().into());
+        assert!(
+            proved(
+                &[macs_claim("s-own", 58, STARTED_58)],
+                &listed,
+                hosts.path(),
+                logs.path()
+            )
+            .is_err_and(|why| why.contains("this machine's processes can't be listed")),
+            "what a `ps` that ends badly listed backs no claim"
+        );
+        assert!(
+            !listed.runs_below(70, 58),
+            "nor tells a process's forebears"
+        );
+        assert_eq!(listed.tell(70), Told::Untold, "nor whose a process is");
+    }
+
     /// Puts at `path` a stand-in tool that says `said` only once
     /// seven seconds have passed, longer than any tool is waited on.
     fn slow(path: &Path, said: &str) {
@@ -4807,6 +4906,10 @@ mod tests {
             .is_err_and(|why| why.contains("this machine's processes can't be listed")),
             "said from where the node stands, the same tools are not"
         );
+        assert!(
+            from_here(root.path()).join("bin/ps").is_file(),
+            "though that way of saying it does reach them"
+        );
         let lineage = tempfile::tempdir().expect("a root");
         fs::create_dir_all(lineage.path().join("bin")).expect("its folder");
         crate::stand_in::program(
@@ -4820,6 +4923,16 @@ mod tests {
         assert!(
             !Processes::Listed(from_here(lineage.path())).runs_below(70, 58),
             "and one said from where the node stands tells none"
+        );
+        assert_eq!(
+            Processes::Listed(lineage.path().into()).tell(70),
+            Told::Agent("pi's process 58".to_owned()),
+            "the same listing tells whose a process is"
+        );
+        assert_eq!(
+            Processes::Listed(from_here(lineage.path())).tell(70),
+            Told::Untold,
+            "and said from where the node stands it tells nothing"
         );
     }
 
@@ -6817,6 +6930,28 @@ mod tests {
                 &json!({"act": "pause"})
             ),
             Ok(false)
+        );
+    }
+
+    #[test]
+    fn an_asker_a_macs_tools_tell_nothing_of_is_taken_at_its_word_too() {
+        let pause = json!({"act": "pause"});
+        let none = tempfile::tempdir().expect("a root of no tools");
+        assert_eq!(
+            may_say(Some(70), &Processes::Listed(none.path().into()), &pause),
+            Ok(false),
+            "where no `ps` can be run, or one is cut off at its time, as either reads"
+        );
+        let root = tempfile::tempdir().expect("a root");
+        fs::create_dir_all(root.path().join("bin")).expect("its folder");
+        crate::stand_in::program(
+            &root.path().join("bin/ps"),
+            "#!/bin/sh\necho '   58     1 pi'\n",
+        );
+        assert_eq!(
+            may_say(Some(70), &Processes::Listed(root.path().into()), &pause),
+            Ok(false),
+            "where `ps` lists no such process: not seen, so its say crosses no link"
         );
     }
 
