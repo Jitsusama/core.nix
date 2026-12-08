@@ -1864,10 +1864,23 @@ async fn run_paced(
     end.stands_apart(false);
     end.say_fared();
 
+    // Raced with the link from its opening on, so one held in a write
+    // that never goes through, as it opens or later, still lets its
+    // claim go to a newer one at once.
+    let (store, other_machine) = (end.store.clone(), end.other.clone());
+    let mut superseded = Box::pin(takeover::superseded_as(
+        &store,
+        &other_machine,
+        asked_before,
+    ));
+    let opened = tokio::select! {
+        opened = end.open(&mut writing) => opened,
+        () = &mut superseded => Err(takeover::took_over(&other_machine)),
+    };
     // A link that fails as it opens leaves as one failing later does,
     // keeping again what it took up of what waited, which it hasn't
     // judged and the store no longer keeps.
-    if let Err(error) = end.open(&mut writing).await {
+    if let Err(error) = opened {
         end.keep_tally(&writing.tally);
         let waited = end.leave_waiting();
         let result = end.leave(Err(error));
@@ -1886,7 +1899,6 @@ async fn run_paced(
     let (mut keeping, mut looking) = paces();
     let mut queued = Waiting::default();
     queued.held.whose = Some(end.other.clone());
-    let (store, other_machine) = (end.store.clone(), end.other.clone());
     let carrying = async {
         loop {
             // At each turn, so what waited out an act is counted as the
@@ -1936,14 +1948,9 @@ async fn run_paced(
             }
         }
     };
-    // Raced whole, so a link held in a write that never goes through
-    // still lets its claim go to a newer one at once.
     let result = tokio::select! {
         result = carrying => result,
-        () = takeover::superseded_as(&store, &other_machine, asked_before) => Err(io::Error::new(
-            io::ErrorKind::ConnectionAborted,
-            format!("a newer link with {other_machine} took over"),
-        )),
+        () = &mut superseded => Err(takeover::took_over(&other_machine)),
         // Admitted no longer, as a machine held off since is, it leaves
         // as any link that ends does, so its machine reads out of reach.
         // Its look is kept apart, so the link's run is no larger for it.
