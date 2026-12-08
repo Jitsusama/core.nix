@@ -139,9 +139,14 @@ KEY = re.compile(r"(?i)key")
 KEYS = re.compile(rf"(?i)(?:{OF_KEYS})[\s\"'`*.]{{1,4}}$")
 # Markdown's escapes, and its marks for bold, emphasis and code. Taken off in that order, a
 # line reads as its page shows it, where `_API_ key:`, `__Password:__` and `SECRET\_KEY=`
-# name what they name: an underscore inside a name stays, and one on a word's edge goes.
+# name what they name: underscores on a word's edge go, and inside a name one at least stays.
 ESCAPES = re.compile(r"\\(?=[!-/:-@\[-`{-~])")
-MARKS = re.compile(r"[*`]|(?<![A-Za-z0-9])_+|_+(?![A-Za-z0-9])")
+MARKS = re.compile(r"[*`]|(?<![A-Za-z0-9_])_+|_+(?![A-Za-z0-9])")
+# Where a value is given, as written: its marks are its own, and are not taken off it. What
+# stands before it, within this many characters, is read as the page shows it for a name.
+GIVEN = re.compile(r"[:=](?=[\"'`*_]{0,4}\s*[\"'`*_]{0,4}\S{8,})")
+NAME = re.compile(r"([A-Za-z0-9_-]{1,64})[\"']{0,4}$")
+NEAR = 96
 WITHHELD = "it holds something shaped like a secret"
 NO_PLAIN_FILE = "it is no plain file"
 NO_QUESTS = "it holds no quest now, and a list of none would take the place of the last"
@@ -156,22 +161,42 @@ class UnreadError(Exception):
 
 
 def secret(words: str) -> bool:
-    """Say whether words hold something shaped like a secret, as written or as a page shows."""
-    shown_as = MARKS.sub("", ESCAPES.sub("", words))
-    return weighed(words) or (shown_as != words and weighed(shown_as))
+    """Say whether words hold something shaped like a secret, as written or as a page shows.
+
+    A token is sought in both readings. A name is read as the page shows it and its value
+    measured as written, so a short password that holds a mark is not shortened under eight.
+    """
+    if weighed(words) or SECRET.search(unmarked(words)):
+        return True
+    for given in GIVEN.finditer(words):
+        end = given.start()
+        while end and words[end - 1].isspace():
+            end -= 1
+        before = unmarked(words[max(0, end - NEAR) : end]).rstrip()
+        name = NAME.search(before)
+        if name and named(name.group(1), before[: name.start(1)]):
+            return True
+    return False
+
+
+def unmarked(words: str) -> str:
+    """Give words as a page shows them, with Markdown's escapes and then its marks off."""
+    return MARKS.sub("", ESCAPES.sub("", words))
+
+
+def named(name: str, before: str) -> bool:
+    """Say whether a name is a secret's: by itself, or a bare `key` by the word before it."""
+    return bool(NAMES.search(name) or (KEY.fullmatch(name) and KEYS.search(before[-BEFORE:])))
 
 
 def weighed(words: str) -> bool:
     """Say whether words, read as they stand, hold something shaped like a secret."""
     if SECRET.search(words):
         return True
-    for name in ASSIGNED.finditer(words):
-        if NAMES.search(name.group(1)):
-            return True
-        before = words[max(0, name.start(1) - BEFORE) : name.start(1)]
-        if KEY.fullmatch(name.group(1)) and KEYS.search(before):
-            return True
-    return False
+    return any(
+        named(name.group(1), words[max(0, name.start(1) - BEFORE) : name.start(1)])
+        for name in ASSIGNED.finditer(words)
+    )
 
 
 class UnwrittenError(Exception):

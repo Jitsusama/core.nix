@@ -312,14 +312,22 @@ def a_line_shaped_like_a_secret_is_withheld(kept: Kept) -> None:
         "Log in. __Password:__ " + "hunter8o" * 2,
         "export SECRET\\_" + "KEY=" + "9f8e7d79" * 3,
         "export SECRET\\_" + "KEY\\_BASE=" + "9f8e7d7a" * 3,
-        "DB\\_" + "PASS=" + "hunter8p" * 2,
+        # Escapes of two kinds, and underscores inside a name that stay as the escapes go.
+        "MY\\_DB__PASS\\_2=" + "hunter8p" * 2,
+        "API\\-" + "KEY=" + "9f8e7d7e" * 3,
+        "push with gh" + "p\\_" + "A1b2C3d5" * 3,
+        # Marks past what the written reading lets through, and a mark set off by a space.
+        "the ``API`` ``key``: " + "9f8e7d7f" * 3,
+        "**Password **: " + "hunter8r" * 2,
+        # A name only the page shows, over a value of eight that holds marks of its own.
+        "Log in. __Password:__ aB3*dE`7",
         "__API__ key: " + "9f8e7d7b" * 3,
         "_**Password**_: " + "hunter8q" * 2,
         "the API _key_: " + "9f8e7d7c" * 3,
         "the **API** **key**: " + "9f8e7d7d" * 3,
         # Tokens told by how they open, each with no name before it.
         "the token is eyJ" + "hbGciOiJIUzI1NiJ9" + ".eyJ" + "zdWIiOiIxMjM0NTY3ODkwIn0" + ".abc",
-        *[f"use {opener}" + "_" + "a1B2c3D4" * 4 for opener in OPENERS],
+        *[f"use {opener}" + joined + "a1B2c3D4" * 4 for opener in OPENERS for joined in "_-"],
         "maps use AI" + "za" + "a1B2c3D4" * 4,
         "a session's AS" + "IA" + "A1B2C3D4" * 2,
         # Split by a mark that shows as nothing, which goes out joined.
