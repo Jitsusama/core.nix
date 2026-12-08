@@ -250,10 +250,11 @@ mod tests {
     /// and the bytes written to it.
     fn a_cgroup(folder: &Path, rows: &[(&str, u64)]) {
         fs::create_dir_all(folder).expect("the cgroup's folder wasn't made");
-        let stat: String = rows
+        let rows: Vec<String> = rows
             .iter()
             .map(|(device, bytes)| format!("{device} rbytes=7 wbytes={bytes} rios=1 wios=1\n"))
             .collect();
+        let stat = rows.concat();
         fs::write(folder.join("io.stat"), stat).expect("the cgroup's io.stat wasn't written");
     }
 
