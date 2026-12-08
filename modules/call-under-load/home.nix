@@ -156,9 +156,10 @@ in
       # In UTC, as the run reads the minute its tick was stamped in,
       # so a zone half an hour off the hour leaves the two agreeing.
       OnCalendar = "*:${toString minute} UTC";
-      # systemd's own default, said here: the run takes a tick stamped
-      # under two minutes past its minute as the hour's, and a timer
-      # left less accurate than a minute would tick past that.
+      # systemd's own default, said here so an account's manager set to
+      # another can't move it: the run takes a tick stamped under two
+      # minutes past its minute as the hour's, and a timer two minutes
+      # or more from accurate could tick past that.
       AccuracySec = "1min";
       Persistent = false;
     };

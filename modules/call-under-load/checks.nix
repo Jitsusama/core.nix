@@ -34,14 +34,14 @@ onLinux {
       named = "CALL_UNDER_LOAD_MINUTE=";
       told = home.systemd.user.services.call-under-load.Service.Environment or [ ];
       minute = lib.removePrefix named (lib.findFirst (lib.hasPrefix named) named told);
-      timer = home.systemd.user.timers.call-under-load.Timer;
+      timer = home.systemd.user.timers.call-under-load.Timer or { };
       ticks = timer.OnCalendar or null;
       accurate = timer.AccuracySec or null;
       # The run reads it by the name the unit gives it under.
       read = lib.hasInfix "\"${lib.removeSuffix "=" named}\"" (builtins.readFile ./src/main.rs);
     in
     holds "call-under-load-knows-its-timer-s-minute"
-      "call-under-load's run isn't told its timer's minute, in UTC, or the timer isn't a minute accurate."
+      "call-under-load's run isn't told its timer's minute in UTC, or the timer's accuracy isn't 1min."
       (minute != "" && ticks == "*:${minute} UTC" && accurate == "1min" && read);
 
   # Only the test call, whose Chromes must get what his apps get, sits in

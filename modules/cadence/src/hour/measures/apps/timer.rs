@@ -53,8 +53,10 @@ pub fn read() -> Option<Measure> {
 /// before the account's units started, has been off since the account's
 /// systemd started at the least, which `started` holds as that systemd
 /// shows it of itself: counted from then, and said so, since the
-/// longest stop would else be the one never said. With neither time it
-/// is said unjudged, not guessed.
+/// longest stop would else be the one never said. With neither time,
+/// or with the one it counts from ahead of the clock, it is said
+/// unjudged, not guessed: a stop stamped ahead is a stop systemd
+/// holds, and no stop from before it started.
 #[must_use]
 pub fn timer(shown: &str, started: &str, now: i64) -> Option<Measure> {
     let load = value(shown, "LoadState");
@@ -83,17 +85,17 @@ pub fn timer(shown: &str, started: &str, now: i64) -> Option<Measure> {
         value(text, name)
             .strip_prefix('@')
             .and_then(|at| at.parse::<i64>().ok())
-            .filter(|at| *at <= now)
     };
-    let since = stamped(shown, "InactiveEnterTimestamp");
-    let Some(at) = since.or_else(|| stamped(started, "UserspaceTimestamp")) else {
+    let stopped = stamped(shown, "InactiveEnterTimestamp");
+    let since = stopped.or_else(|| stamped(started, "UserspaceTimestamp"));
+    let Some(at) = since.filter(|at| *at <= now) else {
         let says = format!("his apps' test call's timer, {how} since a time systemd doesn't hold");
         return Some(Measure::unjudged(KEY, Class::Apps, says, OWNER));
     };
-    let at_least = if since.is_some() {
+    let at_least = if stopped.is_some() {
         ""
     } else {
-        " since before the account's systemd started, so for these minutes at the least"
+        ", and has been since before the account's systemd started (these minutes are the least)"
     };
     // Unmasking a timer doesn't start it, with `--now` or without.
     let unmask = if how == "masked" {
@@ -180,12 +182,27 @@ mod tests {
         );
     }
 
-    // A timer masked since before the account's systemd started has no
+    // A timer off since before the account's systemd started has no
     // time it stopped at: the longest stop there is. It is counted from
     // when that systemd started, and its line says the count is the
     // least it can be.
     #[test]
     fn a_timer_off_since_before_systemd_started_is_counted_from_its_start_at_the_least() {
+        let stopped = timer(&shown("loaded", "inactive", ""), STARTED, NOW)
+            .expect("a stopped timer has a line");
+        assert_eq!(
+            (stopped.now, stopped.behind),
+            (
+                120.0,
+                vec![
+                    "call-under-load.timer is stopped, and has been since before the account's \
+                     systemd started (these minutes are the least), so no hour of his apps is \
+                     measured until it runs again: systemctl --user start call-under-load.timer"
+                        .to_owned()
+                ]
+            ),
+            "a timer stopped with no stop time wasn't counted from when systemd started"
+        );
         for stopped in ["", "n/a"] {
             let read = timer(&shown("masked", "inactive", stopped), STARTED, NOW);
             let line = read.expect("a masked timer has a line");
@@ -201,8 +218,8 @@ mod tests {
             assert_eq!(
                 line.behind,
                 [
-                    "call-under-load.timer is masked since before the account's systemd \
-                     started, so for these minutes at the least, so no hour of his apps is \
+                    "call-under-load.timer is masked, and has been since before the account's \
+                     systemd started (these minutes are the least), so no hour of his apps is \
                      measured until it runs again: systemctl --user unmask \
                      call-under-load.timer && systemctl --user start call-under-load.timer"
                 ],
@@ -214,7 +231,15 @@ mod tests {
     #[test]
     fn a_timer_off_since_no_time_systemd_holds_is_unjudged_and_one_not_there_has_no_line() {
         let ahead = "UserspaceTimestamp=@1796680060\n";
-        for (stopped, started) in [("", ""), ("@1796680060", ""), ("n/a", ahead)] {
+        // A stop stamped ahead of the clock is one systemd holds: it
+        // isn't counted from that systemd's start, as one unheld is.
+        let unheld = [
+            ("", ""),
+            ("@1796680060", ""),
+            ("@1796680060", STARTED),
+            ("n/a", ahead),
+        ];
+        for (stopped, started) in unheld {
             let read = timer(&shown("masked", "inactive", stopped), started, NOW);
             let line = read.expect("a masked timer has a line");
             assert_eq!(
