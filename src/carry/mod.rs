@@ -2868,6 +2868,9 @@ mod tests {
         /// Each time words were taken away, the sessions whose
         /// alone were, or none where every word was.
         forgot_of: Vec<Option<Vec<String>>>,
+        /// The sessions, by id, for which a failed carry's word stands
+        /// in the handover as this carry comes to start each.
+        worded: Vec<String>,
         /// The done files in the handover, each with whether it was
         /// marked started.
         handover: Vec<(Done, bool)>,
@@ -7271,5 +7274,37 @@ mod tests {
             [None],
             "one that starts all that rests takes every word away"
         );
+    }
+
+    // Two carries held one done file: this one gathered it, the other
+    // failed since and left its word, and its node brings the session
+    // back here by it, as this one started it where it went (council
+    // 000005 of 8 December 2026).
+    #[test]
+    fn a_carry_starts_none_whose_word_was_left_since_it_gathered() {
+        let mut realm = Realm {
+            worded: vec!["s-gone".to_owned()],
+            ..realm()
+        };
+        let (done, lines) = carried(&mut realm, "tern");
+        assert_eq!(
+            done,
+            Err(Failed { step: Step::Start }),
+            "it fails at the start"
+        );
+        assert_eq!(
+            arrivals(&realm.started),
+            ["s-busy01", "s-naps02", QUEST],
+            "every other is started, and that one by nobody"
+        );
+        assert_eq!(
+            realm.marks.get("s-gone"),
+            None,
+            "nor is its done file marked started"
+        );
+        let said = last_said(&lines);
+        let words = "s-gone isn't started on tern: a carry of it that failed since this one \
+                     gathered left word that nothing of it started, so it may run here again";
+        assert!(said.contains(words), "{words}: {said}");
     }
 }

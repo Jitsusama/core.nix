@@ -8108,4 +8108,35 @@ mod tests {
             "the word of the one it told is gone, a sibling's stays"
         );
     }
+
+    /// Whether `hands` find a failed carry's word standing for
+    /// `session`, as a carry looks before it starts each.
+    fn word_stands(hands: &mut super::Through, session: &str) -> bool {
+        // Tells nothing yet.
+        let _ = (hands, session);
+        false
+    }
+
+    #[test]
+    fn a_failed_carrys_word_standing_for_a_session_is_seen_before_its_start() {
+        let quest = "QEST-20261115-HARBOR";
+        let (_dir, places) = places_holding(quest);
+        let mut hands = hands_over(&places, quest);
+        let handover = hands.handover.clone();
+        fs::create_dir_all(handover.join("s-folder.carry-failed.json")).expect("a folder");
+        fs::write(handover.join("s-told.carry-failed.json"), "{}").expect("a word");
+        fs::write(handover.join("s-other.done.json"), "{}").expect("a done file");
+        assert!(
+            word_stands(&mut hands, "s-told"),
+            "a word left since it gathered"
+        );
+        assert!(
+            !word_stands(&mut hands, "s-other"),
+            "none for one that has only its done file"
+        );
+        assert!(
+            !word_stands(&mut hands, "s-folder"),
+            "and a folder at a word's name is none"
+        );
+    }
 }
