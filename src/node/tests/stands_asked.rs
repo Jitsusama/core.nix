@@ -404,18 +404,62 @@ async fn a_seat_whose_hold_is_over_is_answered_with_no_presence_of_it() {
     fs::remove_file(&mark).expect("the mark goes");
     assert_eq!(stands(&skiff, &ids)["0e71"]["is"], "ended", "and is again");
 
-    // Our round on that mend (000010: F10, F14, F20): a mark that
-    // reads and names the seat says a holder may wake it, and no
-    // presence of it is here to be asked whether it stands parked.
+    // Our rounds on that mend (000010: F10, F14, F20; 000011: F1,
+    // F12): a mark that reads and names the seat holds nothing back
+    // by itself. A park is woken through a presence here that says
+    // so, and the node takes a mark with none away as no park, so
+    // the answer stays with the record, which tells the seat ended.
     fs::write(&mark, "0e71\n").expect("a mark of a park that names it");
     let seats = stands(&skiff, &ids);
     assert_eq!(
-        seats["0e71"],
-        json!({"is": "unknown"}),
-        "none a mark of a park names is ended: {seats}"
+        seats["0e71"]["is"], "ended",
+        "a mark with no presence beside it is no park: {seats}"
+    );
+    assert_eq!(
+        said_ended(&skiff, &ids),
+        ended(&skiff),
+        "as the record tells"
     );
     fs::remove_file(&mark).expect("the mark goes");
-    assert_eq!(stands(&skiff, &ids)["0e71"]["is"], "ended", "and is again");
+}
+
+// Our round on the mend after (000011: F1, F7, F11, F18): a marker
+// of a park outlives a reboot and no holder does, so a session
+// parked in an earlier boot has nothing left to wake it. The record
+// tells it ended, and so does the answer by id, whatever marker
+// still names it: an answer that held back every id a mark names
+// kept such a session's tree for as long as its marker lay there.
+#[tokio::test]
+async fn one_parked_before_this_boot_is_ended_though_its_marker_outlived_it() {
+    if standing::Boot::this().id.is_none() {
+        // A machine that names no boot judges a park by when its
+        // session last changed, which this case doesn't stand.
+        return;
+    }
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    began(dir.path(), 2);
+    let store = Memory::default();
+    let before = json!({"state": "parked", "owner": {"bootId": "an-earlier-boot"}});
+    session(&store, "0e57", false, 0, &before);
+    let parked = dir.path().join("parked");
+    fs::create_dir_all(&parked).expect("the park markers' folder");
+    fs::write(parked.join("0e57.json"), "{}").expect("a park's marker");
+    let mut skiff = started(dir.path(), &store);
+    skiff.parked = parked;
+    looks(&skiff);
+
+    let ids = ["0e57"];
+    assert_eq!(ended(&skiff), ids, "the record tells it ended");
+    let stands = stands(&skiff, &ids);
+    assert_eq!(
+        stands["0e57"]["is"], "ended",
+        "nothing is left to wake it, whatever its marker says: {stands}"
+    );
+    assert_eq!(
+        said_ended(&skiff, &ids),
+        ended(&skiff),
+        "as the record tells"
+    );
 }
 
 // The same round (F12, F13): a line the file keeps says what was so
