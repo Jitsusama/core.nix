@@ -118,7 +118,7 @@ pub(super) fn lane_present(store: &Memory, machine: &str, held: &str, parked: bo
 /// this process below that hold's program, and a link's end that SSH
 /// started asks it as process 31. What it starts goes through a
 /// stand-in holder that writes what it was given to the file answered.
-fn a_room(dir: &Path, name: &str) -> (Shared<Memory>, PathBuf, PathBuf) {
+pub(super) fn a_room(dir: &Path, name: &str) -> (Shared<Memory>, PathBuf, PathBuf) {
     let socket = dir.join("mycelium").join("work.sock");
     let (mut node_given, given) = sprouting(dir, &socket, None);
     declares_agent_fence(&node_given.declared, |_| {});
