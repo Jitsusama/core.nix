@@ -91,7 +91,10 @@ module of its `tests` that shares its helpers:
   its work and end, kept as carried by itself, only to a room the
   machine that made its own said was given its quest and only from a
   hold its node started looser than strict, one such carry at a time,
-  and its cell is told by its node how one that failed ended.
+  and its cell is told by its node how one that failed ended. The
+  seat is presented through that socket, so its node writes its
+  presence, and a session the node never took from the asker's hold
+  is carried as no seat.
 - `runs_beside.rs`: a run a room beside asks of a machine that keeps
   which one made it. It is taken on the word of its link's end alone,
   where no person works too, strictly fenced, begun in the scratch of
