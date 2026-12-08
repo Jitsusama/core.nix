@@ -8,6 +8,8 @@ use std::path::PathBuf;
 use super::*;
 use crate::tests::git_in;
 
+mod conflicts;
+
 /// A repository whose main holds `first`, with a branch `head` cut
 /// there, and what the commit of each is.
 fn repo(name: &str) -> (PathBuf, String) {
@@ -165,8 +167,8 @@ fn a_head_that_conflicts_with_main_is_refused_and_nothing_is_built() {
     );
     let said = weighed.expect_err("a head that conflicts with main passed");
     assert!(
-        said.contains("conflicts, so it can't merge as it stands: take origin/main in"),
-        "the refusal doesn't say the two conflict: {said}"
+        said.contains("conflicts in first, so it can't merge as it stands: take origin/main in"),
+        "the refusal doesn't say the two conflict, or in which file: {said}"
     );
     fs::remove_dir_all(&repo).unwrap();
 }

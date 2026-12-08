@@ -104,6 +104,11 @@ WITHIN = "DRAWER"
 RECEPTORS = "what takes in from outside"
 BROUGHT = "5 today, 1 to you"
 NOTHING = "nothing to open: mail@kestrel is a receptor"
+# What the list a level out says of its list of what he said once the
+# choice is on it, and the last word of the newest thing the stand-in node
+# says he said, which no row has room for and its preview says whole.
+SAID = "what you said to cells"
+SPOKEN = "occupied"
 # The key of - as wtype names it, since - alone means what it is piped.
 MINUS = ("-k", "minus")
 # The realm the portal is told it's in, by which it finds the node's socket
@@ -264,7 +269,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "14-a-cell-chosen")
+    shot(pictures, "15-a-cell-chosen")
     desk.closed()
 
 
@@ -298,9 +303,10 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     )
     shot(pictures, "11-return")
     to_the_receptors(desk, pictures)
+    to_what_he_said(desk, pictures)
     press(":q")
     press("-k", "Return")
-    held(lambda: not shows(BROUGHT), ":q and Return hadn't put the finder away")
+    held(lambda: not shows(SPOKEN), ":q and Return hadn't put the finder away")
     held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
 
 
@@ -319,6 +325,17 @@ def to_the_receptors(desk: Desk, pictures: Path) -> None:
     shot(pictures, "13-return")
 
 
+def to_what_he_said(desk: Desk, pictures: Path) -> None:
+    """Come out of the receptors and go in to what he said, the newest first and said whole."""
+    held, shows = desk.held, desk.shows
+    press(*MINUS)
+    press("j")
+    held(lambda: shows(SAID), "- and j hadn't gone on to the list of what he said")
+    press("-k", "Return")
+    held(lambda: shows(SPOKEN), "Return hadn't gone in to what he said, the newest said whole")
+    shot(pictures, "14-minus-j-return")
+
+
 def back_in(desk: Desk, pictures: Path, left: str) -> None:
     """Hold a portal given no name, with no cell needing Joel, to the cell he was in last."""
     desk.held(lambda: titles() == [left], f"no window was titled by the cell he left, {left!r}")
@@ -327,7 +344,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "15-bare-again")
+    shot(pictures, "16-bare-again")
     desk.closed()
 
 

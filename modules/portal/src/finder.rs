@@ -20,7 +20,7 @@ use std::cmp::Reverse;
 use crossterm::style::Color;
 use daemon_serve::watch::Held;
 use serde_json::Value;
-use terminal_kit::layout::{cut, one_line, width};
+use terminal_kit::layout::{cut, one_line, width, wrapped};
 use terminal_kit::{Exit, Failure};
 
 use crate::cells::{self, Cell, Order, Standing, Waits};
@@ -28,6 +28,7 @@ use crate::frame::{Caret, Float, Frame, Looks, Shape, Style};
 use crate::line::{marked, standing_mark};
 use crate::quests::Quest;
 use crate::receptors::Receptor;
+use crate::talks::{Became, Talk};
 use crate::theme::Theme;
 
 /// The squares of shade kept clear at each side of the float's words,
@@ -58,6 +59,9 @@ const NAME: usize = 12;
 /// The most squares of a cell's name a row keeps beside what the cell
 /// asks, and the fewest of what it asks worth saying beside the name.
 const ASKING: (usize, usize) = (24, 8);
+/// The most squares of a row that the name of the cell a talk went to
+/// takes, so his words keep the rest.
+const TO: usize = 24;
 
 /// What the finder lists: every cell, which it floats on, or another
 /// thing a level in from the list that names them all.
@@ -75,12 +79,20 @@ pub enum Lists {
     Quest,
     /// The receptors, each taking in what comes from outside.
     Receptors,
+    /// What he said to cells from outside their windows.
+    Said,
 }
 
 impl Lists {
     /// The lists a level in from the one that names them, in the order
     /// it names them.
-    pub const WITHIN: [Self; 4] = [Self::Cells, Self::Needing, Self::Quests, Self::Receptors];
+    pub const WITHIN: [Self; 5] = [
+        Self::Cells,
+        Self::Needing,
+        Self::Quests,
+        Self::Receptors,
+        Self::Said,
+    ];
 
     /// What the float's title calls it, which is its row a level out.
     /// One quest's cells are titled by the quest's own name, where the
@@ -93,6 +105,7 @@ impl Lists {
             Self::Quests => "Quests",
             Self::Quest => "Quest",
             Self::Receptors => "Receptors",
+            Self::Said => "Said",
         }
     }
 
@@ -100,7 +113,9 @@ impl Lists {
     pub fn parent(self) -> Option<Self> {
         match self {
             Self::All => None,
-            Self::Cells | Self::Needing | Self::Quests | Self::Receptors => Some(Self::All),
+            Self::Cells | Self::Needing | Self::Quests | Self::Receptors | Self::Said => {
+                Some(Self::All)
+            }
             Self::Quest => Some(Self::Quests),
         }
     }
@@ -114,6 +129,7 @@ impl Lists {
             Self::Quests => "each quest with a cell, by its worst cell",
             Self::Quest => "the cells of one quest",
             Self::Receptors => "what takes in from outside, and how much today",
+            Self::Said => "what you said to cells from outside them, newest first",
         }
     }
 
@@ -129,6 +145,11 @@ impl Lists {
             Self::Quests => "no quest answers that",
             Self::Receptors if typed.trim().is_empty() => "the node says no receptor",
             Self::Receptors => "no receptor answers that",
+            // True as well of a node that hasn't answered yet, or
+            // that keeps no such kind: it doesn't say the node holds
+            // none, which he might take as a steer that never left.
+            Self::Said if typed.trim().is_empty() => "nothing you said has come from the node",
+            Self::Said => "nothing you said answers that",
             Self::All => "nothing answers that",
         }
     }
@@ -144,6 +165,8 @@ pub enum Found {
     Quest(Quest),
     /// A receptor, which has nothing a level in and nothing to open.
     Receptor(Receptor),
+    /// Something he said, which opens the cell it went to.
+    Said(Talk),
 }
 
 impl Found {
@@ -151,7 +174,7 @@ impl Found {
     pub fn cell(&self) -> Option<&Cell> {
         match self {
             Self::Cell(cell) => Some(cell),
-            Self::List(..) | Self::Quest(_) | Self::Receptor(_) => None,
+            Self::List(..) | Self::Quest(_) | Self::Receptor(_) | Self::Said(_) => None,
         }
     }
 }
@@ -175,6 +198,7 @@ impl Keyed for Found {
             Self::List(lists, _) => lists.title(),
             Self::Quest(quest) => &quest.id,
             Self::Receptor(receptor) => &receptor.name,
+            Self::Said(talk) => &talk.key,
         }
     }
 }
@@ -828,6 +852,15 @@ fn row<'a>(found: &'a Found, shows: &Shows<'a>) -> Row<'a> {
             waited: None,
             asks: None,
         },
+        // His words are the row, and at its end how long ago he said
+        // them and the cell they went to.
+        Found::Said(talk) => Row {
+            standing: Some(talk.became.stands()),
+            name: &talk.words,
+            hint: cut(&talk.to, TO),
+            waited: Some(talk.ago.as_str()).filter(|ago| !ago.is_empty()),
+            asks: None,
+        },
     }
 }
 
@@ -969,6 +1002,10 @@ fn preview(
             sensed(frame, (first, top), across, receptor, theme, inks);
             return;
         }
+        Some(Found::Said(talk)) => {
+            spoken(frame, (first, top), across, talk, theme, inks);
+            return;
+        }
         None => return,
     };
     frame.write(first, top, &cut(&cell.name, room), inks.strong, across);
@@ -1045,6 +1082,39 @@ fn sensed(
             inks.text,
             (first + across).saturating_sub(from),
         );
+    }
+}
+
+/// Draws the preview of something he said: the cell it went to, what
+/// became of it and that cell's address, then his words whole on the
+/// preview's three lines, where the row had room for their start
+/// alone; words longer than three lines are cut at the third's end.
+/// One that failed says why on the first of them.
+fn spoken(
+    frame: &mut Frame,
+    (first, top): (u16, u16),
+    across: u16,
+    talk: &Talk,
+    theme: &Theme,
+    inks: &Inks,
+) {
+    let room = usize::from(across);
+    frame.write(first, top, &cut(&talk.to, room), inks.strong, across);
+    let became = talk.became;
+    let stood = (became.stands(), became.word(), talk.address.as_str());
+    stands(frame, (first, top + 1), across, stood, theme, inks);
+    let mut row = top + 3;
+    if became == Became::Failed && !talk.why.is_empty() {
+        frame.write(first, row, &cut(&talk.why, room), inks.muted, across);
+        row += 1;
+    }
+    let lines = wrapped(&talk.words, room.max(1));
+    for (row, (nth, line)) in (row..top + PREVIEW).zip(lines.iter().enumerate()) {
+        // The last row holds as much of what's left as fits it.
+        let rest = lines[nth..].join(" ");
+        let last = row + 1 == top + PREVIEW;
+        let said = if last { cut(&rest, room) } else { line.clone() };
+        frame.write(first, row, &said, inks.text, across);
     }
 }
 
@@ -1921,6 +1991,7 @@ mod tests {
             Lists::Needing => 2,
             Lists::Quests => 3,
             Lists::Receptors => 4,
+            Lists::Said => 5,
             _ => 1012,
         };
         let each = [
@@ -1928,13 +1999,14 @@ mod tests {
             Found::List(Lists::Needing, 2),
             Found::List(Lists::Quests, 3),
             Found::List(Lists::Receptors, 4),
+            Found::List(Lists::Said, 5),
         ];
         assert_eq!(lists("", holds), each);
         assert_eq!(lists("NEED  you", holds), each[1..2]);
         assert_eq!(lists("cells lanes", holds), [], "a word no title holds");
         let shows = Shows {
             lists: Lists::All,
-            all: 4,
+            all: 5,
             ..resting(&each, None)
         };
         let (rows, _) = drawn(80, 24, &shows);
@@ -1944,11 +2016,12 @@ mod tests {
             let gap = " ".repeat(60 - words.len() - end.len());
             format!("{words}{gap}{end}")
         };
-        assert_eq!(rows[3].trim(), across("Portal", "4 of 4"));
+        assert_eq!(rows[3].trim(), across("Portal", "5 of 5"));
         assert_eq!(rows[6].trim(), across("Cells", "1,012"));
         assert_eq!(rows[7].trim(), across("Needs you", "2"));
         assert_eq!(rows[8].trim(), across("Quests", "3"));
         assert_eq!(rows[9].trim(), across("Receptors", "4"));
+        assert_eq!(rows[10].trim(), across("Said", "5"));
         assert_eq!(rows[14].trim(), "Needs you");
         assert_eq!(
             rows[15].trim(),
@@ -2134,6 +2207,93 @@ mod tests {
         };
         let (rows, _) = drawn(80, 24, &typed);
         assert_eq!(rows[6].trim(), "no receptor answers that");
+    }
+
+    #[test]
+    fn something_he_said_is_a_row_of_his_words_and_the_preview_says_them_whole() {
+        let long = "rebuild the mirror on a room, then say which rooms hold it and which \
+            link each of them takes, and stop before anything is merged so that I can read \
+            what you found and decide which of them is kept";
+        let spoke = |talk: &str, to: &str, text: &str, minute: u8, marks: Value| {
+            let mut record = json!({"key": format!("said:{talk}"), "address": to,
+                "text": text, "at": format!("2026-12-08T11:{minute:02}:00Z")});
+            for (field, marked) in marks.as_object().into_iter().flatten() {
+                record[field] = marked.clone();
+            }
+            record
+        };
+        let records = [
+            spoke("t1", "MIRROR", long, 58, json!({"taken_up": "11:58"})),
+            spoke(
+                "t2",
+                "GATE01",
+                "open the gate",
+                30,
+                json!({"failed": {"why": "no turn"}}),
+            ),
+            spoke("t3", "MIRROR", "thanks", 0, json!({"answered": "11:02"})),
+        ];
+        let keyed = records.iter();
+        let keyed = keyed.map(|record| (record["key"].as_str().unwrap_or(""), record));
+        // Noon on that day, in seconds since 1970.
+        let talks = crate::talks::among(keyed, 1_796_731_200, |address| {
+            (address == "MIRROR").then(|| "The Mirror Builds".to_owned())
+        });
+        let found: Vec<Found> = talks.into_iter().map(Found::Said).collect();
+        let shows = Shows {
+            lists: Lists::Said,
+            all: 3,
+            chosen: 0,
+            ..resting(&found, None)
+        };
+        let (rows, _) = drawn(80, 24, &shows);
+        // Each row is marked by what became of it, and is his words
+        // cut to leave how long ago he said them and the cell they
+        // went to, by its name where the node holds it.
+        let row = |at: usize| rows[at].trim().to_owned();
+        assert_eq!(rows[3].trim().len(), 60, "the title and its count");
+        assert_eq!(
+            row(6),
+            "~ rebuild the mirror on a room,\u{2026}    2 min  The Mirror Builds"
+        );
+        let across = |words: &str, end: &str| {
+            let gap = " ".repeat(60 - words.len() - end.len());
+            format!("{words}{gap}{end}")
+        };
+        assert_eq!(row(7), across("! open the gate", "30 min  GATE01"));
+        assert_eq!(row(8), across("# thanks", "1 h  The Mirror Builds"));
+        // The preview says where the chosen one went and what became
+        // of it, then his words whole, as far as three lines hold.
+        let said: Vec<&str> = rows[14..20].iter().map(|row| row.trim()).collect();
+        assert_eq!(
+            said,
+            [
+                "The Mirror Builds",
+                "~ taken up \u{b7} MIRROR",
+                "",
+                "rebuild the mirror on a room, then say which rooms hold it",
+                "and which link each of them takes, and stop before anything",
+                "is merged so that I can read what you found and decide\u{2026}",
+            ]
+        );
+        // One that failed says why before them.
+        let failed = Shows { chosen: 1, ..shows };
+        let (rows, _) = drawn(80, 24, &failed);
+        let said: Vec<&str> = rows[14..19].iter().map(|row| row.trim()).collect();
+        let stood = "! failed \u{b7} GATE01";
+        assert_eq!(said, ["GATE01", stood, "", "no turn", "open the gate"]);
+        let none = Shows {
+            found: &[],
+            ..shows
+        };
+        let (rows, _) = drawn(80, 24, &none);
+        assert_eq!(rows[6].trim(), "nothing you said has come from the node");
+        let typed = Shows {
+            typed: "pager",
+            ..none
+        };
+        let (rows, _) = drawn(80, 24, &typed);
+        assert_eq!(rows[6].trim(), "nothing you said answers that");
     }
 
     /// What a finder shows of cells that need him, each asking what
