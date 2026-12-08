@@ -19,10 +19,12 @@
 # those files' entries by the owner `folders` gives its folder;
 # `cadence hour` reads it at ten past, the same figures each hour until
 # the next day's read. A read keeps about two thirds of a core busy for a
-# minute and a half, so it's made once a day and never while a call is on
-# at the machine (see the timer). It runs before `cadence day`, which
-# holds each figure against the days before it, so a repository getting
-# messier is named the day it does.
+# minute and a half, so it's made once a day and none is started while a
+# call is on in the account (see the timer). It runs before `cadence
+# day`, which holds each figure against the days before it; the day's
+# read is most often its first start's, in the morning, so a repository
+# getting messier is named at the read after, up to a day on, and a
+# figure a merge raises with its reason, or lowers, holds from then too.
 # jitsusama.code-health.path puts a machine's own programs ahead of core's
 # git, for a repository kept by a git of its own that stock git refuses;
 # core's coreutils come after, for such a git that is a script.
@@ -143,7 +145,7 @@ in
             type = lib.types.nullOr lib.types.str;
             default = null;
             example = "tests/rules/held-counts.nix";
-            description = "The file of the repository that says the figures it holds itself at and the day each was set, as core's tests/rules/held-counts.nix does, by its path as the repository's files are said. Each figure it gives is read at the ref and judged by ahead of the measure's target here, so a figure raised in the repository holds from the hour it's merged rather than from the machine's next build; with none, or a file that can't be read, the targets here hold alone.";
+            description = "The file of the repository that says the figures it holds itself at and the day each was set, as core's tests/rules/held-counts.nix does, by its path as the repository's files are said. Each figure it gives is read at the ref and judged by ahead of the measure's target here, so a figure raised in the repository holds from the read after it's merged rather than from the machine's next build; with none, or a file that can't be read, the targets here hold alone.";
           };
           targets = lib.mkOption {
             type = lib.types.attrsOf lib.types.number;
@@ -253,18 +255,23 @@ in
         ];
         # Each of the day's starts reads only where both of these pass, and
         # a start one of them stops ends unfailed, having read nothing. The
-        # first stops it while a call is on at this machine, since a read's
-        # core and the pages it pulls in are taken from beside the call:
-        # on 8 December one began in the first seconds of Joel's call.
-        # a-call-is-on exits 0 while one is on, so it's turned about; one
-        # that can't tell stops nothing, or no read would ever be made. The
-        # second stops it once the day's figures are written, so the first
-        # start of a day clear of a call is the day's one read. %S is the
-        # account's state folder, where src/main.rs keeps its own, and
-        # systemd takes $$ and %% for a $ and a %.
+        # first is code-health's own word on whether a read is due
+        # (src/due.rs): none once the day's is made, so the first start of
+        # a day clear of a call is the day's one read, but one more where
+        # that read left a repository out or never wrote its hour, which
+        # the next start then mends. It's asked first, as it costs a file's
+        # read where the second asks PipeWire. The second stops a start
+        # while a call is on in this account, since a read's core and the
+        # pages it pulls in are taken from beside the call, as one was on
+        # 8 December. a-call-is-on exits 0 while one is on, so it's turned
+        # about: one that can't tell, or hasn't answered in ten seconds,
+        # stops nothing, or no read would ever be made, and a start held
+        # on PipeWire would hold cadence's day behind it. A call that
+        # begins once a read is under way isn't seen: the read's minute and
+        # a half then runs beside it, held to its core and its mark.
         ExecCondition = [
-          "${pkgs.runtimeShell} -c '! ${lib.getExe callIsOn} --here'"
-          "${pkgs.runtimeShell} -c '! [ -e %S/code-health/$$(${pkgs.coreutils}/bin/date +%%F).json ]'"
+          "${lib.getExe package} due"
+          "${pkgs.runtimeShell} -c '! ${pkgs.coreutils}/bin/timeout 10 ${lib.getExe callIsOn} --here'"
         ];
         Slice = "background.slice";
         # A read keeps about two thirds of a core busy for a minute and a
@@ -281,8 +288,12 @@ in
         # apart, though cadence's hour, which reads the same history, held
         # 7.1 of its 7.6 GiB so (modules/cadence/home.nix). Past this mark
         # the kernel takes pages back from the read rather than from what
-        # Joel is using. No hard limit: a kill would lose the day's figures,
-        # and the timeout below ends a read the mark has slowed too far.
+        # Joel is using. What it holds of its own is far under the mark:
+        # reading core's repository alone, the largest it reads whole, it
+        # peaked at 0.3 GiB on a Mac that day. No hard limit: a kill would
+        # lose the day's figures, and the timeout below ends a read the
+        # mark has slowed too far; systemd-oomd may still end it, as any
+        # group, while the account stays short of memory (modules/memory).
         MemoryHigh = "2G";
         # No git it asks is timed, and a timed run saying no bound of its
         # own is ended only after three hours (home-manager/home.nix), so
@@ -302,7 +313,7 @@ in
         # works at. Three starts, since a call may be on at one: before his
         # day, at its middle, and twenty minutes before cadence's day reads
         # the figures at 18:00; the service reads at the first clear of a
-        # call and the rest find the day's figures written. At forty past,
+        # call and the rest find the day's read made. At forty past,
         # clear of the hour's first minutes, when most timers fire, and of
         # cadence's own at :37 and :42.
         OnCalendar = "*-*-* 05,11,17:40:00";

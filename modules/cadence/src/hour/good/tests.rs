@@ -93,6 +93,7 @@ const AT_MOST: &[(&str, f64)] = &[
     ("commit-to-merge", 20.0),
     ("apps:launcher-open", 50.0),
     ("clean:core:long-files", 0.0),
+    (measures::CLEAN_OLD, measures::CLEAN_OLD_DAYS),
 ];
 
 /// The test call's timer as it reads while it runs, so the target it
