@@ -11465,13 +11465,23 @@ though the stub names a third machine it lives on. One kept with a
 time, as a store from before links took it away may hold, holds
 back as an older word does. A presence under the node's own machine
 is that machine's own word whatever `relayedFrom` it says, to that
-node alone: every other node hears it as a stub. The two times are
+node alone: a node that hears that machine as a worker drops such
+a word, and any other keeps it as a stub. So to every other node
+that lane stands nowhere, and one that knew it where it left tells
+its going from there as a lane lost, with the words to bring it
+back there, while it runs where it landed. The two times are
 two machines' clocks, so a move on quicker than they differ is not
 seen as one, and a lane that ends where it landed so is told as
 lost where it left; and a word from before the going, under a clock
-that runs ahead by more than the time since, reads as a move on, so
-that lane's loss where it went from is told to nobody for the eight
-days a move on is kept. The ends
+that runs ahead by more than the time since, reads as written
+after it, so that lane's loss where it went from is never told.
+Seen standing, that word is kept as a move on for eight days; once
+it goes, it is a later presence of the id that went from another
+machine, kept a week from then. Either outlasts the week the
+lane's own going is kept, so nothing is left to tell. Each `at` and
+id is its machine's to say, so a machine of the realm can keep a
+loss untold so on purpose, and a bound on how far two clocks differ
+would not close that. The ends
 a node relays, by a person's or a starter's ask or a cell's end of
 the lane it sprouted beside, are kept in `lost-asked-<realm>.jsonl`
 beside `starts.jsonl`, a line each of `machine`, `held` and `at`,
