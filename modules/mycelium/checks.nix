@@ -9066,18 +9066,25 @@ onLinux {
         # locks, an end of a link another machine dialled runs
         # in a process SSH started, apart from its node: the
         # key's line names the lock's build (`system.nix`), so
-        # such an end takes this from the switch that brings the
-        # lock and loses it at the switch that takes the lock
-        # back. An end its node keeps takes it when the node
+        # a link dialled after the switch that brings the lock
+        # has such an end with this, and one dialled after the
+        # switch that takes the lock back has it without. That
+        # line says only what the next dial runs: an end that
+        # stands at a switch stays the build it was started as
+        # until its link drops, either way, and nothing read
+        # here ends one at a switch. An end its node keeps takes
+        # it when the node
         # next starts as a build that holds it. A Mac's node
         # does at the switch, which changes its agent's file
         # (`units.nix`). A node on Linux does at its next start,
         # which no switch brings, and it starts as the build its
         # own link names where a take pointed it at one, as the
         # lock's otherwise. So a lock taken back leaves this
-        # with a node on Linux until it starts as a build
-        # without it, and a take that stands decides which build
-        # that is: `home.nix` says how to go back from one.
+        # with each dialled end that stood at the switch until
+        # its link drops, and with a node on Linux until it
+        # starts as a build without it, and a take that stands
+        # decides which build that is: `home.nix` says how to go
+        # back from one.
         "frame Message"
         "frame Presence"
         "frame Patch"
