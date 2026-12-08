@@ -120,13 +120,21 @@ fn a_tree_left_is_told_of_no_file_where_none_is_its_to_lose_here() {
 fn a_tree_at_another_commit_is_told_what_stands_there_and_is_left() {
     // Main adds what the commit asked of holds too, so merging main
     // into that commit writes `theirs` alone, and into the tree's own
-    // head, a commit back, `ours` as well, where an ignored file is.
+    // head, a commit back, `ours` as well, where an ignored file is,
+    // and four files more than a line names.
     let (repo, head, _) = tree("brought-hand-elsewhere", "ours", "theirs");
-    let main = main_gains(&repo, &[], &[("ours", "ours\n")]);
+    let more = ["p", "q", "r", "s"];
+    let gained: Vec<(&str, &str)> = std::iter::once(("ours", "ours\n"))
+        .chain(more.map(|name| (name, "main's\n")))
+        .collect();
+    let main = main_gains(&repo, &[], &gained);
     git_in(&repo, &["reset", "-q", "--hard", "HEAD~1"]);
     let back = git_in(&repo, &["rev-parse", "HEAD"]);
     write(&repo, "ours", "nobody's\n");
-    ignore(&repo, "ours\n");
+    for name in more {
+        write(&repo, name, "nobody's\n");
+    }
+    ignore(&repo, "ours\np\nq\nr\ns\n");
     let (did, _) = brought(&repo, &head, &main, [false, false]);
     let kept = fs::read_to_string(repo.join("ours")).unwrap_or_default();
     let _ = fs::remove_dir_all(&repo);
@@ -135,15 +143,17 @@ fn a_tree_at_another_commit_is_told_what_stands_there_and_is_left() {
         (
             Brought::Left(Some(format!(
                 "{ONLY}this tree is at {}, not {}; and a merge of origin's main into \
-                 this tree as it stands would write over ours, which isn't committed, \
-                 without a word where git ignores the file: move what is named away or \
-                 commit it before main is taken in here",
+                 this tree as it stands would write over ours, p, q and 2 more, which \
+                 isn't committed, without a word where git ignores the file: before \
+                 main is taken in here, move what is named away or commit it and ask \
+                 merge-net ready again, which names any other that stands there",
                 short(&back),
                 short(&head)
             ))),
             "nobody's\n"
         ),
-        "a tree at another commit wasn't read for the merge of its own head, or was \
-         kept from being told how the head asked of takes main in"
+        "a tree at another commit wasn't read for the merge of its own head, was \
+         kept from being told how the head asked of takes main in, or wasn't sent to \
+         ask again for the files a line doesn't name"
     );
 }

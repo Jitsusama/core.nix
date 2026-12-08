@@ -292,7 +292,8 @@ pub fn bring(asked: &Asked, run: &dyn Fn(&str) -> (bool, Option<String>)) -> Bro
 /// is the last thing said: they move or commit it and ask again,
 /// since a line names only so many files. A tree at another commit
 /// may have nothing to do with the head, as a clone an ask is made
-/// from, so there it is said and how the head takes main in is said
+/// from, so there it is said, with the same word to ask again before
+/// main is taken in there, and how the head takes main in is said
 /// still. A way that can't be read is said after why as that, and
 /// main is still theirs to take in.
 fn left(asked: &Asked, head: &str, why: Option<String>) -> Brought {
@@ -411,9 +412,16 @@ fn set_otherwise(git: &Git, branch: &str) -> Option<String> {
         }
         Err(why) => return unread(&why),
     }
-    let set = |key: &str| git(&["config", "--default", "", "--get", key]);
+    // A strategy list set to nothing is one git makes no merge by, so
+    // one not set at all is read as the plain one, apart from it.
+    let set = |key: &str, unset: &str| git(&["config", "--default", unset, "--get", key]);
     let key = format!("branch.{branch}.mergeoptions");
-    let (options, forward, strategy) = match (set(&key), set("merge.ff"), set("pull.twohead")) {
+    let read = (
+        set(&key, ""),
+        set("merge.ff", ""),
+        set("pull.twohead", PLAIN[0]),
+    );
+    let (options, forward, strategy) = match read {
         (Ok(options), Ok(forward), Ok(strategy)) => (options, forward, strategy),
         (Err(why), _, _) | (_, Err(why), _) | (_, _, Err(why)) => return unread(&why),
     };
@@ -433,13 +441,17 @@ fn set_otherwise(git: &Git, branch: &str) -> Option<String> {
     let names: Vec<&str> = strategy.split(' ').collect();
     let plain = names.first().is_some_and(|first| PLAIN.contains(first))
         && names.iter().all(|name| KNOWN.contains(name));
-    if !strategy.is_empty() && !plain {
+    if !plain {
+        let list = if strategy.is_empty() {
+            "nothing".to_owned()
+        } else {
+            plainly(&strategy)
+        };
         return Some(format!(
             "merge-net takes origin's main in itself only by the plain merge, and this \
-             tree's strategies for a merge of two heads (pull.twohead is {}) name \
+             tree's strategies for a merge of two heads (pull.twohead is {list}) name \
              another first, or one git doesn't know, which the merge made here wouldn't \
-             heed",
-            plainly(&strategy)
+             heed"
         ));
     }
     let other: Vec<&str> = options

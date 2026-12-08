@@ -114,7 +114,12 @@ fn a_tree_set_to_make_another_merge_or_none_is_left_to_its_writer() {
              heed"
         )
     };
-    let sets: [(&str, &[[&str; 2]], String); 5] = [
+    let sets: [(&str, &[[&str; 2]], String); 6] = [
+        (
+            "brought-nothing",
+            &[["pull.twohead", ""]],
+            strategies("nothing"),
+        ),
         (
             "brought-ours",
             &[["pull.twohead", "ours ort"]],
@@ -164,6 +169,20 @@ fn a_tree_that_sets_neither_how_it_goes_forward_nor_a_strategy_has_main_taken_in
     let (repo, head, main) = tree("brought-unset", "ours", "theirs");
     git_in(&repo, &["config", "--unset", "merge.ff"]);
     git_in(&repo, &["config", "--unset", "pull.twohead"]);
+    // What is asked here reads git's config as the machine has it, so
+    // on a machine that sets either itself there is nothing to show.
+    let machine_sets = |key: &str| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["config", "--get", key])
+            .output()
+            .is_ok_and(|asked| asked.status.success())
+    };
+    if machine_sets("merge.ff") || machine_sets("pull.twohead") {
+        let _ = fs::remove_dir_all(&repo);
+        return;
+    }
     let (did, ran) = brought(&repo, &head, &main, [false, false]);
     let new = git_in(&repo, &["rev-parse", "HEAD"]);
     let made = merge_of(&repo);

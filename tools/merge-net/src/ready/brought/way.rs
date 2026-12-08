@@ -259,12 +259,15 @@ pub(super) fn stands_too(files: &[String]) -> String {
 /// What a writer is told, after why `ready` left a tree that isn't at
 /// the commit asked of, where merging main into that tree as it
 /// stands would write over `files`. How the head takes main in is
-/// said after it.
+/// said after it, so this says that main is taken in here only once
+/// an ask names no file: a line names only so many, and the rest
+/// would be lost to a merge made on the files named alone.
 pub(super) fn stands_here(files: &[String]) -> String {
     format!(
         "and a merge of origin's main into this tree as it stands would write over {}, \
-         which isn't committed, without a word where git ignores the file: move what is \
-         named away or commit it before main is taken in here",
+         which isn't committed, without a word where git ignores the file: before main \
+         is taken in here, move what is named away or commit it and ask merge-net ready \
+         again, which names any other that stands there",
         among(files)
     )
 }
