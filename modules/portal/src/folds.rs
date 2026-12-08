@@ -20,6 +20,11 @@
 //! box in it as it was, so after `zM` those are closed still, each
 //! on a row of its own; and a closed run is one row whatever its
 //! boxes are.
+//!
+//! A box by itself is one fold with its run: closed where either
+//! is, and opened by opening both. It's kept as the box all the
+//! same, so that the box he opened or closed is as he left it once
+//! the session draws the next one under it and the two are a run.
 
 use std::collections::HashSet;
 
@@ -48,12 +53,24 @@ impl Folds {
         part.folded && self.all != self.but.contains(&part.key)
     }
 
+    /// Sets a fold closed or open, by whether that's as the rest
+    /// are.
+    fn set(&mut self, fold: &Part, closed: bool) {
+        if closed == self.all {
+            self.but.remove(&fold.key);
+        } else {
+            self.but.insert(fold.key.clone());
+        }
+    }
+
     /// The folds a window shows closed, down the screen: each run
-    /// that's closed, and each closed box of one that's open.
+    /// that's closed, a box by itself that is as its run, and each
+    /// closed box of a run that's open.
     fn rows<'a>(&self, parts: &'a [Part]) -> Vec<&'a Part> {
         let mut closed = Vec::new();
         for part in parts {
-            if self.closed(part) {
+            let alone = matches!(part.boxes.as_slice(), [only] if self.closed(only));
+            if self.closed(part) || alone {
                 closed.push(part);
             } else {
                 closed.extend(part.boxes.iter().filter(|boxed| self.closed(boxed)));
@@ -92,11 +109,12 @@ impl Folds {
         // and the run where it's between two boxes too.
         let boxed = within(&run.boxes, row);
         let inner = boxed.filter(|boxed| !self.closed(run) && self.closed(boxed) != closes);
-        let fold = inner.unwrap_or(run);
-        if closes == self.all {
-            self.but.remove(&fold.key);
-        } else {
-            self.but.insert(fold.key.clone());
+        self.set(inner.unwrap_or(run), closes);
+        // A box by itself is closed where it or its run is, so it's
+        // opened by opening both.
+        if let ([only], false) = (run.boxes.as_slice(), closes) {
+            self.set(only, false);
+            self.set(run, false);
         }
         true
     }
@@ -105,8 +123,11 @@ impl Folds {
     /// as Vim opens every fold over a line that a search or a move
     /// along it lands on, and no other.
     pub fn open(&mut self, parts: &[Part], row: usize) {
-        while over(parts, self, row).is_some() {
-            self.take(Fold::Open, parts, row);
+        // Folds are two deep and no more, whatever a cell draws.
+        for _ in 0..2 {
+            if over(parts, self, row).is_some() {
+                self.take(Fold::Open, parts, row);
+            }
         }
     }
 }
@@ -424,6 +445,44 @@ mod tests {
         let closed = ["0-1 +--- 2 lines: $ a", "2", "3-4 +--- 2 lines: $ c", "5"];
         assert_eq!(read(&each), closed, "the run opened onto its boxes");
         assert_eq!(folds.hides(&parts).row(6), 4, "the row of the answer under");
+    }
+
+    #[test]
+    fn a_box_by_itself_is_as_he_left_it_once_the_next_is_drawn_under_it() {
+        // Each is read down its first four rows, which hold all
+        // that either draws.
+        let alone = drawn(&["said", "$ a", "", ""], &[1]);
+        let grown = drawn(&["said", "$ a", "", "$ b"], &[1, 3]);
+        let shows = |folds: &Folds, (parts, window): &(Vec<Part>, Window)| {
+            let mut rows = read(&shown(parts, folds, *window));
+            rows.truncate(4);
+            rows
+        };
+        let closed = ["0", "1-1 +-- 1 line: $ a", "2", "3"];
+        // With every fold closed he opens the one box: it's open
+        // still beside the next, which comes closed as the rest.
+        let mut folds = Folds::default();
+        folds.take(Fold::CloseAll, &alone.0, 0);
+        assert_eq!(shows(&folds, &alone), closed, "every fold closed");
+        assert!(folds.take(Fold::Open, &alone.0, 1), "no fold on one box");
+        assert_eq!(
+            shows(&folds, &alone),
+            ["0", "1", "2", "3"],
+            "the box opened"
+        );
+        let beside = ["0", "1", "2", "3-3 +--- 1 line: $ b"];
+        assert_eq!(shows(&folds, &grown), beside, "opened, beside the next");
+        // With none closed he closes it: it's closed still, a box
+        // of the run now, and the next comes open.
+        let mut folds = Folds::default();
+        assert!(folds.take(Fold::Close, &alone.0, 1), "no fold on one box");
+        assert_eq!(shows(&folds, &alone), closed, "the box closed");
+        let beside = ["0", "1-1 +--- 1 line: $ a", "2", "3"];
+        assert_eq!(shows(&folds, &grown), beside, "closed, beside the next");
+        // A line landed on in it opens it whole.
+        folds.open(&alone.0, 1);
+        assert_eq!(shows(&folds, &alone), ["0", "1", "2", "3"], "landed on");
+        assert!(!folds.any(), "a fold is closed with the one box opened");
     }
 
     #[test]

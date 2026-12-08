@@ -13,10 +13,12 @@
 //! is, since a box is painted from the window's edge and a word lit
 //! within an answer isn't.
 //!
-//! A run of more than one box holds each as a fold within it, as Vim
-//! nests one fold in another: a box is the rows one under the next
-//! on the one ground, so two boxes part at a blank row between them
-//! or where the ground changes.
+//! A run holds each of its boxes as a fold within it, as Vim nests
+//! one fold in another: a box is the rows one under the next on the
+//! one ground, so two boxes part at a blank row between them or
+//! where the ground changes. A box by itself is its run's one box,
+//! named as a box all the same, since a session may yet draw the
+//! next under it.
 //!
 //! What a session's own prompt draws under its last answer is on the
 //! plain ground too, and is read as the end of that answer, or after a
@@ -55,10 +57,10 @@ pub struct Part {
     /// Each row of it that holds words, by how many rows down from
     /// its first, without the blanks at the row's ends.
     pub lines: Vec<(usize, String)>,
-    /// The boxes of a run of more than one, each a fold within it
-    /// and a part as the run is, with `down` from the first row the
-    /// screen keeps: none for an answer, and none for a box by
-    /// itself, which is the run.
+    /// The boxes of a run, each a fold within it and a part as the
+    /// run is, with `down` from the first row the screen keeps and
+    /// its first line alone: none for an answer, and the one box
+    /// of a run that's a box by itself.
     pub boxes: Vec<Part>,
 }
 
@@ -106,15 +108,17 @@ impl Part {
     }
 
     /// Names it by its first line and how many of its kind above it
-    /// begin with the same, and says its row: as a closed fold a
-    /// fold deep, or two for a box within a run.
-    fn named(&mut self, begun: &mut HashMap<String, usize>, deep: usize) {
+    /// begin with the same, and says its row as a closed fold: a
+    /// run a fold deep, and a box of the run so named two deep.
+    fn named(&mut self, begun: &mut HashMap<String, usize>, run: Option<&str>) {
         let first = self.lines.first().map_or("", |(_, line)| line.as_str());
         let above = begun.entry(first.to_owned()).or_default();
-        // A run begins with its first box's line, so a box says
-        // what it is to be told from the run it's in.
-        let within = if deep > 1 { "\nboxed" } else { "" };
-        self.key = format!("{first}\n{above}{within}");
+        let deep = if run.is_some() { 2 } else { 1 };
+        // A box is counted among its own run's and named after the
+        // run, so that one keeps its name whatever other runs draw
+        // or lose, and is told from the run that begins as it does.
+        let run = run.map(|run| format!("{run}\n")).unwrap_or_default();
+        self.key = format!("{run}{first}\n{above}");
         *above += 1;
         let folds = self.folded.then(|| fold(self.rows, deep));
         self.says = format!("{}{first}", folds.unwrap_or_default());
@@ -210,19 +214,18 @@ fn scan<T>(screen: &Term<T>, whole: bool) -> Vec<Part> {
         if folded && !joins {
             part.boxes.push(Part::begun(down, true));
         }
+        // A box keeps its first line alone, which names it: its
+        // run holds every line of it where those are read.
         if let Some(boxed) = part.boxes.last_mut().filter(|_| folded) {
-            boxed.takes(down, text.as_ref(), whole);
+            boxed.takes(down, text.as_ref(), false);
         }
     }
-    let (mut runs, mut boxes) = (HashMap::new(), HashMap::new());
+    let mut runs = HashMap::new();
     for part in &mut parts {
-        part.named(&mut runs, 1);
-        // A box by itself is its run, and no fold within it.
-        if part.boxes.len() < 2 {
-            part.boxes.clear();
-        }
+        part.named(&mut runs, None);
+        let mut within = HashMap::new();
         for boxed in &mut part.boxes {
-            boxed.named(&mut boxes, 2);
+            boxed.named(&mut within, Some(&part.key));
         }
     }
     parts
@@ -350,7 +353,7 @@ mod tests {
     }
 
     #[test]
-    fn a_run_of_boxes_holds_each_as_a_fold_within_it_and_a_box_by_itself_none() {
+    fn a_run_holds_each_box_as_a_fold_within_it_named_after_the_run_and_its_place() {
         let talk = screen(&talked());
         for (parts, read) in [(of(&talk), "whole"), (spans(&talk), "by first lines")] {
             let run = &parts[1];
@@ -360,7 +363,17 @@ mod tests {
             ];
             assert_eq!(parted(&run.boxes), boxes, "a run's boxes, read {read}");
             let keys: Vec<&str> = run.boxes.iter().map(|boxed| boxed.key.as_str()).collect();
-            assert_eq!(keys, ["$ ls\n0\nboxed", "$ wc -l\n0\nboxed"], "read {read}");
+            assert_eq!(
+                keys,
+                ["$ ls\n0\n$ ls\n0", "$ ls\n0\n$ wc -l\n0"],
+                "read {read}"
+            );
+            let held: Vec<usize> = run.boxes.iter().map(|boxed| boxed.lines.len()).collect();
+            assert_eq!(
+                held,
+                [1, 1],
+                "a box keeps its first line alone, read {read}"
+            );
             assert_eq!(
                 run.key, "$ ls\n0",
                 "a run is told from its first box, read {read}"
@@ -370,28 +383,45 @@ mod tests {
         }
         // Two boxes part where the ground changes with no row between
         // them, the second said by the line under its bare first row,
-        // and one box of two rows is its run and no fold in it.
+        // and one box of two rows is the one box of its run.
         let other = |words: &str| format!("\x1b[48;5;22m{words:<20}\x1b[m");
         let said = [
             boxed(" $ ls"),
             other(""),
             other(" ok"),
+            boxed(" $ ls"),
             "Done.".to_owned(),
-            boxed(" $ wc"),
+            boxed(" $ ls"),
             boxed(" 12"),
         ];
         let parts = spans(&screen(&said.join("\r\n")));
-        let boxes = [("+--- 1 line: $ ls", 0, 1), ("+--- 2 lines: ok", 1, 2)];
+        let boxes = [
+            ("+--- 1 line: $ ls", 0, 1),
+            ("+--- 2 lines: ok", 1, 2),
+            ("+--- 1 line: $ ls", 3, 1),
+        ];
         assert_eq!(parted(&parts[0].boxes), boxes, "boxes on two grounds");
+        let alone = &parts[2];
         assert_eq!(
             parted(&parts[2..]),
-            [("+-- 2 lines: $ wc", 4, 2)],
+            [("+-- 2 lines: $ ls", 5, 2)],
             "a box alone"
         );
-        assert!(
-            parts[2].boxes.is_empty(),
-            "a box by itself is a fold in itself"
+        let only = [("+--- 2 lines: $ ls", 5, 2)];
+        assert_eq!(
+            parted(&alone.boxes),
+            only,
+            "a box by itself is its run's one"
         );
+        // Boxes that begin alike are told apart by their place in
+        // their run, and from those of another run by the run.
+        let keys = |run: &Part| -> Vec<String> {
+            let named = run.boxes.iter();
+            named.map(|each| each.key.replace('\n', "|")).collect()
+        };
+        let first = ["$ ls|0|$ ls|0", "$ ls|0|ok|0", "$ ls|0|$ ls|1"];
+        assert_eq!(keys(&parts[0]), first, "the boxes of the first run");
+        assert_eq!(keys(alone), ["$ ls|1|$ ls|0"], "the box of the second");
     }
 
     #[test]

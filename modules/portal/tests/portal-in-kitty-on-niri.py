@@ -457,6 +457,7 @@ def through_folds(desk: Desk, pictures: Path) -> None:
     press(f"/{WITHIN_IT}")
     press("-k", "Return")
     held(unfolded, "a search that found a word in a closed fold hadn't opened it")
+    held(lambda: not shows(DID), "a search hadn't opened the box its word is in")
     held(lambda: shows(TOLD), "the box beside the one the word is in wasn't closed still")
     held(lambda: opens(NORMAL), "Return hadn't ended the search into the fold")
     shot(pictures, "27-slash-a-word-return")

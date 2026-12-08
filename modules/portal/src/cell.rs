@@ -404,6 +404,15 @@ impl Joined {
                 break;
             }
         }
+        // Onto a closed fold from under it the cursor is on its
+        // first line, as from over it and as Vim's is: where a key
+        // along the line goes into it from, and which box of a run
+        // that opens. One that went no further down stays on the
+        // last line, where the cell is followed from.
+        let closed = parts.as_deref().filter(|_| motion == Motion::Up);
+        if let Some((first, _)) = closed.and_then(|parts| self.closed_over(&screen, parts)) {
+            screen.vi_mode_cursor.point.line = first;
+        }
         if upright {
             settle(&mut screen, wanted);
         } else {
@@ -428,23 +437,16 @@ impl Joined {
     /// Closes or opens the fold the window's own cursor is in, or
     /// every fold, as Vim's keys for a page's folds do, and says
     /// whether there was a fold to: what a session answered is none.
-    /// The cursor stays on its line, which a fold closed over it shows
-    /// as the fold's row.
+    /// The cursor stays on its line as Vim's does, which a fold
+    /// closed over it shows as the fold's row and one opened shows
+    /// again: a run opened from a box he closed in it leaves him
+    /// on that box, closed still.
     pub fn fold(&self, fold: Fold) -> bool {
         let mut screen = self.screen.lock();
         let owed = self.hold(&mut screen, Instant::now());
         seat(&mut screen);
         let parts = outline::spans(&screen);
-        let was = self.closed_over(&screen, &parts);
         let took = self.folds().take(fold, &parts, outline::stands(&screen));
-        // A closed fold is left from its first line as it opens,
-        // where Vim's cursor is on one, whichever of its lines a key
-        // left this one on: onto the first box of a run, which may
-        // be closed still.
-        if let Some((first, _)) = was.filter(|was| self.closed_over(&screen, &parts) != Some(*was))
-        {
-            screen.vi_mode_cursor.point.line = first;
-        }
         // Rows a fold hid are shown again over the cursor's, or drawn
         // up from under it, and the view goes after it as his
         // editor's does once its folds change: not after a cursor
@@ -3456,20 +3458,27 @@ mod tests {
         joined.select(Span::Lines);
         assert_eq!(joined.picked(), Some(Picked::Lines(1)), "V on the box");
         joined.unselect();
-        // From its closed row the run closes, and opens from its
-        // first line with the box in it closed still.
+        // From its closed row the run closes, and opens with the
+        // box in it closed still and the cursor on that box, where
+        // its line is.
         assert!(joined.fold(Fold::Close), "a closed box's run was no fold");
         assert_eq!(read(&joined), ["one", CLOSED, "two", "$ last", "", ""]);
         assert_eq!(stood(&joined), ((0, 1), CLOSED.into()), "on the closed run");
         assert!(joined.fold(Fold::Open), "a closed run was no fold to open");
         assert_eq!(read(&joined), boxed, "the run opened onto its boxes");
-        let first = ((0, 1), "$ ran this".into());
-        assert_eq!(stood(&joined), first, "left from the run's first line");
-        // And the box opens by itself, left from its own.
-        joined.go(Motion::Down, 2);
+        assert_eq!(stood(&joined), ((0, 3), SECOND.into()), "on his box still");
+        // And the box opens by itself from there.
+        let open = ["one", "$ ran this", "", "and this", "two", "$ last"];
         assert!(joined.fold(Fold::Open), "a closed box was no fold to open");
-        assert_eq!(read(&joined)[3], "and this", "the box opened");
+        assert_eq!(read(&joined), open, "the box opened");
         assert_eq!(stood(&joined), ((0, 3), "and this".into()), "in the box");
+        // Closed twice and turned about twice is as it began, as
+        // Vim leaves nested folds.
+        for fold in [Fold::Close, Fold::Close, Fold::Toggle, Fold::Toggle] {
+            assert!(joined.fold(fold), "{fold:?} found no fold on a box");
+        }
+        assert_eq!(read(&joined), open, "closed twice, turned about twice");
+        assert_eq!(stood(&joined), ((0, 3), "and this".into()), "where he was");
     }
 
     #[test]
@@ -3493,6 +3502,14 @@ mod tests {
             "a closed fold was none to turn about"
         );
         assert_eq!(read(&joined), open);
+        // A closed run turned about opens onto its boxes, and again
+        // opens the box the cursor is in.
+        joined.fold(Fold::CloseAll);
+        assert!(joined.fold(Fold::Toggle), "a closed run was none to turn");
+        let each = ["one", FIRST, "", SECOND, "two", LAST];
+        assert_eq!(read(&joined), each, "the run turned about");
+        assert!(joined.fold(Fold::Toggle), "a closed box was none to turn");
+        assert_eq!(read(&joined)[1..4], ["$ ran this", "", SECOND], "its box");
         // Along its line the cursor goes into the fold, which opens:
         // the run and the box it's in, the box beside it closed still.
         joined.fold(Fold::CloseAll);
@@ -3503,6 +3520,15 @@ mod tests {
             "+-- 1 line: $ last",
             "the other fold opened"
         );
+        // Come onto from under, a closed run is gone into from its
+        // first line all the same, where Vim's cursor is on one.
+        joined.fold(Fold::CloseAll);
+        joined.go(Motion::Down, 1);
+        joined.go(Motion::Up, 1);
+        joined.go(Motion::Right, 1);
+        assert_eq!(read(&joined)[..4], ["one", "$ ran this", "", SECOND]);
+        let first = ((2, 1), "$ ran this".into());
+        assert_eq!(stood(&joined), first, "gone into from under");
         // So does what a search finds in one.
         joined.fold(Fold::CloseAll);
         joined.go(Motion::Up, 1);
@@ -3521,6 +3547,11 @@ mod tests {
         joined.fold(Fold::CloseAll);
         joined.go(Motion::WordOn, 1);
         assert_eq!(stood(&joined), ((0, 3), "$ last".into()));
+        // That box is by itself: one fold, which turns about whole.
+        assert!(joined.fold(Fold::Toggle), "a box by itself was no fold");
+        assert_eq!(read(&joined)[3], LAST, "a box by itself closed");
+        assert!(joined.fold(Fold::Toggle), "a box by itself was no fold");
+        assert_eq!(read(&joined)[3], "$ last", "a box by itself opened");
     }
 
     #[test]
