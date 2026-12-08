@@ -73,9 +73,12 @@ pub(super) fn said(entry: &Value) -> [String; 4] {
                     .to_owned(),
                 if all > 0 { size(all) } else { String::new() },
                 format!(
-                    "{} roots, {} folders spared",
+                    "{} roots, {} folders spared{}",
                     entry["walked"].as_u64().unwrap_or(0),
                     entry["spared"].as_u64().unwrap_or(0),
+                    entry["unread"]
+                        .as_u64()
+                        .map_or_else(String::new, |unread| format!(", {unread} unread")),
                 ),
             ]
         }

@@ -699,22 +699,35 @@ or launchd, and [`home.nix`][2] the account's.
   into, so a mount made over one since offers nothing), since a stamp
   reads two levels down and a walk goes deeper; a target's checkout is
   read afresh. A folder a walk couldn't list all of, three levels down
-  or anywhere, leaves its tree kept by no walk, and its root walked
-  again at the marks' next hour, so what lies past a failed read is
-  looked for again rather than taken as nothing for a day. On 8 December the marks spared all
+  or anywhere, has its tree walked again by the next walk, and its
+  root at the marks' next hour, so what lies past a failed read is
+  looked for again rather than taken as nothing for a day. Once two
+  walks in a row miss the same folders the tree is kept as any other:
+  one that reads at no walk, as another account's inside a work tree,
+  would have every survey read its tree whole for good. A failure
+  that passes, struck at the same folder two walks running, settles
+  its tree so too, until the tree's day comes. The journal's `survey`
+  line counts the folders its walks couldn't list and names the
+  first three. On 8 December the marks spared all
   but the 23 trees at work, while 17 surveys still walked about 1,700
   trees each, reading 170 GB. A folder kept a day is walked again
   though its stamp holds, a tenth of those kept under its root a walk
   at most, oldest first, as a tenth of the sizes are: every folder a
   survey walked turns a day old together. One kept a day and ten hours
-  is walked whatever share that makes: the hourly marks take their
-  tenth an hour, so on Linux none grows that old, while a Mac has no
-  marks and its surveys six hours apart would leave the last tenth two
-  days more. It was six hours while each
+  is walked by the next walk whatever share that makes: the hourly
+  marks take their tenth an hour of the roots they walk, cargo's, so
+  on Linux none there grows that old, while a root of installs has no
+  marks, nor has a Mac, and surveys six hours apart would leave the
+  last tenth two days more. It was six hours while each
   survey walked them all anyway; walked for their age alone, that would
-  be four walks of everything a day. A survey while a disk is nearly
-  full or worse spares a folder only an hour from its last walk, as
-  the marks walked every tree hourly before any was spared: a build
+  be four walks of everything a day. A survey spares a folder only an
+  hour from its last walk under a root on a disk that is nearly full
+  or worse, or on an image such a disk gets its blocks back from, as
+  the marks walked every tree hourly before any was spared. Asked of
+  the worst band of any disk, one small disk that sits nearly full
+  had every survey walk every folder an hour old on every disk
+  (`src/daemon/short.rs`). A pass a forecast sends above filling for a
+  disk still in that band surveys with a day's sparing. A build
   no walk has found is one the pass such a disk needs can't take, and
   the survey of the pass that goes as a disk turns nearly full in a
   hold finds it itself, where the marks' own walk waits a step. A walk that spared any
@@ -730,8 +743,9 @@ or launchd, and [`home.nix`][2] the account's.
   written only when it changed, and a walk whose paths aren't text,
   which JSON can't hold, is left out and walked again. A
   target made deeper than the stamp reads, as a crate's own target three
-  levels into a work tree is, waits for its folder's walk, a day to a
-  day and ten hours on, or an hour where a disk is nearly full, its
+  levels into a work tree is, waits for its folder's walk, the first
+  to come a day to a day and ten hours on, or an hour where its disk
+  is nearly full, its
   builds keeping the hour meanwhile and no survey offering it. On 27 November three
   hourly marking walks read about 12.7 GB each, the roots a survey had
   just walked. `src/marks.rs` holds it.
@@ -1188,8 +1202,10 @@ or launchd, and [`home.nix`][2] the account's.
   past four hours holds nothing more until it has ended once, so a
   file that says `on` for good, which on a machine's guard any account
   can keep, holds the tidying four hours and ends no hold another
-  account's call asks for. Four things are known
-  and left: a guard started while its call's file says nothing knows of
+  account's call asks for. Five things are known
+  and left: no line says a file passed its four hours while another
+  account's call still holds, only whose call holds once that one is
+  over; a guard started while its call's file says nothing knows of
   no call until the file says `on` again, seconds later, as the call is
   kept in memory alone; for the same reason a file stuck at `on` holds
   four hours again after each restart of the guard; an account that
@@ -1283,6 +1299,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/nix_garbage.rs` | Nix's garbage, generations and linking as the guard runs them |
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/runaways.rs`  | who holds a disk, and freezing a runaway until there is room |
+| `src/daemon/short.rs`     | which disks a survey walks as for one short of room      |
 | `src/daemon/spacing.rs`   | how a long survey spaces the next, and when a held pass could go |
 | `src/daemon/status.rs`    | the status file, its heartbeat, and the previews it answers |
 | `src/daemon/steps.rs`     | the guard's making and its step, and what it resumes after a sleep |
