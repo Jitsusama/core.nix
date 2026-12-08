@@ -433,6 +433,13 @@ fn relayed_ago(dir: &Path, minutes: i64) {
     fs::write(kept, format!("{first}\n{end}\n")).expect("kept");
 }
 
+/// Has `skiff` look `looks` times more.
+fn looks_on(skiff: &Shared<Memory>, looks: usize) {
+    for _ in 0..looks {
+        looks_in(skiff, 0);
+    }
+}
+
 /// Whether the lane's loss is told once it goes from tern and that
 /// has settled.
 fn told_once_gone(skiff: &Shared<Memory>, store: &Memory) -> bool {
@@ -469,10 +476,11 @@ async fn an_end_relayed_more_than_two_days_ago_hushes_no_loss() {
 #[tokio::test]
 async fn an_end_relayed_whose_hold_runs_ten_minutes_on_hushes_no_loss() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    // A look sees it run twenty minutes after its end was noted.
+    // Ten looks running see it run, twenty minutes after its end
+    // was noted: the node's first and nine more.
     relayed_ago(dir.path(), 20);
     let (skiff, store, _) = carried(dir.path(), ("tern", "t1"));
-    looks_in(&skiff, 0);
+    looks_on(&skiff, 9);
     assert!(told_once_gone(&skiff, &store), "its loss is told");
     let kept = dir.path().join("lost-asked-work.jsonl");
     let kept = fs::read_to_string(kept).expect("its file");
@@ -488,4 +496,42 @@ async fn an_end_relayed_whose_hold_runs_a_moment_longer_is_no_loss() {
     let (skiff, store, _) = carried(dir.path(), ("tern", "t1"));
     looks_in(&skiff, 0);
     assert!(!told_once_gone(&skiff, &store), "an end asked is no loss");
+}
+
+// Our council 000154, 8 December 2026: one look did it. A node that
+// slept, was stopped or had its clock stepped through the minutes
+// after an end reads, at its first look, a presence its link has yet
+// to take away, ten minutes on by its clock: the note of an end that
+// took was let go, and a lane ended on purpose was told as lost with
+// the words to bring it back. Looks are counted now, as goings are.
+#[tokio::test]
+async fn an_end_relayed_whose_hold_one_look_sees_standing_hushes_its_loss_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    // Twenty minutes on by the clock, and the node's first look sees
+    // its hold stand, which goes before the next.
+    relayed_ago(dir.path(), 20);
+    let (skiff, store, _) = carried(dir.path(), ("tern", "t1"));
+    assert!(!told_once_gone(&skiff, &store), "one look is no proof");
+    let kept = dir.path().join("lost-asked-work.jsonl");
+    let kept = fs::read_to_string(kept).expect("its file");
+    assert!(kept.contains("\"t1\""), "its note is kept: {kept}");
+}
+
+// The same council: nor do looks apart add up. A hold out of reach at
+// a look between, as one whose link dropped, stood at no ten looks
+// running, however many saw it in all.
+#[tokio::test]
+async fn an_end_relayed_whose_hold_a_look_between_finds_out_of_reach_hushes_its_loss_still() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    relayed_ago(dir.path(), 20);
+    let (skiff, store, from) = carried(dir.path(), ("tern", "t1"));
+    looks_on(&skiff, 7);
+    (store.mark_unreachable("0c01", "tern", 1, None)).expect("a memory store keeps");
+    looks_on(&skiff, 1);
+    stands(&store, ("tern", "t1"), from, 0);
+    looks_on(&skiff, 8);
+    assert!(
+        !told_once_gone(&skiff, &store),
+        "sixteen looks, eight running"
+    );
 }

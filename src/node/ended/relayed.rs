@@ -3,7 +3,7 @@
 //! started again tells of neither as a lane lost
 //! ([`crate::node::ended::lost`]).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use std::{fs, io};
@@ -20,6 +20,15 @@ pub const RELAYED_FOR: jiff::SignedDuration = jiff::SignedDuration::from_hours(4
 /// told ([`crate::node::ended::lost::SETTLED_AFTER`]), and far past
 /// the grace an end gives a hold ([`crate::hold::end::GRACE`]).
 const STOOD_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_mins(10);
+
+/// How many of this node's looks, one after another, see a hold
+/// standing before the note of its end is let go: ten, at a look a
+/// minute. Looks are counted, since one look may read a presence
+/// its machine's link has yet to take away: where this machine
+/// slept, was stopped or had its clock stepped, [`STOOD_AFTER`] is
+/// past by its clock at the first look after, with the going of a
+/// hold truly ended still unheard.
+const STOOD_LOOKS: u32 = 10;
 
 /// How long a going kept as a move on is kept: eight days, past the
 /// week a store keeps what a session last said as it went.
@@ -39,7 +48,10 @@ const RELAYED_MOST: u64 = 8 << 20;
 #[derive(Debug)]
 pub struct Relayed {
     first: jiff::Timestamp,
-    ends: Mutex<HashMap<(String, String), jiff::Timestamp>>,
+    /// Each end relayed by machine and hold: when, and at how many
+    /// of this node's looks running its hold was seen standing
+    /// since, which no file keeps.
+    ends: Mutex<HashMap<(String, String), (jiff::Timestamp, u32)>>,
     /// The goings that were a move on, by machine and session: the
     /// `at` of what the session last said there, and when it was
     /// seen standing on another machine after.
@@ -128,7 +140,7 @@ impl Relayed {
             match serde_json::from_slice::<Line>(line) {
                 Ok(Line::First { first: said }) => first = first.or(Some(said)),
                 Ok(Line::End { machine, held, at }) => {
-                    ends.insert((machine, held), at);
+                    ends.insert((machine, held), (at, 0));
                 }
                 Ok(Line::Went {
                     machine,
@@ -167,8 +179,8 @@ impl Relayed {
     pub fn noted(&self, machine: &str, held: &str, now: jiff::Timestamp) -> io::Result<()> {
         {
             let mut ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
-            ends.retain(|_, at| now.duration_since(*at).abs() <= RELAYED_FOR);
-            ends.insert((machine.to_owned(), held.to_owned()), now);
+            ends.retain(|_, (at, _)| now.duration_since(*at).abs() <= RELAYED_FOR);
+            ends.insert((machine.to_owned(), held.to_owned()), (now, 0));
         }
         self.write()
     }
@@ -184,17 +196,22 @@ impl Relayed {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .get(&(machine.to_owned(), held.to_owned()))
-            .is_some_and(|at| now.duration_since(*at).abs() <= RELAYED_FOR)
+            .is_some_and(|(at, _)| now.duration_since(*at).abs() <= RELAYED_FOR)
     }
 
-    /// Lets go the end noted of each of `standing`, the holds
-    /// elsewhere a session runs in at `now` by machine and held id,
-    /// where it was noted [`STOOD_AFTER`] or more before, and writes
-    /// the rest. An end takes its hold within seconds, so one that
-    /// stands that long after was ended by none this node relayed:
-    /// the link dropped it, or its machine refused it too late to be
-    /// heard. It answers those let go, and whether the file took it;
-    /// they are let go for this node's life all the same.
+    /// Takes one look at `standing`, the holds elsewhere a session
+    /// runs in at `now` by machine and held id, and lets go the end
+    /// noted of each that was noted [`STOOD_AFTER`] or more before
+    /// and has stood at this look and each of the [`STOOD_LOOKS`]
+    /// less one before it, and writes the rest. An end takes its
+    /// hold within seconds, so one that stands that long after was
+    /// ended by none this node relayed: the link dropped it, or its
+    /// machine refused it too late to be heard. It answers those let
+    /// go, and whether the file took it; they are let go for this
+    /// node's life all the same. On 8 December 2026, until this,
+    /// one look did it: a presence not yet taken away, read once by
+    /// a node that slept through those minutes, let go the note of
+    /// an end that took, and its lane was told as lost.
     pub fn stood<'a>(
         &self,
         standing: impl Iterator<Item = (&'a str, &'a str)>,
@@ -203,14 +220,23 @@ impl Relayed {
         let mut stood = Vec::new();
         {
             let mut ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
-            for (machine, held) in standing {
-                let key = (machine.to_owned(), held.to_owned());
-                let long = |at: &jiff::Timestamp| now.duration_since(*at) >= STOOD_AFTER;
-                if ends.get(&key).is_some_and(long) {
-                    ends.remove(&key);
-                    stood.push(key);
-                }
+            if ends.is_empty() {
+                return (stood, Ok(()));
             }
+            let standing: HashSet<(&str, &str)> = standing.collect();
+            ends.retain(|(machine, held), (at, looks)| {
+                if !standing.contains(&(machine.as_str(), held.as_str())) {
+                    *looks = 0;
+                    return true;
+                }
+                *looks = looks.saturating_add(1);
+                let long = *looks >= STOOD_LOOKS && now.duration_since(*at) >= STOOD_AFTER;
+                if long {
+                    stood.push((machine.clone(), held.clone()));
+                }
+                !long
+            });
+            stood.sort();
         }
         let written = if stood.is_empty() {
             Ok(())
@@ -267,7 +293,7 @@ impl Relayed {
         let ends = self.ends.lock().unwrap_or_else(PoisonError::into_inner);
         let went = self.went.lock().unwrap_or_else(PoisonError::into_inner);
         let first = Line::First { first: self.first };
-        let ends = ends.iter().map(|((machine, held), at)| Line::End {
+        let ends = ends.iter().map(|((machine, held), (at, _))| Line::End {
             machine: machine.clone(),
             held: held.clone(),
             at: *at,

@@ -205,9 +205,10 @@ impl Telling {
         (self.relayed).relayed(machine, held, jiff::Timestamp::now())
     }
 
-    /// Lets go the end relayed of each hold elsewhere a session of
-    /// `sessions` runs in at `now`, ten minutes or more after it was
-    /// noted ([`Relayed::stood`]), which the log says. Until 8
+    /// Takes one look at the holds elsewhere a session of `sessions`
+    /// runs in at `now`, and lets go the end relayed of each seen so
+    /// at ten looks running, ten minutes or more after it was noted
+    /// ([`Relayed::stood`]), which the log says. Until 8
     /// December 2026 nothing let one go: an end that took nothing
     /// hushed the loss of its hold for as long as the note was kept.
     pub fn stood_on(&self, sessions: &[Session], machine: &str, now: jiff::Timestamp) {
