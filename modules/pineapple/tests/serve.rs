@@ -445,7 +445,7 @@ fn starts_asked(kept: &Path, at: u64) -> Option<u64> {
 // holds too. How long the loop gives a program to answer isn't held,
 // past the stand-ins' own few milliseconds, and the time is held to
 // about a look: a loop handing each look the time it read a look
-// before passes.
+// before can pass.
 #[test]
 fn a_stop_on_everything_that_stands_is_held_by_the_machines_programs_at_the_time_it_is() {
     let dir = state("tend-holds");
@@ -511,8 +511,8 @@ fn a_stop_on_everything_that_stands_is_held_by_the_machines_programs_at_the_time
         let (noted, ended) = (starts_asked(&kept, at), now_ms());
         assert!(
             noted.is_some_and(|noted| low <= noted && noted <= ended),
-            "the look notes the time it is, between {low} and {ended}, for the stop said \
-             {said}, and not the stop's {at} or a time of its own: {noted:?}"
+            "for the stop said {said}, the look notes a time from {low} to {ended}, and \
+             not the stop's {at}: {noted:?}"
         );
         noted.unwrap_or_default()
     };
