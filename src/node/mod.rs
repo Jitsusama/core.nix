@@ -35563,6 +35563,74 @@ esac
         tern.stopped().await;
     }
 
+    /// Whether what `places` keeps of a carry asked back of tern lets
+    /// the arrival of `session` of `quest` under a name of tern's.
+    fn listed_home(places: &Places, quest: &str, session: &str) -> bool {
+        let _ = (places, quest, session);
+        false
+    }
+
+    /// Keeps in `places` that the arrival of `session` of `quest`
+    /// from tern was let under the name [`listed_home`] asks by, as
+    /// the end that lets it does.
+    fn named_home(places: &Places, quest: &str, session: &str) {
+        let _ = (places, quest, session);
+    }
+
+    /// Whether, asked back of tern again, `session` of `quest` is
+    /// let under another name than [`named_home`] kept.
+    fn asked_again_anew(places: &Places, quest: &str, session: &str) -> bool {
+        let _ = (places, quest, session);
+        false
+    }
+
+    // KP0L6A's e6b27d05, 8 December 2026: a link made again between a
+    // carry asked back and an arrival lost the ask, and each arrival
+    // was refused. The node keeps what the ask listed before it
+    // asks, ends it as the answer reaches it, and leaves it standing
+    // where the link dropped the ask unanswered: the carry may run
+    // on, and its arrivals come over the link made again.
+    #[tokio::test]
+    async fn a_carry_asked_back_keeps_what_it_listed_until_its_answer_comes() {
+        const QUEST: &str = "QEST-20261115-HARBOR";
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (shares, store) = harbour_shared_with_a_room(dir.path(), "osprey");
+        let socket = dir.path().join("skiff").join("work.sock");
+        let mut tern = PlayedTern::sharing(&store, &socket, Some(shares.clone())).await;
+        let lets = |session: &str| listed_home(&shares, QUEST, session);
+
+        let ask = tern.asks_carry(2, "skiff").await;
+        assert!(
+            lets("s-harbour") && lets(QUEST),
+            "the session skiff holds on tern and the quest's own trees are kept as \
+             listed before tern is asked"
+        );
+        assert!(!lets("s-other"), "and no session skiff holds none of there");
+        let refused = format!("{QUEST} wasn't carried to skiff: its find failed: tern said no");
+        tern.answers(ask, Err(refused)).await;
+        assert!(
+            !lets("s-harbour"),
+            "refused, the answer ends what the ask kept: nothing of it arrives"
+        );
+
+        tern.asks_carry(3, "skiff").await;
+        named_home(&shares, QUEST, "s-harbour");
+        let answered = tern.drops().await;
+        assert!(
+            answered.to_string().contains("dropped before it answered"),
+            "the person is answered that the link dropped: {answered}"
+        );
+        assert!(
+            lets("s-harbour") && lets(QUEST),
+            "dropped unanswered, what the ask listed stands for the link made again"
+        );
+        assert!(
+            asked_again_anew(&shares, QUEST, "s-harbour"),
+            "and is marked as dropped: it gives an ask after it no name it let"
+        );
+        tern.stopped().await;
+    }
+
     // Only a carry to this machine brings a handover here, so only
     // one marks a handover as taken.
     #[tokio::test]
@@ -35891,6 +35959,15 @@ esac
         /// then answers the person who asked it.
         async fn answers(&mut self, ask: u64, reply: Reply) -> Value {
             says(&mut self.writing, &[link::Frame::Started { ask, reply }]).await;
+            self.client.next().await
+        }
+
+        /// Ends tern's side of the link, as one that dropped: what
+        /// skiff then answers the person whose carry tern left
+        /// unanswered.
+        async fn drops(&mut self) -> Value {
+            use tokio::io::AsyncWriteExt;
+            self.writing.shutdown().await.expect("tern's end shut");
             self.client.next().await
         }
 

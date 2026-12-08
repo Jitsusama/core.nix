@@ -52606,6 +52606,11 @@ mod tests {
         /// Why skiff's node would start nothing in the agent fence
         /// now, as it says with a carry back to it, if it wouldn't.
         unfenced: Option<&'a str>,
+        /// The sessions a carry skiff's node asked tern back over an
+        /// earlier link listed, as it keeps them on disk beside the
+        /// mark of the handover as taken; none where skiff shares
+        /// no quests.
+        kept: &'a [&'a str],
     }
 
     impl Back<'_> {
@@ -52622,6 +52627,7 @@ mod tests {
             answered: false,
             lists: &["01b2", CARRIED],
             unfenced: None,
+            kept: &[],
         };
     }
 
@@ -52636,8 +52642,35 @@ mod tests {
         far: WriteHalf<DuplexStream>,
         /// Each ask skiff's node was handed.
         handed: mpsc::UnboundedReceiver<crate::wire::Request>,
+        /// Where skiff keeps the quests it shares, where it shares any.
+        places: Option<Places>,
         /// Skiff's folder, kept while the link is.
         _dir: tempfile::TempDir,
+    }
+
+    /// Where skiff keeps its quests in `dir`, [`CARRIED`]'s handover
+    /// marked there as taken from tern and `listed` kept beside the
+    /// mark, as skiff's node keeps what a carry it asks back lists.
+    fn kept_back(dir: &std::path::Path, listed: &[&str]) -> Places {
+        let places = places_in(dir);
+        places
+            .take_home_for_a_carry("tern", CARRIED)
+            .expect("marked as taken from tern");
+        keeps_back(&places, listed);
+        places
+    }
+
+    /// Keeps `listed` in `places` as what a carry skiff's node asks
+    /// back of tern lists of [`CARRIED`], beside the mark.
+    fn keeps_back(places: &Places, listed: &[&str]) {
+        let _ = (places, listed);
+    }
+
+    /// Whether what `places` keeps of a carry asked back of tern lets
+    /// the arrival of `session` of [`CARRIED`] under the name `once`.
+    fn kept_lets(places: &Places, session: &str, once: &str) -> bool {
+        let _ = (places, session, once);
+        false
     }
 
     /// Skiff linked with tern as `back` says, its node answering each
@@ -52661,6 +52694,8 @@ mod tests {
         let (near, far) = tokio::io::duplex(1 << 16);
         let (reading, writing) = tokio::io::split(near);
         let (heard, booked) = (back.heard, back.booked);
+        let places = (!back.kept.is_empty()).then(|| kept_back(dir.path(), back.kept));
+        let shares = places.clone();
         let (declared, dials) = match heard {
             Heard::Declared | Heard::Apart => (Some(declares(true)), true),
             Heard::Made => (Some(declares(false)), true),
@@ -52683,13 +52718,13 @@ mod tests {
                     booked: booked.then(|| "tern".to_owned()),
                     ..end
                 };
-                run(store, &realm("skiff"), end, None, starting).await
+                run(store, &realm("skiff"), end, shares, starting).await
             } else {
                 let keyed = Proven {
                     by: realm("skiff"),
                     far: "tern".to_owned(),
                 };
-                run(store, &keyed, end, None, starting).await
+                run(store, &keyed, end, shares, starting).await
             }
         });
         let (far_reading, mut far) = tokio::io::split(far);
@@ -52720,6 +52755,7 @@ mod tests {
             lines,
             far,
             handed,
+            places,
             _dir: dir,
         }
     }
@@ -53067,6 +53103,139 @@ mod tests {
         };
         assert_eq!(fences, [Some(agents)], "in the agent fence too");
         a_carry_asked_back_stands_for_the_hour_and_until_answered();
+    }
+
+    // KP0L6A's e6b27d05, 8 December 2026: a link made again between
+    // the ask and an arrival has a new end, which holds nothing of
+    // the carry its node asked over the link that dropped, so each
+    // arrival was refused as a worker's start, its session ended on
+    // the room. The new end lets what its node kept of that ask on
+    // disk: each session listed, once, under one name.
+    #[tokio::test]
+    async fn a_link_made_again_lets_the_arrivals_its_node_kept_of_a_carry_asked_back() {
+        use crate::placement::{DeclaredFence, FenceFrom, FenceKind};
+        // This end asked no carry: its node asked one over a link
+        // since dropped, and kept what it listed.
+        let again = Back {
+            carry: None,
+            kept: &["01b2", CARRIED],
+            ..Back::ASKED
+        };
+        let home = arrival("tern", "skiff", "01b2");
+        let renamed = Start {
+            once: Some("tern-fedcba9876543210".to_owned()),
+            ..home.clone()
+        };
+        let starts = vec![
+            home.clone(),
+            home.clone(),
+            renamed,
+            arrival("tern", "skiff", "01b3"),
+            arrival("tern", "skiff", CARRIED),
+        ];
+        let (replies, handed) = starts_asked_back(again, starts).await;
+        let started =
+            |reply: &Reply| matches!(reply, Ok(Response::Started(one)) if one.held == "arrived");
+        let refused = Err("skiff starts nothing for a worker".to_owned());
+        assert!(
+            started(&replies[0]),
+            "a session the carry listed arrives over the link made again: {:?}",
+            replies[0]
+        );
+        assert!(
+            started(&replies[1]),
+            "asked again under the same name, it is handed on to join the first: {:?}",
+            replies[1]
+        );
+        assert_eq!(
+            replies[2], refused,
+            "under another name it is refused as every start of a worker's"
+        );
+        assert_eq!(
+            replies[3], refused,
+            "and so is a session the carry never listed"
+        );
+        assert!(
+            started(&replies[4]),
+            "the quest's own trees arrive too: {:?}",
+            replies[4]
+        );
+        let agents = Some(DeclaredFence {
+            kind: FenceKind::Fence,
+            from: FenceFrom::Default,
+        });
+        let sessions: Vec<_> = handed
+            .iter()
+            .map(|(from, start, proven)| {
+                let arrives = crate::carry::unordered_arrival(&start.command);
+                let session = arrives.map_or("", |one| one.session);
+                (from.as_str(), session, *proven, start.work.fence == agents)
+            })
+            .collect();
+        assert_eq!(
+            sessions,
+            [
+                ("tern", "01b2", false, true),
+                ("tern", "01b2", false, true),
+                ("tern", CARRIED, false, true),
+            ],
+            "skiff's node is handed each one let, tern's by a dial, in the agent fence"
+        );
+    }
+
+    // The name an arrival is let under is kept on disk whichever
+    // road let it, so a link made again after one arrived over this
+    // link lets that session under no second name.
+    #[tokio::test]
+    async fn an_arrival_let_by_the_ask_in_hand_is_kept_under_its_name_on_disk_too() {
+        let back = Back {
+            kept: &["01b2", CARRIED],
+            ..Back::ASKED
+        };
+        let mut link = skiff_linked_back(back).await;
+        let places = link.places.clone().expect("skiff shares quests");
+        let (name, other) = ("tern-0123456789abcdef", "tern-fedcba9876543210");
+        assert!(
+            kept_lets(&places, "01b2", name) && kept_lets(&places, "01b2", other),
+            "before it arrives, what skiff's node kept lets it under any name of tern's"
+        );
+        let _carrying = asks_the_carry(&link.asks, back).expect("a carry to ask");
+        let a_carry = |frame: &Frame| matches!(frame, Frame::Carry { .. });
+        heard_until(&mut link.lines, a_carry).await;
+        let asked = Frame::Start {
+            ask: 9,
+            start: Box::new(arrival("tern", "skiff", "01b2")),
+        };
+        says(&mut link.far, &[asked]).await;
+        let reply = started_for(&mut link.lines, &[9]).await.remove(&9);
+        assert!(
+            matches!(&reply, Some(Ok(Response::Started(_)))),
+            "it arrives: {reply:?}"
+        );
+        assert!(
+            kept_lets(&places, "01b2", name) && !kept_lets(&places, "01b2", other),
+            "and the name it was let under is kept on disk, so no other is let after"
+        );
+    }
+
+    // The security register's ec07aeac, 8 December 2026: the quest's
+    // own trees arrive with no session, so a mark as the person's
+    // carry on that arrival would name no session's cell, and is
+    // struck before skiff's node is handed it.
+    #[tokio::test]
+    async fn a_quests_own_trees_carried_back_are_handed_on_under_no_mark_as_a_sessions_carry() {
+        let own = Start {
+            carries: true,
+            ..arrival("tern", "skiff", CARRIED)
+        };
+        let (reply, handed) = start_asked_back(Back::ASKED, own).await;
+        assert!(reply.is_ok(), "the quest's own trees arrive: {reply:?}");
+        let marks: Vec<bool> = handed.iter().map(|(_, start, _)| start.carries).collect();
+        assert_eq!(
+            marks,
+            [false],
+            "handed on under no mark as a session's carry"
+        );
     }
 
     // The council on this change (000104), 8 December 2026: a room

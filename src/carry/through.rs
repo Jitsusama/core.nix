@@ -2803,6 +2803,69 @@ mod tests {
         );
     }
 
+    /// Keeps what a carry back about to be asked of `from` lists of
+    /// `quest` beside its mark in `places`, as the node does, `there`
+    /// being what its record holds of `from`.
+    fn listing_kept(
+        places: &super::Places,
+        (quest, from): (&str, &str),
+        there: Option<&crate::facts::Machine>,
+    ) -> Result<Option<u64>, String> {
+        let _ = (places, quest, from, there);
+        Ok(None)
+    }
+
+    // Council 000117: a listing that couldn't be kept was only said
+    // in the log and the carry asked all the same, where the same
+    // fault refuses each arrival: its sessions would be told, end
+    // there and start nowhere. For a machine the record holds as a
+    // worker the carry is refused before anything is asked, and for
+    // any other it is only said.
+    #[test]
+    fn a_listing_that_cant_be_kept_refuses_a_worker_and_is_only_said_of_another() {
+        use super::Places;
+        use crate::facts;
+        let dir = tempfile::tempdir().expect("places");
+        let places = Places {
+            quests: dir.path().join("quests"),
+            scratch: dir.path().join("scratch"),
+            home: dir.path().join("home"),
+            state: dir.path().join("state"),
+        };
+        let quest = "QEST-20261208-UNKEPT";
+        places
+            .take_home_for_a_carry("tern", quest)
+            .expect("marked as taken from tern");
+        // A folder where the listing would be kept.
+        let marks = places.state.join("siblings").join("tern").join(quest);
+        fs::create_dir_all(marks.join("asked-back.json")).expect("a folder in its place");
+        let room = facts::Machine {
+            worker: true,
+            held_for: facts::HeldFor::Agents,
+            ..facts::measure("tern", &facts::Sources::nowhere())
+        };
+
+        let refused = listing_kept(&places, (quest, "tern"), Some(&room))
+            .expect_err("a worker isn't asked where what the ask lists can't be kept");
+        assert!(
+            refused.contains("isn't asked back from tern")
+                && refused.contains("None was told to carry"),
+            "the refusal says none was told: {refused}"
+        );
+        let before = crate::lines::said().len();
+        let asked = listing_kept(&places, (quest, "tern"), None);
+        assert_eq!(
+            asked,
+            Ok(None),
+            "a machine the record doesn't hold is asked all the same"
+        );
+        let said = crate::lines::said()[before..]
+            .iter()
+            .filter(|line| line.contains(quest) && line.contains("isn't kept beside its mark"))
+            .count();
+        assert_eq!(said, 1, "and the log says that nothing was kept");
+    }
+
     // Council 000069: refused as the handover was read, such a file
     // failed the carry's push after its sessions were told, so they
     // ended here and none started there. It is passed over instead,

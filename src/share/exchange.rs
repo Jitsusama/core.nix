@@ -37085,6 +37085,275 @@ mod tests {
         );
     }
 
+    /// Keeps on `home` what a carry asked back of tern at `at`
+    /// listed of [`QUEST`], as its node keeps it beside the mark,
+    /// and answers what the carry's answer ends it by.
+    fn listed_back(home: &Machine, listed: &[&str], at: std::time::SystemTime) -> u64 {
+        let _ = (home, listed, at);
+        0
+    }
+
+    /// Whether what `home` keeps of a carry asked back of `room` lets
+    /// the arrival of `session` of [`QUEST`] under the name `once`.
+    fn lets_back(home: &Machine, room: &str, session: &str, once: &str) -> bool {
+        let _ = (home, room, session, once);
+        false
+    }
+
+    /// Keeps on `home` that the arrival of `session` from tern was
+    /// let under the name `once`, as the end that lets it does.
+    fn let_back_under(home: &Machine, session: &str, once: &str) -> io::Result<()> {
+        let _ = (home, session, once);
+        Ok(())
+    }
+
+    /// Ends on `home` what [`listed_back`] kept as `kept`, as its
+    /// node does once the carry's answer reaches it.
+    fn back_answered(home: &Machine, kept: u64) {
+        let _ = (home, kept);
+    }
+
+    /// Marks on `home` what [`listed_back`] kept as `kept` as an ask
+    /// its link dropped unanswered, as its node does.
+    fn back_dropped(home: &Machine, kept: u64) {
+        let _ = (home, kept);
+    }
+
+    /// Skiff, sharing [`QUEST`], with its handover marked as taken
+    /// from tern for a carry asked back.
+    fn skiff_asked_back() -> Machine {
+        let skiff = Machine::new("skiff");
+        shared(&skiff, QUEST, "# Back\n");
+        asked_back(&skiff, "tern");
+        skiff
+    }
+
+    // KP0L6A's e6b27d05, 8 December 2026: a link made again between a
+    // carry asked back and an arrival has a new end, which holds
+    // nothing of the ask, so the arrival was refused and its session,
+    // ended on the room, started nowhere. What the ask listed is
+    // kept beside the mark, and lets each arrival it listed under
+    // one name.
+    #[test]
+    fn what_a_carry_asked_back_listed_lets_each_arrival_under_one_name() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        listed_back(&skiff, &["s-harbour", QUEST], now);
+        let (first, other) = ("tern-0123456789abcdef", "tern-fedcba9876543210");
+        assert!(
+            lets_back(&skiff, "tern", "s-harbour", first),
+            "a session the ask listed is let"
+        );
+        assert!(
+            lets_back(&skiff, "tern", QUEST, first),
+            "and the quest's own trees, listed by the quest's id"
+        );
+        assert!(
+            !lets_back(&skiff, "tern", "s-other", first),
+            "a session it never listed is not"
+        );
+        assert!(
+            !lets_back(&skiff, "wren", "s-harbour", first),
+            "nor one from a machine no carry was asked back of"
+        );
+        let_back_under(&skiff, "s-harbour", first).expect("its name kept");
+        let_back_under(&skiff, "s-harbour", first).expect("kept again as it stands");
+        assert!(
+            lets_back(&skiff, "tern", "s-harbour", first),
+            "let under a name, it is let again under that one, which joins the first"
+        );
+        assert!(
+            !lets_back(&skiff, "tern", "s-harbour", other),
+            "and under no other, which would be a second arrival of the session"
+        );
+        assert!(
+            let_back_under(&skiff, "s-harbour", other).is_err(),
+            "nor is another name kept for it"
+        );
+        assert!(
+            lets_back(&skiff, "tern", QUEST, other),
+            "while one not yet let is let under any name of the room's"
+        );
+    }
+
+    // The same listing lets nothing an hour after its ask, nor one
+    // dated later than now, nor once the mark it sits beside is gone.
+    #[test]
+    fn what_a_carry_asked_back_listed_lets_nothing_past_its_hour_or_its_mark() {
+        let name = "tern-0123456789abcdef";
+        let now = std::time::SystemTime::now();
+        let (hour, minute) = (Duration::from_secs(60 * 60), Duration::from_secs(60));
+        let asked_at = |at: std::time::SystemTime| {
+            let skiff = skiff_asked_back();
+            listed_back(&skiff, &["s-harbour"], at);
+            skiff
+        };
+        assert!(
+            lets_back(&asked_at(now - hour + minute), "tern", "s-harbour", name),
+            "one asked within the hour is let"
+        );
+        assert!(
+            !lets_back(&asked_at(now - hour - minute), "tern", "s-harbour", name),
+            "one asked longer ago is not"
+        );
+        assert!(
+            !lets_back(&asked_at(now + 5 * minute), "tern", "s-harbour", name),
+            "nor one dated later than now, as one kept before the clock stepped back"
+        );
+        let skiff = asked_at(now);
+        skiff
+            .places
+            .take_home_no_more("tern", QUEST)
+            .expect("the mark taken away, as a carry answered as carried takes it");
+        assert!(
+            !lets_back(&skiff, "tern", "s-harbour", name),
+            "the mark gone, nothing is let"
+        );
+        listed_back(&skiff, &["s-harbour"], now);
+        assert!(
+            !lets_back(&skiff, "tern", "s-harbour", name),
+            "nor by a listing with no mark beside it"
+        );
+    }
+
+    // An ask's listing ends as its answer reaches the node, and a
+    // second ask of the same carry keeps the name the first let.
+    #[test]
+    fn what_a_carry_asked_back_listed_ends_with_its_answer_and_keeps_names_over_a_second_ask() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        let (name, other) = ("tern-0123456789abcdef", "tern-fedcba9876543210");
+        let first = listed_back(&skiff, &["s-harbour"], now);
+        assert!(
+            lets_back(&skiff, "tern", "s-harbour", name),
+            "the first ask lets what it listed"
+        );
+        let_back_under(&skiff, "s-harbour", name).expect("its name kept");
+        let second = listed_back(&skiff, &["s-harbour", "s-late"], now);
+        back_answered(&skiff, first);
+        assert!(
+            lets_back(&skiff, "tern", "s-harbour", name)
+                && !lets_back(&skiff, "tern", "s-harbour", other),
+            "the first answered, the second lets it under the name the first let and no other"
+        );
+        assert!(
+            lets_back(&skiff, "tern", "s-late", other),
+            "and what it alone listed"
+        );
+        back_answered(&skiff, second);
+        assert!(
+            !lets_back(&skiff, "tern", "s-harbour", name)
+                && !lets_back(&skiff, "tern", "s-late", other),
+            "the last ask answered, nothing is let"
+        );
+    }
+
+    // Council 000117: an ask its link dropped stood its hour with
+    // the name it let, and a later ask took that name over. A
+    // session that arrived, was carried out again and asked back
+    // within the hour arrives under a new name, which was refused:
+    // it had ended on the room and started nowhere. Council 000118:
+    // nor does the later ask take anything out of the dropped one,
+    // so a retry no link takes leaves what the first carry listed.
+    #[test]
+    fn a_session_asked_back_again_after_a_dropped_ask_let_it_is_let_under_a_new_name() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        let (name, other) = ("tern-0123456789abcdef", "tern-fedcba9876543210");
+        let first = listed_back(&skiff, &["s-harbour", "s-late"], now);
+        let_back_under(&skiff, "s-harbour", name).expect("its name kept");
+        back_dropped(&skiff, first);
+        let retry = listed_back(&skiff, &["s-harbour"], now);
+        assert!(
+            lets_back(&skiff, "tern", "s-harbour", other),
+            "asked back again, it is let under the name its new carry asks by"
+        );
+        // As a retry no link takes, or one refused, is answered.
+        back_answered(&skiff, retry);
+        assert!(
+            lets_back(&skiff, "tern", "s-harbour", name)
+                && !lets_back(&skiff, "tern", "s-harbour", other)
+                && lets_back(&skiff, "tern", "s-late", name),
+            "the retry answered with no arrival, the dropped ask lets what it listed as before"
+        );
+        let _again = listed_back(&skiff, &["s-harbour"], now);
+        let_back_under(&skiff, "s-harbour", other).expect("the new name kept");
+        assert!(
+            lets_back(&skiff, "tern", "s-harbour", other)
+                && !lets_back(&skiff, "tern", "s-harbour", name),
+            "let under the new name, it is let under no other"
+        );
+    }
+
+    // Council 000118: an ask in flight when the node stops is marked
+    // by nothing, so it read as one an end still held, and its name
+    // held a later ask as a dropped one's had. Council 000119: and
+    // the name it let lets no arrival again, as the book of starts
+    // an arrival asked again joins went with that run of the node.
+    #[test]
+    fn an_ask_an_earlier_run_of_the_node_kept_gives_a_later_ask_no_name() {
+        let skiff = skiff_asked_back();
+        let now = std::time::SystemTime::now();
+        let (name, other) = ("tern-0123456789abcdef", "tern-fedcba9876543210");
+        let since = now
+            .duration_since(std::time::UNIX_EPOCH)
+            .expect("after the epoch");
+        let at = u64::try_from(since.as_millis()).expect("a time that fits");
+        // As a run of the node before this one left it.
+        let left = serde_json::json!({"asks": [{
+            "id": 1, "at": at, "dropped": false, "by": 1,
+            "lets": {"s-harbour": name, "s-late": null},
+        }]});
+        let file = skiff
+            .places
+            .carry_from("tern", QUEST)
+            .join("asked-back.json");
+        fs::write(&file, left.to_string()).expect("left by an earlier run");
+        assert!(
+            lets_back(&skiff, "tern", "s-late", name),
+            "what it listed and let under no name is let yet"
+        );
+        let kept = let_back_under(&skiff, "s-late", name);
+        assert!(
+            kept.is_ok()
+                && lets_back(&skiff, "tern", "s-late", name)
+                && !lets_back(&skiff, "tern", "s-late", other),
+            "let by this run, it is let again under its name alone: {kept:?}"
+        );
+        assert!(
+            !lets_back(&skiff, "tern", "s-harbour", name)
+                && !lets_back(&skiff, "tern", "s-harbour", other),
+            "what it let under a name is let under none: its start may have begun"
+        );
+        let _again = listed_back(&skiff, &["s-harbour"], now);
+        assert!(
+            lets_back(&skiff, "tern", "s-harbour", other),
+            "asked back again, it is let under the name its new carry asks by"
+        );
+    }
+
+    // A listing that can't be read lets nothing, and no name can be
+    // kept with it, so the end that asks refuses the arrival.
+    #[test]
+    fn what_a_carry_asked_back_listed_that_cant_be_read_lets_and_names_nothing() {
+        let skiff = skiff_asked_back();
+        let name = "tern-0123456789abcdef";
+        let file = skiff
+            .places
+            .carry_from("tern", QUEST)
+            .join("asked-back.json");
+        fs::write(&file, "no listing").expect("a file that is none");
+        let kept = let_back_under(&skiff, "s-harbour", name);
+        assert!(
+            kept.is_err(),
+            "no name is kept with a listing that can't be read: {kept:?}"
+        );
+        assert!(
+            !lets_back(&skiff, "tern", "s-harbour", name),
+            "and it lets nothing"
+        );
+    }
+
     // Council 000115: taken whatever version it says, but only once
     // two looks at what this end forgot or let go of had passed it,
     // and those judge by the version too. So a done file handed
