@@ -632,28 +632,46 @@ fn a_logs_first_line_names_its_session() {
 
 #[test]
 fn a_go_names_the_session_that_carries_it_on() {
-    let held = |session: Option<&str>| Log {
-        turns: vec![turn(AT, &[(AT + 21_000, 4000, Stop::Done)])],
+    // A log of one go begun at `at`, opening with `session`.
+    let held = |at: i64, session: Option<&str>| Log {
+        turns: vec![turn(at, &[(at + 21_000, 4000, Stop::Done)])],
         session: session.map(str::to_owned),
         ..Log::default()
     };
-    let kept = |logs: &[(&str, Option<&str>)]| -> BTreeMap<String, Log> {
+    let kept = |logs: &[(&str, i64, Option<&str>)]| -> BTreeMap<String, Log> {
         logs.iter()
-            .map(|&(file, session)| (file.to_owned(), held(session)))
+            .map(|&(file, at, session)| (file.to_owned(), held(at, session)))
             .collect()
     };
-    let copied = kept(&[("a.jsonl", Some("first")), ("b.jsonl", Some("later"))]);
-    let named = painful_in(&copied, AT - 1, AT + 1);
-    assert_eq!(named.len(), 1, "a go copied into a later log is one go");
+    // The sessions the goes of `logs` begun around AT name, in order.
+    let sessions = |logs: &[(&str, i64, Option<&str>)]| -> Vec<Option<String>> {
+        let named = painful_in(&kept(logs), AT - 1, AT + 10);
+        named.into_iter().map(|pain| pain.session).collect()
+    };
+    let name = |session: &str| Some(session.to_owned());
+    // A log is named by when it was begun, so the later sorts after
+    // whatever follows the time in its name.
+    let first = "2026-11-11T15-00-00-000Z_b.jsonl";
+    let later = "2026-11-11T16-00-00-000Z_a.jsonl";
     assert_eq!(
-        named[0].session.as_deref(),
-        Some("later"),
-        "and is the session's that carries it on"
+        sessions(&[(later, AT, Some("later")), (first, AT, Some("first"))]),
+        [name("later")],
+        "a go copied into a later log is one go, the session's that carries it on"
     );
-    let unnamed = painful_in(&kept(&[("a.jsonl", None)]), AT - 1, AT + 1);
+    assert_eq!(
+        sessions(&[(first, AT, Some("first")), (later, AT, None)]),
+        [name("first")],
+        "a later log that names no session leaves a go it copied the earlier's"
+    );
+    assert_eq!(
+        sessions(&[(first, AT, Some("first")), (later, AT + 5, Some("later"))]),
+        [name("first"), name("later")],
+        "two sessions' goes begun in one second are each its own session's"
+    );
+    let unnamed = painful_in(&kept(&[(first, AT, None)]), AT - 1, AT + 1);
     let said = serde_json::to_string(&unnamed).expect("the day serializes");
     assert!(
-        unnamed.len() == 1 && !said.contains("session"),
+        unnamed.len() == 1 && !said.contains("\"session\":"),
         "a log that names no session leaves the go's line as it was: {said}"
     );
 }

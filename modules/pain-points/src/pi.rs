@@ -9,10 +9,10 @@
 //! logged or sent, and nothing kept counts its length or its words: the
 //! day file and the reading state hold times, flags and counts of
 //! messages, and the id each session's log opens with, so a go that
-//! lost him time names the session it was in. Tool calls, their results and what the agents wrote are never
-//! decoded: a tool result gives only the time and tool name at its line's
-//! head, and an assistant entry's content is skipped unread. Each line is
-//! dropped as soon as it's read.
+//! lost him time names the session it was in. Tool calls, their results
+//! and what the agents wrote are never decoded: a tool result gives only
+//! the time and tool name at its line's head, and an assistant entry's
+//! content is skipped unread. Each line is dropped as soon as it's read.
 
 mod lost;
 
