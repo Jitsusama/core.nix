@@ -196,6 +196,29 @@ kinds = ["page"]
 keys = ["zb"]
 kinds = ["page"]
 
+# The fold the cursor is in closed, opened and turned about, and every
+# fold closed and opened. No kind holds these: a surface whose page has
+# folds takes them.
+[acts.fold-close]
+keys = ["zc"]
+kinds = []
+
+[acts.fold-open]
+keys = ["zo"]
+kinds = []
+
+[acts.fold-toggle]
+keys = ["za"]
+kinds = []
+
+[acts.fold-close-all]
+keys = ["zM"]
+kinds = []
+
+[acts.fold-open-all]
+keys = ["zR"]
+kinds = []
+
 # To a bracket's other end, or with a count that percent of the way down.
 [acts.bracket]
 keys = ["%"]

@@ -1,6 +1,7 @@
 //! The window's side of a search of the cell's screen: what the line
 //! says of one that found nothing or went round an end, and the
-//! colours what it found, and what's selected, are lit in.
+//! colours what it found, what's selected and a closed fold are lit
+//! in.
 
 use std::io::Write;
 
@@ -9,7 +10,7 @@ use crossterm::style::Color;
 use super::Window;
 use crate::cell::Lit;
 use crate::frame::{Looks, Style};
-use crate::modes::Seek;
+use crate::modes::{Fold, Seek};
 use crate::seek::{End, Found};
 
 impl<Out: Write> Window<Out> {
@@ -41,6 +42,16 @@ impl<Out: Write> Window<Out> {
             found: over("strong", "raised"),
             current: over("on_accent", "accent"),
             selected: self.theme.ink("selection"),
+            folded: Style::inked(self.theme.ink("muted")),
+        }
+    }
+
+    /// Closes or opens the fold of the cell's screen the cursor is
+    /// in, or every fold, and says in Vim's own words where it's in
+    /// none.
+    pub(super) fn folds(&mut self, fold: Fold) {
+        if !self.joined.fold(fold) {
+            self.modes.note = Some(vec!["No fold found".to_owned()]);
         }
     }
 }
