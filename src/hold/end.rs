@@ -225,8 +225,10 @@ fn answering(dir: &Path, id: &str) -> io::Result<Answers> {
             // Nor is one whose record is longer than is read, which may
             // well run: what it names can't be told, and its record and
             // socket gone would leave its program where nothing finds it.
-            // Who answers at its socket is its holder, whatever it names.
+            // Who answers at its socket is its holder, whatever it names,
+            // where that socket is its own ([`its_own`]).
             if let Some(long) = longer(dir, id)
+                && its_own(&socket(dir, id))
                 && let Ok(answers) = std::os::unix::net::UnixStream::connect(socket(dir, id))
             {
                 let holder = listens(answers);
@@ -259,6 +261,21 @@ fn answering(dir: &Path, id: &str) -> io::Result<Answers> {
         ));
     }
     Ok(Answers::Read(one))
+}
+
+/// Whether what stands at `socket`, a hold's, is a socket itself and
+/// under that one name, as the one its holder bound there is: asked of
+/// the name and through no link. A connection follows a link, and a
+/// second name of another's socket reaches that one, so either laid
+/// there beside an over-long record would have whoever listens
+/// elsewhere named as the holder to end (HBZALA 91bc0037 on #1707).
+/// Such a one is as a holder gone. What stands there may still change
+/// between this look and the connection after it, for whoever writes
+/// in the folder of holds, which is its account's alone.
+fn its_own(socket: &Path) -> bool {
+    use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
+    fs::symlink_metadata(socket)
+        .is_ok_and(|found| found.file_type().is_socket() && found.nlink() == 1)
 }
 
 /// The process that listens at the far end of `answers`, a connection
