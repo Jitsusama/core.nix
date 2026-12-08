@@ -310,9 +310,9 @@ pub fn show(plan: &Plan, runs: &mut dyn Runs, units: &[String]) -> Result<Vec<Sh
 /// those still running that may not be as asked, with why: what
 /// systemctl said of the first of them it named, as [`of_one`] picks
 /// the line, since what it said first may be of another; what it said
-/// first where it named none of those asked; and where it named only
-/// others, that it said why of other work only and doesn't show this
-/// as asked.
+/// first where no line that says something names one of those asked;
+/// and where one names only others, that it said why of other work
+/// only and doesn't show this as asked.
 /// One that ended meanwhile is as good as frozen or thawed, so it isn't
 /// a failure; only one systemd shows as `inactive` or `failed` has
 /// ended, so one it shows reloading or stopping still runs, and so
@@ -348,7 +348,7 @@ pub fn settle(
         Err(unshown) => return Some((units.to_vec(), unshown_too(&why, &unshown))),
     };
     let freezes = verb == "freeze";
-    let unnamed = !units.iter().any(|unit| says_of(&why, unit));
+    let unnamed = !any_of(&why, units);
     let left = |unit: &&String| {
         let Some(shown) = now.iter().find(|shown| shown.id == **unit) else {
             return true;
@@ -366,13 +366,14 @@ pub fn settle(
     if left.is_empty() {
         return None;
     }
+    let others = why.lines().any(|line| says(line) && any_of(line, units));
     let said = match of_one(&why, &left, units) {
         Some(line) => line.to_owned(),
-        None if unnamed => first(&why).to_owned(),
-        None => {
+        None if others => {
             let asked = if freezes { "frozen" } else { "thawed" };
             format!("systemd said why of other work only, and doesn't show this {asked}")
         }
+        None => first(&why).to_owned(),
     };
     Some((left, said))
 }
@@ -387,13 +388,18 @@ pub fn settle(
 /// nothing, which is told as a failure with no cause. None where no
 /// line names one of those left.
 fn of_one<'a>(why: &'a str, left: &[String], asked: &[String]) -> Option<&'a str> {
-    let names = |line: &&str| left.iter().any(|unit| says_of(line, unit));
-    let free = |line: &&str| says(line) && !asked.iter().any(|unit| says_of(line, unit));
+    let names = |line: &&str| any_of(line, left);
+    let free = |line: &&str| says(line) && !any_of(line, asked);
     let told = why.lines().find(|line| names(line) && says(line));
     told.or_else(|| {
         why.lines().find(names)?;
         Some(why.lines().map(str::trim).find(free).unwrap_or_default())
     })
+}
+
+/// Whether `said` names one of `units`, as [`says_of`] reads a name.
+fn any_of(said: &str, units: &[String]) -> bool {
+    units.iter().any(|unit| says_of(said, unit))
 }
 
 /// Whether what systemctl said, `why`, names `unit`: whole, with
@@ -722,14 +728,12 @@ mod tests {
             (
                 format!("{title}\n{busy}"),
                 Some(busy),
-                "a line naming it in a title alone, which says nothing once plain, is \
-                 passed over for the one that says why",
+                "a line naming it in a title alone says nothing once plain, and is passed over",
             ),
             (
                 format!("{joined}\nSee \"systemctl status a.scope\" for details."),
                 Some(joined),
-                "a line that names it only as it stands and says why is told ahead of a \
-                 later one",
+                "a line naming it only as it stands that says why is told ahead of a later one",
             ),
             (
                 format!("warning: b.scope\n{coloured}"),
@@ -744,20 +748,24 @@ mod tests {
             (
                 format!("\u{1b}[0m\n  {unnamed}\n{title}\nlater"),
                 Some(unnamed),
-                "where only a line that says nothing names it, the first line of all \
-                 that says something is told, though it stands ahead of that line",
+                "where only a line that says nothing names it, the first line that says \
+                 something and names none of the work asked is told, though it stands \
+                 ahead of that line",
             ),
             (
                 format!("{other}\n{title}\n{unnamed}"),
                 Some(unnamed),
-                "a line of other work that was asked is passed over there, so its cause \
-                 isn't told of this",
+                "a line of other work that was asked is passed over there, not told of this",
+            ),
+            (
+                format!("{}\n{title}\n{unnamed}", coloured.replace("a.s", "b.s")),
+                Some(unnamed),
+                "as is one naming that work in colour",
             ),
             (
                 format!("{other}\n{title}"),
                 Some(""),
-                "and where no other line says a thing, nothing is, which is told as a \
-                 failure with no cause",
+                "where each line that says a thing names work asked, a line of nothing is told",
             ),
             (
                 other.to_owned(),
@@ -765,13 +773,9 @@ mod tests {
                 "where no line names it, none is told of it",
             ),
         ];
-        let (left, asked) = (["a.scope".to_owned()], ["a.scope", "b.scope"]);
+        let asked = ["a.scope", "b.scope"].map(str::to_owned);
         for (why, line, holds) in rows {
-            assert_eq!(
-                of_one(&why, &left, &asked.map(str::to_owned)),
-                line,
-                "{holds}"
-            );
+            assert_eq!(of_one(&why, &asked[..1], &asked), line, "{holds}");
         }
     }
 
