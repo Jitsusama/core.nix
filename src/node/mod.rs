@@ -59072,6 +59072,30 @@ exec sleep 30 >/dev/null 2>&1
         );
     }
 
+    // HBZALA b4291945: a start so judged that nothing refuses is
+    // started strictly fenced, so the log says why.
+    #[tokio::test]
+    async fn a_macs_log_says_why_a_starts_asker_was_judged_strict_by_a_listing_that_failed() {
+        use crate::declared::Kind;
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (mut link, mut start) = a_room_opening_nothing(dir.path());
+        link.processes = Arc::new(Processes::Listed(dir.path().join("no-tools")));
+        link.client = Some(58);
+        let judged = link.judged_arriving(&mut start, None).await;
+        let strict = By::Agent(Kind::Strict);
+        assert!(
+            matches!(&judged, Ok((declaring, by, _)) if (*declaring, *by) == (strict, strict)),
+            "its start is judged strictly fenced: {judged:?}"
+        );
+        let line = "the asker of a start, process 58, is judged a strictly fenced agent and \
+                    claimed by no session: this machine's `ps` listed nothing";
+        let said = crate::lines::said();
+        assert!(
+            said.iter().any(|one| one.starts_with(line)),
+            "the log says why, by the asker's own number: {said:?}"
+        );
+    }
+
     // Council 000041 (F18, F23; HBZALA 8859f549): a start may fence
     // itself tighter than the node judged it, and a Mac that told the
     // node's looser word would let its session be carried to looser
