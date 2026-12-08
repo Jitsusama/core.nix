@@ -31,7 +31,7 @@ use super::{
     Bad, Confirming, Marked, Outcome, SPLITS, World, ask_before_settling, attempt,
     attempt_confirming, breaks_at, clear_hold_of, failed_while_held, fixed_forward, last_failed,
     list_flaky_unless_mended, listed_on_main, lock, mark_failed_again, mark_of, pr_of, same_drv,
-    search, searches_in, settle, stands_unplaced, tell,
+    search, searched, searches_in, settle, stands_unplaced, tell,
 };
 use crate::state::{Owed, Ran, State, now, short};
 
@@ -844,17 +844,19 @@ impl<'a> Settler<'a> {
     }
 
     /// How many searches run side by side: what the room the net's count
-    /// names gives `SPLITS` merges a step each.
+    /// names, or the most of it the searches take, gives `SPLITS` merges
+    /// a step each.
     fn searches(&self) -> usize {
         searches_in(self.state.at_once)
     }
 
     /// How many merges a search's next step tries: the room the net's count
-    /// names, shared among the searches under way, and never fewer than
+    /// names, 24 at most, shared among the searches under way, and never
+    /// fewer than
     /// `SPLITS`. With room for twelve, a search alone tries twelve merges a
     /// step, and leaves a thirteenth.
     fn splits(&self) -> usize {
-        (self.state.at_once / lock(&self.queue).searching.max(1)).max(SPLITS)
+        (searched(self.state.at_once) / lock(&self.queue).searching.max(1)).max(SPLITS)
     }
 
     /// Settle `job` beside the rounds, unless one for its test is held:

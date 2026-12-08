@@ -129,12 +129,25 @@ pub const AT_ONCE: usize = 12;
 pub const AT_ONCE_SAID: &str = "MERGE_NET_AT_ONCE";
 
 /// The most a machine may say: four times `AT_ONCE`. A count past it
-/// is a slip, as 120 for 12, and a search alone would try that many
-/// merges a step, two runs each. It was twice `AT_ONCE`, six builders'
+/// is a slip, as 120 for 12. It was twice `AT_ONCE`, six builders'
 /// room, until 8 December: a room of 96 cores then ran 24 at a load
 /// mean of 33, its rounds bound by how many tests went at once, and 32
 /// was to be tried, which the net cut to 24.
 const AT_MOST: usize = 48;
+
+/// The most of the net's count that its searches take. Past it only
+/// the round and the quick look beside it grow with the count: each
+/// run opens a connection to the machine's nix store, a sandbox's door
+/// to it takes 256 callers (`modules/nix-daemon/nixos.nix`), and a run
+/// the door shuts out ends a search with nobody blamed. Searches at 32
+/// would have made the most a machine may see 276, and at 48, 454;
+/// held to this, it is 218 and 250.
+const SEARCHED: usize = 24;
+
+/// The room the searches take of a net that runs `count` at once.
+const fn searched(count: usize) -> usize {
+    if count > SEARCHED { SEARCHED } else { count }
+}
 
 /// Take the count the net's environment says, once, as the net starts:
 /// `state` carries it to everything that runs by it, and the net's log
@@ -221,7 +234,8 @@ fn counted(said: Option<&std::ffi::OsStr>) -> (usize, Option<String>) {
 /// and what settles beside them. A search's step tries the merges
 /// `Settler::splits` gives it, `FAILURES` runs to a merge, and keeps them
 /// until its slowest ends, so searches that start one after another take
-/// `count`, then half of it, then a third, each at least `SPLITS`; each
+/// `count` or `SEARCHED` where that is less, then half of it, then a
+/// third, each at least `SPLITS`; each
 /// also asks main's newest head beside its first step, as one search
 /// waiting for room does (`ASKS`). A flaky test's listing runs `FAILURES`
 /// more, a held test's run and a Mac's comparison one each, and the
@@ -230,9 +244,10 @@ fn counted(said: Option<&std::ffi::OsStr>) -> (usize, Option<String>) {
 /// 5 December the count was said to buy four times itself, which holds
 /// for no count: three buys 24.
 fn most(count: usize) -> usize {
+    let room = searched(count);
     let searches = searches_in(count);
     let merges: usize = (1..=searches)
-        .map(|under_way| (count / under_way).max(SPLITS))
+        .map(|under_way| (room / under_way).max(SPLITS))
         .sum();
     let alone = FAILURES * settling::ASKS + FAILURES + 2 + trailing::AT_ONCE;
     2 * count + FAILURES * (merges + searches) + alone
@@ -250,12 +265,13 @@ const SPLITS: usize = 3;
 
 /// How many failed tests' searches run side by side, each trying at least
 /// `SPLITS` merges a step, so together they fill the room the net's count
-/// names (`State::at_once`): as many as get `SPLITS` merges a step each,
-/// and one at least. On 9 November a round's failures were searched one
+/// names (`State::at_once`), or the most of it they take (`SEARCHED`):
+/// as many as get `SPLITS` merges a step each, and one at least. On 9
+/// November a round's failures were searched one
 /// after another, about an hour each, and the round at 7b2252da was three
 /// hours old with four still to search.
 const fn searches_in(room: usize) -> usize {
-    let searches = room / SPLITS;
+    let searches = searched(room) / SPLITS;
     if searches == 0 { 1 } else { searches }
 }
 
@@ -4275,7 +4291,19 @@ mod tests {
             );
         }
         // Each search still gets a step's merges, and one always runs.
-        for (room, searches) in [(12, 4), (6, 2), (5, 1), (3, 1), (24, 8), (2, 1), (0, 1)] {
+        // Past 24 no more search side by side than at it.
+        let rooms = [
+            (12, 4),
+            (6, 2),
+            (5, 1),
+            (3, 1),
+            (24, 8),
+            (32, 8),
+            (48, 8),
+            (2, 1),
+            (0, 1),
+        ];
+        for (room, searches) in rooms {
             assert_eq!(
                 searches_in(room),
                 searches,
@@ -4298,6 +4326,20 @@ mod tests {
             (3, 3 + 3 + 2 * (3 + 1) + 6 + 4),
             (6, 6 + 6 + 2 * (6 + 3 + 2) + 6 + 4),
             (12, 12 + 12 + 2 * (12 + 6 + 4 + 3 + 4) + 6 + 4),
+            (
+                24,
+                24 + 24 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 4,
+            ),
+            // Past 24 the searches take no more, so only the round and
+            // the quick look grow.
+            (
+                32,
+                32 + 32 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 4,
+            ),
+            (
+                48,
+                48 + 48 + 2 * (24 + 12 + 8 + 6 + 4 + 4 + 3 + 3 + 8) + 6 + 4,
+            ),
         ] {
             assert_eq!(most(count), at_most, "the most at once at {count}");
             let state = state("count-said").at_once(count);
@@ -4311,6 +4353,12 @@ mod tests {
             );
             assert_eq!(state.count(), Some((count as u64, None)), "kept for status");
         }
+        assert!(
+            most(AT_MOST) <= 256,
+            "the most a machine may see at the highest count passes the 256 callers \
+             a sandbox's door to the nix store takes: {}",
+            most(AT_MOST)
+        );
         let (count, why) = counted(Some(std::ffi::OsStr::new("2")));
         let wrong = state("count-wrong").at_once(count);
         count_told(&wrong, why.as_deref());
@@ -4357,12 +4405,13 @@ mod tests {
     fn a_search_alone_tries_as_many_merges_a_step_as_its_state_says() {
         // A search alone takes the round's room for its step, two runs to
         // a merge: at three, three merges of the twelve behind the head.
-        for count in [3, 6] {
+        // Past 24 it takes 24, of the 29 behind the head.
+        for (count, behind, tries) in [(3, 13, 3), (6, 13, 6), (32, 30, 24)] {
             let state = state("count-search").at_once(count);
             state.set_heads("s", "s").unwrap();
-            let merges: Vec<String> = (1..=13).map(|n| format!("m{n}")).collect();
+            let merges: Vec<String> = (1..=behind).map(|n| format!("m{n}")).collect();
             let mut world = Stand {
-                head: "m13".into(),
+                head: format!("m{behind}"),
                 merges: merges.clone(),
                 changed: changed("vm-a"),
                 runs_for: Duration::from_millis(100),
@@ -4373,12 +4422,12 @@ mod tests {
             }
             assert_eq!(
                 round(&world, &state, "s").unwrap(),
-                Round::Failed("m13".into())
+                Round::Failed(format!("m{behind}"))
             );
             let most = world.going.lock().unwrap().1;
             assert_eq!(
                 most,
-                FAILURES * count,
+                FAILURES * tries,
                 "a search told {count} ran {most} at once"
             );
         }
