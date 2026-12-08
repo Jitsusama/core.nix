@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use daemon_client::until;
 use serde_json::{Value, json};
 use terminal_kit::{Ink, Pen};
+use test_pace::Timed;
 
 mod shell_written;
 
@@ -170,7 +171,8 @@ fn it_resumes_what_a_scope_names_out_of_pis_reach() {
 /// to list units. Where `state` holds a file named `said`, as a case
 /// that hands the command one for what it notes leaves there, the
 /// mycelium keeps what it held when first asked, as
-/// `said-as-first-asked`.
+/// `said-as-first-asked`. Each also writes down when it ran in
+/// `asked-at`, which [`asked_at`] reads.
 fn pause_plan(state: &Path) -> PathBuf {
     let asked = state.join("asked");
     let fake = |name: &str| {
@@ -178,7 +180,8 @@ fn pause_plan(state: &Path) -> PathBuf {
         shell_written::program(
             &path,
             &format!(
-                "#!/bin/sh\necho \"{name} $*\" >> '{}'\n\
+                "#!/bin/sh\nread up _ < /proc/uptime && echo \"{name} $up\" >> '{stamps}'\n\
+                 echo \"{name} $*\" >> '{}'\n\
                  [ {name} = mycelium ] && [ -e '{said}' ] && [ ! -e '{said}-as-first-asked' ] \
                  && cp '{said}' '{said}-as-first-asked'\n\
                  [ -e '{}' ] && [ \"$2\" = list-units ] && for f in '{}'/stop-all-*.json; do \
@@ -194,6 +197,7 @@ fn pause_plan(state: &Path) -> PathBuf {
                 state.join("pineapple/paused").to_string_lossy(),
                 state.join("refuses").to_string_lossy(),
                 said = state.join("said").to_string_lossy(),
+                stamps = state.join("asked-at").to_string_lossy(),
                 unlists = state.join("unlists").to_string_lossy()
             ),
         );
@@ -219,6 +223,25 @@ fn stop_all(state: &Path, args: &[&str], pi_says: bool) -> Output {
         .expect("pineapple runs")
 }
 
+/// Which of [`pause_plan`]'s stand-ins ran and when, in the order they
+/// ran: each read the machine's own count of the time since it started
+/// as it began, so the time between two is the command's and none of it
+/// the test's own wait to be run. The machine counts in hundredths of a
+/// second and each reading is cut down to one, so two readings a second
+/// or more apart are never read as less.
+fn asked_at(state: &Path) -> Vec<(String, Duration)> {
+    let stamps = fs::read_to_string(state.join("asked-at")).unwrap_or_default();
+    stamps
+        .lines()
+        .filter_map(|line| {
+            let (name, at) = line.split_once(' ')?;
+            let (seconds, hundredths) = at.split_once('.')?;
+            let hundredths = seconds.parse::<u64>().ok()? * 100 + hundredths.parse::<u64>().ok()?;
+            Some((name.to_owned(), Duration::from_millis(hundredths * 10)))
+        })
+        .collect()
+}
+
 /// The command [`stop_all`] runs, for a case to hand an output of its own.
 fn stopping(state: &Path, args: &[&str], pi_says: bool) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_pineapple"));
@@ -230,8 +253,10 @@ fn stopping(state: &Path, args: &[&str], pi_says: bool) -> Command {
         // would read in place of the kit's.
         .env("XDG_CONFIG_HOME", state.join("config"))
         // What would ink a stream that is no terminal, so a case reads a
-        // note's words bare unless it asks for ink.
-        .env_remove("FORCE_COLOR");
+        // note's words bare unless it asks for ink, and what would have
+        // that ink be other than the sixteen colours a case's pen draws.
+        .env_remove("FORCE_COLOR")
+        .env_remove("COLORTERM");
     for var in ["PI_SESSION_ID", "PI_BASH_CALL", "PI_HOST_CONVERSATION"] {
         command.env_remove(var);
     }
@@ -389,6 +414,12 @@ fn a_stop_notes_whether_agents_here_are_held_before_it_asks_mycelium_a_thing() {
             // As the kit's own pen marks each where there is no theme,
             // which the case's config folder leaves the command without.
             let pen = Pen::new(Ink::sixteen(), None).onto(false);
+            assert!(
+                pen.marked("done", "success").starts_with('\u{1b}')
+                    && pen.marked("done", "success") != pen.marked("done", "warning"),
+                "the kit inks a mark with no theme, and success apart from warning, \
+                 without which these rows couldn't tell a note's ink or its role"
+            );
             let opens = if unlists {
                 let mark = pen.marked("caution", "warning");
                 format!("{mark}not all of agents' timers and work on ")
@@ -487,29 +518,20 @@ fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
         }
     }
     writes.set_nonblocking(false).expect("a socket that waits");
-    let began = Instant::now();
+    // How busy the machine is as the stop starts, and the six seconds
+    // one ask of mycelium is given, which the wait is held short of.
+    let pace = Timed::start().short_of(Duration::from_secs(6));
     let mut stopped = stopping(&state, &["stop", "all"], false)
         .stderr(OwnedFd::from(writes))
         .stdout(Stdio::piped())
         .spawn()
         .expect("pineapple runs");
-    let asks = |what: &'static str| {
-        let asked = state.join("asked");
-        move || fs::read_to_string(&asked).is_ok_and(|asked| asked.contains(what))
-    };
-    until(
-        "a stop whose note was never taken asked systemd nothing in ten seconds",
-        asks("systemctl "),
-    );
-    let here = Instant::now();
     until(
         "a stop whose note was never taken asked mycelium nothing in ten seconds",
-        asks("mycelium "),
-    );
-    let (asked_after, waited) = (began.elapsed(), here.elapsed());
-    until(
-        "a stop whose note was never taken didn't ask mycelium all it asks",
-        asks("mycelium starts stop"),
+        || {
+            fs::read_to_string(state.join("asked"))
+                .is_ok_and(|asked| asked.contains("mycelium starts stop"))
+        },
     );
     // The socket is still unread, so the stop ends with its note untaken.
     let deadline = Instant::now() + Duration::from_secs(10);
@@ -523,17 +545,28 @@ fn a_note_never_taken_costs_a_stop_a_second_and_neither_its_asks_nor_its_end() {
     }
     let said = stopped.wait_with_output().expect("pineapple ends");
     drop(reads);
+    // From the last thing asked of systemd, ahead of the note, to the
+    // first asked of mycelium, after it, as the stand-ins timed them.
+    let at = asked_at(&state);
+    let waited = at
+        .iter()
+        .position(|(name, _)| name == "mycelium")
+        .and_then(|first| at[first].1.checked_sub(at[..first].last()?.1));
     assert!(
-        asked_after >= Duration::from_secs(1),
+        waited.is_some_and(|waited| waited >= Duration::from_secs(1)),
         "the stop waits a second on its note before it asks mycelium, so that a note \
-         taken slowly is still said first; it asked after {asked_after:?}, so it didn't \
-         wait, or the socket took the note"
+         taken slowly is still said first; between its last ask of systemd and its \
+         first of mycelium lay {waited:?}, so it didn't wait, or the socket took the \
+         note: {at:?}"
     );
+    // A second's wait, two starts of a program and a write synced are
+    // within two seconds where the machine is idle.
+    let allowed = pace.allowed(Duration::from_secs(2));
     assert!(
-        waited < Duration::from_secs(6),
-        "and from its first ask of systemd to its first of mycelium it takes less than \
-         one ask of mycelium is given, which the note is said to spare Joel; it took \
-         {waited:?}, unless the machine had no time to give the stop"
+        waited.is_some_and(|waited| waited <= allowed),
+        "and it waits no more than the second, well short of what one ask of mycelium \
+         is given, which the note is said to spare Joel; between the two asks lay \
+         {waited:?}, where a machine as busy as this one is allowed {allowed:?}"
     );
     assert!(
         ended.is_some_and(|ended| ended.success())
