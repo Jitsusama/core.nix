@@ -252,6 +252,11 @@ reader.
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
+- `stands.rs`: `mycelium stands` asking how sessions stand by their
+  ids, of the node's own socket and of the worker socket a room's
+  session was told, by one line: a line printed for each in the order
+  asked with what the node named escaped, its answer as JSON, and a
+  refusal said as it came
 - `stays.rs`: `mycelium stays ROOM` asking this machine's node to lay
   the mark that keeps a room on the build it runs, `--lift` to lift
   it, and printing what the node answers stands

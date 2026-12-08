@@ -102,6 +102,13 @@ module of its `tests` that shares its helpers:
   read, a look that changes nothing writes nothing, a look forgets a
   session coming back through a turn, and a node starts over a line
   that left at the last time there is.
+- `stands_asked.rs`: how one session stands, answered by its id at
+  the node's own socket. It runs here, is parked to be woken or is
+  coming back through a turn, was carried only where its start was
+  marked, or ended here; and it isn't known wherever the record of
+  every end tells none: a reading that came up short or left a
+  presence out, a mark that can't be read, another machine's word,
+  a session older than the record. An ask names 256 ids at most.
 - `seated.rs`: a run a room's seat asks to its end on the room beside
   it, over a link whose two ends are both real. It is asked of the
   seat's own node's worker socket, carried by the end of the link the

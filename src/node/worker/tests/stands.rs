@@ -17,6 +17,7 @@ use crate::node::tests::{P4242, P4343};
 use crate::store::Store;
 use crate::store::memory::Memory;
 
+mod asked;
 mod drawn;
 mod filed;
 mod kept;

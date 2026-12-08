@@ -4,6 +4,9 @@ The tests of a worker's session that stands without a connection,
 past those in `../stands.rs`, each a module of it that shares its
 helpers:
 
+- `asked.rs`: how a session stands, asked by its id through the
+  worker socket by the line the node's own socket takes, answered
+  to a process in no hold and on a connection holding a presence.
 - `drawn.rs`: how a seat kept for a parked hold stands in the
   node's own records of sessions, which a launcher sorts them by:
   parked, by what the node kept, whatever its account marked.
