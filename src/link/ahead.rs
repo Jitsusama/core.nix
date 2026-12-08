@@ -219,4 +219,111 @@ mod tests {
             "what is owed ages as what is awaited does"
         );
     }
+
+    // Council 000144: the hour runs from when the line went, not
+    // from the time its id says. A room back from a stop of hours
+    // sends what its seats said before it, and each is owed again
+    // as its seat comes back.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_its_id_says_is_hours_old_is_kept_the_hour_after_it_went() {
+        let mut ahead = Ahead::default();
+        let old = said_at(NOW - 5 * 60 * 60 * 1_000, 0);
+        ahead.went("EBB002", &old);
+        tokio::time::advance(SHORT_OF_AN_HOUR).await;
+        ahead.keep(0);
+        ahead.behind(&ebb());
+        assert_eq!(
+            ahead.next(),
+            [old],
+            "a line sent hours before it went ahead is kept its hour"
+        );
+    }
+
+    /// Remembers `many` lines EBB002 said from [`NOW`] on, and
+    /// answers their ids, the oldest first.
+    fn went(ahead: &mut Ahead, many: usize) -> Vec<String> {
+        (0..many)
+            .map(|n| {
+                let id = said_at(NOW + i64::try_from(n).expect("a small number"), n);
+                ahead.went("EBB002", &id);
+                id
+            })
+            .collect()
+    }
+
+    // Council 000143: the bound is a keep's, not a pass's, whatever
+    // says a presence between two keeps.
+    #[test]
+    fn no_more_go_again_between_two_keeps_than_a_keeps_worth() {
+        let mut ahead = Ahead::default();
+        let ids = went(&mut ahead, A_KEEP + 1);
+        ahead.behind(&ebb());
+        assert_eq!(
+            ahead.next(),
+            ids[..A_KEEP],
+            "a keep's worth, the oldest first"
+        );
+        assert!(
+            ahead.next().is_empty() && ahead.left() == 1,
+            "no more until a keep, and one is left"
+        );
+        ahead.keep(NOW);
+        assert_eq!(
+            ahead.next(),
+            ids[A_KEEP..],
+            "the one left goes after a keep"
+        );
+    }
+
+    #[test]
+    fn what_is_owed_again_counts_toward_the_most_remembered() {
+        let mut ahead = Ahead::default();
+        went(&mut ahead, MOST);
+        ahead.behind(&ebb());
+        assert!(
+            ahead.is_full() && !ahead.waits(),
+            "all are owed, and it is full"
+        );
+        ahead.went("G0NE01", &said_at(NOW, MOST));
+        assert!(!ahead.waits(), "one more is remembered past the most");
+        assert_eq!(ahead.next().len(), A_KEEP, "a keep's worth goes");
+        ahead.went("G0NE01", &said_at(NOW, MOST));
+        assert!(ahead.waits(), "and there is room for one more");
+    }
+
+    #[test]
+    fn a_sender_longer_than_the_longest_is_remembered_by_no_line() {
+        let mut ahead = Ahead::default();
+        ahead.went(&"X".repeat(LONGEST + 1), &said_at(NOW, 0));
+        assert!(!ahead.waits(), "a sender past the longest was kept");
+        ahead.went(&"X".repeat(LONGEST), &said_at(NOW, 1));
+        assert!(ahead.waits(), "one as long as the longest is kept");
+    }
+
+    #[test]
+    fn forgetting_leaves_none_awaited_and_none_owed() {
+        let mut ahead = Ahead::default();
+        went(&mut ahead, 2);
+        ahead.behind(&ebb());
+        ahead.went("G0NE01", &said_at(NOW, 2));
+        ahead.forget();
+        assert!(
+            !ahead.waits() && ahead.left() == 0 && ahead.next().is_empty() && !ahead.is_full(),
+            "a line stood past the forgetting"
+        );
+    }
+
+    #[test]
+    fn what_is_owed_goes_oldest_first_whichever_name_brought_it() {
+        let mut ahead = Ahead::default();
+        let (first, second) = (said_at(NOW, 0), said_at(NOW + 1, 1));
+        ahead.went("ebb0x2", &second);
+        ahead.went("EBB002", &first);
+        ahead.behind(&["EBB0X2".to_owned(), "ebb002".to_owned()]);
+        assert_eq!(
+            ahead.next(),
+            [first, second],
+            "by the time each was sent, and by a name in either case"
+        );
+    }
 }

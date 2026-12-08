@@ -56256,6 +56256,205 @@ mod tests {
         assert_eq!(held.count(), 1, "said once a link: {said:?}");
     }
 
+    // Council 000143, what the say-again must not move, each held
+    // by no test as it landed. A line naming its sayer, which lives
+    // here as it goes, is the far end's once, though the link sends
+    // its words ahead of its presences as it opens and that sayer's
+    // presence moves after.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_naming_a_sayer_that_lives_here_goes_once() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (own, said) = line_to(0, "TIDE01", "@WREN09");
+        skiff.send_here(&own, said);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let mut heard = through_keeps(&mut lines, 2).await;
+        let busy = json!({"session": "tide01", "addresses": ["TIDE01"], "state": "busy"});
+        skiff.start_here("tide01", busy, true);
+        heard.extend(through_keeps(&mut lines, 2).await);
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, "tide01")),
+            "its sayer's presence was said: {heard:?}"
+        );
+        assert_eq!(
+            times(&heard, &own),
+            1,
+            "a living sayer's line went other than once: {heard:?}"
+        );
+    }
+
+    // A sender longer than the longest kept is remembered by no
+    // line. No address is so long, so the one such name a session
+    // answers to is its own id.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_signed_by_an_id_too_long_to_keep_goes_once_though_its_sayer_comes() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let long = "l0ng".repeat(17);
+        let (lengthy, said) = line_to(0, &long, "@WREN09");
+        skiff.send_here(&lengthy, said);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(times(&heard, &lengthy), 1, "it went once: {heard:?}");
+
+        let seat = json!({"session": long, "addresses": ["L0NG01"]});
+        skiff.start_here(&long, seat, true);
+        let heard = through_keeps(&mut lines, 2).await;
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, &long)),
+            "its sayer's presence was said: {heard:?}"
+        );
+        assert_eq!(
+            times(&heard, &lengthy),
+            0,
+            "a line of a sender too long to keep went again: {heard:?}"
+        );
+    }
+
+    // Two hundred go between two keeps, however many presences are
+    // said between them: thirteen seats back within a minute are
+    // thirteen such passes.
+    #[tokio::test(start_paused = true)]
+    async fn no_more_lines_go_again_between_two_keeps_whatever_presence_is_said() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let ahead = lines_of_ebb(&skiff, 201);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(times_in_all(&heard, &ahead), 201, "each went once");
+
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        until_went(&mut lines, &ahead, 200).await;
+        let mut between = Vec::new();
+        for other in ["ebb003", "ebb004"] {
+            let seat = seat_of(other, &other.to_ascii_uppercase(), "listening");
+            skiff.start_here(other, seat, true);
+            between.extend(heard_until(&mut lines, |frame| presence_of(frame, other)).await);
+        }
+        assert_eq!(
+            times_in_all(&between, &ahead),
+            0,
+            "the line past two hundred went ahead of a keep, behind another's presence: \
+             {between:?}"
+        );
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(
+            times_in_all(&heard, &ahead),
+            1,
+            "it went behind the keep after: {heard:?}"
+        );
+    }
+
+    // HBZALA's pin (7448b934): a machine known to be lasting says
+    // no line again, since what it kept unmarked was not all its
+    // own. The line is to a group, which such a machine sends
+    // whoever lives at the far end.
+    #[tokio::test(start_paused = true)]
+    async fn a_lasting_machine_says_no_line_again_behind_its_sayers_presence() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (ahead, said) = line_to(0, "EBB002", "#nobody");
+        skiff.send_here(&ahead, said);
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), false), HOME).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(times(&heard, &ahead), 1, "it went once: {heard:?}");
+
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let heard = through_keeps(&mut lines, 2).await;
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, "ebb002")),
+            "its sayer's presence was said: {heard:?}"
+        );
+        assert_eq!(
+            times(&heard, &ahead),
+            0,
+            "a lasting machine said a line again: {heard:?}"
+        );
+    }
+
+    // A session answers to each address it lists and to its id, and
+    // a line goes again as it went the first time, its path with
+    // it: the far end notes a worker's path only of the frame it
+    // keeps, which for a line it let go is the second.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_goes_again_as_it_went_by_any_address_its_sayer_lists() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let ahead = ["EBB002", "EBB0X2"].map(|from| {
+            let (id, said) = line_to(0, from, "@WREN09");
+            skiff.send_here(&id, said);
+            id
+        });
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let before = through_keeps(&mut lines, 2).await;
+        let seat = json!({"session": "lane-3", "addresses": ["EBB002", "EBB0X2"]});
+        skiff.start_here("lane-3", seat, true);
+        let after = through_keeps(&mut lines, 2).await;
+        for id in &ahead {
+            let went = before.iter().find(|frame| message_of(frame, id));
+            let again = after.iter().find(|frame| message_of(frame, id));
+            assert!(
+                went.is_some() && went == again,
+                "{id} went again other than as it first went: {went:?}, {again:?}"
+            );
+            assert_eq!(times(&after, id), 1, "and once: {after:?}");
+        }
+    }
+
+    // Council 000144: a room back from a stop of hours sends what
+    // its seats said before it, and its seats come back after a
+    // keep or two. The hour a line is remembered runs from when it
+    // went, whatever time its id says.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_its_id_says_is_hours_old_goes_again_behind_its_sayers_presence() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let old = recent(5 * HOUR, "EBB002", 0);
+        let said = json!({"id": old, "from": "EBB002", "to": ["@WREN09"], "text": "a line"});
+        skiff.send_here(&old, said);
+        let heard = through_keeps(&mut lines, 3).await;
+        assert_eq!(times(&heard, &old), 1, "it went once: {heard:?}");
+
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(
+            times(&heard, &old),
+            1,
+            "a line said hours before it went ahead went again other than once: {heard:?}"
+        );
+    }
+
+    // A line filed since it went leaves this machine no more, as
+    // none filed does: the say-again goes round the judging that
+    // holds every other send.
+    #[tokio::test(start_paused = true)]
+    async fn a_line_filed_since_it_went_ahead_isnt_said_again() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let skiff = skiff_among_rooms();
+        let (ahead, said) = line_to(0, "EBB002", "@WREN09");
+        skiff.send_here(&ahead, said.clone());
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (dir.path(), true), HOME).await;
+        let heard = through_keeps(&mut lines, 2).await;
+        assert_eq!(times(&heard, &ahead), 1, "it went once: {heard:?}");
+
+        let mut filed = said;
+        filed[FILED] = json!(true);
+        skiff.send_here(&ahead, filed);
+        let mut heard = through_keeps(&mut lines, 2).await;
+        skiff.start_here("ebb002", seat_of("ebb002", "EBB002", "listening"), true);
+        heard.extend(through_keeps(&mut lines, 2).await);
+        assert!(
+            heard.iter().any(|frame| presence_of(frame, "ebb002")),
+            "its sayer's presence was said: {heard:?}"
+        );
+        assert_eq!(
+            times(&heard, &ahead),
+            0,
+            "a line filed since it went was sent on: {heard:?}"
+        );
+    }
+
     /// A line skiff's own session said to wren's `ms_ago`, the `n`th.
     fn own_said_ago(skiff: &Memory, ms_ago: i64, n: usize) -> String {
         let own = recent(ms_ago, "TIDE01", n);
