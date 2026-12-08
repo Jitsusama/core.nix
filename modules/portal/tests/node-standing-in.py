@@ -97,6 +97,17 @@ DOING = {
     "ROOMS1": "Linking the rooms, the first pair again",
     "KEYS02": "Cutting the keys again",
 }
+# What one session says it did lately, the newest first, each so many minutes
+# before the last: more than a search lists of a cell with nothing typed.
+DID = (
+    "ROOMS1",
+    [
+        ("merge", "Link the Rooms a Pair at a Time"),
+        ("pr", "Link the Rooms a Pair at a Time"),
+        ("push", "rooms-link-in-pairs"),
+        ("commit", "feat(rooms): link a pair at a time"),
+    ],
+)
 
 
 def cells(*, needing: bool) -> list[dict[str, object]]:
@@ -178,14 +189,31 @@ def session(address: str, command: list[str]) -> dict[str, object]:
     }
 
 
+def events(address: str) -> dict[str, object]:
+    """Give what a session says it did lately, as its record holds it: nothing for most."""
+    if address != DID[0]:
+        return {}
+    did = [
+        {
+            "at": f"2026-12-08T20:{59 - minutes:02}:00Z",
+            "what": what,
+            "where": "github:rooms/core.nix",
+            "title": title,
+        }
+        for minutes, (what, title) in enumerate(DID[1])
+    ]
+    return {"events": did}
+
+
 def lines() -> list[dict[str, object]]:
-    """Give each session with the three lines it keeps, as the node lists them cut to those.
+    """Give each session with its three lines and what it did, as the node lists them cut so.
 
     One that has ended keeps none, and is listed by its key alone.
     """
     return [
         {"key": f"{SESSION}{address}", "kind": "session"}
         | ({} if address == ENDED else {"presence": presence(DOING.get(address, NOW[0]))})
+        | events(address)
         for address, _, _, _ in CELLS
     ]
 
@@ -224,7 +252,7 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
             ]
         }
     elif asked.get("ask") == "list" and asked.get("kind") == "session":
-        kept = asked.get("fields") == ["presence.strip"]
+        kept = asked.get("fields") == ["presence.strip", "events"]
         said |= {"records": lines() if kept else waits(needing=needing)}
     else:
         said |= {"error": "not here"}
