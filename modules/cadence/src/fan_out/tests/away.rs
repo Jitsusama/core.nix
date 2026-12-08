@@ -40,6 +40,19 @@ fn lacking(gone: &[&str]) -> Scene {
     scene
 }
 
+/// What is said at each of `turns`, the scene and the balance at each,
+/// read ten minutes apart from [`NOW`] with `sat` held between them.
+fn each_said(
+    sat: &mut BTreeMap<String, away::Sat>,
+    turns: &[(&Scene, &Vec<Machine>)],
+) -> Vec<Vec<Line>> {
+    turns
+        .iter()
+        .zip(0..)
+        .map(|((scene, facts), read)| away::lines(&scene.look(NOW + 600 * read), facts, sat, false))
+        .collect()
+}
+
 // A room that starts again reads ready with fewer sessions on it. One
 // that sat there and is a session nowhere at the room's second ready
 // read after is said once to the session that led it; one that came
@@ -141,14 +154,7 @@ fn a_room_that_stops_again_still_has_its_lost_said_at_its_next_ready_read() {
         (&two_lost, &ready),
         (&two_lost, &ready),
     ];
-    let mut sat = BTreeMap::new();
-    let said: Vec<Vec<Line>> = turns
-        .iter()
-        .zip(0..)
-        .map(|((scene, facts), read)| {
-            away::lines(&scene.look(NOW + 600 * read), facts, &mut sat, false)
-        })
-        .collect();
+    let said = each_said(&mut BTreeMap::new(), &turns);
     let counts: Vec<usize> = said.iter().map(Vec::len).collect();
     assert_eq!(
         counts,
@@ -196,8 +202,8 @@ fn a_room_the_balance_leaves_out_is_held_two_reads_and_let_go_at_the_third() {
     );
     assert!(
         second[0].text.contains(
-            "room-000001 (…000001) is in the node's balance again after a read that left it \
-             out. 1 of the sessions you lead that sat there are no longer sessions anywhere \
+            "room-000001 (…000001) is in the node's balance again after being left out of \
+             it. 1 of the sessions you lead that sat there are no longer sessions anywhere \
              (WORK02)."
         ),
         "{}",
@@ -219,8 +225,8 @@ fn a_room_the_balance_leaves_out_is_held_two_reads_and_let_go_at_the_third() {
 
 // A room said as ready again is said so to those its spell was said
 // to that are sessions still, each of those named to it then: a lead
-// that ended since is told nothing, and what it led isn't said as
-// another's.
+// that ended since is told nothing, and what it led is said to the
+// lead of them all under its name, not as another's.
 #[test]
 fn a_room_ready_again_is_said_only_to_those_its_spell_was_said_to_that_still_run() {
     let ready = balance(&[("room-000001", true), ("room-000002", true)]);
@@ -248,12 +254,268 @@ fn a_room_ready_again_is_said_only_to_those_its_spell_was_said_to_that_still_run
         "a lead that ended was told, or the room wasn't said as ready again"
     );
     assert!(
-        back[0]
-            .text
-            .contains("1 of the sessions you lead sat there (WORK04);"),
-        "what the ended lead led was said as another's: {}",
+        back[0].text.contains(
+            "4 sessions under you sat there (by lead: HUBAAA 3, LEAD01 1; led by you: WORK04);"
+        ),
+        "what the ended lead led was said as another's, or left out of the count: {}",
         back[0].text
     );
+}
+
+// The lead of them all, told of a spell by its own line alone where
+// it leads none that sat there, was told to seat nothing more there
+// too: it hears the room is ready again though the one lead told
+// beside it ended since.
+#[test]
+fn the_lead_told_of_a_spell_hears_it_ready_again_though_the_one_lead_ended() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let gone = balance(&[("room-000001", false), ("room-000002", true)]);
+    let (led_by_one, frozen) = (lacking(&["WORK04"]), without("room-000001"));
+    let turns = [(&led_by_one, &ready), (&frozen, &gone), (&frozen, &gone)];
+    let mut sat = BTreeMap::new();
+    let spell = each_said(&mut sat, &turns);
+    assert!(
+        spell[0].is_empty() && spell[1].is_empty(),
+        "a room ready, or not ready at one read, was said: {spell:?}"
+    );
+    assert_eq!(
+        told(&spell[2]),
+        ["HUBAAA", "ROOMS1", "LEAD01"],
+        "three led by one session didn't cost the lead of them all a line"
+    );
+    let hub_ended = lacking(&["HUBAAA", "WORK04"]);
+    let back = away::lines(&hub_ended.look(NOW + 1800), &ready, &mut sat, false);
+    assert_eq!(
+        told(&back),
+        ["LEAD01"],
+        "the lead told of the spell didn't hear the room ready again once the one lead ended"
+    );
+    assert!(
+        back[0].text.contains(
+            "reads ready again after 2 reads not ready, so work may be seated there again. 3 \
+             sessions under you sat there (by lead: HUBAAA 3);"
+        ),
+        "{}",
+        back[0].text
+    );
+}
+
+// A room the balance left out, then read ready from facts too old,
+// still counts as having been out: one gone with it is held as lost
+// at the room's next ready read from facts new enough, and said at
+// the one after.
+#[test]
+fn a_ready_read_from_facts_too_old_keeps_a_room_left_out_as_having_been_out() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let left_out = balance(&[("room-000002", true)]);
+    let old = json!({"machines": [
+        {"machine": "room-000001", "ready": true, "age": 601},
+        {"machine": "room-000002", "ready": true, "age": 5},
+    ]});
+    let stale = rooms::machines(&old.to_string()).expect("the balance reads");
+    let (whole, frozen, back) = (Scene::new(), without("room-000001"), lacking(&["WORK02"]));
+    let turns = [
+        (&whole, &ready),
+        (&frozen, &left_out),
+        (&frozen, &stale),
+        (&back, &ready),
+        (&back, &ready),
+    ];
+    let said = each_said(&mut BTreeMap::new(), &turns);
+    let counts: Vec<usize> = said.iter().map(Vec::len).collect();
+    assert_eq!(
+        counts,
+        [0, 0, 0, 0, 1],
+        "one gone with a room left out wasn't said after a read from facts too old: {said:?}"
+    );
+    assert!(
+        said[4][0].to == "HUBAAA"
+            && said[4][0].text.contains(
+                "is in the node's balance again after being left out of it. 1 of the sessions \
+                 you lead that sat there are no longer sessions anywhere (WORK02)."
+            ),
+        "{:?}",
+        said[4]
+    );
+}
+
+// A balance that names no room at all, while rooms are held, failed
+// to read them: nothing is counted as out, so sessions a lead ended
+// meanwhile are held as having left, and said to nobody.
+#[test]
+fn a_balance_that_names_no_room_counts_no_room_as_having_been_out() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let no_room = balance(&[]);
+    let (whole, ended) = (Scene::new(), lacking(&["WORK02", "WORK03"]));
+    let turns = [
+        (&whole, &ready),
+        (&ended, &no_room),
+        (&ended, &ready),
+        (&ended, &ready),
+    ];
+    let said = each_said(&mut BTreeMap::new(), &turns);
+    assert!(
+        said.iter().all(Vec::is_empty),
+        "sessions ended over a balance that named no room were said as lost: {said:?}"
+    );
+}
+
+// A balance that names no room while rooms are held would hold them
+// as they were for ever, and the signal would say nothing of any room
+// with no one told. Each such read is counted as the rooms' balance
+// unread, and the keeper is asked at the third running, as of any
+// record. A balance that names rooms again ends the count and what
+// the keeper was asked, so a later spell is asked of anew.
+#[test]
+fn a_balance_naming_no_room_is_asked_of_the_keeper_at_its_third_read_running() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let no_room = balance(&[]);
+    let (scene, unit) = (Scene::new(), Asked::default());
+    let mut state = State::default();
+    // What a read of `facts` asks the keeper, made as a run makes it.
+    let keeper_asked = |state: &mut State, facts: &[Machine]| -> Vec<String> {
+        let look = scene.look(NOW);
+        let of_rooms = away::due(&look, facts, state, false);
+        assert_eq!(of_rooms, Vec::new(), "a room that stayed ready was said");
+        let due = further(&unit, &look, state, Ok("")).0;
+        due.into_iter()
+            .filter(|line| line.to == KEEPER && line.asks)
+            .map(|line| line.text)
+            .collect()
+    };
+    let before = [
+        keeper_asked(&mut state, &ready),
+        keeper_asked(&mut state, &no_room),
+        keeper_asked(&mut state, &no_room),
+    ];
+    assert!(
+        before.iter().all(Vec::is_empty),
+        "the keeper was asked before the third read running that named no room: {before:?}"
+    );
+    assert_eq!(
+        keeper_asked(&mut state, &no_room),
+        [
+            "Cadence signal: its read of the rooms' balance has failed 3 reads running, so it \
+             says nothing that record would have it say until it reads again. That read's \
+             last words: \"it named no room, where 2 are held from the reads before; what is \
+             held of them is let go once 144 reads running name none\""
+        ],
+        "the keeper wasn't asked at the third read running whose balance named no room"
+    );
+    assert_eq!(
+        state.blind.get(away::BALANCE),
+        Some(&3),
+        "the reads that named no room weren't counted as the balance unread"
+    );
+    let named_again = keeper_asked(&mut state, &ready);
+    assert_eq!(
+        (named_again.len(), state.blind.len(), state.asked.len()),
+        (0, 0, 0),
+        "a balance that named its rooms again was asked of, or left the count standing"
+    );
+    let anew = [
+        keeper_asked(&mut state, &no_room),
+        keeper_asked(&mut state, &no_room),
+        keeper_asked(&mut state, &no_room),
+    ];
+    assert_eq!(
+        anew.map(|asked| asked.len()),
+        [0, 0, 1],
+        "a later spell of balances naming no room wasn't asked of anew at its own third"
+    );
+}
+
+// A day of balances naming no room lets go what was held of every
+// room, rooms deleted together being rooms no more: the read that
+// lets go says so, and the next holds nothing and counts nothing. A
+// balance that names a room, or one read with nothing held, is no
+// such read.
+#[test]
+fn a_day_of_balances_naming_no_room_lets_go_what_was_held() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let no_room = balance(&[]);
+    let scene = Scene::new();
+    let look = scene.look(NOW);
+    let mut sat = BTreeMap::new();
+    assert_eq!(
+        away::unnamed(&look, &no_room, &mut sat, 0),
+        None,
+        "a balance naming no room was counted unread with no room held"
+    );
+    let whole = away::lines(&look, &ready, &mut sat, false);
+    assert_eq!(whole, Vec::new(), "a room ready was said");
+    assert_eq!(
+        away::unnamed(&look, &ready, &mut sat, 5),
+        None,
+        "a balance that named its rooms was counted unread"
+    );
+    let held_yet = away::unnamed(&look, &no_room, &mut sat, 142);
+    assert!(
+        held_yet
+            .as_deref()
+            .is_some_and(|why| why.contains("where 2 are held")),
+        "the read before a day of them didn't say what is held: {held_yet:?}"
+    );
+    assert_eq!(
+        sat.len(),
+        2,
+        "what was held was let go before a day of reads"
+    );
+    assert_eq!(
+        away::unnamed(&look, &no_room, &mut sat, 143).as_deref(),
+        Some("it named no room for 144 reads running, so what was held of 2 rooms is let go"),
+        "the read that ends a day of them didn't say what it let go"
+    );
+    assert!(
+        sat.is_empty(),
+        "a day of reads naming no room let nothing go"
+    );
+    assert_eq!(
+        away::unnamed(&look, &no_room, &mut sat, 144),
+        None,
+        "a read after what was held was let go was counted unread"
+    );
+}
+
+// One gone a ready read before its room stopped went with the room,
+// the node dropping a room's sessions before the room: it is held as
+// lost at the room's next ready read and said at the one after. A
+// `show`, keeping nothing, says those lost at the read they're missed.
+#[test]
+fn one_gone_a_read_before_its_room_stopped_is_lost_with_it_and_a_show_says_it_at_once() {
+    let ready = balance(&[("room-000001", true), ("room-000002", true)]);
+    let gone = balance(&[("room-000001", false), ("room-000002", true)]);
+    let (whole, frozen, back) = (Scene::new(), without("room-000001"), lacking(&["WORK02"]));
+    let turns = [
+        (&whole, &ready),
+        (&back, &ready),
+        (&frozen, &gone),
+        (&back, &ready),
+        (&back, &ready),
+    ];
+    let said = each_said(&mut BTreeMap::new(), &turns);
+    let counts: Vec<usize> = said.iter().map(Vec::len).collect();
+    assert_eq!(
+        counts,
+        [0, 0, 0, 0, 1],
+        "one that left a read before its room stopped wasn't held as lost with it: {said:?}"
+    );
+    let lost = "reads ready again after one read not ready. 1 of the sessions you lead that \
+                sat there are no longer sessions anywhere (WORK02).";
+    assert!(
+        said[4][0].to == "HUBAAA" && said[4][0].text.contains(lost),
+        "{:?}",
+        said[4]
+    );
+    let mut sat = BTreeMap::new();
+    let before = away::lines(&whole.look(NOW), &ready, &mut sat, false);
+    let down = away::lines(&frozen.look(NOW + 600), &gone, &mut sat, false);
+    let shown = away::lines(&back.look(NOW + 1200), &ready, &mut sat, true);
+    assert!(
+        before.is_empty() && down.is_empty() && told(&shown) == ["HUBAAA"],
+        "a show didn't say one lost at the read it was missed: {shown:?}"
+    );
+    assert!(shown[0].text.contains(lost), "{}", shown[0].text);
 }
 
 // A room read ready from facts too old may be back or frozen: what is
@@ -275,13 +537,9 @@ fn a_ready_read_from_facts_too_old_neither_ends_a_spell_nor_counts_in_it() {
         (&frozen, &stale),
         (&frozen, &gone),
     ];
-    let mut sat = BTreeMap::new();
-    let said: Vec<usize> = turns
+    let said: Vec<usize> = each_said(&mut BTreeMap::new(), &turns)
         .iter()
-        .zip(0..)
-        .map(|((scene, facts), read)| {
-            away::lines(&scene.look(NOW + 600 * read), facts, &mut sat, false).len()
-        })
+        .map(Vec::len)
         .collect();
     assert_eq!(
         said,

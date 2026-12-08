@@ -723,6 +723,16 @@ def ride_back_held(shell: Shell, first: Json, third: Json, sat_at: float) -> Non
     away_began: float | None = still[-1].get("scrollBegan")
     back = shell.mark()
     shell.as_account(f"niri msg action focus-window --id {third['id']}")
+
+    def left_where_held(report: str) -> bool:
+        at = placed(report)
+        return at is not None and (bool(at.get("walk")) or abs(at["x"] - held) >= 1)
+
+    # The shell can hear niri's word of the keys before its word of the scroll back, and says
+    # the cat again where it was held, over its own column now, as it waits for the second
+    # (MarginCatCarried.js's backOn): a report sits_over takes for its seat. So the case waits
+    # first for the cat to leave where it was held, by a ride, a seat at once or a walk.
+    heard(shell, left_where_held, back)
     sits_over(shell, third, back)
     said, _ = shell.said_since(back)
     places = [placed(report[len(SITS) :]) for report in said if report.startswith(SITS)]

@@ -20,7 +20,10 @@
 //! copies held the copier's own error line in the record's place. A
 //! copy that has read and is there no longer is unread too, where one
 //! never laid is only absent: a folder emptied would else read as all
-//! being well.
+//! being well. Gone a day of reads it is taken as laid no more, the
+//! keeper asked a last time: the day is counted from its going, not
+//! from when it first went unread, so one long stale and then removed
+//! is asked of as any gone is.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -29,6 +32,7 @@ use std::path::Path;
 
 use serde_json::Value;
 
+use super::keeper::let_go;
 use super::{COSTS_THE_LEAD_AT, Gathered, Line, Look, State, stamped};
 
 /// A copy last read well longer ago than this many seconds is unread:
@@ -40,7 +44,9 @@ const TOO_OLD: i64 = 900;
 /// its copier stopped.
 const AHEAD_AT_MOST: i64 = 120;
 /// How many reads running a copy that was there may be gone before it
-/// is taken as laid no more: a day of reads ten minutes apart.
+/// is taken as laid no more: a day of reads ten minutes apart. A read
+/// that finds it there and unread for another reason is no read of
+/// it gone, and neither adds to the count nor ends it.
 const GONE_FOR: u32 = 144;
 /// How long a head may stand handed and not begun, in seconds, before
 /// it is said.
@@ -171,32 +177,48 @@ pub fn copied(
     table(&text, first).map(Some)
 }
 
+/// The one question of every copy let go whose question has yet to go
+/// ([`let_go`]), or none: due at each read until it has gone, whether
+/// or not the copies are read then, and of a copy no more once it
+/// reads again.
+pub(super) fn asked_a_last_time(state: &State) -> Option<Line> {
+    let_go(&state.let_go, GONE_FOR)
+}
+
 /// The read of each of the three copies in `folder`, gathered with the
 /// other records' reads: its rows' lines where it reads, and counted
 /// as unread where it doesn't. A copy that has read once and has no
 /// stamp or no file now is unread, by the name it is unread under for
 /// any other reason, so the keeper is asked of it as of those; gone
-/// [`GONE_FOR`] reads running, it is taken as laid no more and is
-/// absent, as one never laid is.
+/// more than [`GONE_FOR`] reads running, it is taken as laid no more
+/// and is absent, as one never laid is, and the keeper is asked of it
+/// a last time ([`asked_a_last_time`]).
 pub(super) fn gathered(folder: &Path, look: &Look, state: &mut State, got: &mut Gathered) {
     for copy in ALL {
         let what = format!("the {}", copy.what);
         match copied(folder, copy.file, copy.first, look.now) {
             Ok(Some(rows)) => {
                 state.copied.insert(copy.file.to_owned());
+                state.gone.remove(copy.file);
+                state.let_go.remove(&what);
                 let read = format!("{} {} read", rows.len(), copy.what);
                 got.read_as.push(read);
                 got.due.extend((copy.lines)(look, &rows, state));
             }
-            Ok(None) => {
-                let gone = got.was_blind.get(&what).copied().unwrap_or(0);
-                if state.copied.contains(copy.file) && gone < GONE_FOR {
+            Ok(None) if state.copied.contains(copy.file) => {
+                let before = state.gone.get(copy.file).copied().unwrap_or(0);
+                let gone = before.saturating_add(1);
+                if gone <= GONE_FOR {
+                    state.gone.insert(copy.file.to_owned(), gone);
                     got.went_unread(state, &what, "the copy that was there is gone");
                 } else {
                     state.copied.remove(copy.file);
+                    state.gone.remove(copy.file);
                     got.read_as.push(format!("no copy of the {}", copy.what));
+                    state.let_go.insert(what);
                 }
             }
+            Ok(None) => got.read_as.push(format!("no copy of the {}", copy.what)),
             Err(why) => got.went_unread(state, &what, &why),
         }
     }

@@ -9,36 +9,96 @@
 .pragma library
 .import "SlackUnreads.js" as Unreads
 
-// What each notice says of its message (Unreads.noticed), kept by the
-// notice: the shell keeps a notice's record until the daemon says it anew
-// (Notices.qml's made), so a notice is worded once, as a message is
-// (Unreads.worded), not at every change of the history it's in. Wording
-// one is a walk of its text letter by letter, and 856 of Joel's 1,000
-// notices held are Slack's.
-const sayings = new WeakMap();
+// What each notice says of its message (Unreads.noticed), kept under the
+// notice's id beside the record it was said of, so a notice is worded
+// once, as a message is (worded, below), not at every change of the
+// history it's in. Wording one is a walk of its text letter by letter,
+// and 856 of Joel's 1,000 notices held are Slack's. It stands on the
+// shell never changing a notice's record where it is: Notices.qml's took
+// keeps a record only while every field of it is as the daemon says, and
+// makes a new one otherwise, which is worded anew. Only a record is ever
+// asked: what isn't one is neither Slack's nor near any message. A plain
+// table, let go of by hand (forgotten), and never a WeakMap keyed by the
+// record: Qt 6.12's engine falls over once such a key is collected, its
+// table still comparing each key asked for against the one freed, and
+// that is the whole shell gone (seen in a check, 2026-12-08; the shell
+// keeps none, which the-shell-keeps-nothing-by-a-weak-key holds).
+const sayings = new Map();
 
 function saidBy(notice) {
-    if (notice === null || typeof notice !== "object") {
-        return null;
+    const had = sayings.get(notice.id);
+    if (had !== undefined && had.of === notice) {
+        return had.said;
     }
-    let said = sayings.get(notice);
-    if (said === undefined) {
-        said = Unreads.noticed(notice);
-        sayings.set(notice, said);
-    }
+    const said = Unreads.noticed(notice);
+    sayings.set(notice.id, { of: notice, said });
     return said;
 }
 
-// The messages held (each Unreads.worded) by who said them, since a
-// notice is only ever of one its sender said.
+// A message held with its wording (Unreads.wording), kept under the
+// message's conversation and time beside its record, which the daemon
+// replaces whole as it changes, so a reading words only the messages new
+// since rather than every one held again. A plain table too, where a
+// WeakMap by the record stood: that one's value held its key, so it let
+// no message go for the shell's life and looked each up among them all.
+const wordings = new Map();
+const placeOf = one => `${one.channel}:${one.ts}`;
+
+function worded(one) {
+    const had = wordings.get(placeOf(one));
+    if (had !== undefined && had.of === one) {
+        return had;
+    }
+    const said = Object.assign({ of: one }, Unreads.wording(one));
+    wordings.set(placeOf(one), said);
+    return said;
+}
+
+// How many more are kept than there are records held before those of
+// records gone are let go: the daemons let their oldest go one at a
+// time, so they're let go together now and then.
+const SPARE = 64;
+
+// Lets go of what `table` keeps of each record no longer among
+// `records`, and of one since said anew, once it keeps more than those
+// and a few spare: each is kept under `keyOf` of it as { of: the
+// record }. What stays is put in anew rather than the rest taken out,
+// since the shell's engine indexes a table again at each key taken out.
+// Answers how many it keeps.
+function letGo(table, records, keyOf) {
+    if (table.size > records.length + SPARE) {
+        const stay = [];
+        for (const one of records) {
+            const had = table.get(keyOf(one));
+            if (had !== undefined && had.of === one) {
+                stay.push([keyOf(one), had]);
+            }
+        }
+        table.clear();
+        for (const [key, had] of stay) {
+            table.set(key, had);
+        }
+    }
+    return table.size;
+}
+
+// Lets go of what is kept of the notices no longer among `notices` and
+// of the messages no longer among `held`. Answers how many sayings and
+// how many wordings are kept.
+function forgotten(notices, held) {
+    return [letGo(sayings, notices, notice => notice?.id), letGo(wordings, held, placeOf)];
+}
+
+// The messages held by who said them, since a notice is only ever of one
+// its sender said.
 function bySender(held) {
     const by = new Map();
-    for (const each of held) {
-        const theirs = by.get(each.one.who);
+    for (const one of held) {
+        const theirs = by.get(one.who);
         if (theirs === undefined) {
-            by.set(each.one.who, [each]);
+            by.set(one.who, [one]);
         } else {
-            theirs.push(each);
+            theirs.push(one);
         }
     }
     return by;
@@ -48,7 +108,7 @@ function bySender(held) {
 function couldBe(notice, by) {
     const said = saidBy(notice);
     return said === null ? []
-        : (by.get(said.who) ?? []).filter(each => Unreads.isNoticed(said, each));
+        : (by.get(said.who) ?? []).filter(one => Unreads.isNoticed(said, one, worded));
 }
 
 // The ids of Slack's own notices still unread whose message the daemon
@@ -64,33 +124,38 @@ function couldBe(notice, by) {
 // matched against the messages, and the rest only where one of those
 // found its message, and then only those come as Slack would raise one of
 // it, which their time alone says: a notice read long since is never
-// worded.
+// worded, nor a message no notice could be of by its sender, its time and
+// its place, nor any while none held was read in Slack. The daemon lets
+// every message go when it stops answering and holds 400 anew after.
 function readInSlack(notices, all) {
     const unread = (notices ?? []).filter(
         notice => notice?.read !== true && Unreads.isSlacks(notice));
     if (unread.length === 0) {
         return [];
     }
-    const held = (all ?? []).filter(Unreads.listable).map(Unreads.worded);
-    if (!held.some(each => each.one.done?.how === "readInSlack")) {
+    const held = (all ?? []).filter(Unreads.listable);
+    forgotten(notices, held);
+    if (!held.some(one => one.done?.how === "readInSlack")) {
         return [];
     }
     const by = bySender(held);
+    const keyOf = one => `${one.channel}:${one.ts}`;
     const alone = [];
     for (const notice of unread) {
-        const of = couldBe(notice, by);
-        if (of.length === 1 && Unreads.readAfter(of[0].one, notice.at)) {
-            alone.push({ id: notice.id, of: of[0] });
+        const could = couldBe(notice, by);
+        if (could.length === 1 && Unreads.readAfter(could[0], saidBy(notice).at)) {
+            alone.push({ id: notice.id, of: could[0] });
         }
     }
-    const claimed = new Map(alone.map(each => [each.of, 0]));
-    const near = notice => alone.some(each => Unreads.raisedFor(notice?.at, each.of.one));
+    // A notice's own time, not yet what it says, tells whether it's near.
+    const near = notice => alone.some(each => Unreads.raisedFor(notice?.at, each.of));
+    const claimed = new Map(alone.map(each => [keyOf(each.of), 0]));
     for (const notice of alone.length === 0 ? [] : notices.filter(near)) {
-        for (const each of couldBe(notice, by)) {
-            if (claimed.has(each)) {
-                claimed.set(each, claimed.get(each) + 1);
+        for (const one of couldBe(notice, by)) {
+            if (claimed.has(keyOf(one))) {
+                claimed.set(keyOf(one), claimed.get(keyOf(one)) + 1);
             }
         }
     }
-    return alone.filter(each => claimed.get(each.of) === 1).map(each => each.id);
+    return alone.filter(each => claimed.get(keyOf(each.of)) === 1).map(each => each.id);
 }

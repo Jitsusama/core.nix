@@ -192,6 +192,7 @@ fn go(
             reloads,
             backs,
         }),
+        session: None,
     }
 }
 

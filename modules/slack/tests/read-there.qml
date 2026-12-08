@@ -7,10 +7,13 @@
 // rewrote the history readThere is found from, a loop Joel's shell logged
 // on 2026-11-10. A change remakes only the parts whose keys it names: a
 // message heard leaves the conversations and Recent the same lists, and a
-// conversation gone leaves the messages.
+// conversation gone leaves the messages. And while an opening listens,
+// what finds the notices read there says what it took of a line, the
+// notices' or Slack's own, so a stall it holds names it.
 import qs
 import Quickshell
 import QtQuick
+import "Hearing.js" as Hearing
 
 ShellRoot {
     // A test that throws ends as a failure, rather than leaving qs running.
@@ -89,6 +92,28 @@ ShellRoot {
             fail("a conversation gone remade the messages or Recent");
         } else {
             console.log("remade only what was heard");
+            saysItsPart();
+        }
+    }
+
+    // The times aren't judged, only that each line's telling names it.
+    function saysItsPart() {
+        Hearing.listen(true);
+        Hearing.telling("notices", Date.now, () => {
+            Notices.history = Notices.history.concat([{ id: "n2", app: "Slack", entry: "slack",
+                summary: "[ada] from Ada Lovelace", body: "and the tests", at: 1001300,
+                read: false }]);
+        });
+        SlackSays.tell({ "slack-message:D1:1002.000100": { kind: "slack-message",
+            "slack-message": { channel: "D1", ts: "1002.000100", place: "Ada Lovelace",
+                who: "Ada Lovelace", first: "and the lint", text: "and the lint",
+                at: 1002000 } } });
+        const said = Hearing.listen(false).map(span => span.name);
+        const named = by => said.includes(`Slack's reading there after a line from ${by}`);
+        if (!named("notices") || !named("slack-unreads")) {
+            fail(`a line's reader of what's read there went unnamed: ${JSON.stringify(said)}`);
+        } else {
+            console.log("said its part of each line");
             Qt.exit(0);
         }
     }

@@ -89,7 +89,7 @@ mod seats;
 mod tests;
 mod waits;
 
-use keeper::{Blind, asked_of, failing, last_asked_at, last_words};
+use keeper::{Gathered, asked_of, failing, last_asked_at};
 use led::Session;
 use owed::{Owed, sends};
 use rooms::away;
@@ -269,10 +269,22 @@ pub struct State {
     /// The copies that have read, by file: one gone since is unread.
     #[serde(default)]
     copied: BTreeSet<String>,
+    /// How many reads running each of those has been gone, by file.
+    #[serde(default)]
+    gone: BTreeMap<String, u32>,
+    /// The copies let go whose last question to the keeper has yet to
+    /// go, each as the run's own line calls its record.
+    #[serde(default)]
+    let_go: BTreeSet<String>,
     /// What this read's rows unread held or let go, for the run's own
     /// line: never kept, and taken from here once the records are read.
     #[serde(skip)]
     noted: Vec<String>,
+    /// Why this read's balance told nothing of the rooms held, where it
+    /// named none ([`away::unnamed`]): never kept, and counted with the
+    /// records unread once those are read.
+    #[serde(skip)]
+    unnamed: Option<String>,
 }
 
 impl State {
@@ -569,7 +581,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), Failure> {
         now,
     };
     let mut due = rooms::lines(&look, &machines, &mut state.machines, asked.show);
-    due.extend(away::lines(&look, &machines, &mut state.away, asked.show));
+    due.extend(away::due(&look, &machines, &mut state, asked.show));
     let unanswered = node(&["unanswered", "-o", "json"]);
     let unanswered = unanswered.as_deref().map_err(String::as_str);
     let (more, read_as) = further(&asked, &look, &mut state, unanswered);
@@ -631,50 +643,11 @@ fn kept(kept_at: &Path, show: bool) -> Result<State, Failure> {
     Ok(State::default())
 }
 
-/// What the reads of the records beyond the node gather: the lines
-/// due, how each read went for the run's one line on stderr, how many
-/// reads running each record had gone unread before this one, and the
-/// records the keeper is asked of at this one.
-struct Gathered {
-    due: Vec<Line>,
-    read_as: Vec<String>,
-    was_blind: BTreeMap<String, u32>,
-    blind: Vec<Blind>,
-}
-
-impl Gathered {
-    /// A record, `what` as the run's own line calls it, that went
-    /// unread at this read for `why`: said on that line, and counted
-    /// on from the reads running it had gone unread before. Once it
-    /// is past a count the keeper is asked at and wasn't yet asked of
-    /// it at ([`last_asked_at`]), cadence's keeper is asked
-    /// of it, in the read's one question ([`asked_of`]): the signal
-    /// says nothing that record would have it say, and its silence
-    /// would else read as all being well. A record that reads is
-    /// counted no more, so a later spell of it unread is asked of
-    /// anew. The count is of reads the node answered at: a run whose
-    /// read of the node fails reaches no record, and neither adds to
-    /// it nor ends it.
-    fn went_unread(&mut self, state: &mut State, what: &str, why: &str) {
-        self.read_as.push(format!("{what} went unread: {why}"));
-        let before = self.was_blind.get(what).copied().unwrap_or(0);
-        let running = before.saturating_add(1);
-        state.blind.insert(what.to_owned(), running);
-        if last_asked_at(running) > state.asked.get(what).copied().unwrap_or(0) {
-            state.asked.insert(what.to_owned(), running);
-            self.blind.push(Blind {
-                what: what.to_owned(),
-                running,
-                last: last_words(why),
-            });
-        }
-    }
-}
-
 /// What the records beyond the rooms give: the lines due, and how each
 /// read went, for the run's one line on stderr. Each record unread at
 /// this read is counted anew from what the state held of it before,
 /// and what the keeper was asked of a record is let go once it reads.
+/// A balance that named no room of those held is counted with them.
 /// A question to the keeper kept as owed by an earlier form of this
 /// is let go: each record is asked of by its own count, at this read
 /// where it is due.
@@ -684,12 +657,10 @@ fn further(
     state: &mut State,
     unanswered: Result<&str, &str>,
 ) -> (Vec<Line>, Vec<String>) {
-    let mut got = Gathered {
-        due: Vec::new(),
-        read_as: Vec::new(),
-        was_blind: std::mem::take(&mut state.blind),
-        blind: Vec::new(),
-    };
+    let mut got = Gathered::anew(state);
+    if let Some(why) = state.unnamed.take() {
+        got.went_unread(state, away::BALANCE, &why);
+    }
     match asked
         .seats
         .as_deref()
@@ -744,6 +715,7 @@ fn further(
     state.unsent.retain(|owed| !owed.line.asks);
     state.asked.retain(|what, _| state.blind.contains_key(what));
     got.due.extend(asked_of(&got.blind));
+    got.due.extend(copies::asked_a_last_time(state));
     got.read_as.append(&mut state.noted);
     (got.due, got.read_as)
 }
