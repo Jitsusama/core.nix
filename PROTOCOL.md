@@ -14764,7 +14764,14 @@ ask, refused after a presence, its naming said on the node's log,
 as one that failed is. `mycelium holds self again -- <program>
 <argument>...` asks it of the worker socket its shell was
 told, with `--at-once` for `at_once`, and prints the answer; told no
-worker socket it names nothing and says to use `holds <id> again`.
+worker socket, as in a hold on the person's own machine, it writes
+the command in the file `MYCELIUM_AGAIN` names, whole, as the
+program itself may as it parks, and with `--at-once` the wake
+`MYCELIUM_WAKE` names, and prints `{"Ok": {"Named": {"held":
+"<id>"}}}`; a wake that can't be written takes the naming back. No
+command is refused there for what it runs: the folder is the
+account's own, and what it names starts as that account does. In
+no hold at all it names nothing and says so.
 `{"UnnameOwn": {}}` takes back what `AgainOwn` named for the hold
 its asker runs in, found and judged as `AgainOwn` finds and judges
 its asker: `<id>.again` is taken away, and with it `<id>.wake`
@@ -19715,7 +19722,16 @@ same way. Only where the system names no process at a socket is
 such an end refused while anything answers there, nothing
 signalled and nothing of it taken away, and it says which socket's
 listener to end by hand; once nothing answers, such an end takes
-what it left as a stale record goes. What lets a parked hold go
+what it left as a stale record goes. A holder is asked for only at
+a socket that stands there itself and under that one name: a link
+there, or a second name of another's socket, would have whoever
+listens elsewhere named, so such a one is as a holder gone, nothing
+signalled and what it left taken away, the link and never what it
+leads to. The number the kernel names is the one of the process
+that began to listen: a listener gone, its socket kept open by a
+child, leaves a number another process may take since, as each
+number a record names may be another's by the time it is signalled.
+What lets a parked hold go
 keeps one whose record is unread, since whether it stands parked
 can't be told. The
 program's process group is told to end (`TERM`) and has ten seconds,
