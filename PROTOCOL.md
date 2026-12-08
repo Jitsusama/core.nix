@@ -7644,7 +7644,11 @@ session says of itself:
   ask, and an `lsof` that does backs no claim. A killed tool is
   waited on one second more to end, so one the kernel can't end, as
   on a mount that answers nothing, holds the ask that much longer
-  and is then left where it is.
+  and is then left where it is. The node counts each tool from
+  before it starts until it was waited for and its output read to
+  the end, a tool so left among them, `ps` and `lsof` each apart,
+  and asks no more of one while 64 of it are counted: a tool not
+  asked tells nothing, as one cut off does.
   An `owner` that names a
   host proves nothing there, since no host's record is read. This
   fences habit alone, as it does for a session no fence holds
@@ -7667,9 +7671,10 @@ session says of itself:
   its command names in `PI_SANDBOX` after a leading `env`. They are
   kept in `holders-<realm>.json` beside `carries.jsonl`, in the
   node's own state. A holder whose start couldn't be listed is not
-  kept, and a start that fences itself tighter where the node can't
-  see it, as inside a script of its own, is kept by the node's
-  looser word. None of it is read from the
+  kept, and a start that fences itself tighter where the node
+  doesn't read it, as inside a script of its own or after an
+  option of `env` (`env -i PI_SANDBOX=strict pi`), is kept by the
+  node's looser word. None of it is read from the
   folder of holds, which a Mac keeps in its temporary folder, where
   a fenced command of the node's account may write (read on a Mac,
   8 December). That such a command can't write the node's state is
@@ -7695,7 +7700,10 @@ session says of itself:
   An asker no session claims is judged no looser
   than a hold on its line started in a fence, since only an agent's
   start is placed in one; a hold started in none, or a doubt, adds
-  nothing there. A process whose parent ended hangs off the first
+  nothing there, but for a listing the node never asked of `ps`,
+  its count of tools being full: that is read as strict, since a
+  process of the account can fill the count for one listing and
+  not the next. A process whose parent ended hangs off the first
   process, on no holder's line, and is judged by what its session
   says, or as the person where none claims it. Where a Mac's pi
   lays its own profile round each command, the fence told is the
@@ -12305,11 +12313,17 @@ health. So there an agent's steer marked as the person's can reach a
 session of that machine. It is kept as a habit there and not refused: a
 refusal would cost the person their own words while `ps` is slow and
 stop no agent, since a process an agent leaves behind already reads
-as the person's on a Mac. A steer from anyone else, such as the node's
-own `machine`, goes as before. This keeps an agent from speaking as the
-person by habit or mistake, not one set on it, since a process of the
-person's account can move itself into any unit of theirs, leave pi's
-line by forking twice, or write an inbox itself.
+as the person's on a Mac. A `ps` the node never asked is no such
+doubt and refuses the steer, saying to ask again: the node counts 64
+`ps` asked and not yet done with, or could start no thread to read
+what `ps` wrote. That is the node's own lack, which a process of the
+account could otherwise bring on to gain leave, and it lasts only
+until a tool left ends or a thread can be started. A steer from
+anyone else, such as the node's own `machine`, goes as before. This
+keeps an agent from speaking as the person by habit or mistake, not
+one set on it, since a process of the person's account can move
+itself into any unit of theirs, leave pi's line by forking twice, or
+write an inbox itself.
 
 `"Update"` asks `machine` to update itself to its configuration's main:
 this one through its updater, and one a link of this node's reaches
