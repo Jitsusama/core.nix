@@ -52728,6 +52728,57 @@ mod tests {
         );
     }
 
+    // Council 000110 (F2, F13, F24 and F26), 8 December 2026: a
+    // slice went behind every catch-up, and a keep is one of three
+    // things that start one. A watch that overflows, as a busy
+    // room's does, and a Have said again each drew the next two
+    // hundred at once, so the burst could come back under the load
+    // the pace was for; and the bound above could not fail for a
+    // day of 450 (F3, F10). Here the watch overflows twice before
+    // any keep, and a line said after is waited on, which the link
+    // takes up behind both: one slice has gone and no more. The log
+    // says the reading as it begins (F6, F14).
+    #[tokio::test(start_paused = true)]
+    async fn a_slice_of_a_days_reading_goes_at_a_keep_and_at_no_catch_up_between() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let room = dir.path().join("room");
+        made_by_tern(&room);
+        let skiff = skiff_among_rooms();
+        let own = own_said_since(&skiff, 3 * HOUR, 450);
+        let before = crate::lines::said().len();
+        let (_end, mut lines, _writing) = skiff_linking(&skiff, (&room, true), MAKER).await;
+
+        skiff.overflow();
+        skiff.overflow();
+        let after = own_said_ago(&skiff, 0, 9_000);
+        let heard = heard_until(&mut lines, |frame| message_of(frame, &after)).await;
+
+        assert_eq!(
+            own_among(&heard, &own),
+            (0..200).collect::<Vec<_>>(),
+            "a catch-up that was no keep's sent more of its day, or the first slice never went"
+        );
+        let begun = "skiff reads back 450 of its own sessions' lines from before this link's reach \
+                     for tern, a day back at most, 200 a keep";
+        let said: Vec<String> = (crate::lines::said().into_iter().skip(before))
+            .filter(|line| line.starts_with("skiff reads back "))
+            .collect();
+        assert_eq!(
+            said,
+            [begun],
+            "the log says a reading of more than a slice as it begins"
+        );
+
+        // A machine said ahead of a keep may still wait to be read,
+        // so the keeps are read until one sends any of the day.
+        let heard = keeps_until(&mut lines, |heard| !own_among(heard, &own).is_empty()).await;
+        assert_eq!(
+            own_among(&heard, &own),
+            (200..400).collect::<Vec<_>>(),
+            "the keep after sent other than the next slice"
+        );
+    }
+
     // And a link that ends amid a day's reading costs no more than
     // what its home wasn't heard past: each slice is marked as sent
     // once the link stood two keeps past it, at the keep after with
