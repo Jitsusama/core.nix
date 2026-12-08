@@ -537,6 +537,23 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 14 Nov: "delivering insane quality, both functionally, and by maintaining clean zones"
 - Over costs him: code that gets harder to change, so every later fix is slower to land.
 
+## Clean Zones Read Long Ago
+
+- Measures: `clean-zones-old`
+- Target: 2 days since code-health last read the repositories.
+- Joel, 14 Nov: "delivering insane quality, both functionally, and by maintaining clean zones"
+- Over costs him: the card goes on saying an old read's figures as now's, so a zone getting
+  messier isn't asked of anyone. The read is made once a day and a start a call stops ends
+  unfailed, so nothing else says when reads have stopped.
+
+## Repositories Left Out of the Read
+
+- Measures: `clean-zones-left-out`
+- Target: 0 repositories code-health's last read left out.
+- Joel, 14 Nov: "delivering insane quality, both functionally, and by maintaining clean zones"
+- Over costs him: a repository left out has no figures at all, so none of its lines says it is
+  getting messier, and every later start that day reads all the others again for it.
+
 ## Red Lines Falling
 
 - Measures: `red-lines-falling`

@@ -159,8 +159,13 @@ at the head stands.
 Where main's moves do reach one, it runs again at a
 head that holds main only where a revert comes too late for it: a test
 named to run whole, but for `vm-desktop-keeps-pace`, the one test
-`tools/merge-net/must-run.txt` says a revert mends. That test's pass at
-the head, and the pass of any test named by its subtests, stands while the
+`tools/merge-net/must-run.txt` says a revert mends, and a test of an area
+on that list that main itself moved since the head parted from it, which
+nothing has run with both changes. A lock main moved by inputs
+`lock-after.txt` lets through counts as those inputs' areas and not the
+lock's, and an area sent through one test end to end holds none. The pace
+test's pass at the head, and the pass of any other test that needn't run
+again, stands while the
 head is no more than ninety minutes behind main, counted from the first
 merge main made that the head lacks: a test of 26 minutes, or fifty
 minutes of subtests, can't pass at the main of the minute while main moves
@@ -223,9 +228,13 @@ source file it was built from, as git names it, and says which main
 holds otherwise, so a lane landing its own change can't be answered by
 rules main has left. An older merge-net builds main's with nix itself,
 asks it `needs` where the commit asked of is the one checked out, and
-hands it the ask, ending on its yes or no; where nix can't build it, or the
-merge-net handed the ask is older too, it refuses and gives the `nix
-build` that builds main's, and the one handed the ask says last to ask again.
+hands it the ask, ending on its yes or no; where nix can't build it, it
+refuses and gives the `nix build` that builds main's. A merge-net handed
+the ask that is older too, as where main moved merge-net while the head
+was weighed, hands it on the same way, four times in one ask at the most,
+and the last one handed it refuses and says last to ask again. One built
+at the very main it finds itself older than refuses at once, since
+building it again would give the same program.
 
 ## The Checks That Judge the Whole Tree
 
@@ -377,18 +386,32 @@ file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
 name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
-no such line; one whose change git can't read, or that meets main at
-more than one commit, where what it changes can't be told; and
+no such line; one whose change git can't read; and
 one changing a file of merge-net's that judges this: `gits.rs`, or under
 `earlier/` its `critical.rs`, `patch.rs`, `pins.rs`, `same.rs`, `seen.rs`
 or `under.rs`.
+
+A head that meets main at more than one commit, as one stacked on a change
+that landed after the head took main in, is judged by what it lands: main
+against the merge. Git reads its change from whichever of those commits it
+likes and a round from one of them, and from the wrong one a pin the head
+kept over main's shows as no change at all. Where what it lands pins
+outside code, or changes a file that judges this, it is told to take main
+in, whether or not a round read it: a merge of main leaves it meeting main
+at that commit alone, where it waits for a round as any head that pins.
+The merge is the plain one, whatever the tree's attributes or the asker's
+config say of how a file merges, since that is the merge that lands.
+One that lands nothing of the kind goes on as any head, though its change
+read from one of them holds a pin main already has.
 
 It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
 its context lines and whitespace, so a block moved within its file is
 another change. A round over a range of commits stands for its head only
-when the range starts on main, or its diff is the head's whole change
-against main, as from a stacked parent since squashed into main, so one
+when the range starts on main, at a commit that held each file the head
+pins or judges by as main did where the head left it or as main does
+now (one it carries in under a new name goes by the file it was), or its diff is the
+head's whole change against main, as from a stacked parent since squashed into main, so one
 over the newest commit alone doesn't. A stack round's witness counts too
 when its diff from the witness below it in that round is the head's
 change against main, as for an upper change rebased once the lower
@@ -404,8 +427,8 @@ it was under that commit. What the head pins was then read, and what else
 it adds merges as any change of ours does, on its green gate with its
 round beside it. A head that took main in and put a lock back as the
 commit read had it waits, since merging it undoes main's move unread; so
-does one that meets main at more than one commit, where which file main
-moved can't be told. A round that left a critical finding nobody decided,
+does one whose commit read meets main at more than one commit, where which
+file main moved can't be told. A round that left a critical finding nobody decided,
 or whose record can't be read, stands in for nothing, and neither does one
 only a mirror holds, since a mirror carries no findings.
 

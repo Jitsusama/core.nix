@@ -50,11 +50,10 @@ Provider {
         maker: provider
         drawn: provider.launcherOpen
         onSearched: words => provider.foundMore(
-            Date.now() - Math.max(provider.askedAt, ready.typedAt) < provider.freshFor)
+            Date.now() - Math.max(ready.askedAt, ready.typedAt) < provider.freshFor)
     }
     // What the history serves, for a reader told of each change it hears.
     readonly property alias served: ready
-    property real askedAt: 0
     readonly property int freshFor: 50
     standsForItsAnswer: true
     // What an emoji's drawer names its lines, made from its row as it's drawn (EmojiDrawer.js).
@@ -148,8 +147,6 @@ Provider {
                 grade: answer.keys.length > 0 ? answer.grade : 3,
                 found: answer.found
             };
-        if (ready.asking === typed)
-            provider.askedAt = Date.now();
         const goesOn = Search.goesOn(ready.found.words, typed);
         return Search.whileAsked(goesOn ? ready.foundRows(ready.found) : [], typed);
     }

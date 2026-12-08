@@ -51,6 +51,11 @@ Singleton {
         printErrors: false
     }
     readonly property string machine: hostname.text().trim()
+    // This machine as the node names it, read as it's asked
+    // (Pi.machineByNode): where a carry home goes.
+    function machineByNode() {
+        return Pi.machineByNode(node?.held ?? {});
+    }
 
     // This boot, which a record's owner names the boot it began in.
     FileView {
@@ -74,6 +79,7 @@ Singleton {
         Daemon {
             socket: root.nodePath
             kind: "session"
+            readBy: "sessions"
             // Only a change moving a session's `told`, or bringing or
             // taking one: of Joel's 103 sessions' 56 changes in a minute
             // on 2026-11-11, none moved it, and each change had woken the
@@ -110,6 +116,7 @@ Singleton {
         Daemon {
             socket: root.nodePath
             kind: "run"
+            readBy: "runs"
             changesDiffer: true
             answersWhole: true
         }
@@ -122,6 +129,7 @@ Singleton {
         Daemon {
             socket: root.nodePath
             kind: "talk"
+            readBy: "talks"
             changesDiffer: true
             answersWhole: true
         }
@@ -154,6 +162,11 @@ Singleton {
     // and neither did a change moving no session's `told`, which a node
     // that holds none back still sends (Pi.movesRead): its sessions stay
     // as they were sorted, their keys placed anew at the next that does.
+    // The sorting is noted under the line, and the lists are set inside
+    // the node's telling, so a reader that setting them runs says what it
+    // did under the line too (Hearing.js's telling), as Sessions' reliving
+    // and For You's holding do: a stall hearing a session's line named
+    // nothing of what it ran.
     function resort(answer) {
         if (answer.records === undefined && answer.changed === undefined
             && answer.gone === undefined)
@@ -165,8 +178,17 @@ Singleton {
         const heard = Object.keys(unplaced);
         for (const key of heard)
             delete unplaced[key];
-        sorting = Pi.resorted(node?.held ?? {}, placedBy, heard);
-        sorted();
+        const from = node?.noting() ?? -1;
+        const next = Pi.resorted(node?.held ?? {}, placedBy, heard);
+        node?.noted("sorting", from);
+        const tell = () => {
+            sorting = next;
+            sorted();
+        };
+        if (node)
+            node.telling(tell);
+        else
+            tell();
     }
     // The keys the node's changes named or let go since it last sorted,
     // heard before each change is told (Daemon.qml), and each key's place

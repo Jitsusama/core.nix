@@ -147,7 +147,7 @@ pub fn first(
 }
 
 /// How an area's path names a check that moved rather than a file.
-const CHECK: &str = "check:";
+pub(crate) const CHECK: &str = "check:";
 
 /// How an area's path names a flake input whose lock moved alone, let
 /// through by `lock-after.txt`, rather than a file.

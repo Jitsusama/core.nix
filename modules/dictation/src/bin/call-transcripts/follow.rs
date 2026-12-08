@@ -49,6 +49,7 @@ use crate::book::{Record, Shared, now};
 use crate::hear::Job;
 use crate::meeting::{self, Meeting};
 use crate::notices;
+use crate::pipe::Roomy;
 
 /// How long a link asked for may take to show before it's asked again.
 const LINKING: Duration = Duration::from_secs(2);
@@ -533,7 +534,9 @@ impl Recorder {
             .spawn()
             .map_err(|why| format!("pw-record wouldn't start: {why}"))?;
         let out = child.stdout.take().ok_or("pw-record has no output")?;
-        hold_more(&out);
+        // Asked to hold 16 s rather than the second it's made with, and
+        // asked again as it's read for as long as that's refused (pipe.rs).
+        let out = Roomy::over(out, name);
         let (key, jobs) = (key.to_owned(), jobs.clone());
         thread::spawn(move || hear_side(out, &key, side, since, &jobs));
         Ok(Self {
@@ -558,30 +561,6 @@ impl Recorder {
 /// only its own sound.
 fn props(name: &str) -> String {
     format!("{{ node.name = \"{name}\" node.description = \"Call transcript\" node.async = true }}")
-}
-
-/// How much a recorder's pipe holds: 1 MiB, about 16 s of its sound, the
-/// most an account may ask for.
-const PIPE_BYTES: i32 = 1 << 20;
-
-/// `fcntl`'s ask to resize a pipe, Linux's own.
-const F_SETPIPE_SZ: i32 = 1031;
-
-unsafe extern "C" {
-    fn fcntl(fd: i32, cmd: i32, ...) -> i32;
-}
-
-/// Lets a recorder's pipe hold about 16 s rather than its default of
-/// one, since this runs in background.slice, behind everything Joel uses:
-/// on a loaded machine the reader can wait seconds for its turn, and a
-/// full pipe would lose the call's sound.
-fn hold_more(out: &std::process::ChildStdout) {
-    use std::os::fd::AsRawFd;
-    // SAFETY: the descriptor is the pipe's, open while `out` lives.
-    if unsafe { fcntl(out.as_raw_fd(), F_SETPIPE_SZ, PIPE_BYTES) } < 0 {
-        let why = std::io::Error::last_os_error();
-        eprintln!("call-transcripts: the recorder's pipe stays small: {why}");
-    }
 }
 
 /// Reads one side's sound until its recorder stops, giving each take it

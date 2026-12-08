@@ -35,6 +35,7 @@ import Quickshell.Io
 import QtQuick
 import "PiSource.js" as Pi
 import "GivingBack.js" as GivingBack
+import "Hearing.js" as Hearing
 import "Kept.js" as Kept
 import "Places.js" as Places
 import "Reopening.js" as Reopening
@@ -5393,7 +5394,12 @@ Singleton {
     // keyed "__proto__" is kept as any other.
     readonly property var copied: ({ live: Object.create(null), resting: Object.create(null),
         ending: Object.create(null) })
+    // Run inside the node's telling of a session's line (PiSource.qml's
+    // resort), it says what it took in two parts while an opening listens:
+    // working out what moved, and setting it, which runs every reader of
+    // the lists there and then, less what a reader says of itself.
     function relive() {
+        const from = Hearing.reading();
         // It reads nothing but its record, which Pi.keptBy relies on.
         const kitted = record => {
             const kitty = kittyOfWindow(record.window);
@@ -5416,20 +5422,26 @@ Singleton {
         // collection each time (as PiSource.js's alike says).
         const first = !relived;
         relived = true;
-        if (first || !Pi.alike(resting, sleeping))
+        const rests = first || !Pi.alike(resting, sleeping);
+        const ends = first || !Pi.alike(ending, ended);
+        const lives = first || !Pi.alike(live, next);
+        Hearing.read(() => "sessions' reliving after", from);
+        const telling = Hearing.reading();
+        if (rests)
             resting = sleeping;
-        if (first || !Pi.alike(ending, ended))
+        if (ends)
             ending = ended;
-        if (!first && Pi.alike(live, next))
-            return;
-        const by = {};
-        for (const record of next) {
-            for (const address of record.presence.addresses)
-                by[address] = record.presence;
+        if (lives) {
+            const by = {};
+            for (const record of next) {
+                for (const address of record.presence.addresses)
+                    by[address] = record.presence;
+            }
+            present = by;
+            live = next;
+            ask();
         }
-        present = by;
-        live = next;
-        ask();
+        Hearing.read(() => "sessions' telling after", telling);
     }
 
     // niri's windows as the windows daemon serves them, each its record
@@ -5592,6 +5604,9 @@ Singleton {
     // names each session's machine by.
     readonly property string realm: PiSource.realm
     readonly property string machine: PiSource.machine
+    function machineByNode() {
+        return PiSource.machineByNode();
+    }
 
     // The node's sessions, as pi's source holds them (PiSource.qml): its
     // socket, its link, and the folder of parked sessions' markers. Sorted

@@ -47,6 +47,7 @@ import qs
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "Hearing.js" as Hearing
 import "Reopening.js" as Reopening
 import "WantsLeft.js" as WantsLeft
 
@@ -1483,7 +1484,9 @@ ShellRoot {
         // node said of it: running here, now in kitty 600's first window,
         // which nothing named.
         // Its terminal is read shut, so the node tells a new digest.
+        // Heard as an opening listens, as the next case reads.
         stage = "differing";
+        Hearing.listen(true);
         tell({
             changed: [{
                 key: "session:s-NOWIN6",
@@ -1498,6 +1501,18 @@ ShellRoot {
         const unseen = find("NOWIN6");
         if (!unseen || !unseen.presence.busy || !unseen.window)
             return;
+        // "hearing a line from mycelium/work" led the longest stall of 5
+        // of Joel's 7 openings on 2026-12-08, 14 to 65 ms, and named
+        // neither which of the shell's six connections to the node heard
+        // it nor any part of what it ran.
+        const by = " a line from mycelium/harbour for sessions";
+        const noted = Hearing.listen(false).map(span => span.name)
+            .filter(name => name.endsWith(by)).map(name => name.slice(0, -by.length));
+        expect("a session's line heard as an opening listens says whose it was, its sorting,"
+            + " and what Sessions did with it in two parts",
+            noted.filter((name, at) => noted.indexOf(name) === at).join(", ")
+                === "parsing, comparing, sorting, sessions' reliving after,"
+                    + " sessions' telling after, hearing", JSON.stringify(noted));
         expect("a change saying only what differs keeps the rest", unseen.here
             && JSON.stringify(unseen.kitty) === '{"socket":"unix:@kitty-600","window":1}',
             JSON.stringify(unseen));

@@ -603,6 +603,13 @@ Scope {
     property var found: Found.foundOf(null, null)
     readonly property var foundMade: ({})
     property string asking: ""
+    // When the words asked were asked, for a place to tell an answer come within a frame of
+    // its key from one come late. Stamped once, as the ask is made: a place stamping it at each
+    // search of words still asked took a late answer as its key's own wherever anything
+    // searched again meanwhile, as the answer to the letters before does, and the cursor left
+    // a row moved to for the first (a council, 2026-12-08). Words asked again at a hello keep
+    // their key's time, as those typed inside a row do (`typedAt`).
+    property double askedAt: 0
     // How many times the search has ended, so an answer asked before it
     // last did is let go.
     property int searchesEnded: 0
@@ -649,6 +656,8 @@ Scope {
         if (asking !== words && lostTwice !== words && asks && link) {
             asking = words;
             lost = null;
+            if (reasked !== words)
+                askedAt = Date.now();
             const ask = { ask: "search", place: ready.place, words: words };
             const ending = searchesEnded;
             link.find(most > 0 ? Object.assign(ask, { most: most }) : ask,
@@ -761,20 +770,45 @@ Scope {
     // key, as the search is.
     property var typedLost: null
     property string typedReasked: ""
+    // What was last listed inside a row, as `within` and its words, which tells words typed
+    // back to from the same words listed again (typedIn).
+    property string typedListed: ""
 
     // The rows made of `words` typed inside `within`'s row, or null where it
-    // can't answer; its last answer there stays till the next (`searched`).
+    // can't answer; its last answer there stays till the next (`searched`). Listing words
+    // other than those last listed is a key's doing; the same again is a refresh's, a late
+    // answer's take-in or the rows let go, which may come while the next key is held for its
+    // answer and lets no ask go: let go there, that key's answer was dropped, the key listed
+    // without it and its words asked a second time (a council, 2026-12-08).
     function typedIn(within, words) {
+        const asked = `${within}\n${words}`;
+        const rows = typedTaken(within, words, typedListed !== asked);
+        typedListed = asked;
+        return rows;
+    }
+
+    // typedIn's rows, asking the daemon where the words aren't answered or asked. `typedBack`
+    // says a key brought these words, by its weighing (typedAwaits) or its listing.
+    function typedTaken(within, words, typedBack) {
         const asked = `${within}\n${words}`;
         if (typedLost !== null && `${typedLost.within}\n${typedLost.words}` !== asked)
             typedLost = null;
         if (typedReasked !== asked)
             typedReasked = "";
-        if (typedAsking !== asked && !(typing.within === within && typing.words === words)) {
+        const answered = typing.within === within && typing.words === words;
+        if (typedAsking !== asked && !answered) {
             if (!link)
                 return null;
             typedAt = Date.now();
             typedAsk(within, words);
+        } else if (answered && !typing.refused && typedBack && typedAsking !== asked) {
+            // Typed back to words already answered, as a letter and a Backspace are, the ask
+            // for the words typed over is let go: taken, its answer stood as these words',
+            // which were then asked and taken a second time, so a group of Emoji listed gra's
+            // few for gr, the cursor sent to the first, until gr's own came back (a council,
+            // 2026-12-08). Words the daemon refused aren't answered: the ask typed over is
+            // kept, since its answer coming is what has them asked again.
+            typedAsking = "";
         }
         if (typing.within !== within)
             return [];
@@ -784,9 +818,15 @@ Scope {
 
     // Whether `words` typed inside `within`'s row wait on the daemon's answer, asked now if they
     // aren't yet, as typedIn asks them, so a place can have the launcher hold a key's list for
-    // it a moment (Provider.qml's awaits). None waits once answered, or with no daemon to ask.
+    // it a moment (Provider.qml's awaits). None waits once answered, or with no daemon to ask:
+    // its wire gone, nothing is asked here, since the link answers such an ask at once, with
+    // nothing, and that answer tells the launcher its rows changed (`searched`) from inside the
+    // very weighing of whether to hold the key (a council, 2026-12-08). The search asks it then,
+    // as it did before any key here was held.
     function typedAwaits(within, words) {
-        typedIn(within, words);
+        if (!link || link.wire === null)
+            return false;
+        typedTaken(within, words, true);
         return typedAsking === `${within}\n${words}`;
     }
 
@@ -798,7 +838,8 @@ Scope {
 
     // What was typed inside a row as the daemon went, asked once more as it comes back. It's
     // still timed from its key (`typedAt`), so its answer says how long after the key it
-    // came, and Emoji keeps its rows in place, as for a search asked again.
+    // came, and Emoji takes it as an answer come late, never as its key's own search, as for
+    // a search asked again.
     function typedReask() {
         const was = typedLost;
         typedLost = null;
@@ -852,6 +893,7 @@ Scope {
         typedAsking = "";
         typedLost = null;
         typedReasked = "";
+        typedListed = "";
     }
 
     // The rows an answer found, in its order, each as the place made it.

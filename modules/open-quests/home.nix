@@ -18,6 +18,19 @@
 # The folder is one another machine has a hand in, and the lines are
 # whatever a session wrote, so the unit is held to what it is for: it can
 # write only that folder and its own state, and reaches no network.
+#
+# The record kept there comes back into the same folder as plain text,
+# `open-work.txt`. Where the account serves local sites, a second timer
+# lays it as their open-work page (open-work-page.py says how), so the
+# page follows the record with no hand. The text is another machine's, so
+# the page is made here from it, every character escaped, and the unit
+# that makes it is given the record's folder, the page's and its own
+# state's and nothing else of the account's home. It keeps the last whole
+# record there, so a record that can't be shown, or is gone, leaves a
+# page that shows the last one and says how old it is. The page is this
+# unit's alone to write: a row for it among the sites' must ask for no
+# strip, which the home would write into it and the next pass take out
+# again.
 {
   config,
   lib,
@@ -28,27 +41,12 @@ let
   inherit (config.jitsusama.open-quests) into;
   package = pkgs.callPackage ./package.nix { };
   quests = "${config.xdg.dataHome}/pi/agentic-harness.pi/quest-workflow/quests";
-in
-{
-  options.jitsusama.open-quests.into = lib.mkOption {
-    type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9._/+-]+");
-    default = null;
-    example = "/home/me/.local/share/ledger";
-    description = ''
-      The folder the list of what every open quest leaves open is written
-      into each hour: `open-quests.json`, which names each part with its
-      size and SHA-256, `open-quests-a-00.json` and on, each a list of
-      quests under 200 KiB, and `open-quests-ended-a.json`, the ids of
-      the quests that have ended. A quest marked `documents: home` gets
-      its id and a count alone, and a line holding something shaped like
-      a secret is counted and its words withheld. The folder must be
-      there already. Left unset, nothing is written and no timer is
-      laid; set and then unset, the last list stays where it was, its
-      `at` no longer moving. Linux alone: on a Mac nothing is written.
-    '';
-  };
-
-  config.systemd.user = lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && into != null) {
+  # Where the account's local sites keep their documents, on an account
+  # that serves them (modules/local-sites): the record's page is one.
+  sites = config.jitsusama.local-sites or { };
+  page = "${sites.documents}/open-work";
+  paged = pkgs.stdenv.hostPlatform.isLinux && into != null && sites ? documents;
+  listing = {
     services.open-quests = {
       Unit = {
         Description = "Writes what every open quest leaves open";
@@ -113,4 +111,91 @@ in
       Install.WantedBy = [ "timers.target" ];
     };
   };
+  paging = {
+    services.open-work-page = {
+      # It runs with no record there too: one that never came, or came and
+      # is gone, has stopped coming, and only a pass can make the page say
+      # so.
+      Unit.Description = "Lays the record of open work as a page";
+      Service = {
+        Type = "exec";
+        ExecStart = "${
+          lib.escapeShellArgs [
+            (lib.getExe (pkgs.callPackage ./page.nix { }))
+            "lay"
+            "--from"
+            "${into}/open-work.txt"
+            "--into"
+            page
+          ]
+        } --kept %S/open-work-page/open-work.txt";
+        Slice = "background.slice";
+        # The last whole record, which the page is laid from when the one
+        # sent since can't be shown. It holds what the page shows.
+        StateDirectory = "open-work-page";
+        StateDirectoryMode = "0700";
+        # The record is another machine's words, so what reads it is held
+        # to the folders it is for. The whole tree is read-only to it and
+        # its temporary folder is its own; a home under /home and the
+        # account's runtime folder, its sockets with it, are empty to it
+        # but for the record's folder, which it reads, and the page's and
+        # its own state's, which it writes. It still sees the machine's
+        # processes and shared memory, as any unit of the account does.
+        ProtectSystem = "strict";
+        ProtectHome = "tmpfs";
+        PrivateTmp = true;
+        # A folder that isn't there is left out, and the page says no
+        # record has come.
+        BindReadOnlyPaths = [ "-${into}" ];
+        # A folder that isn't there is left out, and the pass fails saying
+        # the page can't be written.
+        BindPaths = [ "-${page}" ];
+        PrivateNetwork = true;
+        PrivateUsers = true;
+        MemoryHigh = "64M";
+        # A pass takes a tenth of a second.
+        RuntimeMaxSec = "1min";
+      };
+    };
+    timers.open-work-page = {
+      Unit.Description = "Lays the record of open work as a page as it comes";
+      Timer = {
+        # The record is written each half hour and comes within minutes.
+        OnCalendar = "*:07/15";
+        Persistent = true;
+      };
+      Install.WantedBy = [ "timers.target" ];
+    };
+    # The page's folder, which the unit can write and can't make.
+    tmpfiles.rules = [ "d ${page} 0755 - - -" ];
+  };
+in
+{
+  options.jitsusama.open-quests.into = lib.mkOption {
+    type = lib.types.nullOr (lib.types.strMatching "/[A-Za-z0-9._/+-]+");
+    default = null;
+    example = "/home/me/.local/share/ledger";
+    description = ''
+      The folder the list of what every open quest leaves open is written
+      into each hour: `open-quests.json`, which names each part with its
+      size and SHA-256, `open-quests-a-00.json` and on, each a list of
+      quests under 200 KiB, and `open-quests-ended-a.json`, the ids of
+      the quests that have ended. A quest marked `documents: home` gets
+      its id and a count alone, and a line holding something shaped like
+      a secret is counted and its words withheld. The folder must be
+      there already. Left unset, nothing is written and no timer is
+      laid; set and then unset, the last list stays where it was, its
+      `at` no longer moving. Linux alone: on a Mac nothing is written.
+
+      The record kept on the other machine comes back into this folder
+      as `open-work.txt`, and an account that serves local sites lays it
+      as their page `open-work/` every quarter of an hour. Set and then
+      unset, the last page stays too, saying when its record came.
+    '';
+  };
+
+  config.systemd.user = lib.mkMerge [
+    (lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && into != null) listing)
+    (lib.mkIf paged paging)
+  ];
 }

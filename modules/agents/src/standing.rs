@@ -128,6 +128,21 @@ pub fn acts(stands: Stands, windowed: bool, here: bool, mapped: bool) -> Vec<&'s
     ids
 }
 
+/// `ids`, a session's acts, with the carry that brings its quest home
+/// among them: after what leaves it as it is or holds it, since a carry
+/// ends it there and starts it here, and before what ends its turn or
+/// ends it for good, so last where nothing does. Only one on another
+/// machine is offered it (row.rs's `carries_home`), told apart there, not
+/// by one more flag here.
+pub fn with_carry(mut ids: Vec<&'static str>) -> Vec<&'static str> {
+    let at = ids
+        .iter()
+        .position(|id| matches!(*id, "stop" | "close"))
+        .unwrap_or(ids.len());
+    ids.insert(at, "carry");
+    ids
+}
+
 /// The act Return does, one of `acts`: the one its state makes harmless
 /// (VKCF3Z, 2026-11-06). Go To one at work or waiting on Joel, Talk to
 /// one listening, Resume one paused and Wake one parked; one with no
@@ -365,6 +380,15 @@ mod tests {
                 "one {} with a map, here {here}",
                 stands.id()
             );
+            // Carried home, it's asked after what holds it and before
+            // what ends it, and nothing else of its acts moves.
+            let carried = with_carry(acts(stands, windowed, here, false)).join(" ");
+            let ending = [" stop", " close"].into_iter().find(|id| want.contains(id));
+            let wanted = ending.map_or_else(
+                || format!("{want} carry"),
+                |id| want.replacen(id, &format!(" carry{id}"), 1),
+            );
+            assert_eq!(carried, wanted, "one {} carried, here {here}", stands.id());
         }
     }
 

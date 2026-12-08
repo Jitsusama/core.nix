@@ -10,7 +10,7 @@ pragma ComponentBehavior: Bound
 // undrawn as a place that never sets them. Lost again and the history back
 // a while on, each is asked again at its hello, and the answer to what was
 // typed in the group isn't taken as its key's own (foundMore's fresh), so
-// Emoji keeps its rows where they are. An emoji's row is keyed by its
+// the launcher takes it as an answer come late. An emoji's row is keyed by its
 // thing, kept under `row:` where that claims the launcher's own kind, and
 // by its key where it has none. It exits 0 once every case holds, and
 // otherwise 1, saying which didn't.
@@ -156,6 +156,26 @@ ShellRoot {
             Expect.expect("and isn't taken as its key's own",
                 root.fresh.length === 1 && root.fresh[0] === false, JSON.stringify(root.fresh));
 
+            // An ask is timed once, as it's made. The launcher searches again once an answer
+            // lands, the one to the letters before among them, and Emoji timed the words still
+            // asked afresh at each such search: their answer, however late, then read as its
+            // key's own, and the cursor left a row moved to for the first.
+            root.fresh = [];
+            theEmoji.search("turt");
+            link.said(JSON.stringify({ id: `find-${before + 2}`, keys: [], rows: {} }));
+            Expect.expect("words searched again while asked still take their answer as come late",
+                served.asking === "" && root.fresh.length === 1 && root.fresh[0] === false,
+                JSON.stringify(root.fresh));
+            // Weighed for a hold first, as the launcher asks a key's words, then searched.
+            root.fresh = [];
+            const weighed = link.asked;
+            const waits = theEmoji.awaits("turtl");
+            theEmoji.search("turtl");
+            link.said(JSON.stringify({ id: `find-${weighed + 1}`, keys: [], rows: {} }));
+            Expect.expect("and words answered at once are timed from their ask, their key's own",
+                waits === true && link.asked === weighed + 1 && root.fresh.length === 1
+                    && root.fresh[0] === true, JSON.stringify(root.fresh));
+
             // An emoji's row is keyed by its thing where it has one, kept under `row:` where
             // that claims the launcher's own kind, and by its key where it has none.
             const claiming = theEmoji.made({ thing: "place:Harbour", kind: "emoji", acts: [] },
@@ -177,6 +197,22 @@ ShellRoot {
             Expect.expect("a line's rows placed and its readers told are noted in its hearing",
                 noted === `parsing ${by}, comparing ${by}, placing ${by}, telling ${by},`
                     + ` hearing ${by}`, noted);
+
+            // A group's row says whether what's typed in it waits on the
+            // history, so the launcher holds a key there for its answer.
+            // Blank letters list the group's own rows and ask nothing; the
+            // history gone, nothing waits and nothing is asked.
+            const row = theEmoji.made({ kind: "emoji-group", acts: [] }, root.group);
+            const asked = link.asked;
+            Expect.expect("blank letters typed in a group wait on nothing and ask nothing",
+                row.awaits("") === false && row.awaits("  ") === false && link.asked === asked,
+                link.asked - asked);
+            Expect.expect("letters typed in a group wait on the history, asked as they're weighed",
+                row.awaits("gr") === true && link.asked === asked + 1
+                    && served.typedAsking === `${root.group}\ngr`, root.said());
+            link.wire = null;
+            Expect.expect("the history gone, letters typed in a group wait on nothing, unasked",
+                row.awaits("gri") === false && link.asked === asked + 1, root.said());
         });
     }
 }

@@ -19,5 +19,7 @@
   and Super+S's thread's key on one running on another machine with no window here opens the
   Portal on it under an app id of its address, raises that window at a second press rather
   than open another, and joins it as any Go To does where no Portal is installed; and a Go
-  To, and an act of his steered to a session, say he was at it
+  To, and an act of his steered to a session, say he was at it; and a session's line heard
+  while the launcher listens is noted as the node's for sessions, with its sorting and what
+  Sessions worked out and then set each a part of their own under it
 ''

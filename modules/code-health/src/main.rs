@@ -1,7 +1,7 @@
 //! code-health reads each repository it's given as one of its refs holds
 //! it and writes the day's figures, so `cadence day` holds each against
-//! the days before it and a repository getting messier is named the day it
-//! does: its long files with no reason, its suppressions, its crowded
+//! the days before it and a repository getting messier is named at its
+//! next read: its long files with no reason, its suppressions, its crowded
 //! folders with no reason, its lines of code repeated from elsewhere, the
 //! tests its merge net keeps in quarantine, the points its daemons wait on
 //! to agree and the lines of its VM tests (measure.rs says how each is
@@ -25,7 +25,7 @@
 //! terminal, or as `code-health.day/1` under `--json`. It writes
 //! `hour.json` too, each figure held against the target `--target` gives
 //! it, beside the hour before's and its owner (hour.rs), for cadence's
-//! hourly read; as it runs each hour, the day's files say the last hour.
+//! hourly read. Run again in a day, the day's files say the last run.
 //!
 //!     code-health --repo NAME=CHECKOUT... [--ref NAME=REF]...
 //!         [--under NAME=FOLDER]... [--target NAME/MEASURE=FIGURE]...
@@ -65,8 +65,14 @@
 //!
 //! says the figures the file FILE holds as `--held-in` reads it, so a
 //! repository's checks see the hour reads them as its own tools do.
+//!
+//!     code-health due [FOLDER]
+//!
+//! says why a read is due, or fails where today's is made: its machine
+//! asks it before each of a day's starts, so a day is read once (due.rs).
 
 mod attributes;
+mod due;
 mod git;
 mod held;
 mod hour;
@@ -136,6 +142,7 @@ fn help() -> Help {
         "code-health held tracked/ duplicated-lines=10761",
         "fails on a count above its figure, over a copy of the tracked files",
     )
+    .example("code-health due", "says whether a read is due")
     .option(
         "--repo NAME=CHECKOUT",
         "a repository to read, by the name cadence says",
@@ -163,7 +170,10 @@ fn help() -> Help {
         "--into FOLDER",
         "where the day's files go; ~/.local/state/code-health",
     )
-    .exit(Exit::Failed, "the day's files couldn't be written")
+    .exit(
+        Exit::Failed,
+        "the day's files couldn't be written; due: today's read is made",
+    )
     .exit(Exit::NotFound, "no repository could be read")
     .exit(
         Exit::Refused,
@@ -305,6 +315,8 @@ fn change_mode(context: &Context) -> Option<Result<(), Failure>> {
         [mode, tree, waiting] if mode == "stale" => Some(stale_held(context, tree, waiting)),
         [mode, tree, given @ ..] if mode == "held" => Some(held_counts(context, tree, given)),
         [mode, file] if mode == "own" => Some(own::said(context, file)),
+        [mode] if mode == "due" => Some(due::said(context, &state())),
+        [mode, folder] if mode == "due" => Some(due::said(context, Path::new(folder))),
         _ => None,
     }
 }
@@ -383,6 +395,7 @@ fn run(context: &Context) -> Result<(), Failure> {
     );
     hour::unread(&mut hour, &unread, &judged);
     hour::placed(&mut hour, &placed, &judged);
+    let hour = due::noting(hour, &left_out);
     write_whole(&into, "hour.json", &hour).map_err(|what| Failure::new(Exit::Failed, what))?;
     let day = Day {
         date: &date,

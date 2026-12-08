@@ -103,13 +103,19 @@
 # whole and grown at the machine's limit, small and refused at the
 # kernel's own. On 8 December every new pipe of an account past that
 # limit was made small, and only a booted kernel, an account with no
-# privilege and a real pipe show which it hands out.
+# privilege and a real pipe show which it hands out, then by 36 that
+# day for a call's brake: agents.slice read held to a share of its own
+# beside builds and jobs, a quota a hand laid on jobs before the call
+# read put back at its end, and one laid on the agents through the call
+# read left there. That day a call's end wrote such a quota to none,
+# and only a VM's systemd, PipeWire and cgroups show a call braking and
+# letting go.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
 # reads both from this file as the ref it counts holds it, where a
 # machine names it as the repository's `heldIn`, so the hour holds core
-# where its own check does from the hour a raise here is merged. Given
+# where its own check does from the read after a raise here is merged. Given
 # only as `core.lib.heldCounts`, they reached the hour as a copy from the
 # machine's last build, which a raise here left behind. code-health reads
 # the file line by line rather than as Nix does, so each figure and day
@@ -120,7 +126,7 @@
   held = {
     duplicated-lines = 10768;
     suppressions = 564;
-    vm-test-lines = 46489;
+    vm-test-lines = 46525;
   };
   setOn = {
     duplicated-lines = "2026-12-07";

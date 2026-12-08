@@ -29,6 +29,7 @@ pub mod handed;
 pub mod merged;
 pub mod overlap;
 pub mod own;
+mod partial;
 pub mod passes;
 pub mod stale;
 pub mod stands;

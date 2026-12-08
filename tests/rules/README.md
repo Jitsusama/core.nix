@@ -8,7 +8,7 @@ it off, and nothing new goes on. `every-lock-agrees-with-its-manifests`,
 `every-ruff-exception-hides-a-finding` and
 `every-script-finds-what-it-imports` have no list, since nothing broke them
 when they came in. `comments-name-what-exists` has no `.py`: code-health's
-stale-paths measure says what breaks it, so the figure it counts each hour and
+stale-paths measure says what breaks it, so the figure it counts each day and
 the check held at each change are one rule, and its
 `comments-name-what-exists.sh` first sees that measure refuse a planted tree
 both ways, for a comment naming what isn't there and a waiting line nothing
@@ -16,10 +16,10 @@ matches, each named. `no-change-raises-a-held-count` has neither a `.py` nor
 a list: it holds code-health's own counts of repeated lines, suppressions
 and VM tests' lines at the figures `held-counts.nix` gives it, ruled
 ratchets, so a change raising one fails at its own review rather than being
-asked of a folder's owner the hour after it merged. code-health's hour
+asked of a folder's owner at the read after it merged. code-health's hour
 reads those figures, and the day each was set, from `held-counts.nix` as
 the ref it counts holds it, so the hourly figures hold core where this
-check does from the hour a raise is merged, and the flake gives them as
+check does from the read after a raise is merged, and the flake gives them as
 `core.lib.heldCounts` too. Its
 `no-change-raises-a-held-count.sh` first sees code-health count a planted
 tree as planted, refuse each of the three counted above a figure and pass it

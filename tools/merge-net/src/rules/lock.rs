@@ -160,7 +160,7 @@ fn version(text: &str) -> Option<serde_json::Value> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     fn words(text: &str) -> Vec<String> {
@@ -168,7 +168,7 @@ mod tests {
     }
 
     /// A lock holding a root and the nodes named, each at `rev` beside it.
-    fn lock(nodes: &[(&str, &str)]) -> String {
+    pub(crate) fn lock(nodes: &[(&str, &str)]) -> String {
         let mut all = serde_json::Map::new();
         let inputs: serde_json::Map<String, serde_json::Value> = nodes
             .iter()

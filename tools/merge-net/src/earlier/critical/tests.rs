@@ -99,6 +99,10 @@ fn a_critical_finding_nobody_decided_stands_until_it_is() {
         "a critical finding raised at an earlier head of the change, undecided, didn't \
          stand, a medium one did, or its subject ran past its first line"
     );
+    assert!(
+        found.in_doubt(),
+        "a critical finding nobody decided left no doubt of what its round found"
+    );
     let said = refusal("aaaaaaaaaaaa", &found);
     for part in [
         "1 finding a review round marked critical stands undecided",

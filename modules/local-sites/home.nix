@@ -285,6 +285,17 @@ in
     '';
   };
 
+  options.jitsusama.local-sites.documents = lib.mkOption {
+    type = lib.types.str;
+    default = documents;
+    readOnly = true;
+    description = ''
+      The folder the documents are served from, each a folder of its own
+      at <address><name>/, for a program that lays one to be told rather
+      than to write the folder's name a second time.
+    '';
+  };
+
   options.jitsusama.local-sites.feeds = lib.mkOption {
     type = lib.types.attrsOf feed;
     default = { };

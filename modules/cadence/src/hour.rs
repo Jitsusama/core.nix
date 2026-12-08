@@ -85,8 +85,9 @@ const SWITCHES: &str = "integration/switches.jsonl";
 /// (16V6F4, 4 December).
 const CORE_HELD: &str = "integration/core-held.json";
 
-/// code-health's hourly read, under the state folder, named here alone so
-/// its measures and the notes on their targets come from the one file.
+/// code-health's read, made once a day, under the state folder, named
+/// here alone so its measures, how old they are and the notes on their
+/// targets come from the one file.
 const CODE_HEALTH: &str = "code-health/hour.json";
 
 /// What `cadence hour` was asked, by its words.
@@ -1169,7 +1170,10 @@ fn gather(
     let fetched = &mut kept.fetched;
     all.extend(measures::unlocked(&core, checkouts, now, BUMPS, fetched));
     all.extend(measures::commit_to_merge(&card_text, NET_RULES));
-    all.extend(measures::clean(&text(&state_home.join(CODE_HEALTH))));
+    let health = text(&state_home.join(CODE_HEALTH));
+    all.extend(measures::clean(&health));
+    all.extend(measures::clean_age(&health, now));
+    all.extend(measures::clean_left_out(&health));
     all.extend(measures::apps::read(state_home));
     all.extend(measures::apps::timer::read());
     all.extend(measures::load::hour(state_home, now));

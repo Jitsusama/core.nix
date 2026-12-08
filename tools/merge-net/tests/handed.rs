@@ -2,13 +2,15 @@
 //! own. Where origin's main holds another merge-net than the one it
 //! was built from (`src/ready/handed.rs`), it builds main's and hands
 //! it the ask, only in a checkout of the repository it watches, and
-//! never where it was handed the ask itself. Asked of a head main
+//! never where the ask was handed on four times by then. Asked of a head main
 //! already holds, it says so, and a head that changes no file passes by
 //! its own run (`src/ready/unchanged.rs`). The cases take turns ([`ONE`]), since
 //! one writes a stand-in nix that is run by its name, and another
 //! starting a program meanwhile would leave it busy.
 
+use std::ffi::OsStr;
 use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
@@ -66,6 +68,7 @@ fn merge_net(folder: &Path, tree: &Path, watched: &Path) -> Command {
         .env("MERGE_NET_STATE", folder.join("state"))
         .env("MERGE_NET_REPOSITORY", watched)
         .env_remove("MERGE_NET_HANDED")
+        .env_remove("MERGE_NET_HANDED_AT")
         .env_remove("MERGE_NET_ASKED_BY_READY")
         .stdin(Stdio::null());
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE"] {
@@ -75,12 +78,13 @@ fn merge_net(folder: &Path, tree: &Path, watched: &Path) -> Command {
 }
 
 /// What `ready HEAD` says and ends with in `tree`, as [`merge_net`]
-/// runs it, and told the ask was handed to it where `handed`.
-fn ready(folder: &Path, tree: &Path, watched: &Path, handed: bool) -> Output {
+/// runs it, and told of the ask's hand-overs what `handed` says, where
+/// it says anything.
+fn ready(folder: &Path, tree: &Path, watched: &Path, handed: Option<&OsStr>) -> Output {
     let mut asked = merge_net(folder, tree, watched);
     asked.args(["ready", "HEAD"]);
-    if handed {
-        asked.env("MERGE_NET_HANDED", "1");
+    if let Some(times) = handed {
+        asked.env("MERGE_NET_HANDED", times);
     }
     asked.output().expect("merge-net ran")
 }
@@ -104,8 +108,81 @@ fn said(ran: &Output) -> Vec<String> {
         .collect()
 }
 
+/// What the stand-in nix in `folder` was asked, a line each ask.
+fn builds(folder: &Path) -> String {
+    // Nix never asked kept nothing, which reads as no lines.
+    fs::read_to_string(folder.join("asks")).unwrap_or_default()
+}
+
+/// Ask `ready` in `tree`, whose main's merge-net nix was asked for with
+/// `built` and can't build, as a merge-net the ask was handed to, and
+/// give what nix was asked for by the end of it.
+fn handed_again(folder: &Path, tree: &Path, origin: &Path, built: &str) -> String {
+    // One handed the ask, and older too, builds main's as an older one
+    // does: main moved merge-net while the head was weighed.
+    let ran = ready(folder, tree, origin, Some(OsStr::new("1")));
+    let lines = said(&ran);
+    let twice = format!("{built}{built}");
+    assert_eq!(
+        (ran.status.code(), builds(folder)),
+        (Some(1), twice.clone()),
+        "one handed the ask once didn't build main's again, once: {lines:?}"
+    );
+    assert!(
+        lines[0].ends_with("asked once more (hand-over 2 of 4)")
+            && lines
+                .last()
+                .is_some_and(|line| line.contains("isn't the one origin's main")),
+        "one handed the ask once doesn't say it hands it on again: {lines:?}"
+    );
+    // A value that is no count, or no text, reads as the most.
+    for last in [
+        OsStr::new("4"),
+        OsStr::new("by hand"),
+        OsStr::from_bytes(b"\xff"),
+    ] {
+        let ran = ready(folder, tree, origin, Some(last));
+        let told = last.display();
+        let lines = said(&ran);
+        assert_eq!(
+            (ran.status.code(), builds(folder)),
+            (Some(1), twice.clone()),
+            "the last one handed the ask ({told}) built again, or didn't refuse: {lines:?}"
+        );
+        assert!(
+            lines.len() == 2
+                && lines[0].contains("isn't the one origin's main")
+                && lines[1].contains("is older than origin's main (")
+                && lines[1].contains("ask merge-net ready again, which builds main's"),
+            "the last one handed the ask ({told}) doesn't refuse as an older one did, then \
+             say to ask again: {lines:?}"
+        );
+    }
+    // One built at the main it finds itself older than builds nothing:
+    // the same program would come of it.
+    let mut asked = merge_net(folder, tree, origin);
+    asked
+        .args(["ready", "HEAD"])
+        .env("MERGE_NET_HANDED", "1")
+        .env("MERGE_NET_HANDED_AT", head_of(origin));
+    let ran = asked.output().expect("merge-net ran");
+    let lines = said(&ran);
+    assert_eq!(
+        (ran.status.code(), builds(folder)),
+        (Some(1), twice.clone()),
+        "one built at the main it is older than built again, or didn't refuse: {lines:?}"
+    );
+    assert!(
+        lines.len() == 2
+            && lines[0].contains("isn't the one origin's main")
+            && lines[1].contains("which building it again wouldn't mend"),
+        "one built at the main it is older than doesn't refuse and say why: {lines:?}"
+    );
+    twice
+}
+
 #[test]
-fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_only_once() {
+fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_not_without_end() {
     let _turn = ONE
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -131,11 +208,10 @@ fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_only_once() {
     )
     .expect("the stand-in nix");
     fs::set_permissions(&nix, fs::Permissions::from_mode(0o755)).expect("it runs");
-    // Nix never asked kept nothing, which reads as no lines.
-    let builds = || fs::read_to_string(&asks).unwrap_or_default();
+    let builds = || builds(&folder);
 
     // The clone's head is main's: git says so, whatever main's rules.
-    let ran = ready(&folder, &tree, &origin, false);
+    let ran = ready(&folder, &tree, &origin, None);
     let lines = said(&ran);
     assert_eq!(
         (ran.status.code(), builds().as_str()),
@@ -150,7 +226,7 @@ fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_only_once() {
     git(&tree, &["add", "."]);
     git(&tree, &["commit", "-qm", "head"]);
 
-    let ran = ready(&folder, &tree, &origin, false);
+    let ran = ready(&folder, &tree, &origin, None);
     let lines = said(&ran);
     assert_eq!(
         ran.status.code(),
@@ -182,26 +258,13 @@ fn an_older_merge_net_builds_mains_only_in_its_own_repository_and_only_once() {
         String::from_utf8_lossy(&ran.stdout)
     );
 
-    let ran = ready(&folder, &tree, &origin, true);
-    let lines = said(&ran);
-    assert_eq!(
-        (ran.status.code(), builds()),
-        (Some(1), built.clone()),
-        "one handed the ask built again, or didn't refuse: {lines:?}"
-    );
-    assert!(
-        lines.len() == 2
-            && lines[0].contains("isn't the one origin's main")
-            && lines[1].contains("is older than origin's main (")
-            && lines[1].contains("ask merge-net ready again, which builds main's"),
-        "one handed the ask doesn't refuse as an older one did, then say to ask again: {lines:?}"
-    );
+    let twice = handed_again(&folder, &tree, &origin, &built);
 
-    let ran = ready(&folder, &tree, &folder.join("another"), false);
+    let ran = ready(&folder, &tree, &folder.join("another"), None);
     let lines = said(&ran);
     assert_eq!(
         (ran.status.code(), builds()),
-        (Some(1), built),
+        (Some(1), twice),
         "a checkout of a repository that isn't watched had its main built: {lines:?}"
     );
     assert!(
@@ -231,7 +294,7 @@ fn a_head_main_already_holds_is_said_as_merged_and_one_it_lacks_is_not() {
     git(&origin, &["commit", "-qm", "main"]);
     git(&folder, &["clone", "-q", "origin", "tree"]);
 
-    let ran = ready(&folder, &tree, &origin, false);
+    let ran = ready(&folder, &tree, &origin, None);
     let lines = said(&ran);
     assert_eq!(
         ran.status.code(),
@@ -247,7 +310,7 @@ fn a_head_main_already_holds_is_said_as_merged_and_one_it_lacks_is_not() {
     fs::write(origin.join("m"), "main's next\n").expect("main's next file");
     git(&origin, &["add", "."]);
     git(&origin, &["commit", "-qm", "next"]);
-    let ran = ready(&folder, &tree, &origin, false);
+    let ran = ready(&folder, &tree, &origin, None);
     let lines = said(&ran);
     assert_eq!(
         ran.status.code(),
@@ -261,7 +324,7 @@ fn a_head_main_already_holds_is_said_as_merged_and_one_it_lacks_is_not() {
 
     fs::write(tree.join("w"), "the head's\n").expect("the head's file");
     git(&tree, &["commit", "-qam", "head"]);
-    let ran = ready(&folder, &tree, &origin, false);
+    let ran = ready(&folder, &tree, &origin, None);
     let lines = said(&ran);
     assert_eq!(
         ran.status.code(),
@@ -319,7 +382,7 @@ fn a_head_that_changes_no_file_comes_to_its_own_steps_and_brings_no_branch() {
         fs::write(brought.join(head), line).expect("the record");
     };
     let asked = |what: &str, lacks: &str, says: &str| {
-        let ran = ready(&folder, &tree, &origin, false);
+        let ran = ready(&folder, &tree, &origin, None);
         let lines = said(&ran);
         assert!(
             ran.status.code() == Some(1)

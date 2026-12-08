@@ -65,6 +65,7 @@ pub mod missed;
 pub mod pause;
 pub mod peer;
 pub mod phone;
+mod placed;
 pub mod progress;
 pub mod record;
 pub mod reply;

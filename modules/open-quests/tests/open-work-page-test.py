@@ -1,0 +1,377 @@
+"""Run open-work-page over a record as another machine sends it, for checks.nix.
+
+Each case lays a record in a folder, runs the program as its timer does, and reads the page
+and the record the program keeps for a pass that is sent none.
+
+usage: open-work-page-test.py OPEN-WORK-PAGE
+"""
+
+from __future__ import annotations
+
+import html
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass
+from pathlib import Path
+
+# The seconds a pass may take here; the timer gives it a minute.
+LONGEST = 30
+# The largest record that is laid, as the program has it.
+MOST_READ = 1024 * 1024
+# When the record of the cases came: ten minutes ago, on the minute.
+CAME = (int(time.time()) - 600) // 60 * 60
+# The seconds past which a record has stopped coming, as the program has it.
+STOPPED = 2 * 60 * 60
+# The seconds a record may be dated ahead of this machine's clock, as the program has it.
+AHEAD = 10 * 60
+# The last second of 2019, before any record came.
+TOO_EARLY = 1_577_836_799
+ENDS = "End of the record.\n"
+RECORD = f"OPEN WORK WITH NO LIVE OWNER: 49 items in 19 quests\n\n  1. What you type in\n{ENDS}"
+NOT_WHOLE = "it does not end as a whole record does"
+UNWRITTEN = "open-work-page: the page can't be written: "
+LAID = "4 lines laid as a page\n"
+STANDS = "the page stands: 4 lines\n"
+SINCE = " No whole record has come since, so what it says may no longer be so."
+NONE_CAME = "<body>\n<p>No record of open work has come to this machine.</p>\n</body>\n"
+
+
+def said(came: int) -> str:
+    """Give a time as the page says one."""
+    return time.strftime("%a %-d %b %Y %H:%M UTC", time.gmtime(came))
+
+
+@dataclass(frozen=True)
+class Sent:
+    """A record another machine sent, the folder its page goes in, and the program."""
+
+    program: str
+    root: Path
+
+    @property
+    def record(self) -> Path:
+        """Give the file the record comes as."""
+        return self.root / "open-work.txt"
+
+    @property
+    def page(self) -> Path:
+        """Give the page a pass lays."""
+        return self.root / "site" / "index.html"
+
+    @property
+    def kept(self) -> Path:
+        """Give the file a pass keeps the last whole record in."""
+        return self.root / "kept" / "open-work.txt"
+
+    def came(self, words: str | bytes, at: int = CAME) -> None:
+        """Lay a record as it comes, at the time the cases know unless another is given."""
+        holds = words.encode() if isinstance(words, str) else words
+        self.record.write_bytes(holds)
+        os.utime(self.record, (at, at))
+        self.page.parent.mkdir(exist_ok=True)
+        self.kept.parent.mkdir(exist_ok=True)
+
+    def run(self) -> subprocess.CompletedProcess[str]:
+        """Run a pass, as the timer does, in a place whose clock is the cases' own."""
+        folders = ["--from", str(self.record), "--into", str(self.page.parent)]
+        return subprocess.run(
+            [self.program, "lay", *folders, "--kept", str(self.kept)],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=LONGEST,
+            env={**os.environ, "TZ": "UTC"},
+        )
+
+    def turned_away(self, why: str, came: int = CAME) -> str:
+        """Run a pass that fails saying why, and lays the record kept at came with why beside it."""
+        ran = self.run()
+        told = f"open-work-page: {self.record} can't be read: {why}\n"
+        assert (ran.returncode, ran.stderr) == (1, told)
+        page = self.page.read_text()
+        when = f"The record below is kept on another machine, and came to this one {said(came)}."
+        unshown = html.escape(f"One sent since can't be shown: {why}.")
+        assert f"<p>{when} {unshown}</p>\n<pre>\n{RECORD}</pre>" in page
+        assert (self.kept.read_text(), self.kept.stat().st_mtime) == (RECORD, came)
+        return ran.stdout
+
+
+def a_record_is_laid_as_a_page_that_says_when_it_came(sent: Sent) -> None:
+    sent.came(RECORD)
+    ran = sent.run()
+    page = sent.page.read_text()
+    told = f"The record below is kept on another machine, and came to this one {said(CAME)}."
+    assert (ran.returncode, ran.stdout, ran.stderr) == (0, LAID, "")
+    assert f"<body>\n<p>{told}</p>\n<pre>\n{RECORD}</pre>\n</body>\n</html>\n" in page
+    assert page[:16] == "<!doctype html>\n"
+    # A record of its last line alone is whole.
+    sent.came(ENDS)
+    assert sent.run().stdout == "1 lines laid as a page\n"
+    # A record that opens with an empty line shows it, which a page would else leave out.
+    sent.came(f"\n{RECORD}")
+    assert sent.run().returncode == 0
+    assert f"<pre>\n\n{RECORD}</pre>" in sent.page.read_text()
+
+
+def what_a_record_holds_is_shown_and_never_run(sent: Sent) -> None:
+    sent.came(f"1 < 2 & \"so\" <script>alert('x')</script>\n</pre><img src=x onerror=y>\n{ENDS}")
+    assert sent.run().returncode == 0
+    page = sent.page.read_text()
+    assert page[page.index("<pre>") :] == (
+        "<pre>\n1 &lt; 2 &amp; &quot;so&quot; &lt;script&gt;alert(&#x27;x&#x27;)&lt;/script&gt;\n"
+        f"&lt;/pre&gt;&lt;img src=x onerror=y&gt;\n{ENDS}</pre>\n</body>\n</html>\n"
+    )
+    # Nothing in the page runs or is fetched: it holds no element past its own few, and
+    # says so to the browser.
+    assert (page.count("<script"), page.count("<img"), page.count("</pre>")) == (0, 0, 1)
+    assert "content=\"default-src 'none'; style-src 'unsafe-inline'\"" in page
+
+
+def control_and_format_characters_are_left_out(sent: Sent) -> None:
+    # An escape that steers a terminal, a mark that turns a line about, one of no width, the
+    # two separators a page breaks a line at, and a line's end as another system writes it;
+    # a tab and a line's end stay.
+    sent.came(f"a\x1b[31mb\u202ec\u200bd\u2028e\u2029f\tg\r\n{ENDS}")
+    assert sent.run().returncode == 0
+    # Read as bytes, since reading as text turns a line's end of any system into this one's.
+    assert f"<pre>\na[31mbcdef\tg\n{ENDS}</pre>".encode() in sent.page.read_bytes()
+
+
+def a_record_that_is_no_text_is_still_laid(sent: Sent) -> None:
+    sent.came(b"open \xff work\n" + ENDS.encode())
+    assert sent.run().returncode == 0
+    assert f"<pre>\nopen \ufffd work\n{ENDS}</pre>" in sent.page.read_text()
+
+
+def a_page_nobody_changed_is_not_written_again(sent: Sent) -> None:
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    first = sent.page.stat()
+    os.utime(sent.page, (CAME, CAME))
+    again = sent.run()
+    assert (again.returncode, again.stdout) == (0, STANDS)
+    assert (sent.page.stat().st_ino, sent.page.stat().st_mtime) == (first.st_ino, CAME)
+    # A record that came again with the same words is another record: the page says when.
+    os.utime(sent.record, (CAME + 300, CAME + 300))
+    assert sent.run().stdout == LAID
+    assert f"came to this one {said(CAME + 300)}.</p>" in sent.page.read_text()
+    assert sorted(path.name for path in sent.page.parent.iterdir()) == ["index.html"]
+
+
+def a_record_that_stopped_coming_is_said_to_have(sent: Sent) -> None:
+    # A minute past two hours old, and a minute short of it.
+    last = int(time.time()) - STOPPED - 60
+    sent.came(RECORD, at=last)
+    ran = sent.run()
+    assert f"came to this one {said(last)}.{SINCE}</p>" in sent.page.read_text()
+    said_so = f"no whole record has come since {said(last)}, which the page says\n"
+    assert (ran.returncode, ran.stdout) == (0, f"{LAID}{said_so}")
+    sent.came(RECORD, at=last + 120)
+    assert sent.run().stdout == LAID
+    assert sent.page.read_text().count("has come since") == 0
+
+
+def a_record_caught_half_written_or_empty_is_turned_away(sent: Sent) -> None:
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    for half in (RECORD[:60], "", RECORD.rstrip("\n"), f"{RECORD}more\n"):
+        sent.came(half)
+        sent.turned_away(NOT_WHOLE)
+    # The last line is a line of its own, and not the same words at the end of a longer one.
+    sent.came(f"open work. {ENDS}")
+    sent.turned_away(NOT_WHOLE)
+
+
+def a_record_turned_away_shows_the_last_whole_one_and_how_old_it_is(sent: Sent) -> None:
+    last = int(time.time()) - STOPPED - 60
+    sent.came(RECORD, at=last)
+    assert sent.run().returncode == 0
+    sent.came(RECORD[:60])
+    ran = sent.run()
+    told = f"came to this one {said(last)}.{SINCE} One sent since can&#x27;t be shown: {NOT_WHOLE}."
+    assert (ran.returncode, ran.stdout.splitlines()[0]) == (1, LAID.rstrip("\n"))
+    assert f"{told}</p>\n<pre>\n{RECORD}</pre>" in sent.page.read_text()
+    # The next whole record is shown, and kept in its place.
+    sent.came(f"newer\n{ENDS}")
+    assert (sent.run().returncode, sent.kept.read_text()) == (0, f"newer\n{ENDS}")
+    assert f"{said(CAME)}.</p>\n<pre>\nnewer\n{ENDS}</pre>" in sent.page.read_text()
+
+
+def a_record_turned_away_with_none_kept_lays_a_page_that_says_why(sent: Sent) -> None:
+    sent.came(RECORD[:60])
+    ran = sent.run()
+    told = f"open-work-page: {sent.record} can't be read: {NOT_WHOLE}\n"
+    assert (ran.returncode, ran.stdout) == (1, "a page that shows no record is laid\n")
+    assert ran.stderr == told
+    why = f"The record of open work sent to this machine can&#x27;t be shown: {NOT_WHOLE}."
+    assert f"<body>\n<p>{why}</p>\n</body>\n" in sent.page.read_text()
+    assert (sent.kept.exists(), sent.run().stdout) == (False, "the page stands: no record\n")
+    # What is kept is read as a record is: one that is a link, or no whole record, is not shown.
+    private = sent.root / "private"
+    private.write_text(f"kept here\n{ENDS}")
+    sent.kept.symlink_to(private)
+    assert (sent.run().returncode, sent.page.read_text().count("kept here")) == (1, 0)
+
+
+def a_record_that_is_gone_has_stopped_coming(sent: Sent) -> None:
+    sent.page.parent.mkdir()
+    sent.kept.parent.mkdir()
+    none = sent.run()
+    gone = f"no record is at {sent.record}\n"
+    assert (none.returncode, none.stderr) == (0, "")
+    assert none.stdout == f"a page that shows no record is laid\n{gone}"
+    assert NONE_CAME in sent.page.read_text()
+    # One that came and is gone is shown as it came, with no word of one sent since.
+    last = int(time.time()) - STOPPED - 60
+    sent.came(RECORD, at=last + 120)
+    assert sent.run().returncode == 0
+    sent.record.unlink()
+    assert (sent.run().stdout, sent.run().returncode) == (f"{STANDS}{gone}", 0)
+    os.utime(sent.kept, (last, last))
+    assert sent.run().returncode == 0
+    assert f"came to this one {said(last)}.{SINCE}</p>\n<pre>\n{RECORD}" in sent.page.read_text()
+
+
+def a_record_that_cant_be_kept_is_laid_and_fails_the_pass(sent: Sent) -> None:
+    sent.came(RECORD)
+    sent.kept.mkdir()
+    ran = sent.run()
+    told = f"open-work-page: the record can't be kept at {sent.kept}: "
+    assert (ran.returncode, ran.stdout, ran.stderr[: len(told)]) == (1, LAID, told)
+    assert f"<pre>\n{RECORD}</pre>" in sent.page.read_text()
+    assert sorted(path.name for path in sent.kept.parent.iterdir()) == ["open-work.txt"]
+
+
+def a_record_that_is_a_link_is_not_followed(sent: Sent) -> None:
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    private = sent.root / "private"
+    private.write_text(f"kept here\n{ENDS}")
+    sent.record.unlink()
+    sent.record.symlink_to(private)
+    sent.turned_away("it is a link, and a record is read through none")
+    assert sent.page.read_text().count("kept here") == 0
+
+
+def a_record_that_is_no_plain_file_is_not_waited_on(sent: Sent) -> None:
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    sent.record.unlink()
+    os.mkfifo(sent.record)
+    sent.turned_away("it is no plain file")
+    sent.record.unlink()
+    sent.record.mkdir()
+    sent.turned_away("it is no plain file")
+    # What can't be opened at all is turned away in the kernel's words for it.
+    sent.record.rmdir()
+    with socket.socket(socket.AF_UNIX) as held:
+        held.bind(str(sent.record))
+        sent.turned_away("No such device or address")
+
+
+def a_record_too_large_is_turned_away(sent: Sent) -> None:
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    most = "x" * (MOST_READ - len(ENDS) - 1)
+    sent.came(f"x{most}\n{ENDS}")
+    sent.turned_away("it is larger than a record of open work is")
+    sent.came(f"{most}\n{ENDS}")
+    assert sent.run().returncode == 0
+    assert sent.page.read_text().count(most) == 1
+    # Kept as it came, byte for byte, so what is no text is no larger kept than sent.
+    sent.came(b"\xff" * len(most) + f"\n{ENDS}".encode())
+    assert (sent.run().returncode, sent.kept.stat().st_size) == (0, MOST_READ)
+
+
+def a_record_dated_before_any_came_or_ahead_of_the_clock_is_turned_away(sent: Sent) -> None:
+    sent.came(RECORD)
+    assert sent.run().returncode == 0
+    sent.came(RECORD, at=TOO_EARLY)
+    sent.turned_away("it is dated before any record came")
+    # A minute past what a clock may be off by, and a minute short of it.
+    ahead = int(time.time()) + AHEAD
+    sent.came(RECORD, at=ahead + 60)
+    sent.turned_away("it is dated ahead of this machine's clock")
+    sent.came(RECORD, at=ahead - 60)
+    assert (sent.run().returncode, sent.kept.stat().st_mtime) == (0, ahead - 60)
+    sent.came(RECORD, at=TOO_EARLY + 1)
+    assert sent.run().returncode == 0
+    assert f"came to this one {said(TOO_EARLY + 1)}.{SINCE}</p>" in sent.page.read_text()
+
+
+def a_link_laid_where_the_page_goes_is_replaced(sent: Sent) -> None:
+    sent.came(RECORD)
+    private = sent.root / "private"
+    private.write_text("kept here\n")
+    sent.page.symlink_to(private)
+    assert sent.run().returncode == 0
+    assert (sent.page.is_symlink(), private.read_text()) == (False, "kept here\n")
+    assert f"<pre>\n{RECORD}</pre>" in sent.page.read_text()
+    # A link to the very page it would write is a link still, and is replaced too.
+    sent.page.rename(private)
+    sent.page.symlink_to(private)
+    assert (sent.run().stdout, sent.page.is_symlink()) == (LAID, False)
+
+
+def what_a_stopped_pass_left_is_cleared_and_never_written_through(sent: Sent) -> None:
+    sent.came(RECORD)
+    private = sent.root / "private"
+    private.write_text("kept here\n")
+    (sent.page.parent / ".index.html.new").symlink_to(private)
+    assert sent.run().returncode == 0
+    assert private.read_text() == "kept here\n"
+    assert sorted(path.name for path in sent.page.parent.iterdir()) == ["index.html"]
+
+
+def a_page_that_cant_be_written_leaves_nothing_beside_it(sent: Sent) -> None:
+    sent.came(RECORD)
+    sent.page.mkdir()
+    ran = sent.run()
+    assert (ran.returncode, ran.stderr[: len(UNWRITTEN)]) == (1, UNWRITTEN)
+    assert sorted(path.name for path in sent.page.parent.iterdir()) == ["index.html"]
+
+
+def no_folder_for_the_page_is_a_failure_that_says_so(sent: Sent) -> None:
+    sent.came(RECORD)
+    sent.page.parent.rmdir()
+    gone = sent.run()
+    assert (gone.returncode, gone.stderr[: len(UNWRITTEN)]) == (1, UNWRITTEN)
+    made = "the account's tmpfiles rules make it, at a login or by systemd-tmpfiles --user --create"
+    assert gone.stderr.count(f"({sent.page.parent} is not there: {made})") == 1
+
+
+def main() -> None:
+    """Run every case against the program named, each over a folder of its own."""
+    cases = [
+        a_record_is_laid_as_a_page_that_says_when_it_came,
+        what_a_record_holds_is_shown_and_never_run,
+        control_and_format_characters_are_left_out,
+        a_record_that_is_no_text_is_still_laid,
+        a_page_nobody_changed_is_not_written_again,
+        a_record_that_stopped_coming_is_said_to_have,
+        a_record_caught_half_written_or_empty_is_turned_away,
+        a_record_turned_away_shows_the_last_whole_one_and_how_old_it_is,
+        a_record_turned_away_with_none_kept_lays_a_page_that_says_why,
+        a_record_that_is_gone_has_stopped_coming,
+        a_record_that_cant_be_kept_is_laid_and_fails_the_pass,
+        a_record_that_is_a_link_is_not_followed,
+        a_record_that_is_no_plain_file_is_not_waited_on,
+        a_record_too_large_is_turned_away,
+        a_record_dated_before_any_came_or_ahead_of_the_clock_is_turned_away,
+        a_link_laid_where_the_page_goes_is_replaced,
+        what_a_stopped_pass_left_is_cleared_and_never_written_through,
+        a_page_that_cant_be_written_leaves_nothing_beside_it,
+        no_folder_for_the_page_is_a_failure_that_says_so,
+    ]
+    for case in cases:
+        with tempfile.TemporaryDirectory() as root:
+            case(Sent(sys.argv[1], Path(root)))
+        print(f"ok  {case.__name__}")
+
+
+if __name__ == "__main__":
+    main()
