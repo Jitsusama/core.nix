@@ -190,7 +190,7 @@ pub fn along<T>(screen: &Term<T>, back: bool, times: u32) -> usize {
 /// first the screen keeps, and to the first letter on it; a row past
 /// the last is the last. The view goes after it only as far as his
 /// editor's goes after a cursor that jumped, and not at all where the
-/// row is shown already: `zt` is the key that reads a part from its
+/// row is shown with his margin about it: `zt` is the key that reads a part from its
 /// start.
 pub fn go<T: EventListener>(screen: &mut Term<T>, row: usize) {
     let down = i32::try_from(row).unwrap_or(i32::MAX);
@@ -390,9 +390,9 @@ mod tests {
         // view on the newest six.
         let mut screen = screen(&talked());
         go(&mut screen, 2);
-        assert_eq!(left_at(&screen), (2, 1, 0), "a row over the view");
+        assert_eq!(left_at(&screen), (2, 3, 0), "a row over the view");
         go(&mut screen, 3);
-        assert_eq!(left_at(&screen), (3, 1, 1), "a row shown already");
+        assert_eq!(left_at(&screen), (3, 3, 1), "a row shown already");
         go(&mut screen, 0);
         assert_eq!(left_at(&screen), (0, 3, 0), "the first row kept");
         go(&mut screen, 1);

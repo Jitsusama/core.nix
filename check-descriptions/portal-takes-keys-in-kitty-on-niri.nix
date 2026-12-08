@@ -12,8 +12,11 @@
   holds it, which V and y put on the clipboard, goes at [ twice to the first line of the fold
   that line is in and at V and ] twice selects on to the first line of the part under it,
   which y puts on the clipboard with each line between, brings the view at [ twice to the
-  oldest line the cell wrote, and ninety-nine lines down puts that line first in view at z and
-  t, in the middle at z twice and last at z and b, gives a cell chosen the keys, and
+  oldest line the cell wrote, goes ninety-nine lines down to one it brings midway in the view,
+  puts that line first in view but for the four lines of his editor's margin at z and t, in
+  the middle at z twice and last but for the margin at z and b, takes the view a line on at j
+  to keep the margin under the cursor, turns a page two rows short of the view at Ctrl+F with the cursor left the margin under its first row, where V and y put
+  that line on the clipboard, gives a cell chosen the keys, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it;
   the screen after each step is kept as a picture, and no step is held to what one shows
