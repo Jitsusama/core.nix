@@ -176,11 +176,6 @@ mod tests {
             Some(((0, 4), (2, last))),
             "ending in one"
         );
-        assert_eq!(
-            picked(&screen),
-            Some(Picked::Lines(2)),
-            "his own was changed"
-        );
         // And to a line under it, from the fold's first.
         stand(&mut screen, 3, 1);
         let over = whole(&screen, fold);

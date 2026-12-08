@@ -723,6 +723,9 @@ impl Joined {
     /// whole, which is what Vim's Visual area holds of a closed fold
     /// and what its operators take.
     fn taken(&self, screen: &Term<Listener>) -> Option<Selection> {
+        // With nothing selected there's no fold to look for, which
+        // is reading every line the screen keeps at each drawing.
+        screen.selection.as_ref()?;
         let hidden = self.hidden(screen);
         let kept = screen.topmost_line().0;
         select::whole(screen, |line| {
@@ -3374,6 +3377,8 @@ mod tests {
         assert_eq!(joined.picked(), Some(Picked::Lines(4)), "up onto the fold");
         joined.go(Motion::Up, 1);
         assert_eq!(joined.picked(), Some(Picked::Lines(5)), "up over the fold");
+        let lit = selected(&joined);
+        assert_eq!(on(&lit, 1), across, "a fold between a selection's ends");
         // By letters from the line over it, it ends at the end of
         // the fold's last line.
         joined.unselect();
@@ -3382,11 +3387,7 @@ mod tests {
         assert_eq!(joined.picked(), Some(Picked::Lines(4)), "v onto the fold");
         assert_eq!(on(&selected(&joined), 1), across, "the fold's row under v");
         let (text, _) = joined.yanked().expect("a selection to yank");
-        assert_eq!(
-            text.trim_end(),
-            "one\n$ ran this\n\nand this",
-            "what v copied"
-        );
+        assert_eq!(text, "one\n$ ran this\n\nand this", "what v copied");
         // Open, a selection holds the lines it's on and no more.
         joined.unselect();
         assert!(joined.fold(Fold::OpenAll), "the folds weren't opened");
@@ -3397,6 +3398,30 @@ mod tests {
             Some(Picked::Lines(1)),
             "with the fold open"
         );
+    }
+
+    #[test]
+    fn a_closed_fold_is_held_whole_with_lines_scrolled_off_over_it() {
+        // Six lines are under the boxes and the screen shows six, so
+        // the boxes are on lines the screen counts back from its own.
+        let script = format!("printf '{BOXED}\\np\\nq\\nr\\ns\\nt\\nu'; sleep 30");
+        let joined = every_fold_closed(&script, "u");
+        joined.scroll(Move::Top);
+        joined.go(Motion::Down, 1);
+        assert_eq!(stood(&joined), ((0, 1), CLOSED.into()), "where it began");
+        joined.select(Span::Lines);
+        assert_eq!(joined.picked(), Some(Picked::Lines(3)), "V on the fold");
+        let across = usize::from(SIZE.columns);
+        assert_eq!(selected(&joined).len(), across, "the fold's row alone");
+        // Down two rows is the last box, a fold of one line.
+        joined.go(Motion::Down, 2);
+        assert_eq!(joined.picked(), Some(Picked::Lines(5)), "to the last box");
+        let (text, _) = joined.yanked().expect("a selection to yank");
+        assert_eq!(
+            text, "$ ran this\n\nand this\ntwo\n$ last\n",
+            "what V copied"
+        );
+        assert_eq!(stood(&joined), ((0, 1), CLOSED.into()), "where y left it");
     }
 
     #[test]
