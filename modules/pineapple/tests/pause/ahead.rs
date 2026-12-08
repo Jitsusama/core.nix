@@ -72,7 +72,7 @@ fn stopped(
 }
 
 /// The machine whose mycelium refuses each thing asked of it.
-fn refusing() -> Machine {
+pub(super) fn refusing() -> Machine {
     Machine {
         refusing: Some("mycelium"),
         ..machine()

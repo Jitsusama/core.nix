@@ -5,10 +5,11 @@
   and left off that line where the words don't know it, no other act taking Return's mark
   from it, a served row made without it, saying where it was Return's so Return does no
   other act, and an act's own row not made at all, each act the view's own source makes
-  having a word, its
+  having a word, Map and Carry Home, which only the daemon offers, among them, its
   drawer's times are worded by the clock, the sessions beside the one drawn are found
   to watch their drawers ahead, what it landed is kept past its end, the landing he's on is
   the one whose drawer is out or whose step he stands in, and what a Reopen Them
   All walk found gone is said as one folder gone or many, then how many reopened;
-  and a session working past a long run of slashes in its path is found at once
+  and a session working past a long run of slashes in its path is found at once;
+  and each word a carry says by, back or home, is in the launcher's words
 ''

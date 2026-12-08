@@ -4,7 +4,8 @@
 //! `needs` was asked of the change (`gated.rs`). A head behind main may
 //! merge as it stands, as a merge commit, when main moved none of its
 //! files since its base, as a rebased head's earlier run is judged
-//! ([`speakers`]). Before any of it, a head main already holds is told
+//! ([`speakers`]). Before any of it, the run `ready` started at the head
+//! is waited for while it goes (`turn.rs`), a head main already holds is told
 //! so, and then the merge-net asked is the one
 //! main builds (`built.rs`), or builds that one and hands it the ask
 //! (`handed.rs`), and after it, each VM test `needs` named
@@ -28,9 +29,11 @@ pub mod handed;
 pub mod merged;
 pub mod overlap;
 pub mod own;
+mod partial;
 pub mod passes;
 pub mod stale;
 pub mod stands;
+pub mod turn;
 pub mod unchanged;
 pub mod weighed;
 

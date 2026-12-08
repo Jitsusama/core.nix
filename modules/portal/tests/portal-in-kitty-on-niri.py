@@ -22,13 +22,21 @@ by its deadline:
   takes the portal watching that cell's session;
 - after Escape and - the finder names each thing it lists, and after j and
   Return it lists the cell that needs Joel with what that cell asks him;
-  after -, j and Return it lists the one cell the check says a window of
-  the realm's showed before the turn it last took, and no other; and `:q`
-  and Return put the finder away;
+  after -, j and Return it lists the two cells the check says a window of
+  the realm's showed before the turn each last took, and no other; after j
+  and Return on the one whose session ended the portal's line says it has
+  nothing to join, and the list gone in to again holds the other alone;
+  after -, j, j and Return from what he said it lists what every cell says
+  of itself under each cell, and after / and a word the two cells that say
+  it with the line of each that does, which takes the portal asking the
+  node for every session's lines; and `:q` and Return put the finder away;
 - after g and O the finder lists the parts of the cell's screen, its two
   boxes one row said as a closed fold is; after / and a word of the second
   box one part answers, and after Return, V and y the clipboard holds that
   box's line, which takes the portal going to the line that holds the word;
+- after G, z and M the cell's screen shows those boxes as that one row
+  where they are; a search for the word in the second box opens them, z and
+  a closes them again and z and R opens them;
 - after Space and f again, the name of a cell that doesn't need him and
   Return, the window is titled by that cell and the keys are its own;
 - Shift+Escape, `:q` and Return close the window, and the portal and kitty
@@ -98,14 +106,18 @@ FINDER = "Cells"
 NEEDING = "Needs you"
 ASKS = "Which room does it run in?"
 # What the list a level out says of its list of the cells that changed once
-# the choice is on it, and in that list what its title counts and the name
-# of the one cell a window showed before the turn it last took: the stand-in
-# node says the same turn of every cell, and the check says he saw that one
-# an hour before it.
+# the choice is on it, and in that list what its title counts and the names
+# of the two cells a window showed before the turn each last took: the
+# stand-in node says the same turn of every cell, and the check says he saw
+# those two an hour before it. The second's session has ended, so Return on
+# it says this on the portal's line, and the list then counts the first alone.
 CHANGED = "the cells you were in that took a turn since"
+TWO = "2 of 2"
 ONE = "1 of 1"
 SINCE = "Rooms Link to Rooms"
-SEEN = "ROOMS1 2026-12-08T09:00:00\n"
+ENDED = "An Old Room Nobody Has Opened"
+GONE = "OLDONE has nothing to join"
+SEEN = "ROOMS1 2026-12-08T09:00:00\nOLDONE 2026-12-08T09:00:00\n"
 # What the list a level out says of its list of quests once the choice is
 # on it, the id of the quest the cell that needs Joel works on, which that
 # quest's preview says, and the address of the one more cell that works on
@@ -124,6 +136,14 @@ NOTHING = "nothing to open: mail@kestrel is a receptor"
 # says he said, which no row has room for and its preview says whole.
 SAID = "what you said to cells"
 SPOKEN = "occupied"
+# What the list a level out says of its search across what every cell says
+# once the choice is on it; a word two of the stand-in node's cells say they
+# do now and no cell is named by; and the end of what one of them does, with
+# how the title counts those two cells and their two lines.
+SEARCH = "what every cell says it landed"
+AGAIN = "again"
+SAYS_IT = "the first pair again"
+FOUR = "4 of "
 # What the outline's row says of the stand-in cell's two boxes, which is
 # how his editor says a closed fold: how many rows, and the first's words.
 # Then a word of the second box's first line, how the finder's title counts
@@ -236,6 +256,11 @@ def screen(listening: str) -> str:
     return said.stdout.decode() if said.returncode == 0 else ""
 
 
+def copied() -> list[str]:
+    """Give each line on the clipboard, without the blanks a box ends its rows in."""
+    return [yanked.strip() for yanked in clipboard().splitlines()]
+
+
 def line(listening: str) -> str:
     """Give the last row of kitty's screen that holds anything, which is the portal's line."""
     rows = [row.strip() for row in screen(listening).splitlines() if row.strip()]
@@ -308,6 +333,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     through_the_outline(desk, pictures)
     from_part_to_part(desk, pictures)
     to_rows_of_the_view(desk, pictures)
+    through_folds(desk, pictures)
     press(" ")
     press("f")
     held(lambda: shows(FINDER), "Space and f hadn't floated the finder again")
@@ -315,7 +341,7 @@ def typed_into(desk: Desk, pictures: Path, title: str, left: str) -> None:
     press("-k", "Return")
     held(lambda: titles() == [left], f"no window was titled by the cell chosen, {left!r}")
     held(lambda: opens(CELL), "Return in the finder hadn't given the chosen cell the keys")
-    shot(pictures, "24-a-cell-chosen")
+    shot(pictures, "29-a-cell-chosen")
     desk.closed()
 
 
@@ -324,10 +350,10 @@ def through_the_outline(desk: Desk, pictures: Path) -> None:
     held, opens, shows = desk.held, desk.opens, desk.shows
     press("gO")
     held(lambda: shows(FOLDED), "g and O hadn't listed the cell's boxes as one fold")
-    shot(pictures, "16-g-capital-o")
+    shot(pictures, "18-g-capital-o")
     press(f"/{WITHIN_IT}")
     held(lambda: shows(NARROWED), "a word of a box hadn't found the one part that holds it")
-    shot(pictures, "17-slash-a-word")
+    shot(pictures, "19-slash-a-word")
     press("-k", "Return")
     held(lambda: not shows(FOLDED), "Return on a part hadn't put the outline away")
     held(lambda: opens(NORMAL), "the outline put away hadn't left Normal")
@@ -336,23 +362,19 @@ def through_the_outline(desk: Desk, pictures: Path) -> None:
     press("y")
     held(lambda: clipboard().strip() == WENT, f"the line gone to, {WENT!r}, wasn't yanked")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
-    shot(pictures, "18-return-capital-v-y")
+    shot(pictures, "20-return-capital-v-y")
 
 
 def from_part_to_part(desk: Desk, pictures: Path) -> None:
     """Go back to the start of the fold he is in, and select on to the part under it."""
     held, opens = desk.held, desk.opens
-
-    def parted() -> list[str]:
-        return [yanked.strip() for yanked in clipboard().splitlines()]
-
     press("[[")
     press("V")
     held(lambda: opens(LINES), "V hadn't selected the line [ twice went to")
     press("]]")
-    shot(pictures, "19-brackets-back-capital-v-brackets-on")
+    shot(pictures, "21-brackets-back-capital-v-brackets-on")
     press("y")
-    held(lambda: parted() == PARTED, f"the lines from part to part, {PARTED!r}, weren't yanked")
+    held(lambda: copied() == PARTED, f"the lines from part to part, {PARTED!r}, weren't yanked")
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
 
 
@@ -376,17 +398,17 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
         lambda: at(len(rows()) // 2) or at((len(rows()) - 1) // 2),
         "99 and j hadn't brought a line far under the view midway",
     )
-    shot(pictures, "20-brackets-back-99-j")
+    shot(pictures, "22-brackets-back-99-j")
     press("zt")
     held(lambda: at(MARGIN), "z and t hadn't put the cursor's line first but for his margin")
-    shot(pictures, "21-z-t")
+    shot(pictures, "23-z-t")
     press("zz")
     held(lambda: at((len(rows()) - 1) // 2), "z twice hadn't put the cursor's line in the middle")
     press("zb")
     held(lambda: at(-1 - MARGIN), "z and b hadn't put the cursor's line last but for his margin")
     press("j")
     held(lambda: at(-2 - MARGIN), "j hadn't taken the view a line on to keep his margin under it")
-    shot(pictures, "22-z-z-z-b-j")
+    shot(pictures, "24-z-z-z-b-j")
     # A page on is two rows short of the view, the cursor his margin under
     # its first row: the hundredth line is a row more than that margin over
     # the last row, so the page begins the margin under it.
@@ -401,7 +423,85 @@ def to_rows_of_the_view(desk: Desk, pictures: Path) -> None:
         "Ctrl+F hadn't left the cursor his margin under the view's first row",
     )
     held(lambda: opens(NORMAL), "y hadn't gone back to Normal")
-    shot(pictures, "23-ctrl-f-capital-v-y")
+    shot(pictures, "25-ctrl-f-capital-v-y")
+
+
+def through_folds(desk: Desk, pictures: Path) -> None:
+    """Close every fold of the cell's screen where it is, search into one, and turn it about."""
+    held, opens, shows = desk.held, desk.opens, desk.shows
+
+    def folded() -> bool:
+        return shows(FOLDED) and not shows(WENT)
+
+    def unfolded() -> bool:
+        return shows(WENT) and not shows(FOLDED)
+
+    def first() -> int:
+        """Give the number of the line on the view's first row, or none where it has none."""
+        word = screen(desk.listening).split(maxsplit=1)[:1]
+        return int(word[0]) if word and word[0].isdigit() else 0
+
+    press("G")
+    held(unfolded, "G hadn't brought the view to the cell's boxes, drawn as it drew them")
+    over = first()
+    press("zM")
+    held(folded, "z and M hadn't closed the cell's boxes into one row where they are")
+    # The fold's four lines are one row, and the view is on the cell's
+    # newest: the three rows that leaves are filled from over it.
+    held(lambda: first() == over - 3, "the rows a closed fold left weren't filled from over it")
+    shot(pictures, "26-capital-g-z-capital-m")
+    press(f"/{WITHIN_IT}")
+    press("-k", "Return")
+    held(unfolded, "a search that found a word in a closed fold hadn't opened it")
+    held(lambda: opens(NORMAL), "Return hadn't ended the search into the fold")
+    shot(pictures, "27-slash-a-word-return")
+    press("za")
+    held(folded, "z and a hadn't closed the fold the cursor is in")
+    shot(pictures, "28-z-a")
+    # A selection on the closed fold holds its four lines, and copies them.
+    press("V")
+    held(
+        lambda: opens(LINES) and "4 lines" in line(desk.listening),
+        "V on a closed fold hadn't selected the four lines it holds",
+    )
+    shot(pictures, "28a-capital-v")
+    press("y")
+    held(lambda: copied() == PARTED[:4], f"the fold's lines, {PARTED[:4]!r}, weren't yanked whole")
+    held(lambda: opens(NORMAL) and folded(), "y hadn't gone back to Normal, the fold closed still")
+    press("zR")
+    held(unfolded, "z and R hadn't opened every fold again")
+
+
+def through_what_changed(desk: Desk, pictures: Path) -> None:
+    """Go out and in to the cells that changed, ask for the one that ended, and go in again."""
+    held, shows = desk.held, desk.shows
+    press(*MINUS)
+    press("j")
+    held(lambda: shows(CHANGED), "- and j hadn't come out and gone on to the list of what changed")
+    press("-k", "Return")
+    held(
+        lambda: shows(SINCE) and shows(ENDED) and shows(TWO),
+        "Return hadn't gone in to the two cells he was in that took a turn since",
+    )
+    shot(pictures, "10-minus-j-return")
+    press("j")
+    press("-k", "Return")
+    held(lambda: shows(GONE), "Return on a cell that ended hadn't said it has nothing to join")
+    shot(pictures, "11-j-return")
+    # He was told there's no more of it to show, so it has changed no more.
+    press(" ")
+    press("f")
+    held(lambda: shows(FINDER), "Space and f hadn't floated the finder after a cell was refused")
+    press("-k", "Escape")
+    press(*MINUS)
+    press("j")
+    press("j")
+    press("-k", "Return")
+    held(
+        lambda: shows(SINCE) and shows(ONE) and not shows(ENDED),
+        "the cell that ended was still listed as changed once he had asked for it",
+    )
+    shot(pictures, "12-space-f-minus-j-j-return")
 
 
 def out_and_in(desk: Desk, pictures: Path) -> None:
@@ -421,32 +521,25 @@ def out_and_in(desk: Desk, pictures: Path) -> None:
     press("-k", "Return")
     held(lambda: shows(ASKS), "Return hadn't gone in to the cells that need him and what each asks")
     shot(pictures, "9-j-return")
-    press(*MINUS)
-    press("j")
-    held(lambda: shows(CHANGED), "- and j hadn't come out and gone on to the list of what changed")
-    press("-k", "Return")
-    held(
-        lambda: shows(SINCE) and shows(ONE),
-        "Return hadn't gone in to the one cell he was in that took a turn since",
-    )
-    shot(pictures, "10-minus-j-return")
+    through_what_changed(desk, pictures)
     press(*MINUS)
     press("j")
     held(lambda: shows(QUESTS), "- and j hadn't come out and gone on to the list of quests")
     press("-k", "Return")
     held(lambda: shows(QUEST), "Return hadn't gone in to the quests, the first the one needing him")
-    shot(pictures, "11-minus-j-return")
+    shot(pictures, "13-minus-j-return")
     press("-k", "Return")
     held(
         lambda: shows(WITHIN) and not shows(QUEST),
         "Return on a quest hadn't gone in to the cells that work on it",
     )
-    shot(pictures, "12-return")
+    shot(pictures, "14-return")
     to_the_receptors(desk, pictures)
     to_what_he_said(desk, pictures)
+    across_what_cells_say(desk, pictures)
     press(":q")
     press("-k", "Return")
-    held(lambda: not shows(SPOKEN), ":q and Return hadn't put the finder away")
+    held(lambda: not shows(SAYS_IT), ":q and Return hadn't put the finder away")
     held(lambda: opens(NORMAL), "the finder put away hadn't left Normal")
 
 
@@ -459,10 +552,10 @@ def to_the_receptors(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(RECEPTORS), "- twice and j hadn't gone on to the list of receptors")
     press("-k", "Return")
     held(lambda: shows(BROUGHT), "Return hadn't gone in to the receptors")
-    shot(pictures, "13-minus-minus-j-return")
+    shot(pictures, "15-minus-minus-j-return")
     press("-k", "Return")
     held(lambda: shows(NOTHING), "Return on a receptor hadn't said it has nothing to open")
-    shot(pictures, "14-return")
+    shot(pictures, "16-return")
 
 
 def to_what_he_said(desk: Desk, pictures: Path) -> None:
@@ -473,7 +566,28 @@ def to_what_he_said(desk: Desk, pictures: Path) -> None:
     held(lambda: shows(SAID), "- and j hadn't gone on to the list of what he said")
     press("-k", "Return")
     held(lambda: shows(SPOKEN), "Return hadn't gone in to what he said, the newest said whole")
-    shot(pictures, "15-minus-j-return")
+    shot(pictures, "17-minus-j-return")
+
+
+def across_what_cells_say(desk: Desk, pictures: Path) -> None:
+    """Come out of what he said, go in to the search and look a word up across the cells."""
+    held, shows = desk.held, desk.shows
+    press(*MINUS)
+    press("jj")
+    held(lambda: shows(SEARCH), "- and j twice hadn't gone on to the search across the cells")
+    press("-k", "Return")
+    held(
+        lambda: shows(ASKS) and shows(SAYS_IT),
+        "Return hadn't gone in to what every cell says, under each cell",
+    )
+    shot(pictures, "17a-minus-j-j-return")
+    press(f"/{AGAIN}")
+    held(
+        lambda: shows(SAYS_IT) and shows(FOUR),
+        "a word typed hadn't kept the two cells that say it, each with its line",
+    )
+    shot(pictures, "17b-slash-a-word")
+    press("-k", "Escape")
 
 
 def back_in(desk: Desk, pictures: Path, left: str) -> None:
@@ -484,7 +598,7 @@ def back_in(desk: Desk, pictures: Path, left: str) -> None:
     if desk.shows(FINDER):
         sys.exit(f"a finder floated over the cell he left:\n{screen(desk.listening)}")
     niri("action", "maximize-column")
-    shot(pictures, "25-bare-again")
+    shot(pictures, "30-bare-again")
     desk.closed()
 
 

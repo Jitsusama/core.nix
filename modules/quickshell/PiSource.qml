@@ -51,6 +51,11 @@ Singleton {
         printErrors: false
     }
     readonly property string machine: hostname.text().trim()
+    // This machine as the node names it, read as it's asked
+    // (Pi.machineByNode): where a carry home goes.
+    function machineByNode() {
+        return Pi.machineByNode(node?.held ?? {});
+    }
 
     // This boot, which a record's owner names the boot it began in.
     FileView {

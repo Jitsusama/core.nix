@@ -5592,6 +5592,9 @@ Singleton {
     // names each session's machine by.
     readonly property string realm: PiSource.realm
     readonly property string machine: PiSource.machine
+    function machineByNode() {
+        return PiSource.machineByNode();
+    }
 
     // The node's sessions, as pi's source holds them (PiSource.qml): its
     // socket, its link, and the folder of parked sessions' markers. Sorted

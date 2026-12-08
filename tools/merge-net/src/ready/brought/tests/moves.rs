@@ -16,20 +16,37 @@ fn merge_of(repo: &Path) -> [String; 3] {
 
 #[test]
 fn a_setting_that_asks_for_no_other_merge_makes_no_other_merge_of_it() {
-    // The strategy, heeded, makes a merge that keeps none of main;
-    // the options ask only how a merge is told. The branch's name
-    // holds what a setting written whole is cut at.
-    for (name, key, set) in [
-        ("brought-strategy", "pull.twohead", "ours"),
+    // The options ask only how a merge is told, in each spelling git
+    // reads; the strategy is the plain one by its older name, or the
+    // plain one first, which git keeps where it merges with no clash;
+    // and a branch that says how it goes forward is heeded over a
+    // tree that takes only fast-forwards, as git heeds it. The
+    // branch's name holds what a setting written whole is cut at.
+    let options = "branch.he=ad.mergeOptions";
+    let rest = "--ff --no-squash --edit -e --log --no-log --stat --no-stat -n --no-summary \
+                --quiet --verbose --progress --no-signoff --no-verify-signatures";
+    let sets: [(&str, &[[&str; 2]]); 7] = [
+        ("brought-strategy", &[["pull.twohead", "recursive"]]),
+        ("brought-first", &[["pull.twohead", "ort ours"]]),
+        ("brought-forward", &[["merge.ff", "false"]]),
         (
-            "brought-told",
-            "branch.he=ad.mergeOptions",
-            "--no-ff  --no-edit",
+            "brought-forward-said",
+            &[["merge.ff", "only"], [options, "--no-ff"]],
         ),
-    ] {
+        ("brought-told", &[[options, "--no-ff  --no-edit"]]),
+        (
+            "brought-told-short",
+            &[[options, "-q -v --log=20 --summary --no-progress --commit"]],
+        ),
+        ("brought-told-rest", &[[options, rest]]),
+    ];
+    for (name, settings) in sets {
+        let (key, set) = (settings[0][0], settings[0][1]);
         let (repo, head, main) = tree(name, "ours", "theirs");
         git_in(&repo, &["branch", "-m", "he=ad"]);
-        git_in(&repo, &["config", key, set]);
+        for [key, set] in settings {
+            git_in(&repo, &["config", key, set]);
+        }
         let (did, ran) = brought(&repo, &head, &main, [false, false]);
         let new = git_in(&repo, &["rev-parse", "HEAD"]);
         let made = merge_of(&repo);
@@ -60,7 +77,7 @@ fn a_setting_that_asks_for_no_other_merge_makes_no_other_merge_of_it() {
 fn a_branch_whose_merge_options_ask_for_another_merge_is_left_to_its_writer() {
     let (repo, head, main) = tree("brought-steered", "ours", "theirs");
     git_in(&repo, &["branch", "-m", "he=ad"]);
-    let options = "--no-ff -s ours --verify-signatures";
+    let options = "--no-ff -s ours --verify-signatures --log=all";
     git_in(&repo, &["config", "branch.he=ad.mergeOptions", options]);
     let (did, after) = tried(&repo, &head, &main, "ours");
     assert_eq!(
@@ -69,13 +86,162 @@ fn a_branch_whose_merge_options_ask_for_another_merge_is_left_to_its_writer() {
             Brought::Left(Some(
                 "merge-net takes origin's main in itself only by the plain merge, and \
                  this branch's own merge options (branch.he=ad.mergeoptions) ask for \
-                 -s ours --verify-signatures, which the merge made here wouldn't heed"
+                 -s ours --verify-signatures --log=all, which the merge made here \
+                 wouldn't heed"
                     .to_owned()
             )),
             [head, "false".to_owned(), "ours\n".to_owned()]
         ),
         "a branch whose merge options ask for another merge, or a check before one, \
          had main taken in, or wasn't told which options"
+    );
+}
+
+#[test]
+fn a_tree_set_to_make_another_merge_or_none_is_left_to_its_writer() {
+    // Another strategy first; one git doesn't know, and a name left
+    // empty between two spaces, by each of which git makes no merge;
+    // and a tree that takes only fast-forwards, alone and beside
+    // branch options that say nothing of how it goes forward.
+    let only = "merge-net takes origin's main in itself only by a merge, and merge.ff is \
+                set to only in this tree, where git refuses a merge of main, so it is \
+                taken in there by a rebase";
+    let strategies = |named: &str| {
+        format!(
+            "merge-net takes origin's main in itself only by the plain merge, and this \
+             tree's strategies for a merge of two heads (pull.twohead is {named}) name \
+             another first, or one git doesn't know, which the merge made here wouldn't \
+             heed"
+        )
+    };
+    let sets: [(&str, &[[&str; 2]], String); 6] = [
+        (
+            "brought-nothing",
+            &[["pull.twohead", ""]],
+            strategies("nothing"),
+        ),
+        (
+            "brought-ours",
+            &[["pull.twohead", "ours ort"]],
+            strategies("ours ort"),
+        ),
+        (
+            "brought-unknown",
+            &[["pull.twohead", "ort bogus"]],
+            strategies("ort bogus"),
+        ),
+        (
+            "brought-empty",
+            &[["pull.twohead", "ort  ours"]],
+            strategies("ort  ours"),
+        ),
+        ("brought-only", &[["merge.ff", "only"]], only.to_owned()),
+        (
+            "brought-only-told",
+            &[
+                ["merge.ff", "only"],
+                ["branch.head.mergeOptions", "--no-edit"],
+            ],
+            only.to_owned(),
+        ),
+    ];
+    for (name, settings, said) in sets {
+        let (repo, head, main) = tree(name, "ours", "theirs");
+        for [key, set] in settings {
+            git_in(&repo, &["config", key, set]);
+        }
+        let (did, after) = tried(&repo, &head, &main, "ours");
+        assert_eq!(
+            (did, after),
+            (
+                Brought::Left(Some(said)),
+                [head, "false".to_owned(), "ours\n".to_owned()]
+            ),
+            "a tree set as {settings:?} had main taken in, or wasn't told the setting"
+        );
+    }
+}
+
+#[test]
+fn a_tree_that_sets_neither_how_it_goes_forward_nor_a_strategy_has_main_taken_in() {
+    // As nearly every tree stands: the fixture pins both, so they are
+    // taken out here.
+    let (repo, head, main) = tree("brought-unset", "ours", "theirs");
+    git_in(&repo, &["config", "--unset", "merge.ff"]);
+    git_in(&repo, &["config", "--unset", "pull.twohead"]);
+    // What is asked here reads git's config as the machine has it, so
+    // on a machine that sets either itself there is nothing to show.
+    let machine_sets = |key: &str| {
+        std::process::Command::new("git")
+            .arg("-C")
+            .arg(&repo)
+            .args(["config", "--get", key])
+            .output()
+            .is_ok_and(|asked| asked.status.success())
+    };
+    if machine_sets("merge.ff") || machine_sets("pull.twohead") {
+        let _ = fs::remove_dir_all(&repo);
+        return;
+    }
+    let (did, ran) = brought(&repo, &head, &main, [false, false]);
+    let new = git_in(&repo, &["rev-parse", "HEAD"]);
+    let made = merge_of(&repo);
+    let _ = fs::remove_dir_all(&repo);
+    assert!(
+        matches!(did, Brought::Taken { .. }),
+        "a tree that sets neither merge.ff nor pull.twohead didn't have main taken \
+         in: {did:?}"
+    );
+    assert_eq!(
+        (made, ran),
+        (
+            [
+                format!("{head} {main}"),
+                "first\nours\ntheirs".to_owned(),
+                String::new(),
+            ],
+            vec![new]
+        ),
+        "the merge made with neither set wasn't the one weighed, or its run wasn't \
+         started at it"
+    );
+}
+
+#[test]
+fn an_option_that_asks_for_another_merge_or_a_stop_is_never_heeded() {
+    let asks = [
+        "--ff-only",
+        "--squash",
+        "--no-commit",
+        "-s",
+        "ours",
+        "--strategy=ours",
+        "-X",
+        "-Xtheirs",
+        "--strategy-option=theirs",
+        "--verify-signatures",
+        "--signoff",
+        "--autostash",
+        "--allow-unrelated-histories",
+        "-S",
+        "--gpg-sign",
+        "--no-gpg-sign",
+        "--no-verify",
+        "-m",
+        "-F",
+        "--log=",
+        "--log=-1",
+        "--log=all",
+        "--logs",
+        "\"--no-ff\"",
+    ];
+    let wrongly: Vec<&str> = asks.into_iter().filter(|asks| heeded(asks)).collect();
+    let unheeded: Vec<&str> = HEEDED.into_iter().filter(|told| !heeded(told)).collect();
+    assert_eq!(
+        (wrongly, unheeded),
+        (Vec::new(), Vec::new()),
+        "a merge option that asks for another merge, a check or a stop was heeded, or \
+         one that only says how a merge is told wasn't"
     );
 }
 
@@ -277,12 +443,12 @@ fn a_tree_that_moved_while_the_merge_was_weighed_is_moved_nowhere() {
     let git = |arguments: &[&str]| crate::git_at(&repo, arguments);
     let slipped = moved(&git, &asked, "head", &merges, &|_| (true, None));
     let after = git_in(&repo, &["rev-parse", "HEAD"]);
-    // The tree at the commit again, on another branch.
+    // The tree at the commit again, on another branch, then on none.
     git_in(&repo, &["reset", "-q", "--hard", &head]);
     git_in(&repo, &["switch", "-q", "-c", "spare"]);
-    let switched = merges();
+    let switched = moved(&git, &asked, "head", &merges, &|_| (true, None));
     git_in(&repo, &["switch", "-q", "--detach"]);
-    let detached = merges();
+    let detached = moved(&git, &asked, "head", &merges, &|_| (true, None));
     let stands = [
         git_in(&repo, &["rev-parse", "spare"]),
         git_in(&repo, &["rev-parse", "head"]),
@@ -314,13 +480,16 @@ fn a_tree_that_moved_while_the_merge_was_weighed_is_moved_nowhere() {
     assert_eq!(
         ([switched, detached], stands),
         (
-            ["spare", "no branch"].map(|on| Err(Unmade::Uncommitted(format!(
-                "this tree moved to {}, on {on}, while the merge was weighed",
-                short(&head)
-            )))),
+            ["spare", "no branch"].map(|on| Brought::Stuck(format!(
+                "merge-net couldn't take origin's main in here itself, and this tree \
+                 isn't as it was: it was at {at} with nothing uncommitted, and git \
+                 status says how it stands now; merge-net does nothing more here: this \
+                 tree moved to {at}, on {on}, while the merge was weighed",
+                at = short(&head)
+            ))),
             [head.clone(), head.clone(), head]
         ),
         "a tree switched to another branch at the same commit, or off any branch, \
-         was moved"
+         was moved, or its writer was sent to merge by hand where it then stood"
     );
 }

@@ -5,10 +5,13 @@
   clipboard after a search, V and y, follows in its finder's preview what the chosen cell does
   now as the node says it changed with no key pressed, goes out at - to what the finder lists
   and in at Return to the cell that needs him with what it asks, and out and in again to the
-  one cell he was in that took a turn since, to the
+  two cells he was in that took a turn since, where Return on the one that ended says it has
+  nothing to join and takes it off that list, to the
   quests its cells work on and to the cells of the first, and to the receptors, where Return
   on one says it has nothing to open, and to what he said, the newest said whole beside
-  the list, lists at g and O the parts of the cell's screen with its boxes one row said as a
+  the list, and to what every cell says of itself under each cell, where a word typed keeps
+  the two cells that say it with the line of each that does, lists at g and O the parts of
+  the cell's screen with its boxes one row said as a
   closed fold, finds the one part that holds a word typed and goes at Return to the line that
   holds it, which V and y put on the clipboard, goes at [ twice to the first line of the fold
   that line is in and at V and ] twice selects on to the first line of the part under it,
@@ -17,7 +20,11 @@
   puts that line first in view but for the four lines of his editor's margin at z and t, in
   the middle at z twice and last but for the margin at z and b, takes the view a line on at j
   to keep the margin under the cursor, turns a page two rows short of the view at Ctrl+F with the cursor left the margin under its first row, where V and y put
-  that line on the clipboard, gives a cell chosen the keys, and
+  that line on the clipboard, closes the cell's boxes into one row where they are at z and M,
+  the rows that leaves filled from over the view,
+  opens them at a search for a word in one, closes them at z and a,
+  holds the closed fold's lines whole at V and copies them at y, and opens them at z and R,
+  gives a cell chosen the keys, and
   closes the window at :q with it and kitty ending well; and opened again with no cell named
   once none needs him, it is on the cell he chose, the keys that cell's and no finder over it;
   the screen after each step is kept as a picture, and no step is held to what one shows

@@ -176,6 +176,11 @@ fn a_pull_requests_finding_stands_through_a_push_no_round_read() {
         "a rounds file listing no rounds held a head it can't be told to count for, \
          or went unsaid: {found:?}"
     );
+    assert!(
+        found.in_doubt() && !Found::default().in_doubt(),
+        "a record that couldn't be read left no doubt of what its round found, or \
+         no record at all left some"
+    );
     fs::remove_dir_all(&root).expect("the folder wasn't cleared");
 }
 

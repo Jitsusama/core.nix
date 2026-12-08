@@ -8,6 +8,7 @@ use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 
+mod left;
 mod moves;
 
 /// A tree named for `name` on the branch `head`, whose one commit
@@ -27,6 +28,8 @@ pub(in crate::ready::brought) fn tree(
         ["commit.gpgsign", "false"],
         ["core.hooksPath", "/dev/null"],
         ["merge.verifySignatures", "false"],
+        ["merge.ff", "true"],
+        ["pull.twohead", "ort"],
     ] {
         git_in(&repo, &["config", key, value]);
     }
@@ -126,10 +129,10 @@ fn main_is_taken_in_on_the_branch_of_a_tree_at_the_head_and_its_run_started_ther
         Brought::Taken {
             said: format!(
                 "merge-net took origin's main, {}, in here itself, as {new} on head, a \
-                 merge that isn't pushed: push head, and ask merge-net ready of {new} \
-                 once its run has passed; each VM test merge-net needs names runs at \
-                 {new} too, in another tree or here once that run has ended; its run \
-                 goes",
+                 merge that isn't pushed: push head, and ask merge-net ready of {new}, \
+                 which waits for a run of merge-net's own seen going at it from this \
+                 folder; each VM test merge-net needs names runs at {new} too, in \
+                 another tree or here once that run has ended; its run goes",
                 short(&main),
                 new = short(&new)
             ),

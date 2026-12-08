@@ -6,6 +6,9 @@ use std::process::Command;
 
 use super::*;
 
+mod parted;
+mod stood;
+
 fn named(whole: &[&str], subtests: &[&str]) -> Named {
     let owned = |names: &[&str]| names.iter().map(|name| (*name).to_owned()).collect();
     Named {
@@ -15,8 +18,8 @@ fn named(whole: &[&str], subtests: &[&str]) -> Named {
 }
 
 /// A nix that runs `script` in its place.
-fn stand_in(script: &str) -> impl Fn() -> Command {
-    move || {
+fn stand_in(script: &str) -> impl Fn(&str) -> Command + Sync {
+    move |_| {
         let mut shell = Command::new("sh");
         shell.args(["-c", script, "nix"]);
         shell
@@ -96,6 +99,7 @@ fn nix_is_asked_each_tests_derivation_at_the_commit_in_one_evaluation() {
             "git+file:///a tree?rev=c1#checks.x86_64-linux",
             "--apply",
             "checks: map (name: checks.${name}.drvPath) [ \"vm-a\" \"vm-b\" ]",
+            "--no-eval-cache",
         ],
         "what nix is asked for the VM tests' derivations isn't what reads them"
     );
@@ -132,7 +136,7 @@ fn what_nix_doesnt_say_plainly_carries_nothing() {
             "stopped",
             "exit 124",
             two,
-            "stopped, not done within 300 seconds, which says nothing of them: ask \
+            "stopped, not done within 360 seconds, which says nothing of them: ask \
              merge-net ready again, or take origin's main in and pass each VM test at \
              that head, which asks nix nothing",
         ),
@@ -196,7 +200,7 @@ fn what_nix_doesnt_say_plainly_carries_nothing() {
             "{name}: whether the ask is made again was misread"
         );
     }
-    let unstarted = drvs(&|| Command::new("/no/such/timeout"), "/a", "c1", two);
+    let unstarted = drvs(&|_| Command::new("/no/such/timeout"), "/a", "c1", two);
     assert!(
         unstarted
             .as_ref()
@@ -210,7 +214,7 @@ fn only_a_nix_that_said_nothing_is_given_on_as_that() {
     let unsaid = Uncarried {
         why: "nix was stopped: ask again".to_owned(),
         again: true,
-        quiet: false,
+        cause: Cause::Unsaid,
     };
     let moved = Uncarried::owed("main reached vm-a".to_owned());
     assert_eq!(
@@ -265,7 +269,7 @@ fn dated(name: &str) -> (std::path::PathBuf, String, String) {
 }
 
 #[test]
-fn only_the_pace_tests_pass_stands_and_only_while_its_head_is_known_to_be_close() {
+fn of_tests_named_whole_only_the_pace_tests_pass_stands_and_only_at_a_head_known_close() {
     let (repo, main, head) = dated("stood");
     let top = repo.display().to_string();
     // A nix that gives each test one derivation at the head and
@@ -357,7 +361,7 @@ fn only_the_pace_tests_pass_stands_and_only_while_its_head_is_known_to_be_close(
 }
 
 #[test]
-fn an_ask_that_weighs_no_pace_pass_keeps_no_first_weighing() {
+fn an_ask_that_weighs_no_pass_that_may_stand_keeps_no_first_weighing() {
     let (repo, main, head) = dated("unweighed");
     let top = repo.display().to_string();
     let root = repo.join(".git").join("kept");
@@ -577,7 +581,7 @@ fn only_a_nix_that_said_nothing_ends_the_ask_on_asking_again() {
     let unsaid = Uncarried {
         why: "nix was stopped: ask again".to_owned(),
         again: true,
-        quiet: false,
+        cause: Cause::Unsaid,
     };
     assert_eq!(
         (
@@ -593,17 +597,48 @@ fn only_a_nix_that_said_nothing_ends_the_ask_on_asking_again() {
 // merge; one that asks nothing of the writer isn't, and ends no ask.
 #[test]
 fn a_reason_that_asks_nothing_of_the_writer_is_not_said() {
-    let owed = Uncarried::owed("a manifest moved".to_owned());
-    let quiet = Uncarried::quietly("this machine builds none of its own".to_owned());
+    let owed = Cause::Manifest.turns("a manifest moved".to_owned());
     assert_eq!(
         owed.said().as_deref(),
         Some("what main moved isn't weighed at the merge, as a manifest moved"),
         "a reason that is the change's wasn't said as the head was turned from the merge"
     );
+    for cause in Cause::ALL {
+        let turned = cause.turns("why".to_owned());
+        let machines = matches!(cause, Cause::BuildsNone | Cause::NoNames);
+        assert_eq!(
+            (turned.said().is_none(), turned.ends_the_ask()),
+            (machines, false),
+            "{}: a reason that is the machine's was said, one that is the change's \
+             wasn't, or either ended the ask",
+            cause.name()
+        );
+    }
+}
+
+// A run again keeps the cause's name, and each is counted by it: two
+// that shared a name would count as one, and a name with anything but
+// small letters and dashes in it reads as more than a name.
+#[test]
+fn each_cause_is_kept_under_a_plain_name_of_its_own() {
+    let names: Vec<&str> = Cause::ALL.iter().map(|cause| cause.name()).collect();
+    let plain = |name: &&str| {
+        !name.is_empty()
+            && name
+                .chars()
+                .all(|letter| letter.is_ascii_lowercase() || letter == '-')
+    };
+    assert!(
+        names.iter().all(plain),
+        "a cause's name is more than small letters and dashes: {names:?}"
+    );
+    let mut apart = names.clone();
+    apart.sort_unstable();
+    apart.dedup();
     assert_eq!(
-        (quiet.said(), quiet.ends_the_ask()),
-        (None, false),
-        "a reason that is the machine's was said, or ended the ask"
+        apart.len(),
+        names.len(),
+        "two causes are kept under one name: {names:?}"
     );
 }
 
@@ -695,7 +730,7 @@ fn a_vm_test_stands_before_the_merge_unless_needs_was_heard_to_name_none() {
     let unsaid = Uncarried {
         why: "nix was stopped".to_owned(),
         again: true,
-        quiet: false,
+        cause: Cause::Unsaid,
     };
     let one = heard(Some(named(&["vm-a"], &[])));
     assert_eq!(

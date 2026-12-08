@@ -115,6 +115,30 @@ named a VM test that nix didn't answer for, or one the merge builds
 otherwise than the head does whose pass at the head doesn't stand, so
 no machine switches onto a main whose VM test never ran as merged.
 
+The run `ready` started at the head, while it goes in the tree asked
+from, isn't said: `ready` waits for it. Before it weighs the head it
+asks whether that run goes, of a head whose run it started and that
+hasn't ended. Where it does, `ready` says so, and each five minutes
+that it still waits, until the run's log says how it ended, 45 minutes
+by the clock at the longest, and then answers as an ask made after the
+run would be: a run that passed is the head's own pass, and one that
+didn't is said as it was. A run not seen to end in the wait ends the
+ask with no yes. A gate in the tree, a run from another tree and one
+found stopped as the ask begins aren't waited for and are said as
+before: a gate names no head, so waiting for one would hold every ask
+made from its tree. The run an ask starts itself isn't waited for by
+that ask; the next one from that folder waits
+(`tools/merge-net/src/ready/turn.rs`).
+
+Three things end or skip that wait with no weighing of the run. A head
+that origin's main already holds isn't made to wait: it is told that
+nothing of it is left to merge. A run that stops while an ask waits,
+its log left with no ending, ends the ask with no yes and is said to
+have stopped: weighing on would start it again under whoever stopped
+it. And a manager that says nothing of the run ends no wait: it is
+asked three times as the ask begins, and again at each look after.
+A log that is there and can't be read says nothing of it either.
+
 Where a nix file is among those
 main moved that left the pass stale, `ready` asks nix for the names of
 the checks at the commit that passed and at what the head lands as, and
@@ -133,18 +157,22 @@ derivation it has at the head: nothing main moved reaches it, so its pass
 at the head stands.
 
 Where main's moves do reach one, it runs again at a
-head that holds main, but for `vm-desktop-keeps-pace`, the one test
-`tools/merge-net/must-run.txt` says a revert mends. For a head whose pass
-main's moves left stale, that test's pass at the head stands while the
+head that holds main only where a revert comes too late for it: a test
+named to run whole, but for `vm-desktop-keeps-pace`, the one test
+`tools/merge-net/must-run.txt` says a revert mends, and a test of an area
+on that list that main itself moved since the head parted from it, which
+nothing has run with both changes. That test's pass at
+the head, and the pass of any other test named by its subtests, stands while the
 head is no more than ninety minutes behind main, counted from the first
-merge main made that the head lacks: a test of 26 minutes can't pass at
-the main of the minute while main moves every few, so the net runs it
-after the merge and holds a merge it fails at. How far behind the head is
+merge main made that the head lacks: a test of 26 minutes, or fifty
+minutes of subtests, can't pass at the main of the minute while main moves
+every few, so the net runs them after the merge and holds a merge they
+fail at. How far behind the head is
 gets read once, when `ready` first weighs it, and that answer holds for
 ninety minutes of the weighings and asks that follow, so the time `ready`
 itself takes, weighing again as main moves, never runs a writer's ninety
 out. Past either ninety, or
-where git doesn't say when that merge was made, it too runs again at a
+where git doesn't say when that merge was made, each runs again at a
 head that holds main.
 
 A VM test main has since made read the change is not
@@ -351,9 +379,11 @@ file, a line that sets a fetch's pin (`url`, `urls`, `rev`, `tag`,
 name ending in `Hash`), renames
 read as a removal and an addition and every file as text; one touching a
 flake.nix, a flake.lock or a Cargo.lock at any depth, whose pins need
-no such line; one whose change git can't read; and
-one changing merge-net's `pins.rs`, `same.rs` or `gits.rs`, which judge
-this.
+no such line; one whose change git can't read, or that meets main at
+more than one commit, where what it changes can't be told; and
+one changing a file of merge-net's that judges this: `gits.rs`, or under
+`earlier/` its `critical.rs`, `patch.rs`, `pins.rs`, `same.rs`, `seen.rs`
+or `under.rs`.
 
 It passes, too, when the head
 is a clean rebase of a commit one read, by the same patch id taken with
@@ -366,6 +396,20 @@ when its diff from the witness below it in that round is the head's
 change against main, as for an upper change rebased once the lower
 landed; a squash or a reworded subject asks
 for a round again.
+
+A head that added commits past one a round read in full isn't that commit's
+patch. Where it would wait for a round, the newest such commit under it
+that a round kept on this machine read counts all the same when each file
+the head's change pins or judges by merges as that round read it: the file
+is at the head as it is at that commit, and was on main under the head as
+it was under that commit. What the head pins was then read, and what else
+it adds merges as any change of ours does, on its green gate with its
+round beside it. A head that took main in and put a lock back as the
+commit read had it waits, since merging it undoes main's move unread; so
+does one that meets main at more than one commit, where which file main
+moved can't be told. A round that left a critical finding nobody decided,
+or whose record can't be read, stands in for nothing, and neither does one
+only a mirror holds, since a mirror carries no findings.
 
 ## The Same Change at Another Commit
 
@@ -433,11 +477,13 @@ second.
 
 Two trees are told more than that. Where a file that isn't committed
 stands where the merge writes, or git refuses the move, the writer is
-told to move or commit what is named and ask again, and nothing of
-taking main in by hand, which loses such a file. A tree set to verify
-what it merges, or whose branch sets merge options that ask for another
-merge than the plain one, is left to its writer, who is told which
-setting it was: the merge `ready` makes heeds neither.
+told to move or commit what is named first, since a merge by hand loses
+such a file; a tree `ready` leaves for another reason is read for such
+a file too, and told of it last. A tree set to verify what it merges,
+to take only fast-forwards, or to make another merge than the plain
+one, by its strategy or its branch's merge options, is left to its
+writer, who is told which setting it was: the merge `ready` makes heeds
+none of them.
 
 Each pass `ready` reads there costs a diff of what main moved since its
 base, so it reads at most two of a change's passes that share files with
@@ -461,19 +507,21 @@ The rest run after the merge, on the net: `merge-net watch`, which
 `modules/merge-net` runs as a daemon, follows main and runs each check
 a head changed since the last head it passed, on the builders, twelve at
 once: the checks other than VM tests first, since they take seconds, then
-the VM tests. A machine with less room sets `MERGE_NET_AT_ONCE` in the
-service's environment to another count, from 3 to 24. The count is a
-round's. The quick look beside it runs as many again. Each search for what
-broke a test tries up to the count of merges a step, two runs to a merge,
-and searches that start one after another each keep what they took. A few
-runs more settle beside them, and up to four tests that run long go on
-behind their rounds. So a machine sizing against a limit allows the most
-the net may run at once, which is 24 at three, 44 at six and 92 at
-twelve. The net reads the count as it starts and says it, with that
+the VM tests. A machine with less room, or with more, sets
+`MERGE_NET_AT_ONCE` in the service's environment to another count, from 3
+to 48. The count is a round's. The quick look beside it runs as many
+again. Each search for what broke a test tries up to the count of merges a
+step, 24 at most, two runs to a merge, and searches that start one after
+another each keep what they took. A few runs more settle beside them, and
+up to four tests that run long go on behind their rounds. So a machine
+sizing against a limit allows the most the net may run at once, which is
+24 at three, 44 at six, 92 at twelve, 202 at 24, 218 at 32 and 250 at 48,
+under the 256 callers a sandbox's door to the nix store takes. The net
+reads the count as it starts and says it, with that
 most, in its log, and `merge-net status` says the count after. A count the
 net can't keep doesn't stop it: one under 3 runs three, which is more than
 was said, since a count never means none (the `pause` file below stops a
-net); one over 24 runs 24; what is no number runs three; and a count set
+net); one over 48 runs 48; what is no number runs three; and a count set
 to nothing runs twelve. The log and status say which and why. A switch
 leaves a running net be, so a changed count takes a restart of the unit,
 which loses the runs under way; the round starts again.

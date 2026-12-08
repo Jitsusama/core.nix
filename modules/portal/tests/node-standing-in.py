@@ -13,7 +13,8 @@ Joel, for two and a half hours by whatever clock the check runs on, and some
 stuck, so a portal given no name has the one cell to open, its line has counts
 to say and its finder a wait. Every cell says it last took a turn at the one
 instant, so a cell is one that changed only where a window saw it before
-that. Once a file is there beside SOCKET, named as
+that, and the session of the one nobody has opened since spring has ended,
+so it has nothing to join. Once a file is there beside SOCKET, named as
 it is but ending .answered, Joel has answered that cell and none needs him,
 so a portal given no name has only where he was to go by. It serves until
 it's ended.
@@ -77,6 +78,8 @@ TURNED = "2026-12-08T10:00:00Z"
 ASKS = "Which room does it run in?"
 # What opens a session's key, before its cell's address.
 SESSION = "session:id-"
+# The one cell whose session has ended, which so has nothing to join.
+ENDED = "OLDONE"
 # How long the cell that needs Joel has waited on him, which its row in the
 # finder says as "2 h" for the half hour after the check starts.
 WAITED = dt.timedelta(hours=2, minutes=30)
@@ -87,6 +90,13 @@ LANDED = "The hourly build is green"
 NOW = ("Reading what the build said", "Cutting the next build")
 WAITS_ON = "Joel, to say which room it runs in"
 MOVES = 5.0
+# What two sessions say they do now in place of the first of NOW: so a word
+# looked for across what every cell says is said by some and not by others,
+# and by no cell's name.
+DOING = {
+    "ROOMS1": "Linking the rooms, the first pair again",
+    "KEYS02": "Cutting the keys again",
+}
 
 
 def cells(*, needing: bool) -> list[dict[str, object]]:
@@ -156,14 +166,28 @@ def presence(now: str) -> dict[str, object]:
 
 
 def session(address: str, command: list[str]) -> dict[str, object]:
-    """Give the record of a cell's session, held on this machine and joined by the command."""
+    """Give the record of a cell's session, held here and joined by the command, or ended."""
+    if address == ENDED:
+        return {"key": f"{SESSION}{address}", "here": True, "state": "ended"}
     return {
         "key": f"{SESSION}{address}",
         "held": f"h-{address}",
         "here": True,
         "attach": command,
-        "presence": presence(NOW[0]),
+        "presence": presence(DOING.get(address, NOW[0])),
     }
+
+
+def lines() -> list[dict[str, object]]:
+    """Give each session with the three lines it keeps, as the node lists them cut to those.
+
+    One that has ended keeps none, and is listed by its key alone.
+    """
+    return [
+        {"key": f"{SESSION}{address}", "kind": "session"}
+        | ({} if address == ENDED else {"presence": presence(DOING.get(address, NOW[0]))})
+        for address, _, _, _ in CELLS
+    ]
 
 
 def waits(*, needing: bool) -> list[dict[str, object]]:
@@ -200,7 +224,8 @@ def answered(asked: dict[str, object], command: list[str], quiet: Path) -> dict[
             ]
         }
     elif asked.get("ask") == "list" and asked.get("kind") == "session":
-        said |= {"records": waits(needing=needing)}
+        kept = asked.get("fields") == ["presence.strip"]
+        said |= {"records": lines() if kept else waits(needing=needing)}
     else:
         said |= {"error": "not here"}
     return said

@@ -141,13 +141,13 @@ function opened(rowActs, id, spawn) {
 }
 
 // Whether a session's act, by its key, stands on its drawer's line of
-// acts: all but Map, which is reached a step inside. A session held here
-// with a window lays Go To, Talk, Pause and Close on one line at 288
+// acts: all but Map and Carry Home, each reached a step inside. A session
+// here with a window lays Go To, Talk, Pause and Close on one line at 288
 // pixels, and a fifth made it two, a line out of the drawer's prose, where
-// its turn is read; Go To, the terminal, is the crossing Joel makes most,
-// so it keeps the line and the map waits inside (Y2YBTS, 2026-12-05).
+// its turn is read; Go To is the crossing Joel makes most, so it keeps the
+// line, and the map and the carry wait inside (Y2YBTS, 2026-12-05).
 function lined(key) {
-    return key !== `${AGENT}map`;
+    return key !== `${AGENT}map` && key !== `${AGENT}carry`;
 }
 
 // A drawer whose acts were named from the acts of `keys`, in their order,

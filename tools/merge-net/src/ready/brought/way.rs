@@ -15,7 +15,10 @@
 //! path git names as committed, or an empty folder, is clear. Git
 //! saying nothing to both is no answer: a file under another case of
 //! the name, on a filesystem that folds case, and a file in a checkout
-//! nested in the tree are named by neither. Git isn't asked here by a
+//! nested in the tree are named by neither. One such file is clear
+//! all the same: the file git tracks under another case of the name,
+//! found to be the very file that stands there, as where main renames
+//! a file by its case alone (`folded`). Git isn't asked here by a
 //! name that isn't text. What stands under one where the merge adds a
 //! file is in the way with no asking: the head holds no such path and
 //! the tree holds no change, so it isn't committed. What stands under
@@ -28,11 +31,13 @@
 
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use super::Git;
 use crate::ready::merged::{among, conflicting, named};
 use crate::ready::plainly;
+use crate::state::short;
 
 /// What merging origin's main into a tree's head makes, weighed with
 /// nothing in the tree moved.
@@ -179,6 +184,7 @@ pub(super) fn clear(git: &Git, folder: &Path, writes: &[PathBuf]) -> Result<Vec<
             if stands.is_empty()
                 && asked(&[])?.is_empty()
                 && !(found.is_dir() && empty(&folder.join(at)))
+                && !folded(git, folder, name, &found)
             {
                 stands.push(shown);
             }
@@ -191,6 +197,25 @@ pub(super) fn clear(git: &Git, folder: &Path, writes: &[PathBuf]) -> Result<Vec<
         }
     }
     Ok(way)
+}
+
+/// Whether what stands at `name` in the tree at `folder`, read as
+/// `found`, is a file git tracks under another case of the name: the
+/// committed file itself, on a filesystem that folds case, which a
+/// merge moves as git moves any file it tracks. Git that can't say
+/// names none, and what stands there is then in the way.
+fn folded(git: &Git, folder: &Path, name: &str, found: &std::fs::Metadata) -> bool {
+    let any_case = format!(":(icase,literal){name}");
+    git(&["ls-files", "-z", "--", &any_case]).is_ok_and(|tracked| {
+        tracked
+            .split('\0')
+            .filter(|other| !other.is_empty())
+            .any(|other| {
+                // One that can't be read isn't known to be the same file.
+                let stood = folder.join(other).symlink_metadata();
+                stood.is_ok_and(|same| same.dev() == found.dev() && same.ino() == found.ino())
+            })
+    })
 }
 
 /// Whether the folder at `path` holds nothing, which a file may take
@@ -214,6 +239,40 @@ pub(super) fn in_the_way(files: &[String], clash: Option<&str>) -> String {
          or commit it, then ask merge-net ready again; a merge by hand before that loses \
          it, since git writes over a file it ignores without a word{clashes}",
         among(files)
+    )
+}
+
+/// What a writer is told, after why `ready` left their tree, where
+/// the merge they are left to make would write over `files`. It is
+/// the last thing said, and sends them to ask again and to no merge:
+/// a line names only so many files, and the ask that finds none in
+/// the way is the one that says how main is taken in.
+pub(super) fn stands_too(files: &[String]) -> String {
+    format!(
+        "and the merge of origin's main would write over {} in this tree, which isn't \
+         committed, as a merge by hand does without a word where git ignores the file: \
+         move what is named away or commit it, then ask merge-net ready again, which \
+         names any other that stands there, before main is taken in by hand",
+        among(files)
+    )
+}
+
+/// What a writer is told, after why `ready` left a tree that isn't at
+/// the commit `asked` of, where merging main into that tree as it
+/// stands would write over `files`. How the head takes main in is
+/// said after it, so this says that main is taken in here only once
+/// an ask names no file: a line names only so many, and the rest
+/// would be lost to a merge made on the files named alone. The ask
+/// is named by the commit asked of, since one of a head that holds
+/// main reads no tree and names nothing.
+pub(super) fn stands_here(files: &[String], asked: &str) -> String {
+    format!(
+        "and a merge of origin's main into this tree as it stands would write over {}, \
+         which isn't committed, without a word where git ignores the file: before main \
+         is taken in here, move what is named away or commit it, then ask merge-net \
+         ready of {} here again, which names any other that stands there",
+        among(files),
+        short(asked)
     )
 }
 

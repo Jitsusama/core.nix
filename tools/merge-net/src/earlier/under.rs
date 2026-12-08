@@ -1,0 +1,204 @@
+//! Whether a round that read a commit under a head stands in for a round
+//! at the head. A head that pins code from elsewhere, or changes what
+//! judges this, waits for a round so that what it pins and judges by
+//! is read. Where a round read an earlier commit of the head's own in
+//! full, and every file the head's change pins or judges by merges as
+//! that round read it, it was: what else the head adds is a change of
+//! ours as any other, which merges on its green gate with its round
+//! beside it. On 8 December a head that added comment lines to one .nix
+//! file, past the commit of a lock cut its council had read, waited for
+//! a second council of four that read no pin the first hadn't.
+
+use std::collections::HashSet;
+use std::path::Path;
+
+use super::patch::added_pins;
+use super::same::{THE_GATE, Unread, in_full, pins_by_name, read_patch_id, whole_at};
+use super::seen;
+use crate::gits::names;
+use crate::{git_at, short};
+
+/// The newest commit under `commit`, off `main`, in the repo at `repo`,
+/// that one of `rounds` read in full and whose reading stands for what
+/// the head pins ([`merges_as_read`]). Only the head's own commits are
+/// asked after, by one git, and only the rounds of those, so the
+/// rounds' other bases cost nothing; what the head pins by is read
+/// once, and each of its commits a round read in full costs three gits
+/// more, where a branch holds few. One read that doesn't stand in is
+/// said, since the head then waits with a round under it.
+pub(super) fn read_under(
+    repo: &Path,
+    commit: &str,
+    main: &str,
+    rounds: &HashSet<seen::Read>,
+) -> Option<String> {
+    // A child before each of its parents, whatever their dates say.
+    let own = git_at(
+        repo,
+        &[
+            "rev-list",
+            "--topo-order",
+            "--end-of-options",
+            &format!("{main}..{commit}"),
+        ],
+    )
+    .ok()?;
+    let mut whole = whole_at(repo, main, read_patch_id);
+    // The head itself is among them, and no round read it in full, or
+    // it wouldn't be asked after here.
+    let mut read = own
+        .lines()
+        .filter(|under| {
+            let reads = rounds.iter().filter(|read| read.commit == *under);
+            !in_full(reads, &mut whole).is_empty()
+        })
+        .peekable();
+    read.peek()?;
+    let unsaid = |under: &str, why: &str| {
+        eprintln!(
+            "merge-net: a round read {}, under {}, but {why}, so that round doesn't stand in",
+            short(under),
+            short(commit)
+        );
+    };
+    let pinned = base(repo, main, commit).and_then(|from| {
+        let pins = pinning(repo, &from, commit)?;
+        Ok((from, pins))
+    });
+    let (from, pins) = match pinned {
+        Ok(pinned) => pinned,
+        Err(why) => {
+            let under = read.next()?;
+            unsaid(under, &format!("what the head pins can't be read ({why})"));
+            return None;
+        }
+    };
+    read.find(|under| {
+        let stands = merges_as_read(repo, (under, commit), (main, &from), &pins);
+        match &stands {
+            Ok(true) => {}
+            Ok(false) => unsaid(
+                under,
+                "what the head pins or judges by doesn't merge as that round read it",
+            ),
+            Err(why) => unsaid(
+                under,
+                &format!("whether what the head pins merges as it read it can't be read ({why})"),
+            ),
+        }
+        stands == Ok(true)
+    })
+    .map(str::to_owned)
+}
+
+/// The one commit at which `at` meets `main`, in the repo at `repo`.
+/// A head that crosses main meets it at several, as one stacked on a
+/// change that has since merged and that took main in before it did:
+/// git then names whichever it likes as the base, and by the lower
+/// change's own commit a lock the head kept over main's reads as one
+/// main never moved. So more than one vouches for nothing.
+pub(super) fn base(repo: &Path, main: &str, at: &str) -> Result<String, String> {
+    let bases = git_at(repo, &["merge-base", "--all", main, at])?;
+    let mut bases = bases.lines();
+    match (bases.next(), bases.next()) {
+        (Some(base), None) => Ok(base.to_owned()),
+        _ => Err(format!(
+            "{} doesn't meet {} at one commit alone",
+            short(at),
+            short(main)
+        )),
+    }
+}
+
+/// Whether every file `head`'s change pins or judges by, `pins`, as
+/// [`pinning`] names them from where the head meets `main`, `from`,
+/// merges as the round of `under` read it: the file is at `head` as it
+/// is at `under`, and was on `main` under the head as it was under
+/// that commit, so the change to it that merges is the one read. The
+/// second half is what a compare of the two commits alone lacks: a
+/// head that took main in and put a lock, or a file that judges this,
+/// back as the commit read had it holds that file as the round saw it,
+/// and merging it undoes main's move unread. Git is asked for every
+/// file that differs and the pins are looked for among them here: a
+/// file git is asked after by name is read from the folder asked in,
+/// so below the repository's top it named none and each pin read as
+/// unmoved. A git that fails vouches for nothing, and is why.
+fn merges_as_read(
+    repo: &Path,
+    (under, head): (&str, &str),
+    (main, from): (&str, &str),
+    pins: &[String],
+) -> Result<bool, String> {
+    let read_from = base(repo, main, under)?;
+    let same = |one: &str, other: &str| -> Result<bool, String> {
+        let moved = names(
+            repo,
+            &["diff", "--no-renames", "--name-only", "-z", one, other],
+        )?;
+        Ok(!pins.iter().any(|pin| moved.contains(pin)))
+    };
+    Ok(same(under, head)? && same(&read_from, from)?)
+}
+
+/// The files by which the change from `from` to `head`, in the repo at
+/// `repo`, pins or judges: each it moves that pins by its name or
+/// judges whether a head needs a round, and each it adds a line to
+/// that sets a pin. A file is named as the tree has it, so it can be
+/// found among those git says differ: a patch names a file with a tab
+/// after it where the name holds a space, and quotes one git would
+/// quote. A quoted name can't be looked for, and is why not: a file
+/// can be named as another's quoted name reads, and looked for as
+/// that it took the pin of the file that holds it. A change
+/// that pins by no file is no head held for its pins, so there is
+/// nothing a round under it could have read in its place.
+fn pinning(repo: &Path, from: &str, head: &str) -> Result<Vec<String>, String> {
+    let moved = names(
+        repo,
+        &["diff", "--no-renames", "--name-only", "-z", from, head],
+    )?;
+    let mut pins: HashSet<String> = moved
+        .iter()
+        .filter(|file| THE_GATE.contains(&file.as_str()) || pins_by_name(file))
+        .cloned()
+        .collect();
+    for (file, _) in added_pins(repo, from, head)? {
+        let file = file.strip_suffix('\t').unwrap_or(&file);
+        if file.starts_with('"') || !moved.contains(file) {
+            return Err(format!("git names {file} in a way it can't be asked after"));
+        }
+        pins.insert(file.to_owned());
+    }
+    if pins.is_empty() {
+        return Err("its change names no file it pins or judges by".to_owned());
+    }
+    let mut pins: Vec<String> = pins.into_iter().collect();
+    pins.sort();
+    Ok(pins)
+}
+
+/// How a head is taken that a round under it stands in for
+/// ([`Unread::Under`]), once `critical` has said whether that round
+/// left a critical finding at the commit it read that nobody decided,
+/// or one that can't be read: told where it left none, and held as it
+/// would have been where it did, saying so. A round that objected to
+/// the pin is no reading to merge it by, and the head's own findings
+/// are asked after by its pull request and its own commit, which a
+/// round asked of a commit under it alone is neither. Any other head
+/// is taken as it was.
+pub(super) fn stood(unread: Unread, critical: impl FnOnce(&str) -> bool) -> Unread {
+    match unread {
+        Unread::Under { read, told, held } => {
+            if critical(&read) {
+                Unread::Held(format!(
+                    "{held}; a round did read {}, a commit under it, but left a critical \
+                     finding there that nobody decided, or one that can't be read, so it \
+                     doesn't stand in for the round at this head",
+                    short(&read)
+                ))
+            } else {
+                Unread::Told(told)
+            }
+        }
+        other => other,
+    }
+}
